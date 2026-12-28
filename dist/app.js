@@ -16483,6 +16483,10 @@ const registerFab = function() {\n\
         }\n\
         if (this.stow === 'out' || this.stow === 'at') return 'transform:' + this.STOWED;\n\
         if (this.tuckNow) return 'transform:none';\n\
+ \n\
+        if (this.open && this.dockBridgeUrl && !this.x && !this.yShown && !this.dropCentred && !f) {\n\
+          return 'right:4px;bottom:' + (this.bottom ? this.launchLift + 'px' : 'var(--deck-bottom, 0px)') + ';transform:scale(.76)';\n\
+        }\n\
         const c = this.dropCentred ? this.dropShift : null;\n\
 \n\
         const lift = this.launchLift, foot = this.footTick >= 0 && !this.bottom && (this.subjectFoot || (lift && getComputedStyle(document.body).getPropertyValue('--fab-bottom').trim()));\n\
@@ -25193,6 +25197,7 @@ document.addEventListener('alpine:init', function () {\n\
     rec: null, err: '', loading: true,\n\
     repo: opts.repo || REGISTRY, ref: opts.ref || 'main', file: '',\n\
     paneBox: '',\n\
+    across: 0,\n\
     pane: opts.pane || 'questions', q: /^\\d+$/.test(opts.q ?? '') ? +opts.q : null, hot: '',\n\
     part: '',\n\
     wide: false,\n\
@@ -25452,7 +25457,7 @@ document.addEventListener('alpine:init', function () {\n\
           : sc.clientHeight - px(sc, 'paddingBottom') - Math.max(0, at - sc.getBoundingClientRect().top + sc.scrollTop);\n\
         this.fit = Math.max(MIN_FIT, Math.floor(room));\n\
         this.short = this.fit < SHORT;\n\
-        const w = root.clientWidth;\n\
+        const w = this.across = root.clientWidth;\n\
         this.wide = w >= WIDE;\n\
         if (w && !this.wide && this.pane === 'compare') this.pane = 'questions';\n\
       };\n\
@@ -26130,11 +26135,12 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
+ \n\
     placePane() {\n\
-      const { pane, wide, fit } = this;\n\
+      const { pane, wide, fit, across } = this;\n\
       this.$nextTick(() => {\n\
         const frame = host.querySelector('[data-part=frame]'), btn = frame?.querySelector('[data-flair=\"' + pane + '\"]');\n\
-        if (!btn) return;\n\
+        if (!btn || !across) return;\n\
         const f = frame.getBoundingClientRect(), broad = pane === 'compare' || pane === 'record';\n\
         const at = window.PanelTip.place(btn, null, { gutter: 8, width: Math.min(!wide ? Infinity : broad ? 1100 : 544, f.width - 16),\n\
           maxHeight: f.top + fit - btn.getBoundingClientRect().bottom - 12 });\n\
@@ -26281,8 +26287,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
     cardHead(key, i, n, tight) {\n\
       if (!key) return '';\n\
-      const qu = this.cardOf(key).qu, qn = this.rec.questions.length, st = qu && this.qstate(qu.n);\n\
-      return window.linkedSwiper.head({ title: this.cardTitle(key), count: qu ? { i, n: qn } : { i: i - qn, n: n - qn } }, i, n, 'section', {\n\
+      const qu = this.cardOf(key).qu, st = qu && this.qstate(qu.n);\n\
+      return window.linkedSwiper.head({ title: this.cardTitle(key) }, i, n, 'section', {\n\
         deck: true, tight, wrap: true,\n\
         after: st ? `<span class=\"badge badge-sm flex-none border ${st.pill}\">${esc(st.label)}</span>` : '',\n\
         beside: qu && !tight && this.waits(qu) ? this.callsFor(qu.n).map((c) => this.callHtml(c)).join('') : '',\n\
@@ -105784,7 +105790,10 @@ window.FabDrawer = {\n\
 \n\
 \n\
 \n\
+            <div data-fab-allowances hidden class=\"shrink-0\"\n\
+                 x-effect=\"$el.toggleAttribute('data-active', open); $dispatch('wt:allowance-drawer')\"></div>\n\
             <nav data-fab-dock aria-label=\"Favorite links\"\n\
+                 :class=\"dockBridgeUrl ? 'pr-14! pl-1! gap-0! [&_a]:px-0! [&_a]:grow [&_div]:grow' : ''\"\n\
                  class=\"shrink-0 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-t border-base-300 bg-base-100 pl-2 pr-2 pt-1 pb-[max(0.32rem,env(safe-area-inset-bottom,0px))]\">\n\
               <div class=\"inline-flex items-center gap-0.5 shrink-0\">\n\
                 <a :href=\"homeUrl\" @click.prevent=\"goHome()\" aria-label=\"Web Tools\" data-title-tip=\"Open Web Tools\" data-fab-dock-home\n\

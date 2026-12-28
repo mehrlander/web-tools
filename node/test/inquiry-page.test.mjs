@@ -288,7 +288,7 @@ test('the frame has a measured height, and the list and the open question each s
   const after = (a, b) => Boolean(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.ok(!part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
   const open = $('[data-part="detail"] [data-key="q1"]'), body = $('[data-part="detail-body"]', open), head = $('[data-ls="head"]');
-  assert.ok(after(head, body) && !body.contains(head) && /First.*1\/4/.test(words(head)), 'the title and the count stay above what scrolls');
+  assert.ok(after(head, body) && !body.contains(head) && words(head).includes('1/' + brief.rows().length), 'the title and the count stay above what scrolls');
   for (const el of [part('options'), part('position'), ...[/Which one/, /Please proceed/].map((re) => [...open.querySelectorAll('*')].findLast((x) => re.test(x.textContent)))]) assert.ok(body.contains(el));
 });
 
@@ -303,6 +303,13 @@ test('a panel is placed from the button that opens it', async () => {
     $(`[data-flair="${name}"]`).click();
     await until(() => from.at(-1) === name && /top:\s*\d/.test(part('panel').style.cssText), name + ' placed');
   }
+  const root = document.getElementById('mount'), before = from.length;
+  Object.defineProperty(root, 'clientWidth', { configurable: true, value: 900 });
+  window.dispatchEvent(new window.Event('resize'));
+  await until(() => brief.across === 900 && from.length > before, 'placed again at the new width');
+  delete root.clientWidth;
+  window.dispatchEvent(new window.Event('resize'));
+  await until(() => brief.across === 1024, 'the width put back');
   window.PanelTip.place = place;
 });
 
@@ -324,7 +331,7 @@ test('on a phone an open row\'s card stands under the list, opens full screen in
   await is('', true, false, false);
   $('#q2').click();
   await is('q2', true, true, false);
-  await until(() => /2\/4/.test(head()), 'the card counted among the questions');
+  await until(() => head().includes('2/' + brief.rows().length), 'the card counted among all of them, as full screen counts');
   $('[data-row="positions"]').click();
   await is('positions', true, true, false);
   await until(() => /^Positions/.test(head()), 'the part named over its card');
