@@ -50431,7 +50431,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const m = all.find((x) => x.id === this.id);\n\
         const bad = !m && (all.unread || []).find((u) => u.id === this.id);\n\
         if (bad) throw new Error('The proposition ' + this.id + ' could not be read: ' + bad.error);\n\
-        if (!m) throw new Error('No proposition ' + this.id + ' in ' + STORE + ' matters/.');\n\
+ \n\
+\n\
+        if (!m && !fresh) return await this.read(true);\n\
+        if (!m) throw new Error('No proposition ' + this.id + ' in ' + STORE + '.');\n\
         if (!this.m) opts.onMeta?.(m);\n\
         if (was !== all.rev + rels.rev || rels.unread) {\n\
           take(all, rels);\n\
