@@ -102,3 +102,19 @@ test('a matter holding one new document and one shared release approves both, co
   assert.equal(said, 'Approved in 2 releases');
   assert.deepEqual(JSON.parse(JSON.stringify(sent)), { [SHARED.id]: ['open', 'confirmed', 'confirmed'], [NEW.id]: 'all' });
 });
+
+test('a relative link in held wording is resolved in the document\'s repository, not under the page', async () => {
+  const asked = [];
+  window.mdDiff = { render: async (box, a) => { box.innerHTML = '<p><a href="hand.md">Hand</a></p>'; }, inline: async () => window.document.createElement('span') };
+  window.mdDoc = { linkInRepo: async (el, addr) => { asked.push({ ...addr, links: el.querySelectorAll('a[href]').length }); } };
+  try {
+    await view('b-matter-bbbbbb', [A, B], { ...shared(''), ...newDoc('') }, async (btn, d) => {
+      const doc = d.held.find((x) => x.r.new), el = window.document.createElement('div');
+      window.document.body.appendChild(el);
+      await d.drawEdit(el, doc, doc.edits[0]); await tick(2);
+      el.remove();
+      return {};
+    });
+    assert.deepEqual(asked, [{ repo: 'me/widget', ref: 'main', path: 'docs/new.md', links: 1 }]);
+  } finally { delete window.mdDiff; delete window.mdDoc; }
+});
