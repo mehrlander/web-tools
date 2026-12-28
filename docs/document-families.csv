@@ -1,4 +1,4 @@
-kind,zone,title,gloss
+family,zone,title,gloss
 policy,garden,Policy,Binds every session in its scope without being called up.
 resources,garden,Resources,Defines one named thing that a session takes up for a particular job.
 description,garden,Description,"Says what something is or how it works, and is corrected when that thing changes."

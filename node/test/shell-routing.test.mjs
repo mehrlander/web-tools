@@ -906,6 +906,7 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     // Categories became Zoning on 2026-12-17; its old address still opens it.
     ['?view=map&tab=categories', 'zoning', {}],
     ['?view=context&tab=categories', 'zoning', {}],
+    ['?view=context&tab=types', 'classes', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
     // Skills left Map › Harness for the Context view on 2026-12-16.
     ['?view=map&tab=skills', 'skills', {}],

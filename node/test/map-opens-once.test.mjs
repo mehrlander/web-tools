@@ -37,9 +37,9 @@ const UI = committed(...['dimensions', 'codes', 'units', 'coded', 'parts', 'inst
 const FILES = { ...UI, ...committed('docs/tests.csv', 'docs/tests-authored.csv', 'data/checks-reading/explanations.csv', 'docs/harness.csv', 'docs/commit-rules.csv',
   'docs/hook-events.csv', 'skills/hooks/hooks.json', 'data/csv-census.csv', 'docs/docs.csv', 'pages/pages.csv', 'docs/tools.csv', 'docs/kits.csv', 'docs/components.csv',
   'docs/figures.csv', 'docs/app-routes.csv', 'docs/fab-signals.csv', 'skills/peeves/peeves.csv', 'lists/peeves.json', 'skills/manifest.csv', 'docs/upstream-skills.csv',
-  'archive/skills/archive.csv', 'skills/default/SKILL.md', 'docs/document-types.csv', 'docs/document-kinds.csv', 'docs/icon-families.csv', 'docs/machines.csv', 'docs/forms/README.md', 'docs/subjects.csv') };
-// Two documents of every type, in two repositories, one of each archived.
-const TREE = { repos: ['one', 'two'], types: Object.fromEntries(FILES['mehrlander/web-tools:docs/document-types.csv'].split('\n').slice(1).filter(Boolean).map((l) => l.split(',')[0])
+  'archive/skills/archive.csv', 'skills/default/SKILL.md', 'docs/document-classes.csv', 'docs/document-families.csv', 'docs/icon-families.csv', 'docs/machines.csv', 'docs/forms/README.md', 'docs/subjects.csv') };
+// Two documents of every class, in two repositories, one of each archived.
+const TREE = { repos: ['one', 'two'], classes: Object.fromEntries(FILES['mehrlander/web-tools:docs/document-classes.csv'].split('\n').slice(1).filter(Boolean).map((l) => l.split(',')[0])
   .map((t) => [t, { docs: [[0, [['a/' + t + '.md', '', '', '', t + ' said']]], [1, [['b/' + t + '.md', 'archived', '', '', '']]]] }])) };
 // A scan of the public repository: 300 files in 30 folders, 200 addresses at 40 domains.
 const MARKS = [{ key: 'email', label: 'Emails' }, { key: 'repo', label: 'Repositories' }], day = new Date().toISOString();
@@ -47,14 +47,14 @@ const WATCH = { [REGISTRY + ':data/design/triggers.csv']: 'id,machine,path,start
   [REGISTRY + ':state/watch.json']: { built: day, sources: {}, marks: MARKS,
     public: { repo: HUB, files: Array.from({ length: 300 }, (_, i) => ({ path: `f${i % 30}/n${i}.md`, folder: 'f' + i % 30, date: day, marks: { email: { n: 1, hits: [[1, 'me@example.com']] } } })) },
     names: { 'web-tools': Array.from({ length: 200 }, (_, i) => ({ path: `f${i % 30}/n${i}.md`, line: i, text: `p${i}@d${i % 40}.example`, domain: `d${i % 40}.example` })) } } };
-const SIGNED_IN = new Set(['types', 'watch', 'public', 'names']);
-const PRIVATE = { ...WATCH, [REGISTRY + ':data/documents/tree.json']: TREE, [REGISTRY + ':data/documents/paths.csv']: 'type,path\n' };
+const SIGNED_IN = new Set(['classes', 'watch', 'public', 'names']);
+const PRIVATE = { ...WATCH, [REGISTRY + ':data/documents/tree.json']: TREE, [REGISTRY + ':data/documents/paths.csv']: 'class,path\n' };
 const item = (m) => m.el.querySelector('[data-map-part] [data-part="item"], [data-map-part] [data-row]');
 
 test('no tab builds a long list for each of its rows', async () => {
   const over = [];
   for (const [tab, host, ready] of [['tests'], ['harness'], ['events'], ['data'], ['structure'], ['units'], ['dimensions'], ['patterns'], ['forms'], ['kits'], ['components'], ['peeves'],
-    ['skills', 'docs'], ['types', 'docs', '[data-doc-type]'], ['watch'], ['public'], ['names'], ['icons']]) {
+    ['skills', 'docs'], ['classes', 'docs', '[data-doc-class]'], ['watch'], ['public'], ['names'], ['icons']]) {
     built.clear();
     const m = await open(tab, { host: host || '', files: { ...FILES, ...PRIVATE }, token: SIGNED_IN.has(tab) });
     await until(() => ready ? m.el.querySelector(ready) : item(m), tab + ' to draw a row');
@@ -65,8 +65,8 @@ test('no tab builds a long list for each of its rows', async () => {
   assert.deepEqual(over, [], 'keep it with memo() (lib/kits/map-ui.js), or ask it once before the rows');
 });
 
-test('Types counts its documents once a search, for the grid and the list alike', async () => {
-  const m = await open('types', { files: { ...FILES, ...PRIVATE }, token: true });
+test('Classes counts its documents once a search, for the grid and the list alike', async () => {
+  const m = await open('classes', { files: { ...FILES, ...PRIVATE }, token: true });
   try {
     const cells = () => [...m.el.querySelectorAll('[aria-label*=" in one: "]')].map((b) => b.textContent);
     await until(() => cells().length > 20 && cells().every((t) => t === '1'), 'the grid');

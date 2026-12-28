@@ -229,10 +229,10 @@ claude-code|Fetch|connector|Gets a page|2.0|2026-01-05|changelog-mention|https:/
   'docs/harness-limits.csv': table(`harness|name|subject|summary|arrived|checked|retired|basis|evidence|prose
 claude-code|big-output|Bash|A long output is cut|2025-05-01|2025-06-01||observed|docs/a.md|docs/a.md#cut
 claude-code|slow-start|Bash|It starts slowly|2025-02-01|2025-02-01|2025-09-01|observed|docs/a.md|`) });
-const TYPES = { ...hub({ 'docs/document-types.csv': table(`type|kind|zone|title|gloss|unit|properties|held_in|contract|check
+const CLASSES = { ...hub({ 'docs/document-classes.csv': table(`class|family|zone|title|gloss|unit|properties|held_in|contract|check
 memo|talk||Memo|Says one thing.|file|to;from|||
 map|place||Map|Shows a place.|file||||
-log|talk|stream|Log|One line a day.|entry||||`), 'docs/document-kinds.csv': 'kind,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
+log|talk|stream|Log|One line a day.|entry||||`), 'docs/document-families.csv': 'family,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
   [REGISTRY + ':data/documents/tree.json']: 404, [REGISTRY + ':data/documents/paths.csv']: 404 };
 const GLOSS = hub({ 'docs/glossary/terms.csv': table(`term|general|variants|cf|note
 kiln|qualify|oven;stove|clay|Hot.
@@ -309,9 +309,9 @@ attic|The attic|up the stairs|mehrlander/den:a.json|a list|outpost|daily|mehrlan
   'docs/account-skills.csv': 'name,origin\n', 'skills/manifest.csv': 'name,group,description\nant,web,Carries a crumb.\n' }),
   [REGISTRY + ':state/configs.json']: { repos: { [HOME]: { config: { estate: true, order: 1, note: 'Where it is kept.', projects: [{ path: 'projects/shed', label: 'Shed' }], research: [{ path: 'research/gold.md', label: 'Gold', kind: 'probe' }], landing: 'index.html' }, align: { marketplace: true, plugins: ['portable@web-tools'], conventionsWired: false, verdict: 'partly' } },
     'mehrlander/yard': { config: { estate: true, order: 1 }, align: { marketplace: false, plugins: [], conventionsWired: true, verdict: 'behind' } } } } };
-const PLACED = { ...TYPES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,type\na/*,memo\nb/*,map\n',
+const PLACED = { ...CLASSES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,class\na/*,memo\nb/*,map\n',
   [REGISTRY + ':data/documents/tree.json']: { repos: ['web-tools', 'home'], near: { talk: { example: 'a note to a friend', near_miss: 'a chart of the hall (Places)' } },
-    types: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
+    classes: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
 test('Peeves lists the active ones by area, the area with most sessions first, and a merged one counts in the entry it joined', async () => {
   const m = await see('peeves', PEEVES);
   await m.reads(`4 peeves and 1 more marked guidance [Peeves by area, each as wide as its sessions] ... Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions] ... Code [Slow start, ~3 sessions] [Zebra order, ~3 sessions]
@@ -728,8 +728,8 @@ test('Projects, Probes, Routes, Distribution and Outposts tell what each reposit
   await o.done();
 });
 
-test('Types counts the documents of each type by repository, and a pick lists them, the archived ones last', async () => {
-  const m = await see('types', PLACED, { host: 'docs', token: true });
+test('Classes counts the documents of each class by repository, and a pick lists them, the archived ones last', async () => {
+  const m = await see('classes', PLACED, { host: 'docs', token: true });
   await m.reads(`Garden ... Places Where things are. Map Shows a place. ... Talk What was said. Memo [archived] 1 Says one thing. [Memo in web-tools: 2] 2 [Memo in home: 0] 2 1 Log One line a day. [Log in web-tools: 0] [Log in home: 1] 1 1
     ... Beside the tree Unsorted [Unsorted in web-tools: 1] 1 [Unsorted in home: 0] 1`);
   await m.button('Talk');

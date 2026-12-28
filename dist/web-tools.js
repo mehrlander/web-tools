@@ -10465,13 +10465,13 @@ ${ROWS('h')}\n\
  \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -32257,6 +32257,356 @@ if (window.Alpine?.data) registerMapAttributes();\n\
 else document.addEventListener('alpine:init', registerMapAttributes);\n\
 (window.__mapParts = window.__mapParts || {}).attributes = true;\n\
 ",
+  "lib/alpineComponents/map-classes.js": " \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+function registerMapClasses() {\n\
+  Alpine.data('mapClasses', function () {\n\
+    const { mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff, memo } = window.MapUi;\n\
+    const hitsOf = memo(), tallyOf = memo();\n\
+\n\
+    const FAMILIES = 'docs/document-families.csv', CLASSES = 'docs/document-classes.csv', VOCAB = 'docs/vocabularies.csv';\n\
+ \n\
+ \n\
+ \n\
+    const PLACED = 'data/documents/tree.json';\n\
+ \n\
+\n\
+    const RULES = 'data/documents/paths.csv';\n\
+    const ZONE = {\n\
+      garden: { icon: 'ph-plant', bar: 'bg-emerald-500/5', text: 'text-emerald-700' },\n\
+      managed: { icon: 'ph-waves', bar: 'bg-sky-500/5', text: 'text-sky-700' },\n\
+      unmanaged: { icon: 'ph-leaf', bar: 'bg-lime-500/5', text: 'text-lime-700' },\n\
+      scaffold: { icon: 'ph-hammer', bar: 'bg-amber-500/5', text: 'text-amber-700' },\n\
+      beside: { icon: 'ph-books', bar: 'bg-base-200/30', text: 'text-base-content/60' },\n\
+    };\n\
+    const MARKS = { generated: 'ph-gear-six', archived: 'ph-archive' };\n\
+    const PAGE = 60;\n\
+ \n\
+    const ON = 'bg-primary/15 text-primary';\n\
+ \n\
+    const GRID = 'grid gap-x-0.5 grid-cols-[minmax(0,1fr)_repeat(var(--repos),2rem)_2.5rem] lg:grid-cols-[10rem_minmax(0,1fr)_repeat(var(--repos),3.75rem)_3rem_2.25rem]';\n\
+\n\
+    return {\n\
+      init() {\n\
+        this.partOpened('classes', this);\n\
+        window.addEventListener('popstate', () => { if (this.dtDeep) this.dtShut(); });\n\
+      },\n\
+\n\
+      tabReads() { return Promise.all([this.loadDocClasses(), this.loadPlaced()]); },\n\
+      tokenReads() { return this.loadPlaced(); },\n\
+\n\
+      tabSources({ add }) {\n\
+        add(CLASSES, 'Classes'); add(FAMILIES, 'Families'); add(VOCAB, 'Zones');\n\
+        if (this.hasToken()) { add(PLACED, 'Documents', 'Requires a token', this.registry()); add(RULES, 'Path rules', 'Requires a token', this.registry()); }\n\
+      },\n\
+\n\
+      template: `\n\
+          <section x-show=\"mapTab==='classes'\" x-effect=\"mapTab === 'classes' && docClasses && [placed, dtDeep] && $nextTick(() => dtFit())\">\n\
+            ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\" x-show=\"placed\">\n\
+                    <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
+                    <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0; dtOnly = ''; dtRepo = ''\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
+                  </label>`)}\n\
+            <p x-show=\"dtErr\" class=\"text-base text-error font-mono\" x-text=\"dtErr\"></p>\n\
+            <div x-show=\"docClasses\" x-ref=\"dtPanes\" class=\"max-lg:!h-auto grid gap-4 lg:grid-rows-1 lg:overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
+\n\
+\n\
+\n\
+\n\
+              <div :style=\"{ '--repos': dtRepoNames.length || 1 }\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"document-grid\">\n\
+                <div class=\"${GRID} sticky top-0 z-10 border-b border-base-300 bg-base-100 pb-1 text-xs text-base-content/60\">\n\
+                  <span></span><span class=\"max-lg:hidden\"></span>\n\
+                  <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
+                    <span class=\"flex flex-col items-center gap-0.5 text-center leading-tight\" :class=\"dtRepo === r && 'text-primary'\" :aria-label=\"r\" :data-title-tip=\"r\">\n\
+                      <span class=\"text-lg leading-none\" x-html=\"dtMark(r)\"></span><span class=\"max-lg:hidden\" x-text=\"r\"></span></span>\n\
+                  </template>\n\
+                  <span class=\"text-right\">all</span>\n\
+                  <span class=\"text-right max-lg:hidden\" data-title-tip=\"Archived\"><i class=\"ph ph-archive text-lg leading-none\" aria-label=\"Archived\"></i></span>\n\
+                </div>\n\
+                <template x-for=\"z in dtTree\" :key=\"z.key\">\n\
+                  <section class=\"pb-3\" :data-doc-zone=\"z.key\">\n\
+                    <div class=\"flex items-baseline gap-3 pt-3 pb-1\">\n\
+                      <button type=\"button\" @click=\"dtPick('zone', z.key)\" :disabled=\"!z.gloss\" class=\"flex shrink-0 items-center gap-2 rounded px-1 text-left text-base font-semibold\"\n\
+                              :class=\"[z.text, z.gloss && 'cursor-pointer hover:text-primary', dtAt === 'zone:' + z.key && '${ON}']\">\n\
+                        <i class=\"ph\" :class=\"z.icon\" aria-hidden=\"true\"></i><span x-text=\"z.title\"></span></button>\n\
+                      <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"z.gloss\"></span>\n\
+                    </div>\n\
+                    <template x-for=\"k in z.families\" :key=\"z.key + k.family\">\n\
+                      <div :data-doc-family=\"k.family\">\n\
+                        <div x-show=\"k.family\" class=\"flex items-baseline gap-3 rounded\" :class=\"z.bar\">\n\
+                          <button type=\"button\" @click=\"dtPick('family', k.family)\" class=\"shrink-0 rounded px-1 py-0.5 text-left text-sm font-medium cursor-pointer hover:text-primary\"\n\
+                                  :class=\"dtAt === 'family:' + k.family ? '${ON}' : z.text\" x-text=\"k.title\"></button>\n\
+                          <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"k.gloss\"></span>\n\
+                        </div>\n\
+                        <template x-for=\"t in k.classes\" :key=\"t.class\">\n\
+                          <div class=\"${GRID} items-center rounded border-b border-base-200\" :class=\"[dtAt && dtClassesOf(dtAt).includes(t.class) && 'bg-base-200', dtQ.trim() && !dtLive(t.class) && !dtOld(t.class) && 'opacity-40']\">\n\
+                            <button type=\"button\" @click=\"dtPick('class', t.class)\" :data-doc-class=\"t.class\" :aria-pressed=\"String(dtAt === 'class:' + t.class)\"\n\
+                                    class=\"min-w-0 px-1 py-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" :class=\"dtAt === 'class:' + t.class && 'text-primary'\"><span x-text=\"t.title\"></span>\n\
+                              <span x-show=\"dtOld(t.class)\" class=\"whitespace-nowrap text-sm font-normal tabular-nums text-base-content/50 lg:hidden\"><i class=\"ph ph-archive\" aria-label=\"archived\"></i><span x-text=\"dtOld(t.class)\"></span></span></button>\n\
+                            <span class=\"min-w-0 py-1 text-sm leading-5 text-base-content/70 max-lg:hidden\" x-text=\"t.gloss\"></span>\n\
+                            <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
+                              <button type=\"button\" @click=\"dtPick('class', t.class, r)\" :disabled=\"!dtLive(t.class, r)\" :aria-label=\"t.title + ' in ' + r + ': ' + dtLive(t.class, r)\"\n\
+                                      class=\"min-h-7 self-stretch text-center text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-primary\"\n\
+                                      :class=\"[dtShade(dtLive(t.class, r)), dtAt === 'class:' + t.class && dtRepo === r && 'ring-2 ring-primary']\" x-text=\"dtLive(t.class, r) || ''\"></button>\n\
+                            </template>\n\
+                            <span class=\"text-right text-sm font-medium tabular-nums\"><span x-text=\"placed ? dtCount(t.class) : ''\"></span><i x-show=\"placed && dtCount(t.class) === ''\" class=\"ph ph-minus text-sm text-base-content/50\" aria-label=\"not counted\" data-title-tip-lead=\"Not counted\" data-title-tip=\"No path rule sorts documents into this class yet\"></i></span>\n\
+                            <span class=\"text-right text-sm tabular-nums text-base-content/50 max-lg:hidden\" x-text=\"dtOld(t.class) || ''\"></span>\n\
+                          </div>\n\
+                        </template>\n\
+                      </div>\n\
+                    </template>\n\
+                  </section>\n\
+                </template>\n\
+              </div>\n\
+\n\
+              <div x-ref=\"dtDetail\" x-show=\"dtShown\" class=\"min-w-0 flex flex-col gap-3 lg:overflow-y-auto lg:pr-2\" :class=\"!dtDeep && !dtQ.trim() && 'max-lg:hidden'\" data-at=\"document-class\">\n\
+                <header class=\"flex flex-col gap-1\">\n\
+                  <div class=\"flex flex-wrap items-center gap-x-2\">\n\
+                    <button type=\"button\" class=\"btn btn-sm btn-ghost btn-square lg:hidden\" x-show=\"dtDeep\" @click=\"dtBack()\" aria-label=\"Back to the classes\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
+                    <h2 class=\"text-xl font-semibold\" x-text=\"dtShown?.title\"></h2>\n\
+                    <span class=\"text-sm text-base-content/50\" x-text=\"dtShown?.place\"></span>\n\
+                    <span x-show=\"placed\" class=\"ml-auto flex items-center gap-3 text-sm tabular-nums text-base-content/60\">\n\
+                      <span data-title-tip=\"Documents\"><i class=\"ph ph-file-text\"></i> <span x-text=\"dtSum.live.toLocaleString()\"></span></span>\n\
+                      <span x-show=\"dtSum.old\" data-title-tip=\"Archived documents\"><i class=\"ph ph-archive\"></i> <span x-text=\"dtSum.old.toLocaleString()\"></span></span>\n\
+                      <span x-show=\"dtSum.files !== dtSum.live + dtSum.old\" data-title-tip=\"Files in them, which the full reader pages through\"><i class=\"ph ph-files\"></i> <span x-text=\"dtSum.files.toLocaleString()\"></span></span>\n\
+                    </span>\n\
+                  </div>\n\
+                  <p x-show=\"dtShown?.gloss\" class=\"text-base\" x-text=\"dtShown?.gloss\"></p>\n\
+                </header>\n\
+                <dl x-show=\"dtShown?.near\" class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">\n\
+                  <dt><i class=\"ph ph-target text-success\" aria-label=\"Example\"></i></dt><dd x-text=\"dtShown?.near?.example\"></dd>\n\
+                  <dt><i class=\"ph ph-not-equals text-error\" aria-label=\"Near miss\"></i></dt>\n\
+                  <dd><span x-text=\"dtMiss?.text\"></span> <button type=\"button\" x-show=\"dtMiss?.at\" @click=\"dtPick(...dtMiss.at)\" class=\"cursor-pointer whitespace-nowrap font-medium hover:text-primary\"><i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i> <span x-text=\"dtMiss?.title\"></span></button></dd>\n\
+                </dl>\n\
+                <div x-show=\"dtShown?.class && (dtShown.properties?.length || dtShown.contract || dtShown.check)\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
+                  <i x-show=\"dtShown?.properties?.length\" class=\"ph ph-textbox text-base-content/50\" aria-label=\"Properties it states\" data-title-tip=\"Properties it states\"></i>\n\
+                  <template x-for=\"p in dtShown?.properties || []\" :key=\"p\"><span class=\"badge badge-outline\" x-text=\"p\"></span></template>\n\
+                  <a x-show=\"dtShown?.contract\" :href=\"dtBlob(hub(), dtShown?.contract)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-scroll\"></i> <span x-text=\"dtShown?.contract\"></span></a>\n\
+                  <a x-show=\"dtShown?.check\" :href=\"dtBlob(hub(), dtShown?.check)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-seal-check\"></i> <span x-text=\"dtShown?.check\"></span></a>\n\
+                </div>\n\
+                <div x-show=\"dtRepos.length\" class=\"shrink-0 ${mapPillStrip} items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Repository\">\n\
+                  <button type=\"button\" role=\"radio\" :aria-checked=\"String(!dtRepo)\" @click=\"dtRepo = ''; dtMore = 0\" class=\"${mapChip}\" :class=\"dtRepo ? '${mapChipOff}' : '${mapChipOn}'\">All <span class=\"opacity-60 tabular-nums\" x-text=\"dtRepos.reduce((n, r) => n + r[1], 0).toLocaleString()\"></span></button>\n\
+                  <template x-for=\"r in dtRepos\" :key=\"r[0]\">\n\
+                    <button type=\"button\" role=\"radio\" :aria-checked=\"String(dtRepo === r[0])\" @click=\"dtRepo = dtRepo === r[0] ? '' : r[0]; dtMore = 0\" class=\"${mapChip}\" :class=\"dtRepo === r[0] ? '${mapChipOn}' : '${mapChipOff}'\">\n\
+                      <span x-html=\"dtMark(r[0])\" class=\"inline-flex\"></span> <span x-text=\"r[0]\"></span> <span class=\"opacity-60 tabular-nums\" x-text=\"r[1].toLocaleString()\"></span></button>\n\
+                  </template>\n\
+                </div>\n\
+                <div class=\"flex flex-col\" data-pattern=\"list\" data-part=\"list\" data-at=\"class-documents\">\n\
+                  <template x-for=\"g in dtPage\" :key=\"g.class\">\n\
+                    <section>\n\
+                      <button type=\"button\" x-show=\"dtGroups.length > 1\" @click=\"dtPick('class', g.class)\" data-part=\"group\"\n\
+                              class=\"sticky top-0 z-10 flex w-full cursor-pointer items-center gap-2 bg-base-200 px-2 py-1 text-left text-sm font-semibold text-base-content/70 hover:text-primary\">\n\
+                        <span x-text=\"g.title\"></span><span class=\"tabular-nums font-normal\" x-text=\"g.n.toLocaleString()\"></span></button>\n\
+                      <template x-for=\"d in g.docs\" :key=\"d.id\">\n\
+                        <div data-part=\"item\" class=\"py-1.5 min-w-0\">\n\
+                          <button type=\"button\" @click=\"dtOpen(d.parts[0])\" class=\"flex items-center gap-2 max-w-full min-w-0 text-left text-sm text-base-content/60 cursor-pointer hover:text-primary\" data-part=\"meta\">\n\
+                            <span class=\"flex min-w-0\" :class=\"!d.said.length && 'text-base text-base-content'\"><span class=\"min-w-0 truncate\" x-text=\"(dtRepo ? '' : d.repo + '/') + d.path.slice(0, d.path.lastIndexOf('/') + 1)\"></span><span class=\"max-w-full shrink-0 truncate\" x-text=\"d.path.slice(d.path.lastIndexOf('/') + 1)\"></span></span>\n\
+                            <span x-show=\"d.parts.length > 1\" class=\"shrink-0 tabular-nums\"><i class=\"ph ph-files\"></i> <span x-text=\"d.parts.length\"></span></span>\n\
+                            <i x-show=\"d.mark\" class=\"ph shrink-0\" :class=\"dtMarks[d.mark]\" :aria-label=\"d.mark\" :data-title-tip=\"d.mark\"></i>\n\
+                            <span x-show=\"d.note\" class=\"shrink-0\" x-text=\"d.note\"></span>\n\
+                          </button>\n\
+                          <template x-for=\"p in d.said\" :key=\"p.path\">\n\
+                            <button type=\"button\" @click=\"dtOpen(p)\" class=\"block w-full text-left text-base cursor-pointer hover:text-primary\" data-part=\"title\"><span x-show=\"p.path !== d.path\" class=\"block pt-1 text-sm text-base-content/60 truncate\" x-text=\"p.path.split('/').slice(-2).join('/')\"></span><b x-show=\"p.headline\" x-text=\"p.headline + '. '\"></b><span x-text=\"p.item\"></span></button>\n\
+                          </template>\n\
+                        </div>\n\
+                      </template>\n\
+                    </section>\n\
+                  </template>\n\
+                  <button type=\"button\" x-show=\"dtDocs.length > dtLimit\" @click=\"dtMore++\" class=\"btn btn-sm btn-ghost self-start\" x-text=\"'Show ' + Math.min(${PAGE}, dtDocs.length - dtLimit) + ' more of ' + dtDocs.length.toLocaleString()\"></button>\n\
+                </div>\n\
+              </div>\n\
+            </div>\n\
+          </section>\n\
+      `,\n\
+\n\
+      docClasses: null,\n\
+      dtErr: '', dtLoading: false, placedErr: '', placedLoading: false,\n\
+      dtQ: '',\n\
+      dtMore: 0,\n\
+      dtSel: 'family:policy',\n\
+ \n\
+      dtOnly: '',\n\
+      dtRepo: '',\n\
+ \n\
+\n\
+      dtDeep: false, _dtTop: 0,\n\
+      dtMarks: MARKS,\n\
+      placed: null,\n\
+      dtRuled: null,\n\
+      dtRepoMarks: {},\n\
+\n\
+      loadDocClasses(){\n\
+        return this.readOnce('docClasses', 'dt', 'Classes', async () => {\n\
+          const [classes, families, vocab] = await this.hubRows(CLASSES, FAMILIES, VOCAB);\n\
+          return { classes: classes.map(t => ({ ...t, properties: window.Csv.list(t.properties) })), families,\n\
+            zones: vocab.filter(v => v.registry === 'document-families' && v.property === 'zone') };\n\
+        });\n\
+      },\n\
+      async loadPlaced(){\n\
+        if (this.hasToken()) await this.readOnce('placed', 'placed', 'Documents', async () => {\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
+          const [d, rules] = await Promise.all([reg.get(PLACED).then(r => JSON.parse(r.text)), reg.get(RULES).then(r => window.Csv.rows(r.text)).catch(e => { this.noteOf(e, 'A class with no documents shows a zero'); return null; })]);\n\
+          this.dtRuled = rules && new Set(rules.map(r => r.class || r.type));\n\
+          if (!window.RepoMark) await window.gh?.load?.('kits/repo-mark.js').catch(() => {});\n\
+          d.classes ||= d.types;\n\
+          for (const b of Object.values(d.classes))\n\
+            b.docs = b.docs.map(([r, files]) => {\n\
+              const repo = d.repos[r], parts = files.map(([path, mark, note, headline, item]) => ({ repo, path, mark, note, headline, item })), [head] = parts;\n\
+              return { id: repo + ':' + head.path, repo, parts, path: head.path, mark: head.mark, note: head.note, said: parts.filter(p => p.item),\n\
+                text: parts.flatMap(p => [repo + '/' + p.path, p.headline, p.item]).join(' ').toLowerCase() };\n\
+            });\n\
+          return d;\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      get dtTree(){\n\
+        const d = this.docClasses;\n\
+        if (!d) return [];\n\
+        const zones = d.zones.map(z => ({ key: z.value, title: z.label, gloss: z.gloss, ...ZONE[z.value],\n\
+          families: [...d.families.filter(k => k.zone === z.value).map(k => ({ ...k, classes: d.classes.filter(t => t.family === k.family) })),\n\
+            { family: '', classes: d.classes.filter(t => !t.family && t.zone === z.value) }].filter(k => k.classes.length) }));\n\
+        const rest = d.classes.filter(t => !t.family && !t.zone);\n\
+        if (this.placed?.classes.unsorted) rest.push({ class: 'unsorted', title: 'Unsorted', gloss: '', properties: [] });\n\
+        return [...zones, { key: 'beside', title: 'Beside the tree', gloss: '', ...ZONE.beside, families: [{ family: '', classes: rest }] }];\n\
+      },\n\
+ \n\
+\n\
+      get dtShown(){\n\
+        const d = this.docClasses;\n\
+        if (!d) return null;\n\
+        if (!this.dtAt) return { title: this.dtQ.trim(), place: '', gloss: '' };\n\
+        const [level, id] = this.dtAt.split(':');\n\
+        const zone = k => d.zones.find(z => z.value === k)?.label || '', near = this.placed?.near?.[id];\n\
+        if (level === 'zone') { const z = d.zones.find(x => x.value === id); return z && { title: z.label, place: '', gloss: z.gloss, near }; }\n\
+        if (level === 'family') { const k = d.families.find(x => x.family === id); return k && { title: k.title, place: zone(k.zone), gloss: k.gloss, near }; }\n\
+        const t = d.classes.find(x => x.class === id), k = d.families.find(x => x.family === t?.family);\n\
+        if (!t) return id === 'unsorted' ? { class: id, title: 'Unsorted', place: '', gloss: '' } : null;\n\
+        return { ...t, place: [zone(k?.zone || t.zone), k?.title].filter(Boolean).join(' · ') };\n\
+      },\n\
+\n\
+\n\
+      get dtMiss(){\n\
+        const said = this.dtShown?.near?.near_miss, d = this.docClasses;\n\
+        if (!said) return null;\n\
+        const m = said.match(/^(.*?)\\s*\\(([^()]+)\\)$/), name = m?.[2].toLowerCase();\n\
+        const k = name && d.families.find(x => x.title.toLowerCase() === name), z = name && d.zones.find(x => x.label.toLowerCase() === name);\n\
+        return k ? { text: m[1], title: k.title, at: ['family', k.family] } : z ? { text: m[1], title: z.label, at: ['zone', z.value] } : { text: said };\n\
+      },\n\
+ \n\
+\n\
+      get dtAt(){ return this.dtQ.trim() ? this.dtOnly : this.dtSel; },\n\
+      dtClassesOf(at){\n\
+        const [level, id] = at.split(':'), d = this.docClasses;\n\
+        if (!d) return [];\n\
+        if (level === 'class') return [id];\n\
+        const families = level === 'family' ? [id] : d.families.filter(k => k.zone === id).map(k => k.family);\n\
+        return d.classes.filter(t => t.family ? families.includes(t.family) : level === 'zone' && t.zone === id).map(t => t.class);\n\
+      },\n\
+\n\
+      get dtPicked(){\n\
+        return this.dtAt ? this.dtClassesOf(this.dtAt) : this.dtTree.flatMap(z => z.families.flatMap(k => k.classes.map(t => t.class)));\n\
+      },\n\
+\n\
+      dtHits(id){\n\
+        const classes = this.placed?.classes, q = this.dtQ;\n\
+        return hitsOf([classes, q], () => {\n\
+          const hit = window.hasWords(q);\n\
+          return Object.fromEntries(Object.entries(classes || {}).map(([t, b]) => [t, b.docs.filter(d => hit(d.text))]));\n\
+        })[id] || [];\n\
+      },\n\
+ \n\
+\n\
+      get dtTally(){ return tallyOf([this.placed, this.dtQ], () => this.dtCounted()); },\n\
+      dtCounted(){\n\
+        const out = {};\n\
+        for (const id of Object.keys(this.placed?.classes || {})) {\n\
+          const at = out[id] = { live: 0, old: 0, repo: {} };\n\
+          for (const d of this.dtHits(id)) if (d.mark === 'archived') at.old++; else { at.live++; at.repo[d.repo] = (at.repo[d.repo] || 0) + 1; }\n\
+        }\n\
+        return out;\n\
+      },\n\
+      dtLive(id, repo){ const t = this.dtTally[id]; return (repo ? t?.repo[repo] : t?.live) || 0; },\n\
+      dtOld(id){ return this.dtTally[id]?.old || 0; },\n\
+      dtCount(id){ return !this.placed?.classes[id] && this.dtRuled && !this.dtRuled.has(id) ? '' : this.dtLive(id).toLocaleString(); },\n\
+      dtShade(n){ return !n ? '' : n < 10 ? 'bg-primary/5' : n < 50 ? 'bg-primary/15' : n < 200 ? 'bg-primary/30' : 'bg-primary/50'; },\n\
+      get dtFound(){ return this.placed ? Object.keys(this.placed.classes).reduce((n, t) => n + this.dtHits(t).length, 0) : 0; },\n\
+      get dtRepoNames(){ return this.placed?.repos || []; },\n\
+      dtMark(name){\n\
+        const R = window.RepoMark, repo = this.hub().split('/')[0] + '/' + name;\n\
+        if (!R) return '';\n\
+        if (!(repo in this.dtRepoMarks)) {\n\
+          this.dtRepoMarks[repo] = null;\n\
+          R.of(repo).then(sp => { this.dtRepoMarks = { ...this.dtRepoMarks, [repo]: sp || R.spec(null, repo) }; }, () => {});\n\
+        }\n\
+        return R.html(this.dtRepoMarks[repo] || R.spec(null, repo), { cls: 'text-[1em] leading-none', pending: 'glyph' });\n\
+      },\n\
+ \n\
+\n\
+      get dtGroups(){\n\
+        const title = t => this.docClasses?.classes.find(x => x.class === t)?.title || 'Unsorted', old = d => d.mark === 'archived';\n\
+        return this.dtPicked.map(id => {\n\
+          const docs = this.dtHits(id).filter(d => !this.dtRepo || d.repo === this.dtRepo)\n\
+            .sort((a, b) => old(a) - old(b) || !!b.said.length - !!a.said.length || !!a.mark - !!b.mark);\n\
+          return { class: id, title: title(id), docs, n: docs.length };\n\
+        }).filter(g => g.n);\n\
+      },\n\
+      get dtDocs(){ return this.dtGroups.flatMap(g => g.docs); },\n\
+      get dtSum(){ const all = this.dtDocs, old = all.filter(d => d.mark === 'archived').length; return { live: all.length - old, old, files: all.reduce((n, d) => n + d.parts.length, 0) }; },\n\
+      get dtLimit(){ return PAGE * (this.dtMore + 1); },\n\
+      get dtPage(){\n\
+        let left = this.dtLimit;\n\
+        return this.dtGroups.map(g => { const docs = g.docs.slice(0, Math.max(0, left)); left -= docs.length; return { ...g, docs }; }).filter(g => g.docs.length);\n\
+      },\n\
+      get dtRepos(){\n\
+        const n = {};\n\
+        for (const t of this.dtPicked) for (const d of this.dtHits(t)) n[d.repo] = (n[d.repo] || 0) + 1;\n\
+        return this.dtRepoNames.filter(r => n[r]).map(r => [r, n[r]]);\n\
+      },\n\
+      dtPick(level, id, repo = ''){\n\
+        const at = level + ':' + id, find = !!this.dtQ.trim();\n\
+        if (find) this.dtOnly = this.dtOnly === at && this.dtRepo === repo ? '' : at; else this.dtSel = at;\n\
+        this.dtRepo = repo; this.dtMore = 0;\n\
+        const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
+        if (!this.dtDeep) this._dtTop = pane?.scrollTop || 0;\n\
+        const wide = matchMedia('(min-width: 64rem)').matches;\n\
+\n\
+        if (!wide && !this.dtDeep) try { history.pushState({ dtDeep: 1 }, '', location.href); } catch {}\n\
+        this.dtDeep = !wide;\n\
+        this.$nextTick(() => { const el = wide ? this.$refs.dtDetail : pane; if (el) el.scrollTop = 0; });\n\
+      },\n\
+ \n\
+      dtBack(){ if (history.state?.dtDeep) history.back(); else this.dtShut(); },\n\
+      dtShut(){\n\
+        this.dtDeep = false; this.dtOnly = '';\n\
+        const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
+        this.$nextTick(() => { if (pane) pane.scrollTop = this._dtTop; });\n\
+      },\n\
+ \n\
+ \n\
+      dtFit(){ if (this.$refs.dtPanes) this.fitOnResize(this.$refs.dtPanes, 420); },\n\
+\n\
+      dtOpen(part){\n\
+        const parts = this.dtDocs.flatMap(d => d.parts);\n\
+        return this.openRepoFiles(parts, parts.indexOf(part), {\n\
+          icon: 'ph-file-text', key: ['classes', this.dtAt, this.dtRepo, this.dtQ].join(':'), context: this.dtShown?.title || '' });\n\
+      },\n\
+      dtBlob(repo, path){ return path ? window.RepoAddress.github.blob(repo, 'main', path) : ''; },\n\
+    };\n\
+  });\n\
+}\n\
+if (window.Alpine?.data) registerMapClasses();\n\
+else document.addEventListener('alpine:init', registerMapClasses);\n\
+(window.__mapParts = window.__mapParts || {}).classes = true;\n\
+",
   "lib/alpineComponents/map-comments.js": "\n\
 \n\
  \n\
@@ -46417,355 +46767,6 @@ if (window.Alpine?.data) registerMapTools();\n\
 else document.addEventListener('alpine:init', registerMapTools);\n\
 (window.__mapParts = window.__mapParts || {}).tools = true;\n\
 ",
-  "lib/alpineComponents/map-types.js": "\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-function registerMapTypes() {\n\
-  Alpine.data('mapTypes', function () {\n\
-    const { mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff, memo } = window.MapUi;\n\
-    const hitsOf = memo(), tallyOf = memo();\n\
-\n\
-    const KINDS = 'docs/document-kinds.csv', TYPES = 'docs/document-types.csv', VOCAB = 'docs/vocabularies.csv';\n\
-\n\
- \n\
- \n\
-    const PLACED = 'data/documents/tree.json';\n\
- \n\
-\n\
-    const RULES = 'data/documents/paths.csv';\n\
-    const ZONE = {\n\
-      garden: { icon: 'ph-plant', bar: 'bg-emerald-500/5', text: 'text-emerald-700' },\n\
-      managed: { icon: 'ph-waves', bar: 'bg-sky-500/5', text: 'text-sky-700' },\n\
-      unmanaged: { icon: 'ph-leaf', bar: 'bg-lime-500/5', text: 'text-lime-700' },\n\
-      scaffold: { icon: 'ph-hammer', bar: 'bg-amber-500/5', text: 'text-amber-700' },\n\
-      beside: { icon: 'ph-books', bar: 'bg-base-200/30', text: 'text-base-content/60' },\n\
-    };\n\
-    const MARKS = { generated: 'ph-gear-six', archived: 'ph-archive' };\n\
-    const PAGE = 60;\n\
- \n\
-    const ON = 'bg-primary/15 text-primary';\n\
- \n\
-    const GRID = 'grid gap-x-0.5 grid-cols-[minmax(0,1fr)_repeat(var(--repos),2rem)_2.5rem] lg:grid-cols-[10rem_minmax(0,1fr)_repeat(var(--repos),3.75rem)_3rem_2.25rem]';\n\
-\n\
-    return {\n\
-      init() {\n\
-        this.partOpened('types', this);\n\
-        window.addEventListener('popstate', () => { if (this.dtDeep) this.dtShut(); });\n\
-      },\n\
-\n\
-      tabReads() { return Promise.all([this.loadDocTypes(), this.loadPlaced()]); },\n\
-      tokenReads() { return this.loadPlaced(); },\n\
-\n\
-      tabSources({ add }) {\n\
-        add(TYPES, 'Types'); add(KINDS, 'Kinds'); add(VOCAB, 'Zones');\n\
-        if (this.hasToken()) { add(PLACED, 'Documents', 'Requires a token', this.registry()); add(RULES, 'Path rules', 'Requires a token', this.registry()); }\n\
-      },\n\
-\n\
-      template: `\n\
-          <section x-show=\"mapTab==='types'\" x-effect=\"mapTab === 'types' && docTypes && [placed, dtDeep] && $nextTick(() => dtFit())\">\n\
-            ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\" x-show=\"placed\">\n\
-                    <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
-                    <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0; dtOnly = ''; dtRepo = ''\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
-                  </label>`)}\n\
-            <p x-show=\"dtErr\" class=\"text-base text-error font-mono\" x-text=\"dtErr\"></p>\n\
-            <div x-show=\"docTypes\" x-ref=\"dtPanes\" class=\"max-lg:!h-auto grid gap-4 lg:grid-rows-1 lg:overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
-\n\
-\n\
-\n\
-\n\
-              <div :style=\"{ '--repos': dtRepoNames.length || 1 }\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"document-grid\">\n\
-                <div class=\"${GRID} sticky top-0 z-10 border-b border-base-300 bg-base-100 pb-1 text-xs text-base-content/60\">\n\
-                  <span></span><span class=\"max-lg:hidden\"></span>\n\
-                  <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
-                    <span class=\"flex flex-col items-center gap-0.5 text-center leading-tight\" :class=\"dtRepo === r && 'text-primary'\" :aria-label=\"r\" :data-title-tip=\"r\">\n\
-                      <span class=\"text-lg leading-none\" x-html=\"dtMark(r)\"></span><span class=\"max-lg:hidden\" x-text=\"r\"></span></span>\n\
-                  </template>\n\
-                  <span class=\"text-right\">all</span>\n\
-                  <span class=\"text-right max-lg:hidden\" data-title-tip=\"Archived\"><i class=\"ph ph-archive text-lg leading-none\" aria-label=\"Archived\"></i></span>\n\
-                </div>\n\
-                <template x-for=\"z in dtTree\" :key=\"z.key\">\n\
-                  <section class=\"pb-3\" :data-doc-zone=\"z.key\">\n\
-                    <div class=\"flex items-baseline gap-3 pt-3 pb-1\">\n\
-                      <button type=\"button\" @click=\"dtPick('zone', z.key)\" :disabled=\"!z.gloss\" class=\"flex shrink-0 items-center gap-2 rounded px-1 text-left text-base font-semibold\"\n\
-                              :class=\"[z.text, z.gloss && 'cursor-pointer hover:text-primary', dtAt === 'zone:' + z.key && '${ON}']\">\n\
-                        <i class=\"ph\" :class=\"z.icon\" aria-hidden=\"true\"></i><span x-text=\"z.title\"></span></button>\n\
-                      <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"z.gloss\"></span>\n\
-                    </div>\n\
-                    <template x-for=\"k in z.kinds\" :key=\"z.key + k.kind\">\n\
-                      <div :data-doc-kind=\"k.kind\">\n\
-                        <div x-show=\"k.kind\" class=\"flex items-baseline gap-3 rounded\" :class=\"z.bar\">\n\
-                          <button type=\"button\" @click=\"dtPick('kind', k.kind)\" class=\"shrink-0 rounded px-1 py-0.5 text-left text-sm font-medium cursor-pointer hover:text-primary\"\n\
-                                  :class=\"dtAt === 'kind:' + k.kind ? '${ON}' : z.text\" x-text=\"k.title\"></button>\n\
-                          <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"k.gloss\"></span>\n\
-                        </div>\n\
-                        <template x-for=\"t in k.types\" :key=\"t.type\">\n\
-                          <div class=\"${GRID} items-center rounded border-b border-base-200\" :class=\"[dtAt && dtTypesOf(dtAt).includes(t.type) && 'bg-base-200', dtQ.trim() && !dtLive(t.type) && !dtOld(t.type) && 'opacity-40']\">\n\
-                            <button type=\"button\" @click=\"dtPick('type', t.type)\" :data-doc-type=\"t.type\" :aria-pressed=\"String(dtAt === 'type:' + t.type)\"\n\
-                                    class=\"min-w-0 px-1 py-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" :class=\"dtAt === 'type:' + t.type && 'text-primary'\"><span x-text=\"t.title\"></span>\n\
-                              <span x-show=\"dtOld(t.type)\" class=\"whitespace-nowrap text-sm font-normal tabular-nums text-base-content/50 lg:hidden\"><i class=\"ph ph-archive\" aria-label=\"archived\"></i><span x-text=\"dtOld(t.type)\"></span></span></button>\n\
-                            <span class=\"min-w-0 py-1 text-sm leading-5 text-base-content/70 max-lg:hidden\" x-text=\"t.gloss\"></span>\n\
-                            <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
-                              <button type=\"button\" @click=\"dtPick('type', t.type, r)\" :disabled=\"!dtLive(t.type, r)\" :aria-label=\"t.title + ' in ' + r + ': ' + dtLive(t.type, r)\"\n\
-                                      class=\"min-h-7 self-stretch text-center text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-primary\"\n\
-                                      :class=\"[dtShade(dtLive(t.type, r)), dtAt === 'type:' + t.type && dtRepo === r && 'ring-2 ring-primary']\" x-text=\"dtLive(t.type, r) || ''\"></button>\n\
-                            </template>\n\
-                            <span class=\"text-right text-sm font-medium tabular-nums\"><span x-text=\"placed ? dtCount(t.type) : ''\"></span><i x-show=\"placed && dtCount(t.type) === ''\" class=\"ph ph-minus text-sm text-base-content/50\" aria-label=\"not counted\" data-title-tip-lead=\"Not counted\" data-title-tip=\"No path rule sorts documents into this type yet\"></i></span>\n\
-                            <span class=\"text-right text-sm tabular-nums text-base-content/50 max-lg:hidden\" x-text=\"dtOld(t.type) || ''\"></span>\n\
-                          </div>\n\
-                        </template>\n\
-                      </div>\n\
-                    </template>\n\
-                  </section>\n\
-                </template>\n\
-              </div>\n\
-\n\
-              <div x-ref=\"dtDetail\" x-show=\"dtShown\" class=\"min-w-0 flex flex-col gap-3 lg:overflow-y-auto lg:pr-2\" :class=\"!dtDeep && !dtQ.trim() && 'max-lg:hidden'\" data-at=\"document-type\">\n\
-                <header class=\"flex flex-col gap-1\">\n\
-                  <div class=\"flex flex-wrap items-center gap-x-2\">\n\
-                    <button type=\"button\" class=\"btn btn-sm btn-ghost btn-square lg:hidden\" x-show=\"dtDeep\" @click=\"dtBack()\" aria-label=\"Back to the types\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
-                    <h2 class=\"text-xl font-semibold\" x-text=\"dtShown?.title\"></h2>\n\
-                    <span class=\"text-sm text-base-content/50\" x-text=\"dtShown?.place\"></span>\n\
-                    <span x-show=\"placed\" class=\"ml-auto flex items-center gap-3 text-sm tabular-nums text-base-content/60\">\n\
-                      <span data-title-tip=\"Documents\"><i class=\"ph ph-file-text\"></i> <span x-text=\"dtSum.live.toLocaleString()\"></span></span>\n\
-                      <span x-show=\"dtSum.old\" data-title-tip=\"Archived documents\"><i class=\"ph ph-archive\"></i> <span x-text=\"dtSum.old.toLocaleString()\"></span></span>\n\
-                      <span x-show=\"dtSum.files !== dtSum.live + dtSum.old\" data-title-tip=\"Files in them, which the full reader pages through\"><i class=\"ph ph-files\"></i> <span x-text=\"dtSum.files.toLocaleString()\"></span></span>\n\
-                    </span>\n\
-                  </div>\n\
-                  <p x-show=\"dtShown?.gloss\" class=\"text-base\" x-text=\"dtShown?.gloss\"></p>\n\
-                </header>\n\
-                <dl x-show=\"dtShown?.near\" class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">\n\
-                  <dt><i class=\"ph ph-target text-success\" aria-label=\"Example\"></i></dt><dd x-text=\"dtShown?.near?.example\"></dd>\n\
-                  <dt><i class=\"ph ph-not-equals text-error\" aria-label=\"Near miss\"></i></dt>\n\
-                  <dd><span x-text=\"dtMiss?.text\"></span> <button type=\"button\" x-show=\"dtMiss?.at\" @click=\"dtPick(...dtMiss.at)\" class=\"cursor-pointer whitespace-nowrap font-medium hover:text-primary\"><i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i> <span x-text=\"dtMiss?.title\"></span></button></dd>\n\
-                </dl>\n\
-                <div x-show=\"dtShown?.type && (dtShown.properties?.length || dtShown.contract || dtShown.check)\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
-                  <i x-show=\"dtShown?.properties?.length\" class=\"ph ph-textbox text-base-content/50\" aria-label=\"Properties it states\" data-title-tip=\"Properties it states\"></i>\n\
-                  <template x-for=\"p in dtShown?.properties || []\" :key=\"p\"><span class=\"badge badge-outline\" x-text=\"p\"></span></template>\n\
-                  <a x-show=\"dtShown?.contract\" :href=\"dtBlob(hub(), dtShown?.contract)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-scroll\"></i> <span x-text=\"dtShown?.contract\"></span></a>\n\
-                  <a x-show=\"dtShown?.check\" :href=\"dtBlob(hub(), dtShown?.check)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-seal-check\"></i> <span x-text=\"dtShown?.check\"></span></a>\n\
-                </div>\n\
-                <div x-show=\"dtRepos.length\" class=\"shrink-0 ${mapPillStrip} items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Repository\">\n\
-                  <button type=\"button\" role=\"radio\" :aria-checked=\"String(!dtRepo)\" @click=\"dtRepo = ''; dtMore = 0\" class=\"${mapChip}\" :class=\"dtRepo ? '${mapChipOff}' : '${mapChipOn}'\">All <span class=\"opacity-60 tabular-nums\" x-text=\"dtRepos.reduce((n, r) => n + r[1], 0).toLocaleString()\"></span></button>\n\
-                  <template x-for=\"r in dtRepos\" :key=\"r[0]\">\n\
-                    <button type=\"button\" role=\"radio\" :aria-checked=\"String(dtRepo === r[0])\" @click=\"dtRepo = dtRepo === r[0] ? '' : r[0]; dtMore = 0\" class=\"${mapChip}\" :class=\"dtRepo === r[0] ? '${mapChipOn}' : '${mapChipOff}'\">\n\
-                      <span x-html=\"dtMark(r[0])\" class=\"inline-flex\"></span> <span x-text=\"r[0]\"></span> <span class=\"opacity-60 tabular-nums\" x-text=\"r[1].toLocaleString()\"></span></button>\n\
-                  </template>\n\
-                </div>\n\
-                <div class=\"flex flex-col\" data-pattern=\"list\" data-part=\"list\" data-at=\"type-documents\">\n\
-                  <template x-for=\"g in dtPage\" :key=\"g.type\">\n\
-                    <section>\n\
-                      <button type=\"button\" x-show=\"dtGroups.length > 1\" @click=\"dtPick('type', g.type)\" data-part=\"group\"\n\
-                              class=\"sticky top-0 z-10 flex w-full cursor-pointer items-center gap-2 bg-base-200 px-2 py-1 text-left text-sm font-semibold text-base-content/70 hover:text-primary\">\n\
-                        <span x-text=\"g.title\"></span><span class=\"tabular-nums font-normal\" x-text=\"g.n.toLocaleString()\"></span></button>\n\
-                      <template x-for=\"d in g.docs\" :key=\"d.id\">\n\
-                        <div data-part=\"item\" class=\"py-1.5 min-w-0\">\n\
-                          <button type=\"button\" @click=\"dtOpen(d.parts[0])\" class=\"flex items-center gap-2 max-w-full min-w-0 text-left text-sm text-base-content/60 cursor-pointer hover:text-primary\" data-part=\"meta\">\n\
-                            <span class=\"flex min-w-0\" :class=\"!d.said.length && 'text-base text-base-content'\"><span class=\"min-w-0 truncate\" x-text=\"(dtRepo ? '' : d.repo + '/') + d.path.slice(0, d.path.lastIndexOf('/') + 1)\"></span><span class=\"max-w-full shrink-0 truncate\" x-text=\"d.path.slice(d.path.lastIndexOf('/') + 1)\"></span></span>\n\
-                            <span x-show=\"d.parts.length > 1\" class=\"shrink-0 tabular-nums\"><i class=\"ph ph-files\"></i> <span x-text=\"d.parts.length\"></span></span>\n\
-                            <i x-show=\"d.mark\" class=\"ph shrink-0\" :class=\"dtMarks[d.mark]\" :aria-label=\"d.mark\" :data-title-tip=\"d.mark\"></i>\n\
-                            <span x-show=\"d.note\" class=\"shrink-0\" x-text=\"d.note\"></span>\n\
-                          </button>\n\
-                          <template x-for=\"p in d.said\" :key=\"p.path\">\n\
-                            <button type=\"button\" @click=\"dtOpen(p)\" class=\"block w-full text-left text-base cursor-pointer hover:text-primary\" data-part=\"title\"><span x-show=\"p.path !== d.path\" class=\"block pt-1 text-sm text-base-content/60 truncate\" x-text=\"p.path.split('/').slice(-2).join('/')\"></span><b x-show=\"p.headline\" x-text=\"p.headline + '. '\"></b><span x-text=\"p.item\"></span></button>\n\
-                          </template>\n\
-                        </div>\n\
-                      </template>\n\
-                    </section>\n\
-                  </template>\n\
-                  <button type=\"button\" x-show=\"dtDocs.length > dtLimit\" @click=\"dtMore++\" class=\"btn btn-sm btn-ghost self-start\" x-text=\"'Show ' + Math.min(${PAGE}, dtDocs.length - dtLimit) + ' more of ' + dtDocs.length.toLocaleString()\"></button>\n\
-                </div>\n\
-              </div>\n\
-            </div>\n\
-          </section>\n\
-      `,\n\
-\n\
-      docTypes: null,\n\
-      dtErr: '', dtLoading: false, placedErr: '', placedLoading: false,\n\
-      dtQ: '',\n\
-      dtMore: 0,\n\
-      dtSel: 'kind:policy',\n\
- \n\
-      dtOnly: '',\n\
-      dtRepo: '',\n\
- \n\
-\n\
-      dtDeep: false, _dtTop: 0,\n\
-      dtMarks: MARKS,\n\
-      placed: null,\n\
-      dtRuled: null,\n\
-      dtRepoMarks: {},\n\
-\n\
-      loadDocTypes(){\n\
-        return this.readOnce('docTypes', 'dt', 'Types', async () => {\n\
-          const [types, kinds, vocab] = await this.hubRows(TYPES, KINDS, VOCAB);\n\
-          return { types: types.map(t => ({ ...t, properties: window.Csv.list(t.properties) })), kinds,\n\
-            zones: vocab.filter(v => v.registry === 'document-kinds' && v.property === 'zone') };\n\
-        });\n\
-      },\n\
-      async loadPlaced(){\n\
-        if (this.hasToken()) await this.readOnce('placed', 'placed', 'Documents', async () => {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const [d, rules] = await Promise.all([reg.get(PLACED).then(r => JSON.parse(r.text)), reg.get(RULES).then(r => window.Csv.rows(r.text)).catch(e => { this.noteOf(e, 'A type with no documents shows a zero'); return null; })]);\n\
-          this.dtRuled = rules && new Set(rules.map(r => r.type));\n\
-          if (!window.RepoMark) await window.gh?.load?.('kits/repo-mark.js').catch(() => {});\n\
-          for (const [type, b] of Object.entries(d.types))\n\
-            b.docs = b.docs.map(([r, files]) => {\n\
-              const repo = d.repos[r], parts = files.map(([path, mark, note, headline, item]) => ({ repo, path, mark, note, headline, item })), [head] = parts;\n\
-              return { id: repo + ':' + head.path, repo, parts, path: head.path, mark: head.mark, note: head.note, said: parts.filter(p => p.item),\n\
-                text: parts.flatMap(p => [repo + '/' + p.path, p.headline, p.item]).join(' ').toLowerCase() };\n\
-            });\n\
-          return d;\n\
-        });\n\
-      },\n\
-\n\
-\n\
- \n\
-      get dtTree(){\n\
-        const d = this.docTypes;\n\
-        if (!d) return [];\n\
-        const zones = d.zones.map(z => ({ key: z.value, title: z.label, gloss: z.gloss, ...ZONE[z.value],\n\
-          kinds: [...d.kinds.filter(k => k.zone === z.value).map(k => ({ ...k, types: d.types.filter(t => t.kind === k.kind) })),\n\
-            { kind: '', types: d.types.filter(t => !t.kind && t.zone === z.value) }].filter(k => k.types.length) }));\n\
-        const rest = d.types.filter(t => !t.kind && !t.zone);\n\
-        if (this.placed?.types.unsorted) rest.push({ type: 'unsorted', title: 'Unsorted', gloss: '', properties: [] });\n\
-        return [...zones, { key: 'beside', title: 'Beside the tree', gloss: '', ...ZONE.beside, kinds: [{ kind: '', types: rest }] }];\n\
-      },\n\
-\n\
-\n\
-      get dtShown(){\n\
-        const d = this.docTypes;\n\
-        if (!d) return null;\n\
-        if (!this.dtAt) return { title: this.dtQ.trim(), place: '', gloss: '' };\n\
-        const [level, id] = this.dtAt.split(':');\n\
-        const zone = k => d.zones.find(z => z.value === k)?.label || '', near = this.placed?.near?.[id];\n\
-        if (level === 'zone') { const z = d.zones.find(x => x.value === id); return z && { title: z.label, place: '', gloss: z.gloss, near }; }\n\
-        if (level === 'kind') { const k = d.kinds.find(x => x.kind === id); return k && { title: k.title, place: zone(k.zone), gloss: k.gloss, near }; }\n\
-        const t = d.types.find(x => x.type === id), k = d.kinds.find(x => x.kind === t?.kind);\n\
-        if (!t) return id === 'unsorted' ? { type: id, title: 'Unsorted', place: '', gloss: '' } : null;\n\
-        return { ...t, place: [zone(k?.zone || t.zone), k?.title].filter(Boolean).join(' · ') };\n\
-      },\n\
-\n\
-\n\
-      get dtMiss(){\n\
-        const said = this.dtShown?.near?.near_miss, d = this.docTypes;\n\
-        if (!said) return null;\n\
-        const m = said.match(/^(.*?)\\s*\\(([^()]+)\\)$/), name = m?.[2].toLowerCase();\n\
-        const k = name && d.kinds.find(x => x.title.toLowerCase() === name), z = name && d.zones.find(x => x.label.toLowerCase() === name);\n\
-        return k ? { text: m[1], title: k.title, at: ['kind', k.kind] } : z ? { text: m[1], title: z.label, at: ['zone', z.value] } : { text: said };\n\
-      },\n\
- \n\
-\n\
-      get dtAt(){ return this.dtQ.trim() ? this.dtOnly : this.dtSel; },\n\
-      dtTypesOf(at){\n\
-        const [level, id] = at.split(':'), d = this.docTypes;\n\
-        if (!d) return [];\n\
-        if (level === 'type') return [id];\n\
-        const kinds = level === 'kind' ? [id] : d.kinds.filter(k => k.zone === id).map(k => k.kind);\n\
-        return d.types.filter(t => t.kind ? kinds.includes(t.kind) : level === 'zone' && t.zone === id).map(t => t.type);\n\
-      },\n\
-\n\
-      get dtPicked(){\n\
-        return this.dtAt ? this.dtTypesOf(this.dtAt) : this.dtTree.flatMap(z => z.kinds.flatMap(k => k.types.map(t => t.type)));\n\
-      },\n\
-\n\
-      dtHits(type){\n\
-        const types = this.placed?.types, q = this.dtQ;\n\
-        return hitsOf([types, q], () => {\n\
-          const hit = window.hasWords(q);\n\
-          return Object.fromEntries(Object.entries(types || {}).map(([t, b]) => [t, b.docs.filter(d => hit(d.text))]));\n\
-        })[type] || [];\n\
-      },\n\
- \n\
-\n\
-      get dtTally(){ return tallyOf([this.placed, this.dtQ], () => this.dtCounted()); },\n\
-      dtCounted(){\n\
-        const out = {};\n\
-        for (const type of Object.keys(this.placed?.types || {})) {\n\
-          const at = out[type] = { live: 0, old: 0, repo: {} };\n\
-          for (const d of this.dtHits(type)) if (d.mark === 'archived') at.old++; else { at.live++; at.repo[d.repo] = (at.repo[d.repo] || 0) + 1; }\n\
-        }\n\
-        return out;\n\
-      },\n\
-      dtLive(type, repo){ const t = this.dtTally[type]; return (repo ? t?.repo[repo] : t?.live) || 0; },\n\
-      dtOld(type){ return this.dtTally[type]?.old || 0; },\n\
-      dtCount(type){ return !this.placed?.types[type] && this.dtRuled && !this.dtRuled.has(type) ? '' : this.dtLive(type).toLocaleString(); },\n\
-      dtShade(n){ return !n ? '' : n < 10 ? 'bg-primary/5' : n < 50 ? 'bg-primary/15' : n < 200 ? 'bg-primary/30' : 'bg-primary/50'; },\n\
-      get dtFound(){ return this.placed ? Object.keys(this.placed.types).reduce((n, t) => n + this.dtHits(t).length, 0) : 0; },\n\
-      get dtRepoNames(){ return this.placed?.repos || []; },\n\
-      dtMark(name){\n\
-        const R = window.RepoMark, repo = this.hub().split('/')[0] + '/' + name;\n\
-        if (!R) return '';\n\
-        if (!(repo in this.dtRepoMarks)) {\n\
-          this.dtRepoMarks[repo] = null;\n\
-          R.of(repo).then(sp => { this.dtRepoMarks = { ...this.dtRepoMarks, [repo]: sp || R.spec(null, repo) }; }, () => {});\n\
-        }\n\
-        return R.html(this.dtRepoMarks[repo] || R.spec(null, repo), { cls: 'text-[1em] leading-none', pending: 'glyph' });\n\
-      },\n\
-\n\
-\n\
-      get dtGroups(){\n\
-        const title = t => this.docTypes?.types.find(x => x.type === t)?.title || 'Unsorted', old = d => d.mark === 'archived';\n\
-        return this.dtPicked.map(type => {\n\
-          const docs = this.dtHits(type).filter(d => !this.dtRepo || d.repo === this.dtRepo)\n\
-            .sort((a, b) => old(a) - old(b) || !!b.said.length - !!a.said.length || !!a.mark - !!b.mark);\n\
-          return { type, title: title(type), docs, n: docs.length };\n\
-        }).filter(g => g.n);\n\
-      },\n\
-      get dtDocs(){ return this.dtGroups.flatMap(g => g.docs); },\n\
-      get dtSum(){ const all = this.dtDocs, old = all.filter(d => d.mark === 'archived').length; return { live: all.length - old, old, files: all.reduce((n, d) => n + d.parts.length, 0) }; },\n\
-      get dtLimit(){ return PAGE * (this.dtMore + 1); },\n\
-      get dtPage(){\n\
-        let left = this.dtLimit;\n\
-        return this.dtGroups.map(g => { const docs = g.docs.slice(0, Math.max(0, left)); left -= docs.length; return { ...g, docs }; }).filter(g => g.docs.length);\n\
-      },\n\
-      get dtRepos(){\n\
-        const n = {};\n\
-        for (const t of this.dtPicked) for (const d of this.dtHits(t)) n[d.repo] = (n[d.repo] || 0) + 1;\n\
-        return this.dtRepoNames.filter(r => n[r]).map(r => [r, n[r]]);\n\
-      },\n\
-      dtPick(level, id, repo = ''){\n\
-        const at = level + ':' + id, find = !!this.dtQ.trim();\n\
-        if (find) this.dtOnly = this.dtOnly === at && this.dtRepo === repo ? '' : at; else this.dtSel = at;\n\
-        this.dtRepo = repo; this.dtMore = 0;\n\
-        const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
-        if (!this.dtDeep) this._dtTop = pane?.scrollTop || 0;\n\
-        const wide = matchMedia('(min-width: 64rem)').matches;\n\
- \n\
-        if (!wide && !this.dtDeep) try { history.pushState({ dtDeep: 1 }, '', location.href); } catch {}\n\
-        this.dtDeep = !wide;\n\
-        this.$nextTick(() => { const el = wide ? this.$refs.dtDetail : pane; if (el) el.scrollTop = 0; });\n\
-      },\n\
-\n\
-      dtBack(){ if (history.state?.dtDeep) history.back(); else this.dtShut(); },\n\
-      dtShut(){\n\
-        this.dtDeep = false; this.dtOnly = '';\n\
-        const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
-        this.$nextTick(() => { if (pane) pane.scrollTop = this._dtTop; });\n\
-      },\n\
- \n\
- \n\
-      dtFit(){ if (this.$refs.dtPanes) this.fitOnResize(this.$refs.dtPanes, 420); },\n\
-\n\
-      dtOpen(part){\n\
-        const parts = this.dtDocs.flatMap(d => d.parts);\n\
-        return this.openRepoFiles(parts, parts.indexOf(part), {\n\
-          icon: 'ph-file-text', key: ['types', this.dtAt, this.dtRepo, this.dtQ].join(':'), context: this.dtShown?.title || '' });\n\
-      },\n\
-      dtBlob(repo, path){ return path ? window.RepoAddress.github.blob(repo, 'main', path) : ''; },\n\
-    };\n\
-  });\n\
-}\n\
-if (window.Alpine?.data) registerMapTypes();\n\
-else document.addEventListener('alpine:init', registerMapTypes);\n\
-(window.__mapParts = window.__mapParts || {}).types = true;\n\
-",
   "lib/alpineComponents/map-units.js": "\n\
  \n\
  \n\
@@ -49841,7 +49842,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
       { k: 'glossary', n: 'Glossary', i: 'ph-book-open-text' },\n\
       { k: 'comments', n: 'Comments', i: 'ph-chat-centered-text' },\n\
       { k: 'zoning', n: 'Zoning', i: 'ph-map-trifold' },\n\
-      { k: 'types', n: 'Types', i: 'ph-tree-view' },\n\
+      { k: 'classes', n: 'Classes', i: 'ph-tree-view' },\n\
     ],\n\
   };\n\
   const DOCS_KEYS = MAP_STRIP.DOCS.map(d => d.k);\n\
@@ -49892,7 +49893,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     comments: { file: 'alpineComponents/map-comments.js', data: 'mapComments', tabs: ['comments'] },\n\
     glossary: { file: 'alpineComponents/map-glossary.js', data: 'mapGlossary', tabs: ['glossary'] },\n\
     zoning: { file: 'alpineComponents/map-zoning.js', data: 'mapZoning', tabs: ['zoning'] },\n\
-    types: { file: 'alpineComponents/map-types.js', data: 'mapTypes', tabs: ['types'] },\n\
+    classes: { file: 'alpineComponents/map-classes.js', data: 'mapClasses', tabs: ['classes'] },\n\
     reach: { file: 'alpineComponents/map-reach.js', data: 'mapReach', tabs: ['reach', 'outposts', 'distribution'] },\n\
     harness: { file: 'alpineComponents/map-harness.js', data: 'mapHarness', tabs: ['harness', 'events', 'scheduled'] },\n\
     skills: { file: 'alpineComponents/map-skills.js', data: 'mapSkills', tabs: ['skills', 'agents'] },\n\
