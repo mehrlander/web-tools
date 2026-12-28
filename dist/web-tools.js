@@ -37990,7 +37990,7 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
 (window.__mapParts = window.__mapParts || {}).lifetimes = true;\n\
 ",
   "lib/alpineComponents/map-model.js": "\n\
- \n\
+\n\
  \n\
 \n\
  \n\
@@ -38002,14 +38002,14 @@ function registerMapModel() {\n\
  \n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
 \n\
  \n\
  \n\
+\n\
+ \n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -38018,38 +38018,10 @@ function registerMapModel() {\n\
  });\n\
   Alpine.data('mapModel', function () {\n\
     const {\n\
-      esc, UI_CODEBOOK, mapChip, mapChipOff, C, figureFrame,\n\
+      esc, UI_CODEBOOK, mapChip, mapChipOff, C,\n\
     } = window.MapUi;\n\
 \n\
  \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-    const MODEL_TERMS = {\n\
-      frame: { key: 'dim:frame', label: 'Frame', aka: 'chrome' }, body: { key: 'dim:body', label: 'Body', aka: 'content' },\n\
-      item: { key: 'part:item', label: 'Item' },\n\
-      figure: { key: 'body:figure', label: 'Figure' }, document: { key: 'body:document', label: 'Document' },\n\
-      record: { key: 'body:fields', label: 'Fields' }, tool: { key: 'body:tool', label: 'Tool' },\n\
-      list: { key: 'body:list', label: 'List' }, 'card-grid': { key: 'body:card-grid', label: 'Card grid' },\n\
-      table: { key: 'body:grid', label: 'Grid' }, deck: { key: 'body:deck-page', label: 'Deck page' },\n\
-      object: { key: 'family:object', label: 'Object' }, collection: { key: 'family:collection', label: 'Collection' },\n\
-      arrangement: { key: 'family:arrangement', label: 'Arrangement' },\n\
-      'list-detail': { key: 'body:list-detail', label: 'List and detail' },\n\
-      'header-swiper': { key: 'body:header-swiper', label: 'Header over swiper' },\n\
-      'linked-swiper': { key: 'body:linked-swiper', label: 'Linked list and swiper' },\n\
-      'source-beside': { key: 'body:source-beside', label: 'Source beside claim' },\n\
-      'list-stack': { key: 'body:list-stack', label: 'Stacked lists' },\n\
-      'app-split': { key: 'body:app-split', label: 'App split' }, host: { key: 'body:host', label: 'Host' },\n\
-    };\n\
-\n\
 \n\
 \n\
 \n\
@@ -38060,55 +38032,57 @@ function registerMapModel() {\n\
         codes: ['list-detail', 'header-swiper', 'linked-swiper', 'source-beside', 'list-stack', 'app-split', 'host'] },\n\
     };\n\
  \n\
-    const modelName = (def, id) => def?.(id)?.name || MODEL_TERMS[id]?.label || id;\n\
  \n\
- \n\
- \n\
- \n\
-    const modelMark = (def, id, inner) => {\n\
-      const d = def?.(id);\n\
-      if (!d) return inner;\n\
-      const aka = MODEL_TERMS[id]?.aka, tip = aka ? `Also called ${aka}: ${d.gloss}` : d.gloss;\n\
-      return `<g data-model-term=\"${d.key}\" data-node=\"${d.key}\" data-title-tip=\"${esc(tip)}\" data-title-tip-lead=\"${esc(d.name)}\" tabindex=\"0\" role=\"button\"`\n\
-        + ` aria-label=\"${esc(d.name)}\" aria-pressed=\"${d.on}\" class=\"cursor-pointer outline-none hover:opacity-70 focus-visible:opacity-70${d.on ? ' [&_rect]:stroke-[3]' : ''}\">${inner}</g>`;\n\
-    };\n\
  \n\
  \n\
 \n\
 \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-    const modelTreeSvg = (def, sel) => {\n\
-      const D = window.Diagram;\n\
-      if (!D) return '';\n\
-      const mark = (id, sub, tone, children) => {\n\
-        const d = def?.(id), aka = MODEL_TERMS[id]?.aka;\n\
-        return { key: d?.key, title: modelName(def, id), sub, tone, children, more: !!d,\n\
-                 tip: d ? (aka ? `Also called ${aka}: ${d.gloss}` : d.gloss) : undefined };\n\
-      };\n\
-      const tree = { title: 'Shell', sub: 'bars and buttons around every page', tone: 'plain', children: [\n\
-        { title: 'Page', tone: 'plain', children: [\n\
-          mark('frame', 'tabs, lede, search, chips', 'accent'),\n\
-          { ...mark('body', 'what the page shows, one of:', 'info'), cols: 3, children: [\n\
-            mark('object', 'one object', 'secondary', [\n\
-              { ...mark('collection', 'inside some objects', 'primary'), dash: true },\n\
-            ]),\n\
-            { dash: true, ...mark('collection', 'a run of items', 'primary', [\n\
-              mark('item', 'an object', 'secondary'),\n\
-            ]) },\n\
-            mark('arrangement', 'parts put together', 'plain'),\n\
-          ] },\n\
+    const patterns = f => MODEL_FAMILIES[f].codes.map(c => ({ key: 'body:' + c, pattern: true }));\n\
+    const MODEL_TREE = { title: 'Shell', sub: 'bars and buttons around every page', kids: [\n\
+      { title: 'Page', kids: [\n\
+        { key: 'dim:frame', sub: 'tabs, lede, search, chips', tone: 'accent', aka: 'chrome' },\n\
+        { key: 'dim:body', sub: 'what the page shows, one of:', tone: 'info', aka: 'content', kids: [\n\
+          { key: 'family:object', sub: 'one object', tone: 'secondary', kids: [\n\
+            ...patterns('object'), { key: 'family:collection', sub: 'inside some objects', tone: 'primary' }] },\n\
+          { key: 'family:collection', sub: 'a run of items', tone: 'primary', kids: [\n\
+            ...patterns('collection'), { key: 'part:item', sub: 'an object', tone: 'secondary' }] },\n\
+          { key: 'family:arrangement', sub: 'parts put together', kids: patterns('arrangement') },\n\
         ] },\n\
-        { title: 'Overlay', sub: 'opens over a page', tone: 'plain' },\n\
-      ] };\n\
-      const f = D.org(tree, { width: 440, columns: false, splitMin: 240, sel });\n\
-      return `<svg viewBox=\"0 0 ${f.w} ${f.h}\" class=\"block w-full max-w-[30rem] h-auto mx-auto\" font-family=\"inherit\" role=\"img\" aria-label=\"A page and what it holds\">${f.svg}</svg>`;\n\
-    };\n\
+      ] },\n\
+      { title: 'Overlay', sub: 'opens over a page' },\n\
+    ] };\n\
 \n\
+ \n\
+    const MODEL_NODES = (function walk(n, more) {\n\
+      return [{ ...n, depth: more.length, more }, ...(n.kids || []).flatMap((k, i) => walk(k, [...more, i < n.kids.length - 1]))];\n\
+    })(MODEL_TREE, []);\n\
+    const MODEL_TONE = { accent: 'bg-accent/10 border-accent/60', info: 'bg-info/10 border-info/60',\n\
+      secondary: 'bg-secondary/10 border-secondary/60', primary: 'bg-primary/10 border-primary/60 border-dashed' };\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+    const modelTreeHtml = (def) => {\n\
+      const S = modelSketches();\n\
+      const rail = (on, last) => '<span class=\"relative w-4 shrink-0 self-stretch\" aria-hidden=\"true\">'\n\
+        + (on ? '<span class=\"absolute inset-y-0 left-2 border-l border-base-content/35\"></span>' : '')\n\
+        + (last ? '<span class=\"absolute top-0 left-2 h-1/2 w-2 border-b border-l border-base-content/35\"></span>' : '') + '</span>';\n\
+      return MODEL_NODES.map(n => {\n\
+        const d = n.key && def(n.key);\n\
+        if (n.key && !d) return '';\n\
+        const box = n.pattern ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
+        return `<div role=\"treeitem\" aria-level=\"${n.depth + 1}\" data-part=\"item\"${d ? ` data-row=\"${esc(n.key)}\" tabindex=\"-1\" aria-selected=\"false\"` : ' aria-disabled=\"true\"'} class=\"group flex items-center${d ? ' cursor-pointer' : ''}\">`\n\
+          + n.more.map((on, i) => rail(on, i === n.depth - 1)).join('')\n\
+          + `<span class=\"my-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 ${box}${d ? ' group-hover:border-primary group-aria-selected:border-solid group-aria-selected:border-primary group-aria-selected:ring-2 group-aria-selected:ring-primary' : ''}\">`\n\
+          + `<span class=\"shrink-0 text-base${n.pattern ? '' : ' font-semibold'}\" data-part=\"title\">${esc(d ? d.name : n.title)}</span>`\n\
+          + (n.sub ? `<span class=\"min-w-0 flex-1 truncate text-sm text-base-content/70\" data-part=\"summary\">${esc(n.sub)}</span>` : '')\n\
+          + (n.pattern ? `<span class=\"ml-auto shrink-0\">${modelPic(S, n.key.slice(5))}</span>` : '')\n\
+          + '</span></div>';\n\
+      }).join('');\n\
+    };\n\
  \n\
 \n\
     const modelSketches = () => {\n\
@@ -38118,14 +38092,14 @@ function registerMapModel() {\n\
       const UG = {\n\
         figure: [8, 14, 10, 18].map((h, j) => bar(7 + j * 7, 24 - h, 5, h, 'fill-violet-600')).join(''),\n\
         document: [0, 1, 2, 3].map(j => bar(6, 6 + j * 5, 28 - (j % 2) * 6, 2.5, 'fill-base-content/40')).join(''),\n\
-        record: [0, 1, 2].map(j => bar(6, 6 + j * 7, 10, 3, 'fill-violet-600') + bar(19, 6 + j * 7, 15, 3, 'fill-base-content/40')).join(''),\n\
+        fields: [0, 1, 2].map(j => bar(6, 6 + j * 7, 10, 3, 'fill-violet-600') + bar(19, 6 + j * 7, 15, 3, 'fill-base-content/40')).join(''),\n\
         tool: r(5, 5, 30, 8, 'fill-base-100 stroke-base-content/40') + bar(5, 18, 30, 7, 'fill-base-content/40'),\n\
       };\n\
       const CG = {\n\
         list: [0, 1, 2].map(j => r(4, 4 + j * 8, 32, 6, 'fill-base-100 stroke-violet-600')).join(''),\n\
         'card-grid': [0, 1, 2, 3].map(j => r(4 + (j % 2) * 17, 4 + (j >> 1) * 12, 15, 10, 'fill-base-100 stroke-violet-600')).join(''),\n\
-        table: [0, 1, 2, 3].map(j => bar(4, 5 + j * 6, 32, 1.5, 'fill-blue-600')).join('') + [0, 1].map(j => bar(16 + j * 10, 4, 1.5, 22, 'fill-blue-600')).join(''),\n\
-        deck: r(5, 3, 30, 24, 'fill-base-100 stroke-violet-600', { sw: 1.2 }),\n\
+        grid: [0, 1, 2, 3].map(j => bar(4, 5 + j * 6, 32, 1.5, 'fill-blue-600')).join('') + [0, 1].map(j => bar(16 + j * 10, 4, 1.5, 22, 'fill-blue-600')).join(''),\n\
+        'deck-page': r(5, 3, 30, 24, 'fill-base-100 stroke-violet-600', { sw: 1.2 }),\n\
       };\n\
 \n\
       const strip = (x, y, w, h) => r(x, y + 3, 6, h - 6, 'fill-base-100 stroke-violet-600') + r(x + 9, y, w - 18, h, 'fill-base-100 stroke-violet-600') + r(x + w - 6, y + 3, 6, h - 6, 'fill-base-100 stroke-violet-600');\n\
@@ -38149,32 +38123,9 @@ function registerMapModel() {\n\
           host: N(0, 0, 84, 30) + r(6, 5, 72, 20, 'fill-base-100 stroke-base-content/40'),\n\
         } };\n\
     };\n\
-    const modelKindsSvg = (def) => {\n\
-      const S = modelSketches(), g = S.g;\n\
-\n\
-      const label = (x, y, s) => `<text x=\"${x}\" y=\"${y}\" font-size=\"14\" class=\"fill-base-content\">${esc(s)}<tspan dx=\"5\" class=\"fill-base-content/60\" aria-hidden=\"true\">›</tspan></text>`;\n\
-      const head = (x, cls) => (k, n) => `<text x=\"${x}\" y=\"20\" font-size=\"16\" font-weight=\"700\" text-anchor=\"middle\" class=\"${cls}\">${esc(n)}<tspan dx=\"5\" aria-hidden=\"true\">›</tspan></text>`;\n\
-      const extra = [];\n\
-      [['object', head(80, C.unitInk)], ['collection', head(240, C.collInk)]]\n\
-        .forEach(([k, h]) => extra.push(modelMark(def, k, h(k, modelName(def, k)))));\n\
-      Object.entries(S.object).forEach(([k, p], j) => extra.push(modelMark(def, k, g(12, 34 + j * 40, p) + label(62, 54 + j * 40, modelName(def, k)))));\n\
-      Object.entries(S.collection).forEach(([k, p], j) => extra.push(modelMark(def, k, g(172, 34 + j * 40, p) + label(222, 54 + j * 40, modelName(def, k)))));\n\
-      extra.push('<path d=\"M160,8 L160,190\" class=\"stroke-base-content/15\" stroke-width=\"1.5\"/>');\n\
-      const rows = (o, at) => Object.entries(o).forEach(([k, p], i) => { const y = at + i * 39; extra.push(modelMark(def, k, g(12, y, p) + label(108, y + 20, modelName(def, k)))); });\n\
-      extra.push(modelMark(def, 'arrangement', '<text x=\"10\" y=\"214\" font-size=\"16\" class=\"fill-base-content\" font-weight=\"700\">Arrangements<tspan dx=\"5\" aria-hidden=\"true\">›</tspan></text>'));\n\
-      rows(S.joins, 226);\n\
-      extra.push('<text x=\"10\" y=\"440\" font-size=\"14\" class=\"fill-base-content/70\" font-weight=\"700\">Holding whole views</text>');\n\
-      rows(S.holds, 450);\n\
-      return `<svg viewBox=\"0 0 320 528\" class=\"block w-full max-w-[30rem] h-auto mx-auto\" font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif\" role=\"img\" aria-label=\"The kinds of object and collection, and the arrangements that join them\">${extra.join('')}</svg>`;\n\
-    };\n\
-\n\
- \n\
-    const MODEL_SWATCH = { frame: 'bg-accent/10 border-accent/60', body: 'bg-info/10 border-info/60', object: 'bg-secondary/10 border-secondary/60',\n\
-      collection: 'bg-primary/10 border-primary/60', item: 'bg-secondary/10 border-secondary/60', arrangement: 'bg-base-100 border-base-content/40' };\n\
-    const modelPic = id => {\n\
-      if (MODEL_SWATCH[id]) return `<span class=\"block h-6 w-8 rounded-md border ${MODEL_SWATCH[id]}\" aria-hidden=\"true\"></span>`;\n\
-      const S = modelSketches(), one = S.object[id] || S.collection[id], wide = !one;\n\
-      return `<svg viewBox=\"-1 -1 ${wide ? 86 : 42} 34\" class=\"block h-6 ${wide ? 'w-16' : 'w-8'}\" aria-hidden=\"true\">${one || S.joins[id] || S.holds[id] || ''}</svg>`;\n\
+    const modelPic = (S, code) => {\n\
+      const one = S.object[code] || S.collection[code];\n\
+      return `<svg viewBox=\"-1 -1 ${one ? 42 : 86} 34\" class=\"block h-6 ${one ? 'w-8' : 'w-16'}\" aria-hidden=\"true\">${one || S.joins[code] || S.holds[code] || ''}</svg>`;\n\
     };\n\
 \n\
  \n\
@@ -38236,72 +38187,68 @@ function registerMapModel() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-          <section x-show=\"mapTab==='model'\" data-pattern=\"figure\">\n\
+          <section x-show=\"mapTab==='model'\" data-pattern=\"linked-swiper\">\n\
             <p x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></p>\n\
-            ${figureFrame({ id: 'model', rows: 'modelRows', title: \"modelTerm?.name || ''\", detail: `\n\
-              <template x-if=\"modelTerm\">\n\
-                <div class=\"flex flex-col gap-2\">\n\
-                  <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
-                    <span class=\"badge badge-sm badge-ghost\" x-text=\"modelTerm.kind\"></span>\n\
-                  </div>\n\
-                  <p class=\"text-base\" x-text=\"modelTerm.gloss\"></p>\n\
-                  <p x-show=\"modelTerm.test\" class=\"text-sm text-base-content/60\"><span class=\"font-medium\">Test:</span> <span x-text=\"modelTerm.test\"></span></p>\n\
-\n\
-\n\
-                  <div x-show=\"modelTerm.sketch || modelTerm.parts?.length\" class=\"flex flex-col @xl:flex-row gap-4 @xl:items-start\">\n\
-                    <div x-show=\"modelTerm.sketch\" class=\"flex flex-col gap-1.5 shrink-0\" data-diagram=\"map-model-pattern\" x-html=\"modelTerm.sketch\"></div>\n\
-                    <ul x-show=\"modelTerm.parts?.length\" class=\"flex flex-col gap-1 min-w-0\" data-part=\"list\">\n\
-                      <template x-for=\"p in (modelTerm.parts || [])\" :key=\"p.part\">\n\
-                        <li class=\"text-base\" data-part=\"item\"><code class=\"font-mono\" x-text=\"p.part\"></code>\n\
-                          <span x-text=\"p.gloss\"></span><span x-show=\"p.optional\" class=\"text-sm text-base-content/50\"> (optional)</span></li>\n\
-                      </template>\n\
-                    </ul>\n\
-                  </div>\n\
-                  <div x-show=\"modelTerm.codes.length\" class=\"flex flex-wrap gap-1.5\">\n\
-                    <template x-for=\"c in modelTerm.codes\" :key=\"c.key\">\n\
-                      <button type=\"button\" class=\"${mapChip} ${mapChipOff}\" @click=\"modelSel = c.key\" :data-at=\"'model-code-' + c.key\">\n\
-                        <span x-text=\"c.name\"></span><span class=\"tabular-nums text-base-content/50\" x-text=\"c.n\"></span></button>\n\
-                    </template>\n\
-                  </div>\n\
-                  <div x-show=\"modelTerm.axis\" class=\"flex flex-col gap-1.5\">\n\
-                    <div class=\"flex items-center gap-2\">\n\
-                      <span class=\"text-sm text-base-content/60\" x-text=\"window.plural(modelTerm.units.length, 'page or tab coded with it', 'pages and tabs coded with it')\"></span>\n\
-                      <button x-show=\"modelTerm.units.length && (modelTerm.axis in patPick)\" type=\"button\" class=\"btn btn-ghost btn-xs\" @click=\"modelShowUnits()\">Show on the Pages tab <i class=\"ph ph-arrow-right\"></i></button>\n\
-                    </div>\n\
-                    <div class=\"flex flex-wrap gap-1.5\">\n\
-                      <template x-for=\"u in modelTerm.units.slice(0, 24)\" :key=\"u.unit\">\n\
-                        <span class=\"badge badge-ghost\" x-text=\"u.label\"></span>\n\
-                      </template>\n\
-                      <span x-show=\"modelTerm.units.length > 24\" class=\"text-sm text-base-content/50\" x-text=\"'and ' + (modelTerm.units.length - 24) + ' more'\"></span>\n\
-                    </div>\n\
-                  </div>\n\
-                </div>\n\
-              </template>`,\n\
-              figures: '<div class=\"grid gap-8 @5xl:grid-cols-2 items-start\"><div data-diagram=\"map-model-tree\" x-html=\"modelTree\"></div><div data-diagram=\"map-model-kinds\" x-html=\"modelKinds\"></div></div>',\n\
-              phone: '<div data-diagram=\"map-model-tree\" data-at=\"diagram-map-model-tree-phone\" x-html=\"modelTree\"></div>' })}\n\
+            <div x-show=\"modelRows.length\" data-model-root data-at=\"model-strip\"\n\
+                 x-effect=\"mapTab === 'model' && modelRows.length && $nextTick(() => modelMount($el))\">\n\
+              <div role=\"tree\" aria-label=\"A page and what it holds\" data-part=\"list\" data-diagram=\"map-model-tree\" class=\"px-1 py-0.5\"><div role=\"presentation\" x-html=\"modelTree\"></div></div>\n\
+              <div data-part=\"detail\" data-at=\"model-detail\"></div>\n\
+            </div>\n\
           </section>\n\
       `,\n\
 \n\
-      get modelTree(){ return this.mapKit, modelTreeSvg((l) => this.modelDef(l), this.modelSel); },\n\
-      get modelKinds(){ return modelKindsSvg((l) => this.modelDef(l)); },\n\
+      get modelTree(){ return this.patReg ? modelTreeHtml(k => this.modelLookup(k)) : ''; },\n\
 \n\
 \n\
-      get modelSel(){ return this.figSel('model'); },\n\
-      set modelSel(v){ this.figPick('model', v || ''); },\n\
 \n\
-\n\
+      modelSel: '',\n\
+      modelAt: '',\n\
+      init(){ const q = new URLSearchParams(location.search); if (q.get('tab') === 'model') this.modelGo(q.get('term')); },\n\
+      modelGo(term){\n\
+        const frame = /^frame:/.test(term || '');\n\
+        this.modelAt = frame ? term : '';\n\
+        this.modelSel = frame ? 'dim:frame' : term || '';\n\
+      },\n\
+      addressed({ term }) {\n\
+        this.modelGo(term);\n\
+        this.$nextTick(() => this.modelMount(this.$root.querySelector('[data-model-root]')));\n\
+      },\n\
+ \n\
  \n\
       get modelRows(){\n\
-        const def = id => this.modelDef(id), row = (id, depth) => { const d = def(id);\n\
-          return d && { key: d.key, depth, title: d.name, sub: '', pic: modelPic(id), kids: 0 }; };\n\
-        return [\n\
-          ...['frame', 'body'].map(id => row(id, 0)),\n\
-          row('object', 0), ...['figure', 'document', 'record', 'tool'].map(id => row(id, 1)),\n\
-          row('collection', 0), ...['list', 'card-grid', 'table', 'deck', 'item'].map(id => row(id, 1)),\n\
-          row('arrangement', 0), ...MODEL_FAMILIES.arrangement.codes.map(id => row(id, 1)),\n\
-        ].filter(Boolean).filter((r, i, a) => a.findIndex(x => x.key === r.key) === i);\n\
+        if (!this.patReg) return [];\n\
+        return [...new Set(MODEL_NODES.map(n => n.key).filter(Boolean))].map(k => this.modelLookup(k)).filter(Boolean);\n\
+      },\n\
+      modelMount(root){\n\
+        return this.strip(root, { sel: 'modelSel', rows: () => this.modelRows, id: t => t.key, name: t => ({ title: t.name }),\n\
+          card: (t, el, full) => this.modelCard(t, full), drawn: (el, full) => this.modelDrawn(el, full, root),\n\
+          picked: (key, via) => {\n\
+            this._modelLast = via === 'deck' ? key : '';\n\
+            if (this.mapTab === 'model') window.__app?.setMapCtx?.({ term: key });\n\
+          },\n\
+ \n\
+ \n\
+          decked: () => setTimeout(() => {\n\
+            const go = this._modelNext, last = this._modelLast;\n\
+            this._modelNext = null; this._modelLast = '';\n\
+            if (go) go();\n\
+            else if (last && last !== this.modelSel) this.stripAt(root)?.pick(last);\n\
+          }, 0),\n\
+          noun: 'term', splitter: 'map-model', listMax: 'max-h-[min(36dvh,24rem)]', deck: { title: 'Model', icon: 'ph-intersect-three' } });\n\
+      },\n\
+      _modelNext: null,\n\
+      _modelLast: '',\n\
+ \n\
+ \n\
+      modelDrawn(el, full, root){\n\
+        for (const b of el.querySelectorAll('[data-model-go]')) b.onclick = () => this.stripAt(root)?.pick(b.dataset.modelGo);\n\
+        for (const b of el.querySelectorAll('[data-model-units]')) b.onclick = () => {\n\
+          const go = () => this.modelShowUnits(b.dataset.modelUnits);\n\
+          if (!full) return go();\n\
+          this._modelNext = go;\n\
+          this.stripAt(root)?.closeDeck();\n\
+        };\n\
+        if (!full && this.modelAt) this.$nextTick(() => el.querySelector('[data-model-at]')?.scrollIntoView({ block: 'nearest' }));\n\
       },\n\
  \n\
  \n\
@@ -38325,22 +38272,16 @@ function registerMapModel() {\n\
         const c = (R.codes || []).find(r => r.axis === src && r.code === id);\n\
         return c && { key, kind: (R.dims || []).find(d => d.dimension === src)?.name || src, name: c.name, gloss: c.gloss, test: c.test, axis: src, code: id };\n\
       },\n\
-      modelDef(id){\n\
-        const t = this.modelLookup(MODEL_TERMS[id]?.key);\n\
-        return t && { ...t, on: t.key === this.modelSel };\n\
-      },\n\
- \n\
+\n\
  \n\
 \n\
-      get modelTerm(){\n\
-        const t = this.modelLookup(this.modelSel);\n\
-        if (!t) return null;\n\
+      modelTerm(t){\n\
         const R = this.patReg, rows = R.rows || [];\n\
         const codesOf = (u, axis) => window.Csv.list(u[axis]).map(x => x.split(':')[0]);\n\
         if (t.family) return { ...t, units: [], codes: MODEL_FAMILIES[t.family].codes.map(k => (R.codes || []).find(c => c.axis === 'body' && c.code === k)).filter(Boolean)\n\
           .map(c => ({ key: 'body:' + c.code, name: c.name, n: rows.filter(u => codesOf(u, 'body').includes(c.code)).length })) };\n\
         if (t.dim) return { ...t, units: [], codes: (R.codes || []).filter(c => c.axis === t.dim)\n\
-          .map(c => ({ key: t.dim + ':' + c.code, name: c.name, n: rows.filter(u => codesOf(u, t.dim).includes(c.code)).length })) };\n\
+          .map(c => ({ ...c, key: t.dim + ':' + c.code, n: rows.filter(u => codesOf(u, t.dim).includes(c.code)).length })) };\n\
         if (t.part) return { ...t, units: [], codes: (R.codes || []).filter(c => window.Csv.list(c.parts).some(p => p.replace(/\\?$/, '') === t.part))\n\
           .map(c => ({ key: c.axis + ':' + c.code, name: c.name, n: rows.filter(u => codesOf(u, c.axis).includes(c.code)).length })) };\n\
         const units = rows.filter(u => codesOf(u, t.axis).includes(t.code)).sort((a, b) => a.label.localeCompare(b.label));\n\
@@ -38351,12 +38292,35 @@ function registerMapModel() {\n\
           return { part: k, gloss: r?.gloss || '', optional: p.endsWith('?') }; });\n\
         return { ...t, units, codes: [], sketch: t.axis === 'body' ? modelPatternSvg(t.code) : '', parts };\n\
       },\n\
+      modelCard(row, full){\n\
+        const t = this.modelTerm(row), aka = MODEL_NODES.find(n => n.key === t.key)?.aka;\n\
+        const units = (c, n, label) => `<button type=\"button\" class=\"btn btn-ghost btn-sm shrink-0 cursor-pointer tabular-nums hover:text-primary\" data-model-units=\"${esc(c)}\" aria-label=\"${esc(label)}\">${n}<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>`;\n\
+        const more = t.units.length - 24;\n\
+        return `<article class=\"@container flex flex-col gap-3 ${full ? 'text-xl leading-8' : 'text-base'}\" data-model-card=\"${esc(t.key)}\">`\n\
+          + (full ? `<h2 class=\"font-semibold\" data-show-deck-title>${esc(t.name)}</h2>` : '')\n\
+          + `<div class=\"flex flex-wrap items-center gap-2\"><span class=\"badge badge-sm badge-ghost\">${esc(t.kind)}</span>${aka ? `<span class=\"text-base-content/70\">also called ${esc(aka)}</span>` : ''}</div>`\n\
+          + `<p>${esc(t.gloss)}</p>`\n\
+          + (t.test ? `<p class=\"text-base-content/70\"><span class=\"font-medium\">Test:</span> ${esc(t.test)}</p>` : '')\n\
  \n\
-      modelShowUnits(){\n\
-        const t = this.modelTerm;\n\
-        if (!t?.axis || !(t.axis in this.patPick)) return;\n\
+          + (t.sketch || t.parts?.length ? '<div class=\"flex flex-col gap-4 @xl:flex-row @xl:items-start\">'\n\
+            + (t.sketch ? `<div class=\"w-full max-w-[17rem] shrink-0\" data-diagram=\"map-model-pattern\">${t.sketch}</div>` : '')\n\
+            + (t.parts?.length ? `<ul class=\"flex min-w-0 flex-col gap-1\">${t.parts.map(p => `<li><code class=\"font-mono\">${esc(p.part)}</code> ${esc(p.gloss)}${p.optional ? ' <span class=\"text-base-content/60\">(optional)</span>' : ''}</li>`).join('')}</ul>` : '') + '</div>' : '')\n\
+ \n\
+          + (t.dim === 'frame' ? `<ul class=\"flex flex-col\">${t.codes.map(c => `<li class=\"flex items-start gap-3 border-t border-base-200 py-2${c.key === this.modelAt ? ' bg-primary/10\" data-model-at=\"' : ''}\" data-at=\"model-code-${esc(c.key)}\">`\n\
+              + `<i class=\"ph ${esc(c.icon)} mt-1 text-lg text-base-content/60\" aria-hidden=\"true\"></i><div class=\"min-w-0 flex-1\"><span class=\"font-semibold\">${esc(c.name)}</span> ${esc(c.gloss)}${c.test ? `<div class=\"text-base-content/70\"><span class=\"font-medium\">Test:</span> ${esc(c.test)}</div>` : ''}</div>`\n\
+              + (c.n ? units(c.key, c.n, `Show ${window.plural(c.n, 'page')} with ${c.name} on the Pages tab`) : `<span class=\"px-3 tabular-nums text-base-content/60\">0</span>`) + '</li>').join('')}</ul>`\n\
+            : t.codes.length ? `<div class=\"flex flex-wrap gap-1.5\">${t.codes.map(c => `<button type=\"button\" class=\"${mapChip} ${mapChipOff}\" data-model-go=\"${esc(c.key)}\" data-at=\"model-code-${esc(c.key)}\"><span>${esc(c.name)}</span><span class=\"tabular-nums text-base-content/60\">${c.n}</span></button>`).join('')}</div>` : '')\n\
+          + (t.axis ? `<div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"text-base-content/70\">${esc(window.plural(t.units.length, 'page or tab coded with it', 'pages and tabs coded with it'))}</span>`\n\
+            + (t.units.length && t.axis in this.patPick ? `<button type=\"button\" class=\"btn btn-ghost btn-sm cursor-pointer hover:text-primary\" data-model-units=\"${esc(t.key)}\">Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>` : '') + '</div>'\n\
+            + `<div class=\"flex flex-wrap items-center gap-1.5\">${t.units.slice(0, 24).map(u => `<span class=\"badge badge-ghost\">${esc(u.label)}</span>`).join('')}${more > 0 ? `<span class=\"text-base-content/60\">and ${more} more</span>` : ''}</div></div>` : '')\n\
+          + '</article>';\n\
+      },\n\
+\n\
+      modelShowUnits(key){\n\
+        const [axis, code] = key.split(':');\n\
+        if (!(axis in this.patPick)) return;\n\
         this.patClear();\n\
-        this.patPickSet(t.axis, t.code);\n\
+        this.patPickSet(axis, code);\n\
         this.setTab('units');\n\
       },\n\
     };\n\
@@ -51246,7 +51210,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
  \n\
-      FIG_CTX: { structure: 'node', model: 'term' },\n\
+      FIG_CTX: { structure: 'node' },\n\
       _compFrames: 0,\n\
       _figLocal: {},\n\
       _figScroll: {},\n\
@@ -143015,20 +142979,19 @@ window.FabTuck = {\n\
  \n\
   const TAB_LEDES = 'docs/map-tabs.csv';\n\
 \n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
- \n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
   const figStepBtns = (id, rows) => `\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" @click=\"figStep('${id}', ${rows}, -1)\" aria-label=\"Previous\" data-title-tip=\"Previous\"><i class=\"ph ph-caret-up text-base\"></i></button>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" @click=\"figStep('${id}', ${rows}, 1)\" aria-label=\"Next\" data-title-tip=\"Next\"><i class=\"ph ph-caret-down text-base\"></i></button>`;\n\
-  const figureFrame = ({ id, figures, detail, rows, title, phone = '' }) => `\n\
+  const figureFrame = ({ id, figures, detail, rows, title }) => `\n\
     <div class=\"@container\" data-shown=\"content\" data-figure=\"${id}\">\n\
       <div class=\"hidden @3xl:grid gap-6 items-start\" :class=\"figSel('${id}') ? '@3xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]' : ''\">\n\
         <div class=\"min-w-0\" x-init=\"figMeasure('${id}', $el)\" @click=\"figTap('${id}', $event)\" @keydown.enter.prevent=\"figTap('${id}', $event)\" @keydown.space.prevent=\"figTap('${id}', $event)\">${figures}</div>\n\
@@ -143041,14 +143004,12 @@ window.FabTuck = {\n\
         </aside>\n\
       </div>\n\
       <div class=\"@3xl:hidden\">\n\
-        ${phone ? `<div x-show=\"!figSel('${id}')\" class=\"min-w-0 mb-4\" @click=\"figTap('${id}', $event)\" @keydown.enter.prevent=\"figTap('${id}', $event)\">${phone}</div>` : ''}\n\
         <div x-show=\"!figSel('${id}')\" role=\"list\" data-part=\"list\" data-at=\"${id}-list\" class=\"flex flex-col\">\n\
           <template x-for=\"r in ${rows}\" :key=\"r.key + ':' + r.depth\">\n\
             <button type=\"button\" role=\"listitem\" @click=\"figPick('${id}', r.key)\" :data-node=\"r.key\" :class=\"FIG_INDENT[Math.min(r.depth, 5)]\"\n\
                     class=\"flex items-center gap-2.5 pr-2 py-2 min-h-11 border-b border-base-200 text-left cursor-pointer hover:bg-base-200\" data-part=\"item\">\n\
-              <span x-show=\"!r.icon && !r.pic\" class=\"size-2.5 shrink-0 rounded-full\" :class=\"FIG_DOT[r.tone] || FIG_DOT.neutral\"></span>\n\
+              <span x-show=\"!r.icon\" class=\"size-2.5 shrink-0 rounded-full\" :class=\"FIG_DOT[r.tone] || FIG_DOT.neutral\"></span>\n\
               <i x-show=\"r.icon\" class=\"ph shrink-0 text-lg text-base-content/70\" :class=\"r.icon\" aria-hidden=\"true\"></i>\n\
-              <span x-show=\"r.pic\" class=\"shrink-0\" x-html=\"r.pic || ''\"></span>\n\
               <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium truncate\" x-text=\"r.title\"></span>\n\
                 <span x-show=\"r.sub\" class=\"block text-sm text-base-content/60 truncate\" x-text=\"r.sub\"></span></span>\n\
               <span x-show=\"r.kids\" class=\"text-sm text-base-content/50 tabular-nums\" x-text=\"r.kids\"></span>\n\

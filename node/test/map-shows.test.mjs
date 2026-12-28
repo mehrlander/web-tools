@@ -952,35 +952,56 @@ const MANY = Array.from({ length: 30 }, (_, i) => String(30 - i).padStart(2, '0'
 const LISTS = { ...UFILES, [HUB + ':data/ui-units/units.csv']: csv([...UNITS, ...MANY.map((n) => ['web-tools:pages/n' + n, 'aaa1111', 'web-tools', '3', '', 'page', '', 'Note ' + n, '', 'pages/n' + n + '.html'])]),
   [HUB + ':data/ui-units/coded.csv']: csv([...CODED, ...MANY.map((n) => ['web-tools:pages/n' + n, 'tabs;lede', 'list', 'same', 'make', '', '', '', '', 'house', '', '', '', ''])]) };
 
-test('Model draws a page and what it holds, and a mark says what it is, its parts and the pages coded with it', async () => {
+test('Model lists its terms as a tree over their cards: a tap, a swipe and full screen move both', async () => {
   const m = await see('model', LISTS, { app: { goMapTab(t) { this.mapTab = t; } } });
-  await m.reads('Page [Also called chrome: how the reader chooses what the body shows] [Frame] Frame ... Collection a run of items › [one entry of the list] [Item] Item an object');
-  // The phone's list of the same marks, each with its sketch.
-  const phone = () => m.all('[data-at="model-list"] [data-part="item"]');
-  assert.deepEqual(phone().map((r) => r.textContent.replace(/\s+/g, ' ').trim().replace(/ 0$/, '')), ['Frame', 'Body', 'Object', 'Figure', 'Document', 'Fields', 'Tool',
-    'Collection', 'List', 'Card grid', 'Grid', 'Deck page', 'Item', 'Arrangement', 'List and detail', 'Header over swiper', 'Linked list and swiper', 'Source beside claim', 'Stacked lists', 'App split', 'Host']);
-  assert.deepEqual(phone().filter((r) => !r.querySelector('svg')?.childElementCount && !r.querySelector('span[aria-hidden="true"]')).map(words), [], 'a mark without its sketch');
-  const pressed = () => [...new Set(m.all('[data-node][aria-pressed="true"]').map((e) => e.getAttribute('aria-label')))];
-  const pick = (key) => m.tap(`[data-diagram] [data-node="${key}"]`);
-  await pick('dim:frame');
-  await m.reads('Frame ... Dimension ... Tabs 32 ... Lede 31 Search box 1 Count chips 0');
-  assert.deepEqual(pressed(), ['Frame']);
+  await m.reads('Shell bars and buttons around every page Page Frame tabs, lede, search, chips Body ... Object one object Figure Document Fields Tool Collection inside some objects Collection a run of items List Card grid Grid Deck page Item an object Arrangement ... Overlay');
+  const root = await until(() => m.el.querySelector('[data-model-root]'), 'the strip');
+  const strip = await until(() => m.frame.stripAt(root), 'the cards');
+  // The rows in reading order, Collection once: each has a card, and each card a row.
+  assert.deepEqual([...new Set(m.all('[data-model-root] [data-row]').map((r) => r.dataset.row))], [...strip.slides()].map((c) => c.id));
+  assert.deepEqual(m.all('[data-model-root] [data-row^="body:"]').filter((r) => !r.querySelector('svg')?.childElementCount).map(words), [], 'a pattern without its sketch');
+  const picked = () => m.all('[data-model-root] [aria-selected="true"]').map((r) => r.dataset.row);
+  const card = () => [...m.el.querySelectorAll('[data-model-card]')].find((c) => c.dataset.modelCard === m.part.modelSel);
+  const shows = async (key, text) => {
+    await until(() => m.part.modelSel === key && card(), key + ' picked');
+    await m.reads(text, card);
+    assert.deepEqual([...new Set(picked())], [key]);
+  };
+  const pick = (key) => m.tap(`[data-model-root] [data-row="${key}"]`);
+  await shows('dim:frame', 'Dimension also called chrome ... Tabs ... Lede ... Test: it names the rows ... 31 Search box ... 1 Count chips ... 0');
+  assert.equal(m.address().term, undefined, 'the first card leaves the address alone');
   await pick('part:item');
-  await m.reads('Part one entry of the list List 32 Card grid 0 List and detail 1 Linked list and swiper 0');
-  await pick('body:list');
-  await m.reads(`List ... Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list group ... (optional) title
+  await shows('part:item', 'Part one entry of the list List 32 Card grid 0 List and detail 1 Linked list and swiper 0');
+  assert.equal(m.address().term, 'part:item');
+  await pick('family:collection');
+  await shows('family:collection', 'a run of items');
+  assert.equal(picked().length, 2, 'both of its rows');
+  (await until(() => card().querySelector('[data-model-go="body:list"]'), 'the chip List')).click();
+  await shows('body:list', `Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list group ... (optional) title
     ... 32 pages and tabs coded with it Show on the Pages tab Map: Two Note 01 Note 02 Note 03 ... Note 23 and 8 more`);
-  assert.deepEqual(pressed(), ['List']);
-  await pick('body:figure');
-  await m.reads('Figure ... 0 pages and tabs coded with it');
-  await until(() => !/Show on the Pages tab/.test(words(m.el)), 'no way to pages there are none of');
+  // A swipe, once the strip has come to the card picked.
+  const track = card().closest('section').parentElement, at = strip.slides().findIndex((c) => c.id === 'body:list');
+  await until(() => track.scrollLeft === at * track.clientWidth, 'the strip at List');
+  track.scrollTo({ left: (at + 1) * track.clientWidth });
+  await shows('body:card-grid', 'one card per item ... 0 pages and tabs coded with it');
+  assert.equal(card().querySelector('[data-model-units]'), null, 'no way to pages there are none of');
+  // Full screen: a slide moves the list, and closing leaves the last card read.
+  m.el.querySelector('[data-model-root] [data-swipe-cards]').click();
+  await deckReads('Card grid');
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await until(() => picked().join() === 'body:grid', 'the row of the card slid to');
+  await deckShut();
+  await shows('body:grid', 'column headers');
   await pick('body:list');
-  await m.button('Show on the Pages tab');
+  await shows('body:list', 'Show on the Pages tab');
+  card().querySelector('[data-model-units]').click();
   await m.reads('Job All 32');
+  // A link to a control of the frame opens Frame's card at it.
   window.__app.mapTab = 'model';
-  await pick('dim:frame');
-  await m.tap('[data-at="model-code-frame:lede"]');
-  await m.button('Show on the Pages tab');
+  m.part.addressed({ term: 'frame:lede' });
+  await shows('dim:frame', 'Lede');
+  assert.match(words(await until(() => card().querySelector('[data-model-at]'), 'the control named')), /^Lede/);
+  card().querySelector('[data-model-units="frame:lede"]').click();
   await m.reads('Job All 31');
   await m.done();
 });
