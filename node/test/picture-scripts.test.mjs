@@ -17,9 +17,9 @@ import { git, GIT_ENV, put, scratch, scratchRepo } from './scratch-git.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import * as recipes from '../build/ui-recipes.mjs';
 
-const OWN = ['node/render/no-fab.mjs', 'component-shots', 'diagram-shots', 'ui-shots', 'ui-instances', 'pages-shots', 'repo-pages-shots', 'verify-build', 'ui-recipes', 'shot-store', 'registries-load',
+const OWN = ['component-shots', 'diagram-shots', 'ui-shots', 'ui-instances', 'pages-shots', 'repo-pages-shots', 'verify-build', 'ui-recipes', 'shot-store', 'registries-load',
   'kit-shim', 'commit-rules'].map(n => `node/build/${n}.mjs`)
-  .concat('node/render/api-tally.mjs', 'node/repo-root.mjs', 'node/workspace-paths.mjs', 'lib/kits/csv.js', 'lib/kits/page-thumbs.js', 'lib/kits/repo-address.js');
+  .concat('node/render/api-tally.mjs', 'node/render/no-fab.mjs', 'node/repo-root.mjs', 'node/workspace-paths.mjs', 'lib/kits/csv.js', 'lib/kits/page-thumbs.js', 'lib/kits/repo-address.js');
 const THUMBS = 'thumbs/mehrlander/web-tools/', UNITS = THUMBS + 'ui-units/', DIAGRAMS = THUMBS + 'diagrams/';
 const OLD = '2026-01-02';
 const mark = { slots: [{ k: 'frame', n: 'Tabs', box: [0, 0, 1, 0.1] }], comps: [], unseen: [] };
