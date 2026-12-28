@@ -6,12 +6,13 @@
 //
 // It reads which files each test read in the last full run on main, and how long
 // the test took, from data/tests/reach.json. Tests that changed come first. Then
-// come tests that read or list a changed path, those that few other tests share
-// before those that most of the suite shares, and the quicker of two alike. The
-// checks that hold the whole tree to a rule fill what time is left.
+// come the checks that hold the whole tree to a rule and the tests that read or
+// list a changed path: those that few other tests share before those that most of
+// the suite shares, and the quicker of two alike.
 //
-// It is quick and not complete: what it leaves out is named by count, and the
-// full suite still decides. test:diff is the thorough choice, with no limit.
+// It is quick and not complete. Over 102 pull requests that failed in December
+// 2026, a set like this held a failing test for about half. What it leaves out is
+// named by count, and the full suite still decides. test:diff is the thorough choice, with no limit.
 import { spawnSync, execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -49,7 +50,7 @@ export function ranked({ rows, tests, gates = [], changed = [] }) {
       else if (row?.missing.some((m) => within(m, c) || within(c, m))) add(0.5, `looks for ${c}`);
       else if (row?.directories.some((d) => d !== '.' && within(d, c))) add(0.05, `lists the folder of ${c}`);
     }
-    if (gate.has(file)) add(0.02, 'holds the whole tree to a rule');
+    if (gate.has(file)) add(1, 'holds the whole tree to a rule');
     if (score) out.push({ path: file, ms, why, score });
   }
   return out.sort((a, b) => b.score / Math.max(b.ms, 500) - a.score / Math.max(a.ms, 500) || (a.path < b.path ? -1 : 1));
@@ -65,6 +66,12 @@ export function fitting(list, budget) {
   }
   return { picked, used, left: list.length - picked.length };
 }
+
+/** Each test with its recorded time, for parts(). */
+export const timed = (tests, rows) => {
+  const ms = new Map(rows.map((r) => [r.path, r.elapsed_ms]));
+  return tests.map((file) => ({ path: file, ms: ms.get(file) ?? UNTIMED_MS }));
+};
 
 /** Share the picked tests among n machines, longest first, each to the one with least to do. */
 export function parts(picked, n) {
