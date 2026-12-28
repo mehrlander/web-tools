@@ -82,7 +82,7 @@ lib/kits/fab-peek.js,FabPeek,"Peek on the page in view, and what an element pick
 lib/kits/fab-probe.js,FabProbe,"the floor panel's Probe tab, a page's events and timings as they happen (window.FabProbe).",255,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-refs.js,FabRefs,"the head of the sidebar's Render tab, the repository, branch, commit and file a view is rendered at (window.FabRefs).",1425,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-ring.js,FabRing,the ring of circles a long press on the launcher opens (window.FabRing).,671,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-search.js,FabSearch,"the floor panel's Files tab, a search over the estate and the folders it covers (window.FabSearch).",828,no,no,1,lib/alpineComponents/fab.js,yes
+lib/kits/fab-search.js,FabSearch,"the floor panel's Files tab, a search over the estate and the folders it covers (window.FabSearch).",827,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-stage.js,FabStage,"the floor panel's Stage tab, the staged set (window.FabStage).",579,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-take.js,FabTake,taking a page away (window.FabTake).,615,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-text.js,FabText,"the sidebar's Text tab, what a page or a passage says (window.FabText).",805,no,no,1,lib/alpineComponents/fab.js,yes

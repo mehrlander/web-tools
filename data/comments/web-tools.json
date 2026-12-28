@@ -109561,6 +109561,14 @@
 
 ["comment","{t, method, url, host, kind, bytes}",[],[]]
 ]],
+["node/render/no-fab.mjs",[
+["header",[
+"Styles for a picture without the floating button (the FAB). A page keeps no",
+"room for it (node/test/fab-no-clearance.test.mjs), and a picture that shows",
+"it over the page invites the reader of the picture to make some. The style",
+"lasts for the picture alone, reaches framed pages, and moves nothing."
+],[],[]]
+]],
 ["node/render/page-measures.mjs",[
 ["header",[
 "Run the page-measures pass (screenshot.mjs --measure) over a set of pages",
@@ -117236,6 +117244,11 @@
 "      [--query <k=v&...>] [--hash <fragment>] [--out <png>] [--width N]",
 "      [--height N] [--wait MS] [--full] [--touch] [--scale N] [--script <file>]",
 "      [--eval <js>] [--measure] [--clip <selector>] [--now <ISO time>]",
+"      [--fab]",
+"",
+"The floating button (the FAB) is left out of the picture, since a page keeps",
+"no room for it and need not be judged with it on top. --fab shows it. So does",
+"a page, --script or --clip that names it, which is a picture of the button.",
 "",
 "--now starts the page's clock at that time, and it runs on from there: two",
 "pictures of one page then show the same time, whenever each was taken.",
@@ -117286,6 +117299,8 @@
 "`wrote: <png>` is printed for a picture this run made. A run that made none",
 "says so and exits 1, and leaves an earlier picture of that name as it was."
 ],[],[]],
+
+["comment","Whether the picture shows the floating button (--fab in the header).",[],[]],
 
 ["comment",[
 "In --build mode, rewrite the page's entry.js import to the local dist build",
@@ -133026,7 +133041,7 @@
 "layout for the sake of the FAB.\"",
 "",
 "The test reads every .js and .html file under lib/, app/ and pages/ and",
-"fails on five signs of such room:",
+"fails on six signs of such room:",
 "  1. a padding, margin or scroll-margin class or style computed from --fab-bottom;",
 "  2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);",
 "  3. a comment line that names the launcher (FAB, launcher, floater, floating",
@@ -133039,6 +133054,9 @@
 "  5. a comment that names the launcher, with an `edge:` over 8px in one of the",
 "     two lines of code after it. That is the margin PanelTip.place",
 "     (lib/kits/panel-tip.js) keeps, 8px by default, and it already ends above the bar.",
+"  6. an empty element hidden from readers (aria-hidden) and 40px or more wide",
+"     or high, with no colour, border or picture: a spacer. Comments are not",
+"     asked, since the inspection page kept the button's room this way unsaid.",
 "Room that says nothing of what it is for, such as a bare pb-24 or a height",
 "short of the window's, is not seen.",
 "Setting --fab-bottom itself moves the launcher, not the page, and passes."
@@ -133047,6 +133065,8 @@
 ["comment","The widest right or bottom padding or margin a line of code sets, in px.",[],[]],
 
 ["comment","The margin a line of code gives PanelTip.place, in px.",[],[]],
+
+["comment","An empty, hidden element with nothing to draw: the px it holds open, else 0.",[],[]],
 
 ["comment","The hits of one file's text, each `<line> <what>`.",[],[]]
 ]],
