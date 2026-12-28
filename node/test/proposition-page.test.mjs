@@ -85,3 +85,42 @@ test('each category pill explains its own word', () => {
   assert.equal(new Set(d.tags.map((t) => t.tip)).size, 3);
   assert.equal(d.tags[0].tip, 'The text says what someone should do');
 });
+
+// The card shows the document whole, so each edit is placed in the document's
+// text (texts): main's for an open hold, the version it was written against
+// where main no longer fits, and main with the edits taken out once landed.
+const BEFORE = '# Tools\n\nThe reader keeps this line.\n\n' + PASSAGE + '\n';
+const AFTER = BEFORE.replace(PASSAGE, 'Two surfaces.');
+async function placed(o, { main, blob }) {
+  runLib(window, 'lib/kits/call-answer.js');
+  const was = window.GH, asked = [];
+  window.GH = class {
+    static token() { return 't'; }
+    static async found(p) { try { return await p; } catch (e) { if (e.status === 404) return null; throw e; } }
+    async get(path) { asked.push(path); return { text: main }; }
+    async req(path) { asked.push(path.split('/').pop()); return { content: blob }; }
+    decode(s) { return s; }
+  };
+  try {
+    const h = { ...one, base_blob_sha: 'b10b', ...o }, d = page([prop(1, [h], o.status ? { status: 'released' } : {})], [h]);
+    const got = await d.texts(d.held[0]).catch((e) => ({ unplaced: !!e.unplaced }));
+    return { ...got, asked };
+  } finally { window.GH = was; }
+}
+const LANDED = { status: 'closed', open: false, closed: { at: '2026-12-25', decision: 'released' } };
+
+test('an open edit is placed in the whole document as main has it', async () => {
+  assert.deepEqual(await placed({}, { main: BEFORE, blob: 'unread' }), { was: BEFORE, now: AFTER, asked: ['docs/text-tools.md'] });
+});
+
+test('an open edit main no longer fits is placed on the version it was written against', async () => {
+  assert.deepEqual(await placed({}, { main: '# Rewritten\n', blob: BEFORE }), { was: BEFORE, now: AFTER, asked: ['docs/text-tools.md', 'b10b'] });
+});
+
+test('a landed edit whose own version does not fit is taken back out of main', async () => {
+  assert.deepEqual(await placed(LANDED, { main: AFTER, blob: '# Other\n' }), { was: BEFORE, now: AFTER, asked: ['b10b', 'docs/text-tools.md'] });
+});
+
+test('an edit no version holds is said to have no place, so the card shows its passage alone', async () => {
+  assert.equal((await placed({}, { main: '# A\n', blob: '# B\n' })).unplaced, true);
+});

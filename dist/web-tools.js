@@ -51319,6 +51319,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
  \n\
+ \n\
 \n\
  \n\
  \n\
@@ -51879,7 +51880,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         root, list: alone ? null : list, detail, key: 'item', noun: 'document', ...(alone ? { wide: 'grid-cols-1' } : { dragSplitter: 'matter:list' }), listMax: 'max-h-[34vh]',\n\
         ids: () => this.docs.map((x) => x.id), sel: () => this.sel,\n\
         name: (id) => { const x = item(id); return x && { code: x.dir, title: x.title }; },\n\
-        body: (id, el, sub, h) => { const x = item(id); if (!x) return ''; this.docCard(x, el); h?.setChrome?.({ actions: this.cardLinks(x) }); },\n\
+        body: (id, el, sub, h) => { const x = item(id); if (!x) return ''; h?.setChrome?.({ actions: this.cardLinks(x) }); this.docCard(x, el, h); },\n\
         onPick: (id) => { this.sel = id; },\n\
       });\n\
       if (alone) detail.classList.remove('rounded-lg', 'border', 'border-base-300');\n\
@@ -51921,11 +51922,108 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       });\n\
     },\n\
  \n\
-    docCard(x, el) {\n\
+\n\
+ \n\
+    docCard(x, el, h) {\n\
+      const d = x.doc;\n\
+      if (d.r.new || !/\\.md$/i.test(d.path) || !d.repo || !window.gh?.load) return this.editsCard(x, el);\n\
+      el.innerHTML = '<p class=\"text-sm text-base-content/60\" data-part=\"reading\">Reading the document…</p>';\n\
+      this.drawWhole(x, el, h).catch((e) => {\n\
+        window.__note?.(e, { where: WHERE, why: 'The edits are shown without their document' });\n\
+        if (el.isConnected) this.editsCard(x, el, 'Only the edited passages: ' + (e?.unplaced ? e.message : 'the document did not read, ' + window.GH.why(e)) + '.');\n\
+      });\n\
+    },\n\
+\n\
+ \n\
+ \n\
+ \n\
+    texts(d) {\n\
+      const kept = this._texts ||= new Map(), key = d.r.id + ':' + (d.r.base_blob_sha || '');\n\
+      if (!kept.has(key)) {\n\
+        const p = (async () => {\n\
+          if (!window.CallAnswer) await window.gh.load('kits/call-answer.js');\n\
+          const gh = new window.GH({ token: token(), repo: d.repo, ref: 'main' }), sha = d.r.base_blob_sha;\n\
+          const main = async () => (await gh.get(d.path)).text;\n\
+          const blob = async () => gh.decode((await gh.req('/repos/' + d.repo + '/git/blobs/' + sha)).content);\n\
+          const held = d.r.status === 'held', back = d.edits.map((e) => ({ from: e.to, to: e.from }));\n\
+          for (const [read, undo] of [...(held ? [[main]] : []), ...(sha ? [[blob]] : []), ...(held ? [] : [[main, true]])]) {\n\
+            const text = await window.GH.found(read());\n\
+            if (text == null) continue;\n\
+            const { text: other, status } = window.CallAnswer.stage(text, undo ? back : d.edits);\n\
+            if (status.every((s) => s === 'staged')) return undo ? { was: other, now: text } : { was: text, now: other };\n\
+          }\n\
+          throw Object.assign(new Error('the document no longer holds the text they replace'), { unplaced: true });\n\
+        })();\n\
+        kept.set(key, p);\n\
+        p.catch(() => kept.delete(key));\n\
+      }\n\
+      return kept.get(key);\n\
+    },\n\
+ \n\
+\n\
+    async drawWhole(x, el, h) {\n\
+      const d = x.doc, { was, now } = await this.texts(d);\n\
+      if (!window.mdDiff) await window.gh.load('kits/md-diff.js');\n\
+      if (!window.GuideRender) await window.gh.load('kits/guide-render.js');\n\
+      const cut = (t) => { const f = t.match(/^---\\r?\\n[\\s\\S]*?\\n---\\r?\\n/)?.[0] || ''; return [f, t.slice(f.length)]; };\n\
+      const [frontWas, bodyWas] = cut(was), [frontNow, bodyNow] = cut(now);\n\
+      const box = document.createElement('div'), body = document.createElement('div');\n\
+      box.dataset.card = x.id; box.dataset.part = 'whole';\n\
+      body.className = window.GuideRender.bodyClass() + ' min-w-0 px-4';\n\
+      const said = [...d.edits.filter((e) => e.state && e.state !== 'open').map((e) => 'Edit ' + e.edit + ' ' + e.state), ...(d.others ? [this.othersLine(d)] : [])];\n\
+      if (said.length) {\n\
+        const p = document.createElement('p');\n\
+        p.className = 'mb-3 px-4 text-sm text-base-content/60'; p.dataset.part = 'said'; p.textContent = said.join('. ') + '.';\n\
+        box.append(p);\n\
+      }\n\
+      if (frontWas !== frontNow) {\n\
+        const front = await window.mdDiff.inline(frontWas, frontNow);\n\
+        front.dataset.part = 'front';\n\
+        front.classList.add('mb-4', 'border-b', 'border-base-200', 'px-4', 'pb-4');\n\
+        box.append(front);\n\
+      }\n\
+      box.append(body);\n\
+      if (!el.isConnected) return;\n\
+      el.replaceChildren(box);\n\
+      const r = await window.mdDiff.redline(body, bodyWas, bodyNow);\n\
+      this.linkHeld(body, d);\n\
+\n\
+\n\
+      const pane = el.closest('.overflow-y-auto');\n\
+      const to = (i) => {\n\
+        r.set(i);\n\
+        const m = r.marks[i];\n\
+        if (pane && m) pane.scrollTop += m.getBoundingClientRect().top - pane.getBoundingClientRect().top - Math.max(24, (pane.clientHeight - m.offsetHeight) / 3);\n\
+      };\n\
+      if (r.count && frontWas === frontNow) to(0);\n\
+      const n = r.count;\n\
+      if (n > 1) h?.setChrome?.({ actions: [this.stepper(n, () => r.at, to), ...this.cardLinks(x)] });\n\
+    },\n\
+    othersLine(d) { return window.plural(d.others, 'more edit') + ' of this release under other propositions'; },\n\
+\n\
+    stepper(n, at, to) {\n\
+      const box = document.createElement('span'), where = document.createElement('span');\n\
+      box.className = 'inline-flex flex-none items-center'; box.dataset.part = 'changes';\n\
+      where.className = 'text-center font-mono text-xs tabular-nums text-base-content/60'; where.style.minWidth = String(n).length * 2 + 4 + 'ch';\n\
+      const say = () => { where.textContent = at() + 1 + ' of ' + n; };\n\
+      const button = (d, icon, tip) => {\n\
+        const b = document.createElement('button');\n\
+        b.type = 'button'; b.className = 'btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary';\n\
+        b.setAttribute('aria-label', tip); b.dataset.titleTip = tip; b.innerHTML = '<i class=\"ph ' + icon + ' text-lg\"></i>';\n\
+        b.addEventListener('click', () => { to((Math.max(at(), d < 0 ? 0 : -1) + d + n) % n); say(); });\n\
+        return b;\n\
+      };\n\
+      say();\n\
+      box.append(button(-1, 'ph-caret-up', 'Previous change'), where, button(1, 'ph-caret-down', 'Next change'));\n\
+      return box;\n\
+    },\n\
+ \n\
+ \n\
+    editsCard(x, el, why = '') {\n\
       const d = x.doc, box = document.createElement('div');\n\
       box.dataset.card = x.id;\n\
-      box.innerHTML = ''\n\
-        + (d.others ? '<p class=\"mb-2 text-sm text-base-content/60\">' + esc(window.plural(d.others, 'more edit') + ' of this release under other propositions') + '</p>' : '')\n\
+      box.innerHTML = (why ? '<p class=\"mb-2 text-sm text-base-content/60\" data-part=\"passages-only\">' + esc(why) + '</p>' : '')\n\
+        + (d.others ? '<p class=\"mb-2 text-sm text-base-content/60\">' + esc(this.othersLine(d)) + '</p>' : '')\n\
         + '<ol class=\"flex flex-col gap-4\" data-part=\"edits\" data-at=\"edits\"></ol>';\n\
       const ol = box.querySelector('ol');\n\
       for (const e of d.edits) {\n\
