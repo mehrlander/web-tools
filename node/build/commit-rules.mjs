@@ -20,7 +20,7 @@
 // two branches that share no source file would still both change its output. The
 // hook leaves such a rule alone, and .github/workflows/refresh-derived.yml runs
 // it on main after each push. A branch then holds main's copy as it stood when
-// the branch last took main in. node/test/derived-artifacts.test.mjs runs the
+// the branch last took main in. node/test/main-only-files.test.mjs runs the
 // main-only rules on a copy of the tree, so a branch learns before it merges
 // that one would fail. A branch whose change needs a new column in such a file
 // runs the rule's command itself and commits the result.
