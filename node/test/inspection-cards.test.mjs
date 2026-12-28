@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { lift } from './lift.mjs';
 
 const PAGE = readFileSync(path.join(repoRoot, 'pages/inspection.html'), 'utf8');

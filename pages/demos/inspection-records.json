@@ -1,0 +1,202 @@
+{
+  "schema": "inspection/1",
+  "title": "Three rules, each summarized twice",
+  "labels": {
+    "input": "The rule",
+    "outputs": "Its summary"
+  },
+  "fields": [
+    {
+      "field": "title",
+      "label": "Title"
+    },
+    {
+      "field": "asks",
+      "label": "What it asks"
+    },
+    {
+      "field": "example",
+      "label": "Example given"
+    }
+  ],
+  "variants": [
+    {
+      "variant": "full",
+      "label": "Full"
+    },
+    {
+      "variant": "brief",
+      "label": "Brief"
+    }
+  ],
+  "runs": [
+    {
+      "id": "rule-2",
+      "title": "Rule 2",
+      "meta": "30 words",
+      "source": {
+        "blocks": [
+          {
+            "id": "rule",
+            "label": "Rule 2",
+            "text": "No explanatory prose. GitHub doesn't explain and neither should we. Use structure, labels, and controls to show relationships: a range control starting at 2015 says the data starts in 2015."
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "title-full-0",
+          "field": "title",
+          "variant": "full",
+          "text": "No explanatory prose"
+        },
+        {
+          "id": "title-brief-1",
+          "field": "title",
+          "variant": "brief",
+          "text": "No prose"
+        },
+        {
+          "id": "asks-full-2",
+          "field": "asks",
+          "variant": "full",
+          "text": "Use structure, labels and controls to show relationships.",
+          "anchor": {
+            "block": "rule",
+            "start": 68,
+            "end": 125
+          }
+        },
+        {
+          "id": "asks-brief-3",
+          "field": "asks",
+          "variant": "brief",
+          "text": "Show, do not explain."
+        },
+        {
+          "id": "example-full-4",
+          "field": "example",
+          "variant": "full",
+          "text": "A range control starting at 2015.",
+          "anchor": {
+            "block": "rule",
+            "start": 127,
+            "end": 189
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule-9",
+      "title": "Rule 9",
+      "meta": "32 words",
+      "source": {
+        "blocks": [
+          {
+            "id": "rule",
+            "label": "Rule 9",
+            "text": "Use color to communicate. Assign color by semantic role. In a comparison, keep each side's color the same in every view. Leave ordinary items neutral, so the ones that differ stand out."
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "title-full-0",
+          "field": "title",
+          "variant": "full",
+          "text": "Color communicates"
+        },
+        {
+          "id": "title-brief-1",
+          "field": "title",
+          "variant": "brief",
+          "text": "Color"
+        },
+        {
+          "id": "asks-full-2",
+          "field": "asks",
+          "variant": "full",
+          "text": "Assign color by role.",
+          "anchor": {
+            "block": "rule",
+            "start": 26,
+            "end": 56
+          }
+        },
+        {
+          "id": "asks-full-3",
+          "field": "asks",
+          "variant": "full",
+          "text": "Keep each side of a comparison one color.",
+          "anchor": {
+            "block": "rule",
+            "start": 57,
+            "end": 120
+          }
+        },
+        {
+          "id": "asks-full-4",
+          "field": "asks",
+          "variant": "full",
+          "text": "Leave ordinary items neutral.",
+          "anchor": {
+            "block": "rule",
+            "start": 121,
+            "end": 149
+          }
+        },
+        {
+          "id": "asks-brief-5",
+          "field": "asks",
+          "variant": "brief",
+          "text": "One role, one color; the rest neutral."
+        }
+      ]
+    },
+    {
+      "id": "rule-14",
+      "title": "Rule 14",
+      "meta": "20 words",
+      "source": {
+        "blocks": [
+          {
+            "id": "rule",
+            "label": "Rule 14",
+            "text": "Keep the reader's context. A link to a row scrolls to it and keeps the rows around it in view."
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "title-full-0",
+          "field": "title",
+          "variant": "full",
+          "text": "Keep the reader's context"
+        },
+        {
+          "id": "title-brief-1",
+          "field": "title",
+          "variant": "brief",
+          "text": "Keep context"
+        },
+        {
+          "id": "asks-full-2",
+          "field": "asks",
+          "variant": "full",
+          "text": "Keep the rows around a linked row in view.",
+          "anchor": {
+            "block": "rule",
+            "start": 61,
+            "end": 93
+          }
+        },
+        {
+          "id": "asks-brief-3",
+          "field": "asks",
+          "variant": "brief",
+          "text": "Show the row among its neighbors."
+        }
+      ]
+    }
+  ]
+}
