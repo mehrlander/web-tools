@@ -7,7 +7,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 **Reach** (derived by `node/build/docs-reach.mjs`):
 162 files, each counted once, under the strongest channel that reaches it:
 3 arrive in every session's context, 19 are named by a document sessions load,
-37 by a skill, 41 by a page or component. None of those names the remaining 62:
+35 by a skill, 43 by a page or component. None of those names the remaining 62:
 26 records, and 36 marked *(orphan)* below. Other documents here may name them.
 Files of these types are not listed: .html, .png, .svg, .xlsx.
 
@@ -110,8 +110,8 @@ Files of these types are not listed: .html, .png, .svg, .xlsx.
 - [`tooltips.csv`](tooltips.csv) *(orphan)*: the tooltip table: every tooltip the app's code writes, its mechanism, its form, and its words or expression
 - [`doc-versions.csv`](doc-versions.csv): the version number of each document sessions work under: one row per version
 - [`view-models.csv`](view-models.csv) *(orphan)*: the view models registry: each app view's declared data model, what one row is, what identifies it and the sources the rows are built from
-- [`document-kinds.csv`](document-kinds.csv): the kinds of document: the zone each sits in and the sentence that defines it
-- [`document-types.csv`](document-types.csv): the types of document: each one's kind, the properties it carries, and the contract and check that state its form
+- [`document-families.csv`](document-families.csv): the families of document: the zone each sits in and the sentence that defines it
+- [`document-classes.csv`](document-classes.csv): the classes of document: each one's family, the properties it carries, and the contract and check that state its form
 - [`WORKING-MANDATE.md`](WORKING-MANDATE.md): the working mandate: what a session decides itself, the act-or-ask test, and the decisions reserved for the owner; a byte-matched copy ships in the plugin's default skill
 
 ## docs/envelopes/

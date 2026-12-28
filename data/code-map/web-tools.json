@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5493,
-   "bytes": 318755,
+   "lines": 5494,
+   "bytes": 318835,
    "tests": 138,
    "reads": [
     "state/activity.json",
@@ -1092,16 +1092,16 @@
    "layer": "component",
    "family": "alpineComponents/docs-held",
    "lines": 1864,
-   "bytes": 131524,
+   "bytes": 131541,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 93477,
-     "gz": 24621
+     "raw": 93476,
+     "gz": 24620
     },
     "lib": {
-     "raw": 93477,
-     "gz": 24621
+     "raw": 93476,
+     "gz": 24620
     }
    },
    "reads": [
@@ -1704,6 +1704,31 @@
    ]
   },
   {
+   "path": "lib/alpineComponents/map-classes.js",
+   "layer": "component",
+   "family": "alpineComponents/map-classes",
+   "lines": 349,
+   "bytes": 27247,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 25927,
+     "gz": 7064
+    },
+    "lib": {
+     "raw": 25927,
+     "gz": 7064
+    }
+   },
+   "reads": [
+    "data/documents/paths.csv",
+    "data/documents/tree.json",
+    "docs/document-classes.csv",
+    "docs/document-families.csv",
+    "docs/vocabularies.csv"
+   ]
+  },
+  {
    "path": "lib/alpineComponents/map-comments.js",
    "layer": "component",
    "family": "alpineComponents/map-comments",
@@ -2219,31 +2244,6 @@
    ]
   },
   {
-   "path": "lib/alpineComponents/map-types.js",
-   "layer": "component",
-   "family": "alpineComponents/map-types",
-   "lines": 348,
-   "bytes": 26866,
-   "tests": 1,
-   "bundle": {
-    "app": {
-     "raw": 25653,
-     "gz": 7029
-    },
-    "lib": {
-     "raw": 25653,
-     "gz": 7029
-    }
-   },
-   "reads": [
-    "data/documents/paths.csv",
-    "data/documents/tree.json",
-    "docs/document-kinds.csv",
-    "docs/document-types.csv",
-    "docs/vocabularies.csv"
-   ]
-  },
-  {
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
@@ -2336,15 +2336,15 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 1629,
-   "bytes": 101754,
+   "bytes": 101766,
    "tests": 43,
    "bundle": {
     "app": {
-     "raw": 71934,
+     "raw": 71946,
      "gz": 19382
     },
     "lib": {
-     "raw": 71934,
+     "raw": 71946,
      "gz": 19382
     }
    },
@@ -5764,7 +5764,7 @@
    "layer": "kit",
    "family": "kits/page-*",
    "lines": 121,
-   "bytes": 6682,
+   "bytes": 6686,
    "tests": 4,
    "bundle": {
     "app": {
@@ -10923,6 +10923,16 @@
    "head": "lib/alpineComponents/map-attributes.js"
   },
   {
+   "key": "alpineComponents/map-classes",
+   "title": "map-classes",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/map-classes.js"
+   ],
+   "head": "lib/alpineComponents/map-classes.js"
+  },
+  {
    "key": "alpineComponents/map-comments",
    "title": "map-comments",
    "kind": "household",
@@ -11153,16 +11163,6 @@
     "lib/alpineComponents/map-tools.js"
    ],
    "head": "lib/alpineComponents/map-tools.js"
-  },
-  {
-   "key": "alpineComponents/map-types",
-   "title": "map-types",
-   "kind": "household",
-   "layer": "component",
-   "files": [
-    "lib/alpineComponents/map-types.js"
-   ],
-   "head": "lib/alpineComponents/map-types.js"
   },
   {
    "key": "alpineComponents/map-units",
@@ -14128,6 +14128,11 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/map-classes.js",
+   "to": "lib/kits/repo-mark.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/map-comments.js",
    "to": "lib/kits/comment-view.js",
    "kind": "loads"
@@ -14180,11 +14185,6 @@
   {
    "from": "lib/alpineComponents/map-skills.js",
    "to": "lib/kits/skill-outputs.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-types.js",
-   "to": "lib/kits/repo-mark.js",
    "kind": "loads"
   },
   {
@@ -14259,6 +14259,16 @@
   },
   {
    "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/map-classes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/map-classes.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/map-comments.js",
    "kind": "loads"
   },
@@ -14485,16 +14495,6 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/map-tools.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/map.js",
-   "to": "lib/alpineComponents/map-types.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map.js",
-   "to": "lib/alpineComponents/map-types.js",
    "kind": "mounts"
   },
   {
@@ -20544,7 +20544,7 @@
     "lib/alpineComponents/map-tests.js",
     "lib/alpineComponents/map-themes.js",
     "lib/alpineComponents/map-tools.js",
-    "lib/alpineComponents/map-types.js",
+    "lib/alpineComponents/map-classes.js",
     "lib/alpineComponents/map-units.js",
     "lib/alpineComponents/map-views.js",
     "lib/alpineComponents/map-watch.js",

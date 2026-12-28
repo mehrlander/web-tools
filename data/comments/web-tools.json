@@ -738,7 +738,8 @@
 
 ["comment",[
 "A section's retired key and the key it answers to now: Categories became",
-"Zoning on 2026-12-17, and ?tab=categories still opens it."
+"Zoning on 2026-12-17 and Types became Classes on 2026-12-28, and",
+"?tab=categories and ?tab=types still open them."
 ],[],[]],
 
 ["comment","The sections the Docs view's row draws before Documents, its list.",[],[]],
@@ -21040,6 +21041,95 @@
 "values that divide them, those some of the files carry and some lack."
 ],[],[]]
 ]],
+["lib/alpineComponents/map-classes.js",[
+["header",[
+"map-classes.js: Classes, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
+"The document tree: zone, family and class, with the documents of each class and",
+"the summaries written for some of them, as a grid of classes by repository",
+"beside the documents of the picked row.",
+"",
+"Mounted by the Map the first time the tab is shown, inside the Map's own",
+"scope, so a name this file does not define is the Map's: mapTab, hub(),",
+"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
+"It runs on a page that booted the hub (lib/entry.js), whose theme",
+"registration makes daisyUI's colours resolve in any utility family here."
+],[],[]],
+
+["comment",[
+"Every document with its class, and the examples behind each definition,",
+"written by sort.py beside it. It names paths in private repositories,",
+"so it is read from the registry with the viewer's token."
+],[],[]],
+
+["comment",[
+"The path rules sort.py places documents by. A class no rule names, and no",
+"document claims, has no count rather than a zero."
+],[],[]],
+
+["comment","A picked family or zone.",[],[]],
+
+["comment","A name, its definition, a column per repository, the total and the archived.",[],[]],
+
+["comment",[
+"The grid: a row per class with its definition, a column per",
+"repository. A number opens that class in that repository, and its",
+"blue is how many, so a picked row is grey."
+],[],[]],
+
+["comment","While a search is on, the one class, family or zone its hits are cut to.",[],[]],
+
+["comment",[
+"On a phone, whether the pick's documents stand in place of the classes, as",
+"a search's hits do."
+],[],[]],
+
+["comment","SUNSET(2027-01-15): a class was a type in these two files until 2026-12-28",[],[]],
+
+["comment",[
+"Zone, family, class; then what sits beside those: captured material,",
+"and the documents no class was found for."
+],[],[]],
+
+["comment",[
+"The picked row: a class with its form, or a zone or family with its",
+"definition, its example and its near miss."
+],[],[]],
+
+["comment",[
+"The near miss names where it belongs, in brackets at its end: that name",
+"becomes the way there, and the sentence is left without it."
+],[],[]],
+
+["comment",[
+"What is lit in the grid: the pick, or, while a search is on, the one its",
+"hits are cut to."
+],[],[]],
+
+["comment","The classes whose documents are listed, in the grid's order.",[],[]],
+
+["comment","A class's documents the search leaves, found once a search for them all.",[],[]],
+
+["comment",[
+"Per class, its documents by repository, the archived apart. Counted once",
+"a search, since each cell of the grid asks it."
+],[],[]],
+
+["comment",[
+"The documents listed, by class: those with a summary first, so a class",
+"opens on what can be read here, and the archived last."
+],[],[]],
+
+["comment","The phone's Back returns to the classes, by an entry of the pick's own.",[],[]],
+
+["comment","On a phone, back to the classes where they were left.",[],[]],
+
+["comment",[
+"Beside each other the two panes fill what the window leaves, each with",
+"its own scroll; on a phone the markup runs them at their own length."
+],[],[]],
+
+["comment","The deck runs through every file of the documents listed, in their order.",[],[]]
+]],
 ["lib/alpineComponents/map-comments.js",[
 ["header",[
 "map-comments.js: Comments, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
@@ -25236,93 +25326,6 @@
 ],[],[]],
 
 ["comment","The handle is not back yet when the deck reports its first slide.",[],[]]
-]],
-["lib/alpineComponents/map-types.js",[
-["header",[
-"map-types.js: Types, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
-"The document tree: zone, kind and type, with the documents of each type and",
-"the summaries written for some of them, as a grid of types by repository",
-"beside the documents of the picked row.",
-"",
-"Mounted by the Map the first time the tab is shown, inside the Map's own",
-"scope, so a name this file does not define is the Map's: mapTab, hub(),",
-"hasToken() and the rest. What the Map asks of it is in map.js, MAP_PARTS.",
-"It runs on a page that booted the hub (lib/entry.js), whose theme",
-"registration makes daisyUI's colours resolve in any utility family here."
-],[],[]],
-
-["comment",[
-"Every document with its type, and the examples behind each definition,",
-"written by sort.py beside it. It names paths in private repositories,",
-"so it is read from the registry with the viewer's token."
-],[],[]],
-
-["comment",[
-"The path rules sort.py places documents by. A type no rule names, and no",
-"document claims, has no count rather than a zero."
-],[],[]],
-
-["comment","A picked kind or zone.",[],[]],
-
-["comment","A name, its definition, a column per repository, the total and the archived.",[],[]],
-
-["comment",[
-"The grid: a row per type with its definition, a column per",
-"repository. A number opens that type in that repository, and its",
-"blue is how many, so a picked row is grey."
-],[],[]],
-
-["comment","While a search is on, the one type, kind or zone its hits are cut to.",[],[]],
-
-["comment",[
-"On a phone, whether the pick's documents stand in place of the types, as",
-"a search's hits do."
-],[],[]],
-
-["comment",[
-"Zone, kind, type; then what sits beside those: captured material,",
-"and the documents no type was found for."
-],[],[]],
-
-["comment",[
-"The picked row: a type with its form, or a zone or kind with its",
-"definition, its example and its near miss."
-],[],[]],
-
-["comment",[
-"The near miss names where it belongs, in brackets at its end: that name",
-"becomes the way there, and the sentence is left without it."
-],[],[]],
-
-["comment",[
-"What is lit in the grid: the pick, or, while a search is on, the one its",
-"hits are cut to."
-],[],[]],
-
-["comment","The types whose documents are listed, in the grid's order.",[],[]],
-
-["comment","A type's documents the search leaves, found once a search for them all.",[],[]],
-
-["comment",[
-"Per type, its documents by repository, the archived apart. Counted once",
-"a search, since each cell of the grid asks it."
-],[],[]],
-
-["comment",[
-"The documents listed, by type: those with a summary first, so a type",
-"opens on what can be read here, and the archived last."
-],[],[]],
-
-["comment","The phone's Back returns to the types, by an entry of the pick's own.",[],[]],
-
-["comment","On a phone, back to the types where they were left.",[],[]],
-
-["comment",[
-"Beside each other the two panes fill what the window leaves, each with",
-"its own scroll; on a phone the markup runs them at their own length."
-],[],[]],
-
-["comment","The deck runs through every file of the documents listed, in their order.",[],[]]
 ]],
 ["lib/alpineComponents/map-units.js",[
 ["header",[
@@ -75912,7 +75915,7 @@
 
 ["comment",[
 "The unit an app address names: view=map&tab=tests → web-tools:map/tests,",
-"view=docs&tab=types → web-tools:view/docs/types; '' where it names no tab."
+"view=docs&tab=classes → web-tools:view/docs/classes; '' where it names no tab."
 ],[],[]],
 
 ["comment",[
@@ -127330,11 +127333,11 @@
 
 ["comment","what is drawn is not this case's, and 250 rows take jsdom seconds",[],[]]
 ]],
-["node/test/document-types.test.mjs",[
+["node/test/document-classes.test.mjs",[
 ["header",[
-"The document tree: docs/document-kinds.csv (a kind and its zone) and",
-"docs/document-types.csv (a type and its kind)."
-],["docs/document-kinds.csv","docs/document-types.csv"],[]]
+"The document tree: docs/document-families.csv (a family and its zone) and",
+"docs/document-classes.csv (a class and its family)."
+],["docs/document-families.csv","docs/document-classes.csv"],[]]
 ]],
 ["node/test/docx.test.mjs",[
 ["header",[
@@ -139252,6 +139255,12 @@
 "address."
 ],[],[]]
 ]],
+["node/test/map-classes.test.mjs",[
+["header",[
+"The Classes tab (lib/alpineComponents/map-classes.js): what its search lists, what",
+"its numbers count, and what a near miss opens."
+],[],[]]
+]],
 ["node/test/map-configs-share.test.mjs",[
 ["header",[
 "The Map's four config-cache loaders share one fresh read. Work",
@@ -139625,7 +139634,7 @@
 "list or a table of 20 or more, or a tree, how often it gave a new one."
 ],[],[]],
 
-["comment","Two documents of every type, in two repositories, one of each archived.",[],[]],
+["comment","Two documents of every class, in two repositories, one of each archived.",[],[]],
 
 ["comment","A scan of the public repository: 300 files in 30 folders, 200 addresses at 40 domains.",[],[]]
 ]],
@@ -140088,12 +140097,6 @@
 ]],
 ["node/test/map-test-observations.test.mjs",[
 ["header","Captured dependencies and process costs retain their own revision and venue.",[],[]]
-]],
-["node/test/map-types.test.mjs",[
-["header",[
-"The Types tab (lib/alpineComponents/map-types.js): what its search lists, what",
-"its numbers count, and what a near miss opens."
-],[],[]]
 ]],
 ["node/test/map-ui-units.test.mjs",[
 ["header","The Map's Gallery, Dimensions, Forms, Sources, Components and Model tabs over eight coded pages: a card, a square and a count open the deck of pages, and each slide says how its page is built.",[],[]],
