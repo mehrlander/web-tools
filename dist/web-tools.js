@@ -26273,6 +26273,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
             <template x-if=\"card().key === 'prior'\"><div data-part=\"prior\" x-html=\"md(rec.prior)\"></div></template>\n\
 \n\
+            <template x-if=\"card().key === 'other'\">\n\
+              <div data-part=\"other\" class=\"space-y-5\"><template x-for=\"(x, i) in rec.other\" :key=\"i\"><div><h3 class=\"mb-1 font-semibold\" x-html=\"inl(x.heading)\"></h3><div x-html=\"md(x.body)\"></div></div></template></div>\n\
+            </template>\n\
+\n\
             <template x-if=\"card().key === 'positions'\">\n\
               <div>\n\
                 <template x-for=\"(p, i) in allPositions()\" :key=\"p.i\">\n\
@@ -26504,9 +26508,9 @@ document.addEventListener('alpine:init', function () {\n\
         <a :href=\"appHref({ view: 'map', tab: 'connections', focus: 'web-tools-private:inquiries/' + rec.id + '.md' })\" @click=\"follow($event)\"\n\
            class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" data-title-tip=\"Explore connections in Map\" aria-label=\"Explore connections in Map\"><i class=\"ph ph-graph text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">Connections</span></a>\n\
         <a x-show=\"!opts.inView\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" :href=\"appHref({ view: 'inquiries', item: rec.id })\" @click=\"follow($event)\" data-title-tip=\"This record in the Inquiries view\" aria-label=\"This record in the Inquiries view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">Inquiries</span></a>\n\
-        <button type=\"button\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" @click=\"copy()\" data-part=\"copy\"\n\
+        <button type=\"button\" x-show=\"!rec.isData\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" @click=\"copy()\" data-part=\"copy\"\n\
                 :data-title-tip=\"copied ? 'Copied' : 'Copy the Markdown of the record'\" aria-label=\"Copy the Markdown of the record\"><i class=\"ph text-lg\" :class=\"copied ? 'ph-check text-success' : 'ph-copy'\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">Copy</span></button>\n\
-        <a class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" :href=\"githubUrl()\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"The record on GitHub\" aria-label=\"The record on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">GitHub</span></a>\n\
+        <a x-show=\"!rec.isData\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" :href=\"githubUrl()\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"The record on GitHub\" aria-label=\"The record on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">GitHub</span></a>\n\
         <span x-show=\"opts.tailHtml\" class=\"contents\" x-html=\"opts.tailHtml || ''\"></span>\n\
         </div>\n\
         </div>\n\
@@ -26778,7 +26782,7 @@ document.addEventListener('alpine:init', function () {\n\
         const rec = R.read(text, { programs: this.programs.map((p) => p.label) });\n\
         if (!rec.id) throw new Error('This file is not an inquiry record: it has no id in its front matter.');\n\
         this.text = text;\n\
-        if (!this.opts.path) this.file = this.file.replace(/[^/]+\\.md$/, rec.id + '.md');\n\
+        if (!this.opts.path) this.file = this.file.replace(/[^/]+(\\.\\w+)$/, rec.id + '$1');\n\
         this.rec = rec;\n\
         this.opts.onMeta?.({ title: rec.title, id: rec.id, status: rec.status });\n\
       } catch (e) {\n\
@@ -27368,7 +27372,8 @@ document.addEventListener('alpine:init', function () {\n\
         ...(this.wide && this.table().authors.length > 1 ? [{ key: 'compare', label: 'Compare answers', icon: 'ph-table', n: '' }] : []),\n\
         { key: 'timeline', label: 'Timeline', icon: 'ph-clock-counter-clockwise', n: this.events().length || '', fresh: !!this.seen && this.moved().items.length > 0 },\n\
         { key: 'sessions', label: 'Sessions', icon: 'ph-users-three', n: this.people().length || '' },\n\
-        { key: 'record', label: 'Record', tip: this.opts.reader ? 'The record, to read or edit' : '', icon: 'ph-file-text', n: '' },\n\
+\n\
+        ...(this.rec.isData ? [] : [{ key: 'record', label: 'Record', tip: this.opts.reader ? 'The record, to read or edit' : '', icon: 'ph-file-text', n: '' }]),\n\
       ];\n\
     },\n\
     setPane(p) {\n\
@@ -27421,6 +27426,7 @@ document.addEventListener('alpine:init', function () {\n\
       return [\n\
         { key: 'goal', label: 'Goal', icon: 'ph-target', n: '', on: r.goal || r.intro || r.standing },\n\
         { key: 'prior', label: 'Prior discussion', icon: 'ph-quotes', n: '', on: r.prior },\n\
+        { key: 'other', label: 'More background', icon: 'ph-article', n: r.other?.length, on: r.other?.length },\n\
         { key: 'positions', label: 'Positions', icon: 'ph-chat-centered-text', n: r.positions.length, on: r.positions.length },\n\
         { key: 'whole', label: 'General', icon: 'ph-chats', n: this.unplaced().length, on: this.unplaced().length },\n\
         { key: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
@@ -132856,7 +132862,7 @@ window.FabTuck = {\n\
   window.HeldEdits = { mark, unmark, on, setOn, draft: state, forget };\n\
 })();\n\
 ",
-  "lib/kits/inquiry-records.js": "\n\
+  "lib/kits/inquiry-records.js": " \n\
 \n\
 \n\
 \n\
@@ -132866,6 +132872,9 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
+ \n\
 \n\
  \n\
  \n\
@@ -132969,7 +132978,12 @@ window.FabTuck = {\n\
   }, { fresh });\n\
 \n\
   const list = async (gh, opt) => ({ dir: DIR, entries: await gh.ls(DIR, opt) });\n\
-  async function get(gh, id, opt) { const path = DIR + '/' + id + '.md'; return { path, text: (await gh.get(path, opt)).text }; }\n\
+\n\
+  async function get(gh, id, opt) {\n\
+    const at = async (path) => ({ path, text: (await gh.get(path, opt)).text });\n\
+    try { return await at(DIR + '/' + id + '.md'); }\n\
+    catch (e) { if (e?.status !== 404 && !/404/.test(e?.message)) throw e; return at(DIR + '/' + id + '.json'); }\n\
+  }\n\
 \n\
 \n\
 \n\
@@ -132992,7 +133006,7 @@ window.FabTuck = {\n\
     const K = window.KeptFiles, key = gh.repo, st = store || window.UserCalls?.shaStore?.(STORE_DB) || null;\n\
 \n\
     const records = async (entries, text) => {\n\
-      const files = (entries || []).filter((e) => e.type === 'blob' && /\\.md$/.test(e.path));\n\
+      const files = (entries || []).filter((e) => e.type === 'blob' && /\\.(?:md|json)$/.test(e.path));\n\
       let have = new Map();\n\
       try { if (st) have = await st.getMany(files.map((f) => f.sha)); } catch {}\n\
       const fetched = [];\n\
@@ -133036,6 +133050,8 @@ window.FabTuck = {\n\
   const STATUS = ['seed', 'draft', 'open', 'closed', 'dropped'];\n\
 \n\
   function front(text) {\n\
+    const d = data(text);\n\
+    if (d) return fromData(d).front;\n\
     const m = String(text ?? '').replace(/\\r\\n/g, '\\n').match(/^---\\n([\\s\\S]*?)\\n---\\n/);\n\
     if (!m) return null;\n\
     return Object.fromEntries(m[1].split('\\n').filter((l) => l.includes(':'))\n\
@@ -133115,11 +133131,11 @@ window.FabTuck = {\n\
   }\n\
 \n\
   function parse(name, text, dir = DIR) {\n\
-    const k = front(text);\n\
+    const d = data(text), k = front(text);\n\
     if (!k || !k.id) return null;\n\
-    const s = sections(text);\n\
-    const log = items(s['Progress log']).at(-1);\n\
-    let latest = null;\n\
+    const s = d ? {} : sections(text);\n\
+    const log = d ? null : items(s['Progress log']).at(-1), end = d?.log?.at(-1);\n\
+    let latest = end ? { date: end.date || '', line: plain(String(end.text || '').split('\\n')[0]) } : null;\n\
     if (log) {\n\
       const m = /^(\\d{4}-\\d{2}-\\d{2})\\s*:?\\s*(.*)$/.exec(log[0]);\n\
       latest = m ? { date: m[1], line: plain(m[2]) } : { date: '', line: plain(log[0]) };\n\
@@ -133132,7 +133148,7 @@ window.FabTuck = {\n\
       program: k.program || '', initiative: k.initiative || '',\n\
       origin: k.origin || '', opened: k.opened || '', closed: k.closed || '', branch: k.branch || '',\n\
       subject: k.subject || '',\n\
-      questions: q === undefined ? null : items(q).length, latest, calls: callIds(text),\n\
+      questions: d ? d.questions?.length ?? null : q === undefined ? null : items(q).length, latest, calls: callIds(d ? dataText(d) : text),\n\
     };\n\
   }\n\
 \n\
@@ -133151,7 +133167,7 @@ window.FabTuck = {\n\
   }\n\
 \n\
   const siblingId = (path) => {\n\
-    const m = /^(?:tracker\\/)?inquiries\\/([^/]+)\\.md$/.exec(String(path || ''));\n\
+    const m = /^(?:tracker\\/)?inquiries\\/([^/]+)\\.(?:md|json)$/.exec(String(path || ''));\n\
     return m ? m[1] : '';\n\
   };\n\
 \n\
@@ -133543,7 +133559,53 @@ window.FabTuck = {\n\
   const lastNext = (log) => log.findLastIndex((e) => e.next && !e.same);\n\
 \n\
  \n\
+  function data(text) {\n\
+    if (!/^\\s*\\{/.test(String(text ?? ''))) return null;\n\
+    const d = JSON.parse(text);\n\
+    return d && typeof d.id === 'string' ? d : null;\n\
+  }\n\
+  const FRONT = ['id', 'title', 'name', 'status', 'opened', 'closed', 'program', 'origin', 'initiative', 'branch', 'subject'];\n\
+ \n\
+  const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);\n\
+  const dataText = (d) => [...strings(d), ...(d.related || []).map((x) => '[' + (x.label || '') + '](' + (x.href || '') + ')')].join('\\n');\n\
+  const numbered = (p) => (p.questions?.length === 1 ? p.questions[0] + '. ' : p.questions?.length ? '**Questions ' + p.questions.join(' and ') + ':** ' : '') + p.text.replace(/\\n/g, '\\n   ');\n\
+\n\
+ \n\
+\n\
+  function fromData(d) {\n\
+    const all = dataText(d), many = (k) => d[k] || [];\n\
+    const questions = many('questions').map((q) => {\n\
+      const options = q.options || [], after = q.after || '', stem = q.text || '';\n\
+      return { n: q.n, title: q.title || '', stem, options, after, route: q.route || null,\n\
+               text: [stem, ...options.map((x) => '- (' + x.key + ') ' + x.text), after].filter(Boolean).join('\\n') };\n\
+    });\n\
+    const positions = many('positions').map((p) => {\n\
+      const parts = (p.parts || []).map((x) => ({ qs: x.questions, text: x.text })), general = p.general || [], answers = {};\n\
+      for (const x of parts) for (const n of x.qs) answers[n] = (answers[n] ? answers[n] + '\\n\\n' : '') + x.text;\n\
+      const body = [...general, ...(parts.length === 1 && !general.length ? [parts[0].text] : (p.parts || []).map(numbered))].join('\\n\\n');\n\
+      return { qs: Object.keys(answers).map(Number), who: p.author || '', note: p.note || '', by: p.sessions || [], date: p.date || '', time: p.time || '',\n\
+               intro: general.join('\\n\\n'), body, parts, general, answers, sessions: [...new Set([...(p.sessions || []), ...sessionRefs((p.note || '') + '\\n' + body)])], text: body };\n\
+    });\n\
+    const decisions = many('decisions').map((x) => ({ date: x.date || '', time: x.time || '', text: x.text, qs: x.questions || [], calls: callIds(x.text), pending: !!x.pending, sessions: sessionRefs(x.text) }));\n\
+    const landing = many('landing').map((x) => ({ text: x.text, prs: prRefs(x.text), qs: x.questions || [], merged: !!x.merged }));\n\
+    const related = many('related').map((x) => ({ id: x.id || '', label: x.label || x.id || '', href: x.href || (x.id ? x.id + '.md' : ''), note: x.note || '' }));\n\
+    const log = many('log').map((x) => ({ date: x.date || '', time: x.time || '', text: x.text || '', next: x.next || '', lead: x.lead || '', by: x.author || '', same: !!x.same,\n\
+      actors: (x.next_by || []).map((a) => ({ then: false, ...a })), sessions: [...new Set([...(x.session ? [x.session] : []), ...sessionRefs(x.text + '\\n' + (x.next || ''))])],\n\
+      prs: prRefs(x.text + '\\n' + (x.next || '')), qs: x.questions || [] }));\n\
+    const at = lastNext(log);\n\
+    return {\n\
+      front: Object.fromEntries(FRONT.filter((k) => d[k]).map((k) => [k, d[k]])), id: d.id, title: d.title || d.id, status: d.status || '', goal: d.goal || '', intro: d.intro || '',\n\
+      questions, positions, decisions, landing, related, log, next: at < 0 ? null : { ...log[at], at, last: log.at(-1).date || log[at].date },\n\
+      prior: d.background || '', standing: d.standing || null, other: d.other || [], isData: true,\n\
+      sessions: [...new Set([...sessionRefs(all), ...positions.flatMap((p) => p.by), ...many('log').map((x) => x.session).filter(Boolean)])],\n\
+      prs: prRefs(all), calls: callIds(all), research: researchRefs(all),\n\
+    };\n\
+  }\n\
+\n\
+ \n\
   function read(text, o = {}) {\n\
+    const kept = data(text);\n\
+    if (kept) return fromData(kept);\n\
     const t = String(text ?? '').replace(/\\r\\n/g, '\\n');\n\
     const k = front(t) || {};\n\
     const s = sections(t);\n\
@@ -133749,7 +133811,7 @@ window.FabTuck = {\n\
   function thread(name, text, dir = DIR) {\n\
     const r = parse(name, text, dir);\n\
     if (!r || r.status !== 'open') return null;\n\
-    const log = blocks(sections(text)['Progress log']).map((ls) => logEntry(ls, [])), last = log.at(-1);\n\
+    const log = data(text) ? read(text).log : blocks(sections(text)['Progress log']).map((ls) => logEntry(ls, [])), last = log.at(-1);\n\
     return { id: r.id, title: r.title, program: r.program,\n\
              at: last?.date ? last.date + 'T' + (last.time || '00:00') + ':00Z' : '', next: plain(log[lastNext(log)]?.next).replace(/\\s+/g, ' ') };\n\
   }\n\
@@ -133782,7 +133844,7 @@ window.FabTuck = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, data, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
     read, addressed, sessions, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
