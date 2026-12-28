@@ -18663,6 +18663,9 @@
     .\@3xl\:grid-cols-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+    .\@3xl\:grid-cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
     .\@3xl\:grid-cols-\[3rem_minmax\(0\,1fr\)_7rem_6\.5rem_8rem_5\.5rem\] {
       grid-template-columns: 3rem minmax(0,1fr) 7rem 6.5rem 8rem 5.5rem;
     }
