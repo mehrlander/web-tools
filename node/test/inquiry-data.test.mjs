@@ -6,12 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
 import { R, print, toData } from '../build/inquiry-data.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const MD = `---
 id: sample-abc123
@@ -78,28 +78,26 @@ test('every Markdown record reads the same as data', { skip: !dir && privateSkip
 });
 
 test('inquiry.py fills in the time and author, and refuses an incomplete entry', () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'inquiry-'));
-  try {
-    mkdirSync(path.join(root, 'inquiries'));
-    writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'content', label: 'Content', session: 'session_Content1' }] }));
-    const file = path.join(root, 'inquiries/sample-abc123.json');
-    writeFileSync(file, print(toData(MD, ['Content'])));
-    const run = (...a) => spawnSync('python3', [path.join(repoRoot, 'skills/inquiries/inquiry.py'), '--root', root, ...a],
-      { encoding: 'utf8', input: '', env: { ...process.env, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_Content1' } });
-    const before = readFileSync(file, 'utf8');
-    for (const [a, why] of [
-      [['log', 'sample-abc123', '--text', 'Read it.'], /--next/],
-      [['log', 'sample-abc123', '--text', 'Read it.', '--next', 'x', '--next-by', 'Nobody'], /Nobody is not/],
-      [['decision', 'sample-abc123', '--text', 'Yes.'], /name the question/],
-      [['decision', 'sample-abc123', '--text', 'Yes.', '--questions', '9'], /no question 9/],
-      [['question', 'sample-abc123', '--title', 'Third'], /--route/],
-      [['position', 'sample-abc123', '--question', '1', '--text', 'A \u2014 B'], /em dash/],
-    ]) { const r = run(...a); assert.notEqual(r.status, 0); assert.match(r.stderr, why); }
-    assert.equal(readFileSync(file, 'utf8'), before);
-    const ok = run('log', 'sample-abc123', '--text', 'Read it.', '--next', 'the owner picks', '--next-by', 'owner', '--questions', '1');
-    assert.equal(ok.status, 0, ok.stderr);
-    const last = R.read(readFileSync(file, 'utf8')).log.at(-1);
-    assert.match(last.date + ' ' + last.time, /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
-    assert.deepEqual([last.by, last.next, last.actors[0].kind, last.qs, last.sessions], ['Content', 'the owner picks', 'owner', [1], ['session_Content1']]);
-  } finally { rmSync(root, { recursive: true, force: true }); }
+  const root = scratch('inquiry-');
+  mkdirSync(path.join(root, 'inquiries'));
+  writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'content', label: 'Content', session: 'session_Content1' }] }));
+  const file = path.join(root, 'inquiries/sample-abc123.json');
+  writeFileSync(file, print(toData(MD, ['Content'])));
+  const run = (...a) => spawnSync('python3', [path.join(repoRoot, 'skills/inquiries/inquiry.py'), '--root', root, ...a],
+    { encoding: 'utf8', input: '', env: { ...process.env, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_Content1' } });
+  const before = readFileSync(file, 'utf8');
+  for (const [a, why] of [
+    [['log', 'sample-abc123', '--text', 'Read it.'], /--next/],
+    [['log', 'sample-abc123', '--text', 'Read it.', '--next', 'x', '--next-by', 'Nobody'], /Nobody is not/],
+    [['decision', 'sample-abc123', '--text', 'Yes.'], /name the question/],
+    [['decision', 'sample-abc123', '--text', 'Yes.', '--questions', '9'], /no question 9/],
+    [['question', 'sample-abc123', '--title', 'Third'], /--route/],
+    [['position', 'sample-abc123', '--question', '1', '--text', 'A \u2014 B'], /em dash/],
+  ]) { const r = run(...a); assert.notEqual(r.status, 0); assert.match(r.stderr, why); }
+  assert.equal(readFileSync(file, 'utf8'), before);
+  const ok = run('log', 'sample-abc123', '--text', 'Read it.', '--next', 'the owner picks', '--next-by', 'owner', '--questions', '1');
+  assert.equal(ok.status, 0, ok.stderr);
+  const last = R.read(readFileSync(file, 'utf8')).log.at(-1);
+  assert.match(last.date + ' ' + last.time, /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+  assert.deepEqual([last.by, last.next, last.actors[0].kind, last.qs, last.sessions], ['Content', 'the owner picks', 'owner', [1], ['session_Content1']]);
 });
