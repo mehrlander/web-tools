@@ -51968,7 +51968,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const cut = (t) => { const f = t.match(/^---\\r?\\n[\\s\\S]*?\\n---\\r?\\n/)?.[0] || ''; return [f, t.slice(f.length)]; };\n\
       const [frontWas, bodyWas] = cut(was), [frontNow, bodyNow] = cut(now);\n\
       const box = document.createElement('div'), body = document.createElement('div');\n\
-      box.dataset.card = x.id; box.dataset.part = 'whole';\n\
+      box.dataset.card = x.id; box.dataset.part = 'whole'; box.dataset.at = 'edits';\n\
       body.className = window.GuideRender.bodyClass() + ' min-w-0 px-4';\n\
       const said = [...d.edits.filter((e) => e.state && e.state !== 'open').map((e) => 'Edit ' + e.edit + ' ' + e.state), ...(d.others ? [this.othersLine(d)] : [])];\n\
       if (said.length) {\n\
@@ -52003,7 +52003,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
     stepper(n, at, to) {\n\
       const box = document.createElement('span'), where = document.createElement('span');\n\
-      box.className = 'inline-flex flex-none items-center'; box.dataset.part = 'changes';\n\
+      box.className = 'inline-flex flex-none items-center'; box.dataset.part = 'changes'; box.dataset.at = 'changes';\n\
       where.className = 'text-center font-mono text-xs tabular-nums text-base-content/60'; where.style.minWidth = String(n).length * 2 + 4 + 'ch';\n\
       const say = () => { where.textContent = at() + 1 + ' of ' + n; };\n\
       const button = (d, icon, tip) => {\n\
