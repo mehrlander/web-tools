@@ -104138,7 +104138,7 @@
 "two branches that share no source file would still both change its output. The",
 "hook leaves such a rule alone, and .github/workflows/refresh-derived.yml runs",
 "it on main after each push. A branch then holds main's copy as it stood when",
-"the branch last took main in. node/test/derived-artifacts.test.mjs runs the",
+"the branch last took main in. node/test/main-only-files.test.mjs runs the",
 "main-only rules on a copy of the tree, so a branch learns before it merges",
 "that one would fail. A branch whose change needs a new column in such a file",
 "runs the rule's command itself and commits the result.",
@@ -139147,6 +139147,22 @@
 "registry, and the document that shares its subject."
 ],["docs/machines.csv"],[]]
 ]],
+["node/test/main-only-files.test.mjs",[
+["comment",[
+"The files docs/commit-rules.csv has written on main only. refresh-derived.yml",
+"writes them after each push to main, so the tree's own copies are behind it",
+"and are never compared with their sources. A branch can still break the",
+"writing of them, and would then break it on main. So the command that",
+"workflow runs is run here, on a copy of the tree with those files emptied,",
+"and then a second time, which must change nothing."
+],["docs/commit-rules.csv"],[]],
+
+["comment","own way: git add has to find this repository's own blobs, which scratchRepo would store again",[],[]],
+
+["comment","A file with authored columns keeps its rows, and has its computed cells filled.",[],[]],
+
+["comment","With the files current, the registries' own checks hold in full.",[],[]]
+]],
 ["node/test/manifest-registry.test.mjs",[
 ["header",[
 "docs/manifest-fields.csv — the field registry for root `.web-tools.json`.",
@@ -145599,7 +145615,7 @@
 ["comment",[
 "The registries docs/commit-rules.csv has written on main only. This tree's",
 "copies are behind it: a computed column can be missing, blank or old, and a",
-"row can name a file the branch deleted. derived-artifacts.test.mjs writes them all in a",
+"row can name a file the branch deleted. main-only-files.test.mjs writes them all in a",
 "copy of the tree and runs this file there with MAIN_ONLY_FILES=current, where",
 "nothing below is passed over."
 ],["docs/commit-rules.csv"],[]],
@@ -164557,6 +164573,8 @@
 "out, or, for a passing one, why its record is not whole. '' for any other."
 ],[],[]],
 
+["comment","To the tenth of a second: test:quick fits its tests to a time by it.",[],[]],
+
 ["comment",[
 "The caller supplies the Contents API adapter. Captures are immutable; only",
 "latest pointers are replaced, with SHA checks and a bounded retry on races."
@@ -164586,6 +164604,38 @@
 "Contents belong to the capture store. Commit ancestry belongs to the",
 "source repository; public source commits do not exist in the private store."
 ],[],[]]
+]],
+["node/testing/quick.mjs",[
+["header",[
+"npm run test:quick: the tests likeliest to catch a fault in this branch's",
+"changes, as many as fit in the time given (30 seconds unless --seconds says).",
+"",
+"  npm run test:quick [-- --list] [--seconds N] [--base REF] [--part I/N]",
+"",
+"It reads which files each test read in the last full run on main, and how long",
+"the test took, from data/tests/reach.json. Tests that changed come first. Then",
+"come tests that read or list a changed path, those that few other tests share",
+"before those that most of the suite shares, and the quicker of two alike. The",
+"checks that hold the whole tree to a rule fill what time is left.",
+"",
+"It is quick and not complete: what it leaves out is named by count, and the",
+"full suite still decides. test:diff is the thorough choice, with no limit."
+],[],[]],
+
+["comment","A test with no recorded time is taken to be this long, about the suite's mean.",[],[]],
+
+["comment",[
+"Seconds of recorded test time one 4-core machine gets through in a second. Over",
+"eight merges on a cloud container it ran from 2.4 to 3.3; this is the low end."
+],[],[]],
+
+["comment","* Every test with a reason to run, likeliest first: [{ path, ms, why, score }].",[],[]],
+
+["comment","* The ranked tests that fit in `budget` ms of recorded time. A changed test always runs.",[],[]],
+
+["comment","* Share the picked tests among n machines, longest first, each to the one with least to do.",[],[]],
+
+["comment","The paths this branch changes: against where it left main, with uncommitted work.",[],[]]
 ]],
 ["node/testing/records.mjs",[
 ["comment",[

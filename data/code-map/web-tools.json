@@ -8466,7 +8466,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 294,
-   "bytes": 15870,
+   "bytes": 15868,
    "tests": 8,
    "invocation": "npm:artifacts:refresh"
   },
@@ -9214,7 +9214,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 293,
+   "tests": 294,
    "invocation": "imported"
   },
   {
@@ -9311,10 +9311,19 @@
    "path": "node/testing/publish.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 244,
-   "bytes": 14824,
+   "lines": 246,
+   "bytes": 14983,
    "tests": 2,
    "invocation": "imported"
+  },
+  {
+   "path": "node/testing/quick.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 113,
+   "bytes": 6654,
+   "tests": 1,
+   "invocation": "npm:test:quick"
   },
   {
    "path": "node/testing/records.mjs",
@@ -12378,6 +12387,7 @@
     "node/testing/job-times.mjs",
     "node/testing/observe.cjs",
     "node/testing/publish.mjs",
+    "node/testing/quick.mjs",
     "node/testing/records.mjs",
     "node/testing/run.mjs",
     "node/testing/select.mjs",
@@ -19760,6 +19770,16 @@
   {
    "from": "node/testing/publish.mjs",
    "to": "node/testing/summary.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/quick.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/quick.mjs",
+   "to": "node/testing/select.mjs",
    "kind": "calls"
   },
   {
