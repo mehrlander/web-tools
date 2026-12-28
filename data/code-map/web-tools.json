@@ -8330,8 +8330,8 @@
    "path": ".github/workflows/test.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 305,
-   "bytes": 15847,
+   "lines": 298,
+   "bytes": 15242,
    "tests": 11,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
@@ -9214,7 +9214,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 294,
+   "tests": 295,
    "invocation": "imported"
   },
   {
@@ -9320,8 +9320,8 @@
    "path": "node/testing/quick.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 113,
-   "bytes": 6654,
+   "lines": 120,
+   "bytes": 6984,
    "tests": 1,
    "invocation": "npm:test:quick"
   },
@@ -9349,7 +9349,7 @@
    "family": "scripts:node/testing",
    "lines": 202,
    "bytes": 9804,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -9365,9 +9365,9 @@
    "path": "node/testing/suite.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 37,
-   "bytes": 2031,
-   "tests": 3,
+   "lines": 53,
+   "bytes": 3110,
+   "tests": 4,
    "invocation": "npm:test"
   },
   {
@@ -19805,6 +19805,16 @@
   {
    "from": "node/testing/select.mjs",
    "to": "node/testing/records.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/suite.mjs",
+   "to": "node/testing/quick.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/suite.mjs",
+   "to": "node/testing/select.mjs",
    "kind": "calls"
   },
   {

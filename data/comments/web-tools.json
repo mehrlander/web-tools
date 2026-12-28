@@ -164614,12 +164614,13 @@
 "",
 "It reads which files each test read in the last full run on main, and how long",
 "the test took, from data/tests/reach.json. Tests that changed come first. Then",
-"come tests that read or list a changed path, those that few other tests share",
-"before those that most of the suite shares, and the quicker of two alike. The",
-"checks that hold the whole tree to a rule fill what time is left.",
+"come the checks that hold the whole tree to a rule and the tests that read or",
+"list a changed path: those that few other tests share before those that most of",
+"the suite shares, and the quicker of two alike.",
 "",
-"It is quick and not complete: what it leaves out is named by count, and the",
-"full suite still decides. test:diff is the thorough choice, with no limit."
+"It is quick and not complete. Over 102 pull requests that failed in December",
+"2026, a set like this held a failing test for about half. What it leaves out is",
+"named by count, and the full suite still decides. test:diff is the thorough choice, with no limit."
 ],[],[]],
 
 ["comment","A test with no recorded time is taken to be this long, about the suite's mean.",[],[]],
@@ -164632,6 +164633,8 @@
 ["comment","* Every test with a reason to run, likeliest first: [{ path, ms, why, score }].",[],[]],
 
 ["comment","* The ranked tests that fit in `budget` ms of recorded time. A changed test always runs.",[],[]],
+
+["comment","* Each test with its recorded time, for parts().",[],[]],
 
 ["comment","* Share the picked tests among n machines, longest first, each to the one with least to do.",[],[]],
 
@@ -164690,9 +164693,14 @@
 "since node ignores an option such as --test-shard that follows a file. So does",
 "the value after an option written without =, as in --test-name-pattern adds. The",
 "rest are further file patterns and follow the glob.",
+"--part=I/N runs one of N parts, for N machines that share the suite. The parts",
+"are balanced by each file's time in data/tests/reach.json, and every file is in",
+"exactly one, since each machine works the same split out from the same commit.",
 "test:diff keeps its own fixed concurrency (run.mjs), which its cost records",
 "depend on."
-],[],[]]
+],[],[]],
+
+["comment","* The files of part \"I/N\" of the suite.",[],[]]
 ]],
 ["node/testing/summary.mjs",[
 ["comment","The test files whose worker exited nonzero, in record order.",[],[]],

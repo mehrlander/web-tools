@@ -401,12 +401,12 @@ node/testing/habits.mjs,,node/testing,180,npm:test:habits,node/test/,,yes,no,yes
 node/testing/job-times.mjs,,node/testing,170,npm:job-times,node/test/,,yes,no,yes
 node/testing/observe.cjs,,node/testing,280,none found,node/test/,node/test/,yes,no,yes
 node/testing/publish.mjs,,node/testing,240,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,node/test/;node/testing/run.mjs,no,no,yes
-node/testing/quick.mjs,,node/testing,110,npm:test:quick,node/test/,node/test/,no,no,yes
+node/testing/quick.mjs,,node/testing,110,npm:test:quick,node/test/;node/testing/suite.mjs,node/test/;node/testing/suite.mjs,no,no,yes
 node/testing/records.mjs,,node/testing,200,imported,node/test/;node/testing/daily.mjs;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,node/test/;node/testing/daily.mjs;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
 node/testing/run.mjs,,node/testing,260,npm:test:observe,.github/workflows/test.yml;node/test/,node/test/,yes,no,yes
-node/testing/select.mjs,,node/testing,200,imported,node/test/;node/testing/publish.mjs;node/testing/quick.mjs;node/testing/run.mjs,node/test/;node/testing/publish.mjs;node/testing/quick.mjs;node/testing/run.mjs,no,no,yes
+node/testing/select.mjs,,node/testing,200,imported,node/test/;node/testing/publish.mjs;node/testing/quick.mjs;node/testing/run.mjs;node/testing/suite.mjs,node/test/;node/testing/publish.mjs;node/testing/quick.mjs;node/testing/run.mjs;node/testing/suite.mjs,no,no,yes
 node/testing/slow-frames.cjs,,node/testing,11,npm:test:slow-frames,,,no,no,yes
-node/testing/suite.mjs,,node/testing,37,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,,no,yes,yes
+node/testing/suite.mjs,,node/testing,53,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,,no,yes,yes
 node/testing/summary.mjs,,node/testing,120,imported,.github/workflows/test.yml;node/test/;node/testing/daily.mjs;node/testing/publish.mjs,node/test/;node/testing/daily.mjs;node/testing/publish.mjs,no,no,yes
 node/ui-units-surfaces.mjs,,node,12,imported,node/test/;node/ui-units.mjs,node/test/;node/ui-units.mjs,no,no,yes
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,480,npm:ui-units,node/test/,,yes,yes,yes
