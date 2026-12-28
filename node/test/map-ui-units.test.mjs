@@ -419,7 +419,7 @@ test('Model draws each pattern and object with its regions named, says what a pa
   await pick('level:simple', /one object, not made of items .* Figure 0 Document 0 Fields 0 Tool 2/);
   await pick('level:pattern', /its parts and their arrangement.*Position.*Link.*Order.*Single object 5 List and detail 1 .*Host 1/);
   await pick('part:list', /Part the element that holds the items Objects Collection .* In these patterns List and detail Linked list and swiper Stacked lists$/);
-  await pick('part:header', /Part proposed name .* Document the guide or the question Tool\? optional; .* Position Document over Tool/);
+  await pick('part:header', /Part proposed name .* Document the guide or the question Tool\? where the reader answers .* Position Document over Tool/);
   card('part:header').querySelector('[data-model-go="body:tool"]').click();
   await until(() => m.part.modelSel === 'body:tool', 'the member tapped');
   await pick('body:list', /Collection rows or entries, read by scanning.*2 pages and tabs hold this object alone.*Map: Two Three/);

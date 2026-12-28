@@ -36788,9 +36788,9 @@ function registerMapModel() {\n\
  \n\
     const SIMPLE = ['figure', 'document', 'fields', 'tool'], COLLECTION = ['list', 'card-grid', 'grid', 'deck-page'];\n\
     const MODEL_LEVELS = {\n\
-      pattern: { name: 'Pattern', gloss: 'the setup of a whole page: its parts and their arrangement; each page has one', arrange: {\n\
+      pattern: { name: 'Pattern', gloss: 'the setup of a whole page: its parts and their arrangement; each page has one. A part marked ? is optional', arrange: {\n\
         position: 'where each part stands: beside, over, or filling the page', link: 'what a pick, a swipe or a scroll in one part does in another', order: 'which part comes first' } },\n\
-      part: { name: 'Part', gloss: 'a named region of a page: its objects and their arrangement' },\n\
+      part: { name: 'Part', gloss: 'a named region of a page: its objects and their arrangement. An object marked ? is optional' },\n\
       object: { name: 'Object', gloss: 'what a part shows: one simple object, or a collection of objects; it stands in place, or is shown over the page' },\n\
       simple: { name: 'Simple', gloss: 'one object, not made of items' },\n\
       collection: { name: 'Collection', gloss: 'a run of items, each an object', holds: [['level:object', 'each item']] },\n\
@@ -36827,20 +36827,23 @@ function registerMapModel() {\n\
         { key: 'level:pattern', sub: 'parts, arranged', kids: [...kids(Object.keys(MODEL_SETUPS)),\n\
           { key: 'level:part', sub: 'objects, arranged', kids: [{ key: 'dim:frame', leaf: true, sub: 'eleven controls' }, ...kids(Object.keys(MODEL_PARTS).map(k => 'part:' + k)),\n\
             { key: 'level:object', sub: 'in or over the page', tone: 'secondary', kids: [\n\
-              { key: 'level:simple', tone: 'secondary', kids: kids(SIMPLE.map(c => 'body:' + c)) },\n\
-              { key: 'level:collection', sub: 'of objects', tone: 'primary', kids: kids(COLLECTION.map(c => 'body:' + c)) }] }] }] },\n\
+              { key: 'level:simple', kind: true, tone: 'secondary', kids: kids(SIMPLE.map(c => 'body:' + c)) },\n\
+              { key: 'level:collection', kind: true, sub: 'of objects', tone: 'primary', kids: kids(COLLECTION.map(c => 'body:' + c)) }] }] }] },\n\
       ] },\n\
     ] };\n\
  \n\
     const MODEL_WAS = { 'dim:body': 'level:pattern', 'family:arrangement': 'level:pattern', 'family:object': 'level:simple', 'family:collection': 'level:collection', 'part:item': 'level:collection' };\n\
 \n\
  \n\
+ \n\
+\n\
     const MODEL_NODES = (function walk(n, more) {\n\
-      return [{ ...n, depth: more.length, more }, ...(n.kids || []).flatMap((k, i) => walk(k, [...more, i < n.kids.length - 1]))];\n\
+      const down = i => n.kids.slice(i + 1).some(k => !k.leaf && !k.kind);\n\
+      return [{ ...n, depth: more.length, more }, ...(n.kids || []).flatMap((k, i) => walk(k, [...more, down(i)]))];\n\
     })(MODEL_TREE, []);\n\
     const MODEL_TONE = { secondary: 'bg-secondary/10 border-secondary/60', primary: 'bg-primary/10 border-primary/60 border-dashed' };\n\
- \n\
- \n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -36855,7 +36858,7 @@ function registerMapModel() {\n\
         if (n.key && !d) return '';\n\
         const box = !d ? 'cursor-default border-transparent' : n.leaf ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
         return `<div role=\"treeitem\" aria-level=\"${n.depth + 1}\" data-part=\"item\"${d ? ` data-row=\"${esc(n.key)}\" tabindex=\"-1\" aria-selected=\"false\"` : ' aria-disabled=\"true\"'} class=\"group flex items-center${d ? ' cursor-pointer' : ''}\">`\n\
-          + n.more.map((on, i) => rail(on, i === n.depth - 1)).join('')\n\
+          + n.more.map((on, i) => rail(on, i === n.depth - 1 && !n.leaf && !n.kind)).join('')\n\
           + `<span class=\"my-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 text-base ${box}${d ? ' group-hover:border-primary group-data-lit:border-primary group-aria-selected:border-solid group-aria-selected:border-primary group-aria-selected:ring-2 group-aria-selected:ring-primary' : ''}\">`\n\
           + `<span class=\"shrink-0${n.leaf ? '' : d ? ' font-semibold' : ' text-base-content/70'}\" data-part=\"title\">${esc(d ? d.name : n.title)}</span>`\n\
           + (n.sub ? `<span class=\"min-w-0 flex-1 truncate text-base-content/70\" data-part=\"summary\">${esc(n.sub)}</span>` : '')\n\
@@ -36896,7 +36899,7 @@ function registerMapModel() {\n\
           'pattern:single': V(0, 0, 84, 30),\n\
           'body:list-detail': L(0, 0, 40, 30) + V(44, 0, 40, 30),\n\
           'body:header-swiper': V(0, 0, 84, 10) + L(0, 13, 84, 19) + strip(4, 16, 76, 13),\n\
-          'body:linked-swiper': L(0, 0, 30, 30) + L(34, 0, 50, 30) + strip(37, 4, 44, 22),\n\
+          'body:linked-swiper': L(0, 0, 30, 30) + strip(34, 0, 50, 30),\n\
           'body:source-beside': V(0, 0, 40, 30) + lines(6, 7, 28, 3) + V(44, 0, 40, 30),\n\
           'body:list-stack': L(0, 0, 84, 9) + L(0, 11, 84, 9) + L(0, 22, 84, 9),\n\
           'body:app-split': N(0, 0, 40, 30) + N(44, 0, 40, 30),\n\
@@ -36919,7 +36922,7 @@ function registerMapModel() {\n\
       'body:tool': d => { d.u(8, 8, 204, 34, 'input'); d.u(8, 48, 204, 60, 'output'); },\n\
       'body:list': d => { d.c(8, 8, 204, 100, ''); [16, 46, 76].forEach(y => d.u(16, y, 188, 25, 'item')); },\n\
       'body:card-grid': d => { d.c(8, 8, 204, 100, ''); [0, 1, 2, 3, 4, 5].forEach(i => d.u(16 + (i % 3) * 64, 16 + Math.floor(i / 3) * 44, 60, 38, 'item')); },\n\
-      'body:grid': d => { d.c(8, 8, 204, 24, 'column headers'); [36, 61, 86].forEach(y => d.c(8, y, 204, 21, 'item')); },\n\
+      'body:grid': d => { d.c(8, 8, 204, 24, 'column headers'); [36, 61, 86].forEach(y => d.u(8, y, 204, 21, 'item')); },\n\
       'body:deck-page': d => { d.c(8, 8, 204, 100, ''); d.u(16, 16, 188, 74, 'item'); [0, 1, 2, 3].forEach(i => d.dot(98 + i * 9, 99, i === 1)); },\n\
       'pattern:single': d => d.p(8, 8, 204, 100, 'main'),\n\
       'body:list-detail': d => { d.p(8, 8, 86, 100, 'list', true); [32, 50, 68, 86].forEach(y => d.bar(15, y, 72)); d.p(100, 8, 112, 100, 'detail'); },\n\
@@ -37049,7 +37052,7 @@ function registerMapModel() {\n\
         }\n\
         if (key === 'dim:frame') {\n\
           const d = (R.dims || []).find(r => r.dimension === id);\n\
-          return d ? { key, kind: 'Parts', name: d.name, gloss: d.holds, test: d.test } : null;\n\
+          return d ? { key, kind: 'Eleven parts', name: d.name, gloss: d.holds, test: d.test } : null;\n\
         }\n\
         const c = (R.codes || []).find(r => r.axis === src && r.code === id);\n\
         return c ? { key, kind: src !== 'body' ? '' : MODEL_SETUPS[key] ? 'Pattern' : COLLECTION.includes(id) ? 'Collection' : 'Simple object',\n\
@@ -37068,27 +37071,26 @@ function registerMapModel() {\n\
       modelCard(t, full){\n\
         const id = t.key.split(':')[1], find = k => this.modelLookup(k), soft = 'text-base-content/70';\n\
         const pages = (c, n, label) => `<button type=\"button\" class=\"btn btn-ghost btn-sm !text-[length:inherit] shrink-0 cursor-pointer tabular-nums hover:text-primary\" data-model-units=\"${esc(c)}\" aria-label=\"${esc(label)}\">${n}<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>`;\n\
-        const chip = (key, n) => { const x = find(key); return x ? `<button type=\"button\" class=\"${mapChip} ${mapChipOff} !text-[length:inherit] data-lit:border-primary\" data-model-go=\"${esc(key)}\" data-at=\"model-code-${esc(key)}\"><span>${esc(x.name)}</span>${n == null ? '' : `<span class=\"tabular-nums text-base-content/60\">${n}</span>`}</button>` : ''; };\n\
+        const chip = (key, n) => { const x = find(key); return x ? `<button type=\"button\" class=\"${mapChip} ${mapChipOff} !text-base-content !text-[length:inherit] data-lit:border-primary\" data-model-go=\"${esc(key)}\" data-at=\"model-code-${esc(key)}\"><span>${esc(x.name)}</span>${n == null ? '' : `<span class=\"tabular-nums text-base-content/60\">${n}</span>`}</button>` : ''; };\n\
         const block = (head, body) => `<div class=\"flex min-w-0 flex-col gap-1.5\"><h3 class=\"${soft}\">${head}</h3>${body}</div>`;\n\
         const chips = (head, keys, count) => block(head, `<div class=\"flex flex-wrap gap-1.5\">${keys.map(k => chip(k, count ? this.modelCount(k) : null)).join('')}</div>`);\n\
 \n\
         const members = (head, rows) => block(head, `<ul class=\"flex flex-col gap-1\">${rows.map(([k, says]) => { const x = find(bare(k));\n\
-          return x ? `<li><button type=\"button\" class=\"cursor-pointer rounded font-semibold hover:text-primary data-lit:text-primary\" data-model-go=\"${esc(x.key)}\">${esc(x.name)}${k.endsWith('?') ? '?' : ''}</button> ${k.endsWith('?') ? 'optional; ' : ''}${esc(says ?? x.gloss)}</li>` : ''; }).join('')}</ul>`);\n\
+          return x ? `<li><button type=\"button\" class=\"cursor-pointer rounded font-semibold hover:text-primary data-lit:text-primary\" data-model-go=\"${esc(x.key)}\">${esc(x.name)}${k.endsWith('?') ? '?' : ''}</button> ${esc(says ?? x.gloss)}</li>` : ''; }).join('')}</ul>`);\n\
         const arranged = a => block('Arrangement', `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">${Object.entries(a).map(([k, v]) => `<dt class=\"font-semibold\">${esc(k[0].toUpperCase() + k.slice(1))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`);\n\
 \n\
         const setup = MODEL_SETUPS[t.key], drawn = modelPatternSvg(t.key, k => find(k)?.name || ''), about = [];\n\
         if (setup) about.push(members('Parts', setup.parts.map(k => [k, (k === setup.many ? 'two or more; ' : '') + find(bare(k))?.gloss])));\n\
         if (t.holds) about.push(members(t.key.startsWith('part:') ? 'Objects' : 'Items', t.holds));\n\
         if (setup || t.arrange) about.push(arranged((setup || t).arrange));\n\
-        const coded = 'with how many pages and tabs are coded with each';\n\
-        if (t.key === 'level:pattern') about.push(chips('Patterns, ' + coded, Object.keys(MODEL_SETUPS), true));\n\
+        if (t.key === 'level:pattern') about.push(chips('Patterns, by pages and tabs coded', Object.keys(MODEL_SETUPS), true));\n\
         if (t.key === 'level:part') about.push(chips('Parts', ['dim:frame', ...Object.keys(MODEL_PARTS).map(k => 'part:' + k)]));\n\
-        if (t.key === 'level:object') about.push(chips('Objects, with how many pages and tabs hold that one alone', ['level:simple', 'level:collection'], true));\n\
-        if (['level:simple', 'level:collection', 'pattern:single'].includes(t.key)) about.push(chips('Objects, with how many pages and tabs hold that one alone',\n\
+        if (t.key === 'level:object') about.push(chips('Objects, by pages and tabs that hold one alone', ['level:simple', 'level:collection'], true));\n\
+        if (['level:simple', 'level:collection', 'pattern:single'].includes(t.key)) about.push(chips('Objects, by pages and tabs that hold one alone',\n\
           (id === 'simple' ? SIMPLE : id === 'collection' ? COLLECTION : [...SIMPLE, ...COLLECTION]).map(c => 'body:' + c), true));\n\
         if (t.kind.startsWith('Part')) about.push(chips('In these patterns', Object.keys(MODEL_SETUPS).filter(k => MODEL_SETUPS[k].parts.some(x => bare(x) === t.key))));\n\
  \n\
-        if (t.key === 'dim:frame') about.unshift(`<div><div class=\"flex justify-between ${soft}\"><h3>Controls, each a part</h3><span>pages and tabs with it</span></div><ul class=\"flex flex-col\">`\n\
+        if (t.key === 'dim:frame') about.unshift(`<div><div class=\"flex justify-between ${soft}\"><h3>Controls</h3><span>pages and tabs with it</span></div><ul class=\"flex flex-col\">`\n\
           + (this.patReg.codes || []).filter(c => c.axis === 'frame').map(c => { const key = 'frame:' + c.code, n = this.modelUnits('frame', c.code).length;\n\
             return `<li class=\"flex items-start gap-3 border-t border-base-200 py-2${key === this.modelAt ? ' bg-primary/10\" data-model-at=\"' : ''}\" data-at=\"model-code-${esc(key)}\">`\n\
               + `<i class=\"ph ${esc(c.icon)} mt-1 text-lg text-base-content/60\" aria-hidden=\"true\"></i><div class=\"min-w-0 flex-1\"><span class=\"font-semibold\">${esc(c.name)}</span> ${esc(c.gloss)}${c.test ? `<div class=\"${soft}\"><span class=\"font-medium\">Test:</span> ${esc(c.test)}</div>` : ''}</div>`\n\

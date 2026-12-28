@@ -973,7 +973,7 @@ test('Model lists its terms as a tree over their cards: a tap, a swipe and full 
   await shows('level:pattern', 'the setup of a whole page');
   assert.equal(m.address().term, undefined, 'the first card leaves the address alone');
   await pick('dim:frame');
-  await shows('dim:frame', 'Parts how the reader chooses ... Controls, each a part pages and tabs with it Tabs ... Lede ... Test: it names the rows ... 31 Search box ... 1 Count chips ... 0');
+  await shows('dim:frame', 'Eleven parts how the reader chooses ... Controls pages and tabs with it Tabs ... Lede ... Test: it names the rows ... 31 Search box ... 1 Count chips ... 0');
   assert.equal(m.address().term, 'dim:frame');
   await pick('level:collection');
   await shows('level:collection', 'a run of items, each an object Items Object each item ... List 32 Card grid 0');
