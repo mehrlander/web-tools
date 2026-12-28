@@ -1,12 +1,10 @@
 // kits/record-models.js: an inquiry's own model, counted for one record.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
 
 const window = {};
-for (const f of ['inquiry-records', 'record-models']) new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', f + '.js'), 'utf8'))(window);
+runLib(window, 'lib/kits/inquiry-records.js', 'lib/kits/record-models.js');
 const rec = window.InquiryRecords.read(`---
 id: sample-abc123
 title: A sample
