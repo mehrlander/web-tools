@@ -18707,7 +18707,7 @@ window.copy.text = (text) => {\n\
   const MODEL_ROLES = ['base', 'joined'];\n\
   const MODELS = 'dist/view-models.json';\n\
   const RELOAD_MS = 1500;\n\
-  const views = new Map(), fills = new Map();\n\
+  const views = new Map(), fills = new Map(), records = new Map();\n\
   // The models read from MODELS, by view id; null until loadModels() has run.\n\
   // `failed` once a read of MODELS has failed: no read follows it unasked.\n\
   let built = null, loading = null, failed = false;\n\
@@ -18890,6 +18890,10 @@ window.copy.text = (text) => {\n\
       emit();\n\
       return held;\n\
     },\n\
+    // The record a page shows, as kits/record-models.js counts it: what it\n\
+    // holds and what it is tied to. The Data tab draws it above the files read.\n\
+    showRecord(id, model) { if (model) records.set(String(id), model); else records.delete(String(id)); emit(); },\n\
+    record(id = api.modelId()) { return records.get(String(id)) || null; },\n\
     // Drop one refresh (a view's component leaving) or the whole entry.\n\
     forget(id, label) {\n\
       const held = views.get(String(id));\n\

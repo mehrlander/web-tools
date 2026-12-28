@@ -229,10 +229,10 @@ claude-code|Fetch|connector|Gets a page|2.0|2026-01-05|changelog-mention|https:/
   'docs/harness-limits.csv': table(`harness|name|subject|summary|arrived|checked|retired|basis|evidence|prose
 claude-code|big-output|Bash|A long output is cut|2025-05-01|2025-06-01||observed|docs/a.md|docs/a.md#cut
 claude-code|slow-start|Bash|It starts slowly|2025-02-01|2025-02-01|2025-09-01|observed|docs/a.md|`) });
-const TYPES = { ...hub({ 'docs/document-types.csv': table(`type|kind|zone|title|gloss|unit|properties|held_in|contract|check
+const CLASSES = { ...hub({ 'docs/document-classes.csv': table(`class|family|zone|title|gloss|unit|properties|held_in|contract|check
 memo|talk||Memo|Says one thing.|file|to;from|||
 map|place||Map|Shows a place.|file||||
-log|talk|stream|Log|One line a day.|entry||||`), 'docs/document-kinds.csv': 'kind,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
+log|talk|stream|Log|One line a day.|entry||||`), 'docs/document-families.csv': 'family,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
   [REGISTRY + ':data/documents/tree.json']: 404, [REGISTRY + ':data/documents/paths.csv']: 404 };
 const GLOSS = hub({ 'docs/glossary/terms.csv': table(`term|general|variants|cf|note
 kiln|qualify|oven;stove|clay|Hot.
@@ -309,9 +309,9 @@ attic|The attic|up the stairs|mehrlander/den:a.json|a list|outpost|daily|mehrlan
   'docs/account-skills.csv': 'name,origin\n', 'skills/manifest.csv': 'name,group,description\nant,web,Carries a crumb.\n' }),
   [REGISTRY + ':state/configs.json']: { repos: { [HOME]: { config: { estate: true, order: 1, note: 'Where it is kept.', projects: [{ path: 'projects/shed', label: 'Shed' }], research: [{ path: 'research/gold.md', label: 'Gold', kind: 'probe' }], landing: 'index.html' }, align: { marketplace: true, plugins: ['portable@web-tools'], conventionsWired: false, verdict: 'partly' } },
     'mehrlander/yard': { config: { estate: true, order: 1 }, align: { marketplace: false, plugins: [], conventionsWired: true, verdict: 'behind' } } } } };
-const PLACED = { ...TYPES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,type\na/*,memo\nb/*,map\n',
+const PLACED = { ...CLASSES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,class\na/*,memo\nb/*,map\n',
   [REGISTRY + ':data/documents/tree.json']: { repos: ['web-tools', 'home'], near: { talk: { example: 'a note to a friend', near_miss: 'a chart of the hall (Places)' } },
-    types: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
+    classes: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
 test('Peeves lists the active ones by area, the area with most sessions first, and a merged one counts in the entry it joined', async () => {
   const m = await see('peeves', PEEVES);
   await m.reads(`4 peeves and 1 more marked guidance [Peeves by area, each as wide as its sessions] ... Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions] ... Code [Slow start, ~3 sessions] [Zebra order, ~3 sessions]
@@ -728,8 +728,8 @@ test('Projects, Probes, Routes, Distribution and Outposts tell what each reposit
   await o.done();
 });
 
-test('Types counts the documents of each type by repository, and a pick lists them, the archived ones last', async () => {
-  const m = await see('types', PLACED, { host: 'docs', token: true });
+test('Classes counts the documents of each class by repository, and a pick lists them, the archived ones last', async () => {
+  const m = await see('classes', PLACED, { host: 'docs', token: true });
   await m.reads(`Garden ... Places Where things are. Map Shows a place. ... Talk What was said. Memo [archived] 1 Says one thing. [Memo in web-tools: 2] 2 [Memo in home: 0] 2 1 Log One line a day. [Log in web-tools: 0] [Log in home: 1] 1 1
     ... Beside the tree Unsorted [Unsorted in web-tools: 1] 1 [Unsorted in home: 0] 1`);
   await m.button('Talk');
@@ -952,35 +952,62 @@ const MANY = Array.from({ length: 30 }, (_, i) => String(30 - i).padStart(2, '0'
 const LISTS = { ...UFILES, [HUB + ':data/ui-units/units.csv']: csv([...UNITS, ...MANY.map((n) => ['web-tools:pages/n' + n, 'aaa1111', 'web-tools', '3', '', 'page', '', 'Note ' + n, '', 'pages/n' + n + '.html'])]),
   [HUB + ':data/ui-units/coded.csv']: csv([...CODED, ...MANY.map((n) => ['web-tools:pages/n' + n, 'tabs;lede', 'list', 'same', 'make', '', '', '', '', 'house', '', '', '', ''])]) };
 
-test('Model draws a page and what it holds, and a mark says what it is, its parts and the pages coded with it', async () => {
+test('Model lists its terms as a tree over their cards: a tap, a swipe and full screen move both', async () => {
   const m = await see('model', LISTS, { app: { goMapTab(t) { this.mapTab = t; } } });
-  await m.reads('Page [Also called chrome: how the reader chooses what the body shows] [Frame] Frame ... Collection a run of items › [one entry of the list] [Item] Item an object');
-  // The phone's list of the same marks, each with its sketch.
-  const phone = () => m.all('[data-at="model-list"] [data-part="item"]');
-  assert.deepEqual(phone().map((r) => r.textContent.replace(/\s+/g, ' ').trim().replace(/ 0$/, '')), ['Frame', 'Body', 'Object', 'Figure', 'Document', 'Fields', 'Tool',
-    'Collection', 'List', 'Card grid', 'Grid', 'Deck page', 'Item', 'Arrangement', 'List and detail', 'Header over swiper', 'Linked list and swiper', 'Source beside claim', 'Stacked lists', 'App split', 'Host']);
-  assert.deepEqual(phone().filter((r) => !r.querySelector('svg')?.childElementCount && !r.querySelector('span[aria-hidden="true"]')).map(words), [], 'a mark without its sketch');
-  const pressed = () => [...new Set(m.all('[data-node][aria-pressed="true"]').map((e) => e.getAttribute('aria-label')))];
-  const pick = (key) => m.tap(`[data-diagram] [data-node="${key}"]`);
-  await pick('dim:frame');
-  await m.reads('Frame ... Dimension ... Tabs 32 ... Lede 31 Search box 1 Count chips 0');
-  assert.deepEqual(pressed(), ['Frame']);
+  await m.reads('Shell bars and buttons around a page Page Frame tabs, lede, search, chips Body ... Object one object Figure Document Fields Tool Collection inside some objects Collection a run of items List Card grid Grid Deck page Item an object Arrangement ... Overlay');
+  const root = await until(() => m.el.querySelector('[data-model-root]'), 'the strip');
+  const strip = await until(() => m.frame.stripAt(root), 'the cards');
+  // The rows in reading order, Collection once: each has a card, and each card a row.
+  assert.deepEqual([...new Set(m.all('[data-model-root] [data-row]').map((r) => r.dataset.row))], [...strip.slides()].map((c) => c.id));
+  assert.deepEqual(m.all('[data-model-root] [data-row^="body:"]').filter((r) => !r.querySelector('svg')?.childElementCount).map(words), [], 'a pattern without its sketch');
+  const picked = () => m.all('[data-model-root] [aria-selected="true"]').map((r) => r.dataset.row);
+  const label = m.all('[role="treeitem"]').find((r) => words(r).startsWith('Shell'));
+  assert.deepEqual([label.hasAttribute('data-row'), label.getAttribute('aria-disabled')], [false, 'true'], 'Shell is a label');
+  const card = () => [...m.el.querySelectorAll('[data-model-card]')].find((c) => c.dataset.modelCard === m.part.modelSel);
+  const shows = async (key, text) => {
+    await until(() => m.part.modelSel === key && card(), key + ' picked');
+    await m.reads(text, card);
+    assert.deepEqual([...new Set(picked())], [key]);
+  };
+  const pick = (key) => m.tap(`[data-model-root] [data-row="${key}"]`);
+  await shows('dim:frame', 'Dimension also called chrome ... Tabs ... Lede ... Test: it names the rows ... 31 Search box ... 1 Count chips ... 0');
+  assert.equal(m.address().term, undefined, 'the first card leaves the address alone');
   await pick('part:item');
-  await m.reads('Part one entry of the list List 32 Card grid 0 List and detail 1 Linked list and swiper 0');
-  await pick('body:list');
-  await m.reads(`List ... Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list group ... (optional) title
+  await shows('part:item', 'Part one entry of the list List 32 Card grid 0 List and detail 1 Linked list and swiper 0');
+  assert.equal(m.address().term, 'part:item');
+  await pick('family:collection');
+  await shows('family:collection', 'a run of items');
+  assert.equal(picked().length, 2, 'both of its rows');
+  const lit = () => m.all('[data-model-root] [data-lit]').map((e) => e.dataset.row || e.dataset.modelPart);
+  const over = (el) => el.dispatchEvent(Object.assign(new window.Event('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
+  over(card().querySelector('[data-model-go="body:grid"]'));
+  assert.deepEqual(lit(), ['body:grid'], 'the row of the chip under the mouse');
+  (await until(() => card().querySelector('[data-model-go="body:list"]'), 'the chip List')).click();
+  await shows('body:list', `Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list Optional group ... title
     ... 32 pages and tabs coded with it Show on the Pages tab Map: Two Note 01 Note 02 Note 03 ... Note 23 and 8 more`);
-  assert.deepEqual(pressed(), ['List']);
-  await pick('body:figure');
-  await m.reads('Figure ... 0 pages and tabs coded with it');
-  await until(() => !/Show on the Pages tab/.test(words(m.el)), 'no way to pages there are none of');
+  // A swipe, once the strip has come to the card picked.
+  const track = card().closest('section').parentElement, at = strip.slides().findIndex((c) => c.id === 'body:list');
+  await until(() => track.scrollLeft === at * track.clientWidth, 'the strip at List');
+  track.scrollTo({ left: (at + 1) * track.clientWidth });
+  await shows('body:card-grid', 'one card per item ... 0 pages and tabs coded with it');
+  assert.equal(card().querySelector('[data-model-units]'), null, 'no way to pages there are none of');
+  // Full screen: a slide moves the list, and closing leaves the last card read.
+  m.el.querySelector('[data-model-root] [data-swipe-cards]').click();
+  await deckReads('Card grid');
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await until(() => picked().join() === 'body:grid', 'the row of the card slid to');
+  await deckShut();
+  await shows('body:grid', 'column headers');
   await pick('body:list');
-  await m.button('Show on the Pages tab');
+  await shows('body:list', 'Show on the Pages tab');
+  card().querySelector('[data-model-units]').click();
   await m.reads('Job All 32');
+  // A link to a control of the frame opens Frame's card at it.
   window.__app.mapTab = 'model';
-  await pick('dim:frame');
-  await m.tap('[data-at="model-code-frame:lede"]');
-  await m.button('Show on the Pages tab');
+  m.part.addressed({ term: 'frame:lede' });
+  await shows('dim:frame', 'Lede');
+  assert.match(words(await until(() => card().querySelector('[data-model-at]'), 'the control named')), /^Lede/);
+  card().querySelector('[data-model-units="frame:lede"]').click();
   await m.reads('Job All 31');
   await m.done();
 });
@@ -1155,4 +1182,34 @@ test('a policy backed by the writing rules draws each rule of the document in th
   await until(figure, 'the figure');
   assert.match(one([...figure().querySelectorAll('text')].map((e) => e.textContent).join(' ')), /Reach 1 Name it 2 Hold on Weight 3 Weigh it$/);
   await m.done();
+});
+
+// jsdom lays nothing out, so each box is given its place: a pane 700px tall
+// whose content ends in 32px of padding, and a strip `over` px down it.
+test('A strip takes what the pane has left under a notice that arrives late, down to the pane\'s end', async () => {
+  const seen = [], RO = window.ResizeObserver;
+  window.ResizeObserver = class { constructor(fn) { this.fn = fn; } observe(el) { seen.push([el, this.fn]); } disconnect() {} };
+  const m = await see('peeves', PEEVES);
+  try {
+    const pane = document.body.appendChild(document.createElement('div'));
+    pane.dataset.mapPane = '';
+    pane.innerHTML = '<div style="padding-bottom: 32px"><section><div></div></section></div>';
+    const root = pane.querySelector('section > div');
+    let over = 100;
+    root.getBoundingClientRect = () => ({ top: over });
+    root.getClientRects = () => [1];
+    Object.defineProperty(pane, 'clientHeight', { value: 700 });
+    const now = () => [root.style.height, root.style.marginBottom];
+    m.frame.fitOnResize(root, 320);
+    assert.deepEqual(now(), ['600px', '-32px'], 'to the end of the pane, over its padding');
+    const heard = seen.filter(([el]) => el === pane || pane.contains(el));
+    assert.ok(heard.some(([el]) => el === pane.firstElementChild), 'what the pane holds is watched');
+    over = 196;
+    heard[0][1]();
+    await until(() => now()[0] === '504px', 'the notice to take its height from the strip');
+    over = 500;
+    heard[0][1]();
+    await until(() => now()[0] === '320px', 'the least height it takes');
+    pane.remove();
+  } finally { window.ResizeObserver = RO; await m.done(); }
 });

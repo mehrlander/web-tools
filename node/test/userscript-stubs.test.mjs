@@ -1032,6 +1032,111 @@ test('the bookmarklet is not told to update a wrapper it does not have', async (
 });
 
 const BRIDGE = 'https://box.fixture.ts.net/';
+
+const awake = window => Object.defineProperty(window.document, 'hidden', { value: false, configurable: true });
+const settleStrip = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('the launcher keeps subscription readings private and switches one detail above the dock', async () => {
+  const now = Date.now(), requests = [];
+  const period = (durationMinutes, usedPercent, left, label = 'All models') => ({
+    durationMinutes, usedPercent, label, resetsAt: new Date(now + left * 60000).toISOString(),
+  });
+  const usage = [
+    { provider: 'claude', observedAt: new Date(now).toISOString(), status: 'available',
+      windows: [period(300, 22, 100), period(10080, 99, 3000, 'Model'), period(10080, 62, 3000)] },
+    { provider: 'codex', observedAt: new Date(now - 900000).toISOString(), status: 'available',
+      windows: [period(300, 0, 100)] },
+    { provider: 'gemini', windows: [period(300, 70, -4), period(300, 101, 20)] },
+  ];
+  const { dom, window, root } = mountLauncherInJsdom(ARTICLE, {
+    before: awake, gmStore: new Map([['wt_bridge_url', BRIDGE]]), xhr: opts => { requests.push(opts); },
+  });
+  try {
+    await settleStrip();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, BRIDGE + 'api/v1/now');
+    const host = root.querySelector('[data-wt-allowances]');
+    assert.ok(host.nextElementSibling.matches('[data-wt-dock]'));
+    assert.equal(host.shadowRoot, null);
+    const box = launcherRoots.get(host), panel = box.querySelector('.panel');
+    requests[0].onload({ status: 200, responseText: JSON.stringify({ usage, items: [{ title: 'private thread' }] }) });
+    const [claude, codex, gemini] = box.querySelectorAll('.meter');
+    assert.equal(claude.querySelector('strong').textContent, '62%');
+    assert.ok(claude.querySelector('.tick'));
+    assert.equal(codex.querySelector('strong').textContent, '0%*');
+    assert.equal(codex.querySelector('.tick'), null);
+    assert.equal(gemini.querySelector('.fill'), null);
+    assert.equal(panel.hidden, true);
+    claude.click();
+    assert.equal(panel.querySelectorAll('.info').length, 3);
+    assert.match(panel.textContent, /22% used/);
+    codex.click();
+    assert.match(panel.textContent, /Codex allowance.*Last reading/);
+    assert.equal(claude.getAttribute('aria-expanded'), 'false');
+    codex.click();
+    assert.ok(panel.hidden);
+    gemini.click();
+    assert.match(panel.textContent, /Reset passed/);
+    gemini.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    assert.ok(panel.hidden);
+    assert.equal(host.hidden, false);
+    assert.doesNotMatch(box.textContent, /private thread/);
+    assert.doesNotMatch(window.document.body.textContent, /62%/);
+    openDrawer(window);
+    assert.ok(host.hidden);
+    assert.doesNotMatch(box.textContent, /62%/);
+  } finally { dom.window.close(); }
+});
+
+test('the app requests allowances only on open and ignores a response after close', async () => {
+  const calls = [];
+  const { dom, window } = mountLauncherInJsdom('<html data-wt-bridge-url="https://wrong.fixture.ts.net/"><body></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/', before: awake,
+    gmStore: new Map([['wt_bridge_url', BRIDGE]]), xhr: req => { calls.push(req); },
+  });
+  try {
+    await settleStrip();
+    const slot = window.document.createElement('div');
+    slot.setAttribute('data-fab-allowances', '');
+    window.document.body.append(slot);
+    const toggle = active => {
+      slot.toggleAttribute('data-active', active);
+      window.dispatchEvent(new window.Event('wt:allowance-drawer'));
+    };
+    assert.equal(calls.length, 0);
+    toggle(true);
+    assert.equal(calls[0].url, BRIDGE + 'api/v1/now');
+    toggle(false);
+    calls[0].onload({ status: 200, responseText: '{"usage":[]}' });
+    assert.ok(slot.hidden);
+    toggle(true);
+    calls[1].onerror();
+    const box = launcherRoots.get(slot);
+    assert.equal(box.querySelector('.retry').hidden, false);
+    box.querySelector('.retry').click();
+    calls[2].onload({ status: 200, responseText: '{"usage":[]}' });
+    assert.equal(box.querySelectorAll('.meter').length, 3);
+    assert.equal(box.querySelector('.fill'), null);
+    assert.equal(slot.shadowRoot, null);
+    assert.equal(slot.textContent, '');
+  } finally { dom.window.close(); }
+});
+
+test('a bookmarklet, non-tailnet shortcut or imitation app cannot request allowances', async () => {
+  for (const [url, saved] of [['https://example.org/', null], ['https://example.org/', 'https://other.example/'],
+    ['https://fake.example/web-tools/', BRIDGE]]) {
+    const calls = [];
+    const { dom } = mountLauncherInJsdom(saved === BRIDGE
+      ? '<body><div data-web-tools-fab><div data-fab-allowances data-active></div></div></body>' : ARTICLE, {
+      url, before: awake, localBridgeUrl: BRIDGE, gmStore: saved ? new Map([['wt_bridge_url', saved]]) : null,
+      xhr: req => { calls.push(req.url); },
+    });
+    try {
+      await settleStrip();
+      assert.ok(!calls.some(path => path.endsWith('/api/v1/now')));
+    } finally { dom.window.close(); }
+  }
+});
 // Everything the page itself can read of the launcher and the Bridge address.
 const pageSees = ({ document, localStorage }) => {
   const host = document.getElementById('wt-launcher');
