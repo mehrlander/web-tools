@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "4dddcbdb8c87e7f573715b402c296ce2b2248515",
-    "head_sha": "4dddcbdb8c87e7f573715b402c296ce2b2248515",
+    "checkout_sha": "04a19839a30872a5dc1e744f79fa6251983071c0",
+    "head_sha": "04a19839a30872a5dc1e744f79fa6251983071c0",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-28T00:41:56.391Z",
+  "finished_at": "2026-12-28T00:49:20.087Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -50295,7 +50295,6 @@
         "lib/f080.js",
         "lib/f081.js",
         "lib/f169.js",
-        "lib/f170.js",
         "lib/f171.js",
         "lib/gh-api.js",
         "lib/gh-boot.js",
@@ -50350,7 +50349,6 @@
         "lib/f080.js",
         "lib/f081.js",
         "lib/f169.js",
-        "lib/f170.js",
         "lib/f171.js",
         "state/scheduled-daemon.json",
         "state/scheduled-tasks.json"
