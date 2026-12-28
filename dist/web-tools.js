@@ -51422,7 +51422,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     opts, id: String(opts.id || '').replace(/\\.json$/, ''), err: '', loading: false,\n\
     asOf: 0,\n\
     m: null, all: [], rels: new Map(), unread: new Map(), held: [], needs: [], code: [], extra: [], history: [],\n\
-    links: [], items: [], sel: '', pane: '', _sw: null, _root: null, _html: '', _alone: null, near: { back: [], threads: [], titles: {}, records: {}, pulls: {} }, quotes: [], quotesRead: false, quotesErr: '',\n\
+    links: [], items: [], sel: '', pane: '', _texts: null, _sw: null, _root: null, _html: '', _alone: null, near: { back: [], threads: [], titles: {}, records: {}, pulls: {} }, quotes: [], quotesRead: false, quotesErr: '',\n\
  \n\
     pairs: [], pairRead: null,\n\
     armed: false, busy: false, at: 0, sent: '', sendErr: '', _armT: 0,\n\
