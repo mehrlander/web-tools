@@ -340,8 +340,8 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1291,
-   "bytes": 91792,
+   "lines": 1290,
+   "bytes": 91712,
    "tests": 6,
    "boot": "prebuild"
   },
@@ -4690,17 +4690,17 @@
    "path": "lib/kits/fab-search.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 828,
-   "bytes": 60791,
+   "lines": 827,
+   "bytes": 60743,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 47293,
-     "gz": 11519
+     "raw": 47238,
+     "gz": 11500
     },
     "lib": {
-     "raw": 47293,
-     "gz": 11519
+     "raw": 47238,
+     "gz": 11500
     }
    }
   },
@@ -8690,8 +8690,8 @@
    "path": "node/build/repo-pages-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 189,
-   "bytes": 9173,
+   "lines": 190,
+   "bytes": 9235,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9114,7 +9114,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 190,
-   "bytes": 11110,
+   "bytes": 11124,
    "tests": 1,
    "invocation": "imported"
   },
@@ -9164,6 +9164,15 @@
    "invocation": "argv"
   },
   {
+   "path": "node/render/no-fab.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 5,
+   "bytes": 406,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/page-measures.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -9194,8 +9203,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 374,
-   "bytes": 20271,
+   "lines": 386,
+   "bytes": 20982,
    "tests": 7,
    "invocation": "npm:shot"
   },
@@ -12352,6 +12361,7 @@
     "node/render/net-wait-sweep.mjs",
     "node/render/net-wait.mjs",
     "node/render/netlog.mjs",
+    "node/render/no-fab.mjs",
     "node/render/page-measures.mjs",
     "node/render/preview.mjs",
     "node/render/route-audit.mjs",
@@ -19143,6 +19153,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/repo-pages-shots.mjs",
+   "to": "node/render/no-fab.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/sample-workbook.mjs",
    "to": "node/build/commit-rules.mjs",
    "kind": "calls"
@@ -19675,6 +19690,11 @@
   {
    "from": "node/render/screenshot.mjs",
    "to": "node/render/measure.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/screenshot.mjs",
+   "to": "node/render/no-fab.mjs",
    "kind": "calls"
   },
   {

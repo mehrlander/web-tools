@@ -139,7 +139,7 @@ export function thumbFor(repoRoot, pagePath) {
 
 // Desktop first, on the page as shot; then the phone width, with its own PNG;
 // then the viewport is put back so a caller's later steps see what they expect.
-export async function measure(page, { repoRoot, pagePath, pngPath, phonePng , style}) {
+export async function measure(page, { repoRoot, pagePath, pngPath, phonePng, style }) {
   const t0 = Date.now();
   const desktop = await page.evaluate(probeDom);
   const thumb = thumbFor(repoRoot, pagePath);
