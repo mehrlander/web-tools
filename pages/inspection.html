@@ -27,7 +27,11 @@
              fill its fields, so the list is a row a run and the card holds
              every field, in the declared order, one with nothing in it saying
              so. `variants` sets readings of the same record side by side, or
-             under one another where the card is narrow.
+             under one another where the card is narrow. The input is the
+             record's context: its blocks in order, in one scroll that opens at
+             the block `source.input` names. The payload's `method` and its
+             shared `source`, the instruction word for word, open from a button
+             under the page's header.
     peers    any other payload whose outputs rest on passages. Each output is
              an item of its own under its run in the list, and the card holds
              that one: its words, its passages with a little of what stands
@@ -137,7 +141,7 @@
   const markOf = (r, o) => P.versions ? r.outputs.indexOf(o) + 1 : letter(r.outputs.indexOf(o));
   const TURN = {
     gap: 'space-y-2',
-    over: 'block text-sm leading-6 font-semibold tabular-nums text-base-content/65',
+    over: 'text-sm leading-6 font-semibold tabular-nums text-base-content/65',
     lead: 'mr-2 text-sm font-semibold tabular-nums text-base-content/65',
     fold: 'group flex w-full cursor-pointer items-center gap-1.5',
     chip: 'inline-flex shrink-0 items-center gap-1 rounded-sm border border-base-content/30 h-[18px] px-1.5 text-xs leading-none font-medium tabular-nums text-base-content/80 group-hover:border-base-content/60 group-hover:text-base-content',
@@ -177,7 +181,8 @@
     for (const r of p.runs) {
       // A run's own input is optional. As versions the shared one stands
       // alone; with passages, a run without its own rests on the shared one.
-      r.source ||= (!p.versions && p.source) || { blocks: [] };
+      // A record never does: there the shared one is the instruction.
+      r.source ||= (!p.versions && !p.fields?.length && p.source) || { blocks: [] };
       for (const o of r.outputs) o.picture = pictureOf(o);
       r.blockOf = Object.fromEntries(r.source.blocks.map(b => [b.id, b]));
       const order = Object.fromEntries(r.source.blocks.map((b, i) => [b.id, i]));
@@ -197,11 +202,12 @@
         o.spans.forEach((s, i) => { s.role = o.spans.length === 1 ? 'single' : i ? 'again' : 'first'; });
       }
       // The whole blocks an output points at. One resting on more than half of
-      // the input, or on part of an input of two blocks, points at none.
+      // the input, or on part of an input of two blocks, points at none, and
+      // the block that is a context's input says nothing by itself.
       const all = r.source.blocks.length;
       for (const o of r.outputs) {
         const whole = [...new Set((o.anchors || (o.anchor ? [o.anchor] : [])).filter(a => r.blockOf[a.block] && !Number.isInteger(a.start)).map(a => a.block))];
-        o.blocks = all > 2 && whole.length <= all / 2 ? whole : [];
+        o.blocks = all > 2 && whole.length <= all / 2 && whole.some(b => b !== r.source.input) ? whole : [];
       }
       // Labels stand over the turns where there are few, or they run long.
       r.over = all <= 4 || r.source.blocks.reduce((n, b) => n + b.text.length, 0) / all > 150;
@@ -511,8 +517,11 @@
   function turnHTML(r, b, pad) {
     const on = r.outputs.filter(o => o.blocks.includes(b.id));
     const label = `<span class="${r.over ? TURN.over : TURN.lead}">${esc(b.label || b.id)}</span>`;
-    return `<section data-block="${esc(b.id)}"${on.length ? ` data-run="${esc(r.id)}" data-outs="${esc(on.map(o => o.id).join(' '))}"` : ''} class="${pad}${on.length ? ' cursor-pointer data-hot:bg-base-200/70 data-cur:bg-primary/10' : ''}">
-        ${r.over ? label : ''}<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${r.over ? '' : label}${marked(r, b)}</p>
+    // The block a context is there for, among those around it.
+    const mine = r.source.input === b.id;
+    const tag = mine ? `<span class="mr-1.5 badge badge-primary badge-sm font-medium">${esc(P.labels?.input || 'Input')}</span>` : '';
+    return `<section data-block="${esc(b.id)}"${mine ? ' data-at-input' : ''}${on.length ? ` data-run="${esc(r.id)}" data-outs="${esc(on.map(o => o.id).join(' '))}"` : ''} class="${pad} ${mine ? 'border-l-3 border-primary' : r.source.input ? 'border-l-3 border-transparent text-base-content/70' : ''}${on.length ? ' cursor-pointer data-hot:bg-base-200/70 data-cur:bg-primary/10' : ''}">
+        ${r.over ? tag + label : ''}<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${r.over ? '' : tag + label}${marked(r, b)}</p>
       </section>`;
   }
   // A run's turns, each run of two or more quiet ones folded unless opened.
@@ -525,7 +534,8 @@
       quiet = [];
     };
     for (const b of r.source.blocks) {
-      if (!r.loud.has(b.id)) { quiet.push(b); continue; }
+      // A record's context is read as it ran, so none of it folds.
+      if (!P.fields && !r.loud.has(b.id)) { quiet.push(b); continue; }
       flush();
       h += turnHTML(r, b, pad);
     }
@@ -536,7 +546,7 @@
   // The input's name, and whether its column is open: from the button in a
   // card's head, and until that is used, where a record has one reading, whose
   // words then stand beside what they came from.
-  const INPUT_NAME = P?.labels?.input || 'Input', OUTPUT_NAME = P?.labels?.outputs || 'Output';
+  const INPUT_NAME = P?.labels?.context || (P?.fields ? 'Context' : 'Input'), OUTPUT_NAME = P?.labels?.outputs || 'Output';
   let IN = null;
   const inOpen = () => IN ?? !!(P.fields && !VARIANTS);
   const factsOf = r => [P.groupOf[r.group]?.label, r.meta, r.model].filter(Boolean).join(' · ');
@@ -587,6 +597,7 @@
       box.scrollTo({ top: Math.max(0, e.top - b.top + box.scrollTop - lead), behavior: smooth ? 'smooth' : 'instant' });
     });
   }
+  const AT_INPUT = '[data-pane="in"] [data-at-input]';
   const passageOf = out => `[data-pane="in"] [data-outs~="${CSS.escape(out)}"]`;
 
   // An input's blocks, each its label over its words.
@@ -692,8 +703,10 @@
   // The block every version starts from: a row and a card like the others.
   const ORIG = (TEXTS && P.source?.blocks?.find(b => b.id === P.baseline)) || null;
   // Whether the background shows: open where there is room for it, or on #how=1.
-  const HASHOW = TEXTS && !!(P.method || P.source?.blocks?.some(b => b !== ORIG));
-  let HOW = HASHOW && (window.UrlParams.get('how') === '1' || matchMedia('(min-width: 64rem) and (min-height: 50rem)').matches);
+  const drawn = m => !!(m && (m.agent || m.inputs?.length || m.outputs?.length));
+  const HASHOW = !!(TEXTS && P.method || P?.fields && drawn(P.method) || (TEXTS || P?.fields) && P.source?.blocks?.some(b => b !== ORIG));
+  // A record's result comes first, so there it opens on a tap or on #how=1.
+  let HOW = HASHOW && (window.UrlParams.get('how') === '1' || TEXTS && matchMedia('(min-width: 64rem) and (min-height: 50rem)').matches);
   // One reading for every change container, set over the list: md-diff's
   // three stops, old (the baseline), inline (marked) and new (the version).
   const READINGS = [['old', 'Old'], ['inline', 'Inline'], ['new', 'New']];
@@ -915,11 +928,16 @@
   // diagram, the roster (each name drops its writer's panel) and the prompt.
   function paintMethod() {
     const el = $('method');
-    if (!el || !TEXTS) return;
+    if (!el || !HASHOW) return;
     const rest = (P.source?.blocks || []).filter(b => b !== ORIG);
     el.classList.toggle('hidden', !HOW);
     el.classList.toggle('grid', HOW);
     if (!HOW || el.childElementCount) return;
+    if (P.fields) {
+      const fig = drawn(P.method) ? methodHTML(P.method) : '';
+      el.innerHTML = `${fig}${rest.length ? `<div class="flex min-w-0 flex-col gap-2 ${fig ? '' : 'lg:col-span-2'}">${blocksHTML(rest)}</div>` : ''}`;
+      return;
+    }
     el.innerHTML = `${cascadeHTML(P.method) || methodHTML(P.method)}<div class="flex min-w-0 flex-col gap-2">
       <div class="flex gap-1 overflow-x-auto pr-6 mask-r-from-[calc(100%-1.5rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(pillName(r))}`;
         return r.sheet ? `<button type="button" data-pill="${esc(r.id)}" aria-label="${esc(r.title)}" aria-expanded="false" class="btn btn-xs shrink-0 gap-1 border-base-300 bg-base-100 px-1.5 font-normal aria-[current=true]:border-base-content aria-expanded:border-primary! aria-expanded:text-primary">${inner}</button>` : `<span class="flex shrink-0 items-center gap-1 px-1.5 text-xs">${inner}</span>`; }).join('')}</div>
@@ -991,11 +1009,14 @@
       hydrate(el);
     }
   };
+  const howButton = () => !HASHOW ? '' : `<button type="button" data-how aria-pressed="${HOW}" aria-controls="method"
+        class="btn btn-xs pointer-coarse:btn-sm shrink-0 gap-1 ${HOW ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ph-robot"></i>How it was made</button>`;
   // The assignments as pills, one line that scrolls sideways (rule 4).
   function paintFilter() {
     const f = $('filter');
-    if (!f || !ASSIGNED) return;
+    if (!f || !ASSIGNED && !HASHOW) return;
     f.classList.replace('hidden', 'flex');
+    if (P.fields) { f.innerHTML = howButton(); paintMethod(); return; }
     const groups = P.groups?.length ? `<div class="flex min-w-0 shrink-0 gap-1" role="group" aria-label="Groups">${P.groups.map(g => {
         const on = GROUPS.has(g.id);
         return `<button type="button" data-grp="${esc(g.id)}" aria-pressed="${on}" aria-label="${esc(g.label || g.id)}" data-title-tip="${esc((on ? 'Showing ' : 'Show only ') + (g.label || g.id))}"
@@ -1006,8 +1027,7 @@
         `<button type="button" role="radio" data-mode="${m}" aria-checked="${MODE === m}" class="btn btn-xs pointer-coarse:btn-sm join-item gap-1 ${MODE === m ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ${icon}"></i>${label}</button>`).join('')}</div>
       <div class="join shrink-0" role="radiogroup" aria-label="Reading">${READINGS.map(([id, label], i) =>
         `<button type="button" role="radio" data-read="${i}" aria-checked="${READ === i}" data-title-tip="${['Every card shows the baseline', 'Every card shows its changes marked', 'Every card shows its version alone'][i]}"
-          class="btn btn-xs pointer-coarse:btn-sm join-item ${READ === i ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${label}</button>`).join('')}</div>${groups}${HASHOW ? `<button type="button" data-how aria-pressed="${HOW}" aria-controls="method"
-        class="btn btn-xs pointer-coarse:btn-sm shrink-0 gap-1 ${HOW ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ph-robot"></i>How it was made</button>` : ''}`;
+          class="btn btn-xs pointer-coarse:btn-sm join-item ${READ === i ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${label}</button>`).join('')}</div>${groups}${howButton()}`;
       paintMethod();
       return;
     }
@@ -1049,7 +1069,7 @@
     setChrome?.({ actions: [inputButton(r)] });
     const scope = el.firstElementChild;
     markPicked(scope);
-    if (scope.dataset.picked && inOpen()) reveal(scope, passageOf(scope.dataset.picked));
+    if (inOpen()) reveal(scope, scope.dataset.picked ? passageOf(scope.dataset.picked) : AT_INPUT);
   }
 
   // ── lighting counterparts (rule 16) ─────────────────────────────────────
@@ -1252,7 +1272,7 @@
         c.toggleAttribute('data-in', on);
         c.querySelector('[data-pane="in"]').innerHTML = inPane(runOf(c.dataset.scope), c.hasAttribute('data-big'));
         markPicked(c);
-        if (on && c.dataset.picked) reveal(c, passageOf(c.dataset.picked));
+        if (on) reveal(c, c.dataset.picked ? passageOf(c.dataset.picked) : AT_INPUT);
       }
     }
     // A run's input as a deck of its own, at an output's passage where one is named.
@@ -1264,7 +1284,7 @@
           slide.innerHTML = `<div data-scope="${esc(run)}" data-sheet data-picked="${esc(out || '')}" data-pad="px-4" class="h-full ${TYPE(true)}">
             <section data-pane="in" data-title-tip-tap="none" class="h-full overflow-y-auto overscroll-contain">${inputHTML(r, true)}</section></div>`;
           markPicked(slide.firstElementChild);
-          if (out) reveal(slide.firstElementChild, passageOf(out));
+          reveal(slide.firstElementChild, out ? passageOf(out) : AT_INPUT);
         },
         onClose: () => { sheet = null; },
       };

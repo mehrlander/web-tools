@@ -42,3 +42,10 @@ test('a passage is quoted exactly, with whole words to either side', () => {
   assert.ok(text.includes(inside) && inside.length < 420);
   assert.match(inside, /^(aa|bb) .* (cc|dd)$/);
 });
+
+test('a record\'s shared source is the instruction, not its context, and resting on the input alone is no pointer', () => {
+  const source = { ...run([]).source, input: 'b2' }, p = adopt({ fields: [{ field: 'x' }], source: { blocks: blocks(1) },
+    runs: [{ ...run([]), source: undefined }, { ...run([{ id: 1, tag: 'x', text: 'a', anchor: { block: 'b2' } }, { id: 2, tag: 'x', text: 'b', anchor: { block: 'b3' } }]), source }] });
+  assert.deepEqual(p.runs[0].source.blocks, []);
+  assert.deepEqual(p.runs[1].outputs.map((o) => o.blocks), [[], ['b3']]);
+});
