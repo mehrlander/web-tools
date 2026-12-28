@@ -10312,8 +10312,7 @@
 
 ["comment",[
 "The Map's pane sets the height, so the list and the panel share one screen.",
-"Where that is short, the list scrolls and the panel keeps its room.",
-"Stacked, it takes the pane's bottom padding too and ends at the floor bar."
+"Where that is short, the list scrolls and the panel keeps its room."
 ],[],[]],
 
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
@@ -22679,7 +22678,7 @@
 "to a rail down its parent's left side. The rows are the list the strip of",
 "cards follows (kits/linked-swiper.js), which marks the picked one, so the",
 "markup does not change with the pick. A node whose row `def(key)` does",
-"not find is left out.",
+"not find is left out. One with no term is a label, with no box.",
 "Phone: unchanged but for its height, which scrolls."
 ],[],[]],
 
@@ -27207,7 +27206,12 @@
 
 ["comment","a row asks it a value at a time",[],[]],
 
-["comment","paneFit now, and as the window changes size while the Map is up.",[],[]],
+["comment",[
+"paneFit now, and as the window, the pane or anything in it changes",
+"size while the Map is up: a notice that arrives over the strip takes",
+"its height from the strip. In the next frame, since a height set while",
+"sizes are being reported would be reported again in the same one."
+],[],[]],
 
 ["comment",[
 "A value's label, gloss or icon in docs/vocabularies.csv, or its whole",
@@ -27218,13 +27222,17 @@
 "An element takes what the Map pane shows below its top, less what",
 "sits after it, so the pane does not scroll; `floor` is the least it",
 "takes, below which the pane scrolls instead. Every list-and-detail",
-"strip and the Growth tab's body use it."
+"strip and the Growth tab's body use it. The pane's content ends in",
+"padding, for a tab that scrolls. A fitted element that is last in its",
+"tab runs over that padding, by a negative margin, to the pane's end."
 ],[],[]],
 
 ["comment",[
 "Below the strip sit the paddings and margins of the boxes it is in,",
 "and anything shown after it; the strip leaves room for them."
 ],[],[]],
+
+["comment","Classes can keep an element at its own length on a phone: that one scrolls.",[],[]],
 
 ["comment",[
 "── Readership ────────────────────────────────────────────────────────",
@@ -69001,7 +69009,8 @@
 
 ["comment",[
 "Inside the list, never the page: a swipe walks the selection down rows the",
-"reader may have scrolled away from. The lead clears a sticky group label.",
+"reader may have scrolled away from. The lead clears a sticky group label,",
+"and shows part of the row after it.",
 "The tab stop is the row's, or its open tab's where it shows tabs."
 ],[],[]],
 
@@ -139817,7 +139826,12 @@
 
 ["comment","One file on two tools of an event, beside a command of its own.",[],[]],
 
-["comment","On a phone the same tap leaves that box's terms, the one tapped first, until its chip is pressed.",[],[]]
+["comment","On a phone the same tap leaves that box's terms, the one tapped first, until its chip is pressed.",[],[]],
+
+["comment",[
+"jsdom lays nothing out, so each box is given its place: a pane 700px tall",
+"whose content ends in 32px of padding, and a strip `over` px down it."
+],[],[]]
 ]],
 ["node/test/map-skills.test.mjs",[
 ["header","The Map's Skills and Agents tabs over a small library: a card says how a skill is used and how its process runs, and a link on a card opens what it names.",[],[]],

@@ -1599,7 +1599,7 @@ kits/json-explorer/copy-as-json,lib/kits/json-explorer.js,854,title-tip,template
 kits/linked-swiper/esc-t,lib/kits/linked-swiper.js,163,title-tip,expression,,${esc(t)},,
 kits/linked-swiper/esc-e-title-n-noun,lib/kits/linked-swiper.js,167,title-tip,expression,,"${esc(E.title(n, noun))}",,
 kits/linked-swiper/esc-full,lib/kits/linked-swiper.js,175,title-tip,expression,,${esc(full)},,
-kits/linked-swiper/a-title,lib/kits/linked-swiper.js,293,title-tip,expression,,a.title || '',,
+kits/linked-swiper/a-title,lib/kits/linked-swiper.js,294,title-tip,expression,,a.title || '',,
 kits/list-facets/tip,lib/kits/list-facets.js,182,tip-prop,literal,,,0,
 kits/list-facets/kept-0-none-shown-kept-of-total-shown,lib/kits/list-facets.js,190,tip-prop,expression,,kept === 0 ? 'None shown' : kept + ' of ' + total + ' shown',,
 kits/list-facets/none-shown,lib/kits/list-facets.js,197,tip-prop,literal,None shown,,2,
