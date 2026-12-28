@@ -17295,6 +17295,10 @@ const registerFab = function() {\n\
         }\n\
         if (this.stow === 'out' || this.stow === 'at') return 'transform:' + this.STOWED;\n\
         if (this.tuckNow) return 'transform:none';\n\
+ \n\
+        if (this.open && this.dockBridgeUrl && !this.x && !this.yShown && !this.dropCentred && !f) {\n\
+          return 'right:4px;bottom:' + (this.bottom ? this.launchLift + 'px' : 'var(--deck-bottom, 0px)') + ';transform:scale(.76)';\n\
+        }\n\
         const c = this.dropCentred ? this.dropShift : null;\n\
 \n\
         const lift = this.launchLift, foot = this.footTick >= 0 && !this.bottom && (this.subjectFoot || (lift && getComputedStyle(document.body).getPropertyValue('--fab-bottom').trim()));\n\
@@ -116313,7 +116317,10 @@ window.FabDrawer = {\n\
 \n\
 \n\
 \n\
+            <div data-fab-allowances hidden class=\"shrink-0\"\n\
+                 x-effect=\"$el.toggleAttribute('data-active', open); $dispatch('wt:allowance-drawer')\"></div>\n\
             <nav data-fab-dock aria-label=\"Favorite links\"\n\
+                 :class=\"dockBridgeUrl ? 'pr-14! pl-1! gap-0! [&_a]:px-0! [&_a]:grow [&_div]:grow' : ''\"\n\
                  class=\"shrink-0 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-t border-base-300 bg-base-100 pl-2 pr-2 pt-1 pb-[max(0.32rem,env(safe-area-inset-bottom,0px))]\">\n\
               <div class=\"inline-flex items-center gap-0.5 shrink-0\">\n\
                 <a :href=\"homeUrl\" @click.prevent=\"goHome()\" aria-label=\"Web Tools\" data-title-tip=\"Open Web Tools\" data-fab-dock-home\n\

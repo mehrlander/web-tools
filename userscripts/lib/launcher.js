@@ -45,8 +45,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'd2bd36e';
-const BUILT = '2026-12-27T07:46:51Z';
+const BUILD = '3365ff6';
+const BUILT = '2026-12-28T00:17:35Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -234,6 +234,223 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const normalFabHost = () => isWebToolsOrigin() || realFab() || hasWebToolsScript() ||
     typeof window.gh?.load === 'function' || window.__fabHosted === true;
 
+  // One strip for both drawers. Only the installed launcher reads Bridge. Keep
+  // Now's activity out of page storage, events and the host's light DOM.
+  const allowanceStrip = host => {
+    if (!hasRealGm || !gmXhrFn) return () => {};
+    const box = host.attachShadow({ mode: 'closed' });
+    const styles = new CSSStyleSheet();
+    styles.replaceSync(`
+        :host([hidden]){display:none}:host{display:block;min-width:0;flex:none;--ink:#273c59;--dim:#5c708c;--line:#dfe6ef;--pale:#e5ebf3;--paper:#fff}
+        @media(prefers-color-scheme:dark){:host{--ink:#eef4fc;--dim:#b5c1d3;--line:#374860;--pale:#3b4959;--paper:#1e293b}}
+        *{box-sizing:border-box}button{border:none;cursor:pointer;background:none;color:inherit;font:inherit;text-align:left;padding:0}
+        section {font:11px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums; color:var(--ink); background:var(--paper)}
+        .meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 3px;border-top:1px solid var(--line)}
+        .meter{min-width:0;display:flex;flex-direction:column;gap:5px;justify-content:center;height:31px;padding:0 9px;position:relative}
+        .meter+.meter:before{content:'';width:1px;background:var(--line);height:19px;position:absolute;left:0}
+        .meter[aria-expanded=true],button:hover{background:color-mix(in srgb, var(--color) 7%,transparent)}
+        .row{display:flex;align-items:baseline;gap:4px;font-size:11px;white-space:nowrap}
+        b{font-weight:600}strong{font-weight:700;margin-left:auto}small{font-size:9.5px;color:var(--dim)}
+        .rail,.fill,.extra,.tick{display:block;border-radius:5px;height:4px}
+        .rail{position:relative;background:var(--pale);width:100%}
+        .fill{background:var(--color)}.extra,.tick{position:absolute;top:0}.extra{background:#e7a01b;border-radius:0 4px 4px 0}
+        .tick{background:var(--ink);width:1.5px;top:-2px;height:8px;box-shadow:0 0 0 .5px var(--paper)}
+        .panel{max-height:35dvh;overflow:auto;overscroll-behavior:contain;padding:10px 12px 11px;border-top:1px solid var(--line);font-size:12px;line-height:1.35}
+        header,.info{display:flex;align-items:center;gap:5px}header{font-size:13px;font-weight:600}
+        .close{margin-left:auto;display:grid;place-items:center;width:24px;height:22px;font-size:20px;color:var(--dim)}
+        .info{flex-wrap:wrap;overflow-wrap:anywhere;margin:7px 0 5px}.info span{color:var(--dim);font-size:11px;margin-left:auto}
+        .note{font-size:11px;color:var(--dim);margin-top:6px}
+        @container (max-width:339px){.meter{padding:0 5px}.row{gap:2px;font-size:10px}.row small{font-size:9px}}
+        .short{display:none}
+        @container (max-width:316px){.long{display:none}.short{display:inline}.meter{padding:0 4px}.row{gap:3px}.row small{font-size:9px}}
+        section{container-type:inline-size;--color:var(--ink)}
+        @media(pointer:coarse){button{-webkit-tap-highlight-color:transparent}}
+        .retry{border-top:1px solid var(--line);text-align:center;width:100%;height:31px;color:var(--dim)}
+    `);
+    box.adoptedStyleSheets = [styles];
+    box.innerHTML = `<section>
+      <div id="limits" class="panel" role="region" aria-label="Allowance details" hidden></div>
+      <div class="meters" role="group" aria-label="Subscription allowances used"></div>
+    </section>`;
+    const panel = box.querySelector('.panel'), meters = box.querySelector('.meters');
+    const names = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' };
+    const colors = { claude: '#e57944', codex: '#079b78', gemini: '#4184ed' };
+    const clock = t => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    const period = m => m === 10080 ? 'Week' : !m ? 'Quota'
+      : m % 1440 === 0 ? m / 1440 + 'd' : m % 60 === 0 ? m / 60 + 'h' : m + 'm';
+    const add = (parent, tag, cls, text) => {
+      const el = document.createElement(tag);
+      el.className = cls;
+      if (text != null) el.textContent = text;
+      parent.append(el);
+      return el;
+    };
+    const draw = (parent, row) => {
+      const rail = add(parent, 'span', 'rail');
+      rail.setAttribute('aria-hidden', 'true');
+      if (!row || row.expired) {
+        rail.style.background = 'repeating-linear-gradient(110deg,var(--pale),var(--pale) 3px,transparent 3px,transparent 5px)';
+        return;
+      }
+      const fill = add(rail, 'span', 'fill');
+      fill.style.width = row.used + '%';
+      if (row.old) fill.style.background = '#a2aec0';
+      else if (row.used >= 90) fill.style.background = '#dc4658';
+      if (row.tick == null) return;
+      if (row.used > row.tick && row.used < 90) {
+        const extra = add(rail, 'span', 'extra');
+        extra.style.left = row.tick + '%';
+        extra.style.width = (row.used - row.tick) + '%';
+      }
+      add(rail, 'span', 'tick').style.left = 'calc(' + row.tick + '% - .75px)';
+    };
+    // Prefer a current weekly allowance, then the shortest active window.
+    // Within that period prefer an account total, otherwise the fullest model.
+    const reading = (key, p, now) => {
+      const at = Date.parse(p?.observedAt);
+      const old = p?.status !== 'available' || !Number.isFinite(at) || now - at > 600000 || at > now;
+      const rows = [];
+      for (const w of Array.isArray(p?.windows) ? p.windows.slice(0, 20) : []) {
+        const used = w?.usedPercent, reset = Date.parse(w?.resetsAt);
+        if (!Number.isFinite(used) || used < 0 || used > 100 || !Number.isFinite(reset)) continue;
+        const m = Number.isFinite(w.durationMinutes) && w.durationMinutes > 0 ? w.durationMinutes : null;
+        const expired = reset <= now, start = reset - m * 60000;
+        const tick = old || expired || !m || at < start ? null : (now - start) * 100 / (reset - start);
+        const label = typeof w.label === 'string' ? w.label.slice(0, 100) : '';
+        const account = !label || [key, 'all models'].includes(label.toLowerCase());
+        rows.push({ m, used, reset, expired, account, tick, old, label, period: period(m) });
+      }
+      rows.sort((a, b) => a.expired - b.expired || (b.m === 10080) - (a.m === 10080)
+        || (a.m || Infinity) - (b.m || Infinity) || b.account - a.account || b.used - a.used);
+      return { rows, at, old };
+    };
+
+    let selected = '', readings = {};
+    const buttons = {};
+    const show = key => {
+      selected = key;
+      panel.replaceChildren();
+      panel.hidden = !key;
+      for (const id of Object.keys(buttons)) buttons[id].setAttribute('aria-expanded', String(id === key));
+      if (!key) return;
+      panel.style.setProperty('--color', colors[key]);
+      const head = add(panel, 'header', '', names[key] + ' allowance');
+      const close = add(head, 'button', 'close', '×');
+      close.setAttribute('aria-label', 'Close details');
+      close.onclick = () => { show(''); buttons[key].focus(); };
+      const { rows, at, old } = readings[key];
+      if (!rows.length) add(panel, 'div', 'note', 'No usage reading available.');
+      for (const row of rows) {
+        const line = add(panel, 'div', 'info');
+        add(line, 'b', '', row.period + (row.account ? '' : ' · ' + row.label));
+        add(line, 'div', '', row.expired ? 'Reset passed' : +row.used.toFixed(1) + '% used');
+        add(line, 'span', '', row.expired ? 'Awaiting reading' : 'Resets ' + clock(row.reset));
+        draw(panel, row);
+        if (row.tick != null) add(panel, 'div', 'note', Math.round(row.tick) + '% of the period has elapsed.');
+      }
+      if (old && rows.length) add(panel, 'div', 'note', Number.isFinite(at) ? '* Last reading · ' + clock(at) : '* Reading time unknown');
+    };
+    box.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !selected) return;
+      event.stopPropagation();
+      buttons[selected].focus();
+      show('');
+    });
+    for (const key of Object.keys(names)) {
+      const button = buttons[key] = add(meters, 'button', 'meter');
+      button.setAttribute('aria-controls', 'limits');
+      button.style.setProperty('--color', colors[key]);
+      button.onclick = () => { show(selected === key ? '' : key); panel.scrollTop = 0; };
+    }
+    const render = usage => {
+      const now = Date.now();
+      for (const [key, title] of Object.entries(names)) {
+        const { rows, old } = readings[key] = reading(key, usage.find(p => p?.provider === key), now);
+        const first = rows[0], button = buttons[key];
+        const value = !first || first.expired ? '–' : Math.round(first.used) + '%' + (old ? '*' : '');
+        button.replaceChildren();
+        const line = add(button, 'span', 'row');
+        add(line, 'b', '', title);
+        add(line, 'small', 'long', first?.expired ? 'Reset' : first?.period || 'N/A');
+        add(line, 'small', 'short', first?.expired ? 'Due' : first?.period === 'Week' ? '7d' : first?.period || 'N/A');
+        add(line, 'strong', '', value);
+        button.setAttribute('aria-label', title + ', ' + (!first ? 'Usage unavailable' : first.expired
+          ? 'Waiting for a new reading' : first.period + ', ' + value + ' used' + (old ? ', last reading' : '')));
+        draw(button, first);
+      }
+      const focused = panel.contains(box.activeElement), scroll = panel.scrollTop;
+      show(selected);
+      panel.scrollTop = scroll;
+      if (focused) panel.querySelector('button')?.focus({ preventScroll: true });
+    };
+
+    let address = '', generation = 0, timer, request;
+    const retry = add(box.querySelector('section'), 'button', 'retry', 'Usage unavailable · Retry');
+    const visible = on => {
+      host.hidden = !on;
+      host.toggleAttribute('data-ready', on);
+    };
+    const clear = () => {
+      generation++;
+      clearTimeout(timer);
+      request?.abort?.();
+      request = null;
+      visible(false);
+      show('');
+      readings = {};
+      for (const button of Object.values(buttons)) {
+        button.replaceChildren();
+        button.removeAttribute('aria-label');
+      }
+    };
+    const load = () => {
+      if (!address || !host.isConnected || document.hidden) return;
+      const id = ++generation;
+      clearTimeout(timer);
+      retry.disabled = true;
+      const finish = response => {
+        if (generation !== id) return;
+        generation++;
+        request = null;
+        let usage;
+        try {
+          if (response?.status === 200) usage = JSON.parse(response.responseText).usage;
+        } catch { /* A login page or an incomplete snapshot has no readings. */ }
+        retry.disabled = false;
+        retry.hidden = Array.isArray(usage);
+        meters.style.display = retry.hidden ? '' : 'none';
+        if (retry.hidden) render(usage);
+        else show('');
+        visible(true);
+        timer = setTimeout(load, 60000);
+      };
+      try {
+        const job = gmXhrFn({
+          method: 'GET', url: address + 'api/v1/now', timeout: 10000, anonymous: true,
+          onload: finish, onerror: () => finish(), ontimeout: () => finish(), onabort: () => finish(),
+        });
+        job?.catch?.(() => finish());
+        if (generation === id) request = job;
+      } catch { finish(); }
+    };
+    retry.onclick = load;
+    const sync = url => {
+      // Never fetch an app-provided address, a bookmarklet preference or an
+      // arbitrary link entered for the Bridge shortcut.
+      const next = /^https:\/\/[a-z0-9.-]+\.ts\.net\/$/i.test(url) ? url : '';
+      if (next === address) return;
+      clear();
+      address = next;
+      if (address) load();
+    };
+    const resume = () => { if (document.hidden) clear(); else load(); };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pagehide', clear);
+    window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
+    visible(false);
+    return sync;
+  };
+
   // Registration comes from real GM storage. A bookmarklet's origin-local
   // fallback, and the app's cached or private-board address, cannot supply it.
   // Bind before yielding the UI so the normal FAB can request the address later.
@@ -242,8 +459,23 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     if (window.__wtBridgeRegistrationBound) return;
     window.__wtBridgeRegistrationBound = true;
     const root = document.documentElement;
+    let appHost, appStrip, registered = '';
+    // The app builds its drawer on first open, sometimes after registration.
+    const syncApp = () => {
+      if (location.origin !== 'https://mehrlander.github.io' || !location.pathname.startsWith('/web-tools/')) return;
+      const slot = document.querySelector('[data-fab-allowances]');
+      if (slot !== appHost) {
+        appStrip?.('');
+        appHost = slot;
+        appStrip = slot && allowanceStrip(slot);
+      }
+      appStrip?.(slot.hasAttribute('data-active') ? registered : '');
+    };
+    window.addEventListener('wt:allowance-drawer', syncApp);
     const publish = url => {
       if (noFab()) url = '';
+      registered = url;
+      syncApp();
       if (url) root.setAttribute('data-wt-bridge-registered-url', url);
       else root.removeAttribute('data-wt-bridge-registered-url');
       window.dispatchEvent(new Event('wt:bridge-registration'));
@@ -2502,7 +2734,14 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       box-sizing: border-box;
     }
     .dock::-webkit-scrollbar { display: none; }
-    .panel.fullscreen .dock { display: none !important; }
+    .panel.fullscreen .dock, .panel.fullscreen [data-wt-allowances] { display: none !important; }
+    .vp:has([data-wt-allowances][data-ready]) .wrap.home {
+      transform: translate(20px, 24px) scale(.76);
+    }
+    [data-wt-allowances][data-ready] + .dock { padding-right: 3.5rem; }
+    @media (max-width: 345px) {
+      [data-wt-allowances][data-ready] + .dock .dock-link span { font-size: 9px; letter-spacing: 0; }
+    }
     .dock-link {
       display: inline-flex;
       flex: 1 0 auto;
@@ -2919,6 +3158,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
           </div>
         </div>
       </div>
+      <div data-wt-allowances hidden></div>
       <nav class="dock" data-wt-dock aria-label="Favorite links">
         <a class="dock-link" href="${app}" target="_blank" rel="noopener noreferrer" aria-label="Web Tools" title="Open Web Tools">${DOCK_MARK.webTools}<span>Tools</span></a>
         <a class="dock-link is-unset" data-bridge-link target="_blank" rel="noopener noreferrer" aria-label="Bridge" title="Set up Bridge">${DOCK_MARK.bridge}<span>Bridge</span></a>
@@ -2981,6 +3221,8 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   // ---- Behaviour ---------------------------------------------------------
 
   const q = s => root.querySelector(s);
+  const strip = allowanceStrip(q('[data-wt-allowances]'));
+  const syncStrip = () => strip(panel.classList.contains('open') && !state.fullscreen ? state.bridgeUrl : '');
   const qa = s => root.querySelectorAll(s);
   const btn = q('.btn'), menu = q('.menu'), panel = q('.panel');
   const list = q('[data-list]'), btnStore = q('.btn-store'), btnStage = q('.btn-stage');
@@ -3643,6 +3885,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const toggleFullscreen = on => {
     state.fullscreen = typeof on === 'boolean' ? on : !state.fullscreen;
     panel.classList.toggle('fullscreen', state.fullscreen);
+    syncStrip();
     const expandBtn = q('.expand-btn');
     const returnBtn = q('.return-btn');
     if (expandBtn) expandBtn.hidden = state.fullscreen;
@@ -5068,6 +5311,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     renderHead();
     syncSlideUI(state.slide);
     panel.classList.add('open');
+    syncStrip();
     layer.classList.add('open');
     btn.classList.add('on');
     const bd = q('.backdrop');
@@ -5085,6 +5329,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     highlightOnPage(false);
     setHeadMenu(false);
     panel.classList.remove('open');
+    syncStrip();
     panel.classList.remove('fullscreen');
     layer.classList.remove('open');
     state.fullscreen = false;
@@ -5922,6 +6167,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   updateTtsUI();
 
   const updateBridgeUI = () => {
+    syncStrip();
     const u = state.bridgeUrl || '';
     const link = q('[data-bridge-link]');
     if (link) {
@@ -6078,6 +6324,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const drawnAt = () => { const { w, h } = seen(); return { right: within(pos.right, w - 60), bottom: within(pos.bottom, h - 60) }; };
   function place() {
     const at = drawnAt();
+    wrap.classList.toggle('home', at.right === 24 && at.bottom === 24);
     wrap.style.right = at.right + 'px';
     wrap.style.bottom = at.bottom + 'px';
   }
@@ -6251,6 +6498,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const yieldToNormalFab = () => {
     if (!normalFabHost()) return false;
     bindBridgeRegistration();
+    strip('');
     stopCollecting();
     host.remove();
     window.__wtLauncherMounted = false;

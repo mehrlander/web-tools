@@ -2,8 +2,8 @@
 // @name        wt launcher
 // @description The Web Tools launcher and swipe deck
 // @match       *://*/*
-// @version     d2bd36e
-// @require     https://raw.githubusercontent.com/mehrlander/web-tools/main/userscripts/lib/launcher.js?v=d2bd36e
+// @version     3365ff6
+// @require     https://raw.githubusercontent.com/mehrlander/web-tools/main/userscripts/lib/launcher.js?v=3365ff6
 // @grant       GM.xmlHttpRequest
 // @grant       GM.getValue
 // @grant       GM.setValue
@@ -19,8 +19,8 @@
 (async () => {
   if (window.top !== window.self) return;
   const installed = window.wtLauncher;
-  const stubBuild = 'd2bd36e';
-  const stubBuiltMs = Date.parse('2026-12-27T07:46:51Z') || 0;
+  const stubBuild = '3365ff6';
+  const stubBuiltMs = Date.parse('2026-12-28T00:17:35Z') || 0;
   const hasGmGet = (typeof GM !== 'undefined' && typeof GM.getValue === 'function') || typeof GM_getValue === 'function';
   const hasGmSet = (typeof GM !== 'undefined' && typeof GM.setValue === 'function') || typeof GM_setValue === 'function';
   const getVal = (typeof GM !== 'undefined' && typeof GM.getValue === 'function') ? GM.getValue.bind(GM)

@@ -8068,6 +8068,9 @@
   .gap-0 {
     gap: 0px;
   }
+  .gap-0\! {
+    gap: 0px !important;
+  }
   .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
   }
@@ -11637,6 +11640,9 @@
   .pr-9 {
     padding-right: calc(var(--spacing) * 9);
   }
+  .pr-14\! {
+    padding-right: calc(var(--spacing) * 14) !important;
+  }
   .pr-16 {
     padding-right: calc(var(--spacing) * 16);
   }
@@ -11708,6 +11714,9 @@
   }
   .pl-1 {
     padding-left: var(--spacing);
+  }
+  .pl-1\! {
+    padding-left: var(--spacing) !important;
   }
   .pl-1\.5 {
     padding-left: calc(var(--spacing) * 1.5);
@@ -19916,6 +19925,9 @@
       columns: 2;
     }
   }
+  .\[\&_a\]\:grow a {
+    flex-grow: 1;
+  }
   @layer daisyui.l1.l2.l3 {
     .\[\&_a\]\:link a {
       cursor: pointer;
@@ -19933,6 +19945,9 @@
       outline: 2px solid currentColor;
       outline-offset: 2px;
     }
+  }
+  .\[\&_a\]\:px-0\! a {
+    padding-inline: 0px !important;
   }
   @layer daisyui.l1.l2 {
     .\[\&_a\]\:link-primary a {
@@ -20000,6 +20015,9 @@
   }
   .\[\&_code\]\:text-\[0\.9em\]\! code {
     font-size: 0.9em !important;
+  }
+  .\[\&_div\]\:grow div {
+    flex-grow: 1;
   }
   .\[\&_h1\]\:mb-3 h1 {
     margin-bottom: calc(var(--spacing) * 3);
