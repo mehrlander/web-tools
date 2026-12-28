@@ -8741,12 +8741,7 @@ document.addEventListener('alpine:init', () => {\n\
         if (!await this.swiper(el) || this.lanes) return;\n\
  \n\
  \n\
-\n\
-        const size = () => {\n\
-          const wide = el.clientWidth >= 900;\n\
-          el.style.marginBottom = wide ? '' : '-2rem';\n\
-          this.paneFit?.(el, wide ? 560 : 460);\n\
-        };\n\
+        const size = () => this.paneFit?.(el, el.clientWidth >= 900 ? 560 : 460);\n\
         size();\n\
         seriesEl = el; refit = size;\n\
         this.among(Math.max(0, this.holding(this.asked)), this.asked);\n\
@@ -36823,7 +36818,7 @@ function registerMapModel() {\n\
       return MODEL_NODES.map(n => {\n\
         const d = n.key && def(n.key);\n\
         if (n.key && !d) return '';\n\
-        const box = n.pattern ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
+        const box = !d ? 'cursor-default border-transparent' : n.pattern ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
         return `<div role=\"treeitem\" aria-level=\"${n.depth + 1}\" data-part=\"item\"${d ? ` data-row=\"${esc(n.key)}\" tabindex=\"-1\" aria-selected=\"false\"` : ' aria-disabled=\"true\"'} class=\"group flex items-center${d ? ' cursor-pointer' : ''}\">`\n\
           + n.more.map((on, i) => rail(on, i === n.depth - 1)).join('')\n\
           + `<span class=\"my-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 text-base ${box}${d ? ' group-hover:border-primary group-data-lit:border-primary group-aria-selected:border-solid group-aria-selected:border-primary group-aria-selected:ring-2 group-aria-selected:ring-primary' : ''}\">`\n\
@@ -48773,7 +48768,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
 \n\
           <section x-show=\"mapTab==='processes'\" data-map-processes data-at=\"map-processes\">\n\
-            <template x-if=\"mapTab==='processes'\"><div class=\"py-1 min-w-0\" x-data=\"diagramMap('session-flow')\"></div></template>\n\
+            <template x-if=\"mapTab==='processes'\"><div class=\"pt-1 min-w-0\" x-data=\"diagramMap('session-flow')\"></div></template>\n\
           </section>\n\
 \n\
 \n\
@@ -49117,11 +49112,13 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.$watch(() => window.__app?.mapAsked, asked => this.$nextTick(() => this.askPart('addressed', asked || {})));\n\
       },\n\
 \n\
-      _dataRefresh: null, _stripFit: null, _mapStickyCleanup: null,\n\
+      _dataRefresh: null, _stripFit: null, _fitSeen: null, _fitFrame: 0, _mapStickyCleanup: null,\n\
       destroy(){\n\
         this._mapStickyCleanup?.();\n\
         document.removeEventListener('web-tools:configs-refreshed', this._dataRefresh);\n\
         window.removeEventListener('resize', this._stripFit);\n\
+        this._fitSeen?.disconnect();\n\
+        cancelAnimationFrame(this._fitFrame);\n\
         for (const s of strips.values()) s.destroy();\n\
         for (const t of tips.values()) t.wire?.detach();\n\
         window.ViewDeclarations?.forget(this.host || 'map', REREAD);\n\
@@ -49802,7 +49799,17 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         });\n\
       },\n\
  \n\
-      fitOnResize(root, floor){ fits.set(root, floor); this.paneFit(root, floor); },\n\
+ \n\
+\n\
+\n\
+      fitOnResize(root, floor){\n\
+        fits.set(root, floor);\n\
+        this.paneFit(root, floor);\n\
+        if (!window.ResizeObserver) return;\n\
+        this._fitSeen ||= new ResizeObserver(() => { cancelAnimationFrame(this._fitFrame); this._fitFrame = requestAnimationFrame(this._stripFit); });\n\
+        const pane = root.closest(MAP_PANE);\n\
+        for (let el = root.parentElement; pane && el; el = el === pane ? null : el.parentElement) this._fitSeen.observe(el);\n\
+      },\n\
 \n\
  \n\
       vocabOf(registry, property, value, field){\n\
@@ -49813,20 +49820,27 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
  \n\
+ \n\
+\n\
       paneFit(root, floor){\n\
         const pane = root.closest(MAP_PANE);\n\
         if (!pane || !root.getClientRects().length) return;\n\
         const top = root.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;\n\
+        root.style.marginBottom = '';\n\
  \n\
  \n\
-        let below = 0;\n\
+        let below = 0, after = 0, end = 0;\n\
         for (let el = root; el && el !== pane; el = el.parentElement) {\n\
           const cs = getComputedStyle(el);\n\
           below += parseFloat(cs.marginBottom) || 0;\n\
-          if (el !== root) below += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);\n\
-          for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (n.getClientRects().length) below += n.getBoundingClientRect().height;\n\
+          if (el !== root) below += (end = parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);\n\
+          for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (n.getClientRects().length) after += n.getBoundingClientRect().height;\n\
         }\n\
-        root.style.height = Math.max(floor, Math.floor(pane.clientHeight - top - below)) + 'px';\n\
+        if (after) end = 0;\n\
+        const height = Math.max(floor, Math.floor(pane.clientHeight - top - below - after + end));\n\
+        root.style.height = height + 'px';\n\
+\n\
+        if (end && root.offsetHeight <= height + 1) root.style.marginBottom = -end + 'px';\n\
       },\n\
 \n\
  \n\
@@ -126057,11 +126071,12 @@ window.FabTuck = {\n\
     return (o.after ? `<div class=\"flex min-w-0 flex-1 items-center gap-2\">${h2}${o.after}</div>` : h2)\n\
       + (o.beside || '')\n\
       + (n > 1 ? `<div class=\"flex flex-none items-center\">${arrow(-1, 'ph-caret-left', `Previous ${noun}`)}`\n\
-        + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${(name.count ? name.count.i : i) + 1}/${name.count ? name.count.n : n}</span>`\n\
+        + `<span class=\"px-1 text-right font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\" style=\"min-width:calc(${2 * String(name.count ? name.count.n : n).length + 1}ch + 0.5rem)\">${(name.count ? name.count.i : i) + 1}/${name.count ? name.count.n : n}</span>`\n\
         + `${arrow(1, 'ph-caret-right', `Next ${noun}`)}</div>` : '')\n\
       + door;\n\
   }\n\
 \n\
+ \n\
  \n\
  \n\
 \n\
@@ -126094,7 +126109,7 @@ window.FabTuck = {\n\
     ({ r: on, t: tab } = hits.find(seen) || hits[0]);\n\
     const row = on.getBoundingClientRect();\n\
     if (row.top < box.top + lead) list.scrollTop -= box.top + lead - row.top;\n\
-    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;\n\
+    else if (row.bottom + lead > box.bottom) list.scrollTop += row.bottom + lead - box.bottom;\n\
     const strip = tab && tab.parentElement;\n\
     if (strip && strip.scrollWidth > strip.clientWidth)\n\
       strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - tab.offsetWidth) / 2;\n\

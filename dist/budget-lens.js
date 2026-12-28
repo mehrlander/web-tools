@@ -10363,11 +10363,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     return (o.after ? `<div class=\"flex min-w-0 flex-1 items-center gap-2\">${h2}${o.after}</div>` : h2)\n\
       + (o.beside || '')\n\
       + (n > 1 ? `<div class=\"flex flex-none items-center\">${arrow(-1, 'ph-caret-left', `Previous ${noun}`)}`\n\
-        + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${(name.count ? name.count.i : i) + 1}/${name.count ? name.count.n : n}</span>`\n\
+        + `<span class=\"px-1 text-right font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\" style=\"min-width:calc(${2 * String(name.count ? name.count.n : n).length + 1}ch + 0.5rem)\">${(name.count ? name.count.i : i) + 1}/${name.count ? name.count.n : n}</span>`\n\
         + `${arrow(1, 'ph-caret-right', `Next ${noun}`)}</div>` : '')\n\
       + door;\n\
   }\n\
 \n\
+ \n\
  \n\
  \n\
 \n\
@@ -10400,7 +10401,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     ({ r: on, t: tab } = hits.find(seen) || hits[0]);\n\
     const row = on.getBoundingClientRect();\n\
     if (row.top < box.top + lead) list.scrollTop -= box.top + lead - row.top;\n\
-    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;\n\
+    else if (row.bottom + lead > box.bottom) list.scrollTop += row.bottom + lead - box.bottom;\n\
     const strip = tab && tab.parentElement;\n\
     if (strip && strip.scrollWidth > strip.clientWidth)\n\
       strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - tab.offsetWidth) / 2;\n\

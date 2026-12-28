@@ -961,6 +961,8 @@ test('Model lists its terms as a tree over their cards: a tap, a swipe and full 
   assert.deepEqual([...new Set(m.all('[data-model-root] [data-row]').map((r) => r.dataset.row))], [...strip.slides()].map((c) => c.id));
   assert.deepEqual(m.all('[data-model-root] [data-row^="body:"]').filter((r) => !r.querySelector('svg')?.childElementCount).map(words), [], 'a pattern without its sketch');
   const picked = () => m.all('[data-model-root] [aria-selected="true"]').map((r) => r.dataset.row);
+  const label = m.all('[role="treeitem"]').find((r) => words(r).startsWith('Shell'));
+  assert.deepEqual([label.hasAttribute('data-row'), label.getAttribute('aria-disabled')], [false, 'true'], 'Shell is a label');
   const card = () => [...m.el.querySelectorAll('[data-model-card]')].find((c) => c.dataset.modelCard === m.part.modelSel);
   const shows = async (key, text) => {
     await until(() => m.part.modelSel === key && card(), key + ' picked');
@@ -1180,4 +1182,34 @@ test('a policy backed by the writing rules draws each rule of the document in th
   await until(figure, 'the figure');
   assert.match(one([...figure().querySelectorAll('text')].map((e) => e.textContent).join(' ')), /Reach 1 Name it 2 Hold on Weight 3 Weigh it$/);
   await m.done();
+});
+
+// jsdom lays nothing out, so each box is given its place: a pane 700px tall
+// whose content ends in 32px of padding, and a strip `over` px down it.
+test('A strip takes what the pane has left under a notice that arrives late, down to the pane\'s end', async () => {
+  const seen = [], RO = window.ResizeObserver;
+  window.ResizeObserver = class { constructor(fn) { this.fn = fn; } observe(el) { seen.push([el, this.fn]); } disconnect() {} };
+  const m = await see('peeves', PEEVES);
+  try {
+    const pane = document.body.appendChild(document.createElement('div'));
+    pane.dataset.mapPane = '';
+    pane.innerHTML = '<div style="padding-bottom: 32px"><section><div></div></section></div>';
+    const root = pane.querySelector('section > div');
+    let over = 100;
+    root.getBoundingClientRect = () => ({ top: over });
+    root.getClientRects = () => [1];
+    Object.defineProperty(pane, 'clientHeight', { value: 700 });
+    const now = () => [root.style.height, root.style.marginBottom];
+    m.frame.fitOnResize(root, 320);
+    assert.deepEqual(now(), ['600px', '-32px'], 'to the end of the pane, over its padding');
+    const heard = seen.filter(([el]) => el === pane || pane.contains(el));
+    assert.ok(heard.some(([el]) => el === pane.firstElementChild), 'what the pane holds is watched');
+    over = 196;
+    heard[0][1]();
+    await until(() => now()[0] === '504px', 'the notice to take its height from the strip');
+    over = 500;
+    heard[0][1]();
+    await until(() => now()[0] === '320px', 'the least height it takes');
+    pane.remove();
+  } finally { window.ResizeObserver = RO; await m.done(); }
 });
