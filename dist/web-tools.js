@@ -38039,7 +38039,7 @@ function registerMapModel() {\n\
 \n\
  \n\
     const patterns = f => MODEL_FAMILIES[f].codes.map(c => ({ key: 'body:' + c, pattern: true }));\n\
-    const MODEL_TREE = { title: 'Shell', sub: 'bars and buttons around every page', kids: [\n\
+    const MODEL_TREE = { title: 'Shell', sub: 'bars and buttons around a page', kids: [\n\
       { title: 'Page', kids: [\n\
         { key: 'dim:frame', sub: 'tabs, lede, search, chips', tone: 'accent', aka: 'chrome' },\n\
         { key: 'dim:body', sub: 'what the page shows, one of:', tone: 'info', aka: 'content', kids: [\n\
@@ -38076,9 +38076,9 @@ function registerMapModel() {\n\
         const box = n.pattern ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
         return `<div role=\"treeitem\" aria-level=\"${n.depth + 1}\" data-part=\"item\"${d ? ` data-row=\"${esc(n.key)}\" tabindex=\"-1\" aria-selected=\"false\"` : ' aria-disabled=\"true\"'} class=\"group flex items-center${d ? ' cursor-pointer' : ''}\">`\n\
           + n.more.map((on, i) => rail(on, i === n.depth - 1)).join('')\n\
-          + `<span class=\"my-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 ${box}${d ? ' group-hover:border-primary group-aria-selected:border-solid group-aria-selected:border-primary group-aria-selected:ring-2 group-aria-selected:ring-primary' : ''}\">`\n\
-          + `<span class=\"shrink-0 text-base${n.pattern ? '' : ' font-semibold'}\" data-part=\"title\">${esc(d ? d.name : n.title)}</span>`\n\
-          + (n.sub ? `<span class=\"min-w-0 flex-1 truncate text-sm text-base-content/70\" data-part=\"summary\">${esc(n.sub)}</span>` : '')\n\
+          + `<span class=\"my-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 text-base ${box}${d ? ' group-hover:border-primary group-data-lit:border-primary group-aria-selected:border-solid group-aria-selected:border-primary group-aria-selected:ring-2 group-aria-selected:ring-primary' : ''}\">`\n\
+          + `<span class=\"shrink-0${n.pattern ? '' : d ? ' font-semibold' : ' text-base-content/70'}\" data-part=\"title\">${esc(d ? d.name : n.title)}</span>`\n\
+          + (n.sub ? `<span class=\"min-w-0 flex-1 truncate text-base-content/70\" data-part=\"summary\">${esc(n.sub)}</span>` : '')\n\
           + (n.pattern ? `<span class=\"ml-auto shrink-0\">${modelPic(S, n.key.slice(5))}</span>` : '')\n\
           + '</span></div>';\n\
       }).join('');\n\
@@ -38134,18 +38134,18 @@ function registerMapModel() {\n\
 \n\
  \n\
     const MODEL_PATTERNS = {\n\
-      figure: d => { d.r(8, 8, 138, 100, 'chart'); [[22, 46], [46, 28], [70, 60], [94, 38], [118, 20]].forEach(([x, h]) => d.ink(x, 100 - h, 16, h)); d.r(152, 8, 60, 100, 'legend'); },\n\
-      document: d => { d.r(8, 8, 204, 100, 'prose'); [34, 48, 62, 76, 90].forEach((y, i) => d.bar(18, y, i === 4 ? 110 : 184)); },\n\
-      fields: d => [8, 42, 76].forEach((y, i) => { d.r(8, y, 62, 28, i ? '' : 'label'); d.r(74, y, 138, 28, i ? '' : 'value'); }),\n\
-      tool: d => { d.r(8, 8, 204, 34, 'input'); d.r(8, 48, 204, 60, 'output'); },\n\
+      figure: d => { d.u(8, 8, 138, 100, 'chart'); [[22, 46], [46, 28], [70, 60], [94, 38], [118, 20]].forEach(([x, h]) => d.ink(x, 100 - h, 16, h)); d.u(152, 8, 60, 100, 'legend'); },\n\
+      document: d => { d.u(8, 8, 204, 100, 'prose'); [34, 48, 62, 76, 90].forEach((y, i) => d.bar(18, y, i === 4 ? 110 : 184)); },\n\
+      fields: d => [8, 42, 76].forEach((y, i) => { d.u(8, y, 62, 28, i ? '' : 'label'); d.u(74, y, 138, 28, i ? '' : 'value'); }),\n\
+      tool: d => { d.u(8, 8, 204, 34, 'input'); d.u(8, 48, 204, 60, 'output'); },\n\
       list: d => { d.p(8, 8, 204, 100, 'list'); [30, 55, 80].forEach(y => d.p(16, y, 188, 21, 'item', true)); },\n\
       'card-grid': d => { d.p(8, 8, 204, 100, 'list'); [0, 1, 2, 3, 4, 5].forEach(i => d.p(16 + (i % 3) * 64, 28 + Math.floor(i / 3) * 38, 60, 34, 'item', true)); },\n\
-      grid: d => { d.r(8, 8, 204, 24, 'column headers'); [36, 61, 86].forEach((y, i) => d.r(8, y, 204, 21, i ? '' : 'row')); },\n\
-      'deck-page': d => { d.r(8, 8, 204, 84, 'card'); [0, 1, 2, 3].forEach(i => d.dot(98 + i * 9, 101, i === 1)); },\n\
+      grid: d => { d.c(8, 8, 204, 24, 'column headers'); [36, 61, 86].forEach((y, i) => d.c(8, y, 204, 21, i ? '' : 'row')); },\n\
+      'deck-page': d => { d.u(8, 8, 204, 84, 'card'); [0, 1, 2, 3].forEach(i => d.dot(98 + i * 9, 101, i === 1)); },\n\
       'list-detail': d => { d.p(8, 8, 86, 100, 'list'); [30, 55, 80].forEach(y => d.p(14, y, 74, 21, 'item', true)); d.p(100, 8, 112, 100, 'detail', true); },\n\
       'linked-swiper': d => { d.c(8, 8, 60, 100, 'list'); [32, 50, 68, 86].forEach(y => d.bar(15, y, 46)); d.c(74, 8, 138, 100, 'strip'); d.u(81, 30, 86, 70, 'card'); d.u(173, 30, 33, 70, ''); },\n\
       'header-swiper': d => { d.u(8, 8, 204, 34, 'fixed region'); d.c(8, 48, 204, 60, 'strip'); d.u(60, 54, 92, 48, 'card'); d.u(158, 54, 48, 48, ''); },\n\
-      'source-beside': d => { d.r(8, 8, 94, 100, 'reader'); [34, 48, 62, 76].forEach(y => d.bar(16, y, 78)); d.rule(109); d.r(116, 8, 96, 100, 'material'); },\n\
+      'source-beside': d => { d.u(8, 8, 94, 100, 'reader'); [34, 48, 62, 76].forEach(y => d.bar(16, y, 78)); d.rule(109); d.u(116, 8, 96, 100, 'material'); },\n\
       'list-stack': d => [8, 43, 78].forEach(y => { d.c(8, y, 204, 30, 'list'); d.bar(60, y + 13, 140); }),\n\
       'app-split': d => { d.r(8, 8, 99, 100, 'view'); d.r(113, 8, 99, 100, 'view'); },\n\
       host: d => d.r(8, 8, 204, 100, 'held page'),\n\
@@ -38160,16 +38160,17 @@ function registerMapModel() {\n\
       draw({\n\
  \n\
 \n\
-        p: (x, y, w, h, name, inner) => { const c = name === 'list'; rect(x, y, w, h, c ? C.coll + ' ' + DASH : inner ? 'fill-base-100 stroke-violet-600' : C.unit);\n\
-          text(x + 6, y + 16, name, c ? C.collInk : C.unitInk, true); },\n\
+        p: (x, y, w, h, name, inner) => { const c = name === 'list'; out.push(`<g data-model-part=\"${name}\" class=\"data-lit:[&_rect]:stroke-[3]\">`); rect(x, y, w, h, c ? C.coll + ' ' + DASH : inner ? 'fill-base-100 stroke-violet-600' : C.unit);\n\
+          text(x + 6, y + 16, name, c ? C.collInk : C.unitInk, true); out.push('</g>'); },\n\
+\n\
  \n\
-        c: (x, y, w, h, name) => { rect(x, y, w, h, C.coll + ' ' + DASH); text(x + 6, y + 16, name, C.collInk); },\n\
+        c: (x, y, w, h, name) => { rect(x, y, w, h, C.coll + ' ' + DASH); if (name) text(x + 6, y + 16, name, C.collInk); },\n\
         u: (x, y, w, h, name) => { rect(x, y, w, h, 'fill-base-100 stroke-violet-600'); if (name) text(x + 6, y + 16, name, C.unitInk); },\n\
- \n\
+\n\
         r: (x, y, w, h, name, inner) => { rect(x, y, w, h, inner ? 'fill-base-100 stroke-base-content/40' : 'fill-base-200 stroke-base-content/40'); if (name) text(x + 6, y + 16, name, 'fill-base-content/70'); },\n\
         bar: (x, y, w) => rect(x, y, w, 5, 'fill-base-content/20 stroke-transparent', 2),\n\
-        ink: (x, y, w, h) => rect(x, y, w, h, 'fill-blue-300 stroke-transparent', 2),\n\
-        dot: (x, y, on) => out.push(`<circle cx=\"${x}\" cy=\"${y}\" r=\"2.5\" class=\"${on ? 'fill-blue-600' : 'fill-base-content/30'}\"/>`),\n\
+        ink: (x, y, w, h) => rect(x, y, w, h, 'fill-violet-600 stroke-transparent', 2),\n\
+        dot: (x, y, on) => out.push(`<circle cx=\"${x}\" cy=\"${y}\" r=\"2.5\" class=\"${on ? 'fill-violet-600' : 'fill-base-content/30'}\"/>`),\n\
         rule: (x) => rect(x - 1, 8, 2, 100, 'fill-base-content/40 stroke-transparent', 0),\n\
       });\n\
       return `<svg viewBox=\"0 0 220 116\" class=\"block w-full h-auto max-w-[17rem]\" font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif\" role=\"img\" aria-label=\"The pattern's regions\">`\n\
@@ -38187,7 +38188,7 @@ function registerMapModel() {\n\
 \n\
 \n\
 \n\
-          <section x-show=\"mapTab==='model'\" data-pattern=\"linked-swiper\">\n\
+          <section x-show=\"mapTab==='model'\" data-pattern=\"linked-swiper\" @pointerover=\"modelLight($event)\" @pointerleave=\"modelLight(null)\">\n\
             <p x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></p>\n\
             <div x-show=\"modelRows.length\" data-model-root data-at=\"model-strip\"\n\
                  x-effect=\"mapTab === 'model' && modelRows.length && $nextTick(() => modelMount($el))\">\n\
@@ -38238,6 +38239,14 @@ function registerMapModel() {\n\
       },\n\
       _modelNext: null,\n\
       _modelLast: '',\n\
+\n\
+ \n\
+      modelLight(e){\n\
+        if (e && e.pointerType !== 'mouse') return;\n\
+        const on = e?.target.closest?.('[data-row], [data-model-go], [data-model-part]')?.dataset, term = on?.row || on?.modelGo;\n\
+        for (const el of this.$root.querySelectorAll('[data-model-root] :is([data-row], [data-model-part])'))\n\
+          el.toggleAttribute('data-lit', el.dataset.row ? el.dataset.row === term : el.dataset.modelPart === on?.modelPart);\n\
+      },\n\
  \n\
  \n\
       modelDrawn(el, full, root){\n\
@@ -38296,6 +38305,7 @@ function registerMapModel() {\n\
         const t = this.modelTerm(row), aka = MODEL_NODES.find(n => n.key === t.key)?.aka;\n\
         const units = (c, n, label) => `<button type=\"button\" class=\"btn btn-ghost btn-sm shrink-0 cursor-pointer tabular-nums hover:text-primary\" data-model-units=\"${esc(c)}\" aria-label=\"${esc(label)}\">${n}<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>`;\n\
         const more = t.units.length - 24;\n\
+        const parts = list => `<ul class=\"flex flex-col gap-1\">${list.map(p => `<li class=\"rounded data-lit:bg-primary/10\" data-model-part=\"${esc(p.part)}\"><code class=\"font-mono\">${esc(p.part)}</code> ${esc(p.gloss)}</li>`).join('')}</ul>`;\n\
         return `<article class=\"@container flex flex-col gap-3 ${full ? 'text-xl leading-8' : 'text-base'}\" data-model-card=\"${esc(t.key)}\">`\n\
           + (full ? `<h2 class=\"font-semibold\" data-show-deck-title>${esc(t.name)}</h2>` : '')\n\
           + `<div class=\"flex flex-wrap items-center gap-2\"><span class=\"badge badge-sm badge-ghost\">${esc(t.kind)}</span>${aka ? `<span class=\"text-base-content/70\">also called ${esc(aka)}</span>` : ''}</div>`\n\
@@ -38304,15 +38314,15 @@ function registerMapModel() {\n\
  \n\
           + (t.sketch || t.parts?.length ? '<div class=\"flex flex-col gap-4 @xl:flex-row @xl:items-start\">'\n\
             + (t.sketch ? `<div class=\"w-full max-w-[17rem] shrink-0\" data-diagram=\"map-model-pattern\">${t.sketch}</div>` : '')\n\
-            + (t.parts?.length ? `<ul class=\"flex min-w-0 flex-col gap-1\">${t.parts.map(p => `<li><code class=\"font-mono\">${esc(p.part)}</code> ${esc(p.gloss)}${p.optional ? ' <span class=\"text-base-content/60\">(optional)</span>' : ''}</li>`).join('')}</ul>` : '') + '</div>' : '')\n\
+            + (t.parts?.length ? `<div class=\"min-w-0\">${parts(t.parts.filter(p => !p.optional))}${t.parts.some(p => p.optional) ? '<div class=\"pt-2 text-base-content/70\">Optional</div>' + parts(t.parts.filter(p => p.optional)) : ''}</div>` : '') + '</div>' : '')\n\
  \n\
           + (t.dim === 'frame' ? `<ul class=\"flex flex-col\">${t.codes.map(c => `<li class=\"flex items-start gap-3 border-t border-base-200 py-2${c.key === this.modelAt ? ' bg-primary/10\" data-model-at=\"' : ''}\" data-at=\"model-code-${esc(c.key)}\">`\n\
               + `<i class=\"ph ${esc(c.icon)} mt-1 text-lg text-base-content/60\" aria-hidden=\"true\"></i><div class=\"min-w-0 flex-1\"><span class=\"font-semibold\">${esc(c.name)}</span> ${esc(c.gloss)}${c.test ? `<div class=\"text-base-content/70\"><span class=\"font-medium\">Test:</span> ${esc(c.test)}</div>` : ''}</div>`\n\
-              + (c.n ? units(c.key, c.n, `Show ${window.plural(c.n, 'page')} with ${c.name} on the Pages tab`) : `<span class=\"px-3 tabular-nums text-base-content/60\">0</span>`) + '</li>').join('')}</ul>`\n\
+              + (c.n ? units(c.key, c.n, `Show ${window.plural(c.n, 'page')} with ${c.name} on the Pages tab`) : '<span class=\"btn btn-ghost btn-sm pointer-events-none shrink-0 tabular-nums\">0<i class=\"ph ph-arrow-right invisible\" aria-hidden=\"true\"></i></span>') + '</li>').join('')}</ul>`\n\
             : t.codes.length ? `<div class=\"flex flex-wrap gap-1.5\">${t.codes.map(c => `<button type=\"button\" class=\"${mapChip} ${mapChipOff}\" data-model-go=\"${esc(c.key)}\" data-at=\"model-code-${esc(c.key)}\"><span>${esc(c.name)}</span><span class=\"tabular-nums text-base-content/60\">${c.n}</span></button>`).join('')}</div>` : '')\n\
           + (t.axis ? `<div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"text-base-content/70\">${esc(window.plural(t.units.length, 'page or tab coded with it', 'pages and tabs coded with it'))}</span>`\n\
             + (t.units.length && t.axis in this.patPick ? `<button type=\"button\" class=\"btn btn-ghost btn-sm cursor-pointer hover:text-primary\" data-model-units=\"${esc(t.key)}\">Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>` : '') + '</div>'\n\
-            + `<div class=\"flex flex-wrap items-center gap-1.5\">${t.units.slice(0, 24).map(u => `<span class=\"badge badge-ghost\">${esc(u.label)}</span>`).join('')}${more > 0 ? `<span class=\"text-base-content/60\">and ${more} more</span>` : ''}</div></div>` : '')\n\
+            + `<div class=\"flex flex-wrap gap-x-5 gap-y-1\">${t.units.slice(0, 24).map(u => `<span>${esc(u.label)}</span>`).join('')}${more > 0 ? `<span class=\"text-base-content/60\">and ${more} more</span>` : ''}</div></div>` : '')\n\
           + '</article>';\n\
       },\n\
 \n\

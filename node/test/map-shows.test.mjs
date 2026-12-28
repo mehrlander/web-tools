@@ -954,7 +954,7 @@ const LISTS = { ...UFILES, [HUB + ':data/ui-units/units.csv']: csv([...UNITS, ..
 
 test('Model lists its terms as a tree over their cards: a tap, a swipe and full screen move both', async () => {
   const m = await see('model', LISTS, { app: { goMapTab(t) { this.mapTab = t; } } });
-  await m.reads('Shell bars and buttons around every page Page Frame tabs, lede, search, chips Body ... Object one object Figure Document Fields Tool Collection inside some objects Collection a run of items List Card grid Grid Deck page Item an object Arrangement ... Overlay');
+  await m.reads('Shell bars and buttons around a page Page Frame tabs, lede, search, chips Body ... Object one object Figure Document Fields Tool Collection inside some objects Collection a run of items List Card grid Grid Deck page Item an object Arrangement ... Overlay');
   const root = await until(() => m.el.querySelector('[data-model-root]'), 'the strip');
   const strip = await until(() => m.frame.stripAt(root), 'the cards');
   // The rows in reading order, Collection once: each has a card, and each card a row.
@@ -976,8 +976,12 @@ test('Model lists its terms as a tree over their cards: a tap, a swipe and full 
   await pick('family:collection');
   await shows('family:collection', 'a run of items');
   assert.equal(picked().length, 2, 'both of its rows');
+  const lit = () => m.all('[data-model-root] [data-lit]').map((e) => e.dataset.row || e.dataset.modelPart);
+  const over = (el) => el.dispatchEvent(Object.assign(new window.Event('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
+  over(card().querySelector('[data-model-go="body:grid"]'));
+  assert.deepEqual(lit(), ['body:grid'], 'the row of the chip under the mouse');
   (await until(() => card().querySelector('[data-model-go="body:list"]'), 'the chip List')).click();
-  await shows('body:list', `Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list group ... (optional) title
+  await shows('body:list', `Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list Optional group ... title
     ... 32 pages and tabs coded with it Show on the Pages tab Map: Two Note 01 Note 02 Note 03 ... Note 23 and 8 more`);
   // A swipe, once the strip has come to the card picked.
   const track = card().closest('section').parentElement, at = strip.slides().findIndex((c) => c.id === 'body:list');
