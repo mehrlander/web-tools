@@ -18652,17 +18652,16 @@
 "",
 "  head        status, title, program, opened and age, and the Goal",
 "  Questions   one line a question, its number ringed in its state's color and",
-"              marked where it waits on the owner, with one question open",
-"              beside the list. The open question shows its options with the",
-"              sessions that recommend each, the decisions and pull requests",
-"              that name it, and what each position answered, side by side",
-"              where there is room, each scrolling by itself. On a phone the",
-"              open question stands in a panel under the list, which stays in",
-"              view and scrolls by itself. The panel's own control opens it",
-"              over the whole frame, under the numbers of all the questions.",
-"              The record's other parts (Goal, Positions, General,",
-"              Decisions, Landing, and the three below) stand under the list and",
-"              open in the same place.",
+"              marked where it waits on the owner, over the record's other parts",
+"              (Goal, Positions, General, Decisions, Landing, and the three",
+"              below). Each question and part has a card, and the cards follow",
+"              the list in a strip beside it, or under it on a phone",
+"              (kits/linked-swiper.js); the strip's door opens them full screen",
+"              (kits/swipe-deck.js). A question's card shows its options with",
+"              the sessions that recommend each, the decisions and pull requests",
+"              that name it, and what each position answered, side by side where",
+"              the card has room, each scrolling by itself. A phone opens on the",
+"              list alone, and the strip stands under it once a row is tapped.",
 "  Related     sibling records with their status and title, each opening its",
 "              own inquiry page",
 "  Research    the probes and studies whose files the record links, each by its",
@@ -18677,7 +18676,7 @@
 "              the actors it names resolved to sessions, and the open user",
 "              calls the record links, each a link to the page that takes the",
 "              answer",
-"  The rest opens from icons in the head, in a panel over the questions:",
+"  The rest opens from icons in the head, each in a panel under its icon:",
 "  Compare     on a wide frame, where two sessions or more took positions: a",
 "              row a question, a column a session, each cell the options its",
 "              newest answer names and its first words",
@@ -18724,8 +18723,7 @@
 ["comment",[
 "@3xl, the least height a frame can work in, and the height under",
 "which (a strip card) what stands above the questions gives way to them",
-"The list's least width on a wide frame (it takes 30% past that), and the least width the open question",
-"needs before its answers stand beside it: two columns of 22rem."
+"The least width a question's card needs before its answers stand beside it: two columns of 22rem."
 ],[],[]],
 
 ["comment",[
@@ -18753,6 +18751,38 @@
 
 ["comment","When the record opened and when it last moved.",[],[]],
 
+["comment","The record's parts other than its questions, a button to each.",[],[]],
+
+["comment",[
+"One question's or part's card, for the strip, for the full-screen deck, and",
+"for a record with no questions, which shows one alone. `key` is the row's;",
+"`full` says the deck draws it. The card measures itself, since the strip and",
+"the deck give it different widths."
+],[],[]],
+
+["comment",[
+"With the room, the question and each answer stand side by",
+"side, each scrolling by itself; else one column scrolls."
+],[],[]],
+
+["comment","A settled question leads with its decision, a waiting one with its options",[],[]],
+
+["comment","The options, each with the sessions that recommend it",[],[]],
+
+["comment","An answer to several questions is written out under the first of them",[],[]],
+
+["comment","What each position answered, newest first",[],[]],
+
+["comment","Positions that answer no one question: a review, a plan, a finding",[],[]],
+
+["comment","RESEARCH: the studies whose files the record links",[],[]],
+
+["comment","LINKED FROM: the connected web's backlinks, tier 1 then tier 2",[],[]],
+
+["comment","On a phone, where the owner answers: in the strip, only an open user call",[],[]],
+
+["comment","Markdown's emphasis marks around words, which leaves an asterisk the text itself holds.",[],[]],
+
 ["comment","Text cut at a word.",[],[]],
 
 ["comment",[
@@ -18766,11 +18796,17 @@
 ],[],[]],
 
 ["comment",[
+"The strip of cards, the row it is on and the rows it was built for, the",
+"full-screen deck while it is open, and the component's own element: inside a",
+"card, $root is the card. And the open panel's ways out."
+],[],[]],
+
+["comment","the open panel's place, as an inline style",[],[]],
+
+["comment",[
 "the list's row that is open where it is not a question: goal, positions, decisions, landing, related, research, backlinks",
 "the list and the open row stand side by side",
-"the open question has room for its answers' columns",
 "the frame is a strip card's height",
-"on a phone, the open row takes the whole frame, not the panel under the list",
 "the frame's height: what holds the page, less what stands around it",
 "when this browser last opened the record, before this visit",
 "the registry's declared programs (Programs.rows)",
@@ -18807,56 +18843,21 @@
 ],[],[]],
 
 ["comment",[
-"What is not a question opens from here, in a panel under the head.",
+"What is not a question opens from here, in a panel under its button.",
 "On a phone these take a row of their own, and the ways out of the",
 "record stand behind More."
 ],[],[]],
 
 ["comment",[
-"On a phone with no row open, everything between the head and Next",
-"scrolls as one. With a row open, and on a wide frame, the list and the",
-"row each scroll by itself."
+"THE LIST AND ITS CARDS, laid out by kits/linked-swiper.js: a question to",
+"a row, in the record's order, over the record's other parts."
 ],[],[]],
 
 ["comment",[
-"THE LIST: a question to a row, in the record's order; the open one",
-"shows the rest. The record's other parts stand under it. A record",
-"with no questions has the parts alone, over its text."
+"A RECORD WITH NO QUESTIONS has the parts alone, over the text of one. It",
+"leaves its text little of a phone, so there the parts keep one line",
+"that scrolls, the dates at its end, and the frame scrolls as one."
 ],[],[]],
-
-["comment",[
-"A record with no questions leaves its text little of a phone, so",
-"there the parts keep one line that scrolls, the dates at its end."
-],[],[]],
-
-["comment","THE OPEN ROW",[],[]],
-
-["comment","Over the whole of a phone the list stays in view as its numbers",[],[]],
-
-["comment",[
-"With the room, the question and each answer stand side by",
-"side, each scrolling by itself; else one column scrolls."
-],[],[]],
-
-["comment","A settled question leads with its decision, a waiting one with its options",[],[]],
-
-["comment","The options, each with the sessions that recommend it",[],[]],
-
-["comment","An answer to several questions is written out under the first of them",[],[]],
-
-["comment","What each position answered, newest first",[],[]],
-
-["comment","Positions that answer no one question: a review, a plan, a finding",[],[]],
-
-["comment","RESEARCH: the studies whose files the record links",[],[]],
-
-["comment","LINKED FROM: the connected web's backlinks, tier 1 then tier 2",[],[]],
-
-["comment","On a phone, where the owner answers: in the panel, only an open user call",[],[]],
-
-["comment","THE PANEL a flair in the head opens, over the questions",[],[]],
-
-["comment","COMPARE: a row a question and a column a session, on a wide frame",[],[]],
 
 ["comment",[
 "NEXT: the step the record waits on, who holds it and where the owner",
@@ -18872,17 +18873,9 @@
 "once it is reached."
 ],[],[]],
 
-["comment",[
-"One session marks together wherever it appears (html-style rule 16). A",
-"tap also sends pointerover, ahead of its click, which marks it below."
-],[],[]],
+["comment","THE PANEL a button in the head opens, under that button",[],[]],
 
-["comment",[
-"On a touch screen there is no hover: a tap on a session's row or",
-"entry, outside a link, marks it the same way, and a second tap clears it."
-],[],[]],
-
-["comment","Escape closes the panel wherever the focus is in the card.",[],[]],
+["comment","COMPARE: a row a question and a column a session, on a wide frame",[],[]],
 
 ["comment",[
 "The frame fills what holds it: the window less the footer's reserve on",
@@ -18894,17 +18887,19 @@
 
 ["comment","What stands above it takes from its room: the Calls panel over a card.",[],[]],
 
-["comment",[
-"The list opens at the row the address names, and comes back to the row",
-"read last once the whole-frame view is left."
-],[],[]],
-
-["comment",[
-"The entry gone back to may name the question opened out first; the",
-"panel keeps the one read last."
-],[],[]],
+["comment","The deck answers its own Back.",[],[]],
 
 ["comment","A page opened signed out reads its record once the reader signs in.",[],[]],
+
+["comment",[
+"One session marks together wherever it appears (html-style rule 16). A",
+"tap also sends pointerover, ahead of its click, which marks it below."
+],[],[]],
+
+["comment",[
+"On a touch screen there is no hover: a tap on a session's row or",
+"entry, outside a link, marks it the same way, and a second tap clears it."
+],[],[]],
 
 ["comment","The rest arrives as it is read; each paints what it holds.",[],[]],
 
@@ -18962,11 +18957,11 @@
 ],[],[]],
 
 ["comment",[
-"The step, led by what it is about where it points back (\"those two points\"):",
-"what its own entry said to pick up, else that entry's last sentences."
+"The step as the record words it. Where it points back (\"those two",
+"points\"), what it is about stands before it, in the record's words too:",
+"what its own entry said to pick up, else that entry's last sentences. The",
+"two are set apart, since the record does not run them together."
 ],[],[]],
-
-["comment","The Owner chip above the step names its subject, so the step starts at the verb.",[],[]],
 
 ["comment","The step as words alone, for a line that a tap opens whole.",[],[]],
 
@@ -19041,6 +19036,11 @@
 "alone. `none` holds those whose answer names no one option."
 ],[],[]],
 
+["comment",[
+"An answer's first words as written, to the end of a clause, with a mark",
+"where more follows."
+],[],[]],
+
 ["comment","── What waits on the owner ───────────────────────────────────────────",[],[]],
 
 ["comment","One that did not read may be open, so it is offered with them.",[],[]],
@@ -19104,7 +19104,14 @@
 
 ["comment",[
 "── The reader's moves ────────────────────────────────────────────────",
-"The buttons in the head, each opening its panel over the questions."
+"The buttons in the head, each opening its panel under itself."
+],[],[]],
+
+["comment",[
+"The panel is a panel-tip of its own button (kits/panel-tip.js), which",
+"gives its place and its ways out. It stands inside the frame, so it moves",
+"with its button and the kit's guards against a scroll are off, and its",
+"place on the screen is written as one in the frame."
 ],[],[]],
 
 ["comment",[
@@ -19127,11 +19134,13 @@
 
 ["comment","A record with no questions: a seed, or one that only gathers positions.",[],[]],
 
+["comment","One row's card: a question's number, or a part's name.",[],[]],
+
 ["comment","A row of a record with questions is open.",[],[]],
 
 ["comment",[
-"On a phone, it takes the whole frame: the reader opened it out, or the",
-"frame, a strip card's, is too low to hold the list and a panel."
+"On a phone, a frame too low to hold the list and a card (a strip card's)",
+"gives the open card the whole of it."
 ],[],[]],
 
 ["comment",[
@@ -19141,6 +19150,20 @@
 ],[],[]],
 
 ["comment","The open row, kept in view in the list where the list shows.",[],[]],
+
+["comment",[
+"The strip beside the list. The component keeps the selection: a tap sets",
+"it and the strip follows, and a swipe sets it through onPick."
+],[],[]],
+
+["comment",[
+"The strip's standard head, a question counted among the questions and a",
+"part among the parts, with the question's state and, on a phone, Close."
+],[],[]],
+
+["comment","The same cards full screen. Where the deck is left, the list and the strip are.",[],[]],
+
+["comment","The entry gone back to may name the question the deck opened on.",[],[]],
 
 ["comment","\"question 4\", \"questions 1 to 5\", \"questions 2, 4 and 7\"",[],[]]
 ]],
@@ -137220,16 +137243,21 @@
 ["comment","own way: jsdom lays nothing out, so the class is what says how many lines",[],[]],
 
 ["comment",[
+"Owner, 2026-12-27, of the panels: \"I want the placement of drop downs not to",
+"do that kind of thing where it's thrown off into some other part of the page.\""
+],[],[]],
+
+["comment",[
 "Owner, 2026-12-25: \"If it's a list detail concept it shouldn't need to use the",
 "takeover. It should have a panel bottom half for viewing each item, and then",
 "opportunity to break that out into takeover if desired.\""
 ],[],[]],
 
-["comment","The key open, then the list, the row, the numbers and Next: shown or not.",[],[]],
+["comment","The key open, then the list, the card and the deck: shown or not.",[],[]],
 
 ["comment","to the list, on the question read last",[],[]],
 
-["comment","too low for the list and a panel",[],[]],
+["comment","too low for the list and a card",[],[]],
 
 ["comment","The component itself, its methods run on a record with no page drawn.",[],[]],
 
