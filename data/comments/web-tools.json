@@ -27398,6 +27398,12 @@
 ],[],[]],
 
 ["comment",[
+"A relative link in held wording names a file beside the document, in the",
+"document's repository. Left to the browser it resolves under this page's",
+"address and lands on a 404 (kits/md-doc.js's linkInRepo says why)."
+],[],[]],
+
+["comment",[
 "Its categories as the words its caption in a reply carries (doc-hold's",
 "propositions.py, tags), each with the half of the category it stands for."
 ],[],[]],

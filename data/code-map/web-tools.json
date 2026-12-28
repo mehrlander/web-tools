@@ -2374,17 +2374,17 @@
    "path": "lib/alpineComponents/matter-brief.js",
    "layer": "component",
    "family": "alpineComponents/matter-brief",
-   "lines": 773,
-   "bytes": 56140,
+   "lines": 784,
+   "bytes": 56895,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 50540,
-     "gz": 14571
+     "raw": 51100,
+     "gz": 14725
     },
     "lib": {
-     "raw": 50540,
-     "gz": 14571
+     "raw": 51100,
+     "gz": 14725
     }
    },
    "reads": [
@@ -14604,7 +14604,17 @@
   },
   {
    "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/kits/md-doc.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
    "to": "lib/kits/pulls.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/kits/src-doc.js",
    "kind": "loads"
   },
   {
