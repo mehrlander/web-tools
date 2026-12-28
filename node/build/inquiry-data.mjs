@@ -7,8 +7,7 @@
 // What the reader cannot find stays absent: nothing is inferred to fill a gap.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 
 const window = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))(window);
@@ -67,7 +66,7 @@ export function toData(text, programs = []) {
 }
 export const print = (d) => JSON.stringify(d, null, 2) + '\n';
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (isMain(import.meta.url)) {
   for (const f of process.argv.slice(2)) {
     const root = path.dirname(path.dirname(path.resolve(f)));
     let programs = [];
