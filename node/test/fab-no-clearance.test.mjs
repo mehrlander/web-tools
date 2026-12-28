@@ -6,7 +6,7 @@
 // layout for the sake of the FAB."
 //
 // The test reads every .js and .html file under lib/, app/ and pages/ and
-// fails on five signs of such room:
+// fails on six signs of such room:
 //   1. a padding, margin or scroll-margin class or style computed from --fab-bottom;
 //   2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);
 //   3. a comment line that names the launcher (FAB, launcher, floater, floating
@@ -19,6 +19,9 @@
 //   5. a comment that names the launcher, with an `edge:` over 8px in one of the
 //      two lines of code after it. That is the margin PanelTip.place
 //      (lib/kits/panel-tip.js) keeps, 8px by default, and it already ends above the bar.
+//   6. an empty element hidden from readers (aria-hidden) and 40px or more wide
+//      or high, with no colour, border or picture: a spacer. Comments are not
+//      asked, since the inspection page kept the button's room this way unsaid.
 // Room that says nothing of what it is for, such as a bare pb-24 or a height
 // short of the window's, is not seen.
 // Setting --fab-bottom itself moves the launcher, not the page, and passes.
@@ -56,6 +59,13 @@ const room = line => Math.max(0,
 // The margin a line of code gives PanelTip.place, in px.
 const edge = line => Number(line.match(/\bedge:\s*(\d+)/)?.[1] ?? 0);
 
+// An empty, hidden element with nothing to draw: the px it holds open, else 0.
+const EMPTY = /<(span|div|i|td)\b([^>]*\baria-hidden="true"[^>]*)>\s*<\/\1>/g;
+const DRAWS = /\b(?:bg|border|ring|shadow|skeleton|loading|divider|ph|animate|absolute|fixed|mask|invisible)\b|\bx-(?:text|html|ref)|\bdata-|\bid=|\bstyle=|\$\{/;
+const spacer = line => Math.max(0, ...[...line.matchAll(EMPTY)].filter(m => !DRAWS.test(m[2]))
+  .flatMap(m => [...m[2].matchAll(/(?<![\w-])(?:min-)?(?:w|h|size|basis)-(?:(\d+(?:\.\d+)?)(?![\w./])|\[(\d*\.?\d+)(px|rem)\])/g)]
+    .map(n => px(n[1] ?? n[2], n[3]))));
+
 // The hits of one file's text, each `<line> <what>`.
 function scan(text) {
   const hits = [];
@@ -64,6 +74,7 @@ function scan(text) {
     const said = why => hits.push(`${i + 1} ${why}: ${line.trim().slice(0, 120)}`);
     if (SPACING_FROM_FAB.test(line) || RULE_FROM_FAB.test(line)) said('spacing from --fab-bottom');
     if (ROOM_NAME.test(line)) said("a name for the launcher's room");
+    if (spacer(line) >= ROOM) said('an empty spacer');
     const opens = line.includes('<!--'), closes = line.includes('-->');
     const whole = inHtmlComment || opens || /^\s*(?:\/\/|\/?\*)/.test(line);
     if (opens && !closes) inHtmlComment = true;
@@ -94,6 +105,10 @@ test('room under a comment that names the launcher is seen, and other spacing is
   assert.equal(seen('// The launcher mounts here.\na();\nb();\nel.innerHTML = `<p class="pb-14">`;'), 0, 'past the reach');
   assert.equal(seen("// Under the roster;\n// the edge clears the FAB's bar.\nconst fit = () => PanelTip.place(a, tip, { gutter: 8, edge: 36 });"), 1, "a panel's edge");
   assert.equal(seen("// Opens beside the FAB.\nPanelTip.place(a, tip, { edge: 8 });"), 0, "the kit's own edge");
+  assert.equal(seen(`\${under ? '<span class="w-16 flex-none" aria-hidden="true"></span>' : ''}`), 1, 'an empty spacer, unexplained');
+  assert.equal(seen('<div class="h-16" aria-hidden="true"></div>'), 1, 'an empty spacer below');
+  assert.equal(seen('<span class="w-4 flex-none" aria-hidden="true"></span>'), 0, 'a small spacer');
+  assert.equal(seen('<div class="h-16 w-px bg-base-300" aria-hidden="true"></div>'), 0, 'a drawn rule');
 });
 
 test('no page names or computes padding, margin or a gutter it keeps for the launcher (owner, 2026-12-07)', () => {

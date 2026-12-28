@@ -114990,7 +114990,6 @@ const SEARCH_BODY = `\n\
             class=\"btn btn-ghost btn-sm w-full mt-1 cursor-pointer\" x-text=\"floorSearchReach\" data-fab-search-reach></button>\n\
     <button type=\"button\" x-show=\"floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; floorSearchGroup === 'files' &amp;&amp; floorSearchWiden\" @click=\"floorSearchEveryKind = true; floorSearchRun()\"\n\
             class=\"btn btn-ghost btn-sm w-full mt-1 cursor-pointer\" x-text=\"floorSearchWiden\" data-fab-search-widen></button>\n\
-    <div class=\"h-16\" aria-hidden=\"true\"></div>\n\
   </div>\n\
 `;\n\
 \n\
