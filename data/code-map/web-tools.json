@@ -1547,17 +1547,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1553,
-   "bytes": 110818,
+   "lines": 1563,
+   "bytes": 111327,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 94860,
-     "gz": 23916
+     "raw": 95241,
+     "gz": 24031
     },
     "lib": {
-     "raw": 94860,
-     "gz": 23916
+     "raw": 95241,
+     "gz": 24031
     }
    },
    "reads": [
@@ -4347,17 +4347,17 @@
    "path": "lib/kits/fab-data.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 153,
-   "bytes": 14232,
+   "lines": 194,
+   "bytes": 18310,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 12446,
-     "gz": 3649
+     "raw": 16779,
+     "gz": 4130
     },
     "lib": {
-     "raw": 12446,
-     "gz": 3649
+     "raw": 16779,
+     "gz": 4130
     }
    }
   },
@@ -5079,7 +5079,7 @@
    "family": "shared:both",
    "lines": 929,
    "bytes": 58678,
-   "tests": 20,
+   "tests": 21,
    "bundle": {
     "app": {
      "raw": 44077,
@@ -6401,6 +6401,24 @@
    }
   },
   {
+   "path": "lib/kits/record-models.js",
+   "layer": "kit",
+   "family": "alpineComponents/inquiry-brief",
+   "lines": 50,
+   "bytes": 3176,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 2291,
+     "gz": 915
+    },
+    "lib": {
+     "raw": 2291,
+     "gz": 915
+    }
+   }
+  },
+  {
    "path": "lib/kits/redact.js",
    "layer": "kit",
    "family": "alpineComponents/stage",
@@ -7689,17 +7707,17 @@
    "path": "lib/kits/view-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 441,
-   "bytes": 24884,
+   "lines": 445,
+   "bytes": 25253,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 15157,
-     "gz": 4774
+     "raw": 15383,
+     "gz": 4832
     },
     "lib": {
-     "raw": 15157,
-     "gz": 4774
+     "raw": 15383,
+     "gz": 4832
     }
    }
   },
@@ -10855,7 +10873,8 @@
    "kind": "household",
    "layer": "component",
    "files": [
-    "lib/alpineComponents/inquiry-brief.js"
+    "lib/alpineComponents/inquiry-brief.js",
+    "lib/kits/record-models.js"
    ],
    "head": "lib/alpineComponents/inquiry-brief.js"
   },
@@ -13985,6 +14004,11 @@
   {
    "from": "lib/alpineComponents/inquiry-brief.js",
    "to": "lib/kits/pulls.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/inquiry-brief.js",
+   "to": "lib/kits/record-models.js",
    "kind": "loads"
   },
   {

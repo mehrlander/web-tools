@@ -18909,6 +18909,11 @@
 ["comment","The rest arrives as it is read; each paints what it holds.",[],[]],
 
 ["comment",[
+"What an inquiry is, counted for this one, for the FAB's Data tab. On this",
+"page only: in the app the tab describes the view the record is shown in."
+],[],[]],
+
+["comment",[
 "The record as it was read again, in place: the question and the panel open",
 "stay. A Record panel being edited is left as it is; its save says what",
 "moved (kits/md-edit.js)."
@@ -81494,6 +81499,26 @@
 
 ["comment","a grid destroyed while the deck was open",[],[]]
 ]],
+["lib/kits/record-models.js",[
+["header",[
+"kits/record-models.js: what each kind of record in the estate is, apart from any page that shows it (window.RecordModels).",
+"A page's data model (kits/view-declarations.js) lists the files a page reads.",
+"A record's model states what one record holds and which other records it is",
+"tied to, so every page that shows the record can use one statement.",
+"",
+"  RecordModels.KINDS          { kind: model }",
+"  RecordModels.of(kind, rec, back) -> the model with its counts for one record,",
+"                               as the FAB's Data tab draws it; `back` is the",
+"                               record's backlinks, or null before they are read",
+"",
+"A model: { name, key, parts, links }. A part belongs to the record and goes",
+"with it. A link names another record by that record's own key: `to` what it",
+"points to, `by` the key, `kept` 'field' where the record has a field for it",
+"and 'text' where it is found in the prose. What points at the record is not",
+"kept in it: it is derived from the other records' links",
+"(state/connected-web/backlinks in web-tools-private)."
+],[],[]]
+]],
 ["lib/kits/redact.js",[
 ["header",[
 "kits/redact.js: cover parts of an image with labelled boxes, crop it, and",
@@ -96681,6 +96706,11 @@
 "page's fill (`said`), else the paths its fetches name, which can include a",
 "file another source of the same form asked for. 'absent' is a source the",
 "page's fill says this record does not have."
+],[],[]],
+
+["comment",[
+"The record a page shows, as kits/record-models.js counts it: what it",
+"holds and what it is tied to. The Data tab draws it above the files read."
 ],[],[]],
 
 ["comment","Drop one refresh (a view's component leaving) or the whole entry.",[],[]],
@@ -146659,6 +146689,9 @@
 "what the tone was for: the host saying this deck is what most readers came",
 "to do. Ghost still earns its colour on hover instead of at rest."
 ],[],[]]
+]],
+["node/test/record-models.test.mjs",[
+["header","kits/record-models.js: an inquiry's own model, counted for one record.",[],[]]
 ]],
 ["node/test/redact.test.mjs",[
 ["header",[
