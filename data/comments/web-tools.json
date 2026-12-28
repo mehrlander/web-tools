@@ -18803,7 +18803,10 @@
 "card, $root is the card. And the open panel's ways out."
 ],[],[]],
 
-["comment","the open panel's place, as an inline style",[],[]],
+["comment",[
+"the open panel's place, as an inline style",
+"the frame's width: a change of it moves the head's buttons"
+],[],[]],
 
 ["comment",[
 "the list's row that is open where it is not a question: goal, positions, decisions, landing, related, research, backlinks",
@@ -19113,7 +19116,8 @@
 "The panel is a panel-tip of its own button (kits/panel-tip.js), which",
 "gives its place and its ways out. It stands inside the frame, so it moves",
 "with its button and the kit's guards against a scroll are off, and its",
-"place on the screen is written as one in the frame."
+"place on the screen is written as one in the frame. It is placed again",
+"when the frame's size changes, which keeps a record being edited open."
 ],[],[]],
 
 ["comment",[
@@ -19159,8 +19163,8 @@
 ],[],[]],
 
 ["comment",[
-"The strip's standard head, a question counted among the questions and a",
-"part among the parts, with the question's state and, on a phone, Close."
+"The strip's standard head, counted among all the cards as the deck and the",
+"arrows count, with the question's state and, on a phone, Close."
 ],[],[]],
 
 ["comment","The same cards full screen. Where the deck is left, the list and the strip are.",[],[]],
