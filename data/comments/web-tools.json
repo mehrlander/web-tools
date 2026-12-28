@@ -22646,59 +22646,45 @@
 ["lib/alpineComponents/map-model.js",[
 ["header",[
 "map-model.js: the Map's Model tab (map.js, MAP_PARTS), in a file of its own.",
-"The UI taxonomy as nested boxes and the kinds an object and a collection come",
-"in, with a wireframe of each body pattern.",
+"The UI taxonomy as a tree, each term a row, beside or over a strip of cards,",
+"one a term, with a wireframe of each body pattern.",
 "A name this file does not define is the Map's, which mounts it (map.js,",
 "MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
-"── The Model tab's two figures ─────────────────────────────────────────",
-"The taxonomy as nested boxes, then the kinds an object and a collection",
-"come in, drawn when the tab renders in the theme's classes. The",
-"Pages (route key units) and Patterns tabs hold the counts.",
-"The marks of the Model tab's figures that a registry row defines, keyed",
-"by mark: `key` is a body code of codes.csv (body:<code>), a dimension of",
-"dimensions.csv (dim:<name>) or a part of parts.csv (part:<name>). The",
-"mark draws the row's name; `label` is the name drawn before the rows",
-"load. `aka` is the figure's older name, led into the tip. Object and",
-"Collection have no row of their own; each stands for a group of body",
-"codes (family:<name>, MODEL_FAMILIES). A mark no row defines (Shell,",
-"Page, Overlay) stays plain: no tip, no tap."
-],[],[]],
-
-["comment",[
-"The figure's three groups of body codes: the patterns that draw one",
+"The tree's three groups of body codes: the patterns that draw one",
 "object whole, those that draw a run of items, and those that arrange",
 "either, or hold whole views. The codes are rows of codes.csv; the",
-"grouping is the figure's own."
-],[],[]],
-
-["comment","A mark's drawn name: the row's, once loaded, else the figure's own.",[],[]],
-
-["comment",[
-"Wraps a mark's SVG in a group that answers a hover with the row's",
-"definition and a tap or Enter with the detail below the figures",
-"(figTap, through the frame's data-node). `def(id)` is the component's modelDef; with no",
-"definition loaded yet, the mark is drawn as it was."
+"grouping is the tree's own."
 ],[],[]],
 
 ["comment",[
-"── The Model tab's tree: the UI taxonomy from the shell down, drawn by",
-"the diagram kit's org layout (lib/kits/diagram.js) as one indented",
-"stack, with Body's three families side by side (cols: 3). A node a",
-"registry row defines (MODEL_TERMS) takes the row's name and key, so a",
-"tap selects it through the frame (figTap) and the picked one is drawn",
-"in the primary stroke; a caret marks each such box. Shell, Page and",
-"Overlay have no row, so they stay white and take no caret. The second line of each box is the",
-"figure's own gloss, and the row's definition is the box's tooltip.",
-"Phone: below 48rem the frame shows the marks as a list (modelRows) in",
-"place of the figure; the stack itself reads at any width."
+"── The Model tab's tree: the UI taxonomy from the shell down. A node with a",
+"`key` is a term: a body code of codes.csv (body:<code>), a dimension of",
+"dimensions.csv (dim:<name>), a part of parts.csv (part:<name>) or a group",
+"of body codes, which has no row of its own (family:<name>,",
+"MODEL_FAMILIES). A term takes its row's name and has a card. Shell, Page",
+"and Overlay have no row, so no card, and a tap does nothing on them.",
+"`aka` is a term's older name, given on its card."
 ],[],[]],
 
 ["comment",[
-"Each kind's sketch, keyed by mark: the desktop's second figure lays them",
-"out, and the phone's list puts each at the head of its row (modelPic).",
+"Every node in reading order, each with its depth and `more`: whether a",
+"sibling follows it, then the same of each box it stands in, outermost first."
+],[],[]],
+
+["comment",[
+"The tree as rows, a box a term and a pattern with its sketch, each joined",
+"to a rail down its parent's left side. The rows are the list the strip of",
+"cards follows (kits/linked-swiper.js), which marks the picked one, so the",
+"markup does not change with the pick. A node whose row `def(key)` does",
+"not find is left out.",
+"Phone: unchanged but for its height, which scrolls."
+],[],[]],
+
+["comment",[
+"Each pattern's sketch, keyed by body code, at the end of its row (modelPic).",
 "Blue with a dashed edge is a collection, violet an object, grey neither."
 ],[],[]],
 
@@ -22708,17 +22694,10 @@
 
 ["comment","Those that hold whole views.",[],[]],
 
-["comment","The caret after a name says the mark opens something to read.",[],[]],
-
-["comment",[
-"A mark's drawing at the head of its row in the phone's list: its sketch,",
-"or for a part of the tree a swatch in its box's own colours."
-],[],[]],
-
 ["comment",[
 "── A body pattern drawn with its regions named, for the Model tab's",
-"detail when a pattern is picked. The grey frame is the body. The colours",
-"are the figure's own: blue with a dashed edge is a collection, violet an",
+"card of that pattern. The grey frame is the body. The colours",
+"are the tree's own: blue with a dashed edge is a collection, violet an",
 "object, grey neither. A label in mono is a part the code's `parts` cell",
 "names, which a page writes into its HTML as data-part.",
 "BODY_SKETCH, the Patterns tab's thumbnails, has no room for a word."
@@ -22729,32 +22708,43 @@
 "The part named list is the collection; its items and the detail are objects."
 ],[],[]],
 
-["comment","A collection and an object the gloss names and no part stands for.",[],[]],
+["comment",[
+"A collection and an object the gloss names and no part stands for; an",
+"empty name is a repeat of the one before."
+],[],[]],
 
-["comment","A region the gloss names; an empty name is a repeat of the one before.",[],[]],
+["comment","A region of a view held whole.",[],[]],
 
 ["comment",[
-"── UI / Model: the taxonomy as nested boxes, and the kinds an",
-"object and a collection come in (modelTreeSvg, modelKindsSvg),",
-"in figureFrame: a tapped mark's row (modelTerm) beside the",
-"figures, or on a phone the marks as a list (modelRows) and the",
-"row as a detail with Back."
+"── UI / Model: the taxonomy as a tree (modelTreeHtml) whose terms",
+"are the rows of a list, over a strip of their cards (modelCard)",
+"or beside it."
 ],[],[]],
 
 ["comment",[
-"A body pattern's regions drawn and named (modelPatternSvg),",
-"beside the parts its row names, read from parts.csv."
+"The picked term's key, held in the address as &term=. A link may name a",
+"control of the frame (frame:<code>), which has no row of its own: it",
+"opens Frame's card at that control, `modelAt`."
 ],[],[]],
 
 ["comment",[
-"The Model tab's picked mark, a MODEL_TERMS key ('' for none), held in",
-"the address as &term= (figSel). Assigning it moves the detail."
+"The tree's terms in reading order, one card each: Collection stands in",
+"the tree twice."
 ],[],[]],
 
 ["comment",[
-"The phone's list for the Model: the figures' marks in their reading",
-"order, grouped as the two figures group them. A group heading has no",
-"key of its own, so it selects its family."
+"The full screen cards close by going Back, to the address they were",
+"opened at: once the shell has answered, on to the last card read."
+],[],[]],
+
+["comment",[
+"The mouse on a term's row or chip, or on a part's name or box, marks",
+"each other place that term or part stands."
+],[],[]],
+
+["comment",[
+"A card's own controls: a term it names moves the strip, and a count of",
+"pages opens the Pages tab, once the full screen cards have closed."
 ],[],[]],
 
 ["comment",[
@@ -22764,9 +22754,9 @@
 ],[],[]],
 
 ["comment",[
-"The picked term with what the coding holds for it: for a code, the",
-"units coded with it; for a dimension or a family of the figure's, its",
-"codes with their counts; for a part, the patterns that name it."
+"A term with what the coding holds for it: for a code, the units coded",
+"with it; for a dimension or a family of the tree's, its codes with",
+"their counts; for a part, the patterns that name it."
 ],[],[]],
 
 ["comment",[
@@ -22774,7 +22764,11 @@
 "its definition from parts.csv; a part marked ? is optional."
 ],[],[]],
 
-["comment","Opens the Pages tab filtered to the picked code.",[],[]]
+["comment","A body pattern's regions drawn and named, beside the parts its row names.",[],[]],
+
+["comment","The frame's controls have no row in the tree, so its card says each in full.",[],[]],
+
+["comment","Opens the Pages tab filtered to a code, named <axis>:<code>.",[],[]]
 ]],
 ["lib/alpineComponents/map-overview.js",[
 ["header",[
@@ -27300,7 +27294,7 @@
 ["comment",[
 "── Figure selection, shared by every figure with a detail ─────────",
 "A figure's selected key lives in the address, one key per figure",
-"(FIG_CTX: Structure's &node=, Model's &term=), so a detail can be",
+"(FIG_CTX: Structure's &node=), so a detail can be",
 "linked and the browser's Back undoes a pick. The first pick from",
 "nothing pushes a history entry; a pick that moves within the detail",
 "replaces it. On a phone the list gives way to the detail, and Back",
@@ -71752,16 +71746,15 @@
 ],["docs/registries.md"],[]],
 
 ["comment",[
-"── A figure with a detail, the frame the Structure chart and the Model",
-"figures share (state: figSel, figPick, figBack, figStep, figTap). Where",
-"the pane is 48rem or wider the figures fill it and the selected node's",
+"── A figure with a detail, the frame the Structure chart stands in",
+"(state: figSel, figPick, figBack, figStep, figTap). Where the pane is 48rem or wider the figures fill it and the selected node's",
 "detail sits beside them. Narrower, a list of the figure's nodes takes",
 "their place (house style, list and detail): a tap opens the detail with",
 "a Back control, and Back returns to the list where it was scrolled.",
 "`rows` is an expression for the list's rows ({ key, depth, title, sub,",
-"tone, kids, icon?, pic? }), an icon's class or a small drawing in place of the",
-"tone's dot, `title` one for the detail's heading, `detail` the",
-"detail's markup, drawn in both places."
+"tone, kids, icon? }), an icon's class in place of the tone's dot,",
+"`title` one for the detail's heading, `detail` the detail's markup, drawn",
+"in both places."
 ],[],[]],
 
 ["comment",[
@@ -139584,11 +139577,11 @@
 "",
 "Source order is not render order in two cases, and the order check passes",
 "both with a diagnostic line: a kit draws the diagram and carries the mark",
-"(the file docs/figures.csv names for it), and a section is assembled from",
-"named slots (SLOTTED)."
+"(the file docs/figures.csv names for it), and the diagram is itself the",
+"list of the tab's list and cards (LISTED)."
 ],["docs/map-tabs.csv","docs/figures.csv"],[]],
 
-["comment","Tabs whose section passes its parts to a layout helper as named slots.",[],[]],
+["comment","Tabs whose opener is the list a strip of cards follows, inside the element that declares the pattern.",[],[]],
 
 ["comment",[
 "Diagrams written above a tab's opener that show on another tab of the same",
@@ -139800,7 +139793,13 @@
 
 ["comment","Thirty-one lists beside the coded units, two of them out of the alphabet's order.",[],[]],
 
-["comment","The phone's list of the same marks, each with its sketch.",[],[]],
+["comment","The rows in reading order, Collection once: each has a card, and each card a row.",[],[]],
+
+["comment","A swipe, once the strip has come to the card picked.",[],[]],
+
+["comment","Full screen: a slide moves the list, and closing leaves the last card read.",[],[]],
+
+["comment","A link to a control of the frame opens Frame's card at it.",[],[]],
 
 ["comment","The panel a tapped mark opens, and a tap on the mark of that key in a chart.",[],[]],
 
