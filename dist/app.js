@@ -25197,6 +25197,7 @@ document.addEventListener('alpine:init', function () {\n\
     rec: null, err: '', loading: true,\n\
     repo: opts.repo || REGISTRY, ref: opts.ref || 'main', file: '',\n\
     paneBox: '',\n\
+    across: 0,\n\
     pane: opts.pane || 'questions', q: /^\\d+$/.test(opts.q ?? '') ? +opts.q : null, hot: '',\n\
     part: '',\n\
     wide: false,\n\
@@ -25456,7 +25457,7 @@ document.addEventListener('alpine:init', function () {\n\
           : sc.clientHeight - px(sc, 'paddingBottom') - Math.max(0, at - sc.getBoundingClientRect().top + sc.scrollTop);\n\
         this.fit = Math.max(MIN_FIT, Math.floor(room));\n\
         this.short = this.fit < SHORT;\n\
-        const w = root.clientWidth;\n\
+        const w = this.across = root.clientWidth;\n\
         this.wide = w >= WIDE;\n\
         if (w && !this.wide && this.pane === 'compare') this.pane = 'questions';\n\
       };\n\
@@ -26134,11 +26135,12 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
+ \n\
     placePane() {\n\
-      const { pane, wide, fit } = this;\n\
+      const { pane, wide, fit, across } = this;\n\
       this.$nextTick(() => {\n\
         const frame = host.querySelector('[data-part=frame]'), btn = frame?.querySelector('[data-flair=\"' + pane + '\"]');\n\
-        if (!btn) return;\n\
+        if (!btn || !across) return;\n\
         const f = frame.getBoundingClientRect(), broad = pane === 'compare' || pane === 'record';\n\
         const at = window.PanelTip.place(btn, null, { gutter: 8, width: Math.min(!wide ? Infinity : broad ? 1100 : 544, f.width - 16),\n\
           maxHeight: f.top + fit - btn.getBoundingClientRect().bottom - 12 });\n\
@@ -26285,8 +26287,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
     cardHead(key, i, n, tight) {\n\
       if (!key) return '';\n\
-      const qu = this.cardOf(key).qu, qn = this.rec.questions.length, st = qu && this.qstate(qu.n);\n\
-      return window.linkedSwiper.head({ title: this.cardTitle(key), count: qu ? { i, n: qn } : { i: i - qn, n: n - qn } }, i, n, 'section', {\n\
+      const qu = this.cardOf(key).qu, st = qu && this.qstate(qu.n);\n\
+      return window.linkedSwiper.head({ title: this.cardTitle(key) }, i, n, 'section', {\n\
         deck: true, tight, wrap: true,\n\
         after: st ? `<span class=\"badge badge-sm flex-none border ${st.pill}\">${esc(st.label)}</span>` : '',\n\
         beside: qu && !tight && this.waits(qu) ? this.callsFor(qu.n).map((c) => this.callHtml(c)).join('') : '',\n\
