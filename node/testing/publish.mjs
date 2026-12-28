@@ -70,7 +70,9 @@ export function reachSnapshot(record) {
     schema: RUN_SCHEMA, source: record.source, runtime: record.runtime,
     mode: 'full', complete: true, exit_code: 0, finished_at: record.finished_at,
     tests: record.tests.map(row => ({
-      path: row.path, complete: true, exit_code: 0, elapsed_ms: null,
+      path: row.path, complete: true, exit_code: 0,
+      // To the tenth of a second: test:quick fits its tests to a time by it.
+      elapsed_ms: Number.isFinite(row.elapsed_ms) ? Math.round(row.elapsed_ms / 100) * 100 : null,
       files: row.files, directories: row.directories, missing: row.missing, opaque: row.opaque,
       ...(Object.hasOwn(row, 'module_misses') ? { module_misses: row.module_misses } : {}),
     })),

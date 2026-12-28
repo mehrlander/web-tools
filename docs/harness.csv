@@ -401,6 +401,7 @@ node/testing/habits.mjs,,node/testing,180,npm:test:habits,node/test/,,yes,no,yes
 node/testing/job-times.mjs,,node/testing,170,npm:job-times,node/test/,,yes,no,yes
 node/testing/observe.cjs,,node/testing,280,none found,node/test/,node/test/,yes,no,yes
 node/testing/publish.mjs,,node/testing,240,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,node/test/;node/testing/run.mjs,no,no,yes
+node/testing/quick.mjs,,node/testing,,,,,,,
 node/testing/records.mjs,,node/testing,200,imported,node/test/;node/testing/daily.mjs;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,node/test/;node/testing/daily.mjs;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
 node/testing/run.mjs,,node/testing,260,npm:test:observe,.github/workflows/test.yml;node/test/,node/test/,yes,no,yes
 node/testing/select.mjs,,node/testing,200,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs,node/test/;node/testing/publish.mjs;node/testing/run.mjs,no,no,yes
