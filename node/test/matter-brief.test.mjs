@@ -29,11 +29,11 @@ const LINE_NEW = JSON.stringify({ answer: 'approved', decisions: [] }) + '\n';
 const M = (id, releases) => ({ schema: 'matter/1', id, title: id, why: 'w', status: 'open', created: at, updated: at, releases, sessions: ['f00dcafe'] });
 
 // Mount the view for `id` over the given store files and read what it offers,
-// or what `act` gives.
+// or what `act` gives. `matters` is the list, or the function that reads it.
 async function view(id, matters, files, act) {
   const entries = Object.keys(files).map((p) => ({ path: p, type: 'blob', sha: p }));
   const rels = await window.DocReleases.fromTree(entries, { text: (p) => files[p], store: null });
-  window.Matters.list = async () => matters;
+  window.Matters.list = typeof matters === 'function' ? matters : async () => matters;
   window.DocReleases.list = async () => rels;
   const host = window.document.createElement('div');
   window.__opts = { id };
@@ -41,7 +41,7 @@ async function view(id, matters, files, act) {
   window.document.body.appendChild(host);
   Alpine.initTree(host);
   const d = Alpine.$data(host);
-  await until(() => d.m && !d.loading, 'the matter to be read');
+  await until(() => (d.m || d.err) && !d.loading, 'the matter to be read');
   await tick(3);
   const btn = host.querySelector('[data-matter-approve]');
   const out = act ? await act(btn, d) : { approvable: d.approvable.map((x) => x.r.id), pending: d.approvable.map((x) => d.pending(x).map((e) => e.edit)),
@@ -68,39 +68,17 @@ test('the second matter on a shared release keeps its Approve after the first is
 });
 
 test('a matter filed after the list in memory was read is read again, not called missing', async () => {
-  const files = shared(), entries = Object.keys(files).map((p) => ({ path: p, type: 'blob', sha: p }));
-  const rels = await window.DocReleases.fromTree(entries, { text: (p) => files[p], store: null });
   const asked = [];
   // The list a page left open still holds, and the store as it is now.
-  window.Matters.list = async ({ fresh } = {}) => { asked.push(!!fresh); return fresh ? [A] : []; };
-  window.DocReleases.list = async () => rels;
-  const host = window.document.createElement('div');
-  window.__opts = { id: A.id };
-  host.setAttribute('x-data', 'matterBrief(window.__opts)');
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  const d = Alpine.$data(host);
-  await until(() => !d.loading && (d.m || d.err), 'the read to settle');
-  await tick(3);
-  const out = JSON.parse(JSON.stringify({ id: d.m?.id || null, err: d.err, asked }));
-  Alpine.destroyTree(host); host.remove(); await tick(2);
-  assert.deepEqual(out, { id: A.id, err: '', asked: [false, true] });
+  const list = async ({ fresh } = {}) => { asked.push(!!fresh); return fresh ? [A] : []; };
+  assert.deepEqual(await view(A.id, list, shared(), (btn, d) => ({ id: d.m?.id || null, err: d.err, asked })),
+    { id: A.id, err: '', asked: [false, true] });
 });
 
 test('a matter the store does not hold is called missing after one fresh read', async () => {
   const asked = [];
-  window.Matters.list = async ({ fresh } = {}) => { asked.push(!!fresh); return []; };
-  window.DocReleases.list = async () => [];
-  const host = window.document.createElement('div');
-  window.__opts = { id: A.id };
-  host.setAttribute('x-data', 'matterBrief(window.__opts)');
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  const d = Alpine.$data(host);
-  await until(() => !d.loading && (d.m || d.err), 'the read to settle');
-  await tick(3);
-  const out = JSON.parse(JSON.stringify({ id: d.m?.id || null, err: d.err, asked }));
-  Alpine.destroyTree(host); host.remove(); await tick(2);
+  const list = async ({ fresh } = {}) => { asked.push(!!fresh); return []; };
+  const out = await view(A.id, list, {}, (btn, d) => ({ id: d.m?.id || null, err: d.err, asked }));
   assert.equal(out.id, null);
   assert.match(out.err, /^No proposition a-matter-aaaaaa in mehrlander\/web-tools-private\./);
   assert.deepEqual(out.asked, [false, true]);
