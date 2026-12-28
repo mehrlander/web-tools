@@ -2374,17 +2374,17 @@
    "path": "lib/alpineComponents/matter-brief.js",
    "layer": "component",
    "family": "alpineComponents/matter-brief",
-   "lines": 784,
-   "bytes": 56895,
+   "lines": 787,
+   "bytes": 57111,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 51100,
-     "gz": 14725
+     "raw": 51159,
+     "gz": 14744
     },
     "lib": {
-     "raw": 51100,
-     "gz": 14725
+     "raw": 51159,
+     "gz": 14744
     }
    },
    "reads": [

@@ -27472,6 +27472,11 @@
 ["comment","an old id reads as the proposition's number",[],[]],
 
 ["comment",[
+"A page left open answers from the list it read on arrival, which lacks",
+"a proposition filed since: read the store again before calling one missing."
+],[],[]],
+
+["comment",[
 "What of this matter did not read: its category, a matter it needs or one",
 "of its holds."
 ],[],[]],
@@ -140669,8 +140674,10 @@
 
 ["comment",[
 "Mount the view for `id` over the given store files and read what it offers,",
-"or what `act` gives."
+"or what `act` gives. `matters` is the list, or the function that reads it."
 ],[],[]],
+
+["comment","The list a page left open still holds, and the store as it is now.",[],[]],
 
 ["comment","Approve sends each release's own decisions; another matter's edit is left as it stands.",[],[]]
 ]],
