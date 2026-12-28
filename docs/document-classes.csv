@@ -1,4 +1,4 @@
-type,kind,zone,title,gloss,unit,properties,held_in,contract,check
+class,family,zone,title,gloss,unit,properties,held_in,contract,check
 agent-instructions,policy,,Agent instructions,A root file such as CLAUDE.md or AGENTS.md: the rules every session in that repository follows.,file,,,,
 convention,policy,,Convention,"A rule for how work is done that applies across jobs, such as how a reply closes.",file,,,,
 doctrine,policy,,Doctrine,"A belief and the distinctions that follow from it, set out for a large topic with far-reaching effects.",file,,,,
