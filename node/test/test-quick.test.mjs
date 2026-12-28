@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { testFiles } from '../testing/select.mjs';
+import { partFiles } from '../testing/suite.mjs';
 import { ranked, fitting, parts, branchChanges } from '../testing/quick.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { scratchRepo } from './scratch-git.mjs';
 
 const t = (name) => `node/test/${name}.test.mjs`;
@@ -14,9 +17,9 @@ test('a changed test comes first, then the reader fewest others share, and an un
   assert.deepEqual(order(rows, ['lib/a.js', 'lib/b.js', t('touched')]), ['touched', 'own', 'common-a', 'common-b']);
 });
 
-test('of two alike the quicker comes first, and a tree-wide check comes after every reader', () => {
+test('of two alike the quicker comes first, and a tree-wide check comes before readers that others share', () => {
   const rows = [row('slow', 9000, { files: ['lib/a.js'] }), row('fast', 1000, { files: ['lib/a.js'] }), row('rule', 1000)];
-  assert.deepEqual(order(rows, ['lib/a.js'], { gates: [t('rule')] }), ['fast', 'slow', 'rule']);
+  assert.deepEqual(order(rows, ['lib/a.js'], { gates: [t('rule')] }), ['rule', 'fast', 'slow']);
 });
 
 test('a test named for the changed file, one the last run never saw, and one that looks for an absent path all have a reason', () => {
@@ -47,4 +50,10 @@ test('the changes are those since the branch left its base, uncommitted work inc
   repo.put({ 'lib/c.js': '1' });
   assert.deepEqual(branchChanges(repo.dir, 'main'), ['lib/b.js', 'lib/c.js']);
   assert.throws(() => branchChanges(repo.dir, 'origin/nowhere'), /cannot compare this checkout with origin\/nowhere.*Fetch it, or name another with --base/s);
+});
+
+test('the eight parts of the whole suite hold every test file exactly once', () => {
+  const all = Array.from({ length: 8 }, (_, i) => partFiles(`${i + 1}/8`)).flat();
+  assert.deepEqual(all.sort(), testFiles(repoRoot));
+  for (const wrong of ['0/8', '9/8', '1', '1/0', 'a/b']) assert.throws(() => partFiles(wrong), /--part takes I\/N/);
 });
