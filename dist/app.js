@@ -105357,7 +105357,7 @@ window.FabData = {\n\
                               </div>\n\
                             </template>\n\
                           </div>\n\
-                        <button type=\"button\" class=\"btn btn-ghost btn-sm max-sm:h-11 w-full justify-start gap-1.5 px-0 font-medium text-[13px] border-t border-base-200\" :aria-expanded=\"files\" @click=\"files = !files\" data-fab-data-files>\n\
+                        <button type=\"button\" class=\"flex w-full cursor-pointer items-center gap-1.5 border-t border-base-200 py-2 max-sm:h-11 text-[13px] font-medium hover:text-primary\" :aria-expanded=\"files\" @click=\"files = !files\" data-fab-data-files>\n\
                           <i class=\"ph text-base\" :class=\"files ? 'ph-caret-down' : 'ph-caret-right'\" aria-hidden=\"true\"></i><span>Files this page reads</span>\n\
                         </button>\n\
                       </div>\n\
