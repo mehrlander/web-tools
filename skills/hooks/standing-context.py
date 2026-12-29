@@ -41,12 +41,12 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+import strings_file
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARTS, PART_BUDGET = 3, 9500
-HEADER = ("The standing context of {title}, the role this session holds, part {n} of {of}, "
-          "reprinted after compaction: follow this text where the summary paraphrases it. Where another part is "
-          "missing, read its documents: {names}.\n\n")
 WAIT = 5    # seconds GitHub gets for one document; hooks.json stops the hook at 10
+wording = strings_file.read("hook-strings.csv")
 
 
 def sessions_module():
@@ -130,10 +130,11 @@ def outputs(row, docs, texts, ss):
     """What each part prints for a role's holder, or the instruction alone
     where the text does not fit or a document has none."""
     head = {"title": ss.title(row), "names": ss.context_names(docs)}
-    got = parts(docs, texts, PART_BUDGET - len(HEADER.format(n=PARTS, of=PARTS, **head)))
+    header = wording("standing_context") + "\n\n"
+    got = parts(docs, texts, PART_BUDGET - len(header.format(n=PARTS, of=PARTS, **head)))
     if not got or len(got) > PARTS:
         return [ss.context_line(row)]
-    return [HEADER.format(n=i, of=len(got), **head) + text for i, text in enumerate(got, 1)]
+    return [header.format(n=i, of=len(got), **head) + text for i, text in enumerate(got, 1)]
 
 
 def printed(row, n, ss, root):
@@ -169,8 +170,9 @@ def main(argv):
         text = printed(row, n, ss, root) if row else ""
         if text:
             print(text)
-    except Exception:  # a hook never fails into the session
-        pass
+    except Exception as e:  # a hook never fails into the session
+        import hook_log
+        hook_log.note("standing-context", e)
     return 0
 
 

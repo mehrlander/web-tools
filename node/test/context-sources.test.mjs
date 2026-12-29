@@ -85,10 +85,7 @@ test('every hook the plugin registers has a row', () => {
     for (const e of entries) for (const h of e.hooks)
       for (const m of h.command.matchAll(/hooks\/([\w.-]+\.(?:sh|py))/g)) scripts.add('skills/hooks/' + m[1]);
   const claimed = new Set(rows.map(r => r.path));
-  // Registered .py hooks that have no row yet: a known gap, not a license.
-  // Delete an entry when its row lands; a new hook gets a row, not an entry.
-  const unrowed = new Set(['session-activity.py', 'idle-prod.py', 'session-detail-caption.py'].map(n => 'skills/hooks/' + n));
-  for (const s of [...scripts].filter(s => !unrowed.has(s))) assert.ok(claimed.has(s), s + ' enters sessions but has no row in docs/context-sources.csv');
+  for (const s of scripts) assert.ok(claimed.has(s), s + ' enters sessions but has no row in docs/context-sources.csv');
 });
 
 // Topics no public row names, because the rows that do are in the private half.
@@ -105,6 +102,19 @@ test('every topic a row names is declared, and every declared topic is used', ()
     // Without the private half, a topic only its rows name has to be known here.
     if (!privText && privateOnly.has(k)) continue;
     assert.ok(used.has(k), 'topic "' + k + '" is declared and no row speaks to it');
+  }
+});
+
+test('a topic whose sources disagree names two of its own sources as the sides', () => {
+  for (const t of topics) {
+    const sides = String(t.sides || '').split(';').map(s => s.trim()).filter(Boolean).map(s => s.split(': '));
+    if (!sides.length) { assert.notEqual(t.verdict, 'conflicting', t.topic + ': a conflict names its sides'); continue; }
+    assert.ok(sides.length > 1, t.topic + ': one side alone is no conflict');
+    for (const [id, says] of sides) {
+      assert.ok(says, t.topic + ': ' + id + ' says nothing');
+      const row = rows.find(r => r.id === id) || privRows.find(r => r.id === id);
+      assert.ok(row, t.topic + ': no source ' + id);
+    }
   }
 });
 

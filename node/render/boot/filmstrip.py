@@ -7,8 +7,9 @@ fr=d['frames']; picked=[]; prev=None
 for f in fr:
     im=Image.open(os.path.join(run,'frames',f['name'])).convert('RGB')
     small=im.resize((64,int(64*im.height/im.width)))
-    if prev is None or ImageStat.Stat(ImageChops.difference(small,prev)).mean[0]+ImageStat.Stat(ImageChops.difference(small,prev)).mean[1]>float(os.environ.get("THR","1.5")):
+    if prev is None or sum(ImageStat.Stat(ImageChops.difference(small,prev)).mean)>float(os.environ.get("THR","1.5")):
         picked.append((f['t'],im)); prev=small
+if not picked: sys.exit(f'{run}: no frames, so no sheet')
 if len(picked)>maxtiles:
     step=len(picked)/maxtiles; picked=[picked[int(i*step)] for i in range(maxtiles-1)]+[picked[-1]]
 W=360 if picked[0][1].width>600 else 200

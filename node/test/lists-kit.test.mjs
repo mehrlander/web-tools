@@ -90,6 +90,23 @@ test('discover finds titled files only, leaves out the built-ins and the lists r
   assert.match(found.unread[0].error, /could not be parsed/);
 });
 
+test('a search over every list holds the prompts and the questions, each naming where it opens, and the finds stay out', async () => {
+  const asked = { session: 'd2c10576', created_at: '2026-12-26T23:52:55.134Z' };
+  const reg = registry({
+    'lists/aphorisms.json': json({ title: 'Aphorisms', items: [{ id: 'l1', text: 'a', ...asked }] }),
+    'lists/finds.json': json({ title: 'Finds', items: [] }),
+    'lists/prompts.json': json({ title: 'Prompts', items: [{ text: 'move the button', ...asked }, { text: 'no time kept' }] }),
+    'lists/questions.json': json({ title: 'Questions', items: [] }),
+  });
+  assert.deepEqual((await L.discover(reg)).map(l => l.title), ['Aphorisms'], 'the Lists view draws neither');
+  const made = (await L.all(() => reg, 'me/registry', 'me/registry')).filter(l => !l.builtIn);
+  assert.deepEqual(made.map(l => [l.title, L.floorOf(l)]), [['Aphorisms', ''], ['Prompts', 'prompts'], ['Questions', 'questions']]);
+  const [own, prompts] = made;
+  assert.deepEqual(L.turnOf(prompts, prompts.items[0]), { view: 'sessions', item: 'd2c10576', itemtab: 'turns', at: asked.created_at });
+  assert.equal(L.turnOf(prompts, prompts.items[1]), null);
+  assert.equal(L.turnOf(own, own.items[0]), null, 'an item of a list the Lists view draws opens there');
+});
+
 test('a list file that cannot be read is named with its reason and noted, and a folder that reads whole names none', async () => {
   const files = { 'lists/a.json': json({ title: 'A', items: [] }), 'lists/b.json': json({ title: 'B', items: [] }) };
   const noted = [];
@@ -399,45 +416,6 @@ test('the asking session is named by its seat when it is a standing one, else by
   assert.equal(L.askedIn({ session: '5b1e176c' }).full, 'Session 5b1e176c', 'no title stored');
   assert.equal(L.askedIn({ asked: { standing: 'Search' } }), null, 'no session, nothing to name');
   assert.deepEqual(['5b1e176c', 'session_01Ug8CXADM9gNAysPyjTAzMs', ''].map(L.sessionEmoji), ['⛺', '⛺', ''], 'one mark for every session that is not standing');
-});
-
-// A find's hits (finds.py writes them): each drawn by kind, the way the
-// floor panel's Finds page and finds.py's chat block both draw them.
-test('a hit is drawn by its kind: an id where one names it, a glyph where a title does', () => {
-  const pr = L.hitOf({ kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Open a dropped link' });
-  assert.equal(pr.lead, 'web-tools#1705');
-  assert.equal(pr.glyph, '', 'a PR wears no glyph');
-  assert.equal(pr.pane, 'link');
-  const c = L.hitOf({ kind: 'commit', url: 'https://github.com/example/notes/commit/729ffa2347b91869b731ee2e87068c492dd4238c', title: 'Apply repairs' });
-  assert.equal(c.lead, '729ffa234');
-  assert.equal(c.code, true);
-  const f = L.hitOf({ kind: 'file', url: 'https://github.com/example/budget/blob/main/data/design/FINDINGS.md' });
-  assert.deepEqual({ ...f.file }, { repo: 'example/budget', ref: 'main', path: 'data/design/FINDINGS.md' });
-  assert.equal(f.lead, 'data/design/FINDINGS.md');
-  assert.equal(f.pane, 'file');
-  const inq = L.hitOf({ kind: 'inquiry', url: 'https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/held-edits.md', title: 'Held edits' });
-  assert.equal(inq.glyph, '🎫');
-  assert.equal(inq.pane, 'file');
-  const s = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content', glyph: '🖋️' });
-  assert.equal(s.session, '39b6c9ca');
-  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for ⛺");
-  assert.equal(s.pane, 'session');
-  const local = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=efdf18ae4d2d6504', title: 'Codex' });
-  assert.deepEqual([local.session, local.pane], ['efdf18ae4d2d6504', s.pane], 'a Codex or Antigravity short is sixteen characters');
-  assert.equal(L.hitOf({ kind: 'session', url: 'https://example.com/s' }).pane, 'link', 'a session with no id links out');
-  assert.equal(L.hitOf({ kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' }).glyph, '🔷');
-  assert.equal(L.hitOf({ kind: 'thread', url: 'https://x.y' }), null, 'an unknown kind draws nothing');
-  assert.equal(L.hitOf({ kind: 'pr', url: 'http://x.y' }), null, 'nor a URL that is not https');
-});
-
-test("a find's flair is one entry per kind of hit present, in a fixed order, with a count", () => {
-  const it = { hits: [
-    { kind: 'pr', url: 'https://github.com/o/r/pull/1' },
-    { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca' },
-    { kind: 'pr', url: 'https://github.com/o/r/pull/2' },
-  ] };
-  assert.deepEqual(L.hitKinds(it).map(k => [k.kind, k.count]), [['session', 1], ['pr', 2]]);
-  assert.deepEqual(L.hitKinds({}), []);
 });
 
 // The Finds rows (hits) are drawn as skills/find-session/finds.py prints them

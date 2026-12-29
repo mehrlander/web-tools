@@ -14,7 +14,8 @@ import { makeWindow } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
-import { scratch, scratchRepo } from './scratch-git.mjs';
+import { py } from './python.mjs';
+import { gitWith, scratch, scratchRepo } from './scratch-git.mjs';
 
 const at = (...p) => join(repoRoot, ...p);
 const HOLD = at('skills/documentation/doc-hold.py'), CONVERT = at('skills/documentation/convert-propositions.py');
@@ -74,6 +75,8 @@ test('propositions.py and the kit accept a valid record and refuse each fault wi
   fine.forEach((_, i) => assert.deepEqual(py[i], []));
   bad.forEach(([name, , rx], i) => assert.match(py[i + fine.length].join('; '), rx, name));
   assert.match(pyErrors([{ ...GOOD, documents: [{ ...GOOD.documents[0], edits: [{ from: 'x', to: 'x' }] }] }])[0].join(), /changes nothing/, 'and Python checks the wording');
+  assert.match(pyErrors([{ ...GOOD, documents: [{ ...GOOD.documents[0], edits: 5 }] }])[0].join(), /documents\[1\]\.edits is a list of edits/);
+  for (const [i, errs] of pyErrors([[5], 5, { proposition: 2 }].map((needs) => ({ ...GOOD, needs }))).entries()) assert.match(errs.join(), /needs is a list/, 'needs ' + i);
 });
 
 // The old store the converter and the commands start from. guide is split
@@ -162,7 +165,13 @@ function sandbox(seed = CONVERTED) {
   const push = (w, m) => { git(w, 'add', '-A'); git(w, 'commit', '-qm', m); git(w, 'push', '-q', 'origin', 'main'); git(w, 'fetch', '-q', 'origin'); };
   const store = init('store', seed), repo = init('widget', { 'docs/guide.md': GUIDE, 'docs/b.md': '# B\n\nOne sentence of B.\n' });
   const S = ['--store', join(store, 'doc-holds')];
-  const run = (...a) => spawnSync('python3', ['-B', HOLD, ...a, ...S], { cwd: repo, env: ENV, encoding: 'utf8' });
+  let env = ENV;
+  const run = (...a) => spawnSync('python3', ['-B', HOLD, ...a, ...S], { cwd: repo, env, encoding: 'utf8', input });
+  let input = '';
+  // Runs `f` with a git that first runs the shell lines `before` (gitWith), and
+  // with this environment and standard input.
+  const under = (before, f, more = {}, stdin = '') => { env = { ...ENV, PATH: before ? gitWith(before).PATH : process.env.PATH, ...more }; input = stdin;
+    try { return f(); } finally { env = ENV; input = ''; } };
   const ok = (...a) => { const r = run(...a); assert.equal(r.status, 0, a.join(' ') + '\n' + r.stderr); return r.stdout; };
   const no = (rx, ...a) => { const r = run(...a); assert.equal(r.status, 1, a.join(' ') + '\n' + r.stdout); assert.match(r.stderr, rx); };
   const draft = (session, slug, file, text) => {
@@ -179,7 +188,7 @@ function sandbox(seed = CONVERTED) {
   const show = (p) => { git(store, 'fetch', '-q', 'origin'); return git(store, 'show', 'origin/main:' + p); };
   const decide = (n, row) => { git(store, 'pull', '-q', '--rebase', 'origin', 'main');
     const f = join(store, `propositions/${n}.decisions.jsonl`); writeFileSync(f, (existsSync(f) ? readFileSync(f, 'utf8') : '') + JSON.stringify(row) + '\n'); push(store, 'decision'); };
-  return { box, store, repo, S, run, ok, no, draft, decide, show, prop: (n) => JSON.parse(show(`propositions/${n}.json`)), ids: () => JSON.parse(show('propositions/ids.json')),
+  return { box, store, repo, S, run, under, ok, no, draft, decide, show, prop: (n) => JSON.parse(show(`propositions/${n}.json`)), ids: () => JSON.parse(show('propositions/ids.json')),
     guide: () => readFileSync(join(repo, 'docs/guide.md'), 'utf8'), done: () => rmSync(box, { recursive: true, force: true }) };
 }
 const HERE = (s) => ['--repo-dir', s.repo];
@@ -187,6 +196,7 @@ const HERE = (s) => ['--repo-dir', s.repo];
 test('old ids and numbers name the same records, and one that names several documents asks which', () => {
   const s = sandbox();
   try {
+    assert.equal(s.ok('propositions'), s.ok('matters'), 'the list answers to both names');
     assert.match(s.ok('matters'), /^1 \[open drafted, 2 doc\(s\), 2 edit\(s\)\] m-one-aaaaaa/m);
     assert.match(s.ok('list', '--session', 'bbbb2222'), /^1-2: \[held\] acme\/widget:docs\/new\.md/);
     assert.match(s.ok('list', '--all'), /^cccc3333-done: \[released\]/m, 'a closed hold is read where it lies');
@@ -196,6 +206,8 @@ test('old ids and numbers name the same records, and one that names several docu
     assert.match(s.ok('closure', '2-1', 'm-two-bbbbbb'), /matter 2: m-two-bbbbbb/);
     s.no(/proposition 3 holds no wording yet/, 'apply', '3', ...HERE(s));
     s.no(/no hold 9-1 on main/, 'apply', '9-1', ...HERE(s));
+    s.no(/no hold 9-1 on main/, 'decisions', '9-1');
+    assert.match(s.ok('decisions', '3'), /no decisions for 3/, 'a proposition with no wording has none');
     s.ok('apply', '2', ...HERE(s));
     assert.match(s.guide(), /Alpha line here[^]*Beta line, plainly[^]*Gamma line here/, 'the converted decision applies the edit it confirmed alone');
   } finally { s.done(); }
@@ -205,7 +217,7 @@ test('hold numbers a new proposition, an edit goes to one, and two share a docum
   const s = sandbox();
   try {
     const b = s.draft('dddd4444', 'b-plain', 'docs/b.md', '# B\n\nB says one thing.\n');
-    s.no(/every held edit belongs to a matter/, 'hold', b);
+    s.no(/every held edit belongs to a proposition/, 'hold', b);
     s.no(/pairs: 'nice' is not a pair/, 'hold', b, '--new-matter', 'B', '--matter-why', 'w', '--pairs', 'nice');
     s.no(/would go under several propositions \(1, 2\)/, 'hold', b, '--matter', '1,m-two-bbbbbb');
     const out = s.ok('hold', b, '--new-matter', 'B is plain', '--matter-why', 'B wanders.', '--pairs', 'prescriptive-clarify');
@@ -218,7 +230,7 @@ test('hold numbers a new proposition, an edit goes to one, and two share a docum
       s.draft('dddd4444', 'g-clash', 'docs/guide.md', GUIDE.replace('Beta line here.', 'Beta again.')), '--matter', '4');
     const own = GUIDE.replace('Delta line here.', 'Delta, plainly.');
     const g = s.draft('dddd4444', 'g-more', 'docs/guide.md', GUIDE.replace('# Guide', '# The guide'));
-    assert.match(s.ok('hold', g, '--matter', '4'), /4-2/);
+    assert.match(s.ok('hold', g, '--proposition', '4'), /4-2/, 'the flag by its present name');
     assert.deepEqual(s.prop(4).documents.map((d) => d.file), ['acme/widget:docs/b.md', 'acme/widget:docs/guide.md']);
     s.no(/proposition 4 already holds acme\/widget:docs\/guide\.md as 4-2; pass --replaces 4-2/, 'hold', s.draft('eeee5555', 'g-end', 'docs/guide.md', own), '--matter', '4');
   } finally { s.done(); }
@@ -269,7 +281,7 @@ test('close settles a proposition once no document is held; matter file, frame, 
     const p = s.prop(1);
     assert.deepEqual([p.status, p.documents.map((d) => d.status), p.closed.decision], ['released', ['released', 'closed'], 'released']);
     assert.deepEqual(pyErrors([p]), [[]]);
-    s.no(/matter 1 is released/, 'hold', s.draft('dddd4444', 'b-plain', 'docs/b.md', '# B\n\nB says.\n'), '--matter', 'm-one-aaaaaa');
+    s.no(/proposition 1 is released/, 'hold', s.draft('dddd4444', 'b-plain', 'docs/b.md', '# B\n\nB says.\n'), '--matter', 'm-one-aaaaaa');
 
     const FR = ['--condition', 'Seen.', '--spot', 'docs/b.md: B', '--taken', 'docs/b.md: It owns it.'];
     assert.match(s.ok('matter', 'file', '--title', 'B drifts', '--why', 'It names a gone flag.', '--needs', 'm-two-bbbbbb', '--pairs', 'descriptive-correct', ...FR), /Proposition 4 \(open\)/);
@@ -286,6 +298,300 @@ test('close settles a proposition once no document is held; matter file, frame, 
     assert.deepEqual(s.ids()['aaaa1111-guide'], [1, 4]);
     assert.match(s.ok('orphans', '--json', '--repos', s.box), /"id": "4"/);
     assert.match(s.ok('check', '--repos', s.box), /held release\(s\) flagged/);
+  } finally { s.done(); }
+});
+
+const DOWN = 'fatal: could not fetch from the promisor remote';
+const fails = (word) => `case " $* " in *" ${word}"*) echo "${DOWN}" >&2; exit 128;; esac`;
+
+test('a store or a document that git could not read is said to be unread: not listed as empty, not written over', () => {
+  const s = sandbox();
+  try {
+    const b = s.draft('dddd4444', 'b-plain', 'docs/b.md', '# B\n\nB says one thing.\n');
+    const tip = () => { git(s.store, 'fetch', '-q', 'origin'); return git(s.store, 'rev-parse', 'origin/main').trim(); }, was = tip();
+    s.under(fails('archive '), () => {
+      for (const a of [['list'], ['propositions'], ['check'], ['orphans'], ['decisions', '2-1'], ['hold', b, '--new-proposition', 'B', '--proposition-why', 'w']])
+        s.no(new RegExp(DOWN), ...a);
+    });
+    // The log is read by itself where a decision is added to it.
+    s.decide(1, { answer: 'x', at: T0, by: 'owner', document: 1, draft: 1, note: 'Keep this line.' });
+    const log = s.show('propositions/1.decisions.jsonl');
+    s.under(`case "$*" in *":propositions/1.decisions.jsonl") echo "${DOWN}" >&2; exit 128;; esac`, () => s.no(new RegExp(DOWN), 'close', '1-1', 'discarded'));
+    assert.equal(s.show('propositions/1.decisions.jsonl'), log);
+    // A document main has, unread, is no new document.
+    s.under(fails('show '), () => s.no(new RegExp(DOWN), 'draft', join(s.repo, 'docs/b.md')));
+    assert.notEqual(tip(), was);
+    assert.equal(s.run('list', '--session', 'dddd4444').stdout, '', 'and nothing was held');
+  } finally { s.done(); }
+});
+
+test('a push that is refused ends with the reason git gave', () => {
+  const s = sandbox();
+  try {
+    s.under('case " $* " in *" push "*) echo "remote: Permission denied. 403" >&2; exit 1;; esac',
+      () => s.no(/the push to main failed: remote: Permission denied\. 403/, 'close', '1-1', 'released'));
+  } finally { s.done(); }
+});
+
+test('a record that is not JSON is named, hides no other from a list, and stops every write', () => {
+  const s = sandbox({ ...CONVERTED, 'propositions/7.json': '{"n": 7,', 'propositions/2.decisions.jsonl': '<<<<<<< HEAD\n' });
+  try {
+    const r = s.run('list');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^1-1: /m);
+    assert.match(r.stderr, /propositions\/7\.json on main is not valid JSON/);
+    s.no(/the decisions on 2-1 could not be read/, 'apply', '2-1', ...HERE(s));
+    s.no(/nothing written: put propositions\/7\.json, propositions\/2\.decisions\.jsonl on main right first|nothing written: put propositions\/2\.decisions\.jsonl, propositions\/7\.json/,
+      'matter', 'title', '1', 'Another title');
+  } finally { s.done(); }
+});
+
+// A store of propositions as given: { number: [its documents] }.
+const { edits: _, ...PLAIN } = DOC;
+const entry = (file, extra) => ({ ...PLAIN, status: 'held', draft: 1, slug: file.replace(/\W+/g, '-').toLowerCase(), file: 'acme/widget:' + file, ...extra });
+const stored = (docs) => sandbox({ '.web-tools.json': { 'doc-holds': 'doc-holds' }, 'propositions/ids.json': {},
+  ...Object.fromEntries(Object.entries(docs).map(([n, documents]) => [`propositions/${n}.json`, { schema: 'proposition/1', n: +n, title: 'T' + n,
+    why: 'w', pairs: [], status: 'open', created: T0, updated: T0, sessions: ['aaaa1111'], documents }])) });
+const SAYS = ['--owner-words', 'Yes.', '--said', 'chat'];
+const verdicts = (...ds) => ({ answer: 'x', at: T0, by: 'owner', document: 1, draft: 1, decisions: ds.map((decision, i) => ({ edit: i + 1, ...(typeof decision === 'string' ? { decision } : decision) })) });
+
+test('apply writes in the document\'s own repository and nowhere else', () => {
+  const s = stored({ 1: [entry('docs/new.md', { new: true, content: 'Private words.\n' })], 2: [entry('docs/guide.md', { edits: [ed('Alpha')] })] });
+  try {
+    const plain = join(s.box, 'plain'), other = scratchRepo({ origin: true, at: join(s.box, 'acme/gadget') }).dir;
+    mkdirSync(plain);
+    s.no(/1-1 is on acme\/widget, and .*plain is no checkout; .*--repo-dir/, 'apply', '1-1', ...SAYS, '--repo-dir', plain);
+    s.no(/1-1 is on acme\/widget, and .*gadget is a checkout of acme\/gadget/, 'apply', '1-1', ...SAYS, '--repo-dir', other);
+    assert.ok(!existsSync(join(plain, 'docs')) && !existsSync(join(other, 'docs')));
+    s.ok('apply', '1-1', ...SAYS, '--repo-dir', join(s.repo, 'docs'));
+    assert.equal(readFileSync(join(s.repo, 'docs/new.md'), 'utf8'), 'Private words.\n', 'from a folder of the checkout, at its place in it');
+  } finally { s.done(); }
+});
+
+test('apply of a new document leaves another text at its path alone', () => {
+  const s = stored({ 1: [entry('docs/new.md', { new: true, content: 'As proposed.\n' })] });
+  const there = () => readFileSync(join(s.repo, 'docs/new.md'), 'utf8');
+  try {
+    put(s.repo, { 'docs/new.md': 'Notes nobody saved.\n' });
+    s.no(/already there with other text, which no commit holds, and 1-1 would replace it whole/, 'apply', '1-1', ...SAYS, ...HERE(s));
+    git(s.repo, 'add', '-A'); git(s.repo, 'commit', '-qm', 'landed first'); git(s.repo, 'push', '-q', 'origin', 'main');
+    s.no(/already there with other text, which is on main/, 'apply', '1-1', ...SAYS, ...HERE(s));
+    assert.equal(there(), 'Notes nobody saved.\n');
+    put(s.repo, { 'docs/new.md': 'As proposed.\n' });
+    assert.match(s.ok('apply', '1-1', ...SAYS, ...HERE(s)), /already reads as 1-1 proposes\.[^]*Doc-change-approved/);
+
+    // A second draft goes over the first, applied and not committed yet.
+    git(s.repo, 'rm', '-q', '-f', 'docs/new.md'); git(s.repo, 'commit', '-qm', 'gone'); git(s.repo, 'push', '-q', 'origin', 'main');
+    s.ok('apply', '1-1', ...SAYS, ...HERE(s));
+    git(s.store, 'pull', '-q', 'origin', 'main');
+    const p = read(s.store, 'propositions/1.json');
+    Object.assign(p.documents[0], { draft: 2, content: 'As proposed again.\n' });
+    put(s.store, { 'propositions/1.json': p }); git(s.store, 'commit', '-qam', 'draft 2'); git(s.store, 'push', '-q', 'origin', 'main');
+    s.ok('apply', '1-1', ...SAYS, ...HERE(s));
+    assert.equal(there(), 'As proposed again.\n');
+  } finally { s.done(); }
+});
+
+test('apply on list entries keeps one that changed since, takes the owner\'s rewording, and counts what is there', () => {
+  const list = (...items) => ({ title: 'L', items }), e1 = { item: 'e1', from: { text: 'Old', note: 'n' }, to: { text: 'Proposed' }, why: 'w' };
+  const s = stored({ 1: [entry('lists/x.json', { edits: [e1, { item: 'e2', from: { text: 'Two' }, to: { text: 'Second' }, why: 'w' }] })] });
+  const items = () => read(s.repo, 'lists/x.json').items;
+  try {
+    const mine = [{ id: 'e1', text: 'Owner wrote this yesterday', note: 'and this' }, { id: 'e2', text: 'Two' }];
+    put(s.repo, { 'lists/x.json': list(...mine) });
+    s.no(/entry e1 of lists\/x\.json has changed since the edit was drafted, and nothing was written[^]*Owner wrote this yesterday/, 'apply', '1-1', ...SAYS, ...HERE(s));
+    assert.deepEqual(items(), mine);
+    put(s.repo, { 'lists/x.json': list({ id: 'e1', text: 'Old', note: 'n', owner: 'me' }, { id: 'e2', text: 'Second' }) });
+    assert.match(s.ok('apply', '1-1', ...SAYS, ...HERE(s)), /Applied 1 list entry edit\(s\) \(1 already present\) to/);
+    assert.deepEqual(items()[0], { id: 'e1', text: 'Proposed', owner: 'me' });
+
+    put(s.repo, { 'lists/x.json': list({ id: 'e1', text: 'Old', note: 'n' }, { id: 'e2', text: 'Two' }) });
+    s.decide(1, verdicts({ decision: 'amended', to: '**My own term**\n\nMy own note.' }, 'discarded'));
+    s.ok('apply', '1-1', ...HERE(s));
+    assert.deepEqual(items(), [{ id: 'e1', text: 'My own term', note: 'My own note.' }, { id: 'e2', text: 'Two' }]);
+  } finally { s.done(); }
+});
+
+test('apply claims no approval that was not given: a closed hold, and one whose every edit was discarded', () => {
+  const s = stored({ 1: [entry('docs/guide.md', { edits: [ed('Alpha'), ed('Beta')] })], 2: [entry('docs/b.md', { edits: [{ from: 'One sentence of B.', to: 'B.' }] })] });
+  try {
+    s.decide(1, verdicts('discarded', 'discarded'));
+    const r = s.run('apply', '1-1', ...HERE(s));
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, /the owner discarded 1-1; close it with: doc-hold\.py close 1-1 discarded/);
+    assert.doesNotMatch(r.stdout, /Doc-change-approved/);
+
+    s.decide(2, { ...verdicts('confirmed'), note: 'A private remark' });
+    const said = s.ok('apply', '2-1', ...HERE(s));
+    assert.match(said, /The owner's note, .*: A private remark/);
+    assert.match(said, /Doc-change-approved: "approved 2-1 in the Props view \S+"/, 'and not in the line that goes into a commit');
+    git(s.repo, 'checkout', '-q', '--', '.');
+    s.ok('close', '2-1', 'discarded');
+    s.no(/2-1 is closed, not held: discarded/, 'apply', '2-1', ...HERE(s));
+    assert.match(readFileSync(join(s.repo, 'docs/b.md'), 'utf8'), /One sentence of B\./);
+  } finally { s.done(); }
+});
+
+test('close takes a decision it knows, once, and keeps an edit the owner left open', () => {
+  const s = stored({ 1: [entry('docs/guide.md', { edits: [ed('Alpha'), ed('Beta')] })] });
+  try {
+    s.no(/'landed' is no decision a hold closes with; use released/, 'close', '1-1', 'landed');
+    s.decide(1, verdicts('confirmed', 'open'));
+    s.no(/the owner left edit\(s\) 2 of 1-1 undecided[^]*--replaces 1-1[^]*--all/, 'close', '1-1', 'released');
+    assert.equal(s.prop(1).documents[0].status, 'held');
+    assert.match(s.ok('close', '1-1', 'Released', '--all'), /Proposition 1 is now released/);
+    s.no(/1-1 is released, not held: Released \d/, 'close', '1-1', 'discarded');
+    assert.equal(s.prop(1).status, 'released');
+    assert.equal(s.ok('apply', '1-1', ...HERE(s)).includes('Applied 1 edit(s)'), true, 'its landing can still reach main');
+  } finally { s.done(); }
+});
+
+const COMMITTED = { DOC_DRAFTS_LOCAL: '0' };
+const REFUSED = 'case " $* " in *" push "*) echo "remote: no" >&2; exit 1;; esac';
+
+test('two documents under one name are both kept: held, and drafted', () => {
+  const s = sandbox();
+  try {
+    const NEW = ['--new-proposition', 'P', '--proposition-why', 'w'], B = '# B\n\nB says one thing.\n', G = GUIDE.replace('Alpha line here.', 'Alpha said again.');
+    s.ok('hold', s.draft('dddd4444', 'readme', 'docs/b.md', B), ...NEW);
+    const guide = s.draft('dddd4444', 'readme', 'docs/guide.md', GUIDE.replace('Delta line here.', 'Delta, said again.'));
+    s.no(/the name dddd4444-readme is taken by 4-1, on acme\/widget:docs\/b\.md\. .*--slug.*--replaces 4-1/, 'hold', guide, ...NEW);
+    assert.equal(s.prop(4).documents[0].status, 'held');
+    // The same document held again under it is its next draft, as before.
+    s.ok('hold', s.draft('dddd4444', 'readme', 'docs/b.md', B.replace('one', 'a')), '--proposition', '4');
+    assert.equal(s.prop(4).documents[0].draft, 2);
+
+    // The same of drafts under review: the second is refused, and its report kept.
+    const pair = ['docs/b.md', 'docs/guide.md'].map((file, i) => { const out = join(s.box, 'two' + i + '.json'); put(s.repo, { [file]: [B, G][i] });
+      s.ok('draft', join(s.repo, file), '--session', 'eeee5555', '--slug', 'two', '-o', out); return [out, join(s.repo, file)]; });
+    s.under('', () => s.ok('review', ...pair[0]), COMMITTED, 'PASS\n');
+    s.under('', () => s.no(/the name eeee5555-two is taken by a draft of acme\/widget:docs\/b\.md[^]*report is kept in .*two1\.json\.report\.txt/, 'review', ...pair[1]), COMMITTED, 'PASS\n\nThe second.\n');
+    assert.equal(readFileSync(pair[1][0] + '.report.txt', 'utf8'), 'PASS\n\nThe second.\n');
+    s.ok('review', ...pair[1], pair[1][0] + '.report.txt');
+    s.no(/2-1 .*already holds|1-1 .*already holds/, 'hold', pair[1][0], ...NEW);
+    assert.equal(JSON.parse(s.show('doc-drafts/eeee5555-two.json')).file, 'acme/widget:docs/b.md', 'the other document\'s draft is still there');
+  } finally { s.done(); }
+});
+
+test('a critic run and what a session answers on it outlast a push that fails, a pull and another session', () => {
+  const s = sandbox();
+  try {
+    const file = join(s.repo, 'docs/b.md'), mine = join(s.box, 'mine.json'), theirs = join(s.box, 'theirs.json');
+    const FAIL = '**Trips**\n- P05 · E1 · line 3 · "B says one thing." · vague\n\nVerdict: FAIL\n';
+    put(s.repo, { 'docs/b.md': '# B\n\nB says one thing.\n' });
+    s.ok('draft', file, '--session', 'eeee5555', '--slug', 'b', '-o', mine);
+    s.under(REFUSED, () => s.no(/the push to main failed: remote: no[^]*report is kept in (\S+mine\.json\.report\.txt); record it with/, 'review', mine, file), COMMITTED, FAIL);
+    s.under('', () => {
+      s.ok('review', mine, file, mine + '.report.txt');
+      s.ok('pull', 'eeee5555-b', '-o', theirs);
+      assert.match(s.ok('review', mine, '--kept', '1', 'The owner chose the word.'), /committed: doc-drafts\/eeee5555-b\.json \(run 1, its answers\)/);
+      assert.equal(JSON.parse(s.show('doc-drafts/eeee5555-b.json')).review.runs[0].trips[0].why, 'The owner chose the word.');
+      s.no(/holds what this draft lacks \(the answer to 1\.1\)/, 'review', theirs, '--kept', '1', 'Another reason.');
+    }, COMMITTED);
+    // A pull does not write over what only the file here holds.
+    s.under(REFUSED, () => s.no(/the push to main failed/, 'review', mine, '--note', 'Read by hand.'), COMMITTED);
+    assert.equal(read(s.box, 'mine.json').review.runs[0].note, 'Read by hand.', 'kept here though the push failed');
+    s.no(/mine\.json holds what the committed draft lacks \(the note on run 1\), so it was not written over/, 'pull', 'eeee5555-b', '-o', mine);
+    // A draft that was never committed stays here.
+    const local = join(s.box, 'local.json');
+    s.ok('draft', file, '--session', 'eeee5555', '--slug', 'local', '-o', local);
+    s.under('', () => s.ok('review', local, file), {}, FAIL);
+    s.under('', () => assert.doesNotMatch(s.ok('review', local, '--note', 'Seen.'), /committed/), COMMITTED);
+  } finally { s.done(); }
+});
+
+test('a draft is worked out against main as it is now, and never puts back what main changed', () => {
+  const s = sandbox();
+  try {
+    const other = join(s.box, 'other'), guide = join(s.repo, 'docs/guide.md');
+    git(s.box, 'clone', '-q', join(s.box, 'acme/widget.git'), other);
+    const theirs = GUIDE.replace('Alpha line here.', 'Alpha, as the owner rewrote it.');
+    put(other, { 'docs/guide.md': theirs }); git(other, 'commit', '-qam', 'owner'); git(other, 'push', '-q', 'origin', 'main');
+    put(s.repo, { 'docs/guide.md': GUIDE.replace('Delta line here.', 'Delta, plainly.') });
+    const draft = ['draft', guide, '--session', 'eeee5555', '--slug', 'g', '-o', join(s.box, 'g.json')];
+    s.no(/docs\/guide\.md changed on main since this branch was cut[^]*Merge main into the branch first/, ...draft);
+    // With main's text taken in, whether merged or copied, it is the one edit.
+    put(s.repo, { 'docs/guide.md': theirs.replace('Delta line here.', 'Delta, plainly.') });
+    s.ok(...draft);
+    assert.deepEqual(read(s.box, 'g.json').edits.map((e) => e.to), ['Delta, plainly.']);
+    const cut = s.under('case " $* " in *"widget fetch "*) echo "fatal: no answer" >&2; exit 128;; esac', () => s.run(...draft));
+    assert.equal(cut.status, 0, cut.stderr);
+    assert.match(cut.stderr, /could not fetch main in .*widget, so its documents are read as last fetched: fatal: no answer/);
+  } finally { s.done(); }
+});
+
+test('the edits of a draft put back on the old text give the new one, whatever block an addition hangs on', () => {
+  const got = py('skills/documentation/doc-hold.py', `
+import random
+R, words, out = random.Random(4), ['Example:', 'Alpha one.', 'Alpha one. And more.', '- a\\n- b', '# Title', 'Beta two.'], [0, 0]
+for _ in range(1500):
+    A = [R.choice(words) for _ in range(R.randint(1, 7))]
+    B = list(A)
+    for _ in range(R.randint(1, 3)):
+        k = R.randint(0, len(B) - 1)
+        B[k:k + R.randint(0, 1)] = [R.choice(words + ['New.', 'Newer.'])] * (R.random() < .8 or len(B) == 1)
+    old, new = '\\n\\n'.join(A) + '\\n', '\\n\\n'.join(B) + '\\n'
+    found = m.UC.edits(old, new) if old != new else []
+    if not found: continue
+    es = m.placeable(old, new, found)
+    text, _, _, err = m.apply_edits_to_text(old, es)
+    assert not err and m.UC.blocks(text) == m.UC.blocks(new) and all(e['from'].strip() and e['to'].strip() for e in es), (old, new, es, err)
+    out[es is not found] += 1
+[*out, m.placeable('# T\\n\\nOne.\\n', 'Above.\\n\\n# T\\n\\nBelow.\\n\\nOne.\\n', m.UC.edits('# T\\n\\nOne.\\n', 'Above.\\n\\n# T\\n\\nBelow.\\n\\nOne.\\n'))]`);
+  assert.ok(got[0] > 100 && got[1] > 100, 'both kinds were met: ' + got.slice(0, 2));
+  assert.deepEqual(got[2], [{ from: '# T', to: 'Above.\n\n# T\n\nBelow.' }], 'a line above and one below the title are one edit');
+});
+
+test('a draft and a hold say what they cannot take: a session name, a report nobody can read, a field of a list entry', () => {
+  const s = sandbox();
+  try {
+    const b = join(s.repo, 'docs/b.md'), out = join(s.box, 'd.json');
+    put(s.repo, { 'docs/b.md': '# B\n\nB says one thing.\n' });
+    s.no(/session must be the eight-hex short id\. Name it with --session/, 'draft', b, '--session', 'session_01Ug8CX9');
+    s.under('', () => s.no(/Name it with --session/, 'draft', b), { CLAUDE_CODE_SESSION_ID: '' });
+    s.ok('draft', b, '--session', 'eeee5555', '-o', out);
+    s.under('', () => s.ok('review', out, b), {}, 'Error: rate limited, no answer.\n');
+    const NEW = ['--new-proposition', 'P', '--proposition-why', 'w'];
+    s.no(/report could not be read as a pass or a fail.*--note/, 'hold', out, ...NEW);
+    s.ok('review', out, '--note', 'It says PASS on its last line.');
+    s.ok('hold', out, ...NEW);
+
+    const items = (x) => ({ title: 'L', items: x }), at = join(s.repo, 'lists/x.json');
+    put(s.repo, { 'lists/x.json': items([{ id: 'e1', text: 'One', owner: 'a' }]) });
+    git(s.repo, 'add', 'lists/x.json'); git(s.repo, 'commit', '-qm', 'list'); git(s.repo, 'push', '-q', 'origin', 'main');
+    const list = ['draft', at, '--session', 'eeee5555', '-o', join(s.box, 'l.json')];
+    put(s.repo, { 'lists/x.json': items([{ id: 'e1', text: 'One', owner: 'b' }, { id: 'e2', text: 'Two' }]) });
+    s.no(/no change between lists\/x\.json and main in an entry's text or note; .*leaves out: e2 is added; owner of e1/, ...list);
+    put(s.repo, { 'lists/x.json': items([{ id: 'e1', text: 'Uno', owner: 'b' }]) });
+    const r = s.run(...list);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /note: a hold carries .* leaves out: owner of e1/);
+    s.no(/hold has no --note/, 'hold', out, '--note', 'x');
+    s.no(/list has no --sesion/, 'list', '--sesion', 'x');
+  } finally { s.done(); }
+});
+
+test('check goes by the rule apply goes by, for a document and for a list, and orphans names a draft nobody held', () => {
+  const s = stored({
+    1: [entry('docs/guide.md', { edits: [{ from: 'Alpha  line\nhere.', to: 'A.' }, { from: 'line here.', to: 'L.' }, { from: 'Gone.', to: 'G.' }] })],
+    2: [entry('lists/x.json', { edits: [{ item: 'e1', from: { text: 'Old' }, to: { text: 'New' } }, { item: 'e2', from: { text: 'Two' }, to: { text: 'Second' } }] })],
+    3: [entry('docs/b.md', { edits: [{ from: 'One line of B.', to: 'One sentence of B.' }] })],
+  });
+  try {
+    put(s.repo, { 'lists/x.json': { title: 'L', items: [{ id: 'e1', text: 'Changed since' }, { id: 'e2', text: 'Second' }] } });
+    git(s.repo, 'add', '-A'); git(s.repo, 'commit', '-qm', 'list'); git(s.repo, 'push', '-q', 'origin', 'main');
+    const found = Object.fromEntries(JSON.parse(s.ok('check', '--json', '--repos', s.box)).map((x) => [x.id, x.findings.filter((f) => f.startsWith('main:'))]));
+    assert.deepEqual(found, { '1-1': ['main: edits 3 no longer match the text', 'main: edit 2 matches 4 places in file'],
+      '2-1': ['main: edits[0].from is not entry e1 as the list holds it'], '3-1': ['main: the wording is already there'] });
+
+    const run = { ...RUN, at: '2026-01-01T00:00:00+00:00' }, draft = (slug, file, edits) => ({ [`doc-drafts/aaaa1111-${slug}.json`]: { schema: 'doc-release/1', session: 'aaaa1111', slug, summary: 'S', file, edits, review: { runs: [run] } } });
+    git(s.store, 'pull', '-q', 'origin', 'main');
+    put(s.store, { ...draft('left', 'acme/widget:docs/guide.md', [ed('Beta')]), ...draft('landed', 'acme/widget:docs/b.md', [{ from: 'One line of B.', to: 'One sentence of B.' }]) });
+    git(s.store, 'add', '-A'); git(s.store, 'commit', '-qm', 'drafts'); git(s.store, 'push', '-q', 'origin', 'main');
+    const said = s.ok('orphans', '--repos', s.box);
+    assert.match(said, /^aaaa1111-left  \(acme\/widget:docs\/guide\.md\)\n    not held: last run pass, \d+ day\(s\) ago\n/m);
+    assert.match(said, /^aaaa1111-landed .*\n.*\n    its wording is on main\n/m);
+    assert.match(said, /; 2 draft\(s\) in doc-drafts\/ not held/);
   } finally { s.done(); }
 });
 
@@ -554,7 +860,7 @@ ${code}`, ...a], { cwd: s.repo, env: ENV, encoding: 'utf8' }));
     assert.deepEqual(rels.map((r) => [r.id, r._dir, !!r._decision]).sort(), [['1-1', 'propositions', false], ['1-2', 'propositions', false], ['2-1', 'propositions', true], ['cccc3333-done', 'doc-holds', false]]);
     const text = spawnSync('python3', ['-B', at('skills/hooks/doc-route.py'), join(s.repo, 'docs/guide.md')], { cwd: s.repo, env: ENV, encoding: 'utf8' }).stdout;
     assert.match(text, /held in Proposition 1, m-one-aaaaaa, as 1-1:.*--replaces 1-1\)/);
-    const cap = (short) => py('print(json.dumps(load(sys.argv[1]).awaiting([], [], sys.argv[2], sys.argv[3])))', at('skills/hooks/session-detail-caption.py'), s.store, short);
-    assert.deepEqual([cap('bbbb2222'), cap('aaaa1111'), cap('cccc3333')], [[1, 'new'], [1, 'guide'], [0, '']]);
+    const cap = (short) => py('print(json.dumps(load(sys.argv[1]).open_items(sys.argv[2], sys.argv[3])[0]))', at('skills/hooks/session-detail-caption.py'), s.store, short);
+    assert.deepEqual([cap('bbbb2222'), cap('aaaa1111'), cap('cccc3333')], [[1], [1, 2], []], '2-1 has an edit its one decision left open');
   } finally { s.done(); }
 });

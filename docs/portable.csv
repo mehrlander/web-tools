@@ -101,11 +101,16 @@ agent,,skills/agents/naming.md,Naming,,plugin
 agent,,skills/agents/work-caster.md,Work caster,,plugin
 agent,,skills/agents/session-finder.md,Session finder,,plugin
 agent,,skills/agents/bach.md,Bach,,plugin
+agent,,skills/agents/hand.md,Hand,,plugin
+agent,,skills/agents/ranganathan.md,Ranganathan,,plugin
+agent,,skills/agents/feneon.md,Fénéon,,plugin
+agent,,skills/agents/pepys.md,Pepys,,plugin
 agent,,skills/agents/feynman.md,Feynman,,plugin
 agent,,skills/agents/sortal-critic.md,Sortal critic,,plugin
 dir,,skills,Plugin source,"the portable plugin's source tree: every skill it carries and the hook bundle, also served as static files that load-skill fetches",plugin
 script,,skills/inquiries/inquiry_check.py,inquiry_check.py,rank inquiry records related to a question and list where open records disagree with GitHub; ships inside the plugin,plugin
 script,,skills/in-flight/in-flight.py,in-flight.py,classify a branch estate into live / merged / unrelated / undecidable and reconcile tracker claims against it; ships inside the plugin,plugin
+script,,skills/naming/check-names.py,check-names.py,"look up candidate names: glossary senses, clashing invocations, names already taken, files using each, and first use; ships inside the plugin",plugin
 script,,python/sunset-scan.py,sunset-scan.py,,on-demand
 script,,python/unclaimed-code.py,unclaimed-code.py,,on-demand
 script,,python/doc-placement.py,doc-placement.py,,on-demand

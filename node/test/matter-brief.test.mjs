@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -29,11 +29,11 @@ const LINE_NEW = JSON.stringify({ answer: 'approved', decisions: [] }) + '\n';
 const M = (id, releases) => ({ schema: 'matter/1', id, title: id, why: 'w', status: 'open', created: at, updated: at, releases, sessions: ['f00dcafe'] });
 
 // Mount the view for `id` over the given store files and read what it offers,
-// or what `act` gives.
+// or what `act` gives. `matters` is the list, or the function that reads it.
 async function view(id, matters, files, act) {
   const entries = Object.keys(files).map((p) => ({ path: p, type: 'blob', sha: p }));
   const rels = await window.DocReleases.fromTree(entries, { text: (p) => files[p], store: null });
-  window.Matters.list = async () => matters;
+  window.Matters.list = typeof matters === 'function' ? matters : async () => matters;
   window.DocReleases.list = async () => rels;
   const host = window.document.createElement('div');
   window.__opts = { id };
@@ -41,7 +41,7 @@ async function view(id, matters, files, act) {
   window.document.body.appendChild(host);
   Alpine.initTree(host);
   const d = Alpine.$data(host);
-  await until(() => d.m && !d.loading, 'the matter to be read');
+  await until(() => (d.m || d.err) && !d.loading, 'the matter to be read');
   await tick(3);
   const btn = host.querySelector('[data-matter-approve]');
   const out = act ? await act(btn, d) : { approvable: d.approvable.map((x) => x.r.id), pending: d.approvable.map((x) => d.pending(x).map((e) => e.edit)),
@@ -65,6 +65,23 @@ test('the second matter on a shared release keeps its Approve after the first is
   const forA = await view('a-matter-aaaaaa', [A, B], shared(LINE_A));
   assert.deepEqual(forA.approvable, [], 'A, decided, offers nothing');
   assert.equal(forA.button, null);
+});
+
+test('a matter filed after the list in memory was read is read again, not called missing', async () => {
+  const asked = [];
+  // The list a page left open still holds, and the store as it is now.
+  const list = async ({ fresh } = {}) => { asked.push(!!fresh); return fresh ? [A] : []; };
+  assert.deepEqual(await view(A.id, list, shared(), (btn, d) => ({ id: d.m?.id || null, err: d.err, asked })),
+    { id: A.id, err: '', asked: [false, true] });
+});
+
+test('a matter the store does not hold is called missing after one fresh read', async () => {
+  const asked = [];
+  const list = async ({ fresh } = {}) => { asked.push(!!fresh); return []; };
+  const out = await view(A.id, list, {}, (btn, d) => ({ id: d.m?.id || null, err: d.err, asked }));
+  assert.equal(out.id, null);
+  assert.match(out.err, /^No proposition a-matter-aaaaaa in mehrlander\/web-tools-private\./);
+  assert.deepEqual(out.asked, [false, true]);
 });
 
 test('the matter names what of its own did not read, and nothing of another matter', async () => {
@@ -101,4 +118,37 @@ test('a matter holding one new document and one shared release approves both, co
   delete window.TOKEN;
   assert.equal(said, 'Approved in 2 releases');
   assert.deepEqual(JSON.parse(JSON.stringify(sent)), { [SHARED.id]: ['open', 'confirmed', 'confirmed'], [NEW.id]: 'all' });
+});
+
+test('a relative link in held wording is resolved in the document\'s repository, not under the page', async () => {
+  const asked = [];
+  window.mdDiff = { render: async (box, a) => { box.innerHTML = '<p><a href="hand.md">Hand</a></p>'; }, inline: async () => window.document.createElement('span') };
+  window.mdDoc = { linkInRepo: async (el, addr) => { asked.push({ ...addr, links: el.querySelectorAll('a[href]').length }); } };
+  try {
+    await view('b-matter-bbbbbb', [A, B], { ...shared(''), ...newDoc('') }, async (btn, d) => {
+      const doc = d.held.find((x) => x.r.new), el = window.document.createElement('div');
+      window.document.body.appendChild(el);
+      await d.drawEdit(el, doc, doc.edits[0]); await tick(2);
+      el.remove();
+      return {};
+    });
+    assert.deepEqual(asked, [{ repo: 'me/widget', ref: 'main', path: 'docs/new.md', links: 1 }]);
+  } finally { delete window.mdDiff; delete window.mdDoc; }
+});
+
+test('an inquiry kept as data gives its next step beside the matter, and its decisions as the owner\'s words', async () => {
+  const held = [window.GH, window.InquiryRecords, window.TOKEN, window.gh];
+  window.TOKEN = 't'; window.gh = { load: async () => {} };
+  runLib(window, 'lib/kits/inquiry-records.js');
+  window.GH = fakeGH({ files: { 'inquiries/tiles-ab12cd.json': { id: 'tiles-ab12cd', title: 'Which tiles', status: 'open', goal: 'one tile.',
+    decisions: [{ date: '2026-12-02', time: '10:00', text: 'The owner: "The blue one", for a-matter-aaaaaa.' }], log: [{ date: '2026-12-01', text: 'Opened.', next: 'the owner picks.' }] } } }).GH;
+  try {
+    const got = await view(A.id, [{ ...A, links: { inquiry: 'tiles-ab12cd' } }], shared(''), async (btn, d) => {
+      await until(() => d.near.records['tiles-ab12cd'] && d.quotesRead, 'the inquiry');
+      return { near: d.near.records['tiles-ab12cd'], quotes: d.quotes.map((q) => q.text), err: d.quotesErr };
+    });
+    assert.deepEqual(got.near, { title: 'Which tiles', status: 'open', goal: 'one tile.', next: 'the owner picks.' });
+    assert.equal(got.err, '');
+    assert.match(got.quotes.join(), /The blue one/);
+  } finally { [window.GH, window.InquiryRecords, window.TOKEN, window.gh] = held; }
 });

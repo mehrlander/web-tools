@@ -107,7 +107,7 @@ test('the readers of a branch\'s changes name such a path as it is on disk', () 
   assert.deepEqual(ask('python/stranded-triage.py', 'sorted((r["path"], r["verdict"]) for r in m.triage(root, "work", "main")[0])'),
     NAMES.map(n => [n, 'stranded']));
   assert.deepEqual(ask('skills/in-flight/in-flight.py', 'm.content_signal(root, "main", "work")["unlanded"]',
-    'g = m.git; m.git = lambda r, *a: g(r, *(x.replace("origin/", "") for x in a))'), NAMES);
+    'g = m.must; m.must = lambda r, *a: g(r, *(x.replace("origin/", "") for x in a))'), NAMES);
   assert.deepEqual(ask('skills/hooks/doc-route.py',
     'sorted(m.name_status(m.git(root, "diff", "--name-status", "-z", "main", "work")))'), NAMES.map(n => ['A', n]));
 

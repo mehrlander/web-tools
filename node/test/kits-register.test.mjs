@@ -1,24 +1,21 @@
-// Smoke test: every kit loads as a plain script against a bare window and
-// registers exactly the global its header promises — the gh.load contract.
+// Smoke test: each kit listed here loads as a plain script against a bare window
+// and registers exactly the global its header promises — the gh.load contract.
 // (build.js is exercised by the build pipeline's verify-build instead: it
 // expects the baked-in __REPO/ref context that node/build/ provides.)
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit } from './bootstrap.mjs';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { loadKit, repoRoot } from './bootstrap.mjs';
+import { unasked } from './part-facts.mjs';
 
 const KITS = {
   'cm6.js': 'cm6',
-  'compression.js': 'compression',
   'console.js': 'consoleKit',   // hooks window 'error' events at load
-  'data-shelf.js': 'dataShelf',
   'export.js': 'exporter',
   'io.js': 'io',
-  'messaging.js': 'messaging',
   'pdf.js': 'pdf',
-  'persistence.js': 'persistence',
-  'wring.js': 'wring',
-  'wsl-core.js': 'wslCore',
 };
 
 for (const [file, globalName] of Object.entries(KITS)) {
@@ -53,6 +50,12 @@ test('wsl.js (async gh.load shape) registers window.wsl once awaited', async () 
   assert.deepEqual(calls, ['kits/wsl-core.js'], 'wsl-core is loaded once');
   for (const k of ['getBillNumber', 'consolidate', 'groupWithCompanions', 'classifyPensionBill'])
     assert.equal(typeof w.wsl[k], 'function', `wsl.${k} passes through from wsl-core`);
-  assert.equal(typeof w.wsl.classifyPensionBill, 'function');
   assert.equal(typeof w.wsl.parseLegislationXml, 'function');
+});
+
+// Which kits a file must load for itself is held for the files of a component
+// (holdParts, part-facts.mjs). This half holds for every file.
+test('no file of the library uses a kit before the call that loads it', () => {
+  const files = ['lib', 'lib/kits', 'lib/alpineComponents'].flatMap((d) => readdirSync(path.join(repoRoot, d)).filter((f) => f.endsWith('.js')).map((f) => d + '/' + f));
+  assert.deepEqual(files.flatMap((f) => unasked([f])).filter((b) => b.endsWith('used before it is asked for')), []);
 });

@@ -1009,7 +1009,6 @@ test('every turn summarized from this version of the record reads as current', a
   assert.equal(g.state, 'current');
   assert.equal(g.icon, 'ph-check');
   assert.deepEqual(plain(g.head), { count: '1/1', unit: 'turns summarized' });
-  assert.deepEqual(Array.from(g.rows, r => r.mark), ['done']);
 });
 
 test('a session that went on after Gemini read it is behind, by the turns it missed', async () => {
@@ -1020,23 +1019,7 @@ test('a session that went on after Gemini read it is behind, by the turns it mis
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'behind');
   assert.equal(g.head.count, '1/2', 'the strip shows how far it got');
-  assert.deepEqual(Array.from(g.rows, r => r.mark), ['done', 'after']);
-  // TWO's turns are exactly two hours apart, which is not more than two: one
-  // stretch, headed at its first turn.
-  assert.ok(g.rows[0].head, 'the first turn heads its stretch');
-  assert.equal(g.rows[1].head, '', 'a two-hour gap is not a break');
   assert.ok(g.lines.some(l => /has moved since/.test(l)), 'and the panel says the record moved');
-});
-
-test('a break of more than two hours starts a new stretch in the panel', async () => {
-  const LATER = [TWO[0], { at: '2026-08-05T16:30:00Z', text: 'back after lunch' }];
-  const doc = { ...TOPICS_DOC, turn_count: 2, source_ended: record.ended, source_blob: blobSha(at8({ prompts: LATER })),
-                turns: [...TOPICS_DOC.turns, { turn: 1, summary: 'Then the other thing.', headline: 'The other thing' }] };
-  const d0 = await mountRead(doc, 'me/gemini-g', { prompts: LATER });
-  const rows = d0.geminiDetail.rows;
-  assert.deepEqual(Array.from(rows, r => r.mark), ['done', 'done']);
-  assert.ok(rows[0].head && rows[1].head, 'each side of the break is headed');
-  assert.notEqual(rows[0].head, rows[1].head, 'by its own start');
 });
 
 test('the blob decides where both sides have one, even when the end stamp agrees', async () => {
@@ -1056,7 +1039,6 @@ test('a file from before per-turn summaries reads as topics only, not as turns s
   const d0 = await mountRead(doc, 'me/gemini-d');
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'topics');
-  assert.equal(g.rows.length, 0, 'no rows, since there is nothing per turn to list');
   assert.equal(g.head.unit, 'turns read');
 });
 
@@ -1067,7 +1049,6 @@ test('a turn step 1 skipped is a gap, named as skipped', async () => {
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'gaps');
   assert.equal(g.head.count, '1/2');
-  assert.deepEqual(Array.from(g.rows, r => r.mark), ['done', 'skipped']);
 });
 
 test('no file is "not yet", and a record with no path makes no claim at all', async () => {
@@ -1142,4 +1123,27 @@ test('warming a packed neighbour defers evidence inflation until that session op
     assert.equal(data.record.calls[0].body, 'Verified neighbouring evidence');
   } finally {
     window.SessionEvidence = previousCodec;  }
+});
+
+// A STANDING SESSION IS NAMED BY ITS ROLE. Its first message is the brief that
+// handed the role over, which would otherwise be its title.
+test("a standing session's header names the role and the days it was held, now or before", async () => {
+  const url = (id) => 'https://claude.ai/code/' + id, NOW = 'session_01NowHoldsTheRole00000000', WAS = 'session_01HeldItBefore0000000000';
+  const put = (short, agent) => ({ id: short, repo: STORE, framed: true, record: { ...record, short, agent_session: url(agent) } });
+  const HOME = 'mehrlander/web-tools-private';
+  gh.files[HOME + ':.web-tools.json'] = JSON.stringify({ programs: [], standing: [{ name: 'feneon', label: 'F\u00e9n\u00e9on', emoji: '\u{1F93A}',
+    session: NOW, since: '2026-12-23T12:00:00Z', past: [{ session: WAS, since: '2026-12-01T12:00:00Z', to: '2026-12-23T12:00:00Z' }] }] });
+  let told;
+  const now = await brief({ ...put('aaaa0001', NOW), onMeta: (m) => { told = m; } });
+  await until(() => now.data.seat, 'the declaration');
+  assert.equal(now.data.head.title, '\u{1F93A} F\u00e9n\u00e9on');
+  assert.equal(told.title, '\u{1F93A} F\u00e9n\u00e9on', "the host's header is told");
+  assert.equal(strip(now.data).day, 'since Dec 23');
+  const was = await brief(put('aaaa0002', WAS));
+  await until(() => was.data.seat);
+  assert.equal(strip(was.data).day, 'Dec 1 \u2192 Dec 23');
+  const other = await brief(put('aaaa0003', 'session_01NoRoleAtAll000000000000'));
+  await other.data.loadSeat();
+  assert.equal(other.data.seat, null);
+  assert.equal(other.data.head.title, 'described aaaa0003');
 });

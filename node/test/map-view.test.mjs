@@ -407,10 +407,10 @@ test('an outpost says when it was last read, and draws one path once', () => {
   const row = { id: 'x', record: 'a/b:c/', observed: 'a/b:c/', declared: 'a/b:d.json', check: 'a/b:e.py', outpost_protocol: 'by hand: pasted in' };
   assert.deepEqual([...data.outpostParts(row).map(p => p.k)], ['declared', 'observed', 'check']);
   assert.equal(data.outpostArrival(row).lead, 'by hand');
-  assert.match(data.outpostState({ id: 'y', record: '' }).read, /no reading is kept/);
+  assert.match(data.outpostState({ id: 'y', record: '' }).words, /None kept/);
   data.accountObs = [{ name: 'a', attention: '', observed: '2026-10-15' }, { name: 'b', attention: 'yes', observed: '2026-10-15' }];
   const st = data.outpostState({ id: 'account-skills', record: 'a/b:c.csv' });
-  assert.match(st.words, /^1 need/); assert.equal(st.on, '2026-10-15');
+  assert.match(st.read, /^1 need/); assert.equal(st.on, '2026-10-15');
   Object.assign(data, keep);
 });
 
@@ -467,7 +467,7 @@ test('Showing holds every record, by file, and the FAB tab is its signals by par
   const hosted = all.find(m => m.key === 'hosted');
   assert.ok(!data.opensHas(hosted, 'branch') && data.opensHas(hosted, 'tokenless'), 'a cell lists the marks a row has');
   // The FAB tab: the live signals by part, then the ones not built yet.
-  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph, the first that applies', 'Badge', 'Planned']);
+  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph', 'Badge', 'Planned']);
   assert.ok(data.fabGroups.at(-1).rows.every(r => r.s.status !== 'live'), 'only unbuilt signals are planned');
   assert.equal(data.fabRows.length, data.fabSignals.length, 'every signal is a row');
   const drawn = data.fabSignals.find(r => r.icon.endsWith('.svg'));
@@ -489,7 +489,7 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
   const src = data.showSrc('docs/showing-mechanisms.csv', 'toss');
   assert.match(src.passage, /^```csv\nkey,glyph,label/, 'the source is the row under its header');
   assert.match(src.passage, /\ntoss,/);
-  assert.match(data.fabCard('badge-no-token'), /Appears when[\s\S]*Tapping it/);
+  assert.match(data.fabCard('badge-no-token'), /When this browser holds no[\s\S]*Tapping it/);
   const md = data.showCard('kind:markdown');
   assert.match(md, /Links that show it[\s\S]*Toss/, 'a kind names the links that show it by their labels');
   assert.match(md, /data-show-go="link:toss"/, 'and each opens that link\'s card');
@@ -507,7 +507,7 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
 
 test('a link holds the address forms that carry content its way', async () => {
   await data.loadRoutes();
-  const forms = Object.fromEntries(data.showLinks.map(l => [l.key, Array.from(l.modes, m => m.param)]));
+  const forms = Object.fromEntries(data.showLinks.map(l => [l.key, [...l.modes, ...l.inputs, ...l.hosted].map(m => m.param)]));
   assert.ok(forms.toss.includes('gh') && forms.toss.includes('<route>'), 'the toss points at content');
   assert.ok(forms.packed.includes('gz') && !forms.packed.includes('gh'), 'the packed link carries it');
   assert.deepEqual(Object.values(forms).flat().sort(), Array.from(data.routes.modes, m => m.param).sort(), 'every form sits under one link');
@@ -587,6 +587,17 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   assert.ok(data.kitRows.every(k => k.demo));
   data.kitFilter = '';
   assert.equal(data.kitRows.length, kits.length);
+  // A bar's label narrows the list to its folder, whenever the kits load; the
+  // chart's words draw its bars on a phone, which opens on them alone.
+  assert.match(data.kitsLoadersHtml, /max-sm:hidden" role="group"/);
+  data.kitsLoadersTap({ target: { closest: s => s === '[data-kit-bars]' ? {} : null } });
+  assert.doesNotMatch(data.kitsLoadersHtml, /max-sm:hidden" role="group"/);
+  data.kitLoader = 'pages/|';
+  assert.equal(data.kitRows.length, kits.filter(k => data.kitLoaders(k).includes('pages/')).length);
+  assert.ok(new Set(data.kitRows.map(k => k.when)).size > 1);
+  assert.equal(data.kitLoaderWords, 'Loaded by Pages');
+  assert.match(data.kitsLoadersHtml, /data-node="pages\/\|" aria-pressed="true"/);
+  data.kitLoader = '';
   // The demo opens through this app's own app-view route, not as a bare page.
   const withDemo = kits.find(k => k.demo);
   const href = data.kitDemoHref(withDemo);
@@ -1052,7 +1063,7 @@ test('Events lays out every kind of event in the order a change meets them, with
     // one row in parts.
     assert.equal(new Set(start.hooks.map(h => h.key)).size, start.hooks.length, 'no two rows of an event share a key');
     assert.ok(start.hooks.some(h => h.parts > 1), 'a script registered in parts says so');
-    assert.match(claude.count, /^\d+ files on \d+ events$/);
+    assert.ok(claude.files > 1);
     // A file with several callers has a line for its own events and one per
     // caller, each with that caller's events alone.
     const part = window.Alpine.$data(host.querySelector('[data-map-part=harness]'));
@@ -1408,29 +1419,6 @@ test('every property a registry row lists has its own definition', async () => {
   }
 });
 
-// The text-field vocabulary joined onto a property name, so a column says which
-// KIND of prose it holds. The assertion that matters is the one about aliases:
-// text-vocabulary-conformance.test.mjs gates only the unclaimed class and
-// passes an alias on purpose, so eighteen names here resolve through
-// `instead_of` and every one of them conforms. A tab that rendered those as
-// warnings would invent eighteen defects the gate deliberately does not raise.
-test('a property name resolves to its prose kind, aliases included', async () => {
-  await data.loadPropsReg();
-  const kinds = data.propsReg.kinds;
-
-  // Sanctioned names resolve to themselves.
-  assert.equal(kinds.get('gloss')?.kind, 'gloss');
-  // An alias resolves to the kind it is an alias OF, and conforms.
-  assert.equal(kinds.get('description')?.kind, 'gloss');
-  assert.equal(kinds.get('summary')?.kind, 'gloss');
-
-  const all = data.registryRows.flatMap(r => r.decls);
-  const resolved = all.filter(d => d.textKind);
-  assert.ok(resolved.length > 20, 'the join reaches a real share of the columns');
-  assert.ok(resolved.length < all.length,
-    'not every column is prose-bearing, so a blank kind is the normal state');
-});
-
 test('the Registries legend defines the tab\'s own columns from the pair', async () => {
   await data.loadPropsReg();
   const legend = data.registryLegend;
@@ -1625,97 +1613,6 @@ test('what is not a table declines rather than rendering as one', () => {
   assert.equal(window.MapUi.csvToMarkdown(''), null);
 });
 
-// Proposals on the page: the reading deck labels the paragraph each pending
-// edit would change. A Text proposal names a whole block. Matched on rendered
-// text, so the real marked renders both the document and the block.
-test('the reading deck labels the paragraph a pending edit would change', async () => {
-  const { marked } = await import('marked');
-  const prior = window.marked;
-  window.marked = marked;
-  // md-diff's renderer and its two kits are here as they are in md-diff.test.mjs.
-  window.Diff ||= await import('diff');
-  for (const f of ['lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/md-diff.js'])
-    new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-  const md = '# Title\n\nKeep this paragraph.\n\nAn **old** paragraph to tighten.\n\nA paragraph with a phrase here inside.\n';
-  const box = window.document.createElement('div');
-  box.innerHTML = marked.parse(md);
-  window.document.body.append(box);   // a container opens only on a connected paragraph
-  data.docPending = new Map([['docs/x.md', {
-    staged: 1,
-    items: [{ from: 'An **old** paragraph to tighten.', to: 'A paragraph, tightened.', kind: 'tighten',
-      purpose: 'tighten', gloss: 'Remove words.', author: 'Claude', basis: 'https://example.com/run' }],
-  }]]);
-  try {
-    const n = await data.markDeckProposals(box, 'docs/x.md', md);
-    assert.equal(n, 1, 'the edit finds its paragraph');
-    const chips = [...box.querySelectorAll('[data-deck-proposal]')];
-    assert.deepEqual(chips.map(c => c.dataset.deckProposal), ['tighten']);
-    assert.match(chips[0].parentElement.textContent, /paragraph to tighten/);
-    const edits = data.deckEdits('docs/x.md');
-    const note = data.deckProposalNote({ ...edits[0], notes: [{ by: 'owner', at: 't', note: 'check the tone' }] }).textContent;
-    assert.doesNotMatch(note, /Remove words/, "a purpose's general definition is not a note");
-    assert.match(note, /check the tone/, 'a comment left on the proposal is');
-    assert.doesNotMatch(note, /Claude/, 'the proposer is the signature pill\'s, not the note\'s');
-    const sign = data.deckProposalSign(edits[0]);
-    assert.ok(sign?.matches('[data-deck-proposal-sign]'), 'a proposal with an author or a basis is signed');
-    assert.equal(data.deckProposalSign({ ...edits[0], author: '', basis: '' }), null, 'one with neither is not');
-    assert.equal(data.deckEdits('docs/none.md').length, 0);
-  } finally {
-    data.docPending = null;
-    if (prior === undefined) delete window.marked; else window.marked = prior;
-  }
-});
-
-test('a proposal basis is read into fields, and its tip counts from the collection', () => {
-  if (!window.TextCollection) new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/text-collection.js'), 'utf8'))();
-  const RUN = 'https://github.com/example/notes/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
-  assert.deepEqual({ ...data.basisOf(RUN) }, { kind: 'run', run: '2026-09-27-doc-simplification', date: '2026-09-27',
-    name: 'Doc simplification run', short: 'Sep 27' });
-  assert.deepEqual({ ...data.basisOf('https://github.com/mehrlander/web-tools/pull/807') },
-    { kind: 'pr', repo: 'mehrlander/web-tools', name: 'PR #807', short: '#807' });
-  assert.equal(data.basisOf(''), null);
-  const e = { path: 'docs/x.md', author: 'Claude', purpose: 'tighten', kind: 'tighten', basis: RUN };
-  const counted = data.deckSignBody(e, { proposals: 562, files: [{ repo: data.hub(), path: 'docs/x.md', proposals: 117 }],
-    repos: ['a', 'b', 'c', 'd'], by_purpose: { update: 108, tighten: 419 }, by_author: { Claude: 562 }, rejected: 2, notes: 1 });
-  const fields = Object.fromEntries([...counted.querySelectorAll('dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent]));
-  assert.deepEqual(fields, { 'Proposed by': 'Claude', Purpose: 'tighten', 'Run date': '2026-09-27',
-    Filed: '562 proposals · 1 document · 4 repos', Purposes: 'tighten 419 · update 108',
-    'This document': '117 filed · 0 pending', Reviews: '2 rejected · 1 comment' });
-  assert.match(counted.querySelector('a').getAttribute('href'), /text-lab\.html\?pane=runs&run=2026-09-27-doc-simplification$/,
-    'the run opens in Text Lab, never on GitHub');
-  assert.equal(data.deckSignBody({ ...e, basis: 'https://github.com/mehrlander/web-tools/pull/807' }, null).querySelector('a'), null,
-    'a pull request basis links nowhere');
-});
-
-// Apply swaps one block in the file as main holds it and commits with the sha
-// it read; a paragraph that is not there exactly once is refused, never
-// overwritten.
-test('Apply commits the one block with the sha it read, and refuses what moved', async () => {
-  const realGH = window.GH, realToken = window.TOKEN;
-  const file = '# T\n\nKeep.\n\nThe old paragraph.\n';
-  const puts = [];
-  window.GH = class {
-    constructor(o) { this.o = o; }
-    async get() { return { text: file, sha: 'blob1' }; }
-    async req(p, o) { puts.push({ p, body: JSON.parse(o.body) }); return { commit: { sha: 'c0ffee1234' } }; }
-  };
-  window.GH.FRESH = { cache: 'no-store' };
-  withBase64(window.GH);   // the write encodes through gh-api.js's GH.toBase64
-  window.TOKEN = 'gh_test';
-  try {
-    const sha = await data.commitBlockSwap('docs/x.md', 'The old paragraph.', 'The new paragraph.', 'msg via Web Tools');
-    assert.equal(sha, 'c0ffee1234');
-    assert.equal(puts.length, 1);
-    assert.equal(puts[0].body.sha, 'blob1', 'guarded by the blob it read');
-    assert.equal(puts[0].body.branch, 'main');
-    assert.equal(Buffer.from(puts[0].body.content, 'base64').toString('utf8'), '# T\n\nKeep.\n\nThe new paragraph.\n');
-    await assert.rejects(data.commitBlockSwap('docs/x.md', 'Not in the file.', 'x', 'm'), /changed on main/);
-  } finally {
-    window.GH = realGH;
-    if (realToken === undefined) delete window.TOKEN; else window.TOKEN = realToken;
-  }
-});
-
 test('Peeves searches the real list and preserves repository identity in its references', async () => {
   await data.loadPeeves();
   const before = data.peeveQ;
@@ -1801,25 +1698,6 @@ test('a consolidation combines private quotes from original IDs once and escapes
     assert.match(html, /&lt;script&gt;/);
     assert.doesNotMatch(html, /<script>/);
   } finally { data.peeveQuotes = previous; }
-});
-
-test('a rejected or applied proposal leaves the row count and the paragraph', () => {
-  const e = { path: 'docs/x.md', kind: 'tighten', from: 'A.', to: 'B.' };
-  data.docPending = new Map([['docs/x.md', { staged: 2, calls: [], items: [{ from: 'A.', to: 'B.' }, { from: 'C.', to: 'D.' }] }]]);
-  const el = window.document.createElement('p');
-  el.textContent = 'A.';
-  const chip = window.document.createElement('button');
-  chip.dataset.deckProposal = 'tighten';
-  el.append(chip);
-  el.classList.add('outline');
-  try {
-    data.retireDeckProposal(e, el);
-    assert.equal(data.docPending.get('docs/x.md').staged, 1);
-    assert.equal(el.querySelector('[data-deck-proposal]'), null);
-    assert.ok(!el.classList.contains('outline'));
-    data.retireDeckProposal(e, el, true);
-    assert.equal(data.docPending.get('docs/x.md').staged, 2, 'an Undo puts it back');
-  } finally { data.docPending = null; }
 });
 
 // The Scheduled tab says each schedule in the reader's own time, and a Lenovo

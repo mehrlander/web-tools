@@ -377,6 +377,8 @@ test('the opened drawer shows the bottom quick-links dock with Tools, Bridge, An
   await tick(3);
   const dock = d.$root.querySelector('[data-fab-dock]');
   assert.ok(dock, 'bottom quick-links dock mounts inside the opened drawer');
+  assert.ok(dock.previousElementSibling.matches('[data-fab-allowances][data-active]'));
+  assert.ok(dock.previousElementSibling.hidden, 'without a launcher the strip takes no space');
   assert.ok(d.$root.hasAttribute('data-web-tools-fab'), 'the normal FAB identifies itself across the userscript isolated world');
   const home = dock.querySelector('[data-fab-dock-home]');
   assert.equal(home?.getAttribute('href'), d.homeUrl);

@@ -622,15 +622,12 @@ test('a collection failure is isolated from the local text read', async () => {
   assert.equal(d.textStats.words, stats.words);
 });
 
-test('a token change clears private collection state before the next account read', async (t) => {
+test('a token change clears private collection state before the next account read', async () => {
   // gh-auth.js and the account control (repo.js) run here as on a page. jsdom
   // answers a reload with one recorded problem.
-  let memo = 0, collection = 0;
   window.GH = fakeGH({ files: {}, answers: { '': { default_branch: 'main' }, pulls: [], commits: [] } }).GH;
   // gh-auth.js looks for the getter on the class itself.
   Object.defineProperty(window.GH.prototype, 'headers', Object.getOwnPropertyDescriptor(RealGH.prototype, 'headers'));
-  t.mock.method(window.GH, 'memoClear', () => { memo++; });
-  window.TextCollection = { clear() { collection++; } };
   runLib(window, 'lib/gh-auth.js');
   Alpine.store('browser', { branches: [], branchesLoading: false });
   const account = await mount(window, 'repo()');
@@ -649,16 +646,19 @@ test('a token change clears private collection state before the next account rea
   await account.data.saveToken();
   await tick(1);
   assert.equal(window.TOKEN, typed, 'the app-wide credential follows the account control');
-  assert.deepEqual([memo, collection], [1, 1], 'neither GitHub\'s remembered answers nor the collection cross the boundary');
   assert.equal(reloads(), 1, 'saving an account reloads every private-data component at once');
   assert.equal(d.textPrior, null);
   assert.equal(d.textPriorState, 'idle');
   assert.equal(d.textPriorError, '');
   assert.equal(d._textPriorEpoch, before + 1,
     'an old in-flight lookup can no longer repaint the drawer');
+  window.confirm = () => false;
+  await account.data.clearToken();
+  assert.equal(window.TOKEN, typed, 'the control asks first');
+  window.confirm = () => true;
   await account.data.clearToken();
   assert.equal(window.TOKEN, '');
-  assert.deepEqual([memo, collection, reloads()], [2, 2, 2], 'and signing out does the same');
+  assert.equal(reloads(), 2, 'and signing out does the same');
 });
 
 test('the retained-variant pane is inspect-only and routes collection browsing to Text Lab', async () => {

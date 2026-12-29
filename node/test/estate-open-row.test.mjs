@@ -30,6 +30,14 @@ const shell = {
 };
 window.__app = shell;
 const { shown } = fakeLayout(window);
+// What the page watches for a change of size as it mounts, so a test can say one happened.
+const sized = [];
+window.ResizeObserver = class {
+  constructor(fire) { this.fire = () => fire([], this); this.seen = []; sized.push(this); }
+  observe(el) { this.seen.push(el); }
+  unobserve(el) { this.seen = this.seen.filter((x) => x !== el); }
+  disconnect() { this.seen = []; }
+};
 // jsdom has no offsetParent, by which the list finds the marked row on screen.
 Object.defineProperty(window.HTMLElement.prototype, 'offsetParent', { get() { return this.getClientRects().length ? this.parentElement : null; } });
 window.gh = { load: async () => {} };
@@ -58,6 +66,7 @@ Alpine.data('branchBrief', (opts) => ({
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('es'));
 await openEstateParts(data);
+delete window.ResizeObserver;   // the decks below size themselves by hand
 
 // A pane mounts on its first visit. The shell here is a plain object, so setting
 // its view wakes no watcher; the list panes are opened by hand.
@@ -376,11 +385,44 @@ test('Escape closes the strip on screen, after whatever is open over it', () => 
     esc();
     assert.deepEqual(closed, [], 'then a pinned tip');
     data.branchTip = null;
+    const field = window.document.body.appendChild(window.document.createElement('input'));
+    field.addEventListener('keydown', (e) => e.stopPropagation());
+    field.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    field.remove();
+    assert.deepEqual(closed, [], 'then a field that keeps the key, as Find in conversation does');
     esc();
     assert.deepEqual(closed, ['sessions']);
   } finally { data.closeStrip = real; data.strips.sessions = null; data.timeMenu = false; data.branchTip = null; shell.view = view; }
 });
 
+test('the pane row keeps its open tab in view as a tab before it widens, and fades each end with more past it', async () => {
+  const row = window.document.querySelector('[data-activity-tabs] > div'), tab = row.querySelector('[role=tab][aria-selected=true]');
+  let widened = 0;
+  const own = (k, get) => Object.defineProperty(row, k, { configurable: true, get });
+  own('clientWidth', () => 390);
+  own('scrollWidth', () => 800);
+  row.getBoundingClientRect = () => ({ left: 0, right: 390 });
+  tab.getBoundingClientRect = () => ({ left: 245 + widened - row.scrollLeft, right: 354 + widened - row.scrollLeft, width: 109 });
+  const resized = async () => {
+    sized.filter((o) => o.seen.some((el) => row.contains(el))).forEach((o) => o.fire());
+    await new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
+  };
+  const mask = () => [...row.classList].find((c) => c.startsWith('[mask-image')) || '';
+  try {
+    await resized();
+    assert.equal(row.scrollLeft, 0, 'a tab already in view, with a piece of the next one, moves nothing');
+    assert.match(mask(), /to_left/, 'only the right end has more past it');
+    widened = 23;
+    await resized();
+    assert.equal(row.scrollLeft, 23);
+    assert.match(mask(), /black_calc/, 'both ends have');
+    row.scrollLeft = 200;
+    await resized();
+    assert.equal(row.scrollLeft, 200, 'a row the reader scrolled stays put');
+  } finally {
+    delete row.getBoundingClientRect; delete tab.getBoundingClientRect; delete row.clientWidth; delete row.scrollWidth; row.scrollLeft = 0;
+  }
+});
 
 // ── The strip, which an open from the list shows where its kit loads ─────────
 const strip = (at) => doc.querySelector('[data-at="' + at + '-strip"]');

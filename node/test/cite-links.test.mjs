@@ -8,6 +8,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, stat
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { py } from './python.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
@@ -19,7 +20,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), 'cite-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 function citeBeside(name, files = {}) {
   const at = path.join(scratch, name, 'repos');
-  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/documentation/propositions.py']) {
+  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/hooks/strings_file.py', 'skills/documentation/propositions.py', 'skills/inquiries/inquiry_text.py']) {
     cpSync(path.join(repoRoot, f), path.join(at, 'web-tools', f));
   }
   for (const [f, data] of Object.entries(files)) {
@@ -97,6 +98,8 @@ const NO_GITHUB = gh(mkdtempSync(path.join(scratch, 'gh-')), {});
 test('cite.py cites an inquiry and a user call by glyph and italic name, both in the link', () => {
   const env = gh(mkdtempSync(path.join(scratch, 'names-')), {
     'inquiries/names-abc123.md': '---\nid: names-abc123\ntitle: "Which [name] wins"\nstatus: open\n---\n# Another heading\n',
+    'inquiries/data-abc123.json': JSON.stringify({ id: 'data-abc123', title: 'The # of it', status: 'open' }),
+    'inquiries/data-abc123.md': '---\nid: data-abc123\ntitle: Its older form\n---\n',
     'inquiries/untitled-abc123.md': '---\nid: untitled-abc123\n---\n',
     'user-calls/one.json': JSON.stringify({ question: 'Merge `a_b` now?' }),
   });
@@ -104,6 +107,8 @@ test('cite.py cites an inquiry and a user call by glyph and italic name, both in
   const url = (kind, fields) => fill(byKind.get(kind).template, fields);
   const inquiry = (id) => url('inquiry', { id }), call = url('user-call', { repo: 'mehrlander/web-tools-private', path: 'user-calls/one.json' });
   assert.equal(cite('inquiry', 'names-abc123').stdout, `[🎫 *Which \\[name\\] wins*](${inquiry('names-abc123')})\n`);
+  for (const id of ['data-abc123', 'inquiries/data-abc123.json', 'data-abc123.md'])
+    assert.equal(cite('inquiry', id).stdout, `[🎫 *The # of it*](${inquiry('data-abc123')})\n`, id);
   assert.equal(cite('user-call', 'user-calls/one.json').stdout, `[⚖️ *Merge \`a_b\` now?*](${call})\n`);
   assert.equal(cite('inquiry', 'names-abc123', '--text', 'Given').stdout, `[🎫 *Given*](${inquiry('names-abc123')})\n`);
   for (const [id, why] of [['gone-abc123', /Not Found/], ['untitled-abc123', /states no title/]]) {
@@ -176,7 +181,12 @@ test('every kind a skills/ script cites is a row', () => {
   const used = new Set();
   for (const f of files)
     for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:cite|cite_kinds\(\)\.url)\(\s*["']([\w-]+)["']/g)) used.add(m[1]);
-  for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-calls', 'session-pages', 'user-call'])
+  for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-props', 'role-props', 'program-inquiries', 'user-call'])
     assert.ok(used.has(k), `${k}: no hook or script cites it any more; drop this line or the row`);
   for (const k of used) assert.ok(byKind.has(k), `${k}: cited in skills/ and not a row of cite-kinds.csv`);
+});
+
+test('a command that cannot start says why, and is not called slow', () => {
+  const [why] = py('python/cite.py', '[m.run([os.getcwd()], 5)[1]]');
+  assert.match(why, /did not start: Permission denied/);
 });

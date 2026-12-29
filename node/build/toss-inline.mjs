@@ -32,8 +32,9 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
+import { behind } from './commit-rules.mjs';
 
 const TARGET = 'pages/toss-render.html';
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
@@ -134,13 +135,13 @@ export function render(page) {
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const file = path.join(repoRoot, TARGET);
   const current = readFileSync(file, 'utf8');
   const next = render(current);
   if (process.argv.includes('--check')) {
     if (current !== next) {
-      console.error(`${TARGET}'s generated regions are behind their sources\nrun 'npm run toss-inline' and commit the result`);
+      console.error(behind(TARGET));
       process.exit(1);
     }
     process.exit(0);

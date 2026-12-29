@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Turn</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🥏</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/repo-address.js', 'kits/closing-state.js', 'kits/swipe-deck.js',
+    'kits/chat-render.js', 'kits/session-render.js', 'kits/turn-views.js', 'kits/turn-view.js',
+    'kits/guide-render.js', 'kits/linked-swiper.js', 'kits/title-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -44,59 +52,34 @@
   turn's files and notes (kits/turn-view.js) a level down from its card;
   closing goes to the turn's card on session.html. Inside a toss it stays
   the inline view. Inquiry one-turn-view-mr3l9p settled this form.
-
-  Boot is session.html's: the pre-build, then the kits by name; the ready gate
-  is the same promise for the same reason (pages/branch.html has the account).
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  const bootFailed = (e) => {
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'margin:2rem 1rem;padding:1rem 1.25rem;border:1px solid #d9dee3;border-radius:.75rem;'
-      + 'background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
-    box.textContent = 'This page could not start: ' + (e?.message || String(e));
-    document.body?.replaceChildren(box);
-  };
-  try {
-    const ref = new URLSearchParams(location.search).get('use');
-    if (ref) {
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-      try { await import(url); } finally { URL.revokeObjectURL(url); }
-    } else {
-      await import('../dist/web-tools.js');
-    }
-    try {
-      for (const k of ['kits/repo-address.js', 'kits/closing-state.js', 'kits/swipe-deck.js',
-                       'kits/chat-render.js', 'kits/session-render.js', 'kits/turn-views.js', 'kits/turn-view.js',
-                       'kits/guide-render.js', 'kits/linked-swiper.js', 'kits/title-tip.js']) {
-        await gh.load(k);
-      }
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;
-  }
-</script>
 </head>
 <!-- An h-dvh root for a list over a strip (house style rule 5): the page may
      be framed by a toss, so nothing here is fixed. -->
 <body class="h-dvh flex flex-col bg-base-100 text-base-content [--fab-bottom:4.5rem] [&[x-cloak]]:hidden" x-data="turnPage()" x-cloak>
 
-  <div x-show="!want" class="shrink-0 border-b border-base-300 px-4 py-2 flex items-center gap-2">
-    <span class="text-lg">&#129359;</span>
-    <input x-model="input" @keydown.enter="go()" placeholder="short id and turn, as abc12345 3"
-           class="input input-sm input-bordered font-mono flex-1 min-w-0">
+  <div x-show="!want || err || noToken" class="shrink-0 border-b border-base-300 px-4 py-2 flex items-center gap-2">
+    <i class="ph ph-chat-circle-text text-xl text-primary"></i><span class="font-semibold">Turn</span>
+    <input x-model="input" @input="retype()" @keydown.enter="go()" placeholder="a session's words, id and turn, or a turn link"
+           class="input input-sm input-bordered flex-1 min-w-0">
     <button @click="go()" class="btn btn-sm btn-primary">Open</button>
   </div>
 
+  <div x-show="noToken" role="alert" class="m-4 alert alert-warning text-base">
+    <span>The session store is private; this browser has no GitHub token saved.</span>
+    <a class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+  </div>
+
   <div x-show="err" class="px-4 pt-3"><div class="alert alert-warning" x-text="err"></div></div>
+
+  <div x-show="(!want || err) && listed.length" class="flex min-h-0 grow flex-col overflow-y-auto py-2" data-at="recent">
+    <span class="px-4 pb-1 text-sm font-semibold">Last turn of the newest sessions</span>
+    <template x-for="s in listed" :key="s.id">
+      <a :href="'#id=' + s.id" class="flex min-h-9 shrink-0 cursor-pointer items-baseline gap-3 px-4 py-1.5 hover:bg-base-200 hover:text-primary">
+        <span class="w-32 shrink-0 whitespace-nowrap text-sm tabular-nums text-base-content/70" x-text="new Date(s.ended).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })"></span>
+        <span class="line-clamp-2 min-w-0" x-text="s.name || s.id"></span></a>
+    </template>
+  </div>
 
   <div x-show="busy" class="flex flex-col items-center gap-2 py-16">
     <span class="loading loading-spinner loading-lg text-primary"></span>
@@ -132,15 +115,16 @@
         <template x-for="q in quick" :key="q.at">
           <a :href="q.href" :data-at="q.at" class="btn btn-xs btn-ghost gap-1 font-normal text-base-content/70 hover:text-primary">
             <i x-show="q.icon" class="ph text-sm" :class="q.icon"></i>
-            <span :class="q.mono && 'font-mono'" x-text="q.label"></span>
+            <span x-text="q.label"></span>
           </a>
         </template>
       </nav>
-      <button type="button" @click="askOpen = !askOpen" data-at="ask"
+      <button type="button" @click="askOpen = !askOpen" data-at="ask" @resize.window="measureAsk()" :aria-expanded="askLong ? String(askOpen) : null"
               class="flex items-start gap-2 text-left cursor-pointer hover:text-primary">
         <i class="ph ph-user text-base mt-0.5 shrink-0 text-base-content/50"></i>
-        <span class="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6"
+        <span x-ref="ask" class="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6"
               :class="askOpen ? 'max-h-[40vh] overflow-y-auto' : 'line-clamp-2'" x-text="ask"></span>
+        <i x-show="askLong" class="ph text-base mt-0.5 shrink-0" :class="askOpen ? 'ph-caret-up' : 'ph-caret-down'"></i>
       </button>
       <div x-show="turn.closing" class="flex items-start gap-2 text-base leading-6" data-at="closing">
         <span class="shrink-0" x-text="turn.closing?.glyph"></span>
@@ -160,14 +144,18 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
-      input: '', want: null, busy: false, archiving: '', err: '', askOpen: false,
+      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', err: '', noToken: false, askOpen: false, askLong: false,
       record: null, turn: null, pending: false, path: '', card: 0, turnAt: 0,
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
+
+      // The addresses this page gave itself, as the deck moves from turn to
+      // turn. Closing the deck goes back to one of them.
+      own: new Set([location.hash]),
 
       async init() {
         // The turn arrows and a reader's edit change the hash alone; the
         // page reads its address once, so a new one is a fresh load.
-        window.addEventListener('hashchange', () => location.reload());
+        window.addEventListener('hashchange', () => { if (!this.own.has(location.hash)) location.reload(); });
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/turn', { model: /* view-model */ {
           shape: 'record', row: "One turn of a recorded session, the one the page's address names: what the owner asked, how the reply closed, and the files the turn changed.",
@@ -178,17 +166,28 @@
             { source: 'mehrlander/web-tools-private:{shard path}', kind: 'file', role: 'joined', on: "the shard paths in the record's head", note: 'under sessions/shards/, only for a record stored in shards' },
             { source: 'GET /repos/{owner}/{repo}/git/blobs/{sha}', kind: 'endpoint', role: 'joined', on: "the blob ids in the record's evidence_encoding", note: 'only for a record whose evidence is stored in chunks' },
             { source: 'GET /repos/{owner}/{repo}/commits', kind: 'endpoint', role: 'joined', on: 'the repository, branch and path of each file the turn changed', note: 'the commit the file stood at when the turn ended' },
-            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'the repository, branch and path of each file the turn changed', note: 'read only to see that the file exists, when no commit in the turn touched it' },
+            { source: 'GET /repos/{owner}/{repo}/git/trees/{ref}:{folder}', kind: 'endpoint', role: 'joined', on: 'the repository, branch and path of each file the turn changed', note: 'whether the branch, or else main, still holds the file, when no commit in the turn touched it' },
             { source: '{owner}/{repo}:.web-tools.json', kind: 'file', role: 'joined', on: 'repository', note: 'how its page links are built' },
             { source: 'mehrlander/web-tools-private:notes/notes.jsonl', kind: 'file', role: 'joined', on: 'the repository, branch and path of a file the turn changed', note: 'notes already sent' },
             { source: 'localStorage:turn-notes:{id}:{turn}', kind: 'browser', role: 'joined', on: 'short session id and turn number', note: 'notes not yet sent' },
+            { source: 'mehrlander/web-tools-private:state/session-menu.json', kind: 'file', role: 'joined', on: 'short session id', note: 'the newest sessions, listed while the address names none' },
             { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'the Claude session id of the other session in a message', note: "read when a message between sessions is tapped, to link that session's page" },
           ],
         } /* /view-model */ });
         this.want = this.address();
-        if (!this.want) return;
-        this.input = this.want.id + (this.want.n ? ' ' + this.want.n : '');
-        await this.open();
+        if (this.want) this.input = this.want.id + (this.want.n ? ' ' + this.want.n : '');
+        // A token saved in another tab comes without a reload (lib/gh-auth.js).
+        window.addEventListener('web-tools:token-changed', () => { if (this.noToken) this.start(); });
+        await this.start();
+      },
+      async start() {
+        this.noToken = !window.GH.token();
+        if (this.noToken) return;
+        if (this.want) {
+          await this.open();
+          if (!this.err) return;
+        }
+        this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/turn.html', why: 'The newest sessions are not listed' }); return []; });
       },
 
       // Read through URLSearchParams: inside a toss, the renderer's shim
@@ -200,17 +199,29 @@
         const id = (pick('id') || '').trim();
         const n = parseInt(pick('turn'), 10);
         const at = (pick('at') || '').trim();
-        if (!id || !(n >= 1 || at)) return null;
+        if (!id) return null;
         const card = parseInt(pick('card'), 10);
         return { id, n: n >= 1 ? n : 0, at, card: card >= 0 ? card : -1 };
       },
 
       go() {
-        const [id, n] = String(this.input || '').trim().split(/\s+/);
-        if (!id || !(parseInt(n, 10) >= 1)) { this.err = 'Give the short id, a space, and the turn number.'; return; }
-        location.hash = 'id=' + encodeURIComponent(id) + '&turn=' + parseInt(n, 10);
-        location.reload();
+        const v = String(this.input || '').trim(), link = /[#?](.*\bid=.*)$/.exec(v);
+        const [id, n] = v.split(/\s+/), named = /^(\d{4}-\d{2}-\d{2}-)?[0-9a-f]{4,16}$/i.test(id);
+        const to = link ? link[1] : named ? 'id=' + id + (parseInt(n, 10) >= 1 ? '&turn=' + parseInt(n, 10) : '')
+          : this.matches(v)[0] ? 'id=' + this.matches(v)[0].id : '';
+        if (!to) { this.typed = !!v; this.err = v ? 'No session here matches ' + v : ''; return; }
+        if (location.hash === '#' + to) location.reload(); else location.hash = to;
       },
+      // Typing starts a new search: the message about the last one, and the
+      // address that did not open, go.
+      retype() { this.typed = true; if (this.err) { this.want = null; this.err = ''; } },
+      matches(words) {
+        if (!String(words || '').trim()) return [];
+        const has = window.hasWords(words);
+        return this.recent.filter((s) => has(s.id, s.name));
+      },
+      // The newest sessions; once the box is typed in, those that hold its words.
+      get listed() { return this.typed && this.input.trim() ? this.matches(this.input) : this.recent; },
 
       // A caption link is often tapped in the seconds between the reply and
       // the Stop that publishes its turn: no record yet, or one whose last
@@ -228,7 +239,7 @@
           const recent = Date.now() - Date.parse(this.want.at) < 86400000;
           this.path = await SR.pathOf(this.want.id, STORE, '', { archive: !recent });
           if (!this.path) {
-            if (this.want.at) { this.pending = true; return; }
+            if (recent) { this.pending = true; return; }
             throw new Error('No record for ' + this.want.id + ' in ' + STORE + ' or its archive.');
           }
           this.archiving = SR.archiveLine(this.path, STORE);
@@ -236,30 +247,36 @@
           this.record = rec;
           if (this.want.at && window.TurnViews.before(rec, this.want.at)) {
             if (rec._archive) throw new Error('The record of ' + this.want.id + ' is archived, and it ends before this turn.');
+            if (!recent) throw new Error('The record of ' + this.want.id + ' ends before this turn.');
             this.pending = true; return;
           }
-          if (!this.want.n) this.want.n = window.TurnViews.at(rec, this.want.at);
+          if (!this.want.n) this.want.n = this.want.at ? window.TurnViews.at(rec, this.want.at) : window.TurnViews.count(rec);
           const t = window.TurnViews.of(rec, this.want.n);
           if (!t) throw new Error('Session ' + this.want.id + ' has ' + window.TurnViews.count(rec) + ' turns; there is no turn ' + this.want.n + '.');
           this.turn = t;
           // A file, by `card` (0-based); -1, the default, is the discussion.
           this.card = this.want.card >= 0 && t.files.length ? Math.min(this.want.card, t.files.length - 1) : -1;
           document.title = 'Turn ' + t.n + ' · ' + this.short;
-          this.$nextTick(() => this.mountView());
+          this.$nextTick(() => { this.measureAsk(); this.mountView(); });
         } catch (e) {
-          this.err = e?.message || String(e);
+          if (e?.status != null) window.__note?.(e, { where: 'pages/turn.html', why: 'A turn is not shown' });
+          this.err = e?.status != null ? 'Could not open ' + this.want.id + ': ' + window.GH.why(e) : e?.message || String(e);
         } finally { this.busy = false; this.archiving = ''; }
       },
 
       // Whole: a Codex or Antigravity short is sixteen characters, and a cut
       // one names no record.
       get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, ''); },
-      get owner() { return STORE.split('/')[0]; },
       get title() {
         const r = this.record || {}, from = new Date(this.turn?.from || NaN);
-        return [(r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', '), this.short,
+        return [(r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', '),
           isNaN(from) ? '' : from.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })]
-          .filter(Boolean).join(' · ');
+          .filter(Boolean).join(' · ') || this.short;
+      },
+      // Whether the ask runs past its two lines, which is when tapping it does something.
+      measureAsk() {
+        const el = this.$refs.ask;
+        if (el) this.askLong = el.scrollHeight > 2 * parseFloat(getComputedStyle(el).lineHeight) + 2;
       },
       get ask() {
         // A wake's prompt is the harness's envelope; its first line names it.
@@ -276,24 +293,23 @@
         return [
           { href: this.sessionUrl, icon: 'ph-chat-circle-text', label: 'Session', at: 'quick-session' },
           { href: SITE + 'pages/data-view.html?src=mehrlander/web-tools@main:docs/CONVERSATION.md', icon: 'ph-book-open-text', label: 'Conventions', at: 'quick-conversation' },
-          { href: SITE + 'app/?view=program&program=sessions', icon: '', label: '\u2039\u22ef\u203a', at: 'quick-program', mono: true },
+          { href: SITE + 'app/?view=program&program=sessions', icon: '', label: '\u2039\u22ef\u203a Sessions program', at: 'quick-program' },
         ];
       },
       turnUrl(n) { return '#id=' + this.short + '&turn=' + n; },
-      get otherCount() { return (this.turn?.other || []).length; },
       // The discussion, the files, their cards and the note bar are the
       // shared view's. The discussion is drawn as the Turns tab's card draws
       // it: lumped, with compactions and messages between sessions as rows
       // (session-render's lump mode). Item 0 is the discussion, so a file's
       // item is its card + 1.
-      mountView() {
+      async mountView() {
         if (!this.$refs.view || !window.TurnView) return;
         // TOP-LEVEL, THE SESSION DECK: the same deck the session panel's
         // cards button opens (session-render's open(), per-step folds), at
         // this turn, with Files on a card whose turn changed any. Inside a
         // toss the inline view stays, since a fixed takeover in an iframe
         // loses its right-hand column on iOS (house style rule 5).
-        if (!this.framed && window.sessionRender?.open && this.openDeck()) return;
+        if (!this.framed && window.sessionRender?.open && await this.openDeck()) return;
         const n = this.turn.n, rec = this.record, spawn = this.turn.spawn || null;
         window.TurnView.mount(this.$refs.view, {
           record: rec, path: this.path, n, store: STORE, mode: 'full', start: this.card + 1,
@@ -301,7 +317,10 @@
             const host = document.createElement('div');
             host.className = 'flex flex-col gap-3';
             target.replaceChildren(host);
-            window.sessionRender?.card?.(window.TurnViews.discussion(rec, n), host, { lump: true, spawn })?.catch?.(() => {});
+            window.sessionRender?.card?.(window.TurnViews.discussion(rec, n), host, { lump: true, spawn })?.catch?.((e) => {
+              window.__note?.(e, { where: 'pages/turn.html', why: 'The discussion of a turn is not drawn' });
+              host.replaceChildren(window.h('p', { role: 'alert', class: 'p-4 text-base text-error' }, 'The discussion could not be drawn: ' + (e?.message || e)));
+            });
           },
           onPick: (i) => { this.card = i - 1; this.stamp(i - 1); },
         });
@@ -310,7 +329,7 @@
       // turn's marks, as the session panel's deck does; swiping moves
       // `turn=` in the address; closing goes to that turn's card in the
       // session page's Turns tab.
-      openDeck() {
+      async openDeck() {
         const rec = this.record, TV = window.TurnViews;
         const marks = (i) => {
           const t = TV.of(rec, i + 1);
@@ -328,13 +347,16 @@
           return [{ icon: 'ph-browsers', title: 'Files this turn changed', onClick: () => this.openFiles(deck, i + 1) }];
         };
         try {
-          window.sessionRender.open(rec, {
+          deck = await window.sessionRender.open(rec, {
             start: this.turn.n - 1, marks, actions: files,
             onSlide: (i) => { this.turnAt = i + 1; this.stampTurn(i + 1); },
-            onClose: () => location.replace(window.RepoAddress.session(this.short, '&turn=' + (this.turnAt || this.turn.n))),
-          }).then((h) => { deck = h; }).catch(() => {});
+            onClose: () => this.own.has(location.hash) ? location.replace(window.RepoAddress.session(this.short, '&turn=' + (this.turnAt || this.turn.n))) : location.reload(),
+          });
           return true;
-        } catch { return false; }
+        } catch (e) {
+          window.__note?.(e, { where: 'pages/turn.html', why: 'A turn is shown on the page, not in the deck' });
+          return false;
+        }
       },
       // A turn's files and notes, a level down from its card.
       openFiles(deck, n) {
@@ -357,12 +379,14 @@
         const h = new URLSearchParams(location.hash.replace(/^#/, ''));
         h.set('turn', String(n)); h.delete('card'); h.delete('at');
         history.replaceState(history.state, '', '#' + h.toString());
+        this.own.add(location.hash);
       },
       stamp(card) {
         if (!/^https?:$/.test(location.protocol)) return;
         const h = new URLSearchParams(location.hash.replace(/^#/, ''));
         if (card >= 0) h.set('card', String(card)); else h.delete('card');
         history.replaceState(history.state, '', '#' + h.toString());
+        this.own.add(location.hash);
       },
     }));
   });

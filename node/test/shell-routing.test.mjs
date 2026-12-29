@@ -143,6 +143,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['props', (s) => { s.propsGroup = 'branch'; }, 'group', 'branch'],
     ['props', (s) => { s.propsMatter = '44'; }, 'matter', '44'],
     ['props', (s) => { s.propsSession = 'd0c5e001'; }, 'session', 'd0c5e001'],
+    ['props', (s) => { s.propsRole = 'bach'; }, 'role', 'bach'],
     ['props', (s) => { s.propsPicks = { in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
     ['docs', (s) => { s.docsGroup = 'folder'; }, 'group', 'folder'],
     ['docs', (s) => { s.docsPicks = { in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
@@ -458,8 +459,8 @@ test('bringing the header back keeps the sidebar start the link asked for', () =
 
 // Run the boot itself, with everything it calls answering at once and the
 // address opening on `view`. `watch` holds what each watcher runs, and how the
-// sidebar stood when it was set.
-async function booted(view, set = {}) {
+// sidebar stood when it was set; `reading` runs while the repository's first read is out.
+async function booted(view, set = {}, reading = () => {}) {
   const { shell: s, win } = makeShell({ browserStore: bareStore() });
   for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(s)))
     if (typeof d.value === 'function' && name !== 'init') s[name] = async () => {};
@@ -468,6 +469,7 @@ async function booted(view, set = {}) {
   s.sidebarOpen = true;
   Object.assign(s, set);
   s.goLink = () => ({});
+  s.ensureBrowser = async () => reading(s, watch);
   s.parseUrl = () => ({ view });
   s.routeFromUrl = async () => { s.view = view; };
   s.syncDeckFrame = () => synced.push(s.sidebarOpen);
@@ -489,14 +491,18 @@ test('boot re-derives the sidebar after routing, since the watcher is not wired 
 test('the sidebar\'s lists are drawn with the page where it starts open, else after the view\'s rows or as it is opened', async () => {
   let rows;
   const _awaitRows = () => new Promise((up) => { rows = up; });
+  const shut = { _awaitRows, sidebarOpen: false, sidebarStart: '0' };
   assert.equal((await booted('sessions', { _awaitRows, sidebarStart: '1' })).s.sidebarDrawn, true, 'open from the start');
-  const after = await booted('sessions', { _awaitRows, sidebarStart: '0' });
+  const after = await booted('sessions', shut);
   assert.equal(after.s.sidebarDrawn, false);
   rows(); await after.s.rowsUp;
   assert.equal(after.s.sidebarDrawn, true, 'the rows are up');
-  const opened = await booted('sessions', { _awaitRows, sidebarStart: '0' });
+  const opened = await booted('sessions', shut);
   opened.watch.sidebarOpen.run(true);
   assert.equal(opened.s.sidebarDrawn, true, 'the reader opened it');
+  let early;
+  await booted('sessions', shut, (s, watch) => { watch.sidebarOpen?.run(true); early = s.sidebarDrawn; });
+  assert.equal(early, true, 'and before the first read has answered');
 });
 
 test('the sidebar re-derives when its start changes, or it outlives the header', async () => {
@@ -646,6 +652,15 @@ test('the floor\'s search keys round-trip beside a view, and a retired Search vi
   const { shell: file } = makeShell({ search: '?view=search&sq=x&sfile=me/a@dev:docs/x.md', browserStore: { repo: '' } });
   const u = file.parseUrl();
   assert.equal(u.repo, 'me/a'); assert.equal(u.ref, 'dev'); assert.equal(u.file, 'docs/x.md');
+});
+
+test('a ?file= address naming an inquiry\'s Markdown opens the record', async () => {
+  for (const [ref, want] of [['', 'inquiries/tiles-ab12cd'], ['&ref=claude/x', '']]) {
+    const { shell: s } = makeShell({ search: '?repo=mehrlander/web-tools-private&file=inquiries/tiles-ab12cd.md' + ref, browserStore: { repo: '' } });
+    s.syncUrl = () => {}; s.openRepo = s.goFiles = s.goRepo = async () => {};
+    await s.routeFromUrl(s.parseUrl()).catch(() => {});
+    assert.equal(s.view === 'inquiries' ? s.view + '/' + s.inquiriesItem : '', want, ref);
+  }
 });
 
 // ?view=files carries a scope of its own: the folder the tree opens on.
@@ -824,6 +839,11 @@ test('an address with a view\'s older record key lands on the record and leaves 
   }
 });
 
+test('&session= on Calls or Props keeps that session\'s rows, and names no open session', () => {
+  for (const view of ['calls', 'props', 'docs', 'waiting']) assert.equal(makeShell({ search: '?view=' + view + '&session=2bf8fcae' }).shell.sessionSpec, '', view);
+  for (const q of ['?session=2bf8fcae', '?view=sessions&session=2bf8fcae', '?view=sessions&item=2bf8fcae']) assert.equal(makeShell({ search: q }).shell.sessionSpec, '2bf8fcae', q + ' opens it');
+});
+
 // Documentation left Calls and the Map for the Docs view on 2026-12-06, and
 // the held edits left that view for Activity's Props on 2026-12-24. An
 // address that named a held edit in either opens Props with its other keys;
@@ -895,6 +915,7 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     // Categories became Zoning on 2026-12-17; its old address still opens it.
     ['?view=map&tab=categories', 'zoning', {}],
     ['?view=context&tab=categories', 'zoning', {}],
+    ['?view=context&tab=types', 'classes', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
     // Skills left Map › Harness for the Context view on 2026-12-16.
     ['?view=map&tab=skills', 'skills', {}],
@@ -1143,16 +1164,16 @@ test('what is picked inside a view is in its address: opening one is an entry, m
   assert.deepEqual(walk(['goBranches'], ['setDetail', 'me/a@x', push], ['setDetail', 'me/a@x'], ['setDetail', 'me/a@y'], ['setDetail', '']),
     ['push view=branches', 'push view=branches&item=me/a@x', 'replace view=branches&item=me/a@y', 'replace view=branches']);
   assert.deepEqual(walk(['setDeck', 'me/a@x,me/b@y'], ['setDeck', ''], ['setBranchWindow', 1 / 24], ['setBranchWindow', 1]),
-    ['push view=branches&branches=me/a@x%2Cme/b@y', 'push view=branches', 'push view=branches&window=1h', 'push view=branches']);
+    ['push view=branches&branches=me/a@x,me/b@y', 'push view=branches', 'push view=branches&window=1h', 'push view=branches']);
   assert.deepEqual(walk(['goSessions'], ['setSessionList', 'a,b'], ['setSessionTopic', 'maps'], ['setSessionList', ''], ['setSessionTopic', '']),
-    ['push view=sessions', 'push view=sessions&list=a%2Cb', 'push view=sessions&list=a%2Cb&topic=maps', 'push view=sessions&topic=maps', 'push view=sessions']);
+    ['push view=sessions', 'push view=sessions&list=a,b', 'push view=sessions&list=a,b&topic=maps', 'push view=sessions&topic=maps', 'push view=sessions']);
   assert.deepEqual(walk(['goInquiries'], ['setInquiriesGroup', 'program'], ['setInquiriesPicks', { status: 'open' }], ['setInquiriesItem', 'q1'], ['setInquiriesPicks', {}]),
     ['push view=inquiries', 'replace view=inquiries&group=program', 'replace view=inquiries&group=program&status=open',
      'replace view=inquiries&group=program&status=open&item=q1', 'replace view=inquiries&group=program&item=q1']);
   assert.deepEqual(walk(['goState'], ['setStateItem', 'pins', push], ['setStateItem', 'looks'], ['setStateItem', '']),
     ['push view=state', 'push view=state&item=pins', 'replace view=state&item=looks', 'replace view=state']);
-  assert.deepEqual(walk(['goRendered'], ['setRendered', { item: 'view/map' }], ['setRendered', { tab: 'walkthroughs' }]),
-    ['push view=rendered', 'replace view=rendered&item=view/map', 'replace view=rendered&tab=walkthroughs']);
+  assert.deepEqual(walk(['goRendered'], ['setRendered', { item: 'view/map' }], ['setRendered', { tab: 'walkthroughs', item: '' }], ['setRendered', { tab: 'walkthroughs', item: 'view/map' }]),
+    ['push view=rendered', 'replace view=rendered&item=view/map', 'replace view=rendered&tab=walkthroughs', 'replace view=rendered&tab=walkthroughs&item=view/map']);
   assert.deepEqual(walk(['goProgram', 'surfacing'], ['setProgramBoard', 'reach'], ['setProgramBoard']),
     ['push view=program&program=surfacing', 'push view=program&program=surfacing&board=reach', 'push view=program&program=surfacing']);
   // A pane off screen settling on a row leaves the address of the view that is on.

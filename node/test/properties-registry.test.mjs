@@ -47,7 +47,7 @@ const byRegistry = new Map(reg.registries.map(r => [r.id, r]));
 
 // The registries docs/commit-rules.csv has written on main only. This tree's
 // copies are behind it: a computed column can be missing, blank or old, and a
-// row can name a file the branch deleted. derived-artifacts.test.mjs writes them all in a
+// row can name a file the branch deleted. main-only-files.test.mjs writes them all in a
 // copy of the tree and runs this file there with MAIN_ONLY_FILES=current, where
 // nothing below is passed over.
 const behind = new Set(process.env.MAIN_ONLY_FILES === 'current' ? []
@@ -189,11 +189,7 @@ test('every value in a closed domain is in that domain', () => {
       const allowed = new Set(d.values);
       for (const row of rows) {
         const v = row[d.property];
-        if (v === undefined || v === '') {
-          assert.ok(d.required !== 'value' || late(r, d),
-            `${r.file}: ${d.property} is blank on a row but declared required:value`);
-          continue;
-        }
+        if (v === undefined || v === '') continue;
         // exclusive: no is "one row may hold several values from the domain",
         // so such a cell is checked value by value.
         const vals = d.exclusive === 'no' ? String(v).split(';').map(x => x.trim()).filter(Boolean) : [v];

@@ -48,6 +48,8 @@ jobs:
           sparse-checkout: |
             *.md
             .gitattributes
+            /chron/chat-catalog.json
+            /projects/**/*.json
       - uses: actions/checkout@v5
         with:
           repository: mehrlander/budget-drs
@@ -59,6 +61,8 @@ jobs:
             *.md
             .gitattributes
             /data/design/lineage/pipeline.csv
+            /app/**/*.json
+            /studies/**/*.json
       - name: Build and validate all four sources
         run: |
           set -euo pipefail
@@ -70,6 +74,11 @@ jobs:
           assert data['links'] and all(any(n[0].startswith(r + ':') for n in data['nodes']) for r in data['refs'])
           print(len(data['links']), 'references')
           PY
+      # Its own step, so a fault here does not hold back the index above. The
+      # counts it prints name public pages only.
+      - name: List the form fillings
+        continue-on-error: true
+        run: python3 python/form-fillings.py --repo web-tools-private=private --repo home=home --repo budget-drs=drs --write
       - name: Publish the private snapshot
         if: ${{ !inputs.dry_run }}
         working-directory: private
@@ -78,6 +87,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add state/connected-web/
+          if [ -f state/form-fillings.json ]; then git add state/form-fillings.json; fi
           if git diff --cached --quiet; then exit 0; fi
           git commit -qm "Connected web: refresh the four-repository index"
           for i in 1 2 3 4; do
@@ -86,3 +96,12 @@ jobs:
             sleep $((i * 5))
           done
           exit 1
+      # After the publish step, so one broken record does not hold back the
+      # rest. A count only: this log is public and the names are private.
+      - name: Fail when a record could not be read
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          unread = json.load(open('private/state/connected-web/summary.json'))['unread']
+          sys.exit(f'{unread} record(s) could not be read and are left out of the index' if unread else 0)
+          PY

@@ -1,6 +1,7 @@
 // A walkthrough across two documents on the toss renderer, its keys joined to
 // the address with `&` as look-link.py and look.js write them: the first
-// document draws, Next opens the second, and a reload there keeps the stop.
+// document draws, Next opens the second, and a reload there keeps the stop. The first
+// visit starts the walkthrough once, and a restart hands the card a solid ground.
 //
 //   npm run shot -- pages/toss-render.html --script node/render/scenarios/toss-look-documents.mjs
 //
@@ -34,9 +35,21 @@ export default async (page) => {
   // A changed fragment makes the renderer reload itself, so start from a blank
   // document rather than from the open page.
   const url = page.url().split('#')[0].replace(/\?.*/, '');
+  await page.addInitScript(() => { window.starts = 0; addEventListener('look:step', () => window.starts++); });
   await page.goto('about:blank');
   await page.goto(url + `#${key}=mehrlander/web-tools@main:${DOCS[0]}&steps=${enc}`, { waitUntil: 'domcontentloaded' });
   await read('first', 1);
+  const starts = await page.evaluate(() => window.starts);
+  if (starts !== 1) throw new Error(`first: the walkthrough started ${starts} times`);
+  // Once the launcher stands in the card, the walkthrough is put up again.
+  const ground = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-look="dock"]')).backgroundColor);
+  await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--look-dock-face'));
+  await page.waitForTimeout(700);
+  await page.evaluate((steps) => { Look.stop({ keep: true }); Look.start(steps, { link: false }); }, steps);
+  await page.waitForTimeout(1000);
+  const was = await ground();
+  console.log('toss-look restarted: ' + was);
+  if (/\/ 0?\./.test(was)) throw new Error('restarted: the page shows through the card, ' + was);
   await page.getByRole('button', { name: 'Next' }).or(page.getByRole('link', { name: 'Next' })).first().click();
   await read('next', 2);
   await page.reload({ waitUntil: 'domcontentloaded' });

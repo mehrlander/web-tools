@@ -62,18 +62,11 @@ test('a page of web-tools at a ref: __ref and the effective use name that ref; n
   assert.match(html, /window\.__fabHosted=true/);
 });
 
-test('a page in another repo at a ref: __ref names its ref, use names main', () => {
-  const html = render({ owner: 'mehrlander', name: 'home', ref: 'feature-b', path: 'projects/p/page.html', pageQuery: 'view=x' });
-  assert.equal(stamp(html, '__ref'), 'feature-b');
-  assert.deepEqual(injected(html), { view: 'x', use: 'main' }, 'the page query rides; use is a web-tools ref, never this repo\'s');
-  assert.equal(stamp(html, '__lib'), undefined);
-});
-
 test('an asked-for version reaches use and __lib, for any subject', () => {
-  const home = render({ owner: 'mehrlander', name: 'home', ref: 'feature-b', path: 'p.html', pageQuery: '' }, 'wt-branch');
+  const home = render({ owner: 'mehrlander', name: 'home', ref: 'feature-b', path: 'p.html', pageQuery: 'view=x' }, 'wt-branch');
   assert.equal(stamp(home, '__lib'), 'wt-branch');
   assert.equal(stamp(home, '__ref'), 'feature-b');
-  assert.deepEqual(injected(home), { use: 'wt-branch' }, 'the ask rides as use and as __lib');
+  assert.deepEqual(injected(home), { view: 'x', use: 'wt-branch' }, 'the page query rides, and the ask as use and as __lib');
   // A web-tools page and its library at two refs.
   const hub = render({ owner: 'mehrlander', name: 'web-tools', ref: 'feature-b', path: 'pages/x.html', pageQuery: '' }, 'wt-branch');
   assert.equal(stamp(hub, '__lib'), 'wt-branch');

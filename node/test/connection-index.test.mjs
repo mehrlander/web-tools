@@ -8,6 +8,21 @@ const win = {};
 new Function('window', readFileSync(new URL('../../lib/kits/connection-index.js', import.meta.url), 'utf8'))(win);
 const {read, url} = win.ConnectionIndex;
 
+test('only a complete chat address opens a Claude conversation', () => {
+  const id = '12345678-90ab-cdef-1234-567890abcdef';
+  assert.equal(url('chat:' + id, 'chat'), 'https://claude.ai/chat/' + id);
+  assert.equal(url('chat:' + id, 'external'), '');
+  for (const key of ['chat:?', 'chat:../settings', 'chat:' + id + '?next=oops', 'file:' + id])
+    assert.equal(url(key, 'chat'), '');
+});
+
+test('External documents require a complete HTTPS address without credentials', () => {
+  const doc = 'https://example.org/notes?packageID=240';
+  assert.equal(url(doc, 'external'), doc);
+  for (const key of ['https://', 'http://example.org', '//example.org', 'https://a:b@example.org', 'https://example.org/invalid path', doc.padEnd(120, 'a')])
+    assert.equal(url(key, 'external'), '');
+});
+
 test('Connections keeps repeated and reciprocal references, with missing paths out of the graph', () => {
   const model = read({schema:'connected-web-map/1', nodes:[
     ['web-tools-private:inquiries/example.md','inquiry','An example'],
@@ -15,15 +30,25 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
     links:[[0,1,1,'Related','direct','explains'],[0,1,2,'prose','direct',''],[1,0,2,'prose','moved',''],[0,2,2,'prose','missing','']],
     isolated:[3]});
   const [a,b] = model.nodes;
-  assert.deepEqual(model.neighbors(a),[{node:b,incoming:1,outgoing:2,first:model.edges[0]}]);
+  assert.deepEqual(model.neighbors(a),[{node:b,incoming:1,outgoing:2,first:model.edges[0],reasons:{outgoing:['explains']}}]);
+  assert.deepEqual(model.neighbors(b)[0].reasons,{incoming:['explains']});
   assert.equal(model.missing.length,1);
   assert.equal(model.partition(model.ranked,'role').pairs[0].count,3);
   assert.equal(model.ranked.length,2);
   assert.equal(model.isolated[0].key,'home:alone.csv');
   assert.equal(model.byKey.get(b.key), b);
   assert.match(url(a.key,a.kind), /view=inquiries&item=example$/);
+  assert.match(url(a.key.replace('.md', '.json'),a.kind), /view=inquiries&item=example$/);
   assert.match(url('home:notes/a & b.md','file:md'),/file=notes%2Fa%20%26%20b.md/);
   assert.equal(url('javascript:bad','external'),'');
+});
+
+test('A call the code map and a registry both report counts once, from caller to called, and names both', () => {
+  const m = read({schema:'connected-web-map/1', nodes:[['web-tools:a.sh','file:script',''],['web-tools:b.mjs','file:script',''],['web-tools:c.yml','file:other','']],
+    links:[[1,0,1,'registry harness.callers','direct',''],[0,1,1,'code-map calls','direct',''],[1,2,1,'registry harness.callers','direct','']], isolated:[]});
+  assert.deepEqual(m.edges.map(e => [e.a.key,e.b.key,e.field,e.also]),
+    [['web-tools:a.sh','web-tools:b.mjs','code-map calls','registry harness.callers'],['web-tools:b.mjs','web-tools:c.yml','registry harness.callers',undefined]]);
+  assert.equal(m.nodes[0].count,1);
 });
 
 test('An item counts each linked item once, by type, and a related pair counts once with both sides\' reasons', () => {

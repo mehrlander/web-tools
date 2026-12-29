@@ -141,15 +141,6 @@ test('both entry points return this module\'s answer, not their own', () => {
   }
 });
 
-test('the one behavior change: DataPayload no longer guesses main', () => {
-  // It used to fill a missing @ref with 'main'. That was the only place the
-  // copies disagreed, and it was the wrong answer for a repo whose default
-  // branch is named otherwise. The fallback moved to the link-building
-  // boundary (RepoAddress.ref, used by the viewer's fileUrls).
-  assert.equal(window.DataPayload.parseSpec('me/proj:a.md').ref, '');
-  assert.equal(RA.ref(window.DataPayload.parseSpec('me/proj:a.md'), 'main'), 'main');
-});
-
 test('a stage group still splits its comma list, through the shared parser', () => {
   const { items } = window.StageLink.parseLink('#stage=me/proj@dev:a.md,dir/b.md;you/other:c.md');
   // Array.from, not .map: the items come from the jsdom realm, and strict
@@ -327,4 +318,11 @@ test('a declared page is read at the branch on screen, and another repository\'s
   assert.deepEqual(of({ path: 'app/x.html', query: '?view=b' }, at), ['me/a', 'fix', 'app/x.html', 'view=b', 'gh=me/a@fix:app/x.html?view=b', 'fix/app/x.html']);
   assert.deepEqual(of({ path: 'x.html' }, { ...at, ref: 'trunk' }), ['me/a', '', 'x.html', '', 'gh=me/a:x.html', 'trunk/x.html'], 'the default branch is not named');
   assert.deepEqual(of({ path: 'me/b:x.html', query: 3 }, at), ['me/b', '', 'x.html', '', 'gh=me/b:x.html', 'main/x.html']);
+});
+
+test('an inquiry record is named by its id, whichever form its path names', () => {
+  for (const p of ['inquiries/a-b-ab12cd.md', 'inquiries/a-b-ab12cd.json', 'tracker/inquiries/a-b-ab12cd.md']) assert.equal(RA.inquiryId(p), 'a-b-ab12cd', p);
+  for (const p of ['inquiries/README.md', 'inquiries/materials/a-b-ab12cd.json', 'docs/a-b-ab12cd.md', '']) assert.equal(RA.inquiryId(p) || '', '', p);
+  const at = (repo, ref) => RA.inquiryAt({ repo, ref, path: 'inquiries/a-ab12cd.md' }) || '';
+  assert.deepEqual([at('mehrlander/web-tools-private', ''), at('mehrlander/web-tools-private', 'main'), at('mehrlander/web-tools-private', 'claude/x'), at('o/r', '')], ['a-ab12cd', 'a-ab12cd', '', '']);
 });

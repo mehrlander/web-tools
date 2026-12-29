@@ -180,6 +180,8 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
   const walk = dockWalk(d, host), { root, slot, wrap } = walk;
   try {
     d.x = -50; d.y = -60;
+    // Its face is a Tailwind class, which nothing compiles here.
+    host.querySelector('[data-fab-wrap] > [role=button]').style.backgroundColor = 'rgb(240, 250, 245)';
     root.setAttribute('data-look-open', ''); await tick(2); await frames(3);
     assert.equal(d.docked, true, 'the launcher takes the slot');
     assert.match(wrap.getAttribute('style'), /left:122px;top:700px/, 'its glyph centred on the slot');

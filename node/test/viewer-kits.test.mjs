@@ -136,7 +136,7 @@ test('a workbook\'s modes share what opened it: each asks only for what is its o
   try {
     await v.data.show('a.xlsx', 'data:x;base64,UEs=', { local: true });
     assert.equal(v.data.mode, 'sheet');
-    assert.deepEqual(kitsAsked().sort(), ['kits/viewer-sheet-draw.js', 'kits/viewer-sheet-select.js', 'kits/viewer-sheet.js', 'kits/viewer-workbook.js']);
+    assert.deepEqual(kitsAsked().sort(), ['kits/viewer-sheet-draw.js', 'kits/viewer-sheet-pivot.js', 'kits/viewer-sheet-select.js', 'kits/viewer-sheet.js', 'kits/viewer-workbook.js']);
     assert.match(pane(v).textContent, /did not open as a workbook/);
     asked.length = 0; await v.data.switchMode('xlsx');
     assert.deepEqual(kitsAsked(), ['kits/viewer-grid.js']);

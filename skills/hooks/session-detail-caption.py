@@ -3,8 +3,8 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [✍️1](https://mehrlander.github.io/web-tools/app/?view=props&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🗳️3](https://mehrlander.github.io/web-tools/app/?view=props&group=matter&role=sessions) [🎫5](https://mehrlander.github.io/web-tools/app/?view=inquiries&program=sessions&status=open) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🗳️1](https://mehrlander.github.io/web-tools/app/?view=props&group=matter&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a
@@ -26,28 +26,7 @@ context in thousands of tokens, read the way context-size-hint.py reads it:
 input_tokens + cache_read_input_tokens + cache_creation_input_tokens of the
 last main-conversation response in the transcript's tail, a code span of its
 own with a plain k. A zone that cannot be loaded gives UTC in 24-hour time and
-a plain Z, as 11/14 18:14Z. ✍️1 counts the documents whose wording waits on
-the owner's sign-off (THE SIGN-OFF, below), linked to the app's Calls view
-holding the session's calls. The changed ones are the files changed against main
-(`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
-are the checkout the project root is in and each folder directly under the
-root that holds a .git, that are documentation, by governing-docs.py beside
-this file (the test warn-governing-docs.sh applies). After ✍️,
-🌿2 counts the session's branches and links the app's Branches view as a swipe
-deck on them; the count, the deck and the merged-branch rule are
-python/session-render-links.py's branch_mark(), loaded from the repository
-this plugin is a folder of or, in the installed plugin, which has no python/
-folder, from a session checkout that holds it; it asks git and never GitHub (its docstring, THE
-MERGED CACHE). Where that script is absent or fails, the mark is left off.
-After 🌿, 📄3 counts the HTML pages this session put on main, which 🌿 stops
-counting once a branch merges: pages a commit carrying the session's
-Claude-Session trailer added or changed, read from each checkout's origin/main
-with `git log --grep` and still there (landed(), below). It links the app's
-floor panel on its Pages list narrowed to the session's work,
-`app/?floor=new&floor.session=<id>`, the id being the
-claude.ai one (CLAUDE_CODE_REMOTE_SESSION_ID); with no such id there is no 📄.
-A prompt also fetches origin/main in the background, at most every ten
-minutes, so a merge made on GitHub reaches a later count. A
+a plain Z, as 11/14 18:14Z. 🗳️ and 🎫 are under WHAT IS OPEN, below. A
 zero count is left off, and so is a part the transcript cannot supply: the time
 before any owner message, the context before any response. The line closes,
 after those, with the Sessions program's emoji (🎙️, its `emoji` in the
@@ -55,32 +34,45 @@ declarations below) linking that program's view (the `program` row of
 cite-kinds.csv), so that every line ends on the
 same mark; ‹⋯› as a code span stands in where the program has no emoji.
 
+WHAT IS OPEN. A standing session goes on without end, so what it touched says
+little of what is open now. A session that holds a role, an entry of `standing`
+or `programs` in the declarations below, is therefore counted by the role:
+
+    🗳️3   the role's open propositions with a document that waits on the owner's
+           decision, by the proposition's `role` (skills/documentation/
+           propositions.py), linked to the Props view filtered to that role
+    🎫5   the open inquiries whose `program` is the role, linked to the
+           Inquiries view filtered to that program; a program alone has these
+
+Any other session has 🗳️ alone, the propositions with a waiting document that
+the session itself wrote, linked to the Props view filtered to the session. A
+worker's propositions count for a role where it filed them with --role.
+
+Each number is what its link shows. A document waits by propositions.py's
+awaited(), the rule the Props view lists a document by: one the owner has
+decided and no session has landed yet is in neither, and a repository the
+estate hides (`hidden` in the archive's .web-tools.json) is left out of both.
+node/test/caption-counts.test.mjs holds the two together. The Props link groups
+by proposition, whatever grouping the browser last used, so its heads are the
+count. Both are read from the archive's last fetched origin/main, never its
+working tree, which is as old as its last pull; heard() below fetches it in the
+background. Without the archive there is neither. Where git could not answer in
+time, the mark reads 🗳️? in place of a number, and 🎫? for a program, since a
+mark left off says that nothing waits.
+
 THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
-program declaration in web-tools' .web-tools.json names as its `session`,
+program declaration in the archive's .web-tools.json names as its `session`,
 closes on that program's emoji, linking that program's page rather than the
-Sessions program's; the line carries no program name. The cloud id is
+Sessions program's; the line carries no program name. A session that holds a role of the owner's cast,
+an entry of `standing` with a `page`, closes on the role's emoji, linking the
+persona's page in the app, or the program whose folder holds that `page`. The cloud id is
 CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 `session_<id>` by the part after the first underscore; it is the id a claude.ai
 link carries, which a /clear does not change. The declarations are read from
-the plugin marketplace's clone of web-tools, which tracks main, so a declaration
-reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for
+the archive, by the copy standing-sessions.py last saved there from GitHub's
+main, else by the checkout's own file; WEB_TOOLS_PROGRAMS names another file, for
 the tests. standing() below is the lookup, and idle-prod.py loads it to arm no
 idle prod in such a session.
-
-THE SIGN-OFF is read from the session's held doc releases in the archive
-checkout, `doc-holds/<short>-<slug>.json` or `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md
-holds the schema). A release names its document as `owner/repo[@ref]:path`,
-and the latest release for a repo and path, by `created`, decides it: waiting
-while that release is `held`, signed off once it is not. ✍️ counts the paths
-whose latest release is held, whether or not the test above takes the path for
-documentation, and the changed documents no release names; documents with the
-same text in one checkout count once, so a copy the commit hook writes from its
-source goes with it. The ✍️ links the first held release in the Props view's
-Held tab, `app/?view=props&session=<short>&item=<short>-<slug>`, or with none
-held that view without `item`. In a converted store a release is a document of
-a proposition (`propositions/<n>.json`, skills/documentation/propositions.py):
-`propositions/ids.json` names those holding `<short>-<slug>`, and the item
-stays that id, which the Props view resolves. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
 part of the caption, names each of the session's calls that gained an answer
@@ -135,23 +127,24 @@ its children and its siblings whose .web-tools.json declares "sessions" and
 whose store holds tools/on-stop.sh, or SESSIONS_STORE, whose checkout is the
 nearest folder above it holding a .git. Without one the count
 links the branch page of the current checkout instead, under 🗨️ rather than
-💬 (not 🌿, which is the branch mark's alone): the one the working directory is
+💬: the one the working directory is
 in or, with that directory above the checkouts, the one with the most files
 changed. With no checkout to link either, the count stands alone.
 
-WHEN IT SPEAKS. On UserPromptSubmit, always. On PostToolUse only when the ✍️
-count differs from the one it last printed, so that a reply made after a
-commit of a document carries a fresh count. That second event follows every Bash call, so it first
-compares what a commit, a checkout or a fetch moves in each checkout (HEAD, its
-log, the branch's ref, origin/main, packed-refs) by stat, and stops there when
-nothing moved: no git process and no transcript read. UserPromptSubmit always
-asks git, so a move the mark missed is corrected at the next prompt. A
+WHEN IT SPEAKS. On UserPromptSubmit, always. On PostToolUse only when a count
+under WHAT IS OPEN differs from the one it last printed, so that a reply made
+after a proposition was filed carries a fresh count. That second event follows
+every Bash call, so it first compares what a commit or a fetch moves in the
+archive (HEAD, its log, the branch's ref, origin/main, packed-refs) by stat,
+and stops there when nothing moved: no git process and no transcript read.
+UserPromptSubmit always asks git, so a move the mark missed is corrected at the
+next prompt. A
 subagent's Bash call is passed over, since the caption belongs to the main
 conversation's reply. Between two lines the last one stands: a message the
 owner sends mid-turn, and the time and context a turn adds, show in the next.
 
 THE STATE is one small JSON file per session id under the temp directory, as
-context-size-hint.py keeps its marks: the ✍️ count last printed, the stat
+context-size-hint.py keeps its marks: the two counts last printed, the stat
 mark, and the owner-message count with the bytes it covers.
 
 Silent and exit 0 on anything else: an unparseable payload, no session id, or
@@ -164,17 +157,17 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import strings_file  # noqa: E402
+
+wording = strings_file.read("session-detail-caption-strings.csv")
+
 # The owner's time zone, the one setting the printed time reads.
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 # Every URL the line carries is a row of skills/default/cite-kinds.csv, filled
 # through cite_kinds.py beside it in the plugin: session, turn, branch,
-# session-calls (✍️), session-pages (📄, the floor panel's Pages list narrowed
-# to this session's work) and program (the closing link).
-# How far back a session's landed commits are looked for, and how often the
-# checkouts' origin/main is fetched for them in the background.
-LANDED_SINCE = "30.days.ago"
-LANDED_FETCH = 600
-PROGRAMS = os.path.join("~", ".claude", "plugins", "marketplaces", "web-tools", ".web-tools.json")
+# role-props and session-props (🗳️), program-inquiries (🎫) and program (the
+# closing link).
 PILL_GAP = " \u00a0"
 TAIL = 400_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -229,52 +222,60 @@ def save(path, state):
 
 # ── The program session ─────────────────────────────────────────────────────
 
-def _read_programs_file(path):
+def _read_programs_file(path, group="programs"):
     try:
         with open(path, encoding="utf-8") as fh:
-            programs = json.load(fh).get("programs") or []
+            entries = json.load(fh).get(group) or []
     except (OSError, ValueError, AttributeError):
         return []
-    return [program for program in programs if isinstance(program, dict)]
+    return [entry for entry in entries if isinstance(entry, dict)]
 
 
-def declarations(environ):
-    """The program declarations, or [] where they cannot be read."""
+def declarations(environ, group="programs"):
+    """The declarations of `group`, programs or standing, or [] where they
+    cannot be read."""
     override = environ.get("WEB_TOOLS_PROGRAMS")
     if override:
-        return _read_programs_file(os.path.expanduser(override))
-    merged = _read_programs_file(PROGRAMS)
-    seen = {p.get("name") for p in merged if p.get("name")}
+        return _read_programs_file(os.path.expanduser(override), group)
     arch = archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-    if arch:
-        # standing-sessions.py saves what it last read from GitHub's main; the
-        # checkout's own manifest is as old as its last pull.
-        saved = os.path.join(arch, ".git", "standing-declarations.json")
-        for p in _read_programs_file(saved if os.path.isfile(saved) else os.path.join(arch, ".web-tools.json")):
-            name = p.get("name")
-            if not name or name not in seen:
-                if name:
-                    seen.add(name)
-                merged.append(p)
-    return merged
+    if not arch:
+        return []
+    # standing-sessions.py saves what it last read from GitHub's main; the
+    # checkout's own manifest is as old as its last pull.
+    saved = os.path.join(arch, ".git", "standing-declarations.json")
+    return _read_programs_file(saved if os.path.isfile(saved) else os.path.join(arch, ".web-tools.json"), group)
 
 
-def standing(environ):
-    """The program whose declared `session` is this cloud session, or None."""
+def standing(environ, group="programs"):
+    """The program whose declared `session` is this cloud session, or None;
+    with `group` "standing", the role of the owner's cast."""
     remote = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     key = remote.split("_", 1)[1] if "_" in remote else ""
     if not key:
         return None
-    for program in declarations(environ):
+    for program in declarations(environ, group):
         declared = str(program.get("session") or "")
         if "_" in declared and declared.split("_", 1)[1] == key and program.get("name"):
             return program
     return None
 
 
+# A standing role's `page` with a page in the Web Tools app: a cabinet member's
+# role page, or a document in a program's folder.
+ROLE_PAGE = re.compile(r"(?:personas/(?P<persona>[\w-]+)/role\.md|programs/(?P<program>[\w-]+)/.+)")
+
+
 def closing(environ):
-    """The closing link: the emoji of the program it links, else `‹⋯›`."""
+    """The closing link: the emoji of the program it links, else `‹⋯›`. A
+    session holding a role of the owner's cast closes on the role's emoji,
+    linking the persona's page, or the program whose folder holds the role
+    page."""
     program = standing(environ)
+    role = None if program else standing(environ, "standing")
+    page = ROLE_PAGE.fullmatch(str(role.get("page") or "")) if role else None
+    if page:
+        emoji = str(role.get("emoji") or "").strip()
+        return f"[{emoji or '`‹⋯›`'}]({cite(page.lastgroup, name=page[page.lastgroup])})"
     name = program["name"] if program else "sessions"
     if not program:
         program = next((p for p in declarations(environ) if p.get("name") == name), {})
@@ -417,14 +418,13 @@ def owner_words(entry):
 
 
 def count_owner(transcript, state):
-    """Bring the owner-message count and the first message's time up to the
+    """Bring the owner-message count and the last message's time up to the
     transcript's last whole line, reading only what the state does not cover."""
     size = os.path.getsize(transcript)
-    seen, count, first = state.get("seen"), state.get("owner"), state.get("first")
-    last = state.get("last")
+    seen, count, last = state.get("seen"), state.get("owner"), state.get("last")
     if (state.get("transcript") != transcript or not isinstance(seen, int)
             or not isinstance(count, int) or not 0 <= seen <= size):
-        seen, count, first, last = 0, 0, None, None
+        seen, count, last = 0, 0, None
     with open(transcript, "rb") as fh:
         fh.seek(seen)
         for raw in fh:
@@ -440,9 +440,8 @@ def count_owner(transcript, state):
             if owner_words(entry) is None:
                 continue
             count += 1
-            first = first or entry.get("timestamp")
             last = entry.get("timestamp") or last
-    state.update(transcript=transcript, seen=seen, owner=count, first=first, last=last)
+    state.update(transcript=transcript, seen=seen, owner=count, last=last)
 
 
 def tail_facts(transcript):
@@ -583,126 +582,133 @@ def archive(root):
     return ""
 
 
-def origin_slug(repo):
-    """A checkout's owner/repo, lowercased, read from its git config's origin
-    without running git, or ""."""
-    try:
-        _, common = git_dirs(repo)
-        with open(os.path.join(common, "config"), encoding="utf-8") as fh:
-            config = fh.read()
-    except OSError:
-        return ""
-    section = re.search(r'\[remote "origin"\]([^\[]*)', config)
-    url = re.search(r"^\s*url\s*=\s*(\S+)", section.group(1), re.M) if section else None
-    slug = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$", url.group(1)) if url else None
-    return f"{slug.group(1)}/{slug.group(2)}".lower() if slug else ""
-
-
-def engine():
-    """governing-docs.py, loaded by path since its name is hyphenated."""
+def propositions():
+    """skills/documentation/propositions.py, whose awaited() says which
+    documents wait on the owner."""
     import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "governing_docs", os.path.join(os.path.dirname(os.path.abspath(__file__)), "governing-docs.py"))
+    spec = importlib.util.spec_from_file_location("propositions", os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), os.pardir, "documentation", "propositions.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def _read_folder_json(folder, short):
+def inquiry_text():
+    """skills/inquiries/inquiry_text.py, which reads a record's Markdown or JSON."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("inquiry_text", os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), os.pardir, "inquiries", "inquiry_text.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def front_value(text, key):
+    """A key of a Markdown record's frontmatter, unquoted, or ""."""
+    head = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)
+    found = re.search(rf"^{key}:[ \t]*(.*?)[ \t]*$", head.group(1), re.M) if head else None
+    return found.group(1).strip("\"'") if found else ""
+
+
+def batch(out, want):
+    """{name: text} from what `git cat-file --batch` printed for the names
+    `want`, one that is not there left out; None where the output ends early."""
+    text, at = {}, 0
+    for name in want:
+        end = out.find(b"\n", at)
+        if end < 0:
+            return None
+        head = out[at:end].split()
+        at = end + 1
+        if len(head) == 3 and head[1] == b"blob":
+            text[name] = out[at:at + int(head[2])].decode("utf-8", "replace")
+            at += int(head[2]) + 1
+    return text
+
+
+def open_items(store, short, role="", program=False):
+    """What waits, as ([proposition numbers], [inquiry ids]), on the archive's
+    fetched origin/main: for `role` where one is given, its open inquiries too
+    where it is a `program`, else for the session `short`. One git grep names
+    the files that hold the role or the session, and one cat-file reads those
+    alone. ([], []) where the archive has no origin/main, and None where git
+    could not answer, which is no count of nothing."""
+    ref = "origin/main"
+
+    def git(*args, data=None):
+        return subprocess.run(["git", "-c", "gc.auto=0", "-C", store, *args], input=data, capture_output=True,
+                              timeout=2, check=False)
+    word = role or short
+    asks = ["-e", f'"{"role" if role else "session"}": *"{word}"'] + (["-e", f"^program: *[\"']?{word}", "-e", f'^ *"program": *"{word}"'] if program else [])
     try:
-        files = sorted(n for n in os.listdir(folder) if n.startswith(short + "-") and n.endswith(".json"))
-    except OSError:
-        return []
-    out = []
-    for name in files:
+        found = git("grep", "-lzE", *asks, ref, "--", ":(glob)propositions/*.json", *([":(glob)inquiries/*.md", ":(glob)inquiries/*.json"] if program else []))
+        if found.returncode > 1:   # 1 is that no file has it
+            return ([], []) if git("rev-parse", "-q", "--verify", ref).returncode else None
+        paths = [h.partition(":")[2] for h in found.stdout.decode("utf-8", "replace").split("\0") if h]
+        numbers = [m.group(1) for p in paths if (m := re.fullmatch(r"propositions/(\d+)\.json", p))]
+        # A record's JSON file is read in place of its Markdown one, where it has both.
+        records = sorted({p.rpartition(".")[0] for p in paths if p.startswith("inquiries/")})
+        if not numbers and not records:
+            return [], []
+        want = [".web-tools.json", *(f"propositions/{n}{end}" for n in numbers for end in (".json", ".decisions.jsonl")),
+                *(r + end for r in records for end in (".json", ".md"))]
+        text = batch(git("cat-file", "--batch", data="".join(f"{ref}:{p}\n" for p in want).encode()).stdout, want)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if text is None:
+        return None
+    try:
+        hidden = json.loads(text.get(".web-tools.json") or "{}").get("hidden") or []
+    except (ValueError, AttributeError):
+        hidden = []
+    waiting, PR = [], propositions() if numbers else None
+    for n in numbers:
         try:
-            with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                obj = json.load(fh)
-        except (OSError, ValueError):
+            p = json.loads(text[f"propositions/{n}.json"])
+            rows = [json.loads(l) for l in text.get(f"propositions/{n}.decisions.jsonl", "").splitlines() if l.strip()]
+            docs = [p["documents"][i - 1] for i in PR.awaited(p, rows)]
+        except (KeyError, TypeError, ValueError):
+            continue  # the view leaves out a record it cannot read, too
+        docs = [d for d in docs if re.split(r"[@#:]", str(d.get("file") or ""))[0] not in hidden]
+        if docs and (p.get("role") == role if role else any(d.get("session") == short for d in docs)):
+            waiting.append(int(n))
+    inquiries, IT = [], inquiry_text() if records else None
+    for r in records:
+        try:
+            record = IT.as_markdown(text.get(r + ".json") or text.get(r + ".md", ""))
+        except (KeyError, TypeError, ValueError):
             continue
-        if isinstance(obj, dict):
-            out.append({"slug": name[len(short) + 1:-5], **obj})
-    return out
-
-
-def awaiting(repos, names, store, short):
-    """The count of documents still waiting on the owner's sign-off, and the
-    slug of the session's first held release, or ""."""
-    held = {}
-    for folder in ("doc-releases", "doc-holds"):  # doc-holds/ wins on a shared slug
-        held.update({r["slug"]: r for r in _read_folder_json(os.path.join(store, folder), short)})
-    held.update(proposed(store, short))
-    return waiting(list(held.values()), repos, names, short)
-
-
-def _load_json(*path):
-    try:
-        with open(os.path.join(*path), encoding="utf-8") as fh:
-            obj = json.load(fh)
-    except (OSError, ValueError):
-        return {}
-    return obj if isinstance(obj, dict) else {}
-
-
-def proposed(store, short):
-    """The session's proposition documents in the archive checkout, keyed and
-    named as its holds were; {} before the store is converted."""
-    folder, out = os.path.join(store, "propositions"), {}
-    ids = {k: v for k, v in _load_json(folder, "ids.json").items() if k.startswith(short + "-")}
-    for n in sorted({n for v in ids.values() for n in (v if isinstance(v, list) else [v])}):
-        for i, d in enumerate(_load_json(folder, f"{n}.json").get("documents") or [], 1):
-            if isinstance(d, dict) and d.get("session") == short:
-                out[f"{n}-{i}"] = {**d, "id": f"{short}-{d.get('slug')}"}
-    return out
-
-
-def waiting(releases, repos, names, short):
-    """awaiting's count and slug from the session's doc-releases as parsed
-    JSON, so user-call.py's `brief` counts ✍️ the way this line does."""
-    latest = {}
-    for call in releases or []:
-        if not isinstance(call, dict):
-            continue
-        is_open = call.get("status") == "held"
-        if not str(call.get("id") or short + "-").startswith(short + "-"):
-            continue
-        named = re.fullmatch(r"([^/\s]+/[^@:\s]+)(?:@[^:\s]+)?:(\S+)", str(call.get("file") or ""))
-        if not named:
-            continue
-        key, when = (named.group(1).lower(), named.group(2)), str(call.get("created") or "")
-        if key not in latest or when >= latest[key][0]:
-            latest[key] = (when, is_open, str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
-    open_calls = sorted((when, slug) for when, is_open, slug in latest.values() if is_open)
-    # A changed document that no release names waits too. Documents with
-    # the same text in one checkout are one document: a copy the commit hook
-    # writes from its source (skills/default/ from docs/) is signed off with it.
-    uncalled = set()
-    test = None
-    for repo, found in zip(repos, names):
-        found = [rel for rel in found if rel.endswith((".md", ".json"))]
-        if not found:
-            continue
-        test = test or engine()
-        cache, slug, groups = {}, origin_slug(repo), {}
-        for rel in found:
-            if not test.documentation(repo, rel, cache):
-                continue
-            try:
-                with open(os.path.join(repo, rel), "rb") as fh:
-                    text = fh.read()
-            except OSError:
-                text = rel.encode()
-            groups.setdefault(text, []).append((slug, rel))
-        uncalled.update(tuple(g[0]) for g in groups.values() if not any(k in latest for k in g))
-    return len(open_calls) + len(uncalled), open_calls[0][1] if open_calls else ""
+        if [front_value(record, k) for k in ("program", "status")] == [role, "open"] and front_value(record, "id"):
+            inquiries.append(r[len("inquiries/"):])
+    return sorted(waiting), sorted(inquiries)
 
 
 HEARD_EVERY = 120  # seconds between background fetches of the archive
+FETCH_MARGIN = 200  # commits a shallow archive's fetch reaches past what it is known to be behind
+
+
+def fetch_bound(git):
+    """The history limit for a shallow archive's fetch, as arguments; none for a
+    full one, which a limit would make shallow. Without it, a merge on main whose
+    other parent is older than the checkout's history brings that whole history:
+    gigabytes, cut off by the 90 s limit at each try, each try leaving its part
+    in .git/objects/pack. The depth is the commits the checkout is behind its
+    last fetched main and a margin for those since, so its own commits keep their
+    place on main. --shallow-since does not serve: it cuts at that merge itself."""
+    if git("rev-parse", "--is-shallow-repository").strip() != b"true":
+        return []
+    behind = git("rev-list", "--count", "HEAD..origin/main").decode().strip()
+    return [f"--depth={(int(behind) if behind.isdigit() else 0) + FETCH_MARGIN}"]
 
 
 def heard(store, short, state, now):
-    """One line naming this session's calls or doc-releases that gained an answer,
-    decision, or comment since the last prompt, or ""."""
+    """One line naming this session's calls or propositions that gained an answer,
+    decision, or comment since the last prompt, or "". What a session wrote
+    itself is no news to it. A call or proposition met for the first time counts
+    what came after the last prompt, so one filed and answered in between is
+    named, and the old decisions on a proposition joined late are not. Where git
+    could not read them all, nothing is said or saved, and the next prompt asks
+    again from the same place."""
     def git(*args, data=None):
         try:
             return subprocess.run(["git", "-c", "gc.auto=0", "-C", store, *args], input=data, capture_output=True,
@@ -712,12 +718,15 @@ def heard(store, short, state, now):
     if now - float(state.get("heard_fetch") or 0) >= HEARD_EVERY:
         state["heard_fetch"] = now
         try:
-            subprocess.Popen(["timeout", "90", "git", "-c", "gc.auto=0", "-C", store, "fetch", "-q", "origin", "main"],
+            subprocess.Popen(["timeout", "90", "git", "-c", "gc.auto=0", "-C", store, "fetch", "-q",
+                              *fetch_bound(git), "origin", "main"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
         except OSError:
             pass
     listed = git("ls-tree", "-z", "--name-only", "origin/main", "user-calls/", "doc-releases/", "doc-holds/", "propositions/").decode("utf-8", "replace").split("\0")
+    if not listed[0]:
+        return ""
     mine_calls = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
                   and not p.endswith(".answers.json")]
     # A doc hold lies in doc-holds/ or doc-releases/; doc-holds/ wins on a shared id.
@@ -731,29 +740,32 @@ def heard(store, short, state, now):
         ids = {}
     home.update({str(n): "propositions" for k, v in ids.items() if k.startswith(short + "-") for n in (v if isinstance(v, list) else [v])})
     mine_rels = sorted(home)
+    since, until = str(state.get("heard_at") or ""), iso(now)[:19]
     if not mine_calls and not mine_rels:
+        state["heard_at"] = until
         return ""
     answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.startswith("user-calls/") and p.endswith(".answers.jsonl")}
     decisions = {n for n in mine_rels if f"{home[n]}/{n}.decisions.jsonl" in listed}
     want = ([f"origin/main:user-calls/{n}.answers.jsonl" for n in mine_calls if n in answers]
             + [f"origin/main:{home[n]}/{n}.decisions.jsonl" for n in mine_rels if n in decisions]
             + ["origin/main:notes/notes.jsonl"])
-    out, blobs, at = git("cat-file", "--batch", data="\n".join(want).encode() + b"\n"), {}, 0
-    for spec in want:
-        nl = out.find(b"\n", at)
-        if nl < 0:
-            break
-        head = out[at:nl].split()
-        if len(head) == 3 and head[1] == b"blob":
-            size = int(head[2])
-            blobs[spec] = out[nl + 1:nl + 1 + size].decode("utf-8", "replace")
-            at = nl + 1 + size + 1
-        else:
-            at = nl + 1
-    counts = {n: [sum(1 for l in blobs.get(f"origin/main:user-calls/{n}.answers.jsonl", "").splitlines() if l.strip()), 0]
-              for n in mine_calls}
-    rel_counts = {n: [sum(1 for l in blobs.get(f"origin/main:{home[n]}/{n}.decisions.jsonl", "").splitlines() if l.strip()), 0]
-                  for n in mine_rels}
+    blobs = batch(git("cat-file", "--batch", data="\n".join(want).encode() + b"\n"), want)
+    if blobs is None:
+        return ""
+
+    def rows(path):
+        """[(when it was written, whether another than this session wrote it)]"""
+        out = []
+        for l in blobs.get(f"origin/main:{path}", "").splitlines():
+            if l.strip():
+                try:
+                    row = json.loads(l)
+                    out.append((str(row.get("at") or "")[:19], not str(row.get("by") or "").endswith(short)))
+                except (ValueError, AttributeError):
+                    out.append(("", True))
+        return out
+    counts = {n: [rows(f"user-calls/{n}.answers.jsonl"), []] for n in mine_calls}
+    rel_counts = {n: [rows(f"{home[n]}/{n}.decisions.jsonl"), []] for n in mine_rels}
     for line in blobs.get("origin/main:notes/notes.jsonl", "").splitlines():
         about = re.search(r'"about":\s*"[^"]*:(user-calls|doc-releases|doc-holds|propositions)/(' + re.escape(short) + r'-[^"]+|\d+)\.json"', line)
         if not about:
@@ -763,28 +775,26 @@ def heard(store, short, state, now):
             continue
         target = counts if about.group(1) == "user-calls" else rel_counts
         if about.group(2) in target:
-            target[about.group(2)][1] += 1
+            target[about.group(2)][1].append(((re.search(r'"at":\s*"([^"]*)"', line) or [None, ""])[1][:19], True))
     seen = state.get("heard") if isinstance(state.get("heard"), dict) else {}
     news, rel_news = [], []
     for bucket, dst, key_pre in ((counts, news, ""), (rel_counts, rel_news, "release:")):
-        for n, (a, c) in sorted(bucket.items()):
-            sk = key_pre + n
-            was = seen.get(sk)
-            if isinstance(was, list) and len(was) == 2:
-                kind = "decision" if key_pre else "answer"
-                more = [f"{a - was[0]} new {kind}" + ("s" if a - was[0] > 1 else "")] if a > was[0] else []
-                more += [f"{c - was[1]} new comment" + ("s" if c - was[1] > 1 else "")] if c > was[1] else []
-                if more:
-                    dst.append(f"{n} ({', '.join(more)})")
-            seen[sk] = [a, c]
-    state["heard"] = seen
+        for n, sides in sorted(bucket.items()):
+            was, more = seen.get(key_pre + n), []
+            for k, (side, kind) in enumerate(zip(sides, ("decision" if key_pre else "answer", "comment"))):
+                fresh = (side[was[k]:] if isinstance(was, list) and len(was) == 2 else
+                         [row for row in side if since and row[0] > since])
+                new = sum(others for _, others in fresh)
+                more += [f"{new} new {kind}" + ("s" if new > 1 else "")] if new else []
+            if more:
+                dst.append(f"{n} ({', '.join(more)})")
+            seen[key_pre + n] = [len(side) for side in sides]
+    state["heard"], state["heard_at"] = seen, until
     msgs = []
     if news:
-        msgs.append("Your user calls changed since the last prompt: " + "; ".join(news)
-                    + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
+        msgs.append(wording("calls").format(news="; ".join(news)))
     if rel_news:
-        msgs.append("Your doc releases changed since the last prompt: " + "; ".join(rel_news)
-                    + ". Read them with doc-release.py decisions <id>.")
+        msgs.append(wording("propositions").format(news="; ".join(rel_news)))
     return " ".join(msgs)
 
 
@@ -805,116 +815,6 @@ def branch_page(repos, counts, cwd):
         return ""
     branch = git("symbolic-ref", "--short", "-q", "HEAD")
     return cite("branch", repo=f"{slug.group(1)}/{slug.group(2)}", branch=branch)
-
-
-def cloud_id(environ):
-    """This session's claude.ai id, the part after the prefix in
-    CLAUDE_CODE_REMOTE_SESSION_ID (cse_<id>), which is the part after
-    session_ in the Claude-Session trailer its commits carry; or ""."""
-    raw = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
-    found = re.fullmatch(r"(?:cse_|session_)?([A-Za-z0-9]{12,})", raw)
-    return found.group(1) if found else ""
-
-
-def landed(repos, cloud):
-    """The HTML pages on each checkout's origin/main that a commit carrying
-    this session's trailer added or changed and that are still there, as
-    (checkout, path) pairs, one per page across checkouts of one repository.
-    Git only, two commands a checkout, the logs side by side."""
-    import subprocess
-    if not cloud:
-        return []
-    runs, seen = [], set()
-    for repo in repos:
-        try:
-            common = git_dirs(repo)[1]
-        except OSError:
-            continue
-        if common in seen:
-            continue
-        seen.add(common)
-        try:
-            runs.append((repo, subprocess.Popen(
-                ["git", "-C", repo, "log", "origin/main", f"--since={LANDED_SINCE}", "-F",
-                 f"--grep=Claude-Session: https://claude.ai/code/session_{cloud}",
-                 "--diff-filter=AMR", "--name-only", "-z", "--format="],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)))
-        except OSError:
-            pass
-    found = []
-    for repo, run in runs:
-        try:
-            out, _ = run.communicate(timeout=4)
-        except subprocess.TimeoutExpired:
-            run.kill()
-            continue
-        if run.returncode != 0:
-            continue
-        pages = sorted({p for p in out.decode("utf-8", "replace").split("\0")
-                        if p.endswith((".html", ".htm")) and p != "pages/index.html"})
-        if not pages:
-            continue
-        try:
-            there = subprocess.run(["git", "-C", repo, "ls-tree", "-z", "--name-only", "origin/main", "--", *pages],
-                                   capture_output=True, text=True, timeout=4)
-        except (OSError, subprocess.SubprocessError):
-            continue
-        found += [(repo, p) for p in there.stdout.split("\0") if p]
-    return found
-
-
-def fetch_main(repos, state, now):
-    """Fetches origin/main in each checkout in the background, at most every
-    LANDED_FETCH seconds, so a merge made on GitHub reaches the 📄 count by a
-    later prompt without this run waiting on the network."""
-    import subprocess
-    if now - float(state.get("fetched") or 0) < LANDED_FETCH:
-        return
-    state["fetched"] = now
-    for repo in repos:
-        try:
-            subprocess.Popen(["timeout", "90", "git", "-C", repo, "fetch", "-q", "origin", "main"],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             start_new_session=True)
-        except OSError:
-            pass
-
-
-def pages_mark(repos, environ):
-    """The 📄N mark: N pages this session put on main, linking the floor
-    panel's Pages list narrowed to the session's work; or ""."""
-    cloud = cloud_id(environ)
-    count = len(landed(repos, cloud))
-    return f"[📄{count}]({cite('session-pages', cloud=cloud)})" if count else ""
-
-
-def render_links_script(root):
-    """session-render-links.py: beside this file when it runs from a web-tools
-    checkout (skills/hooks/ -> python/), else in one of the session's
-    checkouts, since the installed plugin is a copy of skills/ alone and has
-    no python/ folder beside it. None where neither holds it."""
-    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir)
-    for base in [here, *checkouts(root)]:
-        script = os.path.normpath(os.path.join(base, "python", "session-render-links.py"))
-        if os.path.isfile(script):
-            return script
-    return None
-
-
-def branch_mark(root):
-    """The 🌿N mark, from session-render-links.py's branch_mark(), or "" on
-    any failure or where render_links_script() finds no copy of that script."""
-    script = render_links_script(root)
-    if not script:
-        return ""
-    try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("_session_render_links", script)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.branch_mark(root)
-    except Exception:
-        return ""
 
 
 KILO, DAY, HOUR, MINUTE = "k", "d", "h", "m"
@@ -988,16 +888,17 @@ def main():
     path = os.path.join(temp_dir(), "session-detail-caption", session)
     state = load(path)
 
-    repos = checkouts(root)
-    moved = mark(repos)
-    if event == "PostToolUse" and state.get("mark") == moved and "waiting" in state:
-        return
-    names = changed(repos)
-    counts = [len(found) for found in names]
     store = archive(root)
-    waiting, call = awaiting(repos, names, store, session[:8]) if store else (0, "")
+    moved = mark([store]) if store else ""
+    if event == "PostToolUse" and state.get("mark") == moved and "open" in state:
+        return
+    program = standing(os.environ)
+    held = program or standing(os.environ, "standing")
+    role = held["name"] if held else ""
+    items = open_items(store, session[:8], role, bool(program)) if store else ([], [])
+    waiting, inquiries = map(len, items) if items else ("?", "?" if program else 0)
     state["mark"] = moved
-    if event == "PostToolUse" and state.get("waiting") == waiting:
+    if event == "PostToolUse" and (not items or state.get("open") == [waiting, inquiries]):
         save(path, state)
         return
 
@@ -1017,7 +918,8 @@ def main():
         url = (cite("turn", short=session[:8], at=ask) if isinstance(ask, str) and ask
                else cite("session", short=session[:8]))
     else:
-        url = branch_page(repos, counts, str(payload.get("cwd") or root))
+        repos = checkouts(root)
+        url = branch_page(repos, [len(found) for found in changed(repos)], str(payload.get("cwd") or root))
         if url:
             glyph = "🗨️"
     shown = counted(count, started_by(event, payload))
@@ -1025,27 +927,17 @@ def main():
     if context:
         parts.append(f"`{(context + 500) // 1000}{KILO}`")
     if waiting:
-        short = session[:8]
-        calls = cite("session-calls", short=short, call=call)
-        parts.append(f"[✍️{waiting}]({calls})")
-    deck = branch_mark(root)
-    if deck:
-        parts.append(deck)
-    landed_pages = pages_mark(repos, os.environ)
-    if landed_pages:
-        parts.append(landed_pages)
-    if event == "UserPromptSubmit" and cloud_id(os.environ) and os.environ.get("SESSION_RENDER_LINKS_NO_GH") != "1":
-        fetch_main(repos, state, now)
+        parts.append(f"[🗳️{waiting}]({cite('role-props', name=role) if role else cite('session-props', short=session[:8])})")
+    if inquiries:
+        parts.append(f"[🎫{inquiries}]({cite('program-inquiries', name=role)})")
     parts.append(closing(os.environ))
 
     news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""
-    state["waiting"] = waiting
+    state["open"] = [waiting, inquiries] if items else None
     save(path, state)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": event,
-        "additionalContext": joined([f"`{clock(now)}`"] + parts)
-                             + "\nClose the reply with that line, unchanged, as its session detail caption."
-                             + (f"\n{news}" if news else ""),
+        "additionalContext": joined([f"`{clock(now)}`"] + parts) + "\n" + wording("close") + (f"\n{news}" if news else ""),
     }}))
 
 

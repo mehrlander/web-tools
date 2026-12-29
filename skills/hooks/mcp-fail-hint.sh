@@ -5,7 +5,7 @@
 # (measured 2026-08-02, when tool_name and error were in the payload too).
 # additionalContext is the output that reaches the model. The payload rides an
 # env var because the heredoc program occupies stdin.
-HOOK_PAYLOAD="$(cat)" python3 - <<'PY'
+HOOK="${BASH_SOURCE[0]}" HOOK_PAYLOAD="$(cat)" python3 - <<'PY' 2>/dev/null || exit 0
 import json, os, sys
 try:
     d = json.loads(os.environ.get("HOOK_PAYLOAD", "") or "{}")
@@ -14,8 +14,9 @@ except Exception:
 err, tool = str(d.get("error", "")), str(d.get("tool_name", ""))
 if not tool.startswith("mcp__") or ("-32003" not in err and "requires approval" not in err.lower()):
     sys.exit(0)
-hint = (f"{tool} was refused by its connector's own approval check, for which a cloud session can show no prompt. "
-        "Reissuing it or asking the owner to approve it does not clear it. For GitHub, make the call with `gh api`. "
-        "For another service, tell the owner which call this session cannot make.")
+sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
+import strings_file
+wording = strings_file.read("hook-strings.csv")
+hint = wording("mcp_fail_hint").format(tool=tool)
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": hint}}))
 PY

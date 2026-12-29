@@ -49,7 +49,6 @@ SILENCE = {
     "done, not recorded": "Nothing changes in the work; the item stays in the queue and is counted as waiting.",
     "overtaken": "Nothing is lost; the item asks about work that later work replaced.",
     "consequence of another call": "The item waits on its parent; answering the parent settles it.",
-    "document follows code": "The document keeps stating something the code does not do.",
     "shipped without the answer": "What shipped stays; the default is to keep it.",
     "recurring duplicate": "Each repeat waits separately for one answer that covers all of them.",
     "partly answered by later work": "The done items stay listed as open, beside the ones that still need an answer.",
@@ -75,8 +74,22 @@ def age_days(stamp, now):
     return (now - t).days
 
 
+TRACKING = re.compile(r"(utm(_\w+)?|fbclid|gclid)(=|$)", re.I)
+
+
 def norm_url(u):
-    return re.sub(r"[?#].*$", "", u.strip()).rstrip("/").lower()
+    """An address as it is compared: no fragment, no tracking word. The rest of the
+    query stays, since it can be what names the page (watch?v=...)."""
+    page, _, query = u.strip().partition("#")[0].partition("?")
+    kept = "&".join(q for q in query.split("&") if q and not TRACKING.match(q))
+    return page.rstrip("/").lower() + ("?" + kept if kept else "")
+
+
+def parsed(text, what):
+    try:
+        return json.loads(text)
+    except ValueError as e:
+        raise ReadFailed(f"{what} does not parse: {e}")
 
 
 # ---------------------------------------------------------------------------
@@ -301,10 +314,10 @@ def sweep(calls, errands, world, now=None, calls_only=False, errands_only=False)
             rows.append({"item": c["id"], "type": "call", "kind": c.get("kind"), "question": c.get("question"),
                          "link": world.call_link(c["id"]), "verdict": v, "best": best, "findings": fs})
     if not calls_only:
-        dups = check_errand_duplicates(errands, world)
+        dups = check_errand_duplicates([e for e in errands if not e.get("unread")], world)
         for e in errands:
-            fs = []
-            for chk in ERRAND_CHECKS:
+            fs = [finding("not checked", "", e["unread"])] if e.get("unread") else []
+            for chk in ERRAND_CHECKS if not fs else ():
                 try:
                     fs += chk(e, world)
                 except ReadFailed as x:
@@ -367,12 +380,18 @@ class World:
         key = (path, raw)
         if key not in self._cache:
             args = ["gh", "api", path] + (["-H", "Accept: application/vnd.github.raw"] if raw else [])
-            r = subprocess.run(args, capture_output=True)
-            if r.returncode:
+            try:
+                r = subprocess.run(args, capture_output=True, timeout=60)
                 err = r.stderr.decode("utf-8", "replace")
-                self._cache[key] = None if ("404" in err or "Not Found" in err) else ReadFailed(f"gh api {path}: {err.strip()[:120]}")
-            else:
-                self._cache[key] = r.stdout.decode("utf-8", "replace") if raw else json.loads(r.stdout or b"null")
+                if not r.returncode:
+                    text = r.stdout.decode("utf-8", "replace")
+                    self._cache[key] = text if raw else parsed(text or "null", f"gh api {path}")
+                else:
+                    self._cache[key] = None if ("404" in err or "Not Found" in err) else ReadFailed(f"gh api {path}: {err.strip()[:120]}")
+            except (OSError, subprocess.TimeoutExpired) as e:
+                self._cache[key] = ReadFailed(f"gh api {path}: {'no answer in 60 s' if isinstance(e, subprocess.TimeoutExpired) else e}")
+            except ReadFailed as e:
+                self._cache[key] = e
         v = self._cache[key]
         if isinstance(v, ReadFailed):
             raise v
@@ -394,7 +413,7 @@ class World:
         if cid in self.calls():
             return self.calls()[cid]
         text = self.store.read(f"{cid}.json")
-        return json.loads(text) if text else None
+        return parsed(text, f"call {cid}") if text else None
 
     def call_link(self, cid):
         return self.PAGE.format(repo=self.repo, path=self.store.path, id=cid)
@@ -414,12 +433,15 @@ class World:
         self._results = names("errands/results/")
         out = []
         for eid in sorted(names("errands/requests/") - self._results):
-            out.append(json.loads(self._git("show", f"origin/background:errands/requests/{eid}.json")))
+            try:
+                out.append(parsed(self._git("show", f"origin/background:errands/requests/{eid}.json"), "the request"))
+            except ReadFailed as x:
+                out.append({"id": eid, "unread": str(x)})
         return out
 
     def closed_errands(self):
         if not hasattr(self, "_closed"):
-            self._closed = [json.loads(self._git("show", f"origin/background:errands/results/{i}.json"))
+            self._closed = [parsed(self._git("show", f"origin/background:errands/results/{i}.json"), f"result {i}")
                             for i in sorted(self._results)]
         return self._closed
 
@@ -449,19 +471,16 @@ class World:
     def captured_urls(self):
         if not hasattr(self, "_captured"):
             sha = self._git("rev-parse", "origin/main").strip()
-            r = subprocess.run(["git", "-C", self.store.repo, "grep", "-h", "-o", "-E",
+            r = subprocess.run(["git", "-C", self.store.repo, "grep", "-o", "-E",
                                 '^  "url": "[^"]+"', "origin/main", "--", "captures/*.json"], capture_output=True)
             if r.returncode not in (0, 1):
                 raise ReadFailed("git grep captures: " + r.stderr.decode()[:120])
-            files = subprocess.run(["git", "-C", self.store.repo, "grep", "-l", "-E", '^  "url": "', "origin/main", "--",
-                                    "captures/*.json"], capture_output=True).stdout.decode().splitlines()
-            self._captured = {}
-            for f in files:
-                path = f.split(":", 1)[1]
-                text = self._git("show", f"origin/main:{path}")
-                m = re.search(r'^  "url": "([^"]+)"', text, re.M)
-                if m:
-                    self._captured[norm_url(m.group(1))] = f"https://github.com/{self.repo}/blob/{sha}/{path}"
+            self._captured, seen = {}, set()
+            for line in r.stdout.decode("utf-8", "replace").splitlines():
+                path, _, url = line.split(":", 1)[1].partition(':  "url": "')
+                if path not in seen:    # a capture's own address is its first
+                    seen.add(path)
+                    self._captured[norm_url(url[:-1])] = f"https://github.com/{self.repo}/blob/{sha}/{path}"
         return self._captured
 
 
@@ -474,7 +493,12 @@ def main(argv):
     m = re.search(r"github\.com[/:]([^/]+/[^/.]+)", url)
     world = World(store, m.group(1) if m else "mehrlander/web-tools-private")
     calls = [c for c in world.calls().values() if c.get("status") == "open"]
-    errands = [] if "--calls-only" in argv else world.errands()
+    errands = []
+    if "--calls-only" not in argv:
+        try:
+            errands = world.errands()
+        except ReadFailed as x:
+            print(f"errands not read: {x}", file=sys.stderr)
     if only:
         keep = set(only.split(","))
         calls = [c for c in calls if c["id"] in keep]

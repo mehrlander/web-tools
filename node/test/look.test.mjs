@@ -52,6 +52,13 @@ test('an absent anchor says so on screen rather than landing nowhere', async () 
   assert.equal(card(w).querySelector('[data-look-anchor]').textContent, 'nowhere');
 });
 
+test('a saved link that wrote id:<id> or at:<name> lands on the name after the prefix', () => {
+  const w = realm('<p id="card">a</p><p data-at="row">b</p><p data-at="id:row">c</p>');
+  const text = (at) => w.Look.find(at)?.textContent;
+  assert.deepEqual(['id:card', 'at:row', 'id:row', 'id:none'].map(text), ['a', 'b', 'c', undefined],
+    'an element named with the prefix itself is found first');
+});
+
 test('a page that says it is busy is waited for past the anchor wait, then answered', async () => {
   // The session page marks itself aria-busy while it reads a record of several
   // megabytes; its marks exist only after that.

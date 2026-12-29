@@ -15,7 +15,8 @@ Content position names, and nothing else:
           session and hits, the web-tools code map, the budget-drs lineage pipeline, and the
           path columns of the registries in web-tools docs/registries.csv
   tier 2  hand-written links: Markdown links in files no generator writes, an inquiry's and
-          a task's prose links, and home's thread manifests
+          a task's prose links, a proposition an inquiry names by its number or older id,
+          and home's thread manifests
   tier 4  a file's place, which nobody wrote: the nearest folder README.md above a file no
           other edge reaches, so the record that describes a folder also reaches its files.
           A repository's root README.md is not used, since it would reach every file
@@ -37,6 +38,7 @@ Writes to <private>/state/connected-web/:
                        reason, clause; one row per occurrence, sorted
   backlinks/inquiry.json  per inquiry id, the records and files that link to it, one entry
                        per source and field with its count, label, clause and address
+  backlinks/proposition.json  the same per proposition number
   unresolved.csv       every missing target, with its field, edge count and first sources
   summary.json         the commit each repository was read at, and counts per tier and field
 
@@ -49,18 +51,22 @@ from urllib.parse import unquote
 
 OWNER = 'mehrlander'
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(HERE, 'skills', 'inquiries'))
+import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
 SITE = 'https://mehrlander.github.io/web-tools/'
 OUT_REL = 'state/connected-web'
 # Folders that moved: an address written before the move still names one file.
 MOVES = [('tracker/inquiries/', 'inquiries/'), ('user-calls/', 'user-calls/closed/')]
 TIER1 = ['inquiry ## Related', 'inquiry program', 'user-call inquiry_record', 'user-call materials', 'note about',
          'note finding.subjects', 'find session', 'find hits', 'code-map', 'lineage', 'registry']
-TIER2 = ['inquiry prose link', 'task body link', 'thread manifest link', 'Markdown link']
+TIER2 = ['inquiry prose link', 'inquiry names proposition', 'task body link', 'thread manifest link', 'Markdown link']
 FOLDER = 'folder README'                        # tier 4, derived in Estate.contained
 
 SCRIPT_EXT = {'py', 'js', 'mjs', 'cjs', 'sh', 'ps1', 'psm1', 'cs', 'm', 'ts', 'bas', 'vba', 'bat', 'cmd'}
 IMAGE_EXT = {'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico'}
 LINK = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+"[^"]*")?\s*\)')
+# 'proposition 40', or an older id such as e39dc56a-lenovo-checks.
+PROPOSITION = re.compile(r'\b[Pp]roposition (\d+)\b|(?<![\w/-])([0-9a-f]{8}-[a-z0-9]+(?:-[a-z0-9]+)*)(?![\w-])')
 PATHISH = re.compile(r'[\w@.-]+(?:/[\w@.-]+)*\.[A-Za-z0-9]{1,5}|[\w.-]+(?:/[\w.-]+)+/?')
 
 
@@ -81,6 +87,9 @@ class Estate:
         for r, p in repos.items():
             out = subprocess.run(['git', '-C', p, 'ls-files', '-z'], capture_output=True, text=True, check=True).stdout
             fs = set(x for x in out.split('\0') if x)
+            if r == 'web-tools-private':        # a record with both forms is its JSON file
+                records = {x for x in fs if re.fullmatch(r'inquiries/[^/]+\.(md|json)', x)}
+                fs -= records - set(inquiry_text.chosen(records)) - {'inquiries/README.md'}
             self.files[r] = fs
             dirs = set()
             for f in fs:
@@ -89,6 +98,8 @@ class Estate:
                     dirs.add(d); d = os.path.dirname(d)
             self.folders[r] = dirs
         self.edges = []
+        self.unread = 0                         # records whose JSON does not parse
+        self.proposition_ids = None
         self.subjects = {}
         self.labels = {}                        # node id -> label
 
@@ -114,7 +125,8 @@ class Estate:
 
     def file_kind(self, repo, path):
         if repo == 'web-tools-private':
-            if re.fullmatch(r'inquiries/[^/]+\.md', path) and not path.endswith('README.md'): return 'inquiry'
+            if re.fullmatch(r'inquiries/[^/]+\.(md|json)', path) and not path.endswith('README.md'): return 'inquiry'
+            if re.fullmatch(r'propositions/\d+\.json', path): return 'proposition'
             if re.fullmatch(r'user-calls/(closed/)?[^/]+\.json', path) and not path.endswith('.answers.json'): return 'user-call'
         if re.search(r'(^|/)tracker/tasks/[^/]+\.md$', path): return 'task'
         if repo == 'home' and re.fullmatch(r'chron/chat-threads/[^/]+\.md', path) and not path.endswith('README.md'): return 'thread'
@@ -134,6 +146,10 @@ class Estate:
                 p2 = b + path[len(a):]
                 for r in [repo] + sorted(x for x in self.files if x != repo):
                     if p2 in self.files[r]: return self.node(r, p2, 'moved')
+        m = inquiry_text.RECORD.match(path)     # a record's Markdown address, once it is data, or the reverse
+        if m:
+            hit = self.inquiry(m[1])
+            if hit[2] != 'missing': return (hit[0], hit[1], 'moved')
         return (f'{repo}:{path}', 'file:' + self.fclass(path), 'missing')
 
     def folder_or_file(self, repo, path):
@@ -143,9 +159,23 @@ class Estate:
         return self.locate(repo, p)
 
     def inquiry(self, i):
-        p = f'inquiries/{i}.md'
-        if p in self.files.get('web-tools-private', ()): return self.node('web-tools-private', p)
+        for p in (f'inquiries/{i}.json', f'inquiries/{i}.md'):
+            if p in self.files.get('web-tools-private', ()): return self.node('web-tools-private', p)
         return (f'web-tools-private:{p}', 'inquiry', 'missing')
+
+    def proposition(self, i):
+        """A proposition by its number, one of its documents (40-2), or the id an older
+        record had (propositions/ids.json), else None."""
+        if self.proposition_ids is None:
+            try: self.proposition_ids = json.loads(self.read('web-tools-private', 'propositions/ids.json') or '{}')
+            except ValueError: self.proposition_ids = {}; self.unread += 1
+        old = self.proposition_ids.get(i)
+        n = str((old[0] if isinstance(old, list) else old) if old else i)
+        # 40 or its document 40-2. A dated name such as 20261124-sketch is neither.
+        if not re.fullmatch(r'\d+(-\d+)*', n): return None
+        n = n.split('-')[0]
+        p = f'propositions/{n}.json'
+        return (f'web-tools-private:{p}', 'proposition', 'direct' if p in self.files.get('web-tools-private', ()) else 'missing')
 
     def user_call(self, repo, path):
         for cand in (path, path.replace('user-calls/', 'user-calls/closed/', 1)):
@@ -159,7 +189,18 @@ class Estate:
         m = re.match(r'https?://github\.com/([\w.-]+)/([\w.-]+)/(?:blob|tree|raw)/([^/]+)/([^#?]+)', u)
         if m and m[1] == OWNER:
             r, p = m[2], unquote(m[4]).rstrip('/')
-            if r in self.files: return self.folder_or_file(r, p)
+            if r in self.files:
+                # A branch name can hold a slash (claude/x), which leaves its second
+                # part on the path. main and a commit id cannot, so a path missing there
+                # is missing.
+                parts = [] if re.fullmatch(r'main|HEAD|[0-9a-f]{7,40}', m[3]) else p.split('/')
+                for q in ('/'.join(parts[k:]) for k in range(min(2, len(parts)))):
+                    if q in self.files[r] or q in self.folders[r]: p = q; break
+                hit = self.folder_or_file(r, p)
+                # A link to a full commit id reads the file as it was then, so a
+                # file since removed is not a missing target.
+                if hit[2] == 'missing' and re.fullmatch('[0-9a-f]{40}', m[3]): return (m[0], 'github-other', 'direct')
+                return hit
             return (f'{r}:{p}', 'file:other-repo', 'direct')
         m = re.match(r'https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)', u)
         if m: return (f'{m[2]}#{m[3]}', 'pr', 'direct')
@@ -182,6 +223,9 @@ class Estate:
             if path.endswith('inquiry.html'):
                 mm = re.search(r'id=([\w-]+)', frag)
                 return self.inquiry(mm[1]) if mm else None
+            if path.endswith('matter.html'):
+                mm = re.search(r'id=([\w-]+)', frag)
+                return self.proposition(mm[1]) if mm else None
             if path.endswith('user-call.html'):
                 mm = re.search(r'src=([\w.-]+/)?([\w.-]+):([^&]+)', frag)
                 return self.user_call(mm[2], unquote(mm[3])) if mm and mm[2] in self.files else None
@@ -252,9 +296,12 @@ class Estate:
         for repo in sorted(self.repos):
             gen = self.generated(repo)
             for path in sorted(self.files[repo]):
-                if not path.endswith('.md') or path in gen: continue
-                text = self.read(repo, path)
                 src, skind, _ = self.node(repo, path)
+                if not path.endswith('.md') and skind != 'inquiry' or path in gen: continue
+                text = self.read(repo, path)
+                if skind == 'inquiry':
+                    try: text = inquiry_text.as_markdown(text)
+                    except (KeyError, TypeError, ValueError): self.unread += 1; continue
                 body = text
                 if text.startswith('---\n') and text.find('\n---', 4) > 0:
                     fm_end = text.find('\n---', 4)
@@ -279,6 +326,12 @@ class Estate:
                     if fence: continue
                     h = re.match(r'(#{1,6})\s+(.*)', line)
                     if h: section = h[2].strip(); continue
+                    if skind == 'inquiry':
+                        # A record names a proposition by its number, or by the id its wording had
+                        # before propositions were numbered, more often than it links one.
+                        for m in PROPOSITION.finditer(LINK.sub(' ', line)):
+                            tgt = self.proposition(m[1] or m[2])
+                            if tgt: self.edge('inquiry names proposition', src, skind, tgt, 'context', clip(line.strip(' -*#')))
                     for m in LINK.finditer(line):
                         if m[1]: continue          # an image embeds; it is not a link
                         tgt = self.classify(m[3], repo, srcdir)
@@ -290,9 +343,22 @@ class Estate:
                             cm = re.match(r'[:—–-]\s*(\S.*)', rest)
                             reason, clause = ('clause', cm[1]) if cm and len(rest) > 3 else ('none', '')
                         elif skind == 'inquiry': field, reason = 'inquiry prose link', 'context'
-                        elif skind == 'thread': field, reason = 'thread manifest link', 'none'
+                        elif skind == 'thread':
+                            field, reason = 'thread manifest link', 'none'
+                            # Thread authors name chats. A turn label describes only
+                            # that reference, not every topic of the session.
+                            if tgt[1] == 'chat' and m[2].strip():
+                                self.labels.setdefault(tgt[0], clip(m[2]))
+                            if tgt[1] == 'session' and m[2].strip():
+                                reason, clause = 'context', m[2].strip()
                         elif skind == 'task': field, reason = 'task body link', 'context'
-                        else: field, reason = 'Markdown link', 'context'
+                        else:
+                            field, reason = 'Markdown link', 'context'
+                            # The author's words describe the link from this page.
+                            # A different page may cite the same item for another reason.
+                            label = m[2].strip()
+                            if label and label not in (m[3], tgt[0], posixpath.basename(tgt[0])):
+                                clause = label
                         self.edge(field, src, skind, tgt, reason, clause)
 
     def user_calls(self):
@@ -300,7 +366,7 @@ class Estate:
         for path in sorted(self.files['web-tools-private']):
             if self.file_kind('web-tools-private', path) != 'user-call': continue
             try: d = json.loads(self.read('web-tools-private', path))
-            except ValueError: continue
+            except ValueError: self.unread += 1; continue
             if not isinstance(d, dict): continue
             src = f'web-tools-private:{path}'
             self.labels[src] = clip(d.get('name') or d.get('question') or d.get('id') or path, 160)
@@ -311,7 +377,7 @@ class Estate:
                 # "id#3,4,5" names three clauses of one inquiry.
                 if rid and ir.isdigit(): frag = ir
                 else: rid, _, frag = ir.partition('#')
-                self.edge('user-call inquiry_record', src, 'user-call', self.inquiry(rid.replace('.md', '').split('/')[-1]),
+                self.edge('user-call inquiry_record', src, 'user-call', self.inquiry(re.sub(r'\.(md|json)$', '', rid).split('/')[-1]),
                           'clause' if frag else 'none', frag)
             mats = d.get('materials') or []
             for mt in (mats if isinstance(mats, list) else [mats]):
@@ -331,7 +397,7 @@ class Estate:
         for line in self.read('web-tools-private', 'notes/notes.jsonl').split('\n'):
             if not line.strip(): continue
             try: n = json.loads(line)
-            except ValueError: continue
+            except ValueError: self.unread += 1; continue
             src = f'note:{n.get("id")}'
             # The note's text is each edge's clause, so the label names the note instead.
             self.labels[src] = ('Note, ' + str(n.get('at') or '')[:10]).rstrip(', ')
@@ -396,9 +462,26 @@ class Estate:
                     t = t.strip().lstrip('~')
                     if t: self.edge(f'lineage {col}', s[0], s[1], self.folder_or_file('budget-drs', t), 'typed')
 
+    def name_chats(self):
+        # A catalog entry can name an existing node. It adds no membership.
+        if 'chron/chat-catalog.json' not in self.files.get('home', ()): return
+        try:
+            rows = json.loads(self.read('home', 'chron/chat-catalog.json'))
+        except ValueError:
+            self.unread += 1
+            return
+        if not isinstance(rows, list): return
+        wanted = {e[4] for e in self.edges if e[5] == 'chat'} - self.labels.keys()
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get('title'), str): continue
+            match = re.fullmatch(r'https://claude\.ai/chat/([\w-]+)', str(row.get('url', '')))
+            if match and 'chat:' + match[1] in wanted and row['title'].strip():
+                self.labels.setdefault('chat:' + match[1], clip(row['title']))
+
     def build(self):
         self.markdown(); self.user_calls(); self.notes(); self.finds()
         self.registries(); self.code_map(); self.lineage()
+        self.name_chats()
         self.edges.sort()
         return self.edges
 
@@ -425,7 +508,7 @@ class Estate:
 # ---------- outputs ----------
 def url_of(node, kind):
     repo, _, path = node.partition(':')
-    if kind == 'inquiry': return SITE + 'pages/inquiry.html#id=' + os.path.basename(path)[:-3]
+    if kind == 'inquiry': return SITE + 'pages/inquiry.html#id=' + os.path.splitext(os.path.basename(path))[0]
     if kind == 'user-call': return SITE + f'pages/user-call.html#src={OWNER}/{repo}:{path}'
     if kind.startswith('file:') or kind in ('task', 'thread'):
         return f'https://github.com/{OWNER}/{repo}/blob/main/{path}'
@@ -437,8 +520,8 @@ def backlinks(edges, labels, kind):
     groups = collections.OrderedDict()
     for tier, field, src, skind, tgt, tkind, res, reason, clause in edges:
         if tkind != kind or res == 'missing': continue
-        tid = os.path.basename(tgt.split(':', 1)[1])[:-3] if kind == 'inquiry' else tgt
-        if kind == 'inquiry' and src == tgt: continue
+        tid = os.path.splitext(os.path.basename(tgt.split(':', 1)[1]))[0] if kind in ('inquiry', 'proposition') else tgt
+        if src == tgt: continue
         g = groups.setdefault(tid, collections.OrderedDict())
         k = (src, field)
         if k in g: g[k]['n'] += 1; g[k]['c'] = g[k]['c'] or clause; continue
@@ -485,22 +568,25 @@ def write(out, est, edges, contained, refs, skipped):
         if e[2] not in m[1] and len(m[1]) < 3: m[1].append(e[2])
     csv_out('unresolved.csv', ['target', 'field', 'edges', 'first_sources'],
             [[t, f, n, ';'.join(s)] for (t, f), (n, s) in sorted(miss.items())])
-    bl = backlinks(edges, est.labels, 'inquiry')
-    with open(os.path.join(out, 'backlinks', 'inquiry.json'), 'w', encoding='utf-8') as fh:
-        json.dump({'schema': 'connected-web-backlinks/1', 'kind': 'inquiry', 'refs': refs, 'targets': bl},
-                  fh, ensure_ascii=False, separators=(',', ':'), sort_keys=False)
-        fh.write('\n')
+    for kind in ('inquiry', 'proposition'):
+        with open(os.path.join(out, 'backlinks', kind + '.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 'connected-web-backlinks/1', 'kind': kind, 'refs': refs, 'targets': backlinks(edges, est.labels, kind)},
+                      fh, ensure_ascii=False, separators=(',', ':'), sort_keys=False)
+            fh.write('\n')
     with open(os.path.join(out, 'summary.json'), 'w', encoding='utf-8') as fh:
-        json.dump(summary(edges + contained, refs, skipped), fh, ensure_ascii=False, indent=1)
+        json.dump(summary(edges + contained, refs, skipped, est.unread), fh, ensure_ascii=False, indent=1)
         fh.write('\n')
 
 
-def summary(edges, refs, skipped):
+def summary(edges, refs, skipped, unread=0):
+    """`unread` counts the records left out because their JSON does not parse.
+    The workflow publishes the index and then fails on it, so one broken record
+    neither passes unseen nor holds back the rest."""
     by_tier = collections.Counter(e[0] for e in edges)
     by_field = collections.Counter((e[0], e[1]) for e in edges)
     res = collections.Counter(e[6] for e in edges)
     return {'schema': 'connected-web-summary/1', 'record': 'inquiries/connected-web-0o5clv.md',
-            'refs': refs, 'skipped': skipped, 'edges': len(edges),
+            'refs': refs, 'skipped': skipped, 'unread': unread, 'edges': len(edges),
             'tiers': {str(t): by_tier[t] for t in sorted(by_tier)},
             'resolution': dict(sorted(res.items())),
             'fields': [{'tier': t, 'field': f, 'edges': n} for (t, f), n in sorted(by_field.items())]}
@@ -525,7 +611,8 @@ def main():
     contained = est.contained(edges)
     refs = {r: subprocess.run(['git', '-C', p, 'rev-parse', '--short=9', 'HEAD'], capture_output=True, text=True).stdout.strip()
             for r, p in sorted(repos.items())}
-    s = summary(edges + contained, refs, skipped)
+    s = summary(edges + contained, refs, skipped, est.unread)
+    if est.unread: print(f'connected-web: {est.unread} record(s) could not be read and are left out', file=sys.stderr)
     print(f"{s['edges']} edges: " + ', '.join(f'tier {t} {n}' for t, n in s['tiers'].items())
           + '; ' + ', '.join(f'{k} {n}' for k, n in s['resolution'].items()))
     for f in s['fields']: print(f"  {f['tier']}  {f['edges']:>6}  {f['field']}")

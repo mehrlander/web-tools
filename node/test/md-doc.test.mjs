@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, until } from './bootstrap.mjs';
+import { repoRoot, makeWindow, runLib, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
@@ -30,6 +30,7 @@ const { window } = makeWindow();
 window.marked = marked;
 // kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
 window.DOMPurify = createDOMPurify(window);
+runLib(window, 'lib/kits/repo-address.js');
 // src-doc first: md-doc declares THROUGH kits/src-doc.js, which owns the
 // attribute, the property and the announcement for every kind that declares.
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/src-doc.js'), 'utf8'))(window, window.document);
@@ -647,39 +648,6 @@ test('chain: ancestors by rank, innermost first, stopping at the top', () => {
   assert.deepEqual(mdDoc.chain(secs, two).map(s => s.title), ['Two', 'Top']);
 });
 
-test('children: one rank finer, and only until a peer closes the run', () => {
-  const secs = mdDoc.split(NEST);
-  const top = secs.findIndex(s => s.title === 'Top');
-  assert.deepEqual(mdDoc.children(secs, top).map(s => s.title), ['One', 'Two']);
-  const one = secs.findIndex(s => s.title === 'One');
-  assert.deepEqual(mdDoc.children(secs, one).map(s => s.title), ['One deep']);
-  const two = secs.findIndex(s => s.title === 'Two');
-  assert.deepEqual(mdDoc.children(secs, two), []);
-});
-
-test('stats: counts markdown units, and a fence is one block not its contents', () => {
-  const secs = mdDoc.split(NEST);
-  const deep = mdDoc.stats(secs.find(s => s.title === 'One deep').raw);
-  assert.equal(deep.code, 1);
-  assert.equal(deep.paragraphs, 1, 'the fence body is not prose');
-  assert.equal(deep.listItems, 0);
-
-  const one = mdDoc.stats(secs.find(s => s.title === 'One').raw);
-  assert.equal(one.listItems, 2);
-  assert.equal(one.code, 1, 'its subsection is inside it');
-
-  const two = mdDoc.stats(secs.find(s => s.title === 'Two').raw);
-  assert.equal(two.tables, 1);
-  assert.equal(two.links, 1);
-  assert.ok(two.words > 0 && two.chars > 0 && two.lines > 0);
-});
-
-test('stats: a heading-only section counts nothing but itself', () => {
-  const secs = mdDoc.split('# Solo\n');
-  assert.equal(mdDoc.stats(secs[0].raw).paragraphs, 0);
-  assert.equal(mdDoc.stats(secs[0].raw).headings, 0, 'its own heading is not a child');
-});
-
 test('headOf: reaches the heading node of a section other than the located one', () => {
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -760,6 +728,23 @@ test('a document shown without its frontmatter counts its lines in the file', ()
   assert.equal(mdDoc.sourceRef(box.querySelector('p')), 'docs/APP.md § Scope (lines 6-8)');
   const rule = '---\n\nintro\n\n---\n\nmore\n';
   assert.equal(mdDoc.withoutFront(rule), rule, 'a document may open with a rule');
+});
+
+test('a link to an inquiry\'s Markdown reaches the data that replaced it, and opens the record\'s page', async () => {
+  const held = [window.GH, window.__job], box = window.document.body.appendChild(window.document.createElement('div'));
+  box.innerHTML = '<a href="b-222222.md">b</a><a href="c-333333.md">c</a><a href="d-444444.md">d</a>';
+  window.__job = (name, o, run) => run();
+  window.GH = fakeGH({ answers: { 'git/trees/*': { tree: ['a-111111.md', 'b-222222.json', 'c-333333.md'].map((n) => ({ path: 'inquiries/' + n, type: 'blob' })) } } }).GH;
+  const went = []; window.__tossNavigate = (a) => went.push(a);
+  try {
+    assert.equal(await mdDoc.linkInRepo(box, { repo: 'o/r', ref: 'main', path: 'inquiries/a-111111.md' }), 2);
+    const [b, c, d] = box.querySelectorAll('a');
+    assert.match(b.href, /\/pages\/inquiry\.html#gh=o\/r@main:inquiries\/b-222222\.json$/);
+    assert.match(c.href, /#data=o\/r@main:inquiries\/c-333333\.md$/);
+    assert.equal(d.getAttribute('href'), 'd-444444.md', 'one the repository does not hold stays as written');
+    b.click();
+    assert.deepEqual(went, ['mehrlander/web-tools:pages/inquiry.html#gh=o/r@main:inquiries/b-222222.json']);
+  } finally { [window.GH, window.__job] = held; delete window.__tossNavigate; box.remove(); }
 });
 
 test('a file list that did not read, or was cut short, is noted and leaves links as written', async () => {

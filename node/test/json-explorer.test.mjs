@@ -37,12 +37,11 @@ const sampleSession = {
   notes: 'A sample session record for testing.',
 };
 
-test('JsonProfile.analyze computes metrics, type counts, and collection schemas', () => {
+test('JsonProfile.analyze computes metrics and collection schemas', () => {
   const profile = JsonProfile.analyze(sampleSession);
 
-  const { nodeCount, maxDepth, typeCounts } = profile;
-  assert.deepEqual({ nodeCount, maxDepth, ...typeCounts },
-    { nodeCount: 29, maxDepth: 3, string: 17, number: 1, boolean: 2, null: 1, array: 2, object: 6 });
+  const { nodeCount, maxDepth } = profile;
+  assert.deepEqual({ nodeCount, maxDepth }, { nodeCount: 29, maxDepth: 3 });
 
   // Root entries
   assert.equal(profile.rootEntries.length, 10);

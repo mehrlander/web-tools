@@ -13,10 +13,8 @@
 //                 an inline code span
 //   reported      every other figure in a living doc's prose
 //
-// "Living" is docs.csv's status column, the genre the census read. A living
-// doc can be exempted by name below; the one that was, docs/SNAGS.md, became
-// the Lists view's Snag list on 2026-10-20 and left docs/ with its entries.
-// Added 2026-10-07 with the six figures it found deleted.
+// "Living" is docs.csv's status column, the genre the census read. No doc is
+// exempted by name. Added 2026-10-07 with the six figures it found deleted.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,8 +22,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
-
-const EXEMPT = new Map([]);
 
 const SIZE = /(?<![\w.$,])~?\d[\d,]*(?:\.\d+)?\s?(?:KB|MB|GB|KiB|MiB|GiB|kB|bytes|words(?! per))\b/g;
 const RULE_BEFORE = /\b(under|over|below|above|up to|at most|cap|caps|capped|limit|threshold|ceiling|budget|budgeted|maximum|max|exceeds?|guard|fewer than|less than|more than)\b[^.;:]{0,30}$/i;
@@ -76,7 +72,6 @@ const living = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'u
 test('no living doc types a byte or word figure into its prose', () => {
   const found = [];
   for (const r of living) {
-    if (EXEMPT.has(r.path)) continue;
     for (const f of sizeFigures(readFileSync(path.join(repoRoot, r.path), 'utf8'))) {
       found.push(`${r.path}:${f.line} "${f.figure}"`);
     }
@@ -94,9 +89,4 @@ test('the reading: rules, rates, dated sentences and code are not figures', () =
   assert.deepEqual(sizeFigures('Apps measured 1.1 to 5.0 words per run.'), []);
   assert.deepEqual(sizeFigures('As of 2026-08-17 the images total 10.28 MB.'), []);
   assert.deepEqual(sizeFigures('Run `gzip` to get `383 KB`.\n\n```\n640 words\n```'), []);
-});
-
-test('the exemption list names only living docs', () => {
-  const paths = new Set(living.map(r => r.path));
-  for (const p of EXEMPT.keys()) assert.ok(paths.has(p), `${p} is not a living doc in docs.csv; drop it from EXEMPT`);
 });

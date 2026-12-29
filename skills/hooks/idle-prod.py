@@ -176,13 +176,10 @@ in that session arms an idle prod as in any other. So does a holder that ran
 `standing-pass.py hand-off` and whose successor has not taken the role yet
 (standing-sessions.py, HANDED OFF): its instruction is one line that takes no
 step and arms nothing. That mark is a local file, so it applies where GitHub
-does not answer too. A due idle prod read by any other holder of a role whose
-`since` is more than PASS_DAYS days old carries one more line, a reminder for
-the owner that names the standard prompt, "pass the baton". The reminder is all
-it is: nothing schedules or forces a pass. The wind-down and the reminder read
-the declarations on GitHub's main within ROLE_WAIT seconds and apply only where
-that read answers, since a checkout made before a pass still names the earlier
-holder.
+does not answer too. The wind-down reads the declarations on GitHub's main
+within ROLE_WAIT seconds and applies only where that read answers, since a
+checkout made before a pass still names the earlier holder. How long a session
+has held its role changes nothing here.
 
 A subagent's prompt or tool call is passed over. Silent and exit 0 on anything
 else: another event or tool, an unparseable payload, no session id, a transcript
@@ -195,6 +192,9 @@ import re
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import strings_file  # noqa: E402
+
 FLOOR = 150_000  # context tokens below which no idle prod follows the action recap
 RECAP = 10       # minutes from a session's last response to its action recap
 RECAP_DUE = 5    # minutes of idleness from which an idle prod read counts as due for the recap
@@ -203,15 +203,12 @@ DUE = 50         # minutes of idleness from which an idle prod read counts as du
 GRACE = 10       # minutes past its time that an unread idle prod still counts as pending
 SLACK = 5        # minutes a turn told to end at once may take to do so
 WORK_ROWS = 3    # inquiry steps a standing session's idle prod lists
-PASS_DAYS = 7    # days a session holds a standing role before its idle prods remind the owner
-                 # to pass it; the interval is the owner's to confirm (inquiry standing-baton-lystgi)
 ROLE_WAIT = 2    # seconds a due idle prod gives GitHub for the declarations; hooks.json stops it at 5
 FOLDER = "idle-prod"      # the state files' folder under the temp directory
 OLD_FOLDER = "check-in"   # the same under the old name, read where the new one has no file
 TAIL = 400_000
 WAKE_TAIL = 4_000_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-NOT_OWNER = ("<task-notification", "<agent-message", "[SYSTEM", "<system", "Another Claude")
 
 # The message's opening, sent and read: the mark, with the variation selector a
 # model may add when it copies the clock, then the id and its full stop.
@@ -221,31 +218,8 @@ READ = re.compile("^[ \\t]*\u23f1\ufe0f? (?:idle-prod|check-in) ([\\w:-]+)\\.", 
 TRIGGER = re.compile(r"trigger_id\W+(trig_[\w-]+)")
 OWNER_FIRST = re.compile(r"\s*(?:the )?owner\b", re.I)
 
-# Every word the hook sends a session is a row of idle-prod-strings.csv, beside
-# this file, under a key; wording(key) returns it. A blank in braces is filled by
-# the code below. The file is read once, at import; where it cannot be read the
-# table is empty, and the KeyError the first lookup raises leaves the hook
-# silent, as any failure does. Under the tests a missing key fails the case and
-# names the key.
-STRINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "idle-prod-strings.csv")
-
-
-def read_strings(path):
-    """The rows of `path` as {key: text}, or {} where it cannot be read."""
-    import csv
-    try:
-        with open(path, encoding="utf-8", newline="") as fh:
-            return {row["key"]: row["text"] for row in csv.DictReader(fh)}
-    except (OSError, ValueError, KeyError, csv.Error):
-        return {}
-
-
-TEXT = read_strings(STRINGS)
-
-
-def wording(key):
-    """The registry's string under `key`."""
-    return TEXT[key]
+# Every word the hook sends a session is a row of idle-prod-strings.csv.
+wording = strings_file.read("idle-prod-strings.csv")
 
 
 # ── The rules ───────────────────────────────────────────────────────────────
@@ -255,9 +229,26 @@ def message(stamp):
     return wording("message").format(id=stamp)
 
 
+_CAPTION = []
+
+
+def caption():
+    """session-detail-caption.py, loaded once: its clock, its standing(), and
+    its list of the openings that are not the owner's."""
+    if not _CAPTION:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CAPTION.append(module)
+    return _CAPTION[0]
+
+
 def owner(prompt):
-    """Whether a submitted prompt is one the owner typed, not a wake."""
-    return isinstance(prompt, str) and not prompt.lstrip().startswith(NOT_OWNER)
+    """Whether a submitted prompt is one the owner typed, not a wake, an outside
+    event or another session's message."""
+    return isinstance(prompt, str) and not prompt.lstrip().startswith(caption().NOT_OWNER)
 
 
 def cloud(environ):
@@ -271,12 +262,7 @@ def owner_clock(at):
     session-detail-caption.py's clock and zone; in UTC with a Z where that file
     cannot be loaded."""
     try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.clock(at).split(" ", 1)[1]
+        return caption().clock(at).split(" ", 1)[1]
     except Exception:
         utc = time.gmtime(at)
         return f"{utc.tm_hour}:{utc.tm_min:02d}Z"
@@ -287,12 +273,7 @@ def program_session(environ):
     session-detail-caption.py's standing(); False where that file cannot be
     loaded."""
     try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.standing(environ) is not None
+        return caption().standing(environ) is not None
     except Exception:
         return False
 
@@ -331,13 +312,11 @@ def shorten(text, n):
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
 
 
-def baton(environ, now):
-    """What a passed or long-held standing role adds to a due idle prod:
-    (retired, reminder). `retired` is the wind-down instruction for a session a
-    role lists as an earlier holder, or the one-line instruction for a holder
-    that has handed its role off, and `reminder` the line for a holder whose
-    `since` is more than PASS_DAYS days old; each is None where it does not
-    apply, and both where the declarations cannot be read."""
+def baton(environ):
+    """The instruction a standing role that has passed gives in place of a due
+    idle prod's: the wind-down for a session a role lists as an earlier holder,
+    or the one-line instruction for a holder that has handed its role off. None
+    for any other session, and where the declarations cannot be read."""
     try:
         import importlib.util
         spec = importlib.util.spec_from_file_location("standing_sessions", os.path.join(
@@ -346,20 +325,16 @@ def baton(environ, now):
         spec.loader.exec_module(ss)
         kind, row, entry = ss.role(ss.declared(environ, ROLE_WAIT), environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
         if kind == "past":
-            return wording("retired").format(wind=ss.wind_down(row, entry)), None
+            return wording("retired").format(wind=ss.wind_down(row, entry))
         if ss.title_check(environ, environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")).get("prompt"):
-            return wording("handed"), None
-        since = epoch(row["since"]) if kind == "holder" else None
-        if since is not None and now - since > PASS_DAYS * 86400:
-            return None, "\n" + wording("reminder").format(title=ss.title(row), days=int((now - since) // 86400),
-                                                           limit=PASS_DAYS)
+            return wording("handed")
     except Exception:
         pass
-    return None, None
+    return None
 
 
 def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=False,
-           retired=None, reminder=None, recapped=False, context=None):
+           retired=None, recapped=False, context=None):
     """What an idle prod that was just read calls for: its kind and the
     instruction. `read` is its id and `latest` the newest id the state holds;
     `minutes` is how long ago the session last responded before the wake; `ran`
@@ -367,10 +342,9 @@ def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=F
     read. `work` is the inquiry steps naming a standing session, as
     inquiry_work() finds them, and `sid` its id.
     `standing` says this is a program's standing session, which an idle prod
-    never closes out. `retired` and `reminder` are baton()'s: the first
-    replaces a due idle prod's instruction, the second follows it. `recapped`
-    says the action recap has run since the owner last typed, and `context` is
-    the session's context in tokens."""
+    never closes out. `retired` is baton()'s, and replaces a due idle prod's
+    instruction. `recapped` says the action recap has run since the owner last
+    typed, and `context` is the session's context in tokens."""
     if latest and read < latest:
         return "duplicate", wording("duplicate")
     minutes = max(0, minutes)
@@ -385,8 +359,7 @@ def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=F
         then = (wording("recap_next").format(delay=DELAY, msg=message(fresh)) if (context or 0) >= FLOOR
                 else wording("recap_last"))
         return "recap", wording("recap").format(n=minutes, next=then)
-    kind, text = due(minutes, ran, fresh, now, work, sid, standing)
-    return kind, text + (reminder or "")
+    return due(minutes, ran, fresh, now, work, sid, standing)
 
 
 def due(minutes, ran, fresh, now, work, sid, standing):
@@ -746,9 +719,9 @@ def on_read(payload, path, now):
     sid = str(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     standing = not duplicate and minutes >= DUE and program_session(os.environ)
     live = not duplicate and minutes >= (DUE if recapped or ran else RECAP_DUE)
-    retired, reminder = baton(os.environ, now) if live else (None, None)
-    kind, text = decide(read, latest, minutes, ran, fresh, now, work, sid, standing, retired, reminder,
-                        recapped, context_size(transcript) if found else None)
+    retired = baton(os.environ) if live else None
+    kind, text = decide(read, latest, minutes, ran, fresh, now, work, sid, standing, retired, recapped,
+                        context_size(transcript) if found else None)
     if kind in ("duplicate", "early"):
         if last is not None:
             state["quiet"] = {"until": now + SLACK * 60, "since": last}

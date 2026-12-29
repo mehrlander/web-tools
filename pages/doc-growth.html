@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Doc Growth</title>
 <!-- Gapminder-style animated bubble chart of a repo's markdown over time: every
-     file is a bubble whose area is its words, x is its edits to date and y is
+     file is a bubble whose area is its words, x is the commits that changed it to date and y is
      the sessions that opened it to date, so the cloud drifts right as files are
-     edited and up as they are read. Data comes from python/doc-growth.py as one
+     edited and up as they are read. Without the session counts y is its words. Data comes from python/doc-growth.py as one
      JSON payload and python/doc-reads.py as the session counts; see
      docs/doc-growth.md.
 
@@ -18,7 +18,7 @@
      table view and the always-on tooltip are it. -->
 
 <meta name="shot-query" content="src=self">
-<script src="https://cdn.jsdelivr.net/combine/npm/alpinejs@3/dist/cdn.min.js,npm/@phosphor-icons/web,npm/fflate/umd/index.js" defer></script>
+<script src="https://cdn.jsdelivr.net/combine/npm/alpinejs@3/dist/cdn.min.js,npm/@phosphor-icons/web,npm/fflate/umd/index.js" crossorigin="anonymous" defer></script>
 <script src="../lib/kits/doc-growth.js"></script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="../lib/kits/app-css-probe.js"></script>
@@ -33,7 +33,7 @@
     <h1 class="text-xl sm:text-2xl font-semibold">Doc Growth</h1>
     <span class="text-sm opacity-60" x-text="data ? data.repo : ''"></span>
     <span class="text-sm opacity-40" x-show="data"
-          x-text="data ? `${data.files.length} files · ${data.frames.length} weeks` + (data.reads ? '' : ' · no session counts') : ''"></span>
+          x-text="data && !data.reads ? readsSay : ''"></span>
     <div class="grow"></div>
     <div class="join" x-show="data">
       <button class="join-item btn btn-xs" :class="view==='chart' && 'btn-active'" @click="setView('chart')">
@@ -56,19 +56,28 @@
     <div class="card-body p-2 sm:p-4 gap-3">
 
       <div class="relative">
-        <canvas x-ref="cv" class="w-full block rounded-lg touch-none"
+        <canvas x-ref="cv" class="w-full block rounded-lg touch-pan-y"
                 style="height:clamp(360px,58vh,620px)"
+                @pointerdown="touched = $event.pointerType === 'touch'"
                 @pointermove="hover($event)" @pointerleave="hovered = null"
-                @pointerdown="pick($event)"></canvas>
+                @click="pick($event)"></canvas>
+        <!-- The size key: rings at the sizes the chart draws. -->
+        <div class="pointer-events-none absolute right-3 top-0 flex items-center gap-2 text-xs opacity-70">
+          <template x-for="k in sizes" :key="k.w">
+            <span class="flex items-center gap-1"><span class="shrink-0 rounded-full border border-base-content/50" :style="{ width: 2 * k.r + 'px', height: 2 * k.r + 'px' }"></span><span class="tabular-nums" x-text="k.n"></span></span>
+          </template>
+          <span>words</span></div>
         <div x-show="visible === 0" x-cloak
              class="pointer-events-none absolute inset-0 grid place-content-center">
           <p class="text-sm opacity-50">No file this size existed yet.</p>
         </div>
-        <div x-show="hovered" x-cloak
+        <!-- The file pointed at, or the one a finger tapped, until it is
+             tapped again: a touch screen has no pointing. -->
+        <div x-show="hovered || pin" x-cloak
              class="pointer-events-none absolute z-10 rounded-md bg-neutral text-neutral-content
                     text-xs px-2 py-1.5 shadow-lg max-w-[16rem]"
-             :style="`left:${tipX}px; top:${tipY}px`">
-          <div class="font-mono break-all" x-text="hovered?.p"></div>
+             :style="hovered ? `left:${tipX}px; top:${tipY}px` : pin ? `left:${pin.x}px; top:${pin.y}px${pin.up ? '; transform:translateY(-100%)' : ''}` : ''" data-growth-tip>
+          <div class="font-mono break-all" x-text="(hovered || pin?.f)?.p"></div>
           <div class="opacity-70 mt-0.5" x-text="tipMeta"></div>
         </div>
       </div>
@@ -78,28 +87,22 @@
         <button class="btn btn-sm btn-primary btn-circle" @click="toggle()">
           <i class="ph" :class="playing ? 'ph-pause' : 'ph-play'"></i>
         </button>
-        <input type="range" class="range range-xs range-primary grow" min="0"
+        <span class="text-xs font-mono opacity-60 whitespace-nowrap max-sm:hidden" x-text="data?.frames[0]"></span>
+        <input type="range" class="range range-xs range-primary grow min-w-0" min="0"
                :max="(data?.frames.length ?? 1) - 1" step="0.01"
                x-model.number="t" @input="playing = false; draw()">
-        <span class="text-xs font-mono opacity-60 w-20 text-right" x-text="frameLabel"></span>
+        <span class="text-xs font-mono opacity-60 whitespace-nowrap" x-text="frameLabel"></span>
+        <span class="text-xs tabular-nums whitespace-nowrap min-w-14 text-right" x-text="`${visible} files`"></span>
       </div>
 
-      <!-- controls -->
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="opacity-60">area: words</span>
-        <label class="label cursor-pointer gap-1.5 py-0">
-          <input type="checkbox" class="checkbox checkbox-xs" x-model="trails" @change="draw()">
-          <span class="opacity-60">trails</span>
-        </label>
-      </div>
-
-      <!-- legend: three hue slots, everything else recessive -->
+      <!-- legend: three hue slots, everything else recessive, each with its
+           files at the date in view -->
       <div class="flex flex-wrap gap-1.5">
-        <template x-for="g in data?.groups ?? []" :key="g">
+        <template x-for="g in folders" :key="g">
           <button class="badge badge-sm gap-1 cursor-pointer"
                   :class="slot(g) < 0 && 'badge-ghost opacity-50'"
                   :style="slot(g) >= 0 ? `background:${HUE[slot(g)]};border-color:${HUE[slot(g)]};color:#fff` : ''"
-                  @click="toggleGroup(g)" x-text="g"></button>
+                  @click="toggleGroup(g)"><span x-text="g"></span><span class="tabular-nums opacity-70" x-text="counts[g] || 0"></span></button>
         </template>
       </div>
 
@@ -110,19 +113,21 @@
   <div x-show="data && view==='table'" class="card bg-base-100 shadow-sm">
     <div class="card-body p-2 sm:p-4">
       <div class="overflow-x-auto">
-        <table class="table table-xs table-pin-rows">
-          <thead><tr>
-            <th>File</th><th>Group</th><th class="text-right">Words</th>
-            <th class="text-right">Edits</th><th class="text-right">Opened</th>
+        <!-- On a phone a path has a line of its own over its figures, and the
+             folder it opens with is its group. -->
+        <table class="table table-sm table-pin-rows max-sm:block">
+          <thead class="max-sm:block"><tr class="max-sm:grid" :class="data?.reads ? 'max-sm:grid-cols-3' : 'max-sm:grid-cols-2'">
+            <th class="max-sm:hidden">File</th><th class="max-sm:hidden">Group</th><th class="text-right">Words</th>
+            <th class="text-right">Commits</th><th class="text-right" x-show="data?.reads">Opened</th>
           </tr></thead>
-          <tbody>
+          <tbody class="max-sm:block">
             <template x-for="r in tableRows" :key="r.p">
-              <tr>
-                <td class="font-mono text-[11px] break-all" x-text="r.p"></td>
-                <td class="opacity-60" x-text="r.g"></td>
+              <tr class="max-sm:grid" :class="data.reads ? 'max-sm:grid-cols-3' : 'max-sm:grid-cols-2'">
+                <td class="font-mono text-sm break-all max-sm:col-span-full max-sm:pb-0" x-text="r.p"></td>
+                <td class="opacity-60 max-sm:hidden" x-text="r.g"></td>
                 <td class="text-right tabular-nums" x-text="r.w.toLocaleString()"></td>
                 <td class="text-right tabular-nums" x-text="r.e"></td>
-                <td class="text-right tabular-nums font-medium" x-text="data.reads ? r.o : ''"></td>
+                <td class="text-right tabular-nums font-medium" x-show="data.reads" x-text="r.o"></td>
               </tr>
             </template>
           </tbody>
@@ -140,41 +145,58 @@
 function growth() {
   return {
     HUE: DocGrowth.HUES,
-    data: null, err: '', t: 0, playing: false, raf: 0, trails: true,
-    picked: null, hovered: null, tipX: 0, tipY: 0, view: 'chart',
-    visible: 0, groups: [], _pts: [],
+    data: null, err: '', readsSay: 'session counts still loading', t: 0, playing: false, raf: 0,
+    picked: null, hovered: null, tipX: 0, tipY: 0, pin: null, touched: false, view: 'chart',
+    visible: 0, counts: {}, folders: [], sizes: [], groups: [], _pts: [],
 
     async boot() {
       const q = new URLSearchParams(location.search);
+      const reads = loadReads(q);   // asked for at once, and joined when it comes
       let data;
-      try {
-        [data, this.reads] = await Promise.all([loadPayload(q), loadReads(q)]);
-      } catch (e) {
+      try { data = await loadPayload(q); }
+      catch (e) {
         this.err = `Could not load data: ${e.message}`;
         return;
       }
-      this.data = DocGrowth.join(data, this.reads?.repos?.[data.repo] || null, this.reads?.from);
+      this.data = DocGrowth.join(data, null);
       this.groups = DocGrowth.groups(this.data);
+      // The folders with the most files now first; one with none now keeps its
+      // place at the end, since the play sweeps through the dates it had some.
+      const n = {};
+      for (const r of DocGrowth.rank(this.data)) n[r.g] = (n[r.g] || 0) + 1;
+      this.folders = [...this.data.groups].sort((a, b) => (n[b] || 0) - (n[a] || 0) || a.localeCompare(b));
       if (q.get('view') === 'table') this.view = 'table';
       this.t = this.data.frames.length - 1;
       addEventListener('resize', () => this.draw());
       this.$nextTick(() => this.draw());
+      const { got, why = 'no session counts' } = await reads, rows = got?.repos?.[data.repo];
+      this.readsSay = rows ? '' : why;
+      if (rows) this.data = { ...DocGrowth.join(data, rows, got.from) };
+      this.draw();
     },
 
     setView(v) { this.view = v; if (v === 'chart') this.$nextTick(() => this.draw()); },
     slot(g) { return this.groups.indexOf(g); },
+    // A folder keeps its hue while others come and go: one taken out leaves
+    // its slot empty, and one put in takes the first empty slot, or the slot
+    // of the folder put in longest ago.
     toggleGroup(g) {
+      this.since ||= [...this.groups];
       const i = this.groups.indexOf(g);
-      if (i >= 0) this.groups.splice(i, 1);
-      else { this.groups.push(g); if (this.groups.length > 3) this.groups.shift(); }
+      if (i >= 0) this.groups[i] = '';
+      else {
+        const free = [0, 1, 2].findIndex(k => !this.groups[k]);
+        this.groups[free >= 0 ? free : this.groups.indexOf(this.since.find(x => this.groups.includes(x)))] = g;
+      }
+      this.since = this.since.filter(x => x !== g && this.groups.includes(x)).concat(i >= 0 ? [] : g);
       this.draw();
     },
 
     get frameLabel() { return this.data?.frames[Math.round(this.t)] ?? ''; },
     get tipMeta() {
-      const f = this.hovered; if (!f) return '';
+      const f = this.hovered || this.pin?.f; if (!f) return '';
       const k = Math.round(this.t);
-      return `${(f.w[k] ?? 0).toLocaleString()} words · ${f.ec[k]} edits${this.data.reads ? ` · opened in ${f.o[k]} sessions` : ''} · ${this.data.groups[f.g]}`;
+      return `${(f.w[k] ?? 0).toLocaleString()} words · ${f.ec[k]} commits${this.data.reads ? ` · opened in ${f.o[k]} sessions` : ''} · ${this.data.groups[f.g]}`;
     },
     get tableRows() { return this.data ? DocGrowth.rank(this.data) : []; },
 
@@ -185,6 +207,7 @@ function growth() {
       if (this.t >= this.data.frames.length - 1) this.t = 0;
       let prev = performance.now();
       const tick = (now) => {
+        if (!this.playing) return;   // the slider was moved
         this.t = Math.min(this.data.frames.length - 1, this.t + (now - prev) / 1000 * 4);
         prev = now;
         this.draw();
@@ -196,9 +219,21 @@ function growth() {
 
     draw() {
       if (!this.data || !this.$refs.cv) return;
-      this._pts = DocGrowth.draw(this.$refs.cv, this.data, {
-        t: this.t, groups: this.groups, picked: this.picked, hovered: this.hovered, trails: this.trails });
+      const cv = this.$refs.cv, size = DocGrowth.radius(cv.clientWidth, cv.clientHeight, this.data);
+      const most = this.data.peak.cap || this.data.peak.w;
+      const rings = [500, 2000, 5000].filter(w => w <= most).map(w => ({ w, n: DocGrowth.fmt(w), r: Math.round(size(w)) }));
+      if (rings.map(k => k.r).join() !== this.sizes.map(k => k.r).join()) this.sizes = rings;
+      this._pts = DocGrowth.draw(cv, this.data, {
+        t: this.t, groups: this.groups, picked: this.picked, hovered: this.hovered, trails: true,
+        top: 2 * (rings.at(-1)?.r || 0) + 6, up: this.data.reads ? '' : 'words' });
       this.visible = this._pts.length;
+      // The tapped file's tip follows its dot, on the side with the room.
+      const p = this.touched && this.picked && this._pts.find(q => q.f === this.picked);
+      const up = p && p.y > cv.clientHeight / 2;
+      this.pin = p ? { f: p.f, up, x: Math.max(0, Math.min(p.x - 20, cv.clientWidth - 260)), y: up ? p.y - p.r - 18 : p.y + p.r + 8 } : null;
+      const counts = {};
+      for (const { f } of this._pts) { const g = this.data.groups[f.g]; counts[g] = (counts[g] || 0) + 1; }
+      this.counts = counts;
     },
     nearest(ev) {
       const r = this.$refs.cv.getBoundingClientRect();
@@ -216,6 +251,7 @@ function growth() {
     pick(ev) {
       const p = this.nearest(ev);
       this.picked = p && p.f !== this.picked ? p.f : null;
+      if (this.touched) this.hovered = null;
       this.draw();
     },
   };
@@ -237,7 +273,11 @@ async function loadPayload(q) {
     const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(fflate.gunzipSync(bytes)));
   }
-  if (q.get('url')) return (await fetch(q.get('url'))).json();
+  if (q.get('url')) {
+    const r = await fetch(q.get('url'));
+    if (!r.ok) throw new Error(`${q.get('url')} (HTTP ${r.status})`);
+    return r.json();
+  }
 
   const src = q.get('src');
   if (!src || src === 'self') {
@@ -260,7 +300,7 @@ async function readRepoJson(src) {
   const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=${ref}`, {
     headers: { Accept: 'application/vnd.github.raw', ...(token && { Authorization: `Bearer ${token}` }) },
   });
-  if (!r.ok) throw new Error(`${src} (HTTP ${r.status}${r.status === 404 && !token ? ', no stored token' : ''})`);
+  if (!r.ok) throw Object.assign(new Error(`${src} (HTTP ${r.status}${r.status === 404 && !token ? ', no stored token' : ''})`), { status: r.status });
   // The raw media type is a request, not a guarantee: anything that does not
   // honor it answers with the contents envelope instead, and the payload is
   // then base64 inside `content` rather than the body. Both shapes are normal.
@@ -273,24 +313,26 @@ async function readRepoJson(src) {
 }
 
 // The session counts the y axis reads: `?reads=owner/repo[@ref]:path`, else
-// the private registry's at main, through the viewer's stored token. Any
-// failure is null, and every file sits at zero up the chart.
+// the private registry's, through the viewer's stored token. With none of them the
+// chart's height is the files' words, and `why` is what the header says.
 async function loadReads(q) {
-  if (!savedToken()) return null;
-  return readRepoJson(q.get('reads') || 'mehrlander/web-tools-private@background:state/doc-reads.json').catch(() => null);
+  if (!savedToken()) return {};
+  try { return { got: await readRepoJson(q.get('reads') || 'mehrlander/web-tools-private@background:state/doc-reads.json') }; }
+  catch (e) { return { why: 'session counts could not be read: ' + (e.status ? 'HTTP ' + e.status : 'no answer') }; }
 }
 </script>
 
 <script>
-// A dead Alpine is otherwise silent: x-show leaves everything visible, x-text
-// leaves everything empty, and the result looks like a page mid-load forever.
+// A dead Alpine or a missing chart kit is otherwise silent: x-show leaves
+// everything visible, x-text leaves everything empty, and the result looks like a
+// page mid-load forever.
 addEventListener('load', () => setTimeout(() => {
-  if (window.Alpine) return;
+  if (window.Alpine && window.DocGrowth) return;
   document.body.innerHTML =
     '<div class="max-w-xl mx-auto p-6 text-sm">' +
     '<h1 class="text-lg font-semibold mb-2">Doc Growth could not start</h1>' +
-    '<p class="opacity-70">Alpine.js did not load, so nothing on this page is wired up. ' +
-    'Usually the CDN bundle was blocked or served the wrong build.</p></div>';
+    '<p class="opacity-70">' + (window.Alpine ? 'The file that draws the chart (doc-growth.js) did not load.'
+      : 'Alpine.js did not load, so nothing on this page is wired up. Usually the CDN bundle was blocked or served the wrong build.') + ' Reload the page to try again.</p></div>';
 }, 3000));
 </script>
 </body>

@@ -20,7 +20,6 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, appendFileSync, ex
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { py } from './python.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/idle-prod.py');
 const GUARD = path.join(repoRoot, 'skills/hooks/send-later-guard.sh');
@@ -94,7 +93,7 @@ const earlyOf = (text, n, d) => EARLY(n, d, idOf(text), ...times(text, d * MIN))
 // The prompts that are not the owner's, as session-detail-caption.py tells them.
 const WAKES = ['<task-notification>\n<task-type>queued-remote-notifications</task-type>',
   '<agent-message from="a1">\nreport', '[SYSTEM] wake', '<system-reminder>x</system-reminder>',
-  'Another Claude session sent a message'];
+  'Another Claude session sent a message', '<cross-session-message from="b2">\nreport', '<channel source="github">a comment</channel>'];
 
 // The message an instruction quotes, and the id a message carries.
 const quoted = (text) => /«(.*?)»/s.exec(text)[1];
@@ -141,7 +140,7 @@ test('the decision on an idle prod that was read: duplicate, early, recap, first
   const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
   // With the action recap already run, unless a case says otherwise.
   const decide = (read, latest, minutes, ran, recapped = true, context = 400_000) =>
-    ['decide', [read, latest, minutes, ran, 'NEW', NOW, null, '', false, null, null, recapped, context]];
+    ['decide', [read, latest, minutes, ran, 'NEW', NOW, null, '', false, null, recapped, context]];
   const first = (n) => ['first', FIRST(n, 'NEW', '12:15pm', '1:10pm')];
   const cases = [
     [decide(A, B, 55, 0), ['duplicate', DUPLICATE], 'the state holds a later id'],
@@ -193,19 +192,6 @@ spec.loader.exec_module(hook)
 print(json.dumps(hook.decide("A", "A", 55, 0, "NEW", float(sys.argv[2]))))
 `, HOOK, String(NOW)], { encoding: 'utf8', env: { ...process.env, OWNER_TZ: 'Nowhere/Atlantis' } }));
   assert.equal(utc[1], FIRST(55, 'NEW', '20:15Z', '21:10Z'));
-});
-
-// The hook's wording is the rows of idle-prod-strings.csv beside it. A key the
-// code looks up and the file lacks fails here by name, and a row no code looks
-// up is wording no session can receive.
-test('every key the hook looks up is a row of idle-prod-strings.csv with text, and every row is looked up', () => {
-  const [keys, rows] = py('skills/hooks/idle-prod.py', `
-import re
-source = open(m.__file__, encoding="utf-8").read()
-[sorted(set(re.findall(r'wording\\("(\\w+)"\\)', source))), m.TEXT]
-`);
-  for (const key of keys) assert.ok(rows[key], `idle-prod-strings.csv has text under ${key}`);
-  assert.deepEqual(Object.keys(rows).sort(), keys, 'every row is one the hook looks up');
 });
 
 test('the moving rule: a pending idle prod whose trigger is known and whose time is still ahead', () => {
@@ -808,19 +794,15 @@ test('with PR events in the same batch, the two hooks after ReadNotifications do
     // Green rollups and a due idle prod: one hook would end the turn silent, the other asks for a recap.
     const quiet = batch(github('check_suite.completed'), scheduled(MSG(one)));
     assert.match(s.read(idle(55 * MIN + 30_000), quiet, { session_id: 'case-0' }), /^Idle prod, first of two\./);
-    assert.match(quietHint(quiet), /^PR events read: check_suite\.completed\./);
     assert.match(quietHint(quiet), /the idle-prod hook's instruction decides how the turn ends/);
-    assert.doesNotMatch(quietHint(quiet), /Otherwise end the turn with no text|one line naming the events/);
 
     // A failing check and an early idle prod: one hook has work, the other ends the turn silent.
     const work = batch(github('check_run.completed'), scheduled(MSG(one)));
     assert.match(s.read(idle(3 * MIN + 30_000), work, { session_id: 'case-1' }),
       /below any reply that other work in this turn calls for, .*moved to \d{1,2}:\d\d[ap]m\.»$/);
-    assert.match(quietHint(work), /Work: a failing check\. Act on it/);
     assert.match(quietHint(work), /this work and its reply stand even where that instruction ends the turn with no text/);
 
     assert.equal(quietHint(batch(scheduled(MSG(one)))), '', 'an idle prod alone is the idle-prod hook\'s');
-    assert.match(quietHint(batch(github('check_suite.completed'))), /Otherwise end the turn with no text/, 'and PR events alone are as before');
   } finally { s.done(); }
 });
 
@@ -925,7 +907,7 @@ test('a program\'s standing session is armed, and its due idle prods never close
   } finally { s.done(); }
 });
 
-// ── A passed role, and a role held past its interval ───────────────────────
+// ── A passed role ───────────────────────
 
 test('a due idle prod read by an earlier holder of a role ends the practice with the wind-down words', () => {
   const s = scratch();
@@ -963,61 +945,43 @@ test('a due idle prod read by a holder that handed its role off takes no step, u
     };
     const said = due('01HolderCode0001');
     assert.match(said, /^This session gave the owner the prompt that hands its standing role on, .*Take no step of the role's work and arm no further idle prod\./);
-    assert.doesNotMatch(said, /send_later|reminder/);
+    assert.doesNotMatch(said, /send_later/);
     assert.match(due('01HolderCode0001', path.join(s.dir, 'none.json')), /^This session gave the owner the prompt/, 'nor where the declarations cannot be read');
     assert.match(due('01EarlierBach001'), /^This session held the standing role/, 'once the role is taken, the wind-down words');
   } finally { s.done(); }
 });
 
-test('a due idle prod read by a holder past seven days carries one reminder line naming the standard prompt', () => {
-  const home = scratch();
+test('a due idle prod says nothing of how long its reader has held a role', () => {
+  const s = scratch();
   try {
-    const DAY = 24 * 60 * MIN;
-    const manifest = path.join(home.dir, 'manifest.json');
-    const held = (ms) => writeFileSync(manifest, JSON.stringify({
-      standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001', since: ago(ms) }],
-      programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_01HolderCode0001' }] }));
-    // One armed idle prod, read when due, in a session of its own.
-    const due = (session) => {
-      const s = scratch();
-      try {
-        const env = { CLAUDE_CODE_REMOTE_SESSION_ID: session, WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
-        s.armedOn(env);
-        return s.due(env);
-      } finally { s.done(); }
+    const manifest = path.join(s.dir, 'manifest.json');
+    const held = (days) => {
+      writeFileSync(manifest, JSON.stringify({ programs: [],
+        standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_01HolderBach0001', since: ago(days * 24 * 60 * MIN) }] }));
+      const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01HolderBach0001', WEB_TOOLS_PROGRAMS: manifest, CLAUDE_PROJECT_DIR: s.dir };
+      s.armedOn(env);
+      return s.due(env);
     };
-    const REMINDER = /\nOne more line, a reminder for the owner: this session has held the standing role 🎼 Bach for 9 days, past the 7 after which a role is due to pass\. Add this line after the reply the steps above call for: «This session has held 🎼 Bach for 9 days\. Say “pass the baton” here for the prompt that starts its successor\.»$/;
-    held(9 * DAY + 60 * MIN);
-    const said = due('cse_01HolderBach0001');
+    const said = held(90);
     assert.match(said, /^Idle prod, first of two\./);
-    assert.match(said, REMINDER);
-    assert.equal(said.split('\n').filter(l => /reminder for the owner/.test(l)).length, 1);
-    held(6 * DAY);
-    assert.doesNotMatch(due('cse_01HolderBach0001'), /reminder for the owner/, 'not before the interval');
-    held(9 * DAY);
-    assert.doesNotMatch(due('cse_01SomeWorker0001'), /reminder for the owner/, 'not in a session that holds no role');
-    assert.doesNotMatch(due('cse_01HolderCode0001'), /reminder for the owner/, 'not for a holder whose entry has no since');
-    assert.match(due('cse_01HolderCode0001'), /^Idle prod \d+ of this program's standing session\./);
-  } finally { home.done(); }
+    assert.doesNotMatch(said, /baton|standing role|90 days/);
+  } finally { s.done(); }
 });
 
-test('the decision for a passed role and for a reminder: retired replaces a due instruction, the reminder follows one', () => {
+test('the decision for a passed role: retired replaces a due instruction and no other', () => {
   const now = Date.parse('2026-11-16T20:15:00Z') / 1000;
-  const [recap, early, retired, first, second, standing, duplicate] = rules([
-    ['decide', ['A', 'A', 20, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
-    ['decide', ['A', 'A', 3, 0, 'B', now, null, '', false, 'WIND', ' NAG']],
-    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, 'WIND', null]],
-    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, null, ' NAG']],
-    ['decide', ['A', 'A', 60, 1, 'B', now, null, '', false, null, ' NAG']],
-    ['decide', ['A', 'A', 60, 3, 'B', now, null, '', true, null, ' NAG']],
-    ['decide', ['A', 'B', 60, 0, 'C', now, null, '', false, 'WIND', ' NAG']],
+  const [recap, early, retired, first, duplicate] = rules([
+    ['decide', ['A', 'A', 20, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 3, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, 'WIND']],
+    ['decide', ['A', 'A', 60, 0, 'B', now, null, '', false, null]],
+    ['decide', ['A', 'B', 60, 0, 'C', now, null, '', false, 'WIND']],
   ]);
   assert.deepEqual(recap, ['retired', 'WIND'], 'an earlier holder writes no recap');
   assert.equal(early[0], 'early');
-  assert.doesNotMatch(early[1], /WIND|NAG/);
+  assert.doesNotMatch(early[1], /WIND/);
   assert.deepEqual(retired, ['retired', 'WIND']);
-  assert.deepEqual([first[0], second[0], standing[0]], ['first', 'second', 'standing']);
-  for (const [, text] of [first, second, standing]) assert.ok(text.endsWith(' NAG'));
+  assert.equal(first[0], 'first');
   assert.equal(duplicate[0], 'duplicate');
 });
 

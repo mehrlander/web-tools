@@ -1,0 +1,18 @@
+key,when,text
+run_exists,swarm.py init on a run folder that holds a ledger,{run}/ledger.json holds a run already; choose another folder
+first_harvest,"under Current best in a reader's brief, before the first harvest",None yet: this is the first harvest.
+core_long,"swarm.py check, after the line number, on a core item of more than 20 words",a core item runs {n} words; keep it to 15 or fewer
+map_short,swarm.py check on a harvest whose map quotes less than 95 percent of its text's letters,map covers {covered} of {total} letters of text; quote every sentence or list item
+merge_first,swarm.py harvest on a round that was not merged,merge round {n} first
+tasks_rule,"in a fighter's brief, over the reader tasks and their facts",A reader with only the paragraph must be able to answer each question; an answer needs every fact listed.
+findings_none,"in a fighter's brief, under the referee's findings, when every task passed on the text bout {n} left","After bout {n}, a reader of the paragraph alone could answer every question."
+findings_lost,the same when a task failed; the failed tasks follow,"After bout {n}, a reader of the paragraph alone could not answer:"
+first_bout,"in a fighter's brief, under The paragraph now, before any edit has landed",It is still the original: this is the first bout.
+task_count,dome.py check on a tasker's file with no task or more than eight,{n} tasks; write three to six
+reveal_first,dome.py check on a referee's file whose answers are not sealed,run the reveal command before grading
+answer_changed,"dome.py check, after the line number, on an answer that differs from its sealed copy",the answer changed after the reveal; restore it
+answers_changed,"dome.py reveal, after the file's name, on answers that differ from those it sealed",the answers were sealed already and have changed since; restore them
+facts,"dome.py reveal, over the facts it lists for each question",Sealed. The facts each answer must contain:
+tasks_fail,why a run stops when no reader task passes on the original,the original fails every task; the tasks need rewriting
+force,"dome.py next, in parentheses, when some of a bout's fighters have not written",`next --force` smashes the bout without them
+start_agents,"dome.py next, over the model and the context file of each agent","Start one agent per line, in parallel, each told to read its context file and follow it:"

@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { py as python } from './python.mjs';
-import { GIT_ENV, git, put, scratch, scratchRepo } from './scratch-git.mjs';
+import { GIT_ENV, git, gitWith, put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 // A documentation change is a doc release now, whose script holds a release to
@@ -40,8 +40,8 @@ function store(files = {}, others = {}) {
   repo.git('checkout', '-qb', 'claude/elsewhere');
   return repo.dir;
 }
-const run = (dir, args, input) => spawnSync('python3', ['-B', SCRIPT, ...args, '--store', path.join(dir, 'user-calls')],
-  { env: GIT_ENV, encoding: 'utf8', input });
+const run = (dir, args, input, env = GIT_ENV) => spawnSync('python3', ['-B', SCRIPT, ...args, '--store', path.join(dir, 'user-calls')],
+  { env, encoding: 'utf8', input });
 const onMain = (dir, name) => git(dir, 'show', `origin/main:user-calls/${name}`);
 
 const DOC = {
@@ -208,8 +208,6 @@ test('the six fields that say what sort of call it is', () => {
     ['more than six dependencies', { ...DEC, depends_on: Array(7).fill('o/r#1') }, 'depends_on'],
     ['a task link to a tracker task', { ...DEC, materials: [task] }, null],
     ['a task link to anything else', { ...DEC, materials: [{ ...task, ref: 'mehrlander/web-tools:docs/x.md' }] }, 'tracker/tasks'],
-    ['a merge call rated without a recommend', { session: '2708d02c', slug: 'merge-7', kind: 'merge', pr: 'o/r#7',
-      shipped: ['x'], confidence: 'lean', size: 'XS', reversible: true }, null],
   ]);
 });
 
@@ -316,10 +314,6 @@ test('add writes the call to main, whatever branch the checkout is on, and leave
 
   const listed = run(dir, ['list', '2708d02c']);
   assert.equal(listed.stdout, '2708d02c-close-nine-prs: Close nine PRs?\n');
-  const closed = run(dir, ['close', '2708d02c-close-nine-prs', 'Close all']);
-  assert.equal(closed.status, 0, closed.stderr);
-  assert.equal(JSON.parse(onMain(dir, 'closed/2708d02c-close-nine-prs.json')).closed.answer, 'Close all');
-  assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
 });
 
 test('answers prints the notes on the call after its answers, at any repo or ref, and list is unchanged', () => {
@@ -413,12 +407,147 @@ test('close moves the call and its answers into closed/, and the store still rea
   assert.equal(run(dir, ['add'], JSON.stringify(NEW)).status, 0);
   const r = run(dir, ['close', id, 'Close all']);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(onMain(dir, `closed/${id}.json`)).closed.answer, 'Close all');
+  const closed = JSON.parse(onMain(dir, `closed/${id}.json`));
+  assert.deepEqual([closed.status, closed.closed.answer], ['closed', 'Close all']);
   assert.ok(onMain(dir, `closed/${id}.answers.jsonl`).includes('Good cuts.'), 'the answers move beside it');
   const live = git(dir, 'ls-tree', '--name-only', 'origin/main', 'user-calls/');
   assert.ok(!live.includes(`user-calls/${id}.json`) && !live.includes(`user-calls/${id}.answers.jsonl`), live);
   assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
   assert.match(run(dir, ['answers', id]).stdout, /"Good cuts\."/, 'answers still reads a closed call');
+});
+
+// A git under which another writer lands `files` on the store's main at the
+// script's first push, so that push loses.
+function answeredMeanwhile(dir, files) {
+  const other = path.join(scratch('other-'), 'store');
+  git(path.dirname(other), 'clone', '-q', dir + '.git', other);
+  put(other, files);
+  return gitWith(`case " $* " in *" push "*) if [ ! -e "${other}/.git/landed" ]; then : > "${other}/.git/landed"
+    ( cd "${other}" && "$GIT" add -A && "$GIT" commit -qm answer && "$GIT" push -q origin main ); fi;; esac`);
+}
+const OPEN = { ...DEC, id: '2708d02c-close-nine-prs', kind: 'decision', status: 'open', created: '2026-12-01T00:00:00+00:00' };
+const LATE = JSON.stringify({ answer: 'B, go ahead', at: '2026-12-02T00:00:00Z', by: 'owner' }) + '\n';
+
+test('an answer given while a session closes the call is kept, printed, and the call stays open', () => {
+  const first = JSON.stringify({ answer: 'A question first', at: '2026-12-01T00:00:00Z', by: 'owner' }) + '\n';
+  for (const had of ['', first]) {
+    const dir = store({ [`${OPEN.id}.json`]: OPEN, ...(had ? { [`${OPEN.id}.answers.jsonl`]: had } : {}) });
+    const env = answeredMeanwhile(dir, { [`user-calls/${OPEN.id}.answers.jsonl`]: had + LATE });
+    const r = run(dir, ['close', OPEN.id, 'Withdrawn'], undefined, env);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, /answered while it was being closed[^]*B, go ahead/);
+    assert.ok(!r.stderr.includes('A question first'), 'an answer it had read is not news');
+    assert.equal(onMain(dir, `${OPEN.id}.answers.jsonl`), (had + LATE).trim(), 'the answer is on main as it was given');
+    assert.equal(JSON.parse(onMain(dir, `${OPEN.id}.json`)).status, 'open');
+    // Closed again, with the answer read, it moves with the call.
+    assert.equal(run(dir, ['close', OPEN.id, 'B']).status, 0);
+    assert.match(run(dir, ['answers', OPEN.id]).stdout, /B, go ahead/);
+  }
+  // The same for a call that `add --replaces` closes.
+  const dir = store({ [`${OPEN.id}.json`]: OPEN });
+  const r = run(dir, ['add', '--replaces', OPEN.id], JSON.stringify({ ...DEC, slug: 'close-ten', program: 'content' }),
+    answeredMeanwhile(dir, { [`user-calls/${OPEN.id}.answers.jsonl`]: LATE }));
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /B, go ahead/);
+  assert.equal(JSON.parse(onMain(dir, `${OPEN.id}.json`)).status, 'open');
+});
+
+test('an answer that lands just after the call closed is read with the others, and moves back with it', () => {
+  const dir = store({ [`closed/${OPEN.id}.json`]: { ...OPEN, status: 'closed' },
+    [`closed/${OPEN.id}.answers.jsonl`]: JSON.stringify({ answer: 'Early', at: 't', by: 'owner' }) + '\n', [`${OPEN.id}.answers.jsonl`]: LATE });
+  assert.match(run(dir, ['answers', OPEN.id]).stdout, /Early[^]*B, go ahead/);
+  assert.equal(run(dir, ['add', '--keep-answers'], JSON.stringify({ ...DEC, program: 'content' })).status, 0);
+  assert.equal(onMain(dir, `${OPEN.id}.answers.jsonl`).split('\n').length, 2);
+});
+
+test('another writer\'s commit at the same moment is kept, and the call still closes', () => {
+  const dir = store({ [`${OPEN.id}.json`]: OPEN });
+  const r = run(dir, ['close', OPEN.id, 'Close all'], undefined, answeredMeanwhile(dir, { 'user-calls/other.answers.jsonl': LATE }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, `user-calls/closed/${OPEN.id}.json\n`);
+  assert.equal(onMain(dir, 'other.answers.jsonl'), LATE.trim());
+});
+
+test('a store that git could not read is said to be unread, and never listed as empty', () => {
+  const dir = store({ [`${OPEN.id}.json`]: OPEN });
+  const said = 'fatal: unable to access the remote';
+  const down = (word) => gitWith(`case " $* " in *" ${word} "*) echo "${said}" >&2; exit 128;; esac`);
+  for (const args of [['list'], ['brief'], ['answered', '--since', '2026-01-01T00:00:00Z']]) {
+    const r = run(dir, args, undefined, down('archive'));
+    assert.notEqual(r.status, 0, args[0] + ': ' + r.stdout);
+    assert.ok(r.stderr.includes(said) && !r.stdout, args[0]);
+  }
+  const one = run(dir, ['answers', OPEN.id], undefined, down('show'));
+  assert.notEqual(one.status, 0);
+  assert.ok(one.stderr.includes(said), one.stderr);
+  // A folder that is not there yet is empty, and the first call makes it.
+  const fresh = store();
+  git(fresh, 'checkout', '-q', 'main'); git(fresh, 'rm', '-q', 'user-calls/.keep'); git(fresh, 'commit', '-qm', 'none'); git(fresh, 'push', '-q', 'origin', 'main');
+  assert.equal(run(fresh, ['list']).status, 0);
+  assert.equal(run(fresh, ['add'], JSON.stringify({ ...DEC, program: 'content' })).status, 0);
+});
+
+test('a push that is refused ends with git\'s reason, and no talk of a race', () => {
+  const dir = store({ [`${OPEN.id}.json`]: OPEN });
+  const r = run(dir, ['close', OPEN.id, 'B'], undefined,
+    gitWith('case " $* " in *" push "*) echo "remote: Permission denied. 403" >&2; exit 1;; esac'));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /the push to main failed: remote: Permission denied\. 403/);
+});
+
+test('one file that is not JSON is named and hides no other call', () => {
+  const dir = store({ [`${OPEN.id}.json`]: OPEN, '11111111-bad.json': '<<<<<<< HEAD\n{}' });
+  const r = run(dir, ['list']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, `${OPEN.id}: Close nine PRs?\n`);
+  assert.match(r.stderr, /11111111-bad\.json/);
+  assert.match(run(dir, ['close', '11111111-bad', 'B']).stderr, /11111111-bad\.json on main is not valid JSON/);
+});
+
+test('a call that is answered or closed is not written over', () => {
+  const ask = (question) => JSON.stringify({ ...DEC, program: 'content', question });
+  const dir = store({ [`${OPEN.id}.json`]: OPEN, [`${OPEN.id}.answers.jsonl`]: LATE });
+  const other = run(dir, ['add'], ask('Delete the old folder?'));
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /already has 1 answer\(s\), the latest 'B, go ahead'[^]*--keep-answers/);
+  assert.equal(run(dir, ['add', '--keep-answers'], ask('Close ten PRs?')).status, 0);
+
+  assert.equal(run(dir, ['close', OPEN.id, 'B', 'done']).status, 0);
+  const twice = run(dir, ['close', OPEN.id, 'Withdrawn']);
+  assert.equal(twice.status, 1);
+  assert.match(twice.stderr, /already closed: B \(/);
+  const kept = JSON.parse(onMain(dir, `closed/${OPEN.id}.json`));
+  assert.deepEqual([kept.closed.answer, kept.closed.note], ['B', 'done']);
+
+  // Filed again from its own closed JSON, it is an open call under its own id.
+  assert.equal(run(dir, ['add', '--keep-answers'], JSON.stringify({ ...kept, program: 'content' })).status, 0);
+  const again = JSON.parse(onMain(dir, `${OPEN.id}.json`));
+  assert.deepEqual([again.status, again.id, 'closed' in again], ['open', OPEN.id, false]);
+  assert.equal(run(dir, ['add'], JSON.stringify({ ...again, slug: 'another', program: 'content' })).status, 0);
+  assert.equal(JSON.parse(onMain(dir, '2708d02c-another.json')).id, '2708d02c-another');
+});
+
+test('a corrected call takes over the name of the one it replaces', () => {
+  const dir = store();
+  const NEW = { ...DEC, program: 'content', name: 'Unused features' };
+  assert.equal(run(dir, ['add'], JSON.stringify(NEW)).status, 0);
+  const fixed = JSON.stringify({ ...NEW, slug: 'unused-2' });
+  assert.match(run(dir, ['add'], fixed).stderr, /is already 2708d02c-close-nine-prs's/);
+  const r = run(dir, ['add', '--replaces', '2708d02c-close-nine-prs'], fixed);
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('a flag the command lacks, a missing word and an unknown id are refused with nothing written', () => {
+  const dir = store({ [`${OPEN.id}.json`]: OPEN });
+  const refused = (args, words) => { const r = run(dir, args); assert.equal(r.status, 1, args.join(' ') + r.stdout); assert.match(r.stderr, words); assert.ok(!r.stderr.includes('Traceback'), r.stderr); };
+  refused(['close', OPEN.id, 'B', '--note', 'Landed'], /close has no --note; its flags are --by/);
+  refused(['list', '--sesion', 'x'], /list has no --sesion/);
+  refused(['answers'], /answers takes <id>/);
+  refused(['close', OPEN.id], /close takes <id> <answer>/);
+  refused(['answers', '2708d02c-close-nine-prz'], /no call 2708d02c-close-nine-prz on main/);
+  const bare = spawnSync('python3', ['-B', SCRIPT, 'close', OPEN.id, 'B', '--by'], { env: GIT_ENV, encoding: 'utf8' });
+  assert.match(bare.stderr, /user-call: --by takes a value/);
+  assert.equal(JSON.parse(onMain(dir, `${OPEN.id}.json`)).status, 'open');
 });
 
 test('consultation alone and a request alongside an owner decision', () => {
