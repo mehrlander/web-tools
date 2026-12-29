@@ -45,8 +45,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '8a16d1c';
-const BUILT = '2026-12-29T23:14:34Z';
+const BUILD = '9b8d2b6';
+const BUILT = '2026-12-29T23:30:41Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -254,6 +254,8 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
         .meter+.meter:before{content:'';width:1px;background:var(--line);height:19px;position:absolute;left:0}
         .meter[aria-expanded=true],button:hover{background:color-mix(in srgb, var(--color) 7%,transparent)}
         .row{display:flex;align-items:baseline;gap:4px;font-size:11px;white-space:nowrap}
+        .issue{font-size:10px;color:#92400e}
+        @media(prefers-color-scheme:dark){.issue{color:#fcd34d}}
         b{font-weight:600}strong{font-weight:700;margin-left:auto}small{font-size:9.5px;color:var(--dim)}
         .rail,.fill,.extra,.tick{display:block;border-radius:5px;height:4px}
         .rail{position:relative;background:var(--pale);width:100%}
@@ -326,7 +328,15 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       }
       rows.sort((a, b) => a.expired - b.expired || (b.m === 10080) - (a.m === 10080)
         || (a.m || Infinity) - (b.m || Infinity) || b.account - a.account || b.used - a.used);
-      return { rows, at, old };
+      // The collector can keep a previous window alongside a sign-in notice.
+      const notice = typeof p?.notice === 'string' ? p.notice.trim() : '';
+      const signIn = p?.status === 'signin_required' || /^sign in\b/i.test(notice);
+      const issue = signIn ? 'Sign in' : !rows.length ? 'No data' : old ? 'Stale' : rows[0].expired ? 'Waiting' : '';
+      const detail = !issue ? '' : notice || (signIn ? 'Sign in to refresh usage.'
+        : issue === 'Waiting' ? 'The limit reset. Waiting for a new reading.' : 'Could not get a recent usage reading.');
+      const last = issue && rows.length && Number.isFinite(at) && at <= now
+        ? 'Last reading · ' + new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      return { rows: issue ? [] : rows.filter(row => !row.expired), issue, detail, last };
     };
 
     let selected = '', readings = {};
@@ -342,17 +352,17 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       const close = add(head, 'button', 'close', '×');
       close.setAttribute('aria-label', 'Close details');
       close.onclick = () => { show(''); buttons[key].focus(); };
-      const { rows, at, old } = readings[key];
-      if (!rows.length) add(panel, 'div', 'note', 'No usage reading available.');
+      const { rows, detail, last } = readings[key];
+      if (detail) add(panel, 'div', 'info', detail);
+      if (last) add(panel, 'div', 'note', last);
       for (const row of rows) {
         const line = add(panel, 'div', 'info');
         add(line, 'b', '', row.period + (row.account ? '' : ' · ' + row.label));
-        add(line, 'div', '', row.expired ? 'Reset passed' : +row.used.toFixed(1) + '% used');
-        add(line, 'span', '', row.expired ? 'Awaiting reading' : 'Resets ' + clock(row.reset));
+        add(line, 'div', '', +row.used.toFixed(1) + '% used');
+        add(line, 'span', '', 'Resets ' + clock(row.reset));
         draw(panel, row);
         if (row.tick != null) add(panel, 'div', 'note', Math.round(row.tick) + '% of the period has elapsed.');
       }
-      if (old && rows.length) add(panel, 'div', 'note', Number.isFinite(at) ? '* Last reading · ' + clock(at) : '* Reading time unknown');
     };
     box.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !selected) return;
@@ -369,17 +379,21 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     const render = (usage, maxAgeMs = 600000) => {
       const now = Date.now();
       for (const [key, title] of Object.entries(names)) {
-        const { rows, old } = readings[key] = reading(key, usage.find(p => p?.provider === key), now, maxAgeMs);
-        const first = rows[0], button = buttons[key];
-        const value = !first || first.expired ? '–' : Math.round(first.used) + '%' + (old ? '*' : '');
+        const { rows, issue } = readings[key] = reading(key, usage.find(p => p?.provider === key), now, maxAgeMs);
+        const button = buttons[key];
         button.replaceChildren();
         const line = add(button, 'span', 'row');
         add(line, 'b', '', title);
-        add(line, 'small', 'long', first?.expired ? 'Reset' : first?.period || 'N/A');
-        add(line, 'small', 'short', first?.expired ? 'Due' : first?.period === 'Week' ? '7d' : first?.period || 'N/A');
+        if (issue) {
+          add(line, 'strong', 'issue', issue);
+          button.setAttribute('aria-label', title + ', ' + issue + '. Show details');
+          continue;
+        }
+        const first = rows[0], value = Math.round(first.used) + '%';
+        add(line, 'small', 'long', first.period);
+        add(line, 'small', 'short', first.period === 'Week' ? '7d' : first.period);
         add(line, 'strong', '', value);
-        button.setAttribute('aria-label', title + ', ' + (!first ? 'Usage unavailable' : first.expired
-          ? 'Waiting for a new reading' : first.period + ', ' + value + ' used' + (old ? ', last reading' : '')));
+        button.setAttribute('aria-label', title + ', ' + first.period + ', ' + value + ' used');
         draw(button, first);
       }
       const focused = panel.contains(box.activeElement), scroll = panel.scrollTop;
@@ -444,7 +458,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
                 const raw = Array.isArray(parsed?.providers) ? parsed.providers
                   : (Array.isArray(parsed?.usage) ? parsed.usage : null);
                 if (raw) {
-                  list = raw.map(p => ({ ...p, observedAt: p?.observedAt || parsed?.observedAt || null }));
+                  list = raw.map(p => ({ ...p, observedAt: p?.observedAt || (p?.status === 'available' ? parsed?.observedAt : null) }));
                 }
               }
             } catch {}

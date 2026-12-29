@@ -16762,6 +16762,11 @@
       line-height: var(--tw-leading, var(--text-lg--line-height));
     }
   }
+  @media (prefers-color-scheme: dark) {
+    .dark\:text-amber-300 {
+      color: var(--color-amber-300);
+    }
+  }
   @media (pointer: coarse) {
     .pointer-coarse\:-top-5 {
       top: calc(var(--spacing) * -5);

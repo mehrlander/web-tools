@@ -1046,7 +1046,8 @@ test('the launcher keeps subscription readings private and switches one detail a
       windows: [period(300, 22, 100), period(10080, 99, 3000, 'Model'), period(10080, 62, 3000)] },
     { provider: 'codex', observedAt: new Date(now - 900000).toISOString(), status: 'available',
       windows: [period(300, 0, 100)] },
-    { provider: 'gemini', windows: [period(300, 70, -4), period(300, 101, 20)] },
+    { provider: 'gemini', status: 'available', observedAt: new Date(now).toISOString(),
+      windows: [period(300, 70, -4), period(300, 101, 20)] },
   ];
   const { dom, window, root } = mountLauncherInJsdom(ARTICLE, {
     before: awake, gmStore: new Map([['wt_bridge_url', BRIDGE]]), xhr: opts => { requests.push(opts); },
@@ -1063,7 +1064,8 @@ test('the launcher keeps subscription readings private and switches one detail a
     const [claude, codex, gemini] = box.querySelectorAll('.meter');
     assert.equal(claude.querySelector('strong').textContent, '62%');
     assert.ok(claude.querySelector('.tick'));
-    assert.equal(codex.querySelector('strong').textContent, '0%*');
+    assert.equal(codex.querySelector('strong').textContent, 'Stale');
+    assert.equal(codex.querySelector('.rail'), null);
     assert.equal(codex.querySelector('.tick'), null);
     assert.equal(gemini.querySelector('.fill'), null);
     assert.equal(panel.hidden, true);
@@ -1076,7 +1078,7 @@ test('the launcher keeps subscription readings private and switches one detail a
     codex.click();
     assert.ok(panel.hidden);
     gemini.click();
-    assert.match(panel.textContent, /Reset passed/);
+    assert.match(panel.textContent, /Waiting for a new reading/);
     gemini.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
     assert.ok(panel.hidden);
     assert.equal(host.hidden, false);
@@ -1155,7 +1157,9 @@ test('launcher embeds into header plaque on open, yields to native allowances, a
             schema: 1,
             observedAt: now,
             providers: [
-              { provider: 'claude', status: 'available', observedAt: now, windows: [{ id: 'five_hour', label: 'All models', usedPercent: 41, resetsAt: reset, durationMinutes: 300 }] },
+              { provider: 'claude', status: 'stale', notice: 'Sign in to Claude Code on the Lenovo to connect usage.',
+                observedAt: new Date(Date.now() - 86400000).toISOString(),
+                windows: [{ id: 'five_hour', label: 'All models', usedPercent: 41, resetsAt: new Date(Date.now() - 60000).toISOString(), durationMinutes: 300 }] },
               { provider: 'codex', status: 'available', observedAt: now, windows: [{ id: 'codex:primary', label: 'Codex', usedPercent: 12, resetsAt: reset, durationMinutes: 300 }] },
               { provider: 'gemini', status: 'available', observedAt: now, windows: [{ id: 'gemini-weekly', label: 'Gemini', usedPercent: 60, resetsAt: reset, durationMinutes: 10080 }] },
             ],
@@ -1174,7 +1178,13 @@ test('launcher embeds into header plaque on open, yields to native allowances, a
     const host = away.root.querySelector('[data-wt-allowances]');
     assert.equal(host.hidden, false);
     const box = launcherRoots.get(host);
-    assert.match(box.textContent, /41%/);
+    const claude = box.querySelector('.meter');
+    assert.match(claude.textContent, /Sign in/);
+    assert.equal(claude.querySelector('.rail'), null);
+    claude.click();
+    assert.match(box.querySelector('.panel').textContent, /Sign in to Claude Code on the Lenovo.*Last reading/);
+    assert.doesNotMatch(box.textContent, /41%/);
+    assert.match(box.textContent, /12%/);
     away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerdown'));
     away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerup'));
     assert.equal(away.root.querySelector('.wrap').classList.contains('embedded'), false, 'wrap unembeds on close');
