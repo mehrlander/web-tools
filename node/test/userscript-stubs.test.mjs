@@ -1168,7 +1168,7 @@ test('launcher embeds into header plaque on open, yields to native allowances, a
     assert.doesNotMatch(away.window.sheet, /padding:\s*\.3rem\s+5\.25rem/, 'dock removes reserved corner gutter');
     await settleStrip();
     assert.ok(away.root.querySelector('.wrap').classList.contains('embedded'), 'wrap embeds on open');
-    assert.ok(away.root.querySelector('.btn').classList.contains('embedded'), 'button loses border/fill when embedded');
+    assert.ok(away.root.querySelector('.btn').classList.contains('embedded'), 'button switches to embedded state');
     assert.ok(away.root.querySelector('.plaque').classList.contains('hosted'), 'plaque hides duplicate glyph');
     assert.ok(calls.some(r => r.url.includes('state/account-usage.json')), 'falls back to published account-usage.json');
     const host = away.root.querySelector('[data-wt-allowances]');
@@ -1255,7 +1255,8 @@ test('GitHub document propositions surface badge, all four slide approaches, rev
     away.root.querySelector('[data-prop-preview="108-1"]').click();
     assert.equal(away.window.document.querySelector('[data-wt-prop-preview="108-1"]'), null, 'restore reverts DOM');
     assert.equal(away.window.document.getElementById('wt-prop-preview-style'), null, 'restore removes stylesheet');
-    assert.match(away.window.document.querySelector('.markdown-body').textContent, /wherever a checkout happens/);
+    const docArticle = away.window.document.querySelector('article');
+    assert.match(docArticle.textContent, /wherever a checkout happens/);
   } finally { away.dom.window.close(); }
 });
 // Everything the page itself can read of the launcher and the Bridge address.

@@ -23,6 +23,7 @@ import path from 'node:path';
 import { makeWindow, startAlpine, tick, until, mount, runLib } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { fabSource } from './fab-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -427,30 +428,30 @@ test('the opened drawer reserves a header embed slot with full-width dock and re
   const prevGH = window.GH;
   const now = new Date().toISOString();
   const reset = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
-  const calls = [];
   window.TOKEN = 'ghp_fixturetokenvalue000000000000000000';
-  window.GH = class MockGH {
-    constructor(opts) { this.opts = opts; }
-    async get(path) {
-      calls.push({ repo: this.opts.repo, ref: this.opts.ref, path });
-      return {
-        text: JSON.stringify({
-          schema: 1,
-          observedAt: now,
-          providers: [
-            { provider: 'claude', status: 'available', observedAt: now, windows: [{ id: 'five_hour', label: 'All models', usedPercent: 34, resetsAt: reset, durationMinutes: 300 }] },
-            { provider: 'codex', status: 'available', observedAt: now, windows: [{ id: 'codex:primary', label: 'Codex', usedPercent: 18, resetsAt: reset, durationMinutes: 300 }] },
-            { provider: 'gemini', status: 'available', observedAt: now, windows: [{ id: 'gemini-weekly', label: 'Gemini', usedPercent: 52, resetsAt: reset, durationMinutes: 10080 }] },
-          ],
-        }),
-      };
-    }
-  };
-  window.GH.FRESH = 'fresh';
+  const gh = fakeGH({
+    files: {
+      'mehrlander/web-tools-private@background:state/account-usage.json': {
+        schema: 1,
+        observedAt: now,
+        providers: [
+          { provider: 'claude', status: 'available', observedAt: now, windows: [{ id: 'five_hour', label: 'All models', usedPercent: 34, resetsAt: reset, durationMinutes: 300 }] },
+          { provider: 'codex', status: 'available', observedAt: now, windows: [{ id: 'codex:primary', label: 'Codex', usedPercent: 18, resetsAt: reset, durationMinutes: 300 }] },
+          { provider: 'gemini', status: 'available', observedAt: now, windows: [{ id: 'gemini-weekly', label: 'Gemini', usedPercent: 52, resetsAt: reset, durationMinutes: 10080 }] },
+        ],
+      },
+    },
+    answers: {
+      '/repos/mehrlander/web-tools': { default_branch: 'main' },
+      '/repos/mehrlander/web-tools/commits': [],
+      '/repos/mehrlander/web-tools/pulls': [],
+    },
+  });
+  window.GH = gh.GH;
   try {
     const d = await mountFab();
     d.toggle();
-    await tick(6);
+    await until(() => d.$root.querySelector('[data-fab-allowances]')?.hidden === false, 'native allowances to load');
     const slot = d.$root.querySelector('[data-fab-drawer-slot]');
     assert.ok(slot, 'drawer header provides an embedded FAB slot');
     const dock = d.$root.querySelector('[data-fab-dock]');
@@ -458,7 +459,7 @@ test('the opened drawer reserves a header embed slot with full-width dock and re
     const strip = d.$root.querySelector('[data-fab-allowances]');
     assert.equal(strip.getAttribute('data-native'), '1');
     assert.equal(strip.hidden, false, 'native strip shows once account-usage.json loads');
-    assert.deepEqual(calls[0], { repo: 'mehrlander/web-tools-private', ref: 'background', path: 'state/account-usage.json' });
+    assert.ok(gh.reads.includes('mehrlander/web-tools-private@background:state/account-usage.json'));
     const text = strip.querySelector('[data-fab-allowance-meters]')?.textContent || '';
     assert.match(text, /Claude[\s\S]*34%/);
     assert.match(text, /Codex[\s\S]*18%/);

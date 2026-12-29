@@ -16541,8 +16541,9 @@ const registerFab = function() {\n\
             const next = { left: Math.round(r.left + r.width / 2 - 20), top: Math.round(r.top + r.height / 2 - 20) };\n\
             const changed = !this.drawerSlot || this.drawerSlot.left !== next.left || this.drawerSlot.top !== next.top;\n\
             if (changed) {\n\
+              const first = !this.drawerSlot;\n\
               this.drawerSlot = next;\n\
-              if (animate && old) this._glideFrom(old);\n\
+              if (first && animate && old) this._glideFrom(old);\n\
             }\n\
             if (framesLeft > 0) this._drawerSlotRaf = requestAnimationFrame(() => measure(framesLeft - 1));\n\
           } else if (framesLeft > 0) {\n\
@@ -107110,8 +107111,9 @@ window.FabDrawer = {\n\
       _allowancePeriod(m) {\n\
         if (m === 10080) return 'Week';\n\
         if (!m) return 'Quota';\n\
-        if (m % 1440 === 0) return (m / 1440) + 'd';\n\
-        if (m % 60 === 0) return (m / 60) + 'h';\n\
+        const DAY = 1440, HOUR = 60;\n\
+        if (m % DAY === 0) return (m / DAY) + 'd';\n\
+        if (m % HOUR === 0) return (m / HOUR) + 'h';\n\
         return m + 'm';\n\
       },\n\
       _allowanceClock(t) {\n\
