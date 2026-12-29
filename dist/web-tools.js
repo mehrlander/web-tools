@@ -38130,7 +38130,7 @@ function registerMapModel() {\n\
       const CG = {\n\
         list: [0, 1, 2].map(j => r(4, 4 + j * 8, 32, 6, 'fill-base-100 stroke-violet-600')).join(''),\n\
         'card-grid': [0, 1, 2, 3].map(j => r(4 + (j % 2) * 17, 4 + (j >> 1) * 12, 15, 10, 'fill-base-100 stroke-violet-600')).join(''),\n\
-        grid: [0, 1, 2, 3].map(j => bar(4, 5 + j * 6, 32, 1.5, 'fill-blue-600')).join('') + [0, 1].map(j => bar(16 + j * 10, 4, 1.5, 22, 'fill-blue-600')).join(''),\n\
+        grid: bar(4, 4, 32, 3, 'fill-blue-600') + [0, 1, 2].map(j => r(4, 9 + j * 6, 32, 5, 'fill-base-100 stroke-violet-600')).join('') + [0, 1].map(j => bar(14 + j * 11, 4, 1.5, 22, 'fill-blue-600')).join(''),\n\
         'deck-page': r(5, 3, 30, 24, 'fill-base-100 stroke-violet-600', { sw: 1.2 }),\n\
       };\n\
 \n\
@@ -38285,7 +38285,7 @@ function registerMapModel() {\n\
           this._modelNext = go;\n\
           this.stripAt(root)?.closeDeck();\n\
         };\n\
-        if (!full && this.modelAt) this.$nextTick(() => el.querySelector('[data-model-at]')?.scrollIntoView({ block: 'nearest' }));\n\
+        if (!full && this.modelAt) this.$nextTick(() => el.querySelector('[data-model-at]')?.scrollIntoView({ block: 'center' }));\n\
       },\n\
  \n\
  \n\
@@ -38321,7 +38321,7 @@ function registerMapModel() {\n\
       modelCard(t, full){\n\
         const id = t.key.split(':')[1], find = k => this.modelLookup(k), soft = 'text-base-content/70';\n\
         const pages = (c, n, label) => `<button type=\"button\" class=\"btn btn-ghost btn-sm !text-[length:inherit] shrink-0 cursor-pointer tabular-nums hover:text-primary\" data-model-units=\"${esc(c)}\" aria-label=\"${esc(label)}\">${n}<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>`;\n\
-        const chip = (key, n) => { const x = find(key); return x ? `<button type=\"button\" class=\"${mapChip} ${mapChipOff} !text-base-content !text-[length:inherit] data-lit:border-primary\" data-model-go=\"${esc(key)}\" data-at=\"model-code-${esc(key)}\"><span>${esc(x.name)}</span>${n == null ? '' : `<span class=\"tabular-nums text-base-content/60\">${n}</span>`}</button>` : ''; };\n\
+        const chip = (key, n) => { const x = find(key); return x ? `<button type=\"button\" class=\"${mapChip} ${mapChipOff} cursor-pointer !text-base-content !text-[length:inherit] data-lit:border-primary\" data-model-go=\"${esc(key)}\" data-at=\"model-code-${esc(key)}\"><span>${esc(x.name)}</span>${n == null ? '' : `<span class=\"tabular-nums text-base-content/60\">${n}</span>`}</button>` : ''; };\n\
         const block = (head, body) => `<div class=\"flex min-w-0 flex-col gap-1.5\"><h3 class=\"${soft}\">${head}</h3>${body}</div>`;\n\
         const chips = (head, keys, count) => block(head, `<div class=\"flex flex-wrap gap-1.5\">${keys.map(k => chip(k, count ? this.modelCount(k) : null)).join('')}</div>`);\n\
 \n\
