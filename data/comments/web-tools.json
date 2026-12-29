@@ -194552,6 +194552,23 @@
 
 ["comment","---- GitHub Document Propositions (badge + 4-way slide) ----------------",[],[]],
 
+["comment","── Surgical md-diff-style redline preview on GitHub's native DOM ─────────",[],[]],
+
+["comment",[
+"Unwrap soft line wraps inside list items and paragraphs, and resolve relative",
+"markdown links against the GitHub file URL before calling renderMarkdownToHtml."
+],[],[]],
+
+["comment","Port of lib/kits/md-diff.js mark() using numeric 4 for createTreeWalker (NodeFilter.SHOW_TEXT).",[],[]],
+
+["comment","Dice + bigram pairing over a non-equal gap, modeled on lib/kits/md-diff.js pairUp().",[],[]],
+
+["comment","Keep removals ordered before additions inside each contiguous run.",[],[]],
+
+["comment","Single-list edit fast path: patch individual <li> elements inside GitHub's native list.",[],[]],
+
+["comment","General block path: match top-level blocks sequentially inside container.",[],[]],
+
 ["comment",[
 "The second half of the yield rule. A web-tools page boots its loader and",
 "mounts the real fab after document-end, so the synchronous check above can",
