@@ -22650,37 +22650,44 @@
 ["lib/alpineComponents/map-model.js",[
 ["header",[
 "map-model.js: the Map's Model tab (map.js, MAP_PARTS), in a file of its own.",
-"The UI taxonomy as a tree, each term a row, beside or over a strip of cards,",
-"one a term, with a wireframe of each body pattern.",
+"What a page is made of, a pattern of parts that hold objects, as a tree: each",
+"term a row, beside or over a strip of cards, one a term.",
 "A name this file does not define is the Map's, which mounts it (map.js,",
 "MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
-"The tree's three groups of body codes: the patterns that draw one",
-"object whole, those that draw a run of items, and those that arrange",
-"either, or hold whole views. The codes are rows of codes.csv; the",
-"grouping is the tree's own."
+"── The page model: a page has one pattern, a pattern is parts and their",
+"arrangement, a part is objects and their arrangement, and an object is",
+"simple or a collection, whose items are objects. An arrangement has no",
+"row: a pattern's or a part's card gives it as up to three relations,",
+"position, link and order.",
+"",
+"A term's key: level:<name> (MODEL_LEVELS), body:<code> for a row of",
+"codes.csv, pattern:single, part:<name> (MODEL_PARTS) or dim:frame, which",
+"stands for the frame's eleven controls. A name the catalog's registries",
+"do not hold is marked `proposed`, and its card says so."
 ],[],[]],
 
 ["comment",[
-"── The Model tab's tree: the UI taxonomy from the shell down. A node with a",
-"`key` is a term: a body code of codes.csv (body:<code>), a dimension of",
-"dimensions.csv (dim:<name>), a part of parts.csv (part:<name>) or a group",
-"of body codes, which has no row of its own (family:<name>,",
-"MODEL_FAMILIES). A term takes its row's name and has a card. Shell, Page",
-"and Overlay have no row, so no card, and a tap does nothing on them.",
-"`aka` is a term's older name, given on its card."
+"A part's `holds`: the objects it is made of, each a term and a word on",
+"it. A term ending in ? is optional, as in the parts cell of codes.csv."
+],[],[]],
+
+["comment","A pattern's parts, marked ? where optional, and how they are arranged.",[],[]],
+
+["comment","Terms of the tree before 2026-12-29, in links made then.",[],[]],
+
+["comment",[
+"Every node in reading order, each with its depth and `more`: whether",
+"the rail it stands on goes on below it, after the same of each box it",
+"stands in, outermost first. A rail joins a level to the level it holds. A",
+"named term (`leaf`) and a kind of object (`kind`) are on no rail."
 ],[],[]],
 
 ["comment",[
-"Every node in reading order, each with its depth and `more`: whether a",
-"sibling follows it, then the same of each box it stands in, outermost first."
-],[],[]],
-
-["comment",[
-"The tree as rows, a box a term and a pattern with its sketch, each joined",
-"to a rail down its parent's left side. The rows are the list the strip of",
+"The tree as rows, a box for each level, joined by a rail to the level that",
+"holds it, and a named term with its sketch. The rows are the list the strip of",
 "cards follows (kits/linked-swiper.js), which marks the picked one, so the",
 "markup does not change with the pick. A node whose row `def(key)` does",
 "not find is left out. One with no term is a label, with no box.",
@@ -22688,36 +22695,23 @@
 ],[],[]],
 
 ["comment",[
-"Each pattern's sketch, keyed by body code, at the end of its row (modelPic).",
+"Each named term's sketch, keyed by the term, at the end of its row (modelPic).",
 "Blue with a dashed edge is a collection, violet an object, grey neither."
 ],[],[]],
 
 ["comment","A strip of cards, one in full between two cut off: the swiper patterns' lower region.",[],[]],
 
-["comment","The body patterns that join the two.",[],[]],
-
-["comment","Those that hold whole views.",[],[]],
-
 ["comment",[
-"── A body pattern drawn with its regions named, for the Model tab's",
-"card of that pattern. The grey frame is the body. The colours",
-"are the tree's own: blue with a dashed edge is a collection, violet an",
-"object, grey neither. A label in mono is a part the code's `parts` cell",
-"names, which a page writes into its HTML as data-part.",
+"── An object or a pattern drawn with its regions named, for its card.",
+"The grey frame is the page. The colours are the tree's own: blue with a",
+"dashed edge is a collection, violet an object, grey a page held whole.",
+"`p` draws a part, named as its row is, and a tap on it goes to that row.",
 "BODY_SKETCH, the Patterns tab's thumbnails, has no room for a word."
 ],[],[]],
 
-["comment",[
-"A part; `inner` is a part drawn inside another, on white so the two tell apart.",
-"The part named list is the collection; its items and the detail are objects."
-],[],[]],
+["comment","A part, in the colour of what it holds.",[],[]],
 
-["comment",[
-"A collection and an object the gloss names and no part stands for; an",
-"empty name is a repeat of the one before."
-],[],[]],
-
-["comment","A region of a view held whole.",[],[]],
+["comment","A collection and an object that are no part of their own.",[],[]],
 
 ["comment",[
 "── UI / Model: the taxonomy as a tree (modelTreeHtml) whose terms",
@@ -22731,10 +22725,7 @@
 "opens Frame's card at that control, `modelAt`."
 ],[],[]],
 
-["comment",[
-"The tree's terms in reading order, one card each: Collection stands in",
-"the tree twice."
-],[],[]],
+["comment","The tree's terms in reading order, one card each.",[],[]],
 
 ["comment",[
 "The full screen cards close by going Back, to the address they were",
@@ -22742,8 +22733,8 @@
 ],[],[]],
 
 ["comment",[
-"The mouse on a term's row or chip, or on a part's name or box, marks",
-"each other place that term or part stands."
+"The mouse on a term, in the tree, a card or a drawing, marks each other",
+"place that term stands."
 ],[],[]],
 
 ["comment",[
@@ -22752,23 +22743,19 @@
 ],[],[]],
 
 ["comment",[
-"A registry row as a term, by key: body:<code> (any codes.csv axis),",
-"dim:<dimension> or part:<part>. Null until loadPatterns has the rows,",
-"or when no row holds the key."
+"A term by key: a registry row's own name and meaning where it has one,",
+"else the model's. Null until loadPatterns has the rows, or when no row",
+"holds the key. A frame control, frame:<code>, is a term with no card."
 ],[],[]],
+
+["comment","The units coded with a code, by label.",[],[]],
 
 ["comment",[
-"A term with what the coding holds for it: for a code, the units coded",
-"with it; for a dimension or a family of the tree's, its codes with",
-"their counts; for a part, the patterns that name it."
+"How many units a pattern or an object is the body of: Single object has",
+"those of the eight objects, and Simple and Collection those of theirs."
 ],[],[]],
 
-["comment",[
-"A body pattern's drawing, and the parts its row names, each with",
-"its definition from parts.csv; a part marked ? is optional."
-],[],[]],
-
-["comment","A body pattern's regions drawn and named, beside the parts its row names.",[],[]],
+["comment","The members of a pattern or a part, an optional one with a ? after it.",[],[]],
 
 ["comment","The frame's controls have no row in the tree, so its card says each in full.",[],[]],
 
@@ -139852,11 +139839,13 @@
 
 ["comment","Thirty-one lists beside the coded units, two of them out of the alphabet's order.",[],[]],
 
-["comment","The rows in reading order, Collection once: each has a card, and each card a row.",[],[]],
+["comment","The rows in reading order: each has a card, and each card a row.",[],[]],
 
 ["comment","A swipe, once the strip has come to the card picked.",[],[]],
 
 ["comment","Full screen: a slide moves the list, and closing leaves the last card read.",[],[]],
+
+["comment","A link made to a term the tree had before opens the one that took its place.",[],[]],
 
 ["comment","A link to a control of the frame opens Frame's card at it.",[],[]],
 
@@ -140168,7 +140157,9 @@
 
 ["comment","Each page's phone, drawn as its own arrangement and named.",[],[]],
 
-["comment","The words on a pattern's drawing, and how many shapes stand on it besides its frame.",[],[]]
+["comment","The words on each drawing, and how many shapes stand on it besides its frame.",[],[]],
+
+["comment","A pattern's drawing shows the parts its card lists, bar the optional ones.",[],[]]
 ]],
 ["node/test/map-view-use-ref.test.mjs",[
 ["header",[
