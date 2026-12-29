@@ -517,6 +517,7 @@ node/test/peek-head-link.mjs,behavior,"the peek card's head mark being a link th
 node/test/peek.test.mjs,behavior,The ancestor chain and the two ways peek addresses a node: the unique selector it builds and the tree it serializes.
 node/test/peeves-registry.test.mjs,gate,"The pet-peeves list keeps stable ids and checkable rows, and the peeves-critic agent still preloads it."
 node/test/persistence.test.mjs,behavior,Path parsing splits store from key tail the documented way.
+node/test/personas-view.test.mjs,behavior,"The Personas view: a persona is listed once, a cabinet member opens with a tab for each record its folder holds, an unknown tab or name is handled, and a record that cannot be read is named."
 node/test/picture-scripts.test.mjs,behavior,"The scripts that keep pictures and readings of the app: a crashed or rate-limited render that replaces the last good one, a picture kept of a subject that is gone, or a run that failed and exits 0."
 node/test/pill-drag.test.mjs,behavior,"The pill-drag kit's click guard: the click a drop's release fires is swallowed however late it arrives, and only that one, so a slow redraw after a drop cannot let the click reach the label and undo the drop."
 node/test/pip-steps-page.test.mjs,behavior,"Floating steps landing between two cards or stopping short of the last, losing its Float button to a tap that came before the video, or showing no steps and no reason."
