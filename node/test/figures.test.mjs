@@ -50,6 +50,7 @@ const NOT_DIAGRAMS = {
   'lib/kits/xlsx-chart.js:titleSvg': 'the title lines renderSvg writes',
   'lib/kits/xlsx-chart.js:labelSvg': 'a label renderSvg writes',
   'lib/kits/repo-mark.js:readSvg': 'reads a repository mark file; draws nothing',
+  'lib/alpineComponents/test-wait-model.js:chartSvg': 'getter returning buildChartSvg, which has a row',
 };
 
 const jsFiles = dir => readdirSync(path.join(repoRoot, dir), { withFileTypes: true }).flatMap(d =>

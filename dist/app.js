@@ -43945,6 +43945,11 @@ function registerMapTests() {\n\
               <button x-show=\"testObservationRows.length > testObservationLimit\" type=\"button\" class=\"btn btn-sm btn-ghost self-start\" @click=\"testObservationLimit += 12\" x-text=\"'Show ' + Math.min(12, testObservationRows.length - testObservationLimit) + ' more'\"></button>\n\
             </div>\n\
             </div>\n\
+            <template x-if=\"window.TestWaitModel\">\n\
+              <div class=\"mt-6 pt-6 border-t border-base-300\" data-at=\"tests-wait-model-wrap\">\n\
+                <div x-data=\"testWaitModel()\"></div>\n\
+              </div>\n\
+            </template>\n\
           </section>\n\
       `,\n\
 \n\
@@ -70286,6 +70291,423 @@ document.addEventListener('alpine:init', function() {\n\
     };\n\
   });\n\
 });\n\
+",
+  "lib/alpineComponents/test-wait-model.js": "\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const EMPIRICAL_SNAPSHOT = Object.freeze({\n\
+    windowLabel: '2026-12-17 to 2026-12-28',\n\
+    mergedPrs: 422,\n\
+    changeEpisodes: 101,\n\
+    gateOnlyEpisodes: 44,\n\
+    staticOnlyEpisodes: 23,\n\
+    runtimeEpisodes: 34,\n\
+    suiteFiles: 827,\n\
+    suiteCpuSec: 2074.4,\n\
+    gateFiles: 61,\n\
+    gateCpuSec: 143.1,\n\
+    behaviorFiles: 766,\n\
+    behaviorCpuSec: 1931.3,\n\
+    formerGateSec: 270,\n\
+    currentGateSec: 148,\n\
+    quickCapSec: 30,\n\
+  });\n\
+\n\
+\n\
+ \n\
+\n\
+  const CATCH_CURVE = Object.freeze([\n\
+    Object.freeze([0, 0]),\n\
+    Object.freeze([10, 0.34]),\n\
+    Object.freeze([30, 0.54]),\n\
+    Object.freeze([60, 0.62]),\n\
+    Object.freeze([120, 0.79]),\n\
+    Object.freeze([148, 1.0]),\n\
+    Object.freeze([270, 1.0]),\n\
+  ]);\n\
+\n\
+  const DEFAULT_PARAMS = Object.freeze({\n\
+    syncSec: 30,\n\
+    breakRate: 0.081,\n\
+    visitProb: 0.25,\n\
+    hitCostMin: 5,\n\
+    asyncMin: 2.5,\n\
+    mergesPerWeek: 250,\n\
+    humanWaitWeight: 1,\n\
+  });\n\
+\n\
+  const PRESETS = Object.freeze([\n\
+    Object.freeze({ id: 'async', label: 'Async only (0 s)', patch: Object.freeze({ syncSec: 0, humanWaitWeight: 1 }) }),\n\
+    Object.freeze({ id: 'cap30', label: '30 s cap (30 s)', patch: Object.freeze({ syncSec: 30, humanWaitWeight: 1 }) }),\n\
+    Object.freeze({ id: 'ci148', label: 'Current 8-part CI (148 s)', patch: Object.freeze({ syncSec: 148, humanWaitWeight: 1 }) }),\n\
+    Object.freeze({ id: 'agent', label: 'Background agent', patch: Object.freeze({ syncSec: 148, humanWaitWeight: 0.1 }) }),\n\
+  ]);\n\
+\n\
+  const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);\n\
+\n\
+  function catchRateAt(waitSec, curve = CATCH_CURVE) {\n\
+    const x = Number(waitSec);\n\
+    if (!Number.isFinite(x) || x <= curve[0][0]) return curve[0][1];\n\
+    const last = curve[curve.length - 1];\n\
+    if (x >= last[0]) return last[1];\n\
+    for (let i = 1; i < curve.length; i++) {\n\
+      const [x1, y1] = curve[i];\n\
+      if (x <= x1) {\n\
+        const [x0, y0] = curve[i - 1];\n\
+        const t = x1 === x0 ? 0 : (x - x0) / (x1 - x0);\n\
+        return y0 + (y1 - y0) * t;\n\
+      }\n\
+    }\n\
+    return last[1];\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+  function effectiveVisitProb(baseVisitProb, asyncMin, refAsyncMin = 5) {\n\
+    const p = clamp01(Number(baseVisitProb) || 0);\n\
+    const w = Number(asyncMin) || 0;\n\
+    const ref = Number(refAsyncMin) || 5;\n\
+    if (p <= 0 || w <= 0 || ref <= 0) return 0;\n\
+    if (p >= 1) return 1;\n\
+    return clamp01(1 - Math.pow(1 - p, w / ref));\n\
+  }\n\
+\n\
+  function evaluate(rawParams = {}) {\n\
+    const syncSec = Math.max(0, Number(rawParams.syncSec ?? DEFAULT_PARAMS.syncSec));\n\
+    const breakRate = clamp01(Number(rawParams.breakRate ?? DEFAULT_PARAMS.breakRate));\n\
+    const visitProb = clamp01(Number(rawParams.visitProb ?? DEFAULT_PARAMS.visitProb));\n\
+    const hitCostMin = Math.max(0, Number(rawParams.hitCostMin ?? DEFAULT_PARAMS.hitCostMin));\n\
+    const asyncMin = Math.max(0, Number(rawParams.asyncMin ?? DEFAULT_PARAMS.asyncMin));\n\
+    const mergesPerWeek = Math.max(0, Number(rawParams.mergesPerWeek ?? DEFAULT_PARAMS.mergesPerWeek));\n\
+    const humanWaitWeight = Math.max(0, Number(rawParams.humanWaitWeight ?? DEFAULT_PARAMS.humanWaitWeight));\n\
+\n\
+    const catchRate = catchRateAt(syncSec);\n\
+    const escapeRate = breakRate * (1 - catchRate);\n\
+    const effVisit = effectiveVisitProb(visitProb, asyncMin);\n\
+    const hitCostSec = hitCostMin * 60;\n\
+    const waitCostSec = syncSec * humanWaitWeight;\n\
+    const escapeCostSec = escapeRate * effVisit * hitCostSec;\n\
+    const totalCostSec = waitCostSec + escapeCostSec;\n\
+    const denom = effVisit * hitCostSec;\n\
+    const breakEvenCatchRate = denom > 0 ? waitCostSec / denom : (waitCostSec === 0 ? 0 : Infinity);\n\
+    const hitsPerWeek = mergesPerWeek * escapeRate * effVisit;\n\
+    const hoursPerWeek = (mergesPerWeek * totalCostSec) / 3600;\n\
+\n\
+    return {\n\
+      syncSec,\n\
+      catchRate,\n\
+      escapeRate,\n\
+      effVisit,\n\
+      waitCostSec,\n\
+      escapeCostSec,\n\
+      totalCostSec,\n\
+      breakEvenCatchRate,\n\
+      hitsPerWeek,\n\
+      hoursPerWeek,\n\
+    };\n\
+  }\n\
+\n\
+  function findOptimum(rawParams = {}, maxSec = 180) {\n\
+    const limit = Math.max(1, Math.round(maxSec));\n\
+    let best = null;\n\
+    for (let s = 0; s <= limit; s++) {\n\
+      const r = evaluate({ ...rawParams, syncSec: s });\n\
+      if (!best || r.totalCostSec < best.totalCostSec - 1e-9) best = r;\n\
+    }\n\
+    const atCurrent = evaluate({ ...rawParams, syncSec: EMPIRICAL_SNAPSHOT.currentGateSec });\n\
+    const atFormer = evaluate({ ...rawParams, syncSec: EMPIRICAL_SNAPSHOT.formerGateSec });\n\
+    const selected = evaluate(rawParams);\n\
+    const savedHoursPerWeekVsCurrent = atCurrent.hoursPerWeek - selected.hoursPerWeek;\n\
+    const savedHoursPerWeekAtOptVsCurrent = atCurrent.hoursPerWeek - best.hoursPerWeek;\n\
+    const selectedCatchSec = (selected.escapeCostSec === 0 && selected.syncSec === 0)\n\
+      ? 0\n\
+      : (evaluate({ ...rawParams, syncSec: 0 }).escapeCostSec - selected.escapeCostSec);\n\
+    const marginalRoiRatio = selected.waitCostSec > 0 ? selectedCatchSec / selected.waitCostSec : 0;\n\
+\n\
+    return {\n\
+      optimum: best,\n\
+      atCurrent,\n\
+      atFormer,\n\
+      selected,\n\
+      savedHoursPerWeekVsCurrent,\n\
+      savedHoursPerWeekAtOptVsCurrent,\n\
+      marginalRoiRatio,\n\
+    };\n\
+  }\n\
+\n\
+  function fmtSec(s) {\n\
+    const v = Math.round(Number(s) || 0);\n\
+    return v + ' s';\n\
+  }\n\
+\n\
+  function fmtHours(h) {\n\
+    const v = Number(h) || 0;\n\
+    const abs = Math.abs(v);\n\
+    const sign = v > 0.005 ? '+' : v < -0.005 ? '-' : '';\n\
+    return sign + abs.toFixed(1) + ' h/wk';\n\
+  }\n\
+\n\
+  function fmtBreakEven(rate) {\n\
+    if (!Number.isFinite(rate)) return 'Never';\n\
+    if (rate <= 0) return '0% (free)';\n\
+    if (rate > 1) return Math.round(rate * 100) + '% (>100%)';\n\
+    const oneIn = 1 / rate;\n\
+    return '1 in ' + (oneIn < 10 ? oneIn.toFixed(1) : Math.round(oneIn));\n\
+  }\n\
+\n\
+  function buildChartSvg(params, currentResult, optResult) {\n\
+    const W = 640, H = 240, maxSec = 180;\n\
+    const padL = 52, padR = 20, padT = 22, padB = 38;\n\
+    const plotW = W - padL - padR;\n\
+    const plotH = H - padT - padB;\n\
+\n\
+    const samples = [];\n\
+    let maxY = 10;\n\
+    for (let s = 0; s <= maxSec; s += 2) {\n\
+      const r = evaluate({ ...params, syncSec: s });\n\
+      samples.push(r);\n\
+      if (r.totalCostSec > maxY) maxY = r.totalCostSec;\n\
+    }\n\
+    const niceMax = Math.max(15, Math.ceil(maxY / 15) * 15);\n\
+\n\
+    const sx = (s) => padL + (Math.min(Math.max(s, 0), maxSec) / maxSec) * plotW;\n\
+    const sy = (c) => padT + plotH - (Math.min(Math.max(c, 0), niceMax) / niceMax) * plotH;\n\
+    const linePath = (fn) => samples.map((r, i) => (i ? 'L' : 'M') + sx(r.syncSec).toFixed(1) + ',' + sy(fn(r)).toFixed(1)).join(' ');\n\
+\n\
+    const waitPath = linePath((r) => r.waitCostSec);\n\
+    const escPath = linePath((r) => r.escapeCostSec);\n\
+    const totPath = linePath((r) => r.totalCostSec);\n\
+\n\
+    const yTicks = [0, niceMax / 3, (niceMax * 2) / 3, niceMax].map((v) => {\n\
+      const y = sy(v).toFixed(1);\n\
+      return `<line x1=\"${padL}\" y1=\"${y}\" x2=\"${W - padR}\" y2=\"${y}\" stroke=\"currentColor\" stroke-opacity=\"0.12\" stroke-width=\"1\"/>`\n\
+        + `<text x=\"${padL - 8}\" y=\"${(Number(y) + 4).toFixed(1)}\" text-anchor=\"end\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.65\">${Math.round(v)}s</text>`;\n\
+    }).join('');\n\
+\n\
+    const xTicks = [0, 30, 60, 90, 120, 148, 180].map((s) => {\n\
+      const x = sx(s).toFixed(1);\n\
+      return `<line x1=\"${x}\" y1=\"${padT + plotH}\" x2=\"${x}\" y2=\"${padT + plotH + 4}\" stroke=\"currentColor\" stroke-opacity=\"0.3\" stroke-width=\"1\"/>`\n\
+        + `<text x=\"${x}\" y=\"${padT + plotH + 18}\" text-anchor=\"middle\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.65\">${s}s</text>`;\n\
+    }).join('');\n\
+\n\
+    const optX = sx(optResult.syncSec).toFixed(1);\n\
+    const optY = sy(optResult.totalCostSec).toFixed(1);\n\
+    const curX = sx(currentResult.syncSec).toFixed(1);\n\
+    const curY = sy(currentResult.totalCostSec).toFixed(1);\n\
+    const ciX = sx(EMPIRICAL_SNAPSHOT.currentGateSec).toFixed(1);\n\
+\n\
+    const aria = `Expected cost per merge from 0 to ${maxSec} seconds of synchronous wait. Optimal wait is ${optResult.syncSec} seconds at ${optResult.totalCostSec.toFixed(1)} seconds total expected cost. Selected wait is ${currentResult.syncSec} seconds at ${currentResult.totalCostSec.toFixed(1)} seconds total expected cost.`;\n\
+\n\
+    return `<svg viewBox=\"0 0 ${W} ${H}\" class=\"w-full h-auto block\" role=\"img\" aria-label=\"${aria}\">\n\
+      ${yTicks}\n\
+      ${xTicks}\n\
+      <line x1=\"${padL}\" y1=\"${padT + plotH}\" x2=\"${W - padR}\" y2=\"${padT + plotH}\" stroke=\"currentColor\" stroke-opacity=\"0.35\" stroke-width=\"1\"/>\n\
+      <line x1=\"${ciX}\" y1=\"${padT}\" x2=\"${ciX}\" y2=\"${padT + plotH}\" stroke=\"currentColor\" stroke-opacity=\"0.28\" stroke-dasharray=\"3 3\" stroke-width=\"1\"/>\n\
+      <text x=\"${(Number(ciX) - 4).toFixed(1)}\" y=\"${padT + 11}\" text-anchor=\"end\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\"0.6\">8-part CI (148s)</text>\n\
+      <path d=\"${waitPath}\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.45\" stroke-dasharray=\"5 4\" stroke-width=\"1.5\"/>\n\
+      <path d=\"${escPath}\" fill=\"none\" stroke=\"var(--color-warning, #d97706)\" stroke-width=\"2\"/>\n\
+      <path d=\"${totPath}\" fill=\"none\" stroke=\"var(--color-primary, #2563eb)\" stroke-width=\"2.5\"/>\n\
+      <line x1=\"${optX}\" y1=\"${padT}\" x2=\"${optX}\" y2=\"${padT + plotH}\" stroke=\"var(--color-success, #16a34a)\" stroke-opacity=\"0.65\" stroke-dasharray=\"2 3\" stroke-width=\"1.5\"/>\n\
+      <circle cx=\"${optX}\" cy=\"${optY}\" r=\"5\" fill=\"var(--color-success, #16a34a)\" stroke=\"var(--color-base-100, #fff)\" stroke-width=\"1.5\"/>\n\
+      <circle cx=\"${curX}\" cy=\"${curY}\" r=\"5.5\" fill=\"var(--color-primary, #2563eb)\" stroke=\"var(--color-base-100, #fff)\" stroke-width=\"1.5\"/>\n\
+      <text x=\"${(padL + plotW / 2).toFixed(1)}\" y=\"${H - 4}\" text-anchor=\"middle\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\">Synchronous wait budget per merge (seconds)</text>\n\
+      <text x=\"12\" y=\"${(padT + plotH / 2).toFixed(1)}\" text-anchor=\"middle\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\" transform=\"rotate(-90 12 ${(padT + plotH / 2).toFixed(1)})\">Cost / merge (s)</text>\n\
+    </svg>`;\n\
+  }\n\
+\n\
+  function sliderHtml(field, label, min, max, step, readoutExpr, hint) {\n\
+    return `<label class=\"flex flex-col gap-1 min-w-0\">\n\
+      <span class=\"flex items-baseline justify-between gap-2 text-sm\">\n\
+        <span class=\"font-medium\">${label}</span>\n\
+        <span class=\"font-mono tabular-nums text-base-content/75\" x-text=\"${readoutExpr}\"></span>\n\
+      </span>\n\
+      <input type=\"range\" class=\"range range-sm range-primary w-full\" min=\"${min}\" max=\"${max}\" step=\"${step}\" x-model.number=\"${field}\" data-wait-slider=\"${field}\">\n\
+      <span class=\"text-sm text-base-content/60\">${hint}</span>\n\
+    </label>`;\n\
+  }\n\
+\n\
+  const TEMPLATE = `\n\
+    <div class=\"border border-base-300 rounded-xl bg-base-100 p-4 flex flex-col gap-4 min-w-0\" data-at=\"tests-wait-model\" data-test-wait-model>\n\
+      <div class=\"flex flex-wrap items-start justify-between gap-3\">\n\
+        <div class=\"min-w-0\">\n\
+          <h3 class=\"text-base font-semibold flex items-center gap-2\">\n\
+            <i class=\"ph ph-gauge text-primary\" aria-hidden=\"true\"></i>\n\
+            <span>When is waiting for tests worth it?</span>\n\
+          </h3>\n\
+          <p class=\"text-sm text-base-content/75 mt-1\">\n\
+            A synchronous wait only pays for itself when the live-break risk it stops exceeds the guaranteed delay:\n\
+            <span class=\"font-mono tabular-nums\">wait &le; catch &times; visit &times; hit cost</span>.\n\
+          </p>\n\
+        </div>\n\
+        <div class=\"flex flex-wrap gap-1.5\" role=\"group\" aria-label=\"Model presets\">\n\
+          <template x-for=\"p in presets\" :key=\"p.id\">\n\
+            <button type=\"button\" class=\"btn btn-sm\"\n\
+                    :class=\"isPreset(p) ? 'btn-primary' : 'btn-ghost border border-base-300'\"\n\
+                    @click=\"applyPreset(p)\" :data-wait-preset=\"p.id\" x-text=\"p.label\"></button>\n\
+          </template>\n\
+        </div>\n\
+      </div>\n\
+\n\
+      <div class=\"grid grid-cols-2 @3xl:grid-cols-4 gap-3\">\n\
+        <div class=\"rounded-lg bg-base-200/60 p-3 min-w-0\" data-wait-kpi=\"opt\">\n\
+          <div class=\"text-sm text-base-content/70\">Optimal sync wait</div>\n\
+          <div class=\"text-xl font-semibold tabular-nums mt-0.5\" x-text=\"fmtSec(summary.optimum.syncSec)\"></div>\n\
+          <div class=\"text-sm text-base-content/60 tabular-nums\" x-text=\"summary.optimum.totalCostSec.toFixed(1) + ' s cost / merge'\"></div>\n\
+        </div>\n\
+        <div class=\"rounded-lg bg-base-200/60 p-3 min-w-0\" data-wait-kpi=\"breakeven\">\n\
+          <div class=\"text-sm text-base-content/70\">Break-even catch rate</div>\n\
+          <div class=\"text-xl font-semibold tabular-nums mt-0.5\" x-text=\"fmtBreakEven(summary.selected.breakEvenCatchRate)\"></div>\n\
+          <div class=\"text-sm text-base-content/60\">needed to justify this wait</div>\n\
+        </div>\n\
+        <div class=\"rounded-lg bg-base-200/60 p-3 min-w-0\" data-wait-kpi=\"saved\">\n\
+          <div class=\"text-sm text-base-content/70\">Net vs. 148 s gate</div>\n\
+          <div class=\"text-xl font-semibold tabular-nums mt-0.5\"\n\
+               :class=\"summary.savedHoursPerWeekVsCurrent >= 0 ? 'text-success' : 'text-warning'\"\n\
+               x-text=\"fmtHours(summary.savedHoursPerWeekVsCurrent)\"></div>\n\
+          <div class=\"text-sm text-base-content/60 tabular-nums\" x-text=\"mergesPerWeek + ' merges / week'\"></div>\n\
+        </div>\n\
+        <div class=\"rounded-lg bg-base-200/60 p-3 min-w-0\" data-wait-kpi=\"hits\">\n\
+          <div class=\"text-sm text-base-content/70\">Expected live hits</div>\n\
+          <div class=\"text-xl font-semibold tabular-nums mt-0.5\" x-text=\"summary.selected.hitsPerWeek.toFixed(1) + ' / wk'\"></div>\n\
+          <div class=\"text-sm text-base-content/60 tabular-nums\" x-text=\"(summary.selected.effVisit * 100).toFixed(0) + '% visit in ' + asyncMin + ' min'\"></div>\n\
+        </div>\n\
+      </div>\n\
+\n\
+      <div class=\"rounded-lg border border-base-200 bg-base-100 p-3 min-w-0\" data-wait-chart>\n\
+        <div x-html=\"chartSvg\" data-diagram=\"test-wait-model\"></div>\n\
+        <div class=\"flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-base-content/75 mt-2\">\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block w-4 border-t-2 border-primary\"></span>Total expected cost</span>\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block w-4 border-t-2 border-warning\"></span>Live-escape risk cost</span>\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block w-4 border-t-2 border-dashed border-base-content/50\"></span>Guaranteed wait cost</span>\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block size-2.5 rounded-full bg-success\"></span>Optimum</span>\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block size-2.5 rounded-full bg-primary\"></span>Selected</span>\n\
+        </div>\n\
+        <p class=\"text-sm mt-2\" data-wait-verdict x-text=\"verdict\"></p>\n\
+      </div>\n\
+\n\
+      <div class=\"grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-4\">\n\
+        ${sliderHtml('syncSec', 'Sync wait budget', 0, 180, 5, \"syncSec + ' s'\", 'Hard limit before commit, push, or merge.')}\n\
+        ${sliderHtml('hitCostMin', 'Cost of hitting a break', 1, 30, 1, \"hitCostMin + ' min'\", 'Time lost poking around and reporting it.')}\n\
+        ${sliderHtml('visitProb', 'Visit before async CI', 0, 100, 5, \"visitProb + '%'\", 'Chance you open the app in a 5-min window.')}\n\
+        ${sliderHtml('breakRatePct', 'Runtime break rate', 1, 25, 0.5, \"breakRatePct.toFixed(1) + '%'\", 'Dec 17-28 measured 8.1% (34 of 422 merges).')}\n\
+        ${sliderHtml('asyncMin', 'Post-merge async CI', 1, 15, 0.5, \"asyncMin.toFixed(1) + ' min'\", 'Sharding main shrinks this exposure window.')}\n\
+        ${sliderHtml('mergesPerWeek', 'Merges per week', 10, 350, 10, \"mergesPerWeek + ' / wk'\", 'Scales waiting time into weekly hours.')}\n\
+      </div>\n\
+\n\
+      <details class=\"rounded-lg border border-base-200 bg-base-200/40 px-3 py-2 text-sm\">\n\
+        <summary class=\"cursor-pointer font-medium select-none\">Empirical baseline (Dec 17-28, 2026) and three-tier policy</summary>\n\
+        <div class=\"mt-3 grid grid-cols-1 @2xl:grid-cols-2 gap-4\">\n\
+          <div class=\"space-y-1.5\">\n\
+            <h4 class=\"font-semibold\">What the last 101 failure episodes actually were</h4>\n\
+            <p class=\"text-base-content/75\">Across 422 merged pull requests, 827 test files totaled 2,074.4 s of summed CPU time:</p>\n\
+            <ul class=\"list-disc pl-5 space-y-1 text-base-content/80 tabular-nums\">\n\
+              <li><strong>44 gate-only (43.6%):</strong> registries, habits, and derived outputs (cannot break the live app).</li>\n\
+              <li><strong>23 static or convention (22.8%):</strong> style, comments, vocabulary, and link contracts.</li>\n\
+              <li><strong>34 runtime behavior (33.7%, 8.1% of merges):</strong> actual app or feature regressions.</li>\n\
+            </ul>\n\
+          </div>\n\
+          <div class=\"space-y-1.5\">\n\
+            <h4 class=\"font-semibold\">Three-tier placement by risk and wait</h4>\n\
+            <ul class=\"list-disc pl-5 space-y-1 text-base-content/80\">\n\
+              <li><strong>Tier 1 (safety floor, up to 10 s):</strong> privacy, parse, auth, and fast freshness checks.</li>\n\
+              <li><strong>Tier 2 (interactive cap, up to 30 s):</strong> <span class=\"font-mono\">npm run test:quick</span> ranked by changed files and failure history.</li>\n\
+              <li><strong>Tier 3 (async post-merge, 0 s wait):</strong> full behavior suite, convention gates, and slow browser checks sharded on <span class=\"font-mono\">main</span> with owner alert to fix or revert.</li>\n\
+            </ul>\n\
+          </div>\n\
+        </div>\n\
+      </details>\n\
+    </div>\n\
+  `;\n\
+\n\
+  window.TestWaitModel = {\n\
+    EMPIRICAL_SNAPSHOT,\n\
+    CATCH_CURVE,\n\
+    DEFAULT_PARAMS,\n\
+    PRESETS,\n\
+    catchRateAt,\n\
+    effectiveVisitProb,\n\
+    evaluate,\n\
+    findOptimum,\n\
+    buildChartSvg,\n\
+    fmtSec,\n\
+    fmtHours,\n\
+    fmtBreakEven,\n\
+  };\n\
+\n\
+  document.addEventListener('alpine:init', () => {\n\
+    Alpine.data('testWaitModel', () => ({\n\
+      presets: PRESETS,\n\
+      syncSec: DEFAULT_PARAMS.syncSec,\n\
+      hitCostMin: DEFAULT_PARAMS.hitCostMin,\n\
+      visitProb: Math.round(DEFAULT_PARAMS.visitProb * 100),\n\
+      breakRatePct: Number((DEFAULT_PARAMS.breakRate * 100).toFixed(1)),\n\
+      asyncMin: DEFAULT_PARAMS.asyncMin,\n\
+      mergesPerWeek: DEFAULT_PARAMS.mergesPerWeek,\n\
+      humanWaitWeight: DEFAULT_PARAMS.humanWaitWeight,\n\
+      template: TEMPLATE,\n\
+\n\
+      init() {\n\
+        window.mountTemplate(this);\n\
+      },\n\
+\n\
+      get params() {\n\
+        return {\n\
+          syncSec: this.syncSec,\n\
+          hitCostMin: this.hitCostMin,\n\
+          visitProb: this.visitProb / 100,\n\
+          breakRate: this.breakRatePct / 100,\n\
+          asyncMin: this.asyncMin,\n\
+          mergesPerWeek: this.mergesPerWeek,\n\
+          humanWaitWeight: this.humanWaitWeight,\n\
+        };\n\
+      },\n\
+\n\
+      get summary() {\n\
+        return findOptimum(this.params);\n\
+      },\n\
+\n\
+      get chartSvg() {\n\
+        const s = this.summary;\n\
+        return buildChartSvg(this.params, s.selected, s.optimum);\n\
+      },\n\
+\n\
+      get verdict() {\n\
+        const s = this.summary;\n\
+        const diff = s.selected.syncSec - s.optimum.syncSec;\n\
+        if (Math.abs(diff) <= 5) {\n\
+          return `Near optimal: ${s.selected.syncSec} s sits within 5 s of the ${s.optimum.syncSec} s minimum (${s.selected.totalCostSec.toFixed(1)} s expected cost per merge).`;\n\
+        }\n\
+        const deltaH = ((s.selected.hoursPerWeek - s.optimum.hoursPerWeek));\n\
+        if (diff > 0) {\n\
+          return `Over-waiting by ${diff} s per merge: cutting back to ${s.optimum.syncSec} s saves ${deltaH.toFixed(1)} h/wk at ${this.mergesPerWeek} merges/wk.`;\n\
+        }\n\
+        return `Under-testing by ${Math.abs(diff)} s per merge: raising the wait to ${s.optimum.syncSec} s saves ${deltaH.toFixed(1)} h/wk in expected live-break cost.`;\n\
+      },\n\
+\n\
+      isPreset(p) {\n\
+        return this.syncSec === p.patch.syncSec && this.humanWaitWeight === p.patch.humanWaitWeight;\n\
+      },\n\
+\n\
+      applyPreset(p) {\n\
+        this.syncSec = p.patch.syncSec;\n\
+        this.humanWaitWeight = p.patch.humanWaitWeight;\n\
+      },\n\
+\n\
+      fmtSec,\n\
+      fmtHours,\n\
+      fmtBreakEven,\n\
+    }));\n\
+  });\n\
+})();\n\
 ",
   "lib/alpineComponents/token-usage.js": " \n\
 \n\
@@ -187466,6 +187888,7 @@ const __DEFER = {
   "lib/alpineComponents/stage.js": [[],["stager"]],
   "lib/alpineComponents/state-view.js": [[],["stateView"]],
   "lib/alpineComponents/tending.js": [[],["tending"]],
+  "lib/alpineComponents/test-wait-model.js": [["TestWaitModel"],["testWaitModel"]],
   "lib/alpineComponents/token-usage.js": [["TokenUsage"],["tokenUsage"]],
   "lib/alpineComponents/tools.js": [[],["tools"]],
   "lib/alpineComponents/user-call-form.js": [["UserCallForm"],["userCallForm"]],
@@ -187649,6 +188072,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/stage.js");
   await window.gh.load("alpineComponents/state-view.js");
   await window.gh.load("alpineComponents/tending.js");
+  await window.gh.load("alpineComponents/test-wait-model.js");
   await window.gh.load("alpineComponents/token-usage.js");
   await window.gh.load("alpineComponents/tools.js");
   await window.gh.load("alpineComponents/traffic-view.js");
