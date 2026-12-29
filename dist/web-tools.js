@@ -38364,7 +38364,7 @@ function registerMapModel() {\n\
           : MODEL_WORKS[P](at, box);\n\
         return '<div class=\"grid gap-4 @2xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]\">'\n\
           + `<div class=\"grid grid-cols-2 content-start gap-1.5 @2xl:grid-cols-1\" role=\"group\" aria-label=\"Pattern\">${list}</div>`\n\
-          + `<div class=\"flex min-w-0 flex-col gap-3\"><div class=\"flex flex-col gap-2 rounded-xl border-2 border-base-content/30 bg-base-100 p-2\" data-diagram=\"map-model-page\">${frame}${body}</div>${this.modelArranged(P)}</div></div>`;\n\
+          + `<div class=\"flex min-w-0 flex-col gap-3\"><div class=\"flex flex-col gap-2 rounded-xl border-2 border-base-content/30 bg-base-100 p-2\" data-diagram=\"map-model-page\" data-at=\"model-page\">${frame}${body}</div>${this.modelArranged(P)}</div></div>`;\n\
       },\n\
       modelArranged(P){\n\
         return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">${Object.entries(MODEL_SETUPS[P].arrange).map(([k, v]) => `<dt class=\"font-semibold\">${esc(k[0].toUpperCase() + k.slice(1))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;\n\
@@ -38379,7 +38379,7 @@ function registerMapModel() {\n\
         const row = (key, label, cells) => `<tr class=\"border-t border-base-200\"><th scope=\"row\" class=\"p-0 text-left font-normal\"><button type=\"button\" data-model-cell=\"|${key}\" class=\"min-h-9 w-full cursor-pointer pr-1 text-left leading-tight hover:text-primary ${key === sel ? 'font-semibold text-primary' : ''}\">${esc(label)}</button></th>${cells}</tr>`;\n\
         const dot = m => { const d = `<span class=\"size-3 rounded-full border-2 border-violet-600 ${m.optional ? '' : 'bg-violet-600'}\"></span>`; return `<span class=\"flex gap-0.5\">${d}${m.many ? d : ''}</span>`; };\n\
         const head = (label, cells) => `<tr class=\"border-t-2 border-base-content/30\"><th scope=\"row\" class=\"pt-2 pb-1 text-left font-semibold\">${label}</th>${cells}</tr>`;\n\
-        return `<div data-diagram=\"map-model-grid\"><table class=\"mt-1 w-full table-fixed border-collapse\"><colgroup><col class=\"w-28 @2xl:w-48\">${PATTERNS.map(() => '<col>').join('')}</colgroup><thead><tr><td></td>`\n\
+        return `<div data-diagram=\"map-model-grid\" data-at=\"model-grid\"><table class=\"mt-1 w-full table-fixed border-collapse\"><colgroup><col class=\"w-28 @2xl:w-48\">${PATTERNS.map(() => '<col>').join('')}</colgroup><thead><tr><td></td>`\n\
           + PATTERNS.map(k => `<th scope=\"col\" class=\"p-0 align-bottom font-normal${col(k)}\"><button type=\"button\" data-model-cell=\"${k}|\" aria-pressed=\"${k === P && !sel}\" class=\"flex w-full cursor-pointer flex-col items-center justify-end gap-1 pt-1.5 pb-1 leading-tight hover:text-primary ${k === P ? 'font-semibold text-primary' : ''}\">`\n\
             + `<span class=\"rotate-180 [writing-mode:vertical-rl]\">${esc(name(k))}</span><span class=\"[&>svg]:h-auto [&>svg]:w-7 @2xl:[&>svg]:w-14\">${modelPic(S, k)}</span></button></th>`).join('') + '</tr></thead><tbody>'\n\
           + ROWS.map(key => row(key, name(key), PATTERNS.map(k => { const m = member(k, key);\n\
