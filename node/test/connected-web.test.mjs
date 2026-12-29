@@ -26,7 +26,7 @@ function build(files, priv) {
     execFileSync('python3', [path.join(repoRoot, 'python/connected-web.py'), '--repo', 'home=' + home,
       ...['web-tools', 'web-tools-private', 'budget-drs'].flatMap(r => ['--repo', r + '=' + (r === 'web-tools-private' ? privRoot : none)]), '--out', out], { stdio: 'pipe' });
     const read = f => readFileSync(path.join(out, f), 'utf8');
-    return { map: JSON.parse(read('explore.json')), summary: JSON.parse(read('summary.json')), csv: read('edges.csv'), propositions: JSON.parse(read('backlinks/proposition.json')).targets };
+    return { map: JSON.parse(read('explore.json')), summary: JSON.parse(read('summary.json')), csv: read('edges.csv'), propositions: JSON.parse(read('backlinks/proposition.json')).targets, inquiries: JSON.parse(read('backlinks/inquiry.json')).targets };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -102,6 +102,22 @@ test('an inquiry links to the charter of the program it names, and a blank one t
   const rows = csv.split('\n').filter(l => l.includes(',inquiry program,')).map(l => l.split(',').filter(c => /^web|direct|missing/.test(c)).join(' '));
   assert.deepEqual(rows, ['web-tools-private:inquiries/one.md web-tools-private:programs/content/README.md direct',
     'web-tools-private:inquiries/three.md web-tools-private:programs/gone/README.md missing']);
+});
+
+test('a record kept as data keeps its links, and a Markdown link to it still reaches it', () => {
+  const { map, csv, inquiries } = build({ 'README.md': '# Home\n[one](https://github.com/mehrlander/web-tools-private/blob/main/inquiries/one-abc123.md)\n' }, {
+    'programs/content/README.md': '# Content\n',
+    'inquiries/one-abc123.json': JSON.stringify({ id: 'one-abc123', title: 'One', program: 'content', related: [{ id: 'two-abc123', note: 'beside it.' }] }),
+    'inquiries/one-abc123.md': '---\nid: one-abc123\n---\n# An older form\n',
+    'inquiries/two-abc123.md': '---\nid: two-abc123\n---\n# Two\n\nSee [one](one-abc123.md).\n',
+    'inquiries/three-abc123.json': '{bad',
+    'user-calls/call.json': JSON.stringify({ id: 'call', name: 'Call', inquiry_record: 'one-abc123.md#1' }),
+  });
+  const rows = csv.split('\n').filter((l) => l.includes('one-abc123'));
+  assert.ok(rows.some((l) => /inquiry program/.test(l)) && rows.some((l) => /inquiry ## Related.*two-abc123/.test(l)), csv);
+  assert.deepEqual(map.nodes.map((n) => n[0]).filter((k) => /one-abc123|two-abc123/.test(k)).sort(),
+    ['web-tools-private:inquiries/one-abc123.json', 'web-tools-private:inquiries/two-abc123.md'], 'one node a record');
+  assert.deepEqual(inquiries['one-abc123'].map((b) => b.f).sort(), ['Markdown link', 'inquiry prose link', 'user-call inquiry_record']);
 });
 
 test('a proposition lists what links to it or names it, by its number, a document of it or an id from before it had one', () => {

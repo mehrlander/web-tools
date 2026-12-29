@@ -4133,6 +4133,15 @@ window.copy.text = (text) => {\n\
   }\n\
 \n\
  \n\
+ \n\
+ \n\
+\n\
+\n\
+  const REGISTRY = 'mehrlander/web-tools-private';\n\
+  const inquiryId = (path) => (/^(?:tracker\\/)?inquiries\\/(?!README\\.)([^/]+)\\.(?:md|json)$/.exec(String(path || '')) || [])[1] || '';\n\
+  const inquiryAt = (a) => (a && a.repo === REGISTRY && (!a.ref || a.ref === 'main') ? inquiryId(a.path) : '');\n\
+\n\
+ \n\
 \n\
   const from = (raw, repo, ref = '') => parse(raw) || { repo, ref, path: raw };\n\
 \n\
@@ -4329,7 +4338,7 @@ window.copy.text = (text) => {\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, inquiryId, inquiryAt, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "\n\
@@ -4364,7 +4373,7 @@ window.copy.text = (text) => {\n\
     { id: 'skills', title: 'Skills', one: 'skill', icon: 'ph-sparkle', tone: 'primary', byDir: true, word: 'skill',\n\
       test: /(?:^|\\/)([^/]+)\\/SKILL\\.md$/i, name: m => m[1] },\n\
     { id: 'inquiries', title: 'Inquiries', one: 'inquiry', icon: 'ph-seal-question', tone: 'warning',\n\
-      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.md$/, name: m => m[1] },\n\
+      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.(?:md|json)$/, name: m => m[1] },\n\
     { id: 'tasks', title: 'Tasks', one: 'task', icon: 'ph-check-square', tone: 'success',\n\
       test: /(?:^|\\/)tracker\\/tasks\\/([^/]+)\\.md$/, name: m => m[1] },\n\
     { id: 'calls', title: 'User calls', one: 'user call', icon: 'ph-scales', tone: 'error',\n\
@@ -4566,6 +4575,7 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
 \n\
+\n\
   function addrOf(s) {\n\
     let t = String(s || '');\n\
     try { t = decodeURIComponent(t); } catch (e) {}\n\
@@ -4606,7 +4616,13 @@ window.copy.text = (text) => {\n\
   function documentLink(u, loc, ctx) {\n\
     const doc = docOf(u, loc, ctx);\n\
     if (!doc || (doc.ref && doc.ref !== 'main')) return null;\n\
-    const search = mapSearch(doc.repo, doc.path, ctx.hub);\n\
+    return docHref(doc, loc, ctx);\n\
+  }\n\
+ \n\
+ \n\
+  function docHref(doc, loc, ctx) {\n\
+    const id = window.RepoAddress?.inquiryAt(doc);\n\
+    const search = id ? '?view=inquiries&item=' + encodeURIComponent(id) : mapSearch(doc.repo, doc.path, ctx.hub);\n\
     if (!search) return null;\n\
 \n\
     const use = pin(loc.search);\n\
@@ -4912,7 +4928,11 @@ window.copy.text = (text) => {\n\
     const u = isUrl ? urlOf(text, loc) : null;\n\
     const same = !!u && !!originOf(loc) && u.origin === originOf(loc);\n\
     const read = {\n\
-      'document': () => u ? documentLink(u, loc, c) : null,\n\
+      'document': () => {\n\
+        if (u) return documentLink(u, loc, c);\n\
+        const a = window.RepoAddress?.parse(text);\n\
+        return a && window.RepoAddress.inquiryAt(a) ? docHref(a, loc, c) : null;\n\
+      },\n\
       'app-address': () => same ? appAddress(u, loc, c) : null,\n\
       'repo-page': () => same ? repoPage(u, loc, c) : null,\n\
       'toss-link': () => u ? tossLink(u, loc, c, text) : null,\n\
@@ -5032,7 +5052,11 @@ window.copy.text = (text) => {\n\
     Object.assign(out, whereOf(r.href, loc, c.hub));\n\
     if (r.rule === 'github') return out;\n\
     if (KIND_OF_RULE[r.rule]) out.kind = KIND_OF_RULE[r.rule];\n\
-    if (r.rule === 'document') { if (u) set(docOf(u, loc, c)); return out; }\n\
+    if (r.rule === 'document') {\n\
+      if (u) set(docOf(u, loc, c));\n\
+      if (/[?&]view=inquiries&/.test(r.href)) out.kind = 'app address';\n\
+      return out;\n\
+    }\n\
  \n\
     const h = urlOf(r.href, loc);\n\
     const q = h ? h.searchParams : new URLSearchParams();\n\
@@ -5336,6 +5360,16 @@ window.copy.text = (text) => {\n\
     return repo + (ref ? '@' + ref : '') + ':' + path;\n\
   }\n\
 \n\
+\n\
+ \n\
+  async function inquiry(gh, path) {\n\
+    if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
+    const { text } = await window.InquiryRecords.get(gh, path), r = window.InquiryRecords.read(text);\n\
+    if (!r.isData) return text;\n\
+    const next = r.next?.next;\n\
+    return [`# ${r.title}`, `Status: ${r.status}`, r.goal && `Goal: ${r.goal}`, r.intro, next && `Next: ${next}`].filter(Boolean).join('\\n\\n');\n\
+  }\n\
+\n\
   async function read(addr) {\n\
     const hit = cache.get(addr);\n\
     if (hit) return hit;\n\
@@ -5345,6 +5379,7 @@ window.copy.text = (text) => {\n\
       try {\n\
 \n\
         const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n\
+        if (window.RepoAddress.inquiryId(parsed.path)) return { text: await inquiry(gh, parsed.path), kind: 'markdown' };\n\
         const res = await gh.get(parsed.path);\n\
         if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n\
         return { text: res.text };\n\

@@ -8,6 +8,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { repoRoot, withReads } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const source = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
@@ -156,7 +157,7 @@ test('program and inquiry reads update context whichever arrives first, from the
 test('the inquiries the calls name are read once for all who ask; one that is gone, or did not read, says so and is asked for again', async () => {
   const FIRST = 'first-111111', SECOND = 'second-222222', GONE = 'gone-333333';
   let refuse = 0;
-  const { data, gh, notes } = reading({ [`inquiries/${FIRST}.md`]: TEXT(FIRST, 'First Title'), [`inquiries/${SECOND}.md`]: TEXT(SECOND, 'Second Title') });
+  const { data, gh, notes } = reading({ [`inquiries/${FIRST}.md`]: TEXT(FIRST, 'First Title'), [`inquiries/${SECOND}.json`]: print(toData(TEXT(SECOND, 'Second Title'))) });
   const real = gh.answers['git/trees/main:inquiries'];
   gh.answers['git/trees/main:inquiries'] = () => refuse || real();
   data.calls = [FIRST, SECOND, GONE].map((id) => ({ kind: 'decision', inquiry_record: id }));

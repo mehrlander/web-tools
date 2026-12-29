@@ -11,6 +11,7 @@ import { loadKit } from './bootstrap.mjs';
 const notes = [], jobs = [];
 const w = { __note: (e, about) => notes.push([e.message, about.why]), __job: (name, opts, fn) => { jobs.push([name, opts.cause]); return fn(); } };
 loadKit('link-route', { window: w });
+loadKit('inquiry-records', { window: w });
 const { LinkReferent: R } = loadKit('link-referent', { window: w });
 
 const APP = 'https://mehrlander.github.io/web-tools/app/';
@@ -24,6 +25,7 @@ const ROUTES = [{ key: 'docs', label: 'Context', what: 'Documentation, as one li
 const files = {
   'mehrlander/web-tools:docs/APP.md': '---\ntitle: x\n---\n# The Web Tools app\n\nIt browses any repo.\n',
   'mehrlander/web-tools-private:inquiries/drop-reception-ty6mwn.md': '---\nid: drop-reception-ty6mwn\ntitle: Receive dropped links in the floor panel\nstatus: open\nopened: 2026-12-08\nprogram: content\n---\n# T\n\nGoal: a decision on where the app receives a drop.\n',
+  'mehrlander/web-tools-private:inquiries/as-data-abc123.json': JSON.stringify({ id: 'as-data-abc123', title: 'Kept as data', status: 'closed', goal: 'one file.' }),
   'mehrlander/web-tools-private:user-calls/28cc5a0f-close-env-harness.json': JSON.stringify({ id: '28cc5a0f-close-env-harness', kind: 'decision', status: 'open', created: '2026-12-14T08:27:27+00:00', question: 'Close env-in-harness?', recommend: 'Close, split Q5' }),
 };
 const api = {
@@ -91,6 +93,10 @@ test('an inquiry and a user call are their titles and states', async () => {
   assert.equal(inq.title, 'Receive dropped links in the floor panel');
   assert.deepEqual(inq.state, { label: 'Open', tone: 'info' });
   assert.equal(inq.note, 'a decision on where the app receives a drop.');
+  // A GitHub link to its Markdown reads the data that replaced it.
+  const md = 'https://github.com/mehrlander/web-tools-private/blob/main/inquiries/as-data-abc123.md', ctx = { loc: new URL(APP) };
+  const kept = await R.resolve(md, w.LinkRoute.describe(md, w.LinkRoute.resolve(md, ctx), ctx), env);
+  assert.deepEqual([kept.noun, kept.title, kept.note, kept.state.label], ['Inquiry', 'Kept as data', 'one file.', 'Closed']);
   const call = await R.resolve(APP + '?view=calls&item=28cc5a0f-close-env-harness', { kind: 'app address', opens: '/web-tools/app/?view=calls&item=28cc5a0f-close-env-harness', where: 'Calls view' }, env);
   assert.equal(call.noun, 'User call');
   assert.equal(call.title, 'Close env-in-harness?');

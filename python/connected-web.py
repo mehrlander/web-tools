@@ -51,6 +51,8 @@ from urllib.parse import unquote
 
 OWNER = 'mehrlander'
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(HERE, 'skills', 'inquiries'))
+import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
 SITE = 'https://mehrlander.github.io/web-tools/'
 OUT_REL = 'state/connected-web'
 # Folders that moved: an address written before the move still names one file.
@@ -85,6 +87,9 @@ class Estate:
         for r, p in repos.items():
             out = subprocess.run(['git', '-C', p, 'ls-files', '-z'], capture_output=True, text=True, check=True).stdout
             fs = set(x for x in out.split('\0') if x)
+            if r == 'web-tools-private':        # a record with both forms is its JSON file
+                records = {x for x in fs if re.fullmatch(r'inquiries/[^/]+\.(md|json)', x)}
+                fs -= records - set(inquiry_text.chosen(records)) - {'inquiries/README.md'}
             self.files[r] = fs
             dirs = set()
             for f in fs:
@@ -120,7 +125,7 @@ class Estate:
 
     def file_kind(self, repo, path):
         if repo == 'web-tools-private':
-            if re.fullmatch(r'inquiries/[^/]+\.md', path) and not path.endswith('README.md'): return 'inquiry'
+            if re.fullmatch(r'inquiries/[^/]+\.(md|json)', path) and not path.endswith('README.md'): return 'inquiry'
             if re.fullmatch(r'propositions/\d+\.json', path): return 'proposition'
             if re.fullmatch(r'user-calls/(closed/)?[^/]+\.json', path) and not path.endswith('.answers.json'): return 'user-call'
         if re.search(r'(^|/)tracker/tasks/[^/]+\.md$', path): return 'task'
@@ -141,6 +146,10 @@ class Estate:
                 p2 = b + path[len(a):]
                 for r in [repo] + sorted(x for x in self.files if x != repo):
                     if p2 in self.files[r]: return self.node(r, p2, 'moved')
+        m = inquiry_text.RECORD.match(path)     # a record's Markdown address, once it is data, or the reverse
+        if m:
+            hit = self.inquiry(m[1])
+            if hit[2] != 'missing': return (hit[0], hit[1], 'moved')
         return (f'{repo}:{path}', 'file:' + self.fclass(path), 'missing')
 
     def folder_or_file(self, repo, path):
@@ -150,8 +159,8 @@ class Estate:
         return self.locate(repo, p)
 
     def inquiry(self, i):
-        p = f'inquiries/{i}.md'
-        if p in self.files.get('web-tools-private', ()): return self.node('web-tools-private', p)
+        for p in (f'inquiries/{i}.json', f'inquiries/{i}.md'):
+            if p in self.files.get('web-tools-private', ()): return self.node('web-tools-private', p)
         return (f'web-tools-private:{p}', 'inquiry', 'missing')
 
     def proposition(self, i):
@@ -287,9 +296,12 @@ class Estate:
         for repo in sorted(self.repos):
             gen = self.generated(repo)
             for path in sorted(self.files[repo]):
-                if not path.endswith('.md') or path in gen: continue
-                text = self.read(repo, path)
                 src, skind, _ = self.node(repo, path)
+                if not path.endswith('.md') and skind != 'inquiry' or path in gen: continue
+                text = self.read(repo, path)
+                if skind == 'inquiry':
+                    try: text = inquiry_text.as_markdown(text)
+                    except (KeyError, TypeError, ValueError): self.unread += 1; continue
                 body = text
                 if text.startswith('---\n') and text.find('\n---', 4) > 0:
                     fm_end = text.find('\n---', 4)
@@ -365,7 +377,7 @@ class Estate:
                 # "id#3,4,5" names three clauses of one inquiry.
                 if rid and ir.isdigit(): frag = ir
                 else: rid, _, frag = ir.partition('#')
-                self.edge('user-call inquiry_record', src, 'user-call', self.inquiry(rid.replace('.md', '').split('/')[-1]),
+                self.edge('user-call inquiry_record', src, 'user-call', self.inquiry(re.sub(r'\.(md|json)$', '', rid).split('/')[-1]),
                           'clause' if frag else 'none', frag)
             mats = d.get('materials') or []
             for mt in (mats if isinstance(mats, list) else [mats]):
@@ -496,7 +508,7 @@ class Estate:
 # ---------- outputs ----------
 def url_of(node, kind):
     repo, _, path = node.partition(':')
-    if kind == 'inquiry': return SITE + 'pages/inquiry.html#id=' + os.path.basename(path)[:-3]
+    if kind == 'inquiry': return SITE + 'pages/inquiry.html#id=' + os.path.splitext(os.path.basename(path))[0]
     if kind == 'user-call': return SITE + f'pages/user-call.html#src={OWNER}/{repo}:{path}'
     if kind.startswith('file:') or kind in ('task', 'thread'):
         return f'https://github.com/{OWNER}/{repo}/blob/main/{path}'

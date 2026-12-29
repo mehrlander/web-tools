@@ -48,6 +48,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import note  # noqa: E402  (skills/notes/note.py, the notes store's one reader and writer)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import watches  # noqa: E402  (skills/programs/watches.py, a declaration's watched paths)
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "inquiries"))
+import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
 
 # The one repository that declares programs (docs/manifest.md, `programs`).
 HOME = "mehrlander/web-tools-private"
@@ -249,15 +251,20 @@ def open_program_inquiries(repos, prog):
             if listing.returncode:
                 return None, 0
             files = {name.rsplit("/", 1)[1]: meta.split()[2] for meta, name in
-                     (row.split("\t", 1) for row in listing.stdout.split("\0") if row) if name.endswith(".md")}
+                     (row.split("\t", 1) for row in listing.stdout.split("\0") if row)}
+            files = {name: files[name] for name in inquiry_text.chosen(files)}
             if files:
                 break
         if not files:
             continue
         blobs = git_blobs(repo, list(files.values()))
-        rows = []
+        rows, broken = [], 0
         for f, oid in files.items():
-            text = blobs.get(oid, "")
+            try:
+                text = inquiry_text.as_markdown(blobs.get(oid, ""))
+            except (KeyError, TypeError, ValueError):
+                broken += 1
+                continue
             m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
             front = dict((k.strip(), v.strip()) for k, v in
                          (l.split(":", 1) for l in (m.group(1).splitlines() if m else []) if ":" in l))
@@ -265,9 +272,9 @@ def open_program_inquiries(repos, prog):
                 continue
             log = [l for l in text.split("## Progress log", 1)[-1].splitlines() if l.startswith("- ")] if "## Progress log" in text else []
             nxt = log[-1].split("Next:", 1)[1].strip() if log and "Next:" in log[-1] else ""
-            rows.append({"id": front.get("id") or f[:-3], "status": front["status"],
+            rows.append({"id": front.get("id") or f.rpartition(".")[0], "status": front["status"],
                          "next": nxt[:120], "title": front.get("title") or ""})
-        return sorted(rows, key=lambda r: (r["status"] != "open", r["id"])), len(set(files.values()) - set(blobs))
+        return sorted(rows, key=lambda r: (r["status"] != "open", r["id"])), len(set(files.values()) - set(blobs)) + broken
     return [], 0
 
 

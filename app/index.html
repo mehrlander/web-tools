@@ -3288,6 +3288,9 @@ function app(){
   // on a restore there is nothing left to try and the landing is the answer.
   async routeFromUrl(url){
     if (!url) return false;
+    // An older link to an inquiry record's Markdown opens the record.
+    const inquiry = /\.md$/.test(url.file || '') && window.RepoAddress.inquiryAt({ repo: url.repo, ref: url.ref, path: url.file });
+    if (inquiry) url = { ...url, file: '', view: 'inquiries', item: inquiry };
     if (url.file) { await this.openFile(url.file, url.col && url.row ? { col: url.col, row: url.row } : null); return true; }
     const r = this.routeFor(url.view) || (url.repo ? this.routeFor('landing') : null);
     if (!r || (r.when && !r.when(url))) return false;

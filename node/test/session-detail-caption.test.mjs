@@ -133,6 +133,7 @@ const held = (file = 'docs/a.md', more = {}) => ({ status: 'held', draft: 1, ses
   created: T0, summary: 'S', edits: [{ from: 'a', to: 'b' }, { from: 'c', to: 'd' }], ...more });
 const prop = (n, more = {}) => ({ schema: 'proposition/1', n, title: 'Title ' + n, why: 'W', pairs: [], status: 'open', created: T0, updated: T0,
   sessions: ['f701fa79'], documents: [held()], ...more });
+const data = (program, status = 'open') => JSON.stringify({ id: 'x-aaaaaa', title: 'X: y', status, program }, null, 2);
 const inquiry = (program, status = 'open') => `---\nid: x-aaaaaa\ntitle: "X: y"\nprogram: ${program}\nstatus: ${status}\n---\n\n# X\n\nprogram: other\n`;
 // The scratch archive as a repository whose origin/main holds what land() puts.
 function landing(s) {
@@ -198,15 +199,18 @@ test('a session holding a role is counted by the role, a program with its open i
     land({ 'propositions/1.json': prop(1), 'propositions/2.json': prop(2, { role: 'testing', documents: other }), 'propositions/3.json': prop(3, { role: 'testing' }),
       'propositions/4.json': prop(4, { role: 'bach', documents: other }), 'propositions/5.json': prop(5, { role: 'testing-more' }),
       'inquiries/a.md': inquiry('testing'), 'inquiries/b.md': inquiry('testing', 'closed'), 'inquiries/c.md': inquiry('testing-more'), 'inquiries/d.md': inquiry('bach'),
-      'inquiries/README.md': 'program: testing\n' });
+      'inquiries/README.md': 'program: testing\n',
+      // As data: one open, one that is the Markdown record above, one closed whose Markdown twin says open, and one broken.
+      'inquiries/a.json': data('testing'), 'inquiries/e.json': data('testing'), 'inquiries/f.json': data('testing', 'closed'),
+      'inquiries/f.md': inquiry('testing'), 'inquiries/g.json': '{\n  "program": "testing",\n' });
     const program = as('01Abc');
-    assert.deepEqual(counts(program), [ROLE(2, 'testing'), INQ(1, 'testing')], 'whoever wrote them; the session\'s own without the role are not counted');
+    assert.deepEqual(counts(program), [ROLE(2, 'testing'), INQ(2, 'testing')], 'whoever wrote them; the session\'s own without the role are not counted');
     assert.ok(program.endsWith(' [🛡️](' + APP + '?view=program&program=testing)'), program);
     const cast = as('01Cast');
     assert.deepEqual(counts(cast), [ROLE(1, 'bach')], 'the cast has no inquiries of its own');
     assert.ok(cast.endsWith(' ' + MARK), 'and closes on the Sessions program');
     assert.deepEqual(counts(as('01Nobody')), [MINE(3)], 'no role: by the session');
-    land({ 'propositions/2.json': null, 'propositions/3.json': null, 'inquiries/a.md': null });
+    land({ 'propositions/2.json': null, 'propositions/3.json': null, 'inquiries/a.md': null, 'inquiries/a.json': null, 'inquiries/e.json': null });
     assert.deepEqual(counts(as('01Abc')), [], 'zeros are left off');
   } finally { s.done(); }
 });

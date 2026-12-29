@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
-import { R, print, toData } from '../build/inquiry-data.mjs';
+import { R, convert, convertAll, print, toData, unkept } from '../build/inquiry-data.mjs';
 import { scratch } from './scratch-git.mjs';
 
 const MD = `---
@@ -69,11 +69,44 @@ test('the data reads as the Markdown did, and holds what the reader passes over'
   assert.equal(R.parse('sample-abc123.json', print(d)).questions, 2);
 });
 
+test('a position whose heading says more than its author, date and sessions keeps that heading', () => {
+  const text = MD.replace('- **Content standing session, 2026-12-02**', '- **Content standing session (via worker 28f32dc5), 2026-12-02**');
+  assert.equal(toData(MD, ['Content']).positions[0].heading, undefined);
+  const d = toData(text, ['Content']);
+  assert.match(d.positions[0].heading, /via worker 28f32dc5/);
+  assert.deepEqual(unkept(text, d), []);
+});
+
+test('a folder is converted in one run: links between its records are renamed, and a record that cannot be converted is named and left', () => {
+  const root = scratch('inquiry-all-'), dir = path.join(root, 'inquiries'), put = (n, t) => writeFileSync(path.join(dir, n), t);
+  const at = (n) => readFileSync(path.join(dir, n), 'utf8');
+  const other = (id, body = '') => `---\nid: ${id}\ntitle: Other\nstatus: open\n---\n\n# Other\n\nGoal: one. ${body}\n\n## Progress log\n\n- 2026-12-01: Opened.\n`;
+  mkdirSync(dir);
+  writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify({ programs: [{ label: 'Content' }] }));
+  put('sample-abc123.md', MD.replace('Why it was opened.', 'After [bad](bad-abc125.md#decisions), [other](./other-abc124.md#questions), [kept](kept-abc126.md), [a task](../tracker/tasks/other-abc124.md) and [notes](materials/other-abc124.md).'));
+  put('other-abc124.md', other('other-abc124', 'See [sample](sample-abc123.md).'));
+  put('bad-abc125.md', other('worse-abc125'));
+  put('both-abc127.md', other('both-abc127'));
+  put('both-abc127.json', '{ "id": "both-abc127" }\n');
+  put('kept-abc126.json', print({ id: 'kept-abc126', goal: 'After [sample](sample-abc123.md) and [bad](bad-abc125.md).' }));
+  const got = convertAll(dir);
+  assert.deepEqual(got.converted.sort(), ['other-abc124', 'sample-abc123']);
+  assert.deepEqual(got.failed, { 'bad-abc125': 'its id is worse-abc125', 'both-abc127': 'its data is already there beside it' });
+  assert.deepEqual(readdirSync(dir).sort(), ['bad-abc125.md', 'both-abc127.json', 'both-abc127.md', 'kept-abc126.json', 'other-abc124.json', 'sample-abc123.json']);
+  const d = JSON.parse(at('sample-abc123.json'));
+  assert.equal(d.intro, 'After [bad](bad-abc125.md#decisions), [other](./other-abc124.json#questions), [kept](kept-abc126.json), [a task](../tracker/tasks/other-abc124.md) and [notes](materials/other-abc124.md).');
+  assert.equal(d.related[0].id, 'other-abc124');
+  assert.match(JSON.parse(at('other-abc124.json')).goal, /\(sample-abc123\.json\)/);
+  assert.equal(JSON.parse(at('kept-abc126.json')).goal, 'After [sample](sample-abc123.json) and [bad](bad-abc125.md).', 'a record that was data already has its links renamed too');
+  assert.deepEqual(convertAll(dir).converted, [], 'a second run finds nothing to convert');
+});
+
 const dir = privateDir(R.DIR);
 test('every Markdown record reads the same as data', { skip: !dir && privateSkip(R.DIR) }, () => {
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
     const text = readFileSync(path.join(dir, f), 'utf8').replace(/^## Open questions$/m, '## Questions');
     if (R.front(text)?.id) assert.deepEqual(shown(R.read(print(toData(text)))), shown(R.read(text)), f);
+    assert.equal(convert(path.basename(f, '.md'), text).why, undefined, f);
   }
 });
 

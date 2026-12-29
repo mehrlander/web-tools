@@ -555,8 +555,8 @@ async function armPolicies() {
       'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'],
       'skills/agents': ['salt-critic.md'] } },
     [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'],
-      'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
-      'tracker/inquiries/materials': ['salt-notes.md'] } },
+      'inquiries': ['salt-or-sand-x1y2z3.json'],
+      'inquiries/materials': ['salt-notes.md'] } },
   });
   data._polAsked = false; data.pol_ = null;
   await data.ensurePolicies();
@@ -607,7 +607,7 @@ test('a plain name answers under Policies, Skills and Files, each hit under one 
   // A leftover task file has no heading of its own: it is a file like any other.
   assert.equal(by.tasks, undefined);
   assert.deepEqual(j(by.files.rows.map(r => r.path)).sort(),
-    ['docs/salted.md', 'skills/salt-water/notes.md', 'tracker/inquiries/materials/salt-notes.md', 'tracker/tasks/salt-the-roads-ab12cd.md']);
+    ['docs/salted.md', 'inquiries/materials/salt-notes.md', 'skills/salt-water/notes.md', 'tracker/tasks/salt-the-roads-ab12cd.md']);
   assert.equal(by.files.total, 4);
   // A hub skill opens its card on the Map's Skills tab, not the file.
   assert.equal(by.skills.rows[0].kind, 'go');
@@ -654,7 +654,7 @@ test('agents, inquiries and user calls get their own headings; an inquiry opens 
   assert.deepEqual(j(by.inquiries.rows.map(r => r.label)), ['salt-or-sand-x1y2z3']);
   assert.deepEqual(j(by.calls.rows.map(r => r.label)), ['ab12cd34-salt-wording']);
   // An inquiry's materials are files, not inquiries.
-  assert.ok(by.files.rows.some(r => r.path === 'tracker/inquiries/materials/salt-notes.md'));
+  assert.ok(by.files.rows.some(r => r.path === 'inquiries/materials/salt-notes.md'));
   const went = [];
   shell.goInquiries = (o) => went.push(o);
   data.act(by.inquiries.rows[0]);
