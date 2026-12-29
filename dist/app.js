@@ -36753,6 +36753,8 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
   "lib/alpineComponents/map-model.js": "\n\
  \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
 function registerMapModel() {\n\
@@ -36963,6 +36965,38 @@ function registerMapModel() {\n\
         + '<rect x=\"1\" y=\"1\" width=\"218\" height=\"114\" rx=\"8\" stroke-width=\"1.5\" class=\"fill-base-100 stroke-base-content/30\"/>' + out.join('') + '</svg>';\n\
     };\n\
 \n\
+\n\
+\n\
+ \n\
+    const FIGS = [['tree', 'Tree', 'ph-tree-structure'], ['page', 'Page', 'ph-layout'], ['grid', 'Grid', 'ph-grid-nine']];\n\
+    const PATTERNS = Object.keys(MODEL_SETUPS), SINGLES = [...SIMPLE, ...COLLECTION];\n\
+    const ROWS = ['dim:frame', ...Object.keys(MODEL_PARTS).map(k => 'part:' + k)];\n\
+\n\
+    const member = (pattern, key) => { const S = MODEL_SETUPS[pattern], k = S?.parts.find(x => bare(x) === key);\n\
+      return k ? { optional: k.endsWith('?'), many: S.many === key } : null; };\n\
+\n\
+    const BOX = { coll: 'border-dashed border-blue-600 bg-blue-600/5', unit: 'border-violet-600 bg-violet-600/5', none: 'border-base-content/40 bg-base-200/60' };\n\
+    const INK = { coll: 'text-blue-700', unit: 'text-violet-700', none: 'text-base-content/70' };\n\
+    const KIND = { 'part:list': 'coll', 'part:strip': 'coll', 'part:pane': 'none', 'dim:frame': 'none' };\n\
+    const prose = n => `<span class=\"flex flex-col gap-1.5\" aria-hidden=\"true\">${Array.from({ length: n }, (_, i) => `<span class=\"h-1.5 rounded bg-base-content/20 ${i % 2 ? 'w-3/4' : 'w-full'}\"></span>`).join('')}</span>`;\n\
+\n\
+\n\
+ \n\
+    const pickBtn = (slot, i, on, label) => `<button type=\"button\" data-model-do=\"${slot}:${i}\" aria-pressed=\"${on}\" class=\"w-full cursor-pointer truncate rounded border px-2 py-1 text-left ${on ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 bg-base-100 hover:border-primary'}\">${label}</button>`;\n\
+    const step = (slot, i, n, d) => `<button type=\"button\" data-model-do=\"${slot}:${(i + d + n) % n}\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"${d < 0 ? 'Previous' : 'Next'}\"><i class=\"ph ${d < 0 ? 'ph-caret-left' : 'ph-caret-right'}\" aria-hidden=\"true\"></i></button>`;\n\
+    const listOf = (slot, at, n = 4) => `<span class=\"flex flex-col gap-1\">${Array.from({ length: n }, (_, i) => pickBtn(slot, i, at === i, 'Item ' + (i + 1))).join('')}</span>`;\n\
+    const itemOf = (i, n = 5) => `<span class=\"flex flex-col gap-2\"><span class=\"font-semibold\">Item ${i + 1}</span>${prose(n)}</span>`;\n\
+    const deckOf = (slot, i, n, word) => `<span class=\"flex items-center gap-1\">${step(slot, i, n, -1)}<span class=\"flex min-h-24 min-w-0 flex-1 flex-col gap-2 rounded border border-violet-600 bg-base-100 p-2\"><span class=\"font-semibold\">${word} ${i + 1}</span>${prose(3)}</span>${step(slot, i, n, 1)}</span>`;\n\
+    const MODEL_WORKS = {\n\
+      'body:list-detail': (at, box) => `<div class=\"grid grid-cols-[2fr_3fr] gap-2\">${box('part:list', listOf('a', at.a))}${box('part:detail', itemOf(at.a))}</div>`,\n\
+      'body:linked-swiper': (at, box) => `<div class=\"grid grid-cols-[2fr_3fr] gap-2\">${box('part:list', listOf('a', at.a))}${box('part:detail', deckOf('a', at.a, 4, 'Item'))}</div>`,\n\
+      'body:header-swiper': (at, box) => `<div class=\"flex flex-col gap-2\">${box('part:header', `<span class=\"flex flex-wrap items-center gap-2\"><span class=\"mr-auto\">Which of these?</span>${[0, 1].map(i => `<button type=\"button\" data-model-do=\"b:${i}\" aria-pressed=\"${at.b === i}\" class=\"btn btn-sm ${at.b === i ? 'btn-primary' : ''}\">Answer ${i + 1}</button>`).join('')}</span>`)}${box('part:strip', deckOf('a', at.a, 4, 'Card'))}</div>`,\n\
+      'body:source-beside': (at, box) => `<div class=\"grid grid-cols-2 gap-2\">${box('part:reader', `<span class=\"flex flex-col gap-1\">${[0, 1, 2, 3].map(i => `<span class=\"rounded px-1 ${i === at.a ? 'bg-warning/40 font-semibold' : ''}\">Passage ${i + 1}</span>`).join('')}</span>`)}${box('part:material', `<span class=\"flex flex-col gap-1\">${[2, 0, 3].map(i => pickBtn('a', i, at.a === i, 'Cites passage ' + (i + 1))).join('')}</span>`)}</div>`,\n\
+      'body:list-stack': (at, box) => `<div class=\"flex flex-col gap-2\">${['a', 'b', 'c'].map(k => box('part:list', `<span class=\"flex gap-1 *:min-w-0\">${[0, 1, 2].map(i => pickBtn(k, i, at[k] === i, 'Item ' + (i + 1))).join('')}</span>`)).join('')}</div>`,\n\
+      'body:app-split': (at, box) => `<div class=\"grid grid-cols-2 gap-2\">${['a', 'b'].map(k => box('part:pane', `<span class=\"flex flex-col gap-2\">${[0, 1].map(i => pickBtn(k, i, at[k] === i, 'Page ' + 'AB'[i])).join('')}${prose(3)}</span>`)).join('')}</div>`,\n\
+      'body:host': (at, box) => box('part:pane', `<span class=\"flex flex-col gap-2\"><span class=\"font-semibold\">Another page, whole</span>${prose(5)}</span>`),\n\
+    };\n\
+\n\
     return {\n\
       tabReads() { return Promise.all([this.loadPatterns(), this.loadMapKit()]); },\n\
 \n\
@@ -36976,8 +37010,24 @@ function registerMapModel() {\n\
 \n\
           <section x-show=\"mapTab==='model'\" data-pattern=\"linked-swiper\" @pointerover=\"modelLight($event)\" @pointerleave=\"modelLight(null)\">\n\
             <p x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></p>\n\
-            <div x-show=\"modelRows.length\" data-model-root data-at=\"model-strip\"\n\
-                 x-effect=\"mapTab === 'model' && modelRows.length && $nextTick(() => modelMount($el))\">\n\
+            <div x-show=\"modelRows.length\" role=\"group\" aria-label=\"Figure\" class=\"join mb-3\">\n\
+              ${FIGS.map(([k, n, icon]) => `<button type=\"button\" class=\"btn btn-sm join-item text-base\" data-at=\"model-fig-${k}\" @click=\"modelFigSet('${k}')\" :aria-pressed=\"modelFig === '${k}'\" :class=\"modelFig === '${k}' && 'btn-active'\"><i class=\"ph ${icon}\" aria-hidden=\"true\"></i>${n}</button>`).join('')}\n\
+            </div>\n\
+            <template x-if=\"modelFig !== 'tree' && modelRows.length\">\n\
+              <div class=\"@container text-base\" data-model-figure @click=\"modelTap($event)\">\n\
+\n\
+\n\
+                <div class=\"grid gap-5\" :class=\"modelFig === 'grid' && '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'\">\n\
+                  <div class=\"min-w-0\"><div x-html=\"modelFigure\"></div>\n\
+                    <button type=\"button\" x-show=\"modelFig === 'grid'\" data-at=\"model-pick\" @click.stop=\"$root.querySelector('[data-model-panel]')?.scrollIntoView({ block: 'start', behavior: 'smooth' })\"\n\
+                            class=\"sticky bottom-2 z-10 mt-3 flex w-full cursor-pointer items-center gap-2 rounded-md border border-primary bg-base-100 px-3 py-2 text-left shadow @5xl:hidden\">\n\
+                      <span class=\"min-w-0 flex-1\" x-text=\"modelSays\"></span><i class=\"ph ph-arrow-down\" aria-hidden=\"true\"></i></button></div>\n\
+                  <div class=\"min-w-0\" x-html=\"modelPanel\" data-at=\"model-panel\"></div>\n\
+                </div>\n\
+              </div>\n\
+            </template>\n\
+            <div x-show=\"modelFig === 'tree' && modelRows.length\" data-model-root data-at=\"model-strip\"\n\
+                 x-effect=\"mapTab === 'model' && modelFig === 'tree' && modelRows.length && $nextTick(() => modelMount($el))\">\n\
               <div role=\"tree\" aria-label=\"A page and what it holds\" data-part=\"list\" data-diagram=\"map-model-tree\" class=\"px-1 py-0.5\"><div role=\"presentation\" x-html=\"modelTree\"></div></div>\n\
               <div data-part=\"detail\" data-at=\"model-detail\"></div>\n\
             </div>\n\
@@ -36990,15 +37040,141 @@ function registerMapModel() {\n\
 \n\
       modelSel: '',\n\
       modelAt: '',\n\
-      init(){ const q = new URLSearchParams(location.search); if (q.get('tab') === 'model') this.modelGo(q.get('term')); },\n\
+\n\
+\n\
+ \n\
+      modelFig: 'tree',\n\
+      modelPart: '',\n\
+      modelDo: { a: 0, b: 0, c: 0 },\n\
+      init(){ const q = new URLSearchParams(location.search); if (q.get('tab') === 'model') this.modelOpen({ term: q.get('term'), modelfig: q.get('modelfig'), modelpart: q.get('modelpart') }); },\n\
+      modelOpen({ term, modelfig, modelpart }){\n\
+        this.modelFig = FIGS.some(([k]) => k === modelfig) ? modelfig : 'tree';\n\
+        this.modelPart = modelpart || '';\n\
+        this.modelGo(term);\n\
+      },\n\
+      modelStamp(){ window.__app?.setMapCtx?.({ term: this.modelSel, modelfig: this.modelFig === 'tree' ? '' : this.modelFig, modelpart: this.modelFig === 'tree' ? '' : this.modelPart }); },\n\
+\n\
+      get modelPattern(){ return MODEL_SETUPS[this.modelSel] ? this.modelSel : 'body:list-detail'; },\n\
+      modelFigSet(fig){\n\
+\n\
+        if (this.modelFig === 'tree' && fig !== 'tree') {\n\
+          const from = this.modelSel, has = PATTERNS.find(p => member(p, from));\n\
+          this.modelPart = has ? from : '';\n\
+          this.modelSel = MODEL_SETUPS[from] ? from : has || 'body:list-detail';\n\
+        }\n\
+        this.modelFig = fig;\n\
+        this.modelStamp();\n\
+      },\n\
+      modelPick(pattern, part = ''){\n\
+        if (pattern !== this.modelPattern) this.modelDo = { a: 0, b: 0, c: 0 };\n\
+        this.modelSel = pattern;\n\
+        this.modelPart = part;\n\
+        this.modelStamp();\n\
+      },\n\
+ \n\
+ \n\
+      modelTap(e){\n\
+        const el = e.target.closest('[data-model-do], [data-model-cell], [data-model-pages], [data-model-fig]');\n\
+        if (!el) return;\n\
+        const d = el.dataset;\n\
+        if (d.modelDo) { const [slot, i] = d.modelDo.split(':'); this.modelDo = { ...this.modelDo, [slot]: +i }; }\n\
+        else if (d.modelFig) this.modelFigSet(d.modelFig);\n\
+        else if (d.modelPages != null) this.modelShowUnits(this.modelPattern, this.modelPart);\n\
+        else { const [pattern, part] = d.modelCell.split('|');\n\
+\n\
+          this.modelPick(pattern || (member(this.modelPattern, part.replace(/^frame:.*/, 'dim:frame')) ? this.modelPattern : PATTERNS.find(p => member(p, part))), part); }\n\
+      },\n\
+ \n\
+      modelPagesOf(pattern, control = ''){\n\
+        const codes = pattern === 'pattern:single' ? SINGLES : [pattern.slice(5)];\n\
+        const rows = [...new Set(codes.flatMap(c => this.modelUnits('body', c)))];\n\
+        return control ? rows.filter(u => u.frameList.some(x => x.split(':')[0] === control)) : rows;\n\
+      },\n\
+ \n\
+      get modelSays(){\n\
+        if (!this.patReg) return '';\n\
+        const P = this.modelPattern, key = this.modelPart, c = key.startsWith('frame:') ? key.slice(6) : '';\n\
+        return (key ? this.modelLookup(key)?.name + ' in ' : '') + this.modelLookup(P)?.name + ': ' + (c ? this.modelPagesOf(P, c).length + ' of ' : '') + window.plural(this.modelPagesOf(P).length, 'page or tab', 'pages and tabs');\n\
+      },\n\
+      get modelControls(){ return (this.patReg?.codes || []).filter(c => c.axis === 'frame'); },\n\
+      get modelFigure(){ return !this.patReg ? '' : this.modelFig === 'page' ? this.modelPageHtml() : this.modelGridHtml(); },\n\
+\n\
+      modelPageHtml(){\n\
+        const S = modelSketches(), P = this.modelPattern, at = this.modelDo, name = k => this.modelLookup(k)?.name || '';\n\
+        const list = PATTERNS.map(k => `<button type=\"button\" data-model-cell=\"${k}|\" data-at=\"model-pattern-${k}\" aria-pressed=\"${k === P}\" class=\"flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-left ${k === P ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 hover:border-primary'}\">`\n\
+          + `<span class=\"shrink-0 [&>svg]:h-auto [&>svg]:w-9 @2xl:[&>svg]:w-16\">${modelPic(S, k)}</span><span class=\"min-w-0 flex-1 leading-tight\">${esc(name(k))}</span><span class=\"tabular-nums font-normal text-base-content/60\" aria-label=\"${this.modelPagesOf(k).length} pages and tabs\">${this.modelPagesOf(k).length}</span></button>`).join('');\n\
+        const box = (key, inner) => { const kind = KIND[key] || 'unit', on = key === this.modelPart || (key === 'dim:frame' && this.modelPart.startsWith('frame:'));\n\
+          return `<div data-model-cell=\"${P}|${key}\" data-model-region=\"${key}\" class=\"flex min-w-0 cursor-pointer flex-col gap-2 rounded-md border-2 p-2 ${BOX[kind]} ${on ? 'ring-2 ring-primary' : ''}\">`\n\
+            + `<button type=\"button\" class=\"cursor-pointer self-start font-semibold ${INK[kind]}\" aria-pressed=\"${on}\">${esc(name(key))}${member(P, key)?.optional ? '?' : ''}</button>${inner}</div>`; };\n\
+        const total = this.modelPagesOf(P).length;\n\
+        const controls = this.modelControls.map(c => [c, this.modelPagesOf(P, c.code).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);\n\
+        const frame = box('dim:frame', controls.length ? `<span class=\"flex flex-wrap gap-1\">${controls.slice(0, 5).map(([c, n]) => `<button type=\"button\" data-model-cell=\"${P}|frame:${c.code}\" aria-pressed=\"${this.modelPart === 'frame:' + c.code}\" class=\"flex cursor-pointer items-center gap-1 rounded border px-2 py-0.5 ${this.modelPart === 'frame:' + c.code ? 'border-primary bg-primary/10' : 'border-base-content/20 bg-base-100 hover:border-primary'}\"><i class=\"ph ${esc(c.icon)}\" aria-hidden=\"true\"></i>${esc(c.name)}<span class=\"tabular-nums text-base-content/60\">${n}/${total}</span></button>`).join('')}</span>` : '');\n\
+        const body = P === 'pattern:single'\n\
+          ? box('part:main', `<span class=\"flex flex-wrap gap-1\">${SINGLES.map((c, i) => `<button type=\"button\" data-model-do=\"a:${i}\" aria-pressed=\"${at.a === i}\" class=\"cursor-pointer rounded border px-2 py-0.5 ${at.a === i ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 bg-base-100 hover:border-primary'}\">${esc(name('body:' + c))} <span class=\"tabular-nums font-normal text-base-content/60\">${this.modelUnits('body', c).length}</span></button>`).join('')}</span><span class=\"block max-w-[17rem]\">${modelPatternSvg('body:' + SINGLES[at.a], name)}</span>`)\n\
+          : MODEL_WORKS[P](at, box);\n\
+        return '<div class=\"grid gap-4 @2xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]\">'\n\
+          + `<div class=\"grid grid-cols-2 content-start gap-1.5 @2xl:grid-cols-1\" role=\"group\" aria-label=\"Pattern\">${list}</div>`\n\
+          + `<div class=\"flex min-w-0 flex-col gap-3\"><div class=\"flex flex-col gap-2 rounded-xl border-2 border-base-content/30 bg-base-100 p-2\" data-diagram=\"map-model-page\" data-at=\"model-page\">${frame}${body}</div>${this.modelArranged(P)}</div></div>`;\n\
+      },\n\
+      modelArranged(P){\n\
+        return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">${Object.entries(MODEL_SETUPS[P].arrange).map(([k, v]) => `<dt class=\"font-semibold\">${esc(k[0].toUpperCase() + k.slice(1))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;\n\
+      },\n\
+\n\
+ \n\
+\n\
+      modelGridHtml(){\n\
+        const S = modelSketches(), P = this.modelPattern, sel = this.modelPart, name = k => this.modelLookup(k)?.name || '';\n\
+        const col = k => k === P ? ' bg-primary/10' : '';\n\
+        const cell = (k, key, inner, label) => `<td class=\"p-0 text-center${col(k)}\">` + (inner ? `<button type=\"button\" data-model-cell=\"${k}|${key}\" aria-label=\"${esc(label)}\" aria-pressed=\"${k === P && key === sel}\" class=\"grid h-9 w-full cursor-pointer place-items-center rounded tabular-nums hover:bg-primary/20 ${k === P && key === sel ? 'ring-2 ring-inset ring-primary' : ''}\">${inner}</button>` : '') + '</td>';\n\
+        const row = (key, label, cells) => `<tr class=\"border-t border-base-200\"><th scope=\"row\" class=\"p-0 text-left font-normal\"><button type=\"button\" data-model-cell=\"|${key}\" class=\"min-h-9 w-full cursor-pointer pr-1 text-left leading-tight hover:text-primary ${key === sel ? 'font-semibold text-primary' : ''}\">${esc(label)}</button></th>${cells}</tr>`;\n\
+        const dot = m => { const d = `<span class=\"size-3 rounded-full border-2 border-violet-600 ${m.optional ? '' : 'bg-violet-600'}\"></span>`; return `<span class=\"flex gap-0.5\">${d}${m.many ? d : ''}</span>`; };\n\
+        const head = (label, cells) => `<tr class=\"border-t-2 border-base-content/30\"><th scope=\"row\" class=\"pt-2 pb-1 text-left font-semibold\">${label}</th>${cells}</tr>`;\n\
+        return `<div data-diagram=\"map-model-grid\" data-at=\"model-grid\"><table class=\"mt-1 w-full table-fixed border-collapse\"><colgroup><col class=\"w-28 @2xl:w-48\">${PATTERNS.map(() => '<col>').join('')}</colgroup><thead><tr><td></td>`\n\
+          + PATTERNS.map(k => `<th scope=\"col\" class=\"p-0 align-bottom font-normal${col(k)}\"><button type=\"button\" data-model-cell=\"${k}|\" aria-pressed=\"${k === P && !sel}\" class=\"flex w-full cursor-pointer flex-col items-center justify-end gap-1 pt-1.5 pb-1 leading-tight hover:text-primary ${k === P ? 'font-semibold text-primary' : ''}\">`\n\
+            + `<span class=\"rotate-180 [writing-mode:vertical-rl]\">${esc(name(k))}</span><span class=\"[&>svg]:h-auto [&>svg]:w-7 @2xl:[&>svg]:w-14\">${modelPic(S, k)}</span></button></th>`).join('') + '</tr></thead><tbody>'\n\
+          + ROWS.map(key => row(key, name(key), PATTERNS.map(k => { const m = member(k, key);\n\
+              return cell(k, key, m && dot(m), m && `${name(key)} in ${name(k)}: ${m.optional ? 'optional' : m.many ? 'two or more' : 'one'}`); }).join(''))).join('')\n\
+          + head('Pages and tabs', PATTERNS.map(k => `<td class=\"pt-2 pb-1 text-center font-semibold tabular-nums${col(k)}\">${this.modelPagesOf(k).length}</td>`).join(''))\n\
+          + this.modelControls.map(c => row('frame:' + c.code, c.name, PATTERNS.map(k => { const n = this.modelPagesOf(k, c.code).length;\n\
+              return cell(k, 'frame:' + c.code, n && String(n), `${n} of ${this.modelPagesOf(k).length} ${name(k)} pages and tabs have ${c.name}`); }).join(''))).join('')\n\
+          + '</tbody></table>'\n\
+          + '<div class=\"mt-2 flex flex-wrap gap-x-5 gap-y-1 text-base-content/70\">' + [[{}, 'one'], [{ many: true }, 'two or more'], [{ optional: true }, 'optional']].map(([m, w]) => `<span class=\"flex items-center gap-1.5\">${dot(m)}${w}</span>`).join('') + '</div></div>';\n\
+      },\n\
+\n\
+\n\
+      get modelPanel(){\n\
+        if (!this.patReg || this.modelFig === 'tree') return '';\n\
+        const P = this.modelPattern, key = this.modelPart, name = k => this.modelLookup(k)?.name || '', soft = 'text-base-content/70';\n\
+        const control = key.startsWith('frame:') ? key.slice(6) : '';\n\
+        const t = this.modelLookup(control ? key : member(P, key) ? key : P), all = this.modelPagesOf(P), pages = this.modelPagesOf(P, control);\n\
+        const chip = (cell, label, on) => `<button type=\"button\" class=\"${mapChip} ${mapChipOff} cursor-pointer !text-base !text-base-content${on ? ' ring-1 ring-primary' : ''}\" data-model-cell=\"${esc(cell)}\">${esc(label)}</button>`;\n\
+        const line = (head, body) => `<div class=\"flex flex-wrap items-center gap-1.5\"><span class=\"${soft} mr-1\">${head}</span>${body}</div>`;\n\
+        const others = control ? PATTERNS.filter(k => this.modelPagesOf(k, control).length) : t.key === P ? [] : PATTERNS.filter(k => member(k, key));\n\
+        const holds = (t.holds || []).map(([k, says]) => `<span><span class=\"font-semibold\">${esc(name(bare(k)))}${k.endsWith('?') ? '?' : ''}</span> ${esc(says)}</span>`).join('<span aria-hidden=\"true\">·</span>');\n\
+        const href = u => { const a = this.patAddr(u); return a.startsWith('?') ? a : u.repo === 'web-tools' && /^[\\w./-]+\\.html$/.test(a) ? '../' + a : ''; };\n\
+        const link = (u, inner, cls) => { const h = href(u); return h ? `<a href=\"${esc(h)}\" class=\"${cls} hover:text-primary\">${inner}</a>` : `<span class=\"${cls}\">${inner}</span>`; };\n\
+ \n\
+        const kind = this.patShot === 'phone' ? 'phone' : 'desk', shot = pages.filter(u => this.patShotFile(u, kind)).sort((a, b) => !href(a) - !href(b)).slice(0, 4), rest = pages.filter(u => !shot.includes(u));\n\
+        return `<section class=\"flex scroll-mt-16 flex-col gap-3 border-t border-base-content/20 pt-4${this.modelFig === 'grid' ? ' @5xl:border-t-0 @5xl:pt-0' : ''}\" data-model-panel=\"${esc(t.key)}\">`\n\
+          + `<div class=\"flex flex-wrap items-center gap-2\"><h2 class=\"text-lg font-semibold\">${esc(t.name)}</h2>${t.key === P ? '' : `<span class=\"${soft}\">in ${esc(name(P))}</span>`}${t.proposed ? '<span class=\"badge badge-outline badge-sm\">proposed name</span>' : ''}`\n\
+          + (this.modelFig === 'grid' ? '<button type=\"button\" class=\"btn btn-sm ml-auto text-base\" data-model-fig=\"page\"><i class=\"ph ph-layout\" aria-hidden=\"true\"></i>Draw the page</button>' : '') + '</div>'\n\
+          + `<p>${esc(t.gloss)}</p>` + (holds ? line('Holds', holds) : '')\n\
+          + (t.key === P ? line('Parts', MODEL_SETUPS[P].parts.map(k => chip(P + '|' + bare(k), name(bare(k)) + (k.endsWith('?') ? '?' : ''))).join('')) + (this.modelFig === 'grid' ? this.modelArranged(P) : '') : '')\n\
+          + (others.length ? line('In', others.map(k => chip(k + '|' + key, name(k), k === P)).join('')) : '')\n\
+          + `<div class=\"flex flex-wrap items-center gap-2\"><h3 class=\"font-semibold\">${control ? `${pages.length} of ${all.length} pages and tabs` : window.plural(all.length, 'page or tab', 'pages and tabs')}</h3>`\n\
+          + (pages.length && P !== 'pattern:single' ? '<button type=\"button\" class=\"btn btn-ghost btn-sm text-base\" data-model-pages>Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>' : '') + '</div>'\n\
+          + (shot.length ? `<div class=\"grid grid-cols-2 gap-3${this.modelFig === 'grid' ? '' : ' @2xl:grid-cols-4'}\">${shot.map(u => link(u, `<span class=\"relative block overflow-hidden rounded-md border border-base-content/20\">${this.patImg(this.patShotFile(u, kind), 'block h-auto w-full')}${this.shotMarks(u, kind, { page: true })}</span><span class=\"mt-1 block leading-tight\">${esc(u.label)}</span>`, 'block min-w-0')).join('')}</div>` : '')\n\
+          + (rest.length ? `<div class=\"flex flex-wrap gap-x-5 gap-y-1\">${rest.slice(0, 24).map(u => link(u, esc(u.label), '')).join('')}${rest.length > 24 ? `<span class=\"${soft}\">and ${rest.length - 24} more</span>` : ''}</div>` : '')\n\
+          + '</section>';\n\
+      },\n\
       modelGo(term){\n\
         const frame = /^frame:/.test(term || '');\n\
         this.modelAt = frame ? term : '';\n\
         this.modelSel = frame ? 'dim:frame' : MODEL_WAS[term] || term || '';\n\
       },\n\
-      addressed({ term }) {\n\
-        this.modelGo(term);\n\
-        this.$nextTick(() => this.modelMount(this.$root.querySelector('[data-model-root]')));\n\
+      addressed(asked) {\n\
+        this.modelOpen(asked);\n\
+        if (this.modelFig === 'tree') this.$nextTick(() => this.modelMount(this.$root.querySelector('[data-model-root]')));\n\
       },\n\
 \n\
       get modelRows(){\n\
@@ -37114,11 +37290,12 @@ function registerMapModel() {\n\
           + '</article>';\n\
       },\n\
 \n\
-      modelShowUnits(key){\n\
-        const [axis, code] = key.split(':');\n\
-        if (!(axis in this.patPick)) return;\n\
+\n\
+      modelShowUnits(...keys){\n\
+        const picks = keys.map(k => k.split(':')).filter(([axis]) => axis in this.patPick);\n\
+        if (!picks.length) return;\n\
         this.patClear();\n\
-        this.patPickSet(axis, code);\n\
+        for (const [axis, code] of picks) this.patPickSet(axis, code);\n\
         this.setTab('units');\n\
       },\n\
     };\n\
