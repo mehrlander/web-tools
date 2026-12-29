@@ -64,7 +64,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 5553,
-   "bytes": 322488,
+   "bytes": 322527,
    "tests": 138,
    "reads": [
     "state/activity.json",
@@ -1931,17 +1931,17 @@
    "path": "lib/alpineComponents/map-model.js",
    "layer": "component",
    "family": "alpineComponents/map-model",
-   "lines": 377,
-   "bytes": 33479,
+   "lines": 554,
+   "bytes": 55489,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 28386,
-     "gz": 8624
+     "raw": 48982,
+     "gz": 13278
     },
     "lib": {
-     "raw": 28386,
-     "gz": 8624
+     "raw": 48982,
+     "gz": 13278
     }
    }
   },

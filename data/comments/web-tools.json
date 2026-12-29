@@ -22683,7 +22683,9 @@
 ["header",[
 "map-model.js: the Map's Model tab (map.js, MAP_PARTS), in a file of its own.",
 "What a page is made of, a pattern of parts that hold objects, as a tree: each",
-"term a row, beside or over a strip of cards, one a term.",
+"term a row, beside or over a strip of cards, one a term. Two more figures draw",
+"the same terms: a pattern picked and drawn as a page that works (modelPageHtml),",
+"and the parts against the patterns (modelGridHtml).",
 "A name this file does not define is the Map's, which mounts it (map.js,",
 "MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
@@ -22746,9 +22748,30 @@
 ["comment","A collection and an object that are no part of their own.",[],[]],
 
 ["comment",[
+"── The two figures beside the tree. Both hold one pick, a pattern (modelSel)",
+"and a part of it or a control of its frame (modelPart), which one panel",
+"under either reads (modelPartHtml)."
+],[],[]],
+
+["comment","A pattern's part as its setup lists it: optional, several, or null for none.",[],[]],
+
+["comment","Each part's box on the working page, in the colours of the tree's sketches.",[],[]],
+
+["comment",[
+"The inside of each pattern's parts, `at` being the item picked in each",
+"region: a button with data-model-do sets one, so a pick here does what",
+"the pattern's Link says it does on a page."
+],[],[]],
+
+["comment",[
 "── UI / Model: the taxonomy as a tree (modelTreeHtml) whose terms",
 "are the rows of a list, over a strip of their cards (modelCard)",
 "or beside it."
+],[],[]],
+
+["comment",[
+"The panel stands beside the grid where there is room, else under",
+"it, with the pick named at the foot of the screen till then."
 ],[],[]],
 
 ["comment",[
@@ -22756,6 +22779,42 @@
 "control of the frame (frame:<code>), which has no row of its own: it",
 "opens Frame's card at that control, `modelAt`."
 ],[],[]],
+
+["comment",[
+"The figure shown, held as &modelfig= unless it is the tree; the part of",
+"the pattern picked, or frame:<code>, held as &modelpart=; and the item",
+"picked in each region of the working page."
+],[],[]],
+
+["comment","The pattern the two figures read: the one picked, else List and detail.",[],[]],
+
+["comment","A part picked in the tree opens in the first pattern that has it.",[],[]],
+
+["comment",[
+"A tap in either figure or the panel: an item on the working page, a",
+"pattern, a part, a cell (both), or a way to the pages."
+],[],[]],
+
+["comment","A row's own name keeps the pattern where it has the part.",[],[]],
+
+["comment","The pages of a pattern, and of those the ones with a frame control.",[],[]],
+
+["comment","The pick in one line: a part or a control, its pattern and its pages.",[],[]],
+
+["comment","The patterns to pick from, and the picked one as a page that works.",[],[]],
+
+["comment",[
+"The parts against the patterns: a filled dot is a part the pattern",
+"needs, an open one a part it may have, two dots several of it. Under",
+"them each control of the frame, with the pages of the pattern that have it."
+],[],[]],
+
+["comment",[
+"What is picked, in the pattern it is picked in: the part, what it holds",
+"and the other patterns that have it; and the pages it stands on."
+],[],[]],
+
+["comment","Four pages with a shot first, those a link opens before the rest; the shot carries boxes on its frame and body.",[],[]],
 
 ["comment","The tree's terms in reading order, one card each.",[],[]],
 
@@ -22791,7 +22850,10 @@
 
 ["comment","The frame's controls have no row in the tree, so its card says each in full.",[],[]],
 
-["comment","Opens the Pages tab filtered to a code, named <axis>:<code>.",[],[]]
+["comment",[
+"Opens the Pages tab filtered to a code, named <axis>:<code>.",
+"A second key narrows it further, where its axis is one the tab filters by."
+],[],[]]
 ]],
 ["lib/alpineComponents/map-overview.js",[
 ["header",[
@@ -140471,7 +140533,17 @@
 
 ["comment","The words on each drawing, and how many shapes stand on it besides its frame.",[],[]],
 
-["comment","A pattern's drawing shows the parts its card lists, bar the optional ones.",[],[]]
+["comment","A pattern's drawing shows the parts its card lists, bar the optional ones.",[],[]],
+
+["comment","A pick in the list redraws the detail; a step of the swiper moves the pick.",[],[]],
+
+["comment","Stacked lists have no link: a pick in one leaves the others.",[],[]],
+
+["comment","Every pattern draws the parts its setup lists, and no other.",[],[]],
+
+["comment","The grid: a cell picks a control in a pattern, and the pages follow.",[],[]],
+
+["comment","A row's name keeps the pattern that has the part, else goes to the first that has.",[],[]]
 ]],
 ["node/test/map-view-use-ref.test.mjs",[
 ["header",[
