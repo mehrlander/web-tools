@@ -3,8 +3,8 @@
 
 A find is one ask of the owner's ("which session worked on X?") and what the
 search turned up. The Finds list is lists/finds.json in the registry repo
-(web-tools-private), drawn as the Search view's Finds tab
-(lib/alpineComponents/search-view.js). Each
+(web-tools-private), drawn as the Finds tab of the floor panel
+(lib/alpineComponents/floor-finds.js). Each
 entry adds `hits`, one row per thing found:
 
   {"kind": "session|chat|inquiry|task|branch|pr|commit|file|page", "url": "…",
@@ -18,10 +18,10 @@ already say what they are; a session and a chat are shown by title, so they
 carry one. The rows are capped at five.
 
 The store is a checkout whose origin/main holds lists/finds.json, searched in
-the project root, its children and its siblings; --repo overrides. Writes land
-on the store's origin/main by git plumbing, never through the working tree, so
-the checkout can sit on any branch. A push that loses a race refetches and
-retries on the new tip.
+the project root, its children and its siblings; --repo overrides. Reads and
+writes go to main on its remote, through a clone of their own
+(skills/notes/store_main.py), so the checkout can sit on any branch and is left
+as it is.
 
 An entry may also carry `cue`, the short phrase the Finds tab shows for it,
 written for recognition with its key word or words in markdown bold ("A
@@ -37,7 +37,7 @@ logs for asks no session logged.
 Usage:
   finds.py add <text> --ask <owner's words> [--cue CUE] [--kind find|dish]
                [--hit KIND URL [TITLE]]...
-               [--glyph KIND-INDEX=EMOJI] [--standing SEAT]
+               [--glyph N=EMOJI] [--standing SEAT]
                [--asked-title T] [--session SHORT] [--at TIME] [--dry-run]
   finds.py again <id> [--hit KIND URL [TITLE]]... [--dry-run]
   finds.py show <id>
@@ -59,10 +59,11 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
-import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notes"))
+from store_main import main_of  # noqa: E402
 
 for stream in (sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
@@ -75,9 +76,8 @@ KIND_OF_ASK = ("find", "dish")
 CAP = 5
 
 
-def git(repo, *args, env=None, check=True):
-    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
-                       encoding="utf-8", env={**os.environ, **(env or {})})
+def git(repo, *args, check=True):
+    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8")
     if check and r.returncode:
         raise SystemExit(f"finds.py: git {' '.join(args)} failed: {r.stderr.strip()}")
     return r
@@ -99,38 +99,32 @@ def find_store(explicit):
         if key in seen or not os.path.isdir(os.path.join(repo, ".git")):
             continue
         seen.add(key)
-        if git(repo, "cat-file", "-e", f"origin/main:{LIST}", check=False).returncode == 0:
+        if git(repo, "ls-tree", "-z", "--name-only", "origin/main", "--", LIST, check=False).stdout:
             return repo
     raise SystemExit(f"finds.py: no checkout holds {LIST} on origin/main; clone web-tools-private or pass --repo")
 
 
+def on_main(main):
+    text = main.read(LIST)
+    if text is None:
+        raise SystemExit(f"finds.py: main has no {LIST}")
+    return json.loads(text)
+
+
 def read(repo):
-    git(repo, "fetch", "-q", "origin", "main")
-    return json.loads(git(repo, "show", f"origin/main:{LIST}").stdout)
+    return on_main(main_of(repo, "finds.py"))
 
 
-def write(repo, change, message, attempts=5):
-    """Apply change(doc) to the list on origin/main and push, without touching the working tree."""
-    for _ in range(attempts):
-        git(repo, "fetch", "-q", "origin", "main")
-        tip = git(repo, "rev-parse", "origin/main").stdout.strip()
-        doc = json.loads(git(repo, "show", f"{tip}:{LIST}").stdout)
-        result = change(doc)
-        body = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
-        # Bytes, not text: a text pipe on Windows turns each LF into CRLF, and
-        # hash-object --stdin applies no .gitattributes conversion.
-        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=body.encode("utf-8"),
-                              capture_output=True, check=True).stdout.decode().strip()
-        with tempfile.TemporaryDirectory() as tmp:
-            env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
-            git(repo, "read-tree", tip, env=env)
-            git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{LIST}", env=env)
-            tree = git(repo, "write-tree", "--missing-ok", env=env).stdout.strip()
-        commit = git(repo, "commit-tree", tree, "-p", tip, "-m", message).stdout.strip()
-        if git(repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
-            return result
-        time.sleep(1)
-    raise SystemExit("finds.py: push to main kept losing the race; nothing was written")
+def write(repo, change, message):
+    """Apply change(doc) to the list on main and push it, and answer what change did."""
+    main, out = main_of(repo, "finds.py"), []
+
+    def files():
+        doc = on_main(main)
+        out[:] = [change(doc)]
+        return {LIST: json.dumps(doc, ensure_ascii=False, indent=2) + "\n"}
+    main.save(files, message)
+    return out[0]
 
 
 def slug(text):
@@ -321,16 +315,19 @@ def seats(*roots):
 def records(repo, since):
     """Every record whose `ended` is on or after `since`, assembled. A record's
     `ended` is read from the head of its file first, so a record that ended
-    earlier is never assembled; a file whose head does not show it is loaded."""
+    earlier is never assembled; a file whose head does not show it is loaded.
+    Two days of records take over a minute, so their number is said first."""
     shards = shards_module(repo)
-    month = since[:7]
+    month, wanted = since[:7], []
     for path in sorted((Path(repo) / "sessions").glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.json")):
         if path.parent.parent.name + "-" + path.parent.name < month[:4] + "-00":
             continue
         with open(path, encoding="utf-8", errors="replace") as fh:
             m = ENDED.search(fh.read(65536))
-        if m and m.group(1)[:10] < since:
-            continue
+        if not m or m.group(1)[:10] >= since:
+            wanted.append(path)
+    print(f"finds.py: reading {len(wanted)} session records", file=sys.stderr)
+    for path in wanted:
         rec = shards.load(path, root=repo)
         if str(rec.get("ended") or "")[:10] < since:
             continue

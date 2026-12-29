@@ -47,7 +47,7 @@ const byRegistry = new Map(reg.registries.map(r => [r.id, r]));
 
 // The registries docs/commit-rules.csv has written on main only. This tree's
 // copies are behind it: a computed column can be missing, blank or old, and a
-// row can name a file the branch deleted. derived-artifacts.test.mjs writes them all in a
+// row can name a file the branch deleted. main-only-files.test.mjs writes them all in a
 // copy of the tree and runs this file there with MAIN_ONLY_FILES=current, where
 // nothing below is passed over.
 const behind = new Set(process.env.MAIN_ONLY_FILES === 'current' ? []

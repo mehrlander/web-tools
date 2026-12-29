@@ -10,6 +10,7 @@ import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, exis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 const NOTE = path.join(repoRoot, 'skills', 'notes', 'note.py');
@@ -28,7 +29,7 @@ git(store, 'checkout', '-qb', 'claude/elsewhere');
 
 const run = (...args) => spawnSync('python3', [NOTE, '--store', path.join(store, 'notes'), ...args],
   { env: ENV, encoding: 'utf8' });
-const onMain = () => git(store, 'show', 'origin/main:notes/notes.jsonl')
+const onMain = () => git(path.join(tmp, 'origin.git'), 'show', 'main:notes/notes.jsonl')
   .trim().split('\n').map((l) => JSON.parse(l));
 
 // The note every case below reads, so each also runs alone.
@@ -97,7 +98,7 @@ test('from a folder inside a checkout, the store is found beside the checkout ho
   mkdirSync(path.join(tools, 'skills', 'notes'), { recursive: true });
   mkdirSync(path.join(tools, 'skills', 'tend'), { recursive: true });
   git(tools, 'init', '-q');
-  copyFileSync(NOTE, path.join(tools, 'skills', 'notes', 'note.py'));
+  for (const f of ['note.py', 'store_main.py']) copyFileSync(path.join(path.dirname(NOTE), f), path.join(tools, 'skills', 'notes', f));
   git(estate, 'clone', '-q', path.join(tmp, 'origin.git'), 'store');
   const { CLAUDE_PROJECT_DIR, ...env } = ENV;
   const r = spawnSync('python3', [path.join(tools, 'skills', 'notes', 'note.py'), 'show', 'mehrlander/web-tools#803'],
@@ -195,3 +196,23 @@ test('a note may be marked a run note, and no other kind', () => {
   assert.equal('kind' in onMain().at(-1), false, 'unmarked, a note has no kind');
   assert.notEqual(run('add', about, 'x', '--author', 'claude:abc', '--kind', 'chat').status, 0);
 });
+
+// A git that fails to read the notes file, as a dropped connection does in a
+// clone that fetches a file when it is first read. Everything else works.
+function gitThatCannotRead(file) {
+  const bin = scratch('notes-bin-'), real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase "$*" in *" show "*${file}*) echo "fatal: could not fetch" >&2; exit 128;; esac\nexec ${real} "$@"\n`, { mode: 0o755 });
+  return { ...ENV, PATH: bin + path.delimiter + ENV.PATH };
+}
+
+test('a store that cannot be read is not taken for an empty one: nothing is written over it', () => {
+  const before = onMain().length;
+  const env = gitThatCannotRead('notes.jsonl');
+  const r = spawnSync('python3', [NOTE, '--store', path.join(store, 'notes'), 'add', 'o/r', 'late', '--author', 'claude/x'], { env, encoding: 'utf8' });
+  assert.equal(onMain().length, before);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /could not fetch/);
+  const show = spawnSync('python3', [NOTE, '--store', path.join(store, 'notes'), 'show', 'mehrlander/web-tools#803'], { env, encoding: 'utf8' });
+  assert.notEqual(show.status, 0, 'a reader is told, not shown an empty list');
+});
+

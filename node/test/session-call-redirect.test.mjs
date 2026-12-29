@@ -90,6 +90,8 @@ test('the page sends an address naming the session by its id on before anything 
   };
   assert.equal(at('#id=C0FFEE01&user-call=size'), '?view=props&item=c0ffee01-size&session=c0ffee01');
   assert.equal(at('?use=claude/x&id=c0ffee01&call=c0ffee01-readme'), '?view=props&item=c0ffee01-readme&session=c0ffee01&use=claude%2Fx');
+  assert.equal(at('?refs=me/a@claude/y&refs=me/b@claude/z#id=c0ffee01&user-call=size'),
+    '?view=props&item=c0ffee01-size&session=c0ffee01&refs=me%2Fa%40claude%2Fy&refs=me%2Fb%40claude%2Fz', 'a preview keeps the branches it names');
   assert.deepEqual([at('#id=c0ffee01'), at('#branch=claude/x&user-call=size')], ['', '']);
 });
 

@@ -11,7 +11,7 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - the closing state.
 
 * **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
-  - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only confirmation. Name the next step on the 🟢 line. When the next step is to merge, lead **Ready to merge:** instead.
+  - 🟢 **Ready to continue:** The session has a path to proceed and needs only confirmation. Name the next step on the 🟢 line. For a [reserved merge](https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#reserved-decisions), lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
   - 🟡 **Pending:** Waiting on an action or dependency, such as a running check or another session's report.
   - ⚖️ **Choice needed:** Use ⚖️ only for competing proposals. Give the question, then `Recommended: <answer>, because <reason>.`

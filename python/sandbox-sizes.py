@@ -71,7 +71,7 @@ def rows(root):
             found.append((f"{repo.name}: .git", du(repo / ".git"), "history store"))
             junk = garbage(repo)
             if junk:
-                found.append((f"{repo.name}: garbage", junk, "tmp_pack from an unfinished fetch; safe to delete"))
+                found.append((f"{repo.name}: garbage", junk, "tmp_pack from an unfinished fetch; safe to delete when no fetch is running"))
             pub = repo / ".git" / "sessions-publish.git"
             if pub.is_dir():
                 found.append((f"{repo.name}: recorder publish clone", du(pub), "loose objects, never cleaned"))

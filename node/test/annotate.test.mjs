@@ -1826,6 +1826,39 @@ test('the launcher-staged page draft opens idle: an offer, not a recorder', () =
   assert.match(S.compHint.textContent, /^Listening/, 'starting it repaints the hint');
 });
 
+test('words still grey go with the draft they were said for, whenever the engine ends', () => {
+  A.enable({ doc, subject: { title: 'x', url: '' } });
+  A.clear();
+  const S = A._state;
+  // A real engine ends a moment after it is told to, with its words settled or not.
+  const ends = (settled) => {
+    const r = FakeSR.last;
+    r.stop = () => {};
+    return () => { if (settled) r.say([{ t: settled, final: true }]); r.onend(); };
+  };
+  for (const settled of ['', 'this one is about the title']) {
+    A.notePage();
+    const end = ends(settled);
+    FakeSR.last.say([{ t: 'this one is about the title', final: false }]);
+    A.notePage();
+    end();
+    assert.equal(S.dict.text, '', settled ? 'settled late' : 'never settled');
+    assert.equal(S.compInterim, '');
+    S.dict.stop();
+  }
+
+  // An edit aimed at something else is the same note, so there they stay.
+  const it = A.add({ type: 'page' }, 'Kept.');
+  A.editNote(it.id);
+  S.dict.start();
+  const end = ends('');
+  FakeSR.last.say([{ t: 'and more', final: false }]);
+  A.notePage();
+  end();
+  assert.equal(S.draft.editId, it.id);
+  assert.match(S.dict.text, /^Kept\. and more/i);
+});
+
 test('the aim menu is placed inside the card, not against the viewport', () => {
   // It hung off the body at fixed coordinates read from the button, which a
   // pinch-zoomed phone put most of a screen away from it: the card's position
@@ -2306,6 +2339,27 @@ test('the set has a second reading: on the page, where a screenshot can hold it'
   A.clear();
 });
 
+test('a card enabled folded opens as one strip while the set is empty, and its key opens it', () => {
+  const doc = A._state.doc;
+  A.clear(); A.disable();
+  A.enable({ doc, folded: true });
+  const S = A._state;
+  assert.equal(A.inPlace, true);
+  assert.equal(S.placeBtn.textContent, 'Notes');
+  assert.equal(S.placeBtn.style.visibility, 'visible', 'a folded card shows the way to open it');
+  assert.equal(S.aimBtn.style.marginLeft, '4px', 'its aim key stands clear of the floating button');
+  click(S.placeBtn);
+  assert.equal(S.aimBtn.style.marginLeft, 'auto', 'and goes back to the right end');
+  assert.equal(A.inPlace, false);
+  assert.equal(S.placeBtn.style.visibility, 'visible', 'and, open and empty, the way to fold it');
+  A.add({ type: 'page' }, 'one');
+  assert.equal(S.placeBtn.textContent, 'On page');
+  A.clear(); A.disable();
+  A.enable({ doc });
+  assert.equal(A.inPlace, false, 'without the option the card opens as it did');
+  assert.equal(A._state.placeBtn.style.visibility, 'hidden');
+});
+
 test('the card grows upward whatever it is anchored by', () => {
   // The card is anchored bottom-left, so a taller panel grows up and the header
   // stays under the thumb. A header drag re-anchors it to the TOP, though, and
@@ -2723,7 +2777,7 @@ test('the staged-passage guard never compares against the raw selection string',
 test('the handoff leads with where, then the words', async () => {
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
-  S.dict = { text: 'this heading is doing two jobs', stop() {} };
+  S.dict = { text: 'this heading is doing two jobs', stop() {}, drop() {} };
   S.editing = false;
   // A FILED NOTE, not a live aim. The transient aim state this used to set
   // belonged to the DOM reading, which is gone; what the card is about is now
@@ -2741,7 +2795,7 @@ test('the handoff leads with where, then the words', async () => {
 test('with nothing aimed the handoff is still the words plus the page', async () => {
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
-  S.dict = { text: 'just a thought', stop() {} };
+  S.dict = { text: 'just a thought', stop() {}, drop() {} };
   S.editing = false;
   // NOTHING FILED, which is what "nothing aimed" means now: the aim is read off
   // the note set, so emptying it is how a card with no subject is built.
@@ -2755,7 +2809,7 @@ test('with nothing aimed the handoff is still the words plus the page', async ()
 test('an empty draft assembles to nothing worth carrying, and the button refuses it', async () => {
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
-  S.dict = { text: '   ', stop() {} };
+  S.dict = { text: '   ', stop() {}, drop() {} };
   S.editing = false;
   S.items = []; S.selId = null; S.draft = null;
   // The header still renders, so goDictate checks the words themselves and
@@ -2767,7 +2821,7 @@ test('an empty draft assembles to nothing worth carrying, and the button refuses
     await A.goDictate(btn);
     await A.goDictate(btn, { note: '  ' });
     assert.deepEqual(puts, [], 'no words, nothing handed over');
-    S.dict = { text: 'a thought', stop() {} };
+    S.dict = { text: 'a thought', stop() {}, drop() {} };
     await A.goDictate(btn);
     assert.equal(puts.length, 1, 'words are');
   } finally { window.dictateHandoff = kept; }

@@ -46,11 +46,14 @@ import sys
 import tempfile
 from pathlib import Path
 
+import strings_file
+
 LISTS = [Path("lists") / "invocations.json",
          # SUNSET(2027-01-31): the list's name before 2026-12-12. Remove once
          # no checkout still carries only lists/acronyms.json.
          Path("lists") / "acronyms.json"]
 SKILLS = Path(__file__).resolve().parent.parent
+wording = strings_file.read("hook-strings.csv")
 BUDGET = 9500  # under Claude Code's 10,000-character additionalContext cap
 CAPS = re.compile(r"^[A-Z][A-Z0-9]+$")
 # Harness turns (a subagent's report, a task notification, a system reminder)
@@ -80,7 +83,9 @@ def entries(raw):
             continue
         exact = (it.get("case") or ("exact" if CAPS.match(name) else "any")) == "exact"
         flags = 0 if exact else re.IGNORECASE
-        sources = it.get("match") or [rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])"]
+        match = it.get("match")
+        sources = [match] if isinstance(match, str) and match else match or [
+            rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])"]
         try:
             patterns = [re.compile(s, flags) for s in sources]
         except (re.error, TypeError):
@@ -132,10 +137,7 @@ def main():
     said = [e for e in said if e["exact"] or first_time(session, e["name"])]
     if not said:
         return
-    blocks = [("The owner's prompt says " + ", ".join(e["name"] for e in said) +
-               ", from the Invocations list (web-tools-private lists/invocations.json): words "
-               "the owner uses as requests. Where a prompt uses an ordinary word in its plain "
-               "sense, ignore its entry. Otherwise act on it as the entry says.")]
+    blocks = [wording("invocation").format(names=", ".join(e["name"] for e in said))]
     for e in said:
         blocks.append(f"{e['name']}: " + ("(draft) " if e["draft"] else "") + e["note"])
     used = sum(len(b) + 2 for b in blocks)
@@ -145,8 +147,7 @@ def main():
         text = skill_text(e["skill"])
         block = f"The {e['skill']} skill governs {e['name']}. Its text:\n\n{text}" if text else ""
         if not text or used + len(block) + 2 > BUDGET:
-            block = (f"The {e['skill']} skill governs {e['name']}. Load it now with the Skill "
-                     f"tool (portable:{e['skill']}) and follow it.")
+            block = wording("invocation_skill").format(skill=e["skill"], name=e["name"])
         blocks.append(block)
         used += len(block) + 2
     print(json.dumps({"hookSpecificOutput": {
@@ -158,5 +159,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        pass
+    except Exception as e:
+        import hook_log
+        hook_log.note("invocation", e)

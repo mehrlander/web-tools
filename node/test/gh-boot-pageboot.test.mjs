@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
 const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
@@ -20,10 +21,12 @@ const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
 // the clock's reading. A wait passes at once and moves the clock by its length.
 const mountBlock = boot.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{[^\n]*/)[0];
 const FAB_BOOT = { fab: 'fab', alpine: 'alpine' };
-function runMount(props) {
-  const win = Object.assign(new JSDOM('').window, props), loads = [];
+const pageLoads = lift(boot, 'pageLoads');
+function runMount(props, html = '') {
+  const win = Object.assign(new JSDOM(html).window, props), loads = [];
+  Object.defineProperty(loads, 'win', { value: win });
   let now = 0;
-  new Function('window', 'document', 'wantsFab', 'FAB_BOOT', 'gh', 'setTimeout', 'Date', mountBlock)(
+  new Function('window', 'document', 'wantsFab', 'FAB_BOOT', 'gh', 'setTimeout', 'Date', pageLoads + mountBlock)(
     win, win.document, () => true, FAB_BOOT, { load: async f => { loads.push([f, now]); } },
     (fn, ms) => setImmediate(() => { now += ms; fn(); }), { now: () => now });
   return loads;
@@ -55,4 +58,29 @@ test('gh-boot also waits for loader quiescence, so unguarded pages are covered',
   await spin();
   assert.deepEqual(loading[0], ['fab', 13500], 'waits out its whole allowance while files are in flight');
   assert.deepEqual(justQuiet[0], ['fab', 1800], 'and 400ms past the last one');
+});
+
+// A page whose file came after the allowance was drawn against names that did not
+// exist, and stayed so (links.html, one file 16 s late).
+const PAGE = `<script type="module">
+  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  await gh.load('kits/links.js');
+  await gh.load('alpine');
+</script><main x-data="links()"></main>`;
+const names = (loads) => loads.map(([f]) => f);
+
+test('a page that loads Alpine itself is never started before its own files are in', async () => {
+  const GH = { _loading: 1, _loadQuietAt: 0 }, props = { GH, __loadedScripts: [{ path: 'kits/links.js', status: 'error', error: 'stalled: no response in 15000ms' }] };
+  const loads = runMount(props, PAGE), other = runMount({ GH }, '<main></main>');
+  // dictate.html takes the library whole, and then waits for Markdown.
+  const whole = runMount({ GH: { _loading: 0, _loadQuietAt: 0 }, __loadedScripts: [] }, PAGE.replace("'https://mehrlander.github.io/web-tools/lib/entry.js'", "'../dist/dictate.js'"));
+  await spin();
+  assert.deepEqual([names(loads), names(whole), names(other)], [['fab'], ['fab'], ['fab', 'alpine']], 'a page that brings no Alpine gets it as before');
+  whole.win.Alpine = {};   // its own, in the end
+  props.__loadedScripts[0].error = 'Failed to load script lib/kits/links.js: 503';
+  await spin();
+  assert.deepEqual(names(loads), ['fab'], 'nor while another of its files is on the way');
+  GH._loading = 0;
+  await spin();
+  assert.deepEqual(names(loads), ['fab', 'alpine'], 'one whose file failed gets its floor button');
 });

@@ -108,6 +108,16 @@ test('test-runner parent emits no row and repeated workers use unique output fil
   assert.deepEqual(observations.map(r => r.path), ['sample.test.mjs', 'sample.test.mjs']);
 });
 
+test('a test file outside the repository, run by a test inside it, leaves no row', t => {
+  const f = fixture(t), outside = path.join(f.box, 'scratch.test.mjs');
+  writeFileSync(outside, "import test from 'node:test'; test('scratch', () => {});");
+  const r = run(f, `
+    import test from 'node:test'; import assert from 'node:assert/strict'; import { spawnSync } from 'node:child_process';
+    test('runs it', () => assert.equal(spawnSync(process.execPath, ['--require', ${JSON.stringify(observer)}, ${JSON.stringify(outside)}]).status, 0));`);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(rows(f).map(row => row.path), ['sample.test.mjs']);
+});
+
 test('subprocess calls are opaque and preserve synchronous and asynchronous behavior', t => {
   const f = fixture(t);
   const r = run(f, `

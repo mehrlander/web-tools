@@ -141,3 +141,32 @@ test('a title quoted for YAML reads without its quotes, and a quoted word inside
   assert.equal(title('A "New" badge on app material'), 'A "New" badge on app material');
   assert.equal(title('"New" and "Old"'), '"New" and "Old"');
 });
+
+test('a record\'s research links gather by the write-up each belongs to', () => {
+  const P = 'mehrlander/web-tools-private', text = [
+    '[a](../research/2026-12-01-a/README.md) and [its trial](../research/2026-12-01-a/trial/README.md#runs), again [a](../research/2026-12-01-a/README.md)',
+    '[b](https://github.com/mehrlander/web-tools/blob/main/research/b/README.md), [page](https://mehrlander.github.io/web-tools/pages/probe.html#src=' + P + '@main:research/note.md)',
+    '[folder](../research/2026-12-01-a/), [case](../research/cases/one.md), [undeclared](../research/new/data.csv)',
+    '[not research](../docs/research/x.md), plain research/z.md'].join('\n');
+  const refs = R.researchRefs(text);
+  assert.deepEqual(refs.map((r) => r.repo.split('/')[1] + ':' + r.path), ['web-tools-private:research/2026-12-01-a/README.md', 'web-tools-private:research/2026-12-01-a/trial/README.md',
+    'web-tools-private:research/2026-12-01-a', 'web-tools-private:research/cases/one.md', 'web-tools-private:research/new/data.csv', 'web-tools:research/b/README.md', 'web-tools-private:research/note.md']);
+  const declared = { [P]: [{ path: 'research/2026-12-01-a/README.md', label: 'A' }, { path: 'research/cases/one.md', label: 'One' }] };
+  assert.deepEqual(R.studies(refs, declared).map((s) => [s.path, s.decl?.label || '', s.files]), [
+    ['research/2026-12-01-a/README.md', 'A', ['research/2026-12-01-a/trial/README.md']],
+    ['research/cases/one.md', 'One', []],
+    ['research/new/README.md', '', ['research/new/data.csv']],
+    ['research/b/README.md', '', []],
+    ['research/note.md', '', []],
+  ]);
+});
+
+test('"Pick up here" is a Next, and what it opens is kept as the lead of a Next that follows', () => {
+  const rec = R.read('---\nid: x-aaaaaa\n---\n# X\n\n## Progress log\n\n'
+    + '- 2026-12-26 03:40Z (Pepys standing session): wrote it. Pick up here: the owner says what to keep. Next: the owner answers those two points.\n'
+    + '- 2026-12-27 00:35Z (Pepys standing session): did more. Pick up here, each on a yes: (1) complete the account.\n');
+  assert.equal(rec.log[0].lead, 'the owner says what to keep.');
+  assert.equal(rec.log[0].next, 'the owner answers those two points.');
+  assert.equal(rec.next.next, '(1) complete the account.');
+  assert.equal(rec.log[1].by, 'Pepys');
+});

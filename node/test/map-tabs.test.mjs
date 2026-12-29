@@ -76,9 +76,9 @@ const GROUPS = [
   ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['icons', 'Icons']]],
   ['Estate', [['reach', 'Routes'], ['estate', 'Repos'], ['projects', 'Projects'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
-  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['session-processing', 'Session processing'], ['set', 'Writers'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
+  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['set', 'Writers'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
-  ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
+  ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes'], ['processes', 'Processes']]],
   ['Watch', [['watch', 'Ways in'], ['public', 'Public'], ['names', 'Emails']]],
 ];
 
@@ -121,6 +121,9 @@ test('every tab in the strip is one entry in the array that generates it', async
   // 2026-12-16: Lenovo joins Harness beside Tools, the Background program's
   // Gemini jobs figure and where the laptop's material is kept, at the owner's
   // request.
+  // 2026-12-27: Processes joins Data, holding how sessions, bills and fiscal
+  // notes are processed; Harness › Session processing, its first process,
+  // leaves (inquiry projection-diagrams-s0ptpj).
   // 2026-12-02: Categories joins Docs, the documentation catalog's
   // dimensions as facets, at the owner's request.
   // 2026-12-06: Inventory leaves Docs for the Docs view's Documents tab
@@ -198,7 +201,7 @@ test('a phone holds only the navigation and the current group heading', () => {
 // none is still a Map address.
 test('the Docs view\'s sections are the component\'s DOCS list, and no longer Map addresses', () => {
   assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['skills', 'Skills'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
-    ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning'], ['types', 'Types']]);
+    ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning'], ['classes', 'Classes']]);
   assert.deepEqual(DOCS_SECTIONS, DOCS.map(d => d.k), 'the shell names the same sections in the same order');
   for (const d of DOCS) {
     assert.ok(!MAP_ROUTES.includes(d.k), `${d.k} is not a Map route`);

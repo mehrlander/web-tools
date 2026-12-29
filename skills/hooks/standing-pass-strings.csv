@@ -1,0 +1,48 @@
+key,when,text
+refused_earlier,a take without --override by a session that is not newer than the role's holder,"this session {why}, so it is not newer than the holder, {holder}. A role returns to an earlier session only on the owner's word: add --override"
+why_held,the {why} of refused_earlier when the role's past lists the session,held this role before and passed it on
+why_created,the {why} of refused_earlier when the session was created before the holder took the role,"was created {created}, before the holder took the role ({since})"
+context,a take of a role whose entry lists standing context,"The role's standing context, which its holder keeps loaded: {names}. Read each whole before the first step."
+role_charter,"a take of a program's role; {charter} is the charter's path, and the role's scope where the manifest gives one","What the role is: the program's charter, {charter}. Read it before the first step."
+role_page,a take of a role that names a role page,"What the role is: its role page, {page}. Read it before the first step."
+role_undescribed,"a take of a role with no charter, no page and no description",What the role is: the manifest gives this role no description and no charter. The previous holder's brief is the only account of it; ask the owner where that falls short.
+steps,"a take that wrote the pass, above its numbered steps","The handover is yours to finish, in this order:"
+steps_dry,the same line in a dry run,"After a real pass, the handover is yours to finish, in this order:"
+step_title,a step of a take whose --title is not the role's exact title,"Set this session's own title to the role's exact one, which a sender's session_name must equal: set_session_title, session_id {session}, title ""{title}""."
+step_previous,a step of a take from an earlier holder,"Read the previous holder's title: get_session, session_id {previous}. If it is still ""{title}"", accents and case aside, rename it: set_session_title, title ""{retired}"". If it carries another title, as after its own hand-off or an owner's rename, leave it as it is."
+step_brief,the step after step_previous,"If this session's first message carried the previous holder's brief, read that and ask for none. Otherwise ask for one: send_message, session_id {previous}, saying that {session} now holds {title} and asking for work in flight: open pull requests, held documents, child sessions with their ids, decisions waiting."
+address,"a take from an earlier holder, below its steps","To message {title} from now on, pass session_id {session} and session_name ""{title}""."
+give_back,the line after address,"To return the role on the owner's word, run in {previous}, with its title set back to ""{title}"": take {name} --title ""{title}"" --override"
+child,a check by a session that has a parent,"Recorded: this session was created by {parent}, so it takes no role by its title and is not asked again. Where its prompt gives it a role, run take."
+roles_unread,a check where the list of roles could not be read,"the list of roles could not be read. If this session's title is a role's, run this again"
+prompt,the prompt hand-off --brief writes for the next holder's first message,"This session takes over the standing role {title} from {session}, which has retired. Carry out these steps in order, before any other work.
+
+1. Set this session's own title to exactly ""{title}"": get_session with no id gives this session's id and created_at, then call set_session_title.
+2. If mehrlander/web-tools-private is not attached to this session with push access, attach it (add_repo). The role is recorded there.
+3. Take the role, with this session's created_at filled in:
+
+   python3 ""$(ls -t ~/.claude/plugins/cache/web-tools/portable/*/hooks/standing-pass.py | head -1)"" take {name} --title ""{title}"" --created <created_at>
+
+   Where that finds no file, run skills/hooks/standing-pass.py from a web-tools checkout with the same arguments. If take refuses, stop and tell the owner what it printed.
+4. Read what take prints, and what it names to read, and carry out its steps.
+5. Read the brief below. Do not ask the retired session for a brief unless this one leaves a gap.
+6. Send each child session the brief lists as running this session's id, since its @parent is still the retired session. Subscribe to the pull requests the brief lists as this role's.
+7. If the brief lists scheduled tasks, recreate each one so that it fires into this session (create_trigger, with the same prompt and schedule). Then send {session} one message naming the tasks recreated, so that it disables its own.
+
+# Brief from the retired session, {day}
+
+{brief}
+"
+holder_unknown,a hand-off where GitHub did not give the manifest,"GitHub's main did not give the manifest, so the role this session holds is unknown; try again"
+hand_off,"a hand-off with no brief, above write_brief and run_brief",{session} holds {title}. To hand it off:
+write_brief,the first step of a hand-off with no brief,"1. Write a brief of the role's state to a Markdown file in the scratchpad, for a session that knows none of it: {covers}. Link what can be opened. Where a program's charter or a role page defines the role, leave out what it says; where neither does, open with what the role is and how the owner uses it."
+covers,the {covers} of write_brief: what the brief holds,"what the role is doing now and what comes next; open pull requests, each with its state and whether this session watched it; held documents and user calls, by id; child sessions, each with its id, its job and whether it is running; scheduled tasks that fire into this session, other than its own idle prod, each with its trigger id, prompt and schedule (list_triggers); decisions waiting on the owner; and what the owner has told this session that no document records"
+run_brief,the second step of a hand-off with no brief,"2. Run: python3 {script} hand-off --brief <that file>. It composes the prompt that starts the next holder and prints the remaining steps. Do not write the prompt yourself, and do not create the new session: the owner starts it."
+left,"a hand-off with a brief, above its five numbered steps","The remaining steps are yours, in this order:"
+left_dry,the same line in a dry run,"After a real hand-off, the remaining steps are yours, in this order:"
+left_rename,step 1 of left,"Rename this session: set_session_title, session_id {session}, title ""{retired}""."
+left_quiet,step 2 of left,"Disable this session's pending idle prod (update_trigger, enabled false) and unsubscribe from its pull requests (unsubscribe_pr_activity), so the new session can subscribe to them."
+left_prompt,step 3 of left; {path} is the file that holds prompt,"Give the owner the prompt unchanged, to paste as the first message of a session the owner starts. With a web-tools checkout, give it as a link that opens it with a Copy button, which this prints when run there: npm run -s stage-link -- {path}. Without one, or where that command refuses, give it in a fenced block whose fence is longer than any inside it. Name beside it what the owner chooses when starting the session, as this session has them: the repositories, the environment, the model and the effort. get_session with no id gives them (sources, environment_id, model and effort_level), and list_environments gives the environment's name. Where it gives no effort, say so and do not guess one."
+left_tasks,step 4 of left,"Leave the scheduled tasks the brief lists running, and carry out what they ask, until the new session reports that it has recreated them. Then disable each one here (update_trigger, enabled false). Step 2's idle prod is this session's own and is not recreated."
+left_role,step 5 of left; {lookup} is standing-sessions.py's path,"Start no other work for the role. {title} stays recorded as this session's until the new session runs take. When a child session messages this one after that, forward the message to the holder, whose id this prints: python3 {lookup} {name}"
+keep,"a hand-off with a brief, below its steps","If the owner keeps the role here instead, set the title back to ""{title}"" and run: python3 {script} take {name} --title ""{title}"""

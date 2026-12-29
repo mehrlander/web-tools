@@ -8,6 +8,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, stat
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { py } from './python.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
@@ -19,7 +20,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), 'cite-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 function citeBeside(name, files = {}) {
   const at = path.join(scratch, name, 'repos');
-  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/documentation/propositions.py']) {
+  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/hooks/strings_file.py', 'skills/documentation/propositions.py']) {
     cpSync(path.join(repoRoot, f), path.join(at, 'web-tools', f));
   }
   for (const [f, data] of Object.entries(files)) {
@@ -179,4 +180,9 @@ test('every kind a skills/ script cites is a row', () => {
   for (const k of ['inquiry', 'session', 'turn', 'branch', 'program', 'session-props', 'role-props', 'program-inquiries', 'user-call'])
     assert.ok(used.has(k), `${k}: no hook or script cites it any more; drop this line or the row`);
   for (const k of used) assert.ok(byKind.has(k), `${k}: cited in skills/ and not a row of cite-kinds.csv`);
+});
+
+test('a command that cannot start says why, and is not called slow', () => {
+  const [why] = py('python/cite.py', '[m.run([os.getcwd()], 5)[1]]');
+  assert.match(why, /did not start: Permission denied/);
 });

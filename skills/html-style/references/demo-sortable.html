@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sortable lists</title>
   <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web,npm/clipboard"></script>
   <link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
   <script defer src="https://cdn.jsdelivr.net/combine/npm/@alpinejs/collapse/dist/cdn.min.js,npm/@alpinejs/sort/dist/cdn.min.js,npm/alpinejs/dist/cdn.min.js"></script>
@@ -79,6 +80,14 @@
         byId: Object.fromEntries(names.map((name, i) => [i + 1, { name }])),
         items: names.map((_, i) => i + 1),
         hot: null, serialized: {},
+        // Read from the lists, so after they are drawn.
+        init() { this.$nextTick(() => this.serialize()) },
+        serialize() {
+          this.serialized = {
+            Folders: Object.fromEntries(folders.map(f => [f.label, namesOf(f.id)])),
+            Root: namesOf('root-items')
+          }
+        },
         get json() { return JSON.stringify(this.serialized, null, 2) },
         bg(f) { return this.hot === f.id ? `bg-${f.color}/10` : '' },
         sortCfg(threshold) {
@@ -92,10 +101,7 @@
             },
             onEnd: () => {
               self.hot = null
-              self.serialized = {
-                Folders: Object.fromEntries(folders.map(f => [f.label, namesOf(f.id)])),
-                Root: namesOf('root-items')
-              }
+              self.serialize()
             },
             ...(threshold && { emptyInsertThreshold: threshold })
           }

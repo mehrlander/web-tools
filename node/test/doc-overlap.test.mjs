@@ -25,6 +25,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { loadKit, makeWindow, runLib } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
 const dir = path.join(repoRoot, 'data', 'doc-overlap');
 const docs = parseCsv(readFileSync(path.join(dir, 'docs.csv'), 'utf8'));
@@ -204,4 +205,46 @@ class StaticModel:
       ['b.md', '1', 'a.md', '1', '0.800'], ['b.md', '3', 'a.md', '3', '1.000']]);
     assert.equal(a.slice(got[1].start, got[1].end), 'green', 'offsets count as a JavaScript string does');
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the two tables are written together, with their columns even when nothing matched', () => {
+  const [docsOut, matches, kept] = py('python/doc-overlap.py', `
+import pathlib, tempfile
+at = pathlib.Path(tempfile.mkdtemp())
+m.write(at, [], [])
+got = [(at / f).read_text() for f in ('docs.csv', 'matches.csv')]
+try: m.write(at, [dict(path='a', sha='b', prose_words=1, passages=1, shingles=1)], [dict(wrong='column')])
+except ValueError: pass
+got + [(at / 'docs.csv').read_text() == got[0]]`);
+  assert.equal(docsOut.trim(), Object.keys(docs[0]).join(','));
+  assert.equal(matches.trim(), Object.keys(rows[0]).join(','));
+  assert.equal(kept, true, 'a run that failed on the second table replaced the first');
+});
+
+test('a gold set refuses words the reader did not see, and an id another seed holds', () => {
+  const [edited, twice, merged] = py('python/doc-overlap-gold.py', `
+import csv, pathlib, tempfile, types
+at = pathlib.Path(tempfile.mkdtemp())
+m.ROOT, m.GOLD, m.PASSAGES = at, at / 'gold', at / 'gold/passages.jsonl'
+(at / 'run').mkdir()
+def go(text, seed='1'):
+    m.cut.__defaults__[-1].clear()
+    (at / 'a.md').write_text(text)
+    row = dict(id='g000', seed=seed, a_path='a.md', a_start=0, a_end=4, b_path='a.md', b_start=5, b_end=9)
+    with (at / 'run/sample.csv').open('w', newline='') as f:
+        w = csv.DictWriter(f, list(row)); w.writeheader(); w.writerow(row)
+    (at / 'run/batch-0.jsonl').write_text(json.dumps(dict(id='g000', a_text='Shut', b_text='lids')))
+    (at / 'run/reader-0.jsonl').write_text(json.dumps(dict(id='g000', relation='same', confidence='high', rationale='r', reading='no', consolidate='no')))
+    try: m.merge(types.SimpleNamespace(run=str(at / 'run')))
+    except SystemExit as e: return str(e)
+    return (at / 'gold/gold.csv').read_text()
+edited = go('New Shut lids')
+none = (at / 'gold').exists()
+first = go('Shut lids')
+[[edited, none], [go('Shut lids', '2'), (at / 'gold/gold.csv').read_text() == first], first]`);
+  assert.match(edited[0], /g000: a\.md changed since the sample was drawn/);
+  assert.equal(edited[1], false);
+  assert.match(twice[0], /belong to another seed.*g000.*--prefix/);
+  assert.equal(twice[1], true);
+  assert.match(merged, /^g000,1,/m);
 });

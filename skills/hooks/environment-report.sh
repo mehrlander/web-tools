@@ -9,8 +9,13 @@
 # checkout of web-tools main, which every session already has, so there is no
 # network call. Silent when the record is absent: an environment built some
 # other way has nothing to report.
+#
+# Before that it says how many hooks failed in the last day, where any did
+# (hook_log.py beside this file).
 set -uo pipefail
 cat >/dev/null 2>&1
+
+[ -s "${TMPDIR:-/tmp}/web-tools-hook-failures.jsonl" ] && python3 "$(dirname "${BASH_SOURCE[0]}")/hook_log.py" --summary 2>/dev/null
 
 RAN="$HOME/.claude/environment-setup.ran"
 CUR="$HOME/.claude/plugins/marketplaces/web-tools/.claude/environment-setup.sh"
@@ -21,6 +26,6 @@ sha=$(sed -n 's/^# commit //p' "$RAN" | head -1)
 echo "Environment built ${ran:-at an unknown time} from .claude/environment-setup.sh at ${sha:0:7}."
 
 if [ -f "$CUR" ] && ! diff -q <(sed '1,2d' "$RAN") "$CUR" >/dev/null 2>&1; then
-  echo "The setup script on web-tools main has changed since; edit the environment settings to rebuild."
+  source "$(dirname "${BASH_SOURCE[0]}")/strings_file.sh" && wording hook-strings.csv environment_report
 fi
 exit 0

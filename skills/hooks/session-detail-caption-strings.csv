@@ -1,0 +1,4 @@
+key,when,text
+close,"each prompt, and a Bash call that changed the caption's open counts, on the line below the caption","Close the reply with that line, unchanged, as its session detail caption."
+calls,a prompt after an answer or a comment arrived on a user call the session filed,"Your user calls changed since the last prompt: {news}. Read them with user-call.py answers <id>, which prints the answer and the comments."
+propositions,a prompt after a decision or a comment arrived on a proposition the session filed,Your propositions changed since the last prompt: {news}. Read them with doc-hold.py decisions <id>.

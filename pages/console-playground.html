@@ -131,13 +131,13 @@
 <div class="wrap">
 
 <header class="top">
-  <h1>🧪 Console suite <span class="sub">reference &amp; live fixtures — the suite is loaded, open DevTools</span></h1>
+  <h1>🧪 Console suite <span class="sub">reference &amp; live fixtures</span></h1>
   <nav class="tabs" id="tabs" role="tablist"></nav>
 </header>
 
 <!-- ============ Playground (default, fixtures live here) ============ -->
 <section class="panel" id="tab-play" role="tabpanel">
-  <p class="note"><b>The suite is loaded.</b> Open DevTools and work the loop against the fixtures below. <code>help()</code> reopens this guide.</p>
+  <p class="note"><b id="suite">Loading the suite.</b> Open DevTools and work the loop against the fixtures below. <code>help()</code> reopens this guide.</p>
   <div class="loop">
     <span class="step" style="--sc:#7c3aed"><b>census / templates</b><small>orient</small></span>
     <span class="arw">→</span>
@@ -468,6 +468,7 @@
   select(initial);
 </script>
 
-<script src="../console/suite.js"></script>
+<script src="../console/suite.js" onload="document.getElementById('suite').textContent = 'The suite is loaded.'"
+        onerror="document.getElementById('suite').textContent = 'The suite did not load, so none of its commands are here. Reload to try again.'"></script>
 </body>
 </html>

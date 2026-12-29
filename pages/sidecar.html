@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sidecar</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🛺</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/closing-state.js', 'kits/user-calls.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -24,7 +30,10 @@
         PROMPTS prompts are found. Shard hashes are not checked: the page
         only displays text.
     sessions/topics/YYYY/MM/<day>-<short>.json (background)  Gemini's asks.
-    user-calls/<short>-*.json (main)  open user calls.
+    user-calls/<short>-*.json (main)  open user calls, as kits/user-calls.js
+        counts them: one with an answer is no longer open.
+  Every read goes through ask(), so what GitHub refused is named above the
+  prompt with a way to read it again, and only a 404 counts as nothing there.
 
   A static page cannot send into a session (claude.ai and the session API
   refuse cross-origin calls), so speaking to it is copying text for the chat
@@ -32,29 +41,7 @@
   column this narrow the FAB covers the draft box.
 
     #id=<short>   the session in focus
-    ?use=<ref>    pins the lib chain, as session.html's does
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  try {
-    const ref = new URLSearchParams(location.search).get('use');
-    if (ref) {
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-      try { await import(url); } finally { URL.revokeObjectURL(url); }
-    } else {
-      await import('../dist/web-tools.js');
-    }
-    if (!window.ClosingState) await gh.load('kits/closing-state.js');
-  } catch (e) {
-    document.body.textContent = 'This page could not start: ' + (e?.message || e);
-    throw e;
-  } finally { window.__depsDone(); }
-</script>
 <script>
   const STORE = 'mehrlander/web-tools-private';
   const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
@@ -64,24 +51,33 @@
   const CALLS_SHOWN = 4;    // open calls listed before the rest fold to a count
   const OWNER_MOVE = new Set(['choice', 'needs', 'signoff', 'look', 'take', 'attention']);
 
+  const noted = (e, why) => window.__note?.(e, { where: 'pages/sidecar.html', why });
+  const asked = () => new URLSearchParams(location.hash.slice(1)).get('id') || '';
+
   function sidecar() {
     return {
-      short: '', sessions: [], names: {}, sig: null, prompts: [], asks: [], calls: [],
-      draft: '', busy: false, err: '', noToken: false, now: Date.now(), copied: '',
-      headSha: '', topicsAt: '', CALLS_SHOWN,
+      short: '', sessions: [], names: {}, sig: null, agent: '', prompts: [], topicAsks: [], calls: [],
+      draft: '', busy: false, listing: false, noToken: false, now: Date.now(), copied: '',
+      unread: {}, unlisted: {},   // what could not be read of the session, and of the list -> why
+      topicsAt: '', _path: null, CALLS_SHOWN,
 
       async init() {
         await window.__depsReady;
-        this.short = new URLSearchParams(location.hash.slice(1)).get('id') || '';
-        window.addEventListener('hashchange', () => {
-          const id = new URLSearchParams(location.hash.slice(1)).get('id') || '';
-          if (id !== this.short) this.pick(id, false);
-        });
-        await this.loadList();
-        if (!this.short && this.sessions[0]) this.short = this.sessions[0].id;
-        await this.pick(this.short, false);
-        setInterval(() => { this.now = Date.now(); this.poll(); }, POLL_MS);
+        window.addEventListener('hashchange', () => { if (asked() !== this.short) this.pick(asked(), false); });
+        window.__loadAsk?.('page/sidecar', 0);
+        window.__loadPlace?.('page/sidecar', () => this.$root, { asked: true });
+        await this.open(asked(), 'arrival');
+        setInterval(() => { this.now = Date.now(); if (!(window.__ghRateWait?.() > 0)) this.poll(); }, POLL_MS);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
+      },
+      // The session named is read ahead of the picker's list, which is a read
+      // for each session of two days.
+      async open(id, cause = 'tap') {
+        this.noToken = !this.token();
+        if (this.noToken) return;
+        if (id) await this.pick(id, false, cause);
+        await window.GH.job('Sidecar: list the recent sessions', cause, () => this.loadList());
+        if (!this.short && this.sessions[0]) await this.pick(this.sessions[0].id, false, cause);
       },
 
       token() { return window.GH.token(); },
@@ -89,113 +85,146 @@
       async json(path, ref, fresh) {
         return JSON.parse((await this.gh(ref).get(path, fresh ? window.GH.FRESH : {})).text);
       },
+      // ONE READ, AND HOW ITS FAILURE IS TOLD. Null where GitHub has no such
+      // thing, undefined where it could not be read: `what` is then named in
+      // `into` until a later read of it answers. A pick starts a new `unread`,
+      // so a failure of the session before it reaches nobody.
+      async ask(what, read, into = this.unread) {
+        try { const got = await window.GH.found(read()); delete into[what]; return got; }
+        catch (e) {
+          into[what] = window.GH.why(e);
+          noted(e, 'Not shown: ' + what);
+        }
+      },
+      get left() { return window.GH.leftOut(Object.entries({ ...this.unread, ...this.unlisted }).map(([id, error]) => ({ id, error }))); },
       day(offset) { return new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10); },
 
       // Today's and yesterday's signals, newest first: the picker.
       async loadList() {
-        this.err = ''; this.noToken = false;
-        if (!this.token()) { this.noToken = true; this.err = 'The session store is private; this browser has no GitHub token saved.'; return; }
-        const seen = new Map();
-        // Each recent session's opening ask names it in the picker
-        // (state/session-menu.json, [id, at, ask, ...] per row); a session
-        // missing there falls back to its latest reply's first line.
-        try { this.names = Object.fromEntries((await this.json('state/session-menu.json', 'main', true)).recent.map(r => [r[0], r[2]])); } catch {}
-        for (const d of [this.day(0), this.day(1)]) {
-          let names = [];
-          try { names = (await this.gh('background').req(`contents/sessions/activity/${d}?ref=background`, window.GH.FRESH)).map(f => f.name); } catch {}
-          await Promise.all(names.filter(n => n.endsWith('.json')).map(async n => {
-            const id = n.slice(0, -5);
-            if (seen.has(id)) return;
-            try { const s = await this.json(`sessions/activity/${d}/${n}`, 'background', true); seen.set(id, s); } catch {}
-          }));
-        }
-        this.sessions = [...seen.values()].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+        this.listing = true;
+        this.unlisted = {};
+        try {
+          // Each recent session's opening ask names it in the picker
+          // (state/session-menu.json, [id, at, ask, ...] per row); a session
+          // missing there falls back to its latest reply's first line.
+          const menu = await this.ask("the sessions' names", () => this.json('state/session-menu.json', 'main', true), this.unlisted);
+          if (menu) this.names = Object.fromEntries((menu.recent || []).map(r => [r[0], r[2]]));
+          const seen = new Map();
+          for (const d of [this.day(0), this.day(1)]) {
+            const files = await this.ask('the sessions of ' + d, () => this.gh('background').req(`contents/sessions/activity/${d}?ref=background`, window.GH.FRESH), this.unlisted);
+            const names = (files || []).map(f => f.name).filter(n => n.endsWith('.json') && !seen.has(n.slice(0, -5)));
+            const { got, unread } = await window.GH.readEach(names, n => window.GH.found(this.json(`sessions/activity/${d}/${n}`, 'background', true)),
+              { where: 'pages/sidecar.html', what: 'signal' });
+            for (const sig of got) seen.set(sig.id, sig);
+            for (const u of unread) this.unlisted['the session ' + u.id.slice(0, -5)] = u.error;
+          }
+          this.sessions = [...seen.values()].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+          this.pin();
+        } finally { this.listing = false; }
+      },
+      // The session in focus stands in the picker whatever its age, from an
+      // older signal or its id alone.
+      pin() {
+        if (this.short && !this.sessions.some(s => s.id === this.short)) this.sessions.unshift(this.sig?.id === this.short ? this.sig : { id: this.short });
       },
 
-      async pick(id, push = true) {
+      // Each pick has its number, and an answer for an earlier one is dropped.
+      picks: 0,
+      async pick(id, push = true, cause = 'tap') {
         if (!id) return;
+        const n = ++this.picks;
         this.short = id;
         if (push) history.replaceState(null, '', '#id=' + id);
         this.sig = this.sessions.find(s => s.id === id) || null;
-        this.prompts = []; this.asks = []; this.calls = []; this.headSha = ''; this.topicsAt = '';
+        this.prompts = []; this.topicAsks = []; this.calls = []; this.agent = ''; this.topicsAt = ''; this.unread = {};
         try { this.draft = localStorage.getItem('sidecar-draft-' + id) || ''; } catch { this.draft = ''; }
-        this.busy = true; this.err = '';
+        this.busy = true;
         try {
-          await this.loadSignal();
-          // A pinned session with no signal in the last two days still names
-          // itself in the picker, from an older signal or its id alone.
-          if (!this.sessions.some(s => s.id === id)) this.sessions.unshift(this.sig?.id === id ? this.sig : { id });
-          await Promise.all([this.loadPrompts(), this.loadCalls(), this.loadTopics()]);
-        } catch (e) { this.err = e?.message || String(e); }
-        finally { this.busy = false; }
+          await window.GH.job('Sidecar: read a session', cause, async () => {
+            await this.loadSignal(n);
+            if (n !== this.picks) return;
+            this.pin();
+            await Promise.all([this.loadPrompts(n), this.loadCalls(n), this.loadTopics(n)]);
+          });
+        } finally { if (n === this.picks) this.busy = false; }
       },
 
       async poll() {
         if (!this.short || this.busy || document.hidden) return;
-        const before = this.sig?.updatedAt;
-        try {
-          await this.loadSignal();
-          if (this.sig?.updatedAt !== before) await Promise.all([this.loadPrompts(), this.loadCalls()]);
-        } catch {}
+        const n = this.picks, before = this.sig?.updatedAt;
+        await this.loadSignal(n);
+        if (n !== this.picks || this.sig?.updatedAt === before && !this.left) return;
+        await window.GH.job('Sidecar: read what is new', 'timer', () => Promise.all([this.loadPrompts(n), this.loadCalls(n), this.loadTopics(n)]));
       },
 
-      async loadSignal() {
+      // A day that could not be read ends the search: an older day's signal
+      // would pass for the latest.
+      async loadSignal(n) {
         for (const d of [this.day(0), this.day(1), this.day(2)]) {
-          try { this.sig = await this.json(`sessions/activity/${d}/${this.short}.json`, 'background', true); return; } catch {}
+          const sig = await this.ask('the live signal', () => this.json(`sessions/activity/${d}/${this.short}.json`, 'background', true));
+          if (n !== this.picks || sig === undefined) return;
+          if (sig) { this.sig = sig; return; }
         }
       },
 
       // The record's day comes from its file name, found by listing this
       // month's and last month's records.
       async recordPath() {
-        if (this._path?.[0] === this.short) return this._path[1];
+        const id = this.short;
+        if (this._path?.[0] === id) return this._path[1];
         for (const off of [0, 31]) {
           const [y, m] = this.day(off).split('-');
-          try {
-            const hit = (await this.gh('main').req(`contents/sessions/${y}/${m}?ref=main`)).find(f => f.name.endsWith('-' + this.short + '.json'));
-            if (hit) { this._path = [this.short, hit.path]; return hit.path; }
-          } catch {}
+          const files = await window.GH.found(this.gh('main').req(`contents/sessions/${y}/${m}?ref=main`), []);
+          const hit = files.find(f => f.name.endsWith('-' + id + '.json'));
+          if (hit) { this._path = [id, hit.path]; return hit.path; }
         }
         return '';
       },
 
-      async loadPrompts() {
-        const path = await this.recordPath();
-        if (!path) return;
-        const head = await this.json(path, 'main', true);
-        if (!Array.isArray(head.shards)) { this.prompts = (head.prompts || []).slice(-PROMPTS).reverse(); return; }
-        const got = [];
-        for (const s of head.shards.slice(-SHARDS_MAX).reverse()) {
-          let shard; try { shard = await this.json(s.path, 'main'); } catch { continue; }
-          const rows = (shard.ops?.prompts || []).flatMap(op => op.rows || []);
-          got.unshift(...rows);
-          if (got.length >= PROMPTS) break;
-        }
-        this.prompts = got.slice(-PROMPTS).reverse();
+      async loadPrompts(n) {
+        const got = await this.ask('the prompts', async () => {
+          const path = await this.recordPath(), head = path && await this.json(path, 'main', true);
+          if (!head) return null;
+          if (!Array.isArray(head.shards)) return { head, rows: head.prompts || [] };
+          // A part that could not be read ends the walk, since an earlier
+          // prompt would pass for the latest.
+          let rows = [], failed = null;
+          for (const s of head.shards.slice(-SHARDS_MAX).reverse()) {
+            try { rows = [...((await this.json(s.path, 'main')).ops?.prompts || []).flatMap(op => op.rows || []), ...rows]; }
+            catch (e) { if (!rows.length) throw e; failed = e; }
+            if (failed || rows.length >= PROMPTS) break;
+          }
+          return { head, rows, failed };
+        });
+        if (n !== this.picks || !got) return;
+        if (got.failed) await this.ask('earlier prompts', () => Promise.reject(got.failed)); else delete this.unread['earlier prompts'];
+        this.agent = got.head.agent_session || '';
+        this.prompts = got.rows.slice(-PROMPTS).reverse();
       },
 
-      async loadCalls() {
-        let list = [];
-        try { list = await this.gh('main').req('contents/user-calls?ref=main', window.GH.FRESH); } catch { return; }
-        const mine = list.filter(f => f.name.startsWith(this.short + '-') && f.name.endsWith('.json'));
-        const calls = [];
-        await Promise.all(mine.map(async f => {
-          try { const c = await this.json('user-calls/' + f.name, 'main', true); if (c.status === 'open') calls.push({ ...c, file: f.name }); } catch {}
-        }));
-        this.calls = calls.sort((a, b) => String(b.created).localeCompare(String(a.created)));
+      async loadCalls(n) {
+        const list = await this.ask('the open calls', () => window.UserCalls.list({ token: this.token(), fresh: true }));
+        if (n !== this.picks || !list) return;
+        const mine = id => String(id).startsWith(this.short + '-');
+        this.calls = list.filter(c => c.open && mine(c._path.split('/').pop()));
+        for (const u of list.unread || []) if (mine(u.id)) this.unread['the call ' + u.id] = u.error;
       },
 
+      async loadTopics(n) {
+        const t = await this.ask("Gemini's reading", async () => {
+          const path = await this.recordPath();
+          return path ? this.json(path.replace(/^sessions\//, 'sessions/topics/'), 'background') : null;
+        });
+        if (n !== this.picks || !t) return;
+        this.topicsAt = t.analyzed_at || '';
+        this.topicAsks = t.asks || [];
+      },
       // Gemini's asks newer than the owner's latest prompt; older ones were
       // answered or overtaken.
-      async loadTopics() {
-        const path = await this.recordPath();
-        if (!path) return;
-        try {
-          const t = await this.json(path.replace(/^sessions\//, 'sessions/topics/'), 'background');
-          this.topicsAt = t.analyzed_at || '';
-          const since = this.prompts[0]?.at || '';
-          this.asks = (t.asks || []).filter(a => a.at > since && a.kind === 'choice-needed').slice(-3).reverse();
-        } catch {}
+      get asks() {
+        if (this.busy) return [];
+        const since = this.prompts[0]?.at || '';
+        return this.topicAsks.filter(a => a.at > since && a.kind === 'choice-needed').slice(-3).reverse();
       },
 
       // The latest reply's closing state, when it holds a move for the owner.
@@ -211,19 +240,30 @@
       get youCount() { return this.calls.length + this.asks.length + (this.ownerMove ? 1 : 0); },
 
       label(s) {
-        const r = this.names[s.id] || String(s.response || '').split('\n').find(l => l.trim()) || '';
-        if (!s.updatedAt) return `${s.id} · no recent signal`;
-        return `${s.id} · ${window.GH.agoShort(s.updatedAt, this.now)} · ${r.replace(/[*`#]/g, '').replace(/…$/, '').slice(0, 60)}`;
+        // The words that name it; the id alone where it has none.
+        const r = String(this.names[s.id] || String(s.response || '').split('\n').find(l => l.trim()) || '').replace(/[*`#]/g, '').replace(/…$/, '').trim().slice(0, 60);
+        return `${r || s.id} · ${s.updatedAt ? window.GH.agoShort(s.updatedAt, this.now) : 'no recent signal'}`;
       },
-      clock(at) { return at ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', '') : ''; },
-      callUrl(c) { return `${PAGES}user-call.html#src=${STORE}:user-calls/${c.file}`; },
+      // The time of day, and for another day its age.
+      clock(at) { return !at ? '' : new Date(at).toDateString() !== new Date(this.now).toDateString() ? window.GH.ago(at, this.now) : new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', ''); },
+      callUrl(c) { return `${PAGES}user-call.html#src=${STORE}:${c._path}`; },
+      get chatUrl() { return window.RepoAddress.session(this.sig?.agent || this.agent); },
       get sessionUrl() { return window.RepoAddress.session(this.short); },
-      get turnUrl() { return this.prompts[0] ? `${PAGES}turn.html#id=${this.short}&at=${this.prompts[0].at}` : this.sessionUrl; },
-
-      saveDraft() { try { localStorage.setItem('sidecar-draft-' + this.short, this.draft); } catch {} },
-      async copy(text, what) {
-        try { await navigator.clipboard.writeText(text); this.copied = what; setTimeout(() => this.copied = '', 1500); } catch {}
+      // With its day where the record is known, which spares the turn page a listing of the store.
+      get turnUrl() {
+        const name = this._path?.[0] === this.short ? this._path[1].split('/').pop().replace('.json', '') : this.short;
+        return this.prompts[0] ? `${PAGES}turn.html#id=${name}&at=${this.prompts[0].at}` : this.sessionUrl;
       },
+
+      saveDraft() {
+        try { localStorage.setItem('sidecar-draft-' + this.short, this.draft); }
+        catch (e) { noted(e, 'The draft is not kept over a reload'); }
+      },
+      async copy(text, what) {
+        this.copied = (await window.copy.text(text) ? '' : '-') + what;
+        setTimeout(() => this.copied = '', 1500);
+      },
+      copyIcon(what) { return { [what]: 'ph-check', ['-' + what]: 'ph-warning text-error' }[this.copied] || 'ph-copy'; },
     };
   }
 </script>
@@ -232,22 +272,26 @@
 <div class="h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
 
   <header class="border-b border-base-300 px-3 py-2 flex items-center gap-2">
-    <select class="select select-sm select-ghost min-w-0 grow font-semibold" :value="short" @change="pick($event.target.value)" aria-label="Session in focus">
+    <select class="select select-sm select-ghost overflow-clip [overflow-clip-margin:content-box] min-w-0 grow font-semibold" :value="short" @change="pick($event.target.value)" aria-label="Session in focus">
       <template x-for="s in sessions" :key="s.id">
         <option :value="s.id" x-text="label(s)" :selected="s.id === short"></option>
       </template>
     </select>
     <span class="badge badge-sm tabular-nums shrink-0" :class="sig?.state === 'idle' ? 'badge-ghost' : 'badge-success'"
           x-show="sig" x-text="(sig?.state || '') + ' ' + window.GH.agoShort(sig?.updatedAt, now)"></span>
-    <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="loadList().then(() => pick(short, false))" :disabled="busy" aria-label="Read again">
-      <i class="ph ph-arrows-clockwise text-lg" :class="busy && 'animate-spin'"></i>
+    <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="open(short)" :disabled="!!(busy || listing)" aria-label="Read again">
+      <i class="ph ph-arrows-clockwise text-lg" :class="(busy || listing) && 'animate-spin'"></i>
     </button>
   </header>
 
   <main class="overflow-y-auto p-4 space-y-5">
-    <div x-show="err" class="alert alert-warning text-sm">
-      <span x-text="err"></span>
-      <a x-show="noToken" class="link" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+    <div x-show="noToken" role="alert" class="alert alert-warning text-base">
+      <span>The session store is private; this browser has no GitHub token saved.</span>
+      <a class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+    </div>
+    <div x-show="left && !busy" role="alert" class="alert alert-warning text-base">
+      <span x-text="left?.text" :data-title-tip="left?.tip"></span>
+      <button class="btn btn-sm" @click="open(short)" :disabled="listing">Read again</button>
     </div>
 
     <!-- The owner's latest prompt, the one that gets lost. -->
@@ -256,12 +300,12 @@
         <span x-text="'you · ' + clock(prompts[0]?.at)"></span>
         <a class="cursor-pointer hover:text-primary" :href="turnUrl" target="_blank" aria-label="Open the turn"><i class="ph ph-arrow-square-out"></i></a>
         <button class="ml-auto cursor-pointer hover:text-primary" @click="copy(prompts[0]?.text, 'prompt')" aria-label="Copy the prompt">
-          <i class="ph" :class="copied === 'prompt' ? 'ph-check' : 'ph-copy'"></i>
+          <i class="ph" :class="copyIcon('prompt')"></i>
         </button>
       </div>
-      <p class="text-xl leading-8 whitespace-pre-wrap break-words max-h-[45dvh] overflow-y-auto" x-text="prompts[0]?.text"></p>
+      <p data-part="item" class="text-xl leading-8 whitespace-pre-wrap break-words max-h-[45dvh] overflow-y-auto" x-text="prompts[0]?.text"></p>
     </section>
-    <div x-show="busy && !prompts.length" class="flex justify-center py-8"><span class="loading loading-spinner text-primary"></span></div>
+    <div x-show="(busy || listing) && !prompts.length" class="flex justify-center py-8"><span class="loading loading-spinner text-primary"></span></div>
 
     <!-- The latest reply, with its closing state. -->
     <section x-show="closing || replyText" class="border-l-4 pl-3" :style="closing && `border-color:${ClosingState.HUE[closing.key] || 'var(--color-base-300)'}`">
@@ -274,7 +318,7 @@
     <section x-show="youCount">
       <div class="flex items-center gap-2 font-semibold"><i class="ph ph-user text-primary"></i>You <span class="badge badge-sm badge-primary tabular-nums" x-text="youCount"></span></div>
       <ul class="mt-2 space-y-2">
-        <template x-for="c in calls.slice(0, CALLS_SHOWN)" :key="c.file">
+        <template x-for="c in calls.slice(0, CALLS_SHOWN)" :key="c.id">
           <li><a class="block p-2 rounded border-l-4 border-primary bg-base-200 hover:bg-base-300 cursor-pointer" :href="callUrl(c)" target="_blank">
             <span x-text="'⚖️ ' + c.question"></span>
             <span class="font-mono text-xs opacity-60" x-text="' ' + clock(c.created)"></span>
@@ -300,7 +344,7 @@
             <span class="font-mono text-xs opacity-60 w-14 shrink-0 pt-0.5" x-text="clock(p.at)"></span>
             <span class="line-clamp-2 opacity-80" x-text="p.text"></span>
             <button class="ml-auto shrink-0 cursor-pointer hover:text-primary opacity-60" @click="copy(p.text, p.at)" aria-label="Copy this prompt">
-              <i class="ph" :class="copied === p.at ? 'ph-check' : 'ph-copy'"></i>
+              <i class="ph" :class="copyIcon(p.at)"></i>
             </button>
           </li>
         </template>
@@ -310,12 +354,12 @@
 
   <!-- Speaking to the session: a draft kept per session, copied for the chat pane. -->
   <footer class="border-t border-base-300 p-2 space-y-2">
-    <textarea class="textarea textarea-sm w-full" rows="2" placeholder="Draft for this session" x-model="draft" @input.debounce.400ms="saveDraft()"></textarea>
+    <textarea class="textarea textarea-sm w-full" rows="2" placeholder="Draft for this session" x-model="draft" @input="saveDraft()"></textarea>
     <div class="flex gap-2">
       <button class="btn btn-sm btn-primary flex-1 cursor-pointer" :disabled="!draft.trim()" @click="copy(draft, 'draft')">
-        <i class="ph" :class="copied === 'draft' ? 'ph-check' : 'ph-copy'"></i>Copy draft
+        <i class="ph" :class="copyIcon('draft')"></i>Copy draft
       </button>
-      <a class="btn btn-sm cursor-pointer" :href="sig?.agent" target="_blank" aria-label="Open the session"><i class="ph ph-chat-circle-text"></i></a>
+      <a x-show="chatUrl" class="btn btn-sm cursor-pointer" :href="chatUrl" target="_blank" aria-label="Open the session"><i class="ph ph-arrow-square-out"></i></a>
       <a class="btn btn-sm cursor-pointer" :href="sessionUrl" target="_blank" aria-label="Session page"><i class="ph ph-notebook"></i></a>
     </div>
   </footer>

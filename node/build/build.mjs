@@ -28,7 +28,9 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildGraph } from './graph.mjs';
 import { loadKit } from './kit-shim.mjs';
+import { readLf } from './bundle-text.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const REPO = 'mehrlander/web-tools';
 
@@ -46,12 +48,16 @@ try {
   process.exit(1);
 }
 
+if (graph.lost.length) {
+  console.error(`build: ${arg} loads ${graph.lost.map(l => 'lib/' + l).join(', ')}, which is not there; nothing was written`);
+  process.exit(1);
+}
+
 const { buildKit } = loadKit(repoRoot, 'lib/build.js');
-const normalizeSource = src => src.replace(/\r\n/g, '\n');
-const ghApiSrc = normalizeSource(await readFile(path.join(repoRoot, 'lib/gh-api.js'), 'utf8'));
+const ghApiSrc = readLf(path.join(repoRoot, 'lib/gh-api.js'));
 
 // graph.files -> the { 'lib/<path>': source } cache buildKit.emit expects.
-const cache = Object.fromEntries(graph.files.map(f => [f.key, normalizeSource(f.src)]));
+const cache = Object.fromEntries(graph.files.map(f => [f.key, readLf(path.join(repoRoot, f.rel))]));
 
 const baseName = path.basename(arg, path.extname(arg));
 // NO DATE IN THE HEADER, and that is the difference between an artifact that
@@ -81,7 +87,7 @@ if (process.argv.includes('--check')) {
   let cur = '';
   try { cur = await readFile(outPath, 'utf8'); } catch {}
   if (cur !== out) {
-    console.error(`build: dist/${baseName}.js is stale — run \`node node/build/build.mjs ${arg}\`.`);
+    console.error(behind(`dist/${baseName}.js`, { sources: ['lib/', arg], command: `node node/build/build.mjs ${arg}` }));
     process.exit(1);
   }
   console.log(`build: dist/${baseName}.js is up to date.`);

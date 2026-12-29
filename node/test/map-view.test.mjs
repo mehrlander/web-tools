@@ -407,10 +407,10 @@ test('an outpost says when it was last read, and draws one path once', () => {
   const row = { id: 'x', record: 'a/b:c/', observed: 'a/b:c/', declared: 'a/b:d.json', check: 'a/b:e.py', outpost_protocol: 'by hand: pasted in' };
   assert.deepEqual([...data.outpostParts(row).map(p => p.k)], ['declared', 'observed', 'check']);
   assert.equal(data.outpostArrival(row).lead, 'by hand');
-  assert.match(data.outpostState({ id: 'y', record: '' }).read, /no reading is kept/);
+  assert.match(data.outpostState({ id: 'y', record: '' }).words, /None kept/);
   data.accountObs = [{ name: 'a', attention: '', observed: '2026-10-15' }, { name: 'b', attention: 'yes', observed: '2026-10-15' }];
   const st = data.outpostState({ id: 'account-skills', record: 'a/b:c.csv' });
-  assert.match(st.words, /^1 need/); assert.equal(st.on, '2026-10-15');
+  assert.match(st.read, /^1 need/); assert.equal(st.on, '2026-10-15');
   Object.assign(data, keep);
 });
 
@@ -467,7 +467,7 @@ test('Showing holds every record, by file, and the FAB tab is its signals by par
   const hosted = all.find(m => m.key === 'hosted');
   assert.ok(!data.opensHas(hosted, 'branch') && data.opensHas(hosted, 'tokenless'), 'a cell lists the marks a row has');
   // The FAB tab: the live signals by part, then the ones not built yet.
-  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph, the first that applies', 'Badge', 'Planned']);
+  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph', 'Badge', 'Planned']);
   assert.ok(data.fabGroups.at(-1).rows.every(r => r.s.status !== 'live'), 'only unbuilt signals are planned');
   assert.equal(data.fabRows.length, data.fabSignals.length, 'every signal is a row');
   const drawn = data.fabSignals.find(r => r.icon.endsWith('.svg'));
@@ -489,7 +489,7 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
   const src = data.showSrc('docs/showing-mechanisms.csv', 'toss');
   assert.match(src.passage, /^```csv\nkey,glyph,label/, 'the source is the row under its header');
   assert.match(src.passage, /\ntoss,/);
-  assert.match(data.fabCard('badge-no-token'), /Appears when[\s\S]*Tapping it/);
+  assert.match(data.fabCard('badge-no-token'), /When this browser holds no[\s\S]*Tapping it/);
   const md = data.showCard('kind:markdown');
   assert.match(md, /Links that show it[\s\S]*Toss/, 'a kind names the links that show it by their labels');
   assert.match(md, /data-show-go="link:toss"/, 'and each opens that link\'s card');
@@ -507,7 +507,7 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
 
 test('a link holds the address forms that carry content its way', async () => {
   await data.loadRoutes();
-  const forms = Object.fromEntries(data.showLinks.map(l => [l.key, Array.from(l.modes, m => m.param)]));
+  const forms = Object.fromEntries(data.showLinks.map(l => [l.key, [...l.modes, ...l.inputs, ...l.hosted].map(m => m.param)]));
   assert.ok(forms.toss.includes('gh') && forms.toss.includes('<route>'), 'the toss points at content');
   assert.ok(forms.packed.includes('gz') && !forms.packed.includes('gh'), 'the packed link carries it');
   assert.deepEqual(Object.values(forms).flat().sort(), Array.from(data.routes.modes, m => m.param).sort(), 'every form sits under one link');
@@ -587,6 +587,17 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   assert.ok(data.kitRows.every(k => k.demo));
   data.kitFilter = '';
   assert.equal(data.kitRows.length, kits.length);
+  // A bar's label narrows the list to its folder, whenever the kits load; the
+  // chart's words draw its bars on a phone, which opens on them alone.
+  assert.match(data.kitsLoadersHtml, /max-sm:hidden" role="group"/);
+  data.kitsLoadersTap({ target: { closest: s => s === '[data-kit-bars]' ? {} : null } });
+  assert.doesNotMatch(data.kitsLoadersHtml, /max-sm:hidden" role="group"/);
+  data.kitLoader = 'pages/|';
+  assert.equal(data.kitRows.length, kits.filter(k => data.kitLoaders(k).includes('pages/')).length);
+  assert.ok(new Set(data.kitRows.map(k => k.when)).size > 1);
+  assert.equal(data.kitLoaderWords, 'Loaded by Pages');
+  assert.match(data.kitsLoadersHtml, /data-node="pages\/\|" aria-pressed="true"/);
+  data.kitLoader = '';
   // The demo opens through this app's own app-view route, not as a bare page.
   const withDemo = kits.find(k => k.demo);
   const href = data.kitDemoHref(withDemo);
@@ -1052,7 +1063,7 @@ test('Events lays out every kind of event in the order a change meets them, with
     // one row in parts.
     assert.equal(new Set(start.hooks.map(h => h.key)).size, start.hooks.length, 'no two rows of an event share a key');
     assert.ok(start.hooks.some(h => h.parts > 1), 'a script registered in parts says so');
-    assert.match(claude.count, /^\d+ files on \d+ events$/);
+    assert.ok(claude.files > 1);
     // A file with several callers has a line for its own events and one per
     // caller, each with that caller's events alone.
     const part = window.Alpine.$data(host.querySelector('[data-map-part=harness]'));

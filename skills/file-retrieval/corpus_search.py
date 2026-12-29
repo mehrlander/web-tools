@@ -18,12 +18,16 @@ Options:
                      prints an explicit note so it never reads as exhaustive.
     --meta-only      One line per hit, no snippets.
     --source NAME    Restrict to one named source from sources.csv (repeatable).
-    --root DIR       Corpus root the globs resolve against (default: git root, else cwd).
+    --root DIR       Corpus root the globs resolve against (default: the git root of
+                     the working directory, else of this script).
     --config FILE    Path to sources.csv (default: alongside this script).
     --since YYYY-MM-DD / --until YYYY-MM-DD
                      Filter by a document's date, for extractors that carry one.
                      The file-per-document default carries none, so these are
                      inert for it (nothing is dropped); documented, not silent.
+
+The last line says how many documents were read and how many files were passed
+over. A run that read none exits 2, since it says nothing about the pattern.
 """
 import argparse
 import pathlib
@@ -40,13 +44,22 @@ HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
 WS_RE = re.compile(r"\s+")
 
 
-def find_root(start: pathlib.Path) -> pathlib.Path:
-    """Nearest ancestor holding a .git, else the start dir."""
-    p = start.resolve()
-    for cand in (p, *p.parents):
-        if (cand / ".git").exists():
-            return cand
-    return p
+def find_root(given=None):
+    """--root, else the git root of the working directory, else this script's own: a
+    session above several checkouts runs one checkout's copy, and an installed
+    plugin lies in no repository. None where there is none of these."""
+    if given:
+        return pathlib.Path(given).resolve()
+    for start in (pathlib.Path.cwd(), pathlib.Path(__file__).resolve().parent):
+        for cand in (start, *start.parents):
+            if (cand / ".git").exists():
+                return cand
+    return None
+
+
+def refuse(why):
+    print(f"{pathlib.Path(sys.argv[0]).name}: {why}", file=sys.stderr)
+    sys.exit(2)
 
 
 def load_sources(config: pathlib.Path):
@@ -76,26 +89,34 @@ def title_of(text: str, path: pathlib.Path) -> str:
     return path.name
 
 
-def file_per_document(root: pathlib.Path, source: dict):
+def file_per_document(root: pathlib.Path, source: dict, passed: list):
     """The one built-in units extractor: a document is a file.
 
     Yields unit dicts {source, id, path, title, text, date}. Title is the first
     heading or the filename; no parsing, no date. This is the units seam: a
     container format (NDJSON, mbox, SQLite) would ship as another generator with
-    the same output shape.
+    the same output shape. `passed` collects why a file was passed over.
     """
     seen = set()
     for pattern in source["globs"]:
-        for path in sorted(root.glob(pattern)):
+        paths = sorted(root.glob(pattern))
+        if not paths:
+            print(f"corpus_search.py: nothing matches {pattern} ({source['name']})", file=sys.stderr)
+        for path in paths:
             if not path.is_file() or path in seen:
                 continue
             seen.add(path)
             try:
                 if path.stat().st_size > MAX_FILE_BYTES:
+                    passed.append("too large")
                     continue
                 text = path.read_bytes().decode("utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue  # binary or unreadable: not a document
+            except UnicodeDecodeError:
+                passed.append("not text")
+                continue
+            except OSError:
+                passed.append("unreadable")
+                continue
             rel = path.relative_to(root).as_posix()
             yield {
                 "source": source["name"],
@@ -149,15 +170,19 @@ def main():
 
     here = pathlib.Path(__file__).resolve().parent
     config = pathlib.Path(args.config) if args.config else here / "sources.csv"
-    root = pathlib.Path(args.root).resolve() if args.root else find_root(here)
+    root = find_root(args.root)
+    if root is None:
+        refuse("neither the working directory nor this script is in a git repository; name the corpus with --root")
+    if not root.is_dir():
+        refuse(f"--root {root} is not a folder")
 
     sources = load_sources(config)
     if args.source:
         want = set(args.source)
+        unknown = sorted(want - {s["name"] for s in sources})
+        if unknown:
+            sys.exit(f"no source matched {unknown}; have {[s['name'] for s in sources]}")
         sources = [s for s in sources if s["name"] in want]
-        if not sources:
-            sys.exit(f"no source matched {sorted(want)}; have "
-                     f"{[s['name'] for s in load_sources(config)]}")
 
     flags = 0 if args.case else re.IGNORECASE
     try:
@@ -165,14 +190,18 @@ def main():
     except re.error as e:
         sys.exit(f"bad regex: {e}")
 
-    hits = []
+    hits, read, passed = [], 0, []
     for source in sources:
-        for unit in file_per_document(root, source):
+        for unit in file_per_document(root, source, passed):
+            read += 1
             if not in_range(unit, args.since, args.until):
                 continue
             h = search_unit(unit, rx)
             if h:
                 hits.append(h)
+
+    if not read:
+        refuse(f"no document was read under {root}" + (f"; {len(passed)} passed over" if passed else ""))
 
     # Fixed ranking: most matches first, then path. Stable across runs.
     hits.sort(key=lambda h: (-len(h["matches"]), h["unit"]["id"]))
@@ -192,7 +221,8 @@ def main():
             print(f"    ... {len(ms) - MAX_SNIPPETS} more")
 
     print()
-    print(f"{total} documents matched" + (f", showing {len(shown)}" if capped else ""))
+    print(f"{total} documents matched of {read} read" + (f", showing {len(shown)}" if capped else "")
+          + (f"; {len(passed)} passed over ({', '.join(sorted(set(passed)))})" if passed else ""))
     if capped:
         print(f"(stopped at --max={args.max}; results are not exhaustive)")
 

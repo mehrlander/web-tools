@@ -7,15 +7,16 @@
 // it. Every skill is user-only (disable-model-invocation), which keeps all of
 // them out of the skill list a session's model reads.
 //
-// It refuses a heading with no name or more than one, a name two entries
-// claim, and a name a skill cannot carry.
+// It refuses a source with no entry, a heading with no name or more than one, a
+// name two entries claim, and a name a skill cannot carry.
 //
 // --check compares bytes and writes nothing, which is what
 // derived-artifacts.test.mjs runs.
 
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const SOURCE = 'docs/house-policies.md';
 const SKILLS = path.join(repoRoot, 'plugins', 'h', 'skills');
@@ -62,43 +63,46 @@ function skillFor(e, name) {
   ].join('\n');
 }
 
-const want = new Map();
-const owner = new Map();
-for (const e of entries(readFileSync(path.join(repoRoot, SOURCE), 'utf8'))) {
-  if (e.names.length !== 1) throw new Error(`${SOURCE}: "${e.title}" must name one h: policy, without a slash`);
-  for (const name of e.names) {
-    if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`${SOURCE}: h:${name} is not a valid skill name`);
-    if (owner.has(name)) throw new Error(`${SOURCE}: h:${name} is claimed by "${owner.get(name)}" and "${e.title}"`);
-    owner.set(name, e.title);
+if (isMain(import.meta.url)) {
+  const want = new Map();
+  const owner = new Map();
+  const found = entries(readFileSync(path.join(repoRoot, SOURCE), 'utf8'));
+  // Every skill with no entry is deleted below, so no entries at all is a source
+  // that did not read and not an empty list of policies.
+  if (!found.length) throw new Error(`${SOURCE} holds no "### " entry, so nothing was written or deleted`);
+  for (const e of found) {
+    if (e.names.length !== 1) throw new Error(`${SOURCE}: "${e.title}" must name one h: policy, without a slash`);
+    for (const name of e.names) {
+      if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`${SOURCE}: h:${name} is not a valid skill name`);
+      if (owner.has(name)) throw new Error(`${SOURCE}: h:${name} is claimed by "${owner.get(name)}" and "${e.title}"`);
+      owner.set(name, e.title);
+    }
+    for (const name of e.names) want.set(name, skillFor(e, name));
   }
-  for (const name of e.names) want.set(name, skillFor(e, name));
-}
 
-const have = existsSync(SKILLS)
-  ? readdirSync(SKILLS, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name) : [];
-const extra = have.filter(n => !want.has(n));
-const check = process.argv.includes('--check');
-const behind = [];
+  const have = existsSync(SKILLS)
+    ? readdirSync(SKILLS, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name) : [];
+  const extra = have.filter(n => !want.has(n));
+  const check = process.argv.includes('--check');
+  const stale = [];
 
-for (const [name, text] of want) {
-  const file = path.join(SKILLS, name, 'SKILL.md');
-  let current = null;
-  try { current = readFileSync(file, 'utf8'); } catch { /* not written yet */ }
-  if (current === text) continue;
-  if (check) { behind.push(name); continue; }
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, text);
-}
-
-if (check) {
-  if (behind.length || extra.length) {
-    console.error('plugins/h/skills is behind ' + SOURCE + ':' +
-      (behind.length ? ' stale ' + behind.join(', ') + ';' : '') +
-      (extra.length ? ' no entry for ' + extra.join(', ') + ';' : '') +
-      "\nrun 'npm run policy-skills' and commit the result");
-    process.exit(1);
+  for (const [name, text] of want) {
+    const file = path.join(SKILLS, name, 'SKILL.md');
+    let current = null;
+    try { current = readFileSync(file, 'utf8'); } catch { /* not written yet */ }
+    if (current === text) continue;
+    if (check) { stale.push(name); continue; }
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
   }
-  process.exit(0);
+
+  if (check) {
+    if (stale.length || extra.length) {
+      console.error(behind([...stale, ...extra].map(n => 'plugins/h/skills/' + n)));
+      process.exit(1);
+    }
+    process.exit(0);
+  }
+  for (const name of extra) rmSync(path.join(SKILLS, name), { recursive: true });
+  console.log(`policy-skills: ${want.size} skills from ${owner.size ? new Set(owner.values()).size : 0} entries`);
 }
-for (const name of extra) rmSync(path.join(SKILLS, name), { recursive: true });
-console.log(`policy-skills: ${want.size} skills from ${owner.size ? new Set(owner.values()).size : 0} entries`);

@@ -124,8 +124,10 @@ def run(args, wait, **env):
         got = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=wait, env={**os.environ, **env})
     except FileNotFoundError:
         return None, f"{args[0]} is not installed"
-    except (OSError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
         return None, f"no answer in {wait} seconds"
+    except OSError as e:
+        return None, f"{args[0]} did not start: {e.strerror or e}"
     return (got.stdout, "") if got.returncode == 0 else (None, (got.stderr.strip().splitlines() or ["it failed"])[-1][:200])
 
 

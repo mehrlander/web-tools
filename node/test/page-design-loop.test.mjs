@@ -5,6 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {repoRoot} from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 // Fixed cases exercise version ancestry, handoff honesty and resource limits.
 // The information model's own schema is deliberately outside this check.
@@ -169,4 +170,17 @@ test('page design actions preserve revisions, dependency checks and effort limit
     assert.ok(relative&&!relative.startsWith('..')&&!path.isAbsolute(relative));
     rmSync(work,{recursive:true,force:true});
   }
+});
+
+test('a record with a field missing keeps every fault found, and says where the reading stopped', () => {
+  const root = put(scratch('page-design-stop-'), { 'source.txt': 'x', 'm1.json': '{}', 'p1.html': 'x', 'run.json': {
+    brief: { requested_output: 'page', sources: ['source.txt'], criteria: [{ id: 'task', procedure: 'trace_task', spec: { q: 'x' } }] },
+    allowance: { worker_jobs: 1 }, state: 'ready_for_review', presented: ['m1'],
+    artifacts: [{ id: 'm1', path: 'm1.json', parents: [] }],
+    checks: [{ artifact: 'm1', criterion: 'task', status: 'pass', evidence: ['seen'] }],
+    actions: [{ op: 'run_check' }] } });
+  const r = spawnSync('python3', [path.join(repoRoot, 'skills/page-design-loop/scripts/validate_run.py'), path.join(root, 'run.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.deepEqual(JSON.parse(r.stdout), { valid: false, warnings: [], errors: [
+    'brief: purpose required', 'task: invalid applies_to', 'm1: invalid kind', 'stopped at action 1: field id is missing'] });
 });

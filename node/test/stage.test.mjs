@@ -1893,6 +1893,27 @@ test('Browse lists repos, then descends; never a recent file', async () => {
   delete window.__app;
 });
 
+test('a repository whose commits did not read says so on its badge, and reading another leaves it said', async () => {
+  reset();
+  store.repo = 'me/open';
+  store.config = null;
+  window.__app = { estateRepos: [{ repo: 'me/fav' }] };
+  const real = FakeGH.prototype.recentFiles;
+  FakeGH.prototype.recentFiles = async function () { throw new Error('refused'); };
+  try {
+    data.recentUnread = [];
+    await data.loadRecent(true, 'me/open');
+    await data.loadRecent(true, 'me/fav');
+    data.addTab = 'recent';
+    assert.equal(data.addErr, 'Could not be read: open, fav');
+    assert.equal(data.recentFailure('me/open'), 'refused');
+  } finally { FakeGH.prototype.recentFiles = real; }
+  await data.loadRecent(true, 'me/fav');
+  assert.equal(data.addErr, 'Could not be read: open');
+  await data.loadRecent(true);
+  assert.equal(data.addErr, '');
+});
+
 test('Recent lists the sweep and nothing else, filtered by its own badges', async () => {
   reset();
   store.repo = 'me/open';
@@ -2689,7 +2710,7 @@ test('the reader says which staged file is on screen, and keeps saying it', asyn
   await data.view(data.items[1]);
   await shown();
   assert.equal(said().path, 'docs/z.md', 'and it follows the reader');
-  assert.equal(said().ref, 'main', 'a staged item with no ref reads at the default');
+  assert.equal(said().ref, '', 'an item staged with no ref names none: what its default branch is called, the sidebar reads');
   data.reader = null;
 });
 
@@ -3791,7 +3812,7 @@ test('loadErrands reads the one folder, and drops what it cannot use', async (t)
   assert.deepEqual(plain_(data.errands.map(e => e.id)).sort(), ['ask-old', 'plain', 'ps', 'req-tree'],
     'a closed errand, a malformed one, a run its method refuses and an unparsable file each drop their own row, not the panel');
   const ask = data.errands.find(e => e.id === 'ask-old');
-  assert.equal(data.errandKind(ask), 'note', 'an old ask is the plain case');
+  assert.equal(data.errandKind(ask), '', 'an old ask is the plain case');
   assert.equal(ask.src.res, 'errands/results');
   assert.equal(data.errandKind(data.errands.find(e => e.id === 'req-tree')), 'tree');
   const ps = data.errands.find(e => e.id === 'ps');
@@ -4456,6 +4477,22 @@ test('a second kept edit keeps one -redacted suffix', async () => {
   assert.deepEqual(plain_(store.stage.map(it => it.name)), ['shot-redacted.png']);
   assert.deepEqual([...store.stage[0].bytes], [7]);
   data.reader = null;
+});
+
+test('a download reads the kit that saves a file, and says so where it did not come', async (t) => {
+  reset();
+  const { gh } = window, said = [], was = Alpine.store('toast');
+  t.after(() => { window.io = io; if (gh) window.gh = gh; else delete window.gh; Alpine.store('toast', was); });
+  Alpine.store('toast', (icon, text) => said.push(text));
+  store.stage = [local(931, 'a.txt', 'one')];
+  delete window.io; saved.length = 0;
+  window.gh = { load: async () => { throw new Error('refused'); } };
+  await data.download();
+  assert.deepEqual(said, ['Could not save stage-bundle.txt: refused']);
+  window.gh = { load: async (p) => { if (p === 'kits/io.js') window.io = io; } };
+  await data.download();
+  assert.equal(saved[0]?.name, 'stage-bundle.txt');
+  assert.match(said[1], /^Downloaded 1 file/);
 });
 
 test('nothing above left a warning behind but the copies meant to fail', () => {

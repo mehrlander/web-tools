@@ -202,11 +202,11 @@ test('turn.html heads a turn with the time on the reader\'s clock', () => {
     p.record = { short: 'abc12345' };
     p.turn = { from: '2026-11-02T02:05:09Z' };
     // In the words of whatever language the machine is set to.
-    assert.equal(p.title, 'abc12345 · ' + new Date(p.turn.from).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }));
+    assert.equal(p.title, new Date(p.turn.from).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }));
     p.turn = {};
-    assert.equal(p.title, 'abc12345');
+    assert.equal(p.title, 'abc12345', 'the id alone where nothing else names the turn');
     p.record.repos = [{ name: 'web-tools' }];
-    assert.equal(p.title, 'web-tools · abc12345');
+    assert.equal(p.title, 'web-tools');
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
 
@@ -216,6 +216,17 @@ test('turn.html still offers a reload for a turn just asked, without reading the
   const p = await turn({ id: '4ffa8342', at: new Date().toISOString() });
   assert.deepEqual([p.pending, p.err], [true, '']);
   assert.equal(asked(/session-histories/), 0);
+});
+
+test('turn.html draws the turn on the page when the deck does not open, and records why', async () => {
+  const noted = [], drawn = [], was = window.__note;
+  Object.assign(window, { __note: (e, about) => noted.push(about.why), TurnView: { mount: (el, o) => drawn.push(o.n) },
+    sessionRender: { open: async () => { throw new Error('marked did not load'); } } });
+  try {
+    const p = Object.assign(make(), { framed: false, record: { short: 'abc12345' }, turn: { n: 1, files: [] }, $refs: { view: {} } });
+    await p.mountView();
+  } finally { window.__note = was; }
+  assert.deepEqual([drawn, noted], [[1], ['A turn is shown on the page, not in the deck']]);
 });
 
 test('a list of files that GitHub cut short does not say a session has no record', async () => {

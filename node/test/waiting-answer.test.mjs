@@ -539,8 +539,8 @@ test('consultation shares notes with a call without requesting or recording an a
   try {
     data.calls = [rfc, { ...CALLS[1], open: true, consultation }];
     data.syncCount();
-    assert.equal(window.__app.waitingCount, 1);
-    assert.equal(data.callsOf('you', data.openCalls).length, 1);
+    assert.equal(window.__app.waitingCount, 2, 'All and the badge count a request for comment');
+    assert.equal(data.callsOf('you', data.openCalls).length, 2);
     assert.equal(data.callsOf('decision', data.openCalls).length, 1);
     assert.equal(data.callsOf('comment', data.openCalls).length, 2);
     data.setTab('comment'); data.focusCall(rfc.id); data.markNear();
@@ -626,7 +626,7 @@ test('comments are asked for from the card, an invitation is copied, and one tha
       const review = await (await until(() => q('[data-call-review]')), q('[data-call-review]')), form = review.querySelector('form');
       const fill = () => { for (const [sel, v] of [['input', 'Code'], ['textarea', 'Which parts?']]) { const n = form.querySelector(sel); n.value = v; n.dispatchEvent(new window.Event('input', { bubbles: true })); } };
       const submit = () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-      review.querySelector('details').open = true;
+      review.querySelector('[data-request-comments]').click();
       fill(); submit();
       await until(() => /403/.test(words(review.querySelector('[role=alert]'))));
       assert.match(words(review.querySelector('[role=alert]')), /^Invitation not saved\. GitHub Error 403$/);
@@ -634,7 +634,7 @@ test('comments are asked for from the card, an invitation is copied, and one tha
       refuse = false; submit();
       const copy = () => review.querySelector('[data-copy-invitation]');
       await until(copy);
-      assert.equal(review.querySelector('details').open, false);
+      await until(() => form.style.display === 'none');
       copy().click();
       await until(() => words(copy()) === 'Copied');
       assert.deepEqual(copied, ['For Code: Which parts?']);

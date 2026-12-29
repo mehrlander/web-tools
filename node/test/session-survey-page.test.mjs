@@ -68,7 +68,7 @@ const exported = new window.Function(script + '\nreturn { surveyModel, surveyPag
 window.surveyPage = exported.surveyPage;
 
 window.document.addEventListener('alpine:init', () => window.Alpine.data('surveyPage', exported.surveyPage));
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/drag-splitter.js', 'lib/kits/linked-swiper.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/drag-splitter.js', 'lib/kits/linked-swiper.js', 'lib/kits/csv.js']);
 
 const doc = window.document;
 const page = () => Alpine.$data(doc.body);
@@ -169,6 +169,13 @@ test('a step card lists the items it closes, each one a link to its card', async
   assert.ok(card.querySelector('a[href="https://github.com/o/r/pull/1"]'), 'the action keeps its link');
 });
 
+test('a row under the pointer marks the links to it in the card', async () => {
+  const link = doc.querySelector('#detail [data-card="N1"] [data-goto="I3"]'), row = list().querySelector('[data-row="I3"]');
+  const over = (type) => row.dispatchEvent(new window.MouseEvent(type, { bubbles: true }));
+  over('mouseover'); assert.ok(link.hasAttribute('data-hot'));
+  over('mouseout'); assert.ok(!link.hasAttribute('data-hot'));
+});
+
 test('the grading control toggles on the card and saves nothing', async () => {
   click(list().querySelector('[data-row="I1"]'));
   await shown('I1');
@@ -189,6 +196,25 @@ test('a survey GitHub refuses is said to be unread, in place of a list with noth
     await page().init();
     const said = doc.querySelector('[role="alert"]');
     await until(() => said.style.display !== 'none', 'the refusal to show');
-    assert.match(said.textContent, /survey\.json could not be read \(403\)/);
+    assert.match(said.textContent, /survey\.json could not be read: GitHub refused the read \(403\)/);
   } finally { gh.files[SRC] = SURVEY; }
+});
+
+test('a file of another shape is said, in place of a spinner that does not end', async () => {
+  gh.files[SRC] = { form: 'survey/2' };
+  try {
+    page().s = null;
+    await page().init();
+    assert.match(page().error, /survey\.json is not a survey\/1 file\.$/);
+  } finally { gh.files[SRC] = SURVEY; }
+});
+
+test('the grouping buttons carry their counts, and unread names are said on theirs', async () => {
+  const NAMES = 'mehrlander/web-tools:docs/aims-initiatives.csv';
+  gh.files[NAMES] = 503;
+  try {
+    await page().init();
+    await until(() => /Initiative\s*\d/.test(pill('Initiative').textContent), 'the counts');
+    assert.match(pill('Initiative').dataset.titleTip, /names could not be read.*\(503\)/);
+  } finally { gh.files[NAMES] = INITS; }
 });
