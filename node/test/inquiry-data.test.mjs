@@ -152,6 +152,9 @@ test('inquiry.py opens a record, links two both ways, and keeps one landing entr
   assert.deepEqual([at(a).front.status, at(a).front.program, at(a).goal, at(a).log[0].next], ['draft', 'content', 'one answer.', 'the owner picks']);
   assert.equal(run('related', a, b, '--text', 'it asks the wider question.', '--back', 'it asks the narrower one.').status, 0);
   assert.deepEqual([at(a).related[0].id, at(b).related[0].id, at(b).related[0].note], [b, a, 'it asks the narrower one.']);
+  assert.equal(run('log', a, '--text', 'Read it.', '--next', 'Ask the owner which', '--next-by', 'content').status, 0);
+  assert.equal(at(a).log.at(-1).next, 'the Content standing session: Ask the owner which', 'the step opens with who takes it');
+  assert.match(run('landing', a, '--text', '[the change](https://github.com/o/r/pull/12): Open draft').stderr, /web-tools#12/);
   for (const s of ['web-tools#12: Open draft', 'web-tools#123: Open draft', 'web-tools#12: Merged 2026-12-29']) assert.equal(run('landing', a, '--text', s).status, 0);
   assert.deepEqual(at(a).landing.map((l) => [l.text, l.merged]), [['web-tools#123: Open draft', false], ['web-tools#12: Merged 2026-12-29', true]]);
 });

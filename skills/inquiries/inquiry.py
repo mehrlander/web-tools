@@ -90,6 +90,13 @@ def relate(rec, other, note):
     rec["related"] = [*kept, {"id": other, "note": note}]
 
 
+def step(text, by):
+    """The next step, opened with who takes it, as inquiry_check.py's queue reads it."""
+    text, name = text.strip(), " and ".join(f"the {a['label']} standing session" if a["kind"] == "program" else a["label"] for a in by)
+    first = re.sub("^the ", "", name.split(" and ")[0].lower())
+    return text if re.sub("^the ", "", text.lower()).startswith(first) else f"{name}: {text}"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", help="the web-tools-private checkout (default: found from here)")
@@ -174,21 +181,24 @@ def main(argv=None):
         if a.cmd == "new":
             rid = mint(root, a.id)
             path = root / "inquiries" / (rid + ".json")
+            by = [actor(n, known) for n in a.next_by]
             write(path, {"id": rid, "title": a.title, "status": "draft", "opened": entry["date"], "program": a.program.lower(), "origin": a.origin,
                          "initiative": a.initiative, "branch": a.branch, "subject": a.subject, "goal": a.goal, "intro": text,
-                         "log": [{**entry, **({"session": "session_" + session} if session else {}), "text": "Opened.", "next": a.next.strip(),
-                                  "next_by": [actor(n, known) for n in a.next_by]}]})
+                         "log": [{**entry, **({"session": "session_" + session} if session else {}), "text": "Opened.",
+                                  "next": step(a.next, by), "next_by": by}]})
             print(path.relative_to(root))
             return
         if a.cmd == "log":
-            entry |= {"session": "session_" + session if session else "", "text": text, "next": a.next.strip(),
-                      "next_by": [actor(n, known) for n in a.next_by], "questions": asked}
+            by = [actor(n, known) for n in a.next_by]
+            entry |= {"session": "session_" + session if session else "", "text": text, "next": step(a.next, by), "next_by": by, "questions": asked}
         elif a.cmd == "position":
             entry |= {"note": a.note, "sessions": ["session_" + session] if session else [],
                       "general": [text] if a.whole else [], "parts": [] if a.whole else [{"questions": asked, "text": text}]}
         elif a.cmd == "landing":
             pr = re.search(r"[\w.-]+#\d+", text)
             entry = {"text": text, "questions": asked, "merged": bool(re.search(r"\bMerged\b", text))}
+            if not pr and re.search(r"/pull/\d+|(?:^|\s)#\d+", text):
+                fail("name a pull request as its repository and number, web-tools#12")
             if pr:
                 rec["landing"] = [x for x in rec.get("landing", []) if not re.search(re.escape(pr[0]) + r"\b", x["text"])]
         elif a.cmd == "decision":
