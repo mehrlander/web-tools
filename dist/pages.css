@@ -4366,6 +4366,9 @@
   .bottom-\[calc\(1\.625rem\+env\(safe-area-inset-bottom\)\)\] {
     bottom: calc(1.625rem + env(safe-area-inset-bottom));
   }
+  .bottom-\[max\(\.75rem\,env\(safe-area-inset-bottom\)\)\] {
+    bottom: max(.75rem, env(safe-area-inset-bottom));
+  }
   .bottom-\[var\(--deck-bottom\,0px\)\] {
     bottom: var(--deck-bottom,0px);
   }
@@ -16746,11 +16749,23 @@
     }
   }
   @media (width >= 40rem) {
+    .sm\:absolute {
+      position: absolute;
+    }
+    .sm\:inset-x-0 {
+      inset-inline: 0px;
+    }
+    .sm\:top-full {
+      top: 100%;
+    }
     .sm\:right-auto {
       right: auto;
     }
     .sm\:bottom-\[var\(--fab-floor\)\] {
       bottom: var(--fab-floor);
+    }
+    .sm\:bottom-auto {
+      bottom: auto;
     }
     .sm\:order-2 {
       order: 2;
@@ -16784,6 +16799,9 @@
     }
     .sm\:mx-auto {
       margin-inline: auto;
+    }
+    .sm\:mt-2 {
+      margin-top: calc(var(--spacing) * 2);
     }
     .sm\:-mb-8 {
       margin-bottom: calc(var(--spacing) * -8);
@@ -16869,6 +16887,9 @@
     }
     .sm\:max-h-80 {
       max-height: calc(var(--spacing) * 80);
+    }
+    .sm\:max-h-none {
+      max-height: none;
     }
     .sm\:w-1\/4 {
       width: calc(1 / 4 * 100%);
@@ -17251,6 +17272,10 @@
     }
     .sm\:whitespace-nowrap {
       white-space: nowrap;
+    }
+    .sm\:shadow-xl {
+      --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+      box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
     }
     @layer daisyui.l1.l2 {
       .sm\:btn-sm {

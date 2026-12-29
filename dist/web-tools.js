@@ -52490,14 +52490,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
               :placeholder=\"phText\"></textarea>\n\
 \n\
             <section\n\
-              x-cloak x-show=\"open\" x-menu.match=\"$refs.box\"\n\
+              x-cloak x-show=\"open\" x-menu.match=\"wide && $refs.box\" x-ref=\"picker\"\n\
               x-transition:enter=\"transition duration-150 ease-out\"\n\
               x-transition:enter-start=\"translate-y-2 opacity-0 sm:-translate-y-1\"\n\
               x-transition:enter-end=\"translate-y-0 opacity-100\"\n\
               x-transition:leave=\"transition duration-100 ease-in\"\n\
               x-transition:leave-start=\"translate-y-0 opacity-100\"\n\
               x-transition:leave-end=\"translate-y-2 opacity-0 sm:-translate-y-1\"\n\
-              class=\"fixed z-50 flex max-h-[58dvh] flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-xl\">\n\
+              class=\"fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-50 flex max-h-[58dvh] flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-2xl sm:absolute sm:inset-x-0 sm:bottom-auto sm:top-full sm:mt-2 sm:max-h-none sm:shadow-xl\">\n\
 \n\
               <header class=\"flex min-h-12 shrink-0 items-center gap-2 border-b border-base-300 px-2\">\n\
                 <button type=\"button\" class=\"btn btn-ghost btn-sm shrink-0\" :disabled=\"!scope.length\"\n\
@@ -52577,6 +52577,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
       text: '',\n\
       open: false,\n\
+      wide: false,\n\
       start: 0,\n\
       caret: 0,\n\
       query: '',\n\
@@ -52591,6 +52592,16 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       init() {\n\
         this.$root.__mention = this;\n\
         window.mountTemplate(this);\n\
+\n\
+\n\
+        const mq = window.matchMedia?.('(min-width: 640px)');\n\
+        const fit = () => {\n\
+          this.wide = !!mq?.matches;\n\
+          const s = this.$refs.picker?.style;\n\
+          if (s && !this.wide) for (const k of ['position', 'left', 'top', 'right', 'bottom', 'width', 'margin', 'translate', 'scale', 'max-height', 'overflow-y']) s.removeProperty(k);\n\
+        };\n\
+        fit();\n\
+        mq?.addEventListener?.('change', fit);\n\
         if (this.roots) {\n\
 \n\
  \n\
