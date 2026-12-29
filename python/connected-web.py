@@ -5,7 +5,7 @@
     python3 python/connected-web.py --write         # and write <private>/state/connected-web/
     python3 python/connected-web.py --repo home=/elsewhere/home --write
 
-The record is web-tools-private inquiries/connected-web-0o5clv.md. Its survey
+The record is web-tools-private inquiries/connected-web-0o5clv.json. Its survey
 (materials/connected-web-0o5clv/survey.py) counted every reference field in web-tools,
 web-tools-private, home and budget-drs; this script indexes the two tiers the record's
 Content position names, and nothing else:
@@ -585,7 +585,7 @@ def summary(edges, refs, skipped, unread=0):
     by_tier = collections.Counter(e[0] for e in edges)
     by_field = collections.Counter((e[0], e[1]) for e in edges)
     res = collections.Counter(e[6] for e in edges)
-    return {'schema': 'connected-web-summary/1', 'record': 'inquiries/connected-web-0o5clv.md',
+    return {'schema': 'connected-web-summary/1', 'record': 'inquiries/connected-web-0o5clv.json',
             'refs': refs, 'skipped': skipped, 'unread': unread, 'edges': len(edges),
             'tiers': {str(t): by_tier[t] for t in sorted(by_tier)},
             'resolution': dict(sorted(res.items())),

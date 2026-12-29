@@ -11641,7 +11641,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
       isFileDrag(e) { return Array.from(e.dataTransfer?.types || []).includes('Files'); },\n\
 \n\
  \n\
@@ -15310,7 +15310,7 @@ guardFocusZoom(window);\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -72487,7 +72487,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -94526,7 +94526,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
  \n\
 \n\
@@ -118009,7 +118009,7 @@ window.FabDrop = {\n\
       },\n\
  \n\
       get dropCardWeb() { return /^https?:\\/\\//i.test(this.dropCard?.uri || ''); },\n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -118197,7 +118197,7 @@ window.FabDrop = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -136879,7 +136879,7 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -137641,7 +137641,7 @@ window.FabTuck = {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
  \n\
  \n\
  \n\

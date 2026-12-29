@@ -599,7 +599,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 368,
-   "bytes": 21268,
+   "bytes": 21270,
    "tests": 1,
    "boot": "prebuild",
    "reads": [
@@ -1133,12 +1133,12 @@
    "layer": "component",
    "family": "alpineComponents/drop-zone",
    "lines": 154,
-   "bytes": 7340,
+   "bytes": 7342,
    "tests": 4,
    "bundle": {
     "lib": {
-     "raw": 5880,
-     "gz": 2080
+     "raw": 5879,
+     "gz": 2084
     }
    },
    "emits": [
@@ -1184,16 +1184,16 @@
    "layer": "component",
    "family": "alpineComponents/fab",
    "lines": 2735,
-   "bytes": 162132,
+   "bytes": 162134,
    "tests": 76,
    "bundle": {
     "app": {
-     "raw": 102098,
-     "gz": 26931
+     "raw": 102099,
+     "gz": 26933
     },
     "lib": {
-     "raw": 102098,
-     "gz": 26931
+     "raw": 102099,
+     "gz": 26933
     }
    },
    "hears": [
@@ -2836,7 +2836,7 @@
    "layer": "component",
    "family": "alpineComponents/stage",
    "lines": 1990,
-   "bytes": 119726,
+   "bytes": 119728,
    "tests": 15,
    "bundle": {
     "app": {
@@ -2906,15 +2906,15 @@
    "layer": "component",
    "family": "alpineComponents/test-wait-model",
    "lines": 416,
-   "bytes": 20995,
+   "bytes": 20997,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 21681,
+     "raw": 21680,
      "gz": 5903
     },
     "lib": {
-     "raw": 21681,
+     "raw": 21680,
      "gz": 5903
     }
    }
@@ -3309,16 +3309,16 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 62,
-   "bytes": 3591,
+   "bytes": 3593,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 1899,
-     "gz": 877
+     "raw": 1900,
+     "gz": 875
     },
     "lib": {
-     "raw": 1899,
-     "gz": 877
+     "raw": 1900,
+     "gz": 875
     }
    }
   },
@@ -4438,16 +4438,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 698,
-   "bytes": 42793,
+   "bytes": 42801,
    "tests": 2,
    "bundle": {
     "app": {
      "raw": 26110,
-     "gz": 7289
+     "gz": 7290
     },
     "lib": {
      "raw": 26110,
-     "gz": 7289
+     "gz": 7290
     }
    }
   },
@@ -4745,7 +4745,7 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 579,
-   "bytes": 41651,
+   "bytes": 41653,
    "tests": 1,
    "bundle": {
     "app": {
@@ -5254,15 +5254,15 @@
    "layer": "kit",
    "family": "kits/link-*",
    "lines": 249,
-   "bytes": 16080,
+   "bytes": 16082,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13260,
+     "raw": 13261,
      "gz": 4135
     },
     "lib": {
-     "raw": 13260,
+     "raw": 13261,
      "gz": 4135
     }
    }
@@ -5272,16 +5272,16 @@
    "layer": "kit",
    "family": "kits/link-*",
    "lines": 654,
-   "bytes": 38111,
+   "bytes": 38117,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 24674,
-     "gz": 6675
+     "raw": 24673,
+     "gz": 6674
     },
     "lib": {
-     "raw": 24674,
-     "gz": 6675
+     "raw": 24673,
+     "gz": 6674
     }
    }
   },
@@ -6866,7 +6866,7 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 114,
-   "bytes": 6374,
+   "bytes": 6376,
    "tests": 2,
    "bundle": {
     "app": {
@@ -8393,7 +8393,7 @@
    "layer": "script",
    "family": "scripts:.github/workflows",
    "lines": 91,
-   "bytes": 3656,
+   "bytes": 3658,
    "tests": 0,
    "invocation": "ci:workflow_dispatch"
   },
@@ -8824,8 +8824,8 @@
    "path": "node/build/tests-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 251,
-   "bytes": 13313,
+   "lines": 252,
+   "bytes": 13336,
    "tests": 2,
    "invocation": "npm:tests-index"
   },
@@ -9293,7 +9293,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 534,
-   "bytes": 28210,
+   "bytes": 28212,
    "tests": 3,
    "invocation": "argv"
   },
@@ -9321,7 +9321,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 296,
+   "tests": 297,
    "invocation": "imported"
   },
   {
@@ -9671,7 +9671,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 627,
-   "bytes": 37400,
+   "bytes": 37404,
    "tests": 1,
    "invocation": "imported"
   },
@@ -9959,7 +9959,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 1553,
-   "bytes": 81099,
+   "bytes": 81101,
    "tests": 14,
    "invocation": "npm:showing"
   },
@@ -10211,7 +10211,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 121,
-   "bytes": 4844,
+   "bytes": 4846,
    "tests": 1,
    "invocation": "hook:SessionStart"
   },
@@ -10372,8 +10372,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 949,
-   "bytes": 45352,
+   "lines": 953,
+   "bytes": 45612,
    "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },

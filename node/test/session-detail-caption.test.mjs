@@ -652,6 +652,11 @@ m.fetch_bound(lambda *a: subprocess.run(["git", "-C", args["at"], *a], capture_o
   assert.equal(git('rev-parse', 'origin/main'), repo.git('rev-parse', 'main'));
   assert.ok(git('merge-base', 'HEAD', 'origin/main'), 'the checkout\'s own commit still has its place on main');
   assert.throws(() => git('cat-file', '-e', repo.git('rev-parse', 'side~250')), 'the side\'s oldest commits did not come');
+  // A deeper read of main that the checkout's own history no longer meets.
+  git('checkout', '-q', '--orphan', 'apart'); git('commit', '-q', '-m', 'apart');
+  git('fetch', '-q', '--depth=260', 'origin', 'main');
+  assert.ok(Number(git('rev-list', '--count', 'HEAD..origin/main')) > 200, 'main holds more than the margin');
+  assert.deepEqual(bound(), ['--depth=200'], 'commits that share nothing with main are not counted as behind it');
   git('fetch', '-q', '--unshallow', 'origin');
   assert.deepEqual(bound(), [], 'a full checkout is not made shallow');
 });
