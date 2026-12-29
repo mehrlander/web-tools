@@ -117207,11 +117207,11 @@ window.FabData = {\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
                         this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; this.wired(D, id, mine); },\n\
                       // The drawing of the item on screen, for a model with slots (kits/data-wireframe.js).\n\
-                      wire: null, wireOf: '', lit: [], dead: false, wired(D, id, mine) {\n\
+                      wire: null, drawn: '', lit: [], dead: false, wired(D, id, mine) {\n\
                         const key = mine && this.m?.slots?.length && !this.pick ? id + ' ' + this.m.tab : '';\n\
-                        if (key === this.wireOf) { this.wire?.draw(); return; }\n\
-                        this.wire?.destroy(); this.wire = null; this.wireOf = key;\n\
-                        if (key) this.drawWire(this.$refs.wire, D, () => this.m, (at) => { this.lit = at; }).then(w => { if (this.dead || this.wireOf !== key) w?.destroy(); else this.wire = w; }); },\n\
+                        if (key === this.drawn) { this.wire?.draw(); return; }\n\
+                        this.wire?.destroy(); this.wire = null; this.drawn = key;\n\
+                        if (key) this.drawWire(this.$refs.wire, D, () => this.m, (at) => { this.lit = at; }).then(w => { if (this.dead || this.drawn !== key) w?.destroy(); else this.wire = w; }); },\n\
                       destroy() { this.dead = true; this.wire?.destroy(); },\n\
                       dot(s) { return this.wire && this.m ? window.DataWireframe.COLORS[this.m.sources.findIndex(x => x.source === s.source) % window.DataWireframe.COLORS.length] : ''; },\n\
                       name: '', page: false, file: '', own: null, files: false,\n\
@@ -117251,7 +117251,7 @@ window.FabData = {\n\
                                 @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
-                    <div x-ref=\"wire\" x-show=\"wireOf\" class=\"space-y-3 pt-1 pb-3\" data-fab-data-wire></div>\n\
+                    <div x-ref=\"wire\" x-show=\"drawn\" class=\"space-y-3 pt-1 pb-3\" data-fab-data-wire></div>\n\
                     <template x-if=\"own\">\n\
                       <div class=\"space-y-2 pb-2\" data-fab-data-record>\n\
                         <div>\n\
