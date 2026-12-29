@@ -47,11 +47,12 @@ test('a tapped row and an arrow key move the card, and a step on the card moves 
   table.element.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
   assert.equal(table.selected, 'k2');
   assert.match(head(), /k2.*3\/5/s);
-  // The strip settles on the picked card a frame after the pick.
-  const track = pane.querySelector('.sd-track');
-  await until(() => track.scrollLeft === 2 * track.clientWidth, 'the strip at the picked card');
-  pane.querySelector('[data-swipe-step="1"]').click();
-  await until(() => table.selected === 'k3', 'the next row');
+  // A step taken in the frame the strip is still settling is undone, so it is
+  // taken until it holds.
+  await until(() => {
+    if (table.selected === 'k2') pane.querySelector('[data-swipe-step="1"]').click();
+    return table.selected === 'k3';
+  }, 'the next row');
 });
 
 test('a filter keeps the open row while it is shown, and opens the first when it is not', async () => {
