@@ -78963,6 +78963,7 @@ const ViewRegistry = {\n\
                 name: f.name,\n\
                 opts: {\n\
                   ...filterOpts,\n\
+                  at: atOpts?.at,\n\
 \n\
                   onWorkbench: window.parent?.__intakeDelimited ? (r, n) => window.parent.__intakeDelimited(f.content, n)\n\
                     : window.__tf?.wb?.() ? () => window.__tf.wb().processText(f.content) : undefined,\n\
@@ -126088,6 +126089,8 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
 \n\
@@ -126213,7 +126216,7 @@ window.FabTuck = {\n\
     detail.replaceChildren(headEl, bodyEl);\n\
     cls(detail, C.card, true);\n\
     if (list) cls(list, C.list, true);\n\
-    if (!store) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
+    if (!store && o.frame !== false) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
 \n\
 \n\
     let core = null, cards = [], at = 0, w = 0, stacked = null, tight = false, splitEl = null, split = null;\n\
@@ -150611,9 +150614,11 @@ window.ProgramTalk = {\n\
  \n\
 \n\
 \n\
-  const renderRecord = (slide, row, i, o) => {\n\
+ \n\
+ \n\
+  const renderRecord = (slide, row, i, o, { headline = true } = {}) => {\n\
     const columns = o.columns;\n\
-    const filled = [], empty = [], named = headField(row, o.titleFields);\n\
+    const filled = [], empty = [], named = headline ? headField(row, o.titleFields) : null;\n\
 \n\
     for (const c of columns) {\n\
       if (c.field === named) continue;\n\
@@ -150624,27 +150629,34 @@ window.ProgramTalk = {\n\
     const list = h('dl', { class: '' },\n\
       ...filled.map(c => fieldRow(c, row?.[c.field], o.describe)));\n\
 \n\
-    const head = h('div', { class: 'pb-3' },\n\
+    const head = !headline ? null : h('div', { class: 'pb-3' },\n\
       named\n\
         ? h('p', { class: 'text-[11px] uppercase tracking-wider text-base-content/60', text: columns.find(c => c.field === named)?.title }) : null,\n\
       h('h2', { class: 'break-words text-lg font-semibold leading-snug',\n\
                 text: headlineOf(row, o.titleFields, i) }),\n\
       note ? h('p', { class: 'mt-0.5 text-[11px] text-base-content/70', text: note }) : null);\n\
 \n\
-    slide.replaceChildren(head, list);\n\
+    slide.replaceChildren(...[head, list].filter(Boolean));\n\
 \n\
     if (!empty.length) return;\n\
     slide.append(h('p', { class: 'mt-3 break-words text-sm text-base-content/70',\n\
       text: 'Empty: ' + empty.map(c => c.title || c.field).join(', ') }));\n\
   };\n\
 \n\
+\n\
+ \n\
+  function plan(rows, given, o = {}) {\n\
+    const columns = (given && given.length ? given : deriveColumns(rows))\n\
+      .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
+    const titleFields = o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)];\n\
+    return { columns, titleFields, describe: o.describe, name: (row, i) => headlineOf(row, titleFields, i) };\n\
+  }\n\
+\n\
   function open(o = {}) {\n\
     const sd = need();\n\
     const rows = Array.isArray(o.rows) ? o.rows : [];\n\
     if (!rows.length) return null;\n\
-    const columns = (o.columns && o.columns.length ? o.columns : deriveColumns(rows))\n\
-      .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
-    const opts = { columns, titleFields: o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)], describe: o.describe };\n\
+    const opts = plan(rows, o.columns, o), columns = opts.columns;\n\
     const start = Math.max(0, Math.min(o.start || 0, rows.length - 1));\n\
     const sub = (i) => headlineOf(rows[i], opts.titleFields, i);\n\
 \n\
@@ -150694,11 +150706,9 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
-  function fromGrid(table, o = {}) {\n\
-    if (!table || typeof table.getRows !== 'function') return null;\n\
+  function gridRecords(table) {\n\
     const comps = table.getRows('active');\n\
     const rows = comps.map(r => r.getData());\n\
-    if (!rows.length) return null;\n\
     const columns = table.getColumns()\n\
       .filter(c => c.getField && c.getField() && (!c.isVisible || c.isVisible()))\n\
       .map(c => {\n\
@@ -150714,6 +150724,13 @@ window.ProgramTalk = {\n\
         return { field: c.getField(), title,\n\
                  num: def.sorter === 'number' || def.hozAlign === 'right' };\n\
       });\n\
+    return { comps, rows, columns };\n\
+  }\n\
+\n\
+  function fromGrid(table, o = {}) {\n\
+    if (!table || typeof table.getRows !== 'function') return null;\n\
+    const { comps, rows, columns } = gridRecords(table);\n\
+    if (!rows.length) return null;\n\
     let start = o.start || 0;\n\
     if (o.startRow != null) {\n\
       const i = rows.indexOf(o.startRow);\n\
@@ -150722,17 +150739,20 @@ window.ProgramTalk = {\n\
     const handle = open({\n\
       ...o, rows, columns: columns.length ? columns : undefined, start,\n\
       onClose: () => {\n\
+        let i = start;\n\
         try {\n\
-          const i = handle.deck.active();\n\
+          i = handle.deck.active();\n\
           if (comps[i]) table.scrollToRow(comps[i], 'center', false).catch(() => {});\n\
         } catch {   }\n\
-        o.onClose?.();\n\
+        o.onClose?.(i);\n\
       },\n\
     });\n\
     return handle;\n\
   }\n\
 \n\
-  window.recordDeck = { open, fromGrid, deriveColumns };\n\
+ \n\
+\n\
+  window.recordDeck = { open, fromGrid, deriveColumns, plan, gridRecords, card: renderRecord };\n\
 })();\n\
 ",
   "lib/kits/record-models.js": "\n\
@@ -170914,6 +170934,8 @@ window.StageTransform = {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
  \n\
  \n\
 \n\
@@ -170967,6 +170989,9 @@ window.StageTransform = {\n\
   const ROLE_ICON = { rows: 'ph-rows', cols: 'ph-columns', value: 'ph-sigma', filters: 'ph-funnel' };\n\
   const PIVOT_ZONES = ['rows', 'cols', 'value', 'filters'];\n\
   const DOCK_KEY = 'tabular-explorer.dock';\n\
+ \n\
+\n\
+  const ROW_KEY = 'tabular-explorer.row-detail', TALL_PX = 360;\n\
   let mountSeq = 0;\n\
 \n\
  \n\
@@ -171206,7 +171231,12 @@ window.StageTransform = {\n\
       const pivotHandle = h('div', { class: 'w-full h-2' });\n\
       pivotSplit.append(pivotHandle);\n\
       const pivotPane = h('div', { class: 'hidden shrink-0 min-h-28 flex-col border-t border-base-300 bg-base-100', 'data-pane': 'pivot' });\n\
-      dataStage.append(mainRow, pivotSplit, pivotPane);\n\
+ \n\
+      const rowSplit = h('div', { class: 'hidden shrink-0' });\n\
+      const rowHandle = h('div', { class: 'w-full h-2' });\n\
+      rowSplit.append(rowHandle);\n\
+      const rowPane = h('div', { class: 'hidden shrink-0 min-h-28 border-t border-base-300 bg-base-100', 'data-pane': 'row' });\n\
+      dataStage.append(mainRow, rowSplit, rowPane, pivotSplit, pivotPane);\n\
 \n\
       let tabulatorInstance = null;\n\
  \n\
@@ -171302,6 +171332,7 @@ window.StageTransform = {\n\
         actionGroup.replaceChildren();\n\
 \n\
  \n\
+\n\
         const btnRecords = h('button', {\n\
           type: 'button',\n\
           class: 'btn btn-xs btn-ghost gap-1 px-1.5 font-normal text-base-content/80 hover:text-base-content',\n\
@@ -171319,7 +171350,7 @@ window.StageTransform = {\n\
           },\n\
         }, h('i', { class: 'ph ph-cards-three text-sm' }),\n\
            h('span', { class: 'tabular-nums max-sm:hidden', text: window.plural(profile.rowCount, 'row') }));\n\
-        actionGroup.append(btnRecords);\n\
+        if (activeView !== 'data' || !rowOpen()) actionGroup.append(btnRecords);\n\
 \n\
  \n\
         const menuDetails = h('details', { class: 'dropdown dropdown-end', 'data-auto-close': '' });\n\
@@ -171345,6 +171376,14 @@ window.StageTransform = {\n\
             h('span', { text: headerFiltersVisible ? 'Hide header filters' : 'Show header filters' })\n\
           )\n\
         ));\n\
+\n\
+        if (rowKits && tall && rows.length > 0) menuList.append(h('li', {},\n\
+          h('a', {\n\
+            class: 'flex items-center gap-2',\n\
+            onClick: () => { menuDetails.removeAttribute('open'); setRowDetail(!rowPref); },\n\
+          },\n\
+            h('i', { class: 'ph ph-square-split-vertical' }),\n\
+            h('span', { text: rowPref ? 'Hide row detail' : 'Show row detail' }))));\n\
 \n\
 \n\
         if (emptyColNames.length > 0) {\n\
@@ -171892,12 +171931,21 @@ window.StageTransform = {\n\
  \n\
       let dockPref = false;\n\
       try { dockPref = window.localStorage?.getItem(DOCK_KEY) === 'columns'; } catch {}\n\
-      let narrow = false, dockPct = 26, pivotPct = 40;\n\
+      let narrow = false, dockPct = 26, pivotPct = 40, rowPct = 45;\n\
+      let rowPref = true, tall = true, rowDetail = null, rowKits = false;\n\
+      try { rowPref = window.localStorage?.getItem(ROW_KEY) !== 'off'; } catch {}\n\
       let pv = PivotFields.blank(), paneLast = null;\n\
       const scan = () => (pScan ||= P().scan(rows));\n\
       const isNum = (f) => !!scan().isNum[f];\n\
       const docked = () => dockPref && !narrow;\n\
       const pivotOpen = () => !narrow && !PivotFields.isEmpty(pv);\n\
+\n\
+      const rowOpen = () => rowPref && tall && rowKits && rows.length > 0 && !pivotOpen() && typeof tabulatorInstance?.getRows === 'function';\n\
+      function setRowDetail(on) {\n\
+        rowPref = !!on;\n\
+        try { window.localStorage?.setItem(ROW_KEY, on ? '' : 'off'); } catch {}\n\
+        applyLayout();\n\
+      }\n\
 \n\
       function dockColumns(on) {\n\
         if (on && narrow) return;\n\
@@ -171929,6 +171977,13 @@ window.StageTransform = {\n\
         pivotPane.classList.toggle('hidden', !open);\n\
         pivotPane.classList.toggle('flex', open);\n\
         pivotPane.style.height = `${pivotPct}%`;\n\
+        const detail = rowOpen();\n\
+        rowSplit.classList.toggle('hidden', !detail);\n\
+        rowPane.classList.toggle('hidden', !detail);\n\
+        rowPane.style.height = `${rowPct}%`;\n\
+        if (detail && !rowDetail) rowDetail = window.gridDetail.attach(tabulatorInstance, rowPane, { title: name, at: opts.at });\n\
+        else if (!detail && rowDetail) { rowDetail.destroy(); rowDetail = null; }\n\
+        renderHeaderActions();\n\
         if (d && activeView === 'columns') setView('data');\n\
         if (d) renderSide(); else sidePane.replaceChildren();\n\
         if (open) renderPivotPane(); else { pivotPane.replaceChildren(); paneLast = null; }\n\
@@ -172235,21 +172290,34 @@ window.StageTransform = {\n\
           value: () => pivotPct, min: 20, max: 75, label: 'Resize the pivot pane',\n\
           onChange: (p) => { pivotPct = p; pivotPane.style.height = `${p}%`; }, onCommit: redraw,\n\
         }));\n\
+        splitters.push(S.attach(rowHandle, {\n\
+          axis: 'row', from: 'end', bounds: () => dataStage.getBoundingClientRect(),\n\
+          value: () => rowPct, min: 20, max: 75, label: 'Resize the row detail',\n\
+          onChange: (p) => { rowPct = p; rowPane.style.height = `${p}%`; }, onCommit: redraw,\n\
+        }));\n\
       }\n\
       const kits = [!window.PillDrag && 'kits/pill-drag.js', !window.dragSplitter && 'kits/drag-splitter.js'].filter(Boolean);\n\
       Promise.all(kits.map(p => Promise.resolve(ghRef?.load?.(p)).catch(() => {})))\n\
         .then(() => { if (alive) { wireDrags(); wireSplitters(); } });\n\
+ \n\
+      (async () => {\n\
+        for (const [ns, p] of [['swipeDeck', 'swipe-deck'], ['recordDeck', 'record-deck'], ['linkedSwiper', 'linked-swiper'], ['gridDetail', 'grid-detail']])\n\
+          if (!window[ns]) await ghRef?.load?.(`kits/${p}.js`);\n\
+        rowKits = !!window.gridDetail;\n\
+        if (alive && rowKits) applyLayout();\n\
+      })().catch(e => window.__note?.(e, { where: 'kits/tabular-explorer.js', why: 'The row detail did not load' }));\n\
 \n\
  \n\
 \n\
-      function fit(width) {\n\
-        const was = narrow;\n\
+      function fit(width, height) {\n\
+        const was = narrow, wasTall = tall;\n\
         narrow = width > 0 && width < NARROW_PX;\n\
-        if (narrow !== was) applyLayout();\n\
+        if (height > 0) tall = height >= TALL_PX;\n\
+        if (narrow !== was || tall !== wasTall) applyLayout();\n\
       }\n\
       let ro = null;\n\
       if (typeof ResizeObserver !== 'undefined') {\n\
-        ro = new ResizeObserver((es) => fit(es[0]?.contentRect?.width || 0));\n\
+        ro = new ResizeObserver((es) => fit(es[0]?.contentRect?.width || 0, es[0]?.contentRect?.height || 0));\n\
         ro.observe(root);\n\
       }\n\
 \n\
@@ -172267,13 +172335,15 @@ window.StageTransform = {\n\
         fit,\n\
         place: placeField,\n\
         remove: removeField,\n\
-        state: () => ({ docked: docked(), narrow, pivotOpen: pivotOpen(), pivot: PivotFields.copy(pv) }),\n\
+        rowDetail: setRowDetail,\n\
+        state: () => ({ rowOpen: !!rowDetail, docked: docked(), narrow, pivotOpen: pivotOpen(), pivot: PivotFields.copy(pv) }),\n\
         destroy: () => {\n\
           alive = false;\n\
           window.document.removeEventListener('pointerdown', onDocDown, true);\n\
           window.document.removeEventListener('keydown', onDocKey);\n\
           filterCard?.remove(); filterCard = null;\n\
           offs.forEach(off => off());\n\
+          rowDetail?.destroy(); rowDetail = null;\n\
           splitters.forEach(s => s.destroy());\n\
           ro?.disconnect();\n\
           if (tabulatorInstance) {\n\
