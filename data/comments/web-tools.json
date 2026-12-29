@@ -2183,6 +2183,8 @@
 "on a restore there is nothing left to try and the landing is the answer."
 ],[],[]],
 
+["comment","An older link to an inquiry record's Markdown opens the record.",[],[]],
+
 ["comment",[
 "?view=search, the Search view until 2026-12-15, is the floor panel's",
 "Search or Finds page now (SearchGroups.fromSearchView): rewritten in",
@@ -18191,7 +18193,7 @@
 ["lib/alpineComponents/inquiries.js",[
 ["header",[
 "inquiries.js: the Inquiries view (?view=inquiries). The inquiry records in",
-"mehrlander/web-tools-private inquiries/, one Markdown file a record, as a",
+"mehrlander/web-tools-private inquiries/, one JSON or Markdown file a record, as a",
 "list beside, or over, a strip of one card per record (html-style rule 11, through kits/linked-swiper.js).",
 "A card is the record's inquiry page",
 "(inquiry-brief.js), whose Record panel renders the Markdown through the app's",
@@ -18719,11 +18721,11 @@
 "              every session the record names, by link or as a program's",
 "              standing session, each a chip to its session page, with a",
 "              bar for when in the inquiry's life it took part",
-"  Record      the Markdown itself, rendered: the source, one tap away",
+"  Record      a Markdown record's text, rendered: the source, one tap away",
 "",
 "Options (all optional but one of id, text, path):",
 "  id      the record's id; read from `repo` (default the registry) at `ref`",
-"          (default main), as inquiries/<id>.md",
+"          (default main), as inquiries/<id>.json, or .md where it is Markdown",
 "  path    a path in `repo` instead of the id's",
 "  text    the record's text, already read (a #gz= address)",
 "  q       a question number to land on",
@@ -19144,6 +19146,8 @@
 "── The reader's moves ────────────────────────────────────────────────",
 "The buttons in the head, each opening its panel under itself."
 ],[],[]],
+
+["comment","A record kept as data has no text of its own: the other panels hold all of it.",[],[]],
 
 ["comment",[
 "The panel is a panel-tip of its own button (kits/panel-tip.js), which",
@@ -49741,7 +49745,8 @@
 "Each repo's default branch, files of the KINDS below. Left out: the repos in",
 "SKIP, the paths in EXCLUDE_ALL and EXCLUDE, and any file over its size cap",
 "(DATA_CAP for CSV and JSON, SIZE_CAP for the rest; Markdown has no cap, as",
-"it had none when the index held Markdown alone). HTML is read as text: tags",
+"it had none when the index held Markdown alone, nor has an inquiry record,",
+"which is prose kept as JSON). HTML is read as text: tags",
 "and their names go, and so do the values of class, style and SVG geometry",
 "attributes and any data: URI, while scripts, styles and the other attribute",
 "values stay, since an Alpine binding or a title is something a person types.",
@@ -49786,7 +49791,7 @@
 ],[],[]],
 
 ["comment",[
-"1 was Markdown alone, 2 a 128 KB cap; bump when what is indexed changes",
+"1 was Markdown alone, 2 a 128 KB cap, 3 capped inquiry records; bump when what is indexed changes",
 "how a file becomes terms; rules 2 read this way, without saying so"
 ],[],[]],
 
@@ -67387,7 +67392,7 @@
 ]],
 ["lib/kits/inquiry-records.js",[
 ["header",[
-"kits/inquiry-records.js: the inquiry records in inquiries/, one Markdown file a record, read",
+"kits/inquiry-records.js: the inquiry records in inquiries/, one Markdown or JSON file a record, read",
 "as rows, for the app's Inquiries view (alpineComponents/inquiries.js).",
 "",
 "An inquiry is a tracker record (skills/inquiries/SKILL.md): front matter",
@@ -67397,7 +67402,12 @@
 "",
 "  InquiryRecords.DIR                 'inquiries'",
 "  InquiryRecords.list(gh, opt)       -> { dir, entries }: DIR's listing",
-"  InquiryRecords.get(gh, id, opt)    -> { path, text } of <id>.md in DIR",
+"  InquiryRecords.get(gh, id, opt)    -> { path, text } of <id>.json in DIR, or of <id>.md",
+"                                        where there is no such file; given a record's",
+"                                        path in place of its id, of that record",
+"  InquiryRecords.data(text)          -> the object of a record kept as data",
+"                                        (<id>.json), or null for Markdown; the",
+"                                        other readers take either text",
 "  InquiryRecords.front(text)         -> { key: value } or null",
 "  InquiryRecords.sections(text)      -> { heading: body } for each `## ` heading",
 "  InquiryRecords.parse(name, text, dir) -> a row (below), or null for a file",
@@ -67479,6 +67489,13 @@
 ],[],[]],
 
 ["comment",[
+"The data record, or the Markdown where no data has replaced it. A record's",
+"own path, whichever of its two names it uses, reads the same record."
+],[],[]],
+
+["comment","A listing's records, one entry each: the data one where a record has both.",[],[]],
+
+["comment",[
 "EVERY RECORD'S TEXT, one tree read and the changed blobs. The folder's",
 "git tree (always read fresh) names each file's blob sha, and a blob under",
 "a sha never changes, so each text is kept in this browser's IndexedDB by",
@@ -67499,6 +67516,8 @@
 ["comment","The records a listing names, from the store, and by sha where `text` says how.",[],[]],
 
 ["comment","One unreadable record is not the list failing.",[],[]],
+
+["comment","data that does not parse is one unread record, not a failed list",[],[]],
 
 ["comment",[
 "A failed read is forgotten inside it, not by a .catch on its promise:",
@@ -67689,6 +67708,15 @@
 "what the Next is about. `by` is the standing session that wrote the entry."
 ],[],[]],
 
+["comment","A record kept as data, one JSON object, or null for a Markdown record.",[],[]],
+
+["comment","Every string a data record holds, for the links in them.",[],[]],
+
+["comment",[
+"read()'s answer from a data record. Every field is taken as stored; only",
+"links (sessions, pull requests, calls, studies) are found in the text."
+],[],[]],
+
 ["comment","`o.programs`: the programs' labels, for actors().",[],[]],
 
 ["comment",[
@@ -67711,11 +67739,11 @@
 
 ["comment",[
 "Inline Markdown over escaped text: links, bold, code, emphasis. A link to",
-"a sibling record (`name-abc123.md`) becomes `page` + its id, with",
+"a sibling record (`name-abc123.json` or `.md`) becomes `page` + its id, with",
 "data-inq; another relative link resolves against the record's folder on",
 "GitHub (`blob`). Nothing in a record can inject markup.",
 "lib/vanilla-bundle.js"
-],[],["name-abc123.md"]],
+],[],[]],
 
 ["comment","A backslash before punctuation is Markdown's escape: the mark stands alone.",[],[]],
 
@@ -68642,7 +68670,7 @@
 
 ["comment","A view's row from docs/app-routes.csv.",["docs/app-routes.csv"],[]],
 
-["comment","An inquiry record's front matter and goal line.",[],[]],
+["comment","An inquiry record's front matter and goal line, as kits/inquiry-records.js reads them.",[],[]],
 
 ["comment","A user call's JSON record.",[],[]],
 
@@ -68757,12 +68785,18 @@
 "at no ref or main, since the Map reads the hub at the build's own ref. A",
 "link pinned to another ref, another repo's file, or a path with no entry",
 "declines to the next rule, which keeps the document page; that page links",
-"to the entry (mapSearch, through toss-render's data view)."
+"to the entry (mapSearch, through toss-render's data view). An inquiry",
+"record, by any of these or a bare address, opens in the Inquiries view."
 ],[],[]],
 
 ["comment","The document a page link names, by the page's repo-relative path.",[],[]],
 
-["comment","The app's current ?use= rides along, so the Map opens in this build.",[],[]],
+["comment",[
+"An inquiry record has a place of its own, the Inquiries view, whichever",
+"extension the link names it by."
+],[],[]],
+
+["comment","The app's current ?use= rides along, so the entry opens in this build.",[],[]],
 
 ["comment",[
 "── github ───────────────────────────────────────────────────────────────",
@@ -68932,6 +68966,8 @@
 ],[],[]],
 
 ["comment","A GitHub URL's own parts, read whether or not a rule placed it.",[],[]],
+
+["comment","the record, not its file",[],[]],
 
 ["comment","The page an app address frames, or the page itself beside the app.",[],[]],
 
@@ -73784,6 +73820,8 @@
 "primary click belongs to the host's in-place reader."
 ],[],[]],
 
+["comment","A link to an inquiry record's Markdown reaches the data that replaced it.",[],[]],
+
 ["comment",[
 "With a known set, only re-aim a path the repository says exists.",
 "Without one, leave resolution to the browser rather than manufacture",
@@ -73806,7 +73844,10 @@
 "No GH client or no relative link: no change."
 ],[],["references/x.md"]],
 
-["comment","The data view reads a file, so a folder opens on GitHub.",[],[]],
+["comment",[
+"The data view reads a file, so a folder opens on GitHub, and an",
+"inquiry record kept as data opens as its page."
+],[],[]],
 
 ["comment",[
 "── Cut ───────────────────────────────────────────────────────────────────",
@@ -82172,6 +82213,14 @@
 ],[],[]],
 
 ["comment",[
+"AN INQUIRY RECORD is one file in web-tools-private: inquiries/<id>.json, or",
+"<id>.md where the record is still Markdown, and tracker/inquiries/ in older",
+"links. A link that names either opens the record as it is now kept, so a",
+"surface asks here for its id, '' where there is none: inquiryId of a path,",
+"inquiryAt of an address, which must be the registry's at main."
+],[],[]],
+
+["comment",[
 "What a manifest's path names: the address it is, for a page kept in another",
 "repository, or a file of the repository that wrote it."
 ],[],[]],
@@ -88592,6 +88641,13 @@
 ["comment",[
 "Build the address a call site puts in data-peek. ref '' is legitimate (the",
 "contents API falls through to the default branch), so it is simply omitted."
+],[],[]],
+
+["comment",[
+"An inquiry record is peeked at as its title, status, goal and next step,",
+"whether the link names its Markdown or the data that replaced it.",
+"Its kit is loaded by a name held here, so that a page's offline build",
+"(node/build/graph.mjs) does not take in every kit that one loads in turn."
 ],[],[]],
 
 ["comment","An address with no ref reads where the page's selection puts the file.",[],[]],
@@ -105446,6 +105502,53 @@
 "The prune is only worth committing if it answers the same question the full",
 "schema does, so run the queries through it before writing."
 ],[],[]]
+]],
+["node/build/inquiry-data.mjs",[
+["header",[
+"Rewrites an inquiry record from Markdown (inquiries/<id>.md in",
+"web-tools-private) as data (inquiries/<id>.json), by the inquiry page's own",
+"reading of it, InquiryRecords.read in lib/kits/inquiry-records.js.",
+"",
+"  node node/build/inquiry-data.mjs <record.md>...     writes the .json beside each",
+"  node node/build/inquiry-data.mjs --all <inquiries>  every record of the folder:",
+"      writes each .json, removes its .md, and renames the links between records.",
+"      A record whose id is not its file's name, or whose data the page would",
+"      read differently, is named and left as it is, and the exit status is 1.",
+"      Words no field holds are listed by record.",
+"",
+"What the reader cannot find stays absent: nothing is inferred to fill a gap."
+],[],["record.md"]],
+
+["comment","The links in a position's heading that no field of it carries.",[],[]],
+
+["comment",[
+"A position's heading as written, up to its own text, where it says who or when",
+"in words the author, the date and the sessions do not hold."
+],[],[]],
+
+["comment",[
+"The text the reader passes over: a section it has no field for, a second",
+"section under one heading, and, in a section it reads as a list, the prose",
+"before the first item and each `###` heading with the prose under it."
+],[],[]],
+
+["comment",[
+"The links from one record to another, `x-abc123.md` in either form, named as",
+"the records in `ids` are kept now. A link to any other file stays as written."
+],[],["x-abc123.md"]],
+
+["comment","What the page shows of a record, by its reader, which the data must keep.",[],[]],
+
+["comment","The words of a record that its data holds nowhere, its headings and labels aside.",[],[]],
+
+["comment","One record's Markdown as data, { data, unkept }, or { why } where it cannot be converted.",[],[]],
+
+["comment",[
+"Every record of a folder. Each converted record's Markdown is removed, and",
+"one that cannot be converted stays as it is, as do the links to it."
+],[],[]],
+
+["comment","Which records convert is settled first, since a link is renamed only where its record is.",[],[]]
 ]],
 ["node/build/kit-shim.mjs",[
 ["header",[
@@ -122574,6 +122677,8 @@
 "redrafted since"
 ],[],[]],
 
+["comment","As data: the first in both forms, one open, one closed.",[],[]],
+
 ["comment","A card of the Inquiries view draws this one when the runner is slow enough.",[],[]]
 ]],
 ["node/test/card-pdf.mjs",[
@@ -137343,6 +137448,8 @@
 "the next test's counts, which is the failure mode a shared fixture invites."
 ],[],[]],
 
+["comment","Longer than the 8 KB a Markdown record's front matter is looked for in.",[],[]],
+
 ["comment",[
 "── what could not be read ──────────────────────────────────────────────────",
 "\"Clear\" says no live branch touches a file, so it is said only where every",
@@ -137458,6 +137565,8 @@
 
 ["comment","the store of calls, read after the records",[],[]],
 
+["comment","one kept as data",[],[]],
+
 ["comment","The record's own page has its own suite (inquiry-page.test.mjs); here it shows what it was handed.",[],[]]
 ]],
 ["node/test/inquiry-brief-reads.test.mjs",[
@@ -137470,7 +137579,9 @@
 
 ["comment","[element, what hears that its size changed]",[],[]],
 
-["comment","the Calls panel, once the calls are read",[],[]]
+["comment","the Calls panel, once the calls are read",[],[]],
+
+["comment","Kept as data, which stands over an older Markdown copy.",[],[]]
 ]],
 ["node/test/inquiry-check.test.mjs",[
 ["header",[
@@ -137482,7 +137593,18 @@
 "Next: names it."
 ],[],[]],
 
+["comment","The Markdown one stays for the first, stale, so that a reader of it shows.",[],[]],
+
 ["comment","Earlier by id, and names the pull request only in its goal.",[],[]]
+]],
+["node/test/inquiry-data.test.mjs",[
+["header",[
+"An inquiry record kept as data (inquiries/<id>.json): the page's reader,",
+"InquiryRecords.read, gives the same answer from the data as from the Markdown",
+"it was converted from (node/build/inquiry-data.mjs), the prose that reader",
+"passes over is kept, and inquiry.py adds an entry with its time and author",
+"filled in and refuses an incomplete one."
+],[],[]]
 ]],
 ["node/test/inquiry-page.test.mjs",[
 ["header",[
@@ -137584,7 +137706,9 @@
 ["comment",[
 "A stand-in for window.GH: ls and get over a map of paths, a missing path",
 "failing as GitHub's 404 does."
-],[],[]]
+],[],[]],
+
+["comment","The data where a record has both forms, by its id or by either path.",[],[]]
 ]],
 ["node/test/inspection-notes.test.mjs",[
 ["header",[
@@ -138434,7 +138558,9 @@
 "The sketch reads the address alone; resolve() adds one or two reads through",
 "the env the caller supplies, here a stub, so each kind's referent is held",
 "without the network."
-],[],["inquiries/drop-reception-ty6mwn.md"]]
+],[],["inquiries/drop-reception-ty6mwn.md"]],
+
+["comment","A GitHub link to its Markdown reads the data that replaced it.",[],[]]
 ]],
 ["node/test/link-route.test.mjs",[
 ["header",[
@@ -138460,6 +138586,8 @@
 ["comment","document: what the Map cannot show keeps the document page",[],[]],
 
 ["comment","github: an estate repo's URL opens the view that shows it",[],[]],
+
+["comment","an inquiry record on the registry's main opens in the Inquiries view, whichever extension the link names",[],[]],
 
 ["comment",[
 "short-id",
@@ -149964,6 +150092,8 @@
 ],[],[]],
 
 ["comment","The scratch archive as a repository whose origin/main holds what land() puts.",[],[]],
+
+["comment","As data: one open, one that is the Markdown record above, one closed whose Markdown twin says open, and one broken.",[],[]],
 
 ["comment","A queued remote notification's envelope, with the summary that names its origins.",[],[]],
 
@@ -172731,7 +172861,7 @@
 "",
 "Address grammar, fragment preferred and query accepted:",
 "",
-"  #id=<inquiry id>                  inquiries/<id>.md in",
+"  #id=<inquiry id>                  inquiries/<id>.json (or .md) in",
 "                                    web-tools-private at main",
 "  #gh=owner/repo[@ref]:path         a record elsewhere, such as on a branch",
 "  #gz=<base64url>                   the record's text gzipped, for a reader",
@@ -180297,6 +180427,8 @@
 "so the app is found from the document's base, else the hosted one."
 ],[],[]],
 
+["comment","A link to an inquiry record's Markdown, now kept as data, opens the record's page.",[],[]],
+
 ["comment",[
 "A read refused once the document is up, such as its repository's file list,",
 "costs what it would have drawn and not the page (gh-auth.js, the token form)."
@@ -182218,6 +182350,8 @@
 "stderr."
 ],["docs/CONVERSATION.md"],[]],
 
+["comment","noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)",[],[]],
+
 ["docstring","web-tools-private checkouts near this one, nearest first.",[],[]],
 
 ["docstring","The short id a sessions index pairs with a cloud id, or None.",[],[]],
@@ -182527,6 +182661,8 @@
 "summary.json."
 ],["docs/registries.csv"],["inquiries/connected-web-0o5clv.md"]],
 
+["comment","noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)",[],[]],
+
 ["comment","Folders that moved: an address written before the move still names one file.",[],[]],
 
 ["comment","tier 4, derived in Estate.contained",[],[]],
@@ -182534,6 +182670,8 @@
 ["comment","'proposition 40', or an older id such as e39dc56a-lenovo-checks.",[],[]],
 
 ["comment","name -> checkout path",[],[]],
+
+["comment","a record with both forms is its JSON file",[],[]],
 
 ["comment","records whose JSON does not parse",[],[]],
 
@@ -182543,6 +182681,8 @@
 "A path named in one repository: that repository's file, else the one other estate",
 "repository holding it, else the file a folder move names, else missing."
 ],[],[]],
+
+["comment","a record's Markdown address, once it is data, or the reverse",[],[]],
 
 ["docstring",[
 "A proposition by its number, one of its documents (40-2), or the id an older",
@@ -185003,6 +185143,8 @@
 ],[],[]],
 
 ["comment","noqa: E402  (skills/programs/watches.py, a declaration's watched paths)",[],[]],
+
+["comment","noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)",[],[]],
 
 ["docstring","An ISO timestamp, or a bare date read as noon in the owner's zone.",[],[]],
 
@@ -190611,6 +190753,8 @@
 "documents wait on the owner."
 ],[],[]],
 
+["docstring","skills/inquiries/inquiry_text.py, which reads a record's Markdown or JSON.",[],[]],
+
 ["docstring","A key of a Markdown record's frontmatter, unquoted, or \"\".",[],[]],
 
 ["docstring",[
@@ -190628,6 +190772,8 @@
 ],[],[]],
 
 ["comment","1 is that no file has it",[],[]],
+
+["comment","A record's JSON file is read in place of its Markdown one, where it has both.",[],[]],
 
 ["comment","the view leaves out a record it cannot read, too",[],[]],
 
@@ -191426,6 +191572,10 @@
 ["skills/in-flight/in-flight.py",[
 ["comment","Fetched alone, by a session without the plugin.",[],[]],
 
+["comment","noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)",[],[]],
+
+["comment","Fetched alone: a Markdown record is still read, and a JSON one is reported as unread.",[],[]],
+
 ["comment","A claim's mark in the report: a tracker task's ticket, an inquiry's compass.",[],[]],
 
 ["docstring","A git command whose answer the report rests on failed; why, in git's words.",[],[]],
@@ -191568,7 +191718,11 @@
 "branch until the source moved here."
 ],[],[]],
 
+["docstring","The task files and inquiry records among `paths`, one path a record.",[],[]],
+
 ["docstring","Sibling web-tools-private checkout when scanning web-tools after tracker/ moved.",[],[]],
+
+["docstring","record_files() over the working tree's task and inquiry folders.",[],[]],
 
 ["docstring",[
 "Tasks marked in-progress, across every tracker in the repo, and open",
@@ -191654,12 +191808,34 @@
 
 ["docstring","The PR index narrowed to one repo: entries naming another repo drop out.",[],[]]
 ]],
+["skills/inquiries/inquiry.py",[
+["header",[
+"inquiry.py: add an entry to an inquiry record kept as data, inquiries/<id>.json in web-tools-private.",
+"",
+"    inquiry.py log <id> --next \"<step>\" --next-by <actor>... [--questions 1,2]",
+"    inquiry.py position <id> (--question N | --whole) [--note \"<note>\"]",
+"    inquiry.py decision <id> (--questions 1,2 | --whole) [--pending]",
+"    inquiry.py question <id> --title \"<title>\" --route owner|step|evidence --how \"<how it is answered>\" [--option \"A: text\"]...",
+"    inquiry.py status <id> closed|dropped|open|draft|seed",
+"",
+"The entry's text is --text, or standard input. The script supplies the date, the",
+"time (UTC), the session and, where the session keeps a program or a role in",
+".web-tools.json, its name as the author; --author names another. An actor is",
+"`owner`, a program's or role's name, or a session id. The script refuses an",
+"entry that leaves out one of these parts, names a question the record does not",
+"have, or holds an em dash. It writes the file and leaves the commit to the",
+"session."
+],[],[]],
+
+["docstring","Each program and role that a standing session keeps: [(name, label, session)].",[],[]]
+]],
 ["skills/inquiries/inquiry_check.py",[
 ["header",[
 "inquiry_check.py: find related inquiry records and list where records disagree with GitHub.",
 "",
-"An inquiry record is a Markdown file in inquiries/ (the inquiries skill,",
-"skills/inquiries/SKILL.md, states its format). This script reads those files and",
+"An inquiry record is a Markdown or JSON file in inquiries/ (the inquiries skill,",
+"skills/inquiries/SKILL.md, states its format; inquiry_text.py reads the JSON one",
+"as that Markdown). This script reads those files and",
 "prints plain, sorted text, so two runs on the same tree and the same GitHub",
 "state print the same lines.",
 "",
@@ -191718,6 +191894,8 @@
 "the working tree alone."
 ],["skills/inquiries/SKILL.md"],[]],
 
+["comment","A hook loads this file by its path, which leaves its folder off sys.path.",[],[]],
+
 ["comment","seconds main_records() may take in all; the hooks that call it are stopped at 5",[],[]],
 
 ["comment","seconds one question to GitHub may take",[],[]],
@@ -191758,6 +191936,8 @@
 "The open user calls in the checkout's user-calls/ folder that name an",
 "inquiry record, as {record id: [call id, ...]}."
 ],[],[]],
+
+["docstring","[the record], or [] with a line on stderr for one that does not parse.",[],[]],
 
 ["docstring",[
 "The records on the store's origin/main, or records(root) where that cannot",
@@ -191842,6 +192022,42 @@
 ["docstring","Open records whose current Next: names the session, with each record's Goal and Next.",[],[]],
 
 ["docstring","What waits on the session: drafts its program keeps, then open records whose Next: names it.",[],[]]
+]],
+["skills/inquiries/inquiry_text.py",[
+["header",[
+"inquiry_text.py: an inquiry record's text, whichever form its file takes.",
+"",
+"A record is one file in web-tools-private's inquiries/: Markdown, <id>.md, or",
+"data, <id>.json (node/build/inquiry-data.mjs converts one, inquiry.py adds to",
+"one). Every Python reader takes a record's text through as_markdown(), which",
+"returns Markdown as it stands and writes a data record out in the format",
+"skills/inquiries/SKILL.md states, so each reader's own parsing serves both.",
+"",
+"    RECORD             matches the repository path of a record's file; group 1 is its id",
+"    chosen(names)      the record files among names or paths, one a record, sorted by",
+"                       id: the .json one where a record has both",
+"    as_markdown(text)  the record as Markdown; ValueError for JSON that does not",
+"                       parse or is no record",
+"",
+"It needs only the standard library and nothing beside it, so a hook can import it."
+],["skills/inquiries/SKILL.md"],[]],
+
+["comment","What a data record holds beside its front matter.",[],[]],
+
+["docstring","A front matter value, quoted where a bare one would be read short.",[],[]],
+
+["docstring","The section as a list of one, or of none where the record has no such part.",[],[]],
+
+["docstring","A list item, its further lines under its first.",[],[]],
+
+["comment",[
+"A converted entry's text opens as it was written; one inquiry.py added",
+"keeps its date, author and questions beside the text."
+],[],[]],
+
+["comment","inquiry.py keeps who acts beside the step, which may not name them.",[],[]],
+
+["comment","\"2026-12-15 (Content): …\" keeps its opening.",[],[]]
 ]],
 ["skills/naming/check-names.py",[
 ["header",[
@@ -192206,6 +192422,8 @@
 ["comment","noqa: E402  (skills/notes/note.py, the notes store's one reader and writer)",[],[]],
 
 ["comment","noqa: E402  (skills/programs/watches.py, a declaration's watched paths)",[],[]],
+
+["comment","noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)",[],[]],
 
 ["comment","The one repository that declares programs (docs/manifest.md, `programs`).",["docs/manifest.md"],[]],
 
@@ -193207,6 +193425,8 @@
 "hyphenated, so brief counts 🗳️ with the hook's own function."
 ],[],[]],
 
+["docstring","skills/inquiries/inquiry_text.py, which reads a record's Markdown or JSON, loaded once.",[],[]],
+
 ["docstring",[
 "The URL of a row of skills/default/cite-kinds.csv, the plugin's",
 "citation registry, through cite_kinds.py beside it, loaded once."
@@ -193263,6 +193483,8 @@
 ],[],[]],
 
 ["docstring","An inquiry record's text on main, from the store's own repo, or None.",[],[]],
+
+["docstring","(path, text) of an inquiry record's file on main, the JSON one where it has both, or None.",[],[]],
 
 ["docstring",[
 "Canonical program names from this private store's main manifest.",
