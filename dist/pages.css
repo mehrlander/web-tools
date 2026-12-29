@@ -17748,8 +17748,14 @@
     }
   }
   @container (width < 48rem) {
-    .\@max-3xl\:fixed {
-      position: fixed;
+    .\@max-3xl\:absolute {
+      position: absolute;
+    }
+    .\@max-3xl\:top-full {
+      top: 100%;
+    }
+    .\@max-3xl\:right-0 {
+      right: 0px;
     }
     .\@max-3xl\:z-30 {
       z-index: 30;
