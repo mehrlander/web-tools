@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { fakeLayout, makeWindow, startAlpine, runLib, mount, until, tick, repoRoot } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, startAlpine, runLib, mount, until, tick, repoRoot, readerSees } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
 
@@ -335,9 +335,11 @@ test('the tabs show one thing at a time in the list\'s place', async () => {
 // Owner, 2026-12-29: "Possibly we should give some more information along with
 // the question ... do we have a position on these questions and that sort of thing?"
 test('a question\'s row gives its words, what it waits on and who has answered', () => {
-  const row = (n) => words($(`[data-row="q${n}"]`)), brief = window.Alpine.$data(document.getElementById('mount'));
+  const row = (n) => readerSees($(`[data-row="q${n}"]`)), brief = window.Alpine.$data(document.getElementById('mount'));
   for (const n of [1, 2]) {
-    assert.ok(row(n).includes(brief.answered(n)) && /Search/.test(brief.answered(n)), 'the sessions that answered question ' + n);
+    const who = [...document.querySelectorAll(`[data-row="q${n}"] [data-who]`)].map((el) => el.dataset.who);
+    assert.ok(who.length && /Search/.test(row(n)), 'the sessions that answered question ' + n);
+    assert.equal(who.join(), brief.answerers(n).map((c) => c.key).join(), 'marked with their chips on the card');
     assert.ok(row(n).includes(brief.wordsOf(brief.rec.questions.find((q) => q.n === n))));
   }
   assert.match(row(3), /No position yet/);

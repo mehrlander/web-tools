@@ -26234,14 +26234,14 @@ document.addEventListener('alpine:init', function () {\n\
                         <div x-html=\"rich(o.text)\"></div>\n\
                         <div x-show=\"ballot(card().qu).by[o.key].length\" class=\"mt-1 flex flex-wrap items-center gap-x-2 gap-y-1\" data-part=\"recommended\">\n\
                           <span class=\"text-base-content/60\">Recommended by</span>\n\
-                          <template x-for=\"(a, k) in ballot(card().qu).by[o.key]\" :key=\"k\"><span class=\"inline-flex items-center gap-1\" :class=\"hotCls(a.chip)\"><span x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span></span></template>\n\
+                          <template x-for=\"(a, k) in ballot(card().qu).by[o.key]\" :key=\"k\"><span class=\"inline-flex items-center gap-1\" :class=\"hotCls(a.chip)\"><span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span></span></template>\n\
                         </div>\n\
                       </div>\n\
                     </div>\n\
                   </template>\n\
                   <template x-for=\"(a, k) in ballot(card().qu).none\" :key=\"'n' + k\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 border-t border-base-200 px-3 py-2\" :class=\"hotCls(a.chip)\" data-part=\"no-option\">\n\
-                      <span x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span><span class=\"text-base-content/80\" x-text=\"opening(a.text)\"></span></div>\n\
+                      <span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span><span class=\"text-base-content/80\" x-text=\"opening(a.text)\"></span></div>\n\
                   </template>\n\
                 </div>\n\
                 <div x-show=\"card().qu.after\" class=\"mt-3\" x-html=\"md(card().qu.after)\"></div>\n\
@@ -26255,7 +26255,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                 <template x-for=\"(a, i) in answersFor(card().qu.n).filter((x) => x.under !== null)\" :key=\"card().qu.n + 's' + i\">\n\
                   <div class=\"mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-base-200 pt-2\" data-part=\"answer-shared\" :class=\"hotCls(a.chip)\">\n\
-                    <span x-html=\"chipHtml(a.chip)\"></span>\n\
+                    <span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(a.chip)\"></span>\n\
                     <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span>\n\
                     <span class=\"text-base-content/70\"><span x-text=\"'One answer to ' + qsText(a.qs)\"></span> <button type=\"button\" class=\"cursor-pointer link hover:text-primary\" @click=\"pick(a.under)\" x-text=\"'under question ' + a.under\"></button></span>\n\
                   </div>\n\
@@ -26266,12 +26266,12 @@ document.addEventListener('alpine:init', function () {\n\
                 <template x-for=\"(a, i) in drawn(card().qu.n)\" :key=\"card().qu.n + ':' + i\">\n\
                   <section :class=\"[columns(card(), cardW) ? 'overflow-y-auto px-4 pb-6 [scrollbar-width:thin]' : 'mt-4 border-t border-base-300 pt-2', hotCls(a.chip)]\" data-part=\"position\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\" :class=\"columns(card(), cardW) ? 'sticky top-0 border-b border-base-200 bg-base-100 pt-3 pb-1.5' : ''\">\n\
-                      <span x-html=\"chipHtml(a.chip)\"></span>\n\
+                      <span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(a.chip)\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date) + (a.time ? ' ' + a.time + 'Z' : '')\"></span>\n\
                       <span x-show=\"isNew(a)\" class=\"text-xs font-semibold text-primary\">new</span>\n\
                       <template x-for=\"k in a.picks\" :key=\"k\"><span class=\"flex size-5 items-center justify-center rounded bg-sky-600 font-mono text-xs font-semibold text-white\" x-text=\"k\"></span></template>\n\
                       <span class=\"grow\"></span>\n\
-                      <button type=\"button\" class=\"inline-flex cursor-pointer items-center gap-1 text-sm text-base-content/60 hover:text-primary\" @click=\"whole(a.i)\"><i class=\"ph ph-chat-centered-text\"></i>Whole position</button>\n\
+                      <button type=\"button\" class=\"inline-flex cursor-pointer items-center gap-1 text-sm text-base-content/60 hover:text-primary\" @click=\"whole(a.i, $el)\"><i class=\"ph ph-chat-centered-text\"></i>Whole position</button>\n\
                       <span x-show=\"a.qs.length > 1\" class=\"w-full text-base-content/70\" x-text=\"'One answer to ' + qsText(a.qs)\"></span>\n\
                     </div>\n\
                     <div class=\"mt-1\" x-html=\"md(a.text)\"></div>\n\
@@ -26299,12 +26299,12 @@ document.addEventListener('alpine:init', function () {\n\
                 <template x-for=\"(p, i) in allPositions()\" :key=\"p.i\">\n\
                   <section class=\"pb-5\" :class=\"[i ? 'border-t border-base-300 pt-3' : '', hotCls(p.chip)]\" :data-position=\"p.i\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n\
-                      <span x-html=\"chipHtml(p.chip)\"></span>\n\
+                      <span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(p.chip)\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(p.date) + (p.time ? ' ' + p.time + 'Z' : '')\"></span>\n\
                       <span x-show=\"isNew(p)\" class=\"text-xs font-semibold text-primary\">new</span>\n\
                       ${qBadges('p')}\n\
                     </div>\n\
-                    <div x-show=\"p.note\" class=\"mt-1 text-base-content/70\" x-html=\"inl(p.note)\"></div>\n\
+                    <div x-show=\"p.note && !/^on questions? [\\\\d, and]+$/i.test(p.note)\" class=\"mt-1 text-base-content/70\" x-html=\"inl(p.note)\"></div>\n\
                     <div class=\"mt-1\" x-html=\"md(p.body)\"></div>\n\
                   </section>\n\
                 </template>\n\
@@ -26317,7 +26317,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <template x-for=\"(p, i) in unplaced()\" :key=\"p.i\">\n\
                   <section class=\"pb-5\" :class=\"[i ? 'border-t border-base-300 pt-3' : '', hotCls(p.chip)]\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n\
-                      <span x-html=\"chipHtml(p.chip)\"></span>\n\
+                      <span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(p.chip)\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(p.date) + (p.time ? ' ' + p.time + 'Z' : '')\"></span>\n\
                       <span x-show=\"isNew(p)\" class=\"text-xs font-semibold text-primary\">new</span>\n\
                     </div>\n\
@@ -26516,7 +26516,7 @@ document.addEventListener('alpine:init', function () {\n\
         <template x-for=\"f in flairs()\" :key=\"f.key\">\n\
           <button type=\"button\" role=\"tab\" class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-full px-2 hover:text-primary @3xl:px-3 @max-3xl:h-10\" :class=\"pane === f.key ? 'bg-primary/10 font-semibold text-primary' : ''\" @click.stop=\"setPane(f.key)\"\n\
                   :data-flair=\"f.key\" :data-title-tip=\"f.tip || null\" :aria-label=\"f.label\" :aria-selected=\"pane === f.key\">\n\
-            <i class=\"ph text-lg @max-3xl:hidden\" :class=\"f.icon\"></i><span class=\"text-sm\" x-text=\"f.label\"></span><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
+            <i class=\"ph text-lg @max-3xl:hidden\" :class=\"f.icon\"></i><span class=\"text-sm after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]\" :data-label=\"f.label\" x-text=\"f.label\"></span><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
         </template>\n\
         </div>\n\
         <span class=\"grow @3xl:hidden\"></span>\n\
@@ -26558,7 +26558,7 @@ document.addEventListener('alpine:init', function () {\n\
                   <span x-show=\"(wide || !opened()) && wordsOf(qu)\" class=\"line-clamp-2 text-base-content/80\" data-part=\"question-ask\" x-text=\"wordsOf(qu)\"></span>\n\
                   <span x-show=\"wide || !opened()\" class=\"flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-base-content/70\" data-part=\"question-stands\">\n\
                     <template x-for=\"w in [needOf(qu)].filter(Boolean)\" :key=\"w.text\"><span class=\"inline-flex flex-none items-center gap-1\" :class=\"w.cls\" :data-part=\"w.waits ? 'waits' : null\"><i class=\"ph\" :class=\"w.icon\"></i><span x-text=\"w.text\"></span></span></template>\n\
-                    <span x-show=\"answered(qu.n) || !settled(qu)\" class=\"inline-flex min-w-0 items-center gap-1\"><i class=\"ph ph-chat-centered-text flex-none\"></i><span class=\"truncate\" x-text=\"answered(qu.n) || 'No position yet'\"></span></span>\n\
+                    <span x-show=\"answerers(qu.n).length || !settled(qu)\" class=\"inline-flex min-w-0 items-center gap-1\"><i class=\"ph ph-chat-centered-text flex-none\"></i><span class=\"truncate\"><template x-for=\"(c, i) in answerers(qu.n)\" :key=\"c.key\"><span><span x-show=\"i\">, </span><span class=\"rounded-sm\" :class=\"hotCls(c)\" :data-who=\"c.key\" x-text=\"c.label.replace(/ standing$/, '')\"></span></span></template><span x-show=\"!answerers(qu.n).length\">No position yet</span></span></span>\n\
                     <span x-show=\"newOn(qu.n)\" class=\"flex-none text-xs font-semibold text-primary\">new</span>\n\
                   </span>\n\
                 </span>\n\
@@ -27279,7 +27279,7 @@ document.addEventListener('alpine:init', function () {\n\
       if (word) return { icon: { landed: 'ph-check-circle', decided: 'ph-gavel', building: 'ph-hammer' }[word] || 'ph-circle', text: word[0].toUpperCase() + word.slice(1), cls: '' };\n\
       return { evidence: { icon: 'ph-binoculars', text: 'Needs evidence' }, step: { icon: 'ph-footprints', text: 'Needs a step' } }[this.done() ? '' : qu.route?.kind] || null;\n\
     },\n\
-    answered(n) { return [...new Set(this.answersFor(n).map((a) => a.chip.label.replace(/ standing$/, '')))].join(', '); },\n\
+    answerers(n) { return [...new Map(this.answersFor(n).map((a) => [a.chip.key, a.chip])).values()]; },\n\
     waits(qu) {\n\
       if (this.done()) return false;\n\
       if (this.openCalls().some((c) => c.qs.includes(qu.n))) return true;\n\
@@ -27489,7 +27489,7 @@ document.addEventListener('alpine:init', function () {\n\
         { key: 'whole', label: 'General', icon: 'ph-chats', n: this.unplaced().length, on: this.unplaced().length },\n\
         { key: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
         { key: 'landing', label: 'Landing', icon: 'ph-git-merge', n: r.landing.length, on: r.landing.length },\n\
-        { key: 'related', label: 'Related', icon: 'ph-seal-question', n: r.related.length, on: r.related.length },\n\
+        { key: 'related', label: 'Related', icon: 'ph-files', n: r.related.length, on: r.related.length },\n\
         { key: 'research', label: 'Research', icon: 'ph-flask', n: this.studies().length, on: this.studies().length },\n\
         { key: 'backlinks', label: 'Linked from', icon: 'ph-arrow-elbow-down-left', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
       ].filter((p) => p.on);\n\
@@ -27626,9 +27626,9 @@ document.addEventListener('alpine:init', function () {\n\
       this.markSessions(deck.el);\n\
     },\n\
     pick(n) { this.open({ n }); },\n\
-    whole(i) {\n\
+    whole(i, el = null) {\n\
       if (this.solo()) this.open({ key: 'positions' });\n\
-      else { const el = deck ? null : document.activeElement; deck?.deck && deck.close(); this.openPart('positions', el); }\n\
+      else { if (deck) { el = null; deck.close(); } this.openPart('positions', el); }\n\
       let tries = 20;\n\
       const find = () => {\n\
         const el = host.querySelector('[data-position=\"' + i + '\"]');\n\

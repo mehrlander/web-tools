@@ -14539,6 +14539,10 @@
     content: var(--tw-content);
     pointer-events: none;
   }
+  .after\:invisible::after {
+    content: var(--tw-content);
+    visibility: hidden;
+  }
   .after\:absolute::after {
     content: var(--tw-content);
     position: absolute;
@@ -14623,10 +14627,18 @@
     content: var(--tw-content);
     margin-left: 1px;
   }
+  .after\:block::after {
+    content: var(--tw-content);
+    display: block;
+  }
   .after\:size-1::after {
     content: var(--tw-content);
     width: var(--spacing);
     height: var(--spacing);
+  }
+  .after\:h-0::after {
+    content: var(--tw-content);
+    height: 0px;
   }
   .after\:w-4::after {
     content: var(--tw-content);
@@ -14640,6 +14652,10 @@
     content: var(--tw-content);
     --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  .after\:overflow-hidden::after {
+    content: var(--tw-content);
+    overflow: hidden;
   }
   .after\:rounded-full::after {
     content: var(--tw-content);
@@ -14800,6 +14816,11 @@
     --tw-leading: 1;
     line-height: 1;
   }
+  .after\:font-semibold::after {
+    content: var(--tw-content);
+    --tw-font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-semibold);
+  }
   .after\:text-primary\/60::after {
     content: var(--tw-content);
     color: var(--color-primary);
@@ -14813,6 +14834,10 @@
   }
   .after\:content-\[attr\(data-l\)\]::after {
     --tw-content: attr(data-l);
+    content: var(--tw-content);
+  }
+  .after\:content-\[attr\(data-label\)\]::after {
+    --tw-content: attr(data-label);
     content: var(--tw-content);
   }
   .first\:mt-0:first-child {
