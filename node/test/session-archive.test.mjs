@@ -92,6 +92,16 @@ test('an archived session answers by short id, prefix, stem and path, over one r
   assert.equal(asked(/session-histories git\/trees/), 1);
 });
 
+test('an address with a day asks for its month, then the archive, and for every record last', async () => {
+  const [month, archive, every] = [STORE + ' git/trees/main:sessions/2026/10', ARCHIVE + ' git/trees/main?recursive=1', STORE + ' git/trees/main?recursive=1'];
+  fresh();
+  await kit().locate('2026-10-01-4ffa8342');
+  assert.deepEqual(log, [month, archive], 'the archive has it');
+  fresh();
+  assert.equal((await kit().locate('2026-10-31-aaaa1111')).path, 'sessions/2026/12/2026-12-01-aaaa1111.json', 'filed under another month than its address says');
+  assert.deepEqual(log, [month, archive, every]);
+});
+
 test('an ambiguous prefix, a name that is no id, and another store never reach the archive', async () => {
   fresh();
   const R = kit();
