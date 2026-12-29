@@ -369,7 +369,7 @@
    "family": "pages:prebuild",
    "lines": 116,
    "bytes": 8428,
-   "tests": 7,
+   "tests": 8,
    "boot": "prebuild"
   },
   {
@@ -531,7 +531,7 @@
    "family": "pages:prebuild",
    "lines": 435,
    "bytes": 27130,
-   "tests": 37,
+   "tests": 38,
    "boot": "prebuild",
    "reads": [
     "state/session-menu.json"
@@ -5130,17 +5130,17 @@
    "path": "lib/kits/held-edits.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 450,
-   "bytes": 27964,
+   "lines": 476,
+   "bytes": 30357,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 21304,
-     "gz": 6805
+     "raw": 23507,
+     "gz": 7494
     },
     "lib": {
-     "raw": 21304,
-     "gz": 6805
+     "raw": 23507,
+     "gz": 7494
     }
    }
   },
@@ -5428,17 +5428,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 3034,
-   "bytes": 163560,
+   "lines": 3053,
+   "bytes": 164538,
    "tests": 23,
    "bundle": {
     "app": {
-     "raw": 109753,
-     "gz": 30439
+     "raw": 110639,
+     "gz": 30639
     },
     "lib": {
-     "raw": 109753,
-     "gz": 30439
+     "raw": 110639,
+     "gz": 30639
     }
    },
    "reads": [
@@ -5908,7 +5908,7 @@
    "family": "shared:both",
    "lines": 443,
    "bytes": 25021,
-   "tests": 24,
+   "tests": 25,
    "bundle": {
     "app": {
      "raw": 11799,
@@ -6551,7 +6551,7 @@
    "family": "kits/repo-*",
    "lines": 318,
    "bytes": 18653,
-   "tests": 104,
+   "tests": 105,
    "bundle": {
     "app": {
      "raw": 8239,
@@ -16504,6 +16504,16 @@
   {
    "from": "lib/kits/held-edits.js",
    "to": "lib/kits/md-diff.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/held-edits.js",
+   "to": "lib/kits/panel-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/held-edits.js",
+   "to": "lib/kits/repo-address.js",
    "kind": "loads"
   },
   {

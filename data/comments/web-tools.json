@@ -67452,8 +67452,9 @@
 "`file` and carries its edits as { from, to } pairs.",
 "",
 "Each edit opens on arrival as a kits/md-diff.js container at its paragraph,",
-"with a chip holding the edit's number (which drops a panel under the edit",
-"with its reasons and the reader's note), Confirm and Discard. A head line",
+"with a chip holding the edit's number (which drops a panel-tip at the number",
+"with what the edit does, its hold's backstory and the reader's note), Confirm",
+"and Discard. A head line",
 "counts the held edits per record and says how many of them were not found in",
 "the text, links the record, records the answer once the reader has decided,",
 "and hides or shows them all; it is drawn in the host's header where the host",
@@ -67590,9 +67591,17 @@
 ],[],[]],
 
 ["comment",[
-"The edit's panel, dropped under its container by the number: the reasons",
-"the call gives for this edit, and the reader's note on it (kept in the",
-"draft, where Record reads it)."
+"The edit's panel, a drop-down at the number: what the edit does, the",
+"backstory of the hold it belongs to, and the reader's note on it (kept in",
+"the draft, where Record reads it). A hold of one edit writes its line on",
+"the hold (`summary`), so that line speaks for the edit."
+],[],[]],
+
+["comment","closes the panel that is open",[],[]],
+
+["comment",[
+"Held at the pill through a scroll, since a phone's keyboard scrolls and",
+"resizes the page under the note field."
 ],[],[]],
 
 ["comment",[
@@ -71257,6 +71266,11 @@
 ],[],[]],
 
 ["comment","In the target's own document, which for a framed target is not this one.",[],[]],
+
+["comment",[
+"A control that cancels its touches gets no click: the launcher does, to",
+"hold a drag. Its tap is read from the touch, short and still."
+],[],[]],
 
 ["comment",[
 "A tint laid over the element, unblended: the layer is a stacking context,",
