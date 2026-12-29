@@ -2946,7 +2946,7 @@
    "family": "alpineComponents/tools",
    "lines": 422,
    "bytes": 27676,
-   "tests": 133,
+   "tests": 134,
    "bundle": {
     "app": {
      "raw": 22512,
@@ -10402,9 +10402,9 @@
    "path": "skills/hooks/session-record.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 175,
-   "bytes": 7727,
-   "tests": 3,
+   "lines": 176,
+   "bytes": 7867,
+   "tests": 4,
    "invocation": "hook:Stop"
   },
   {

@@ -151550,6 +151550,18 @@
 "Each place is copied into this realm, since deepEqual compares prototypes."
 ],[],[]]
 ]],
+["node/test/session-record-copies.test.mjs",[
+["header",[
+"The Stop hook runs the store's tools from a copy of main's, and a copy can",
+"still be recording in the background when a newer one arrives. This pins that",
+"the copy a Stop ran from outlives that Stop, however old, and that an unused",
+"old copy goes."
+],[],[]],
+
+["comment","this Stop ran from `one`",[],[]],
+
+["comment","this one ran from `two`",[],[]]
+]],
 ["node/test/session-record-hook.test.mjs",[
 ["header",[
 "skills/hooks/session-record.sh: the Stop hook the portable plugin",
