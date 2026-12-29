@@ -1092,16 +1092,16 @@
    "layer": "component",
    "family": "alpineComponents/docs-held",
    "lines": 1864,
-   "bytes": 131527,
+   "bytes": 131517,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 93462,
-     "gz": 24617
+     "raw": 93461,
+     "gz": 24618
     },
     "lib": {
-     "raw": 93462,
-     "gz": 24617
+     "raw": 93461,
+     "gz": 24618
     }
    },
    "reads": [
@@ -5344,16 +5344,16 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 445,
-   "bytes": 25443,
+   "bytes": 25435,
    "tests": 35,
    "bundle": {
     "app": {
-     "raw": 15852,
-     "gz": 4986
+     "raw": 15853,
+     "gz": 4987
     },
     "lib": {
-     "raw": 15852,
-     "gz": 4986
+     "raw": 15853,
+     "gz": 4987
     }
    },
    "reads": [

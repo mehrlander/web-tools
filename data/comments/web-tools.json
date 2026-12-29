@@ -10969,8 +10969,8 @@
 
 ["comment",[
 "The document's kind, drawn as a tinted icon beside its bare name",
-"(kits/doc-kinds.js): \"look-markers\" with a skill's mark, not",
-"\"look-markers skill\"."
+"(kits/doc-kinds.js): \"showing\" with a skill's mark, not",
+"\"showing skill\"."
 ],[],[]],
 
 ["comment",[
@@ -69761,7 +69761,7 @@
 
 ["comment",[
 "WHAT AN ASK TURNED UP, ONE ROW PER THING (`hits`, which",
-"skills/find-session/finds.py writes and prints as the block a reply",
+"skills/find/finds.py writes and prints as the block a reply",
 "carries). Each hit is { kind, url, title, glyph? }, and a row is drawn by",
 "kind exactly as finds.py's row() draws it, so the list and the reply",
 "cannot disagree: a session takes its `glyph` (a standing session's seat",
@@ -135665,7 +135665,7 @@
 ["node/test/finds.test.mjs",[
 ["header",[
 "node/test/finds.test.mjs",
-"The find-session skill's Finds writer (skills/find-session/finds.py), driven",
+"The find skill's Finds writer (skills/find/finds.py), driven",
 "against a throwaway registry: a bare origin holding lists/finds.json and a",
 "clone parked on another branch, as a session's checkout usually sits."
 ],[],[]],
@@ -138904,7 +138904,7 @@
 ["comment","fab-finds-page.test.mjs has the page itself.",[],[]],
 
 ["comment",[
-"The Finds rows (hits) are drawn as skills/find-session/finds.py prints them",
+"The Finds rows (hits) are drawn as skills/find/finds.py prints them",
 "for the reply: each kit row, written back as markdown, must equal finds.py's",
 "row() for the same hit, so the two can only drift by failing here."
 ],[],[]],
@@ -188880,6 +188880,15 @@
 ]],
 ["skills/find-session/finds.py",[
 ["header",[
+"finds.py's old place. The script is skills/find/finds.py; this file runs it",
+"with the same arguments, for a session that still calls it by the path the",
+"find-session skill gave.",
+"",
+"SUNSET(2027-02-28): remove it, and this folder, once no session calls the path."
+],[],[]]
+]],
+["skills/find/finds.py",[
+["header",[
 "Log a find to the Finds list and print the block a reply carries.",
 "",
 "A find is one ask of the owner's (\"which session worked on X?\") and what the",
@@ -192402,7 +192411,7 @@
 ["header",[
 "Read and save files on the main branch of a store repository.",
 "",
-"note.py, board.py and skills/find-session/finds.py keep their files on main of a",
+"note.py, board.py and skills/find/finds.py keep their files on main of a",
 "repository that many sessions write to at once. Each works here, in a clone of",
 "its own at main's tip, made in a temporary folder and without file contents.",
 "The checkout it is given is asked only for its remote and its committer. A fetch",
