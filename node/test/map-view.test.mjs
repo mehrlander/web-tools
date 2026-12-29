@@ -1239,7 +1239,7 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', step: '', agent: '', field: '', doc: '', tool: '', job: '', lane: '', node: '', term: '', component: '', floortab: '', diagram: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', step: '', agent: '', field: '', doc: '', tool: '', job: '', lane: '', node: '', term: '', modelfig: '', modelpart: '', component: '', floortab: '', diagram: '' });
 });
 
 // A figure's selection rides in the address (map.js, figPick): Structure's
@@ -1252,6 +1252,7 @@ test("a figure's node rides with its tab, and its first pick pushes an entry", a
   await shell.routeFromUrl(shell.parseUrl());
   assert.equal(shell.deepLinkParams().get('node'), 'sessions', 'the node survives the stamp');
   assert.equal(makeShell({ search: '?view=map&tab=model&node=sessions' }).shell.mapCtx.node, '', 'node is Structure\'s alone');
+  assert.deepEqual((({ modelfig, modelpart }) => [modelfig, modelpart])(makeShell({ search: '?view=map&tab=model&modelfig=grid&modelpart=part:list' }).shell.mapCtx), ['grid', 'part:list'], 'Model holds its figure and the part picked in it');
   assert.equal(makeShell({ search: '?view=map&node=sessions' }).shell.mapCtx.node, 'sessions', 'a Map address with no tab opens the home tab, Structure');
   const pushed = [], replaced = [];
   history.pushState = (a, b, url) => pushed.push(url);
