@@ -3,7 +3,6 @@ command,name,required,text
 *,run,,"In a web-tools-private checkout, or beside one."
 *,changes,,"One file, inquiries/<id>.json; related writes two. It leaves the commit to the session."
 *,--root,no,"The web-tools-private checkout, where it is not found from here."
-*,prints,,The path of each file it wrote.
 *,refuses,,"An em dash, an entry with no text, or a question the record does not have."
 new,does,,Opens a record as a draft.
 new,id,yes,A slug: two or three lower-case words joined by hyphens.
