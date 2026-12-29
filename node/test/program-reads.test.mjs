@@ -24,7 +24,7 @@ const FILES = {
   'programs/one/brief.json': { mission: 'What it is for.', plots: { Forms: 'A line.' } },
   'programs/two/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg" fill="#0891b2"/>',
   'inquiries/a.md': '---\nid: a\ntitle: An inquiry\nstatus: open\nprogram: one\n---\n',
-  'inquiries/b.md': '---\nid: b\ntitle: Another\nstatus: open\nprogram: one\n---\n',
+  'inquiries/b.json': '{ "id": "b", "title": "Another", "status": "open", "program": "one" }',
   'notes/notes.jsonl': JSON.stringify({ id: 'n1', at: '2026-12-24T03:00:00Z', author: 'owner', about: AT + 'programs/one/README.md', text: 'The first note' }) + '\n',
   'progress/index.json': { daily: [{ label: '2026-12-02', path: 'progress/d.json', counts: { one: 1 } }], weekly: [] },
   'progress/d.json': { items: [{ kind: 'note', at: '2026-12-02', title: 'x', text: 'Moved', programs: ['one'] }] },

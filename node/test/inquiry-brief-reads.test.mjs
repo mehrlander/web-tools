@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deckGeometry, makeWindow, mount, readerSees, runLib, startAlpine, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const REG = 'mehrlander/web-tools-private', AT = REG + ':';
 const RECORD = `---
@@ -202,9 +203,13 @@ test('the Research row lists the studies the record links, with each one\'s ques
 });
 
 test('a record with no questions keeps its Next in one line at the frame\'s foot, and its dates with its parts', async () => {
-  gh.files[AT + 'inquiries/seed-def456.md'] = RECORD.replace('A sample inquiry', 'A seed').replace(/## Questions[\s\S]*?(?=## Related)/, '## Prior discussion\n\nWhat was said.\n\n');
+  // Kept as data, which stands over an older Markdown copy.
+  gh.files[AT + 'inquiries/seed-def456.md'] = RECORD;
+  gh.files[AT + 'inquiries/seed-def456.json'] = print(toData(RECORD.replaceAll('sample-abc123', 'seed-def456').replace('A sample inquiry', 'A seed').replace(/## Questions[\s\S]*?(?=## Related)/, '## Prior discussion\n\nWhat was said.\n\n')));
   const m = await card({ id: 'seed-def456' });
   assert.ok(m.data.solo());
+  assert.equal(m.data.rec.title, 'A seed');
+  assert.equal(m.data.file, 'inquiries/seed-def456.json');
   const line = part(m, 'next-line');
   assert.match(line.textContent, /Next\s+.*Owner[\s\S]*the owner answers\./);
   assert.equal(line.nextElementSibling, part(m, 'next'), 'the whole of it follows, and covers the line');

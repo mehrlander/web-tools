@@ -218,10 +218,13 @@ test('what cannot be parsed is counted, and a broken manifest stops the digest',
   put(path.join(at, 'user-calls/a.json'), '{bad');
   put(path.join(at, 'notes/notes.jsonl'), '{bad\n{bad\n');
   put(path.join(at, 'inquiries/q.md'), '---\ntitle: "Quoted: yes"\n---\n## Catalogue\n- 2026-12-02: no\n## Log\n- **2026-12-02:** bold\n- 2026-12-02: plain\n');
+  put(path.join(at, 'inquiries/d.json'), JSON.stringify({ id: 'd', title: 'As data', log: [{ date: '2026-12-02', time: '10:00', text: 'read' }] }));
+  put(path.join(at, 'inquiries/d.md'), '---\ntitle: As data\n---\n## Log\n- 2026-12-02: its older form\n');
+  put(path.join(at, 'inquiries/e.json'), '{bad');
   const go = (h, ...more) => spawnSync('python3', [script, '--hub', h, '--private', at, '--prs', prs, '--day', '2026-12-02', ...more], { encoding: 'utf8' });
   const d = JSON.parse(go(hub, '--json').stdout);
-  assert.deepEqual(d.unread, { 'user calls': 1, notes: 2 });
-  assert.deepEqual(d.items.filter(i => i.kind === 'inquiry-log').map(i => [i.title, i.text]), [['Quoted: yes', 'bold'], ['Quoted: yes', 'plain']]);
+  assert.deepEqual(d.unread, { inquiries: 1, 'user calls': 1, notes: 2 });
+  assert.deepEqual(d.items.filter(i => i.kind === 'inquiry-log').map(i => [i.title, i.text]), [['As data', '10:00Z: read'], ['Quoted: yes', 'bold'], ['Quoted: yes', 'plain']]);
   const bad = path.join(root, 'bad-hub');
   put(path.join(bad, '.web-tools.json'), '{bad');
   const r = go(bad);
