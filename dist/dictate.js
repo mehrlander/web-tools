@@ -27701,7 +27701,7 @@ if (boot) {\n\
 // its blob sha, and an index naming each file's sha and when it was last\n\
 // current, with the answers and listings above beside them. One turn on the\n\
 // index writes both, so two tabs cannot part them. Past MOST characters the\n\
-// files longest unread go. The registry's three crawl files take 7.4 million\n\
+// files longest unread go. The registry's four crawl files take 11 million\n\
 // (kits/state-files.js) and its lists 2.5. Storage that fails is an empty one.\n\
 //\n\
 // WHAT IS KEPT BELONGS TO ONE TOKEN, named by its last four characters in the\n\
@@ -27922,8 +27922,8 @@ if (boot) {\n\
 ",
   "lib/kits/state-files.js": "// kits/state-files.js: the registry's large crawl files, one parsed copy of each for the whole page (window.StateFiles).\n\
 //\n\
-// state/configs.json, state/activity.json and state/sessions.json are 2 to 3 MB\n\
-// each, and most views of the app draw from one or more. Here each is drawn from\n\
+// state/configs.json, state/activity.json, state/sessions.json and state/docs.json\n\
+// are 2 to 4 MB each, and most views of the app draw from one or more. Here each is drawn from\n\
 // this device's last copy (kits/kept-files.js) and then as GitHub holds it, and\n\
 // every reader on the page shares the copy, the read and its answer.\n\
 //\n\
