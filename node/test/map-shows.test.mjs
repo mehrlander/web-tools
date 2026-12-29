@@ -561,7 +561,7 @@ test('Registries counts its gaps and groups the tables by what their key is, eac
 
 test('Watch shows each way in by machine, the public files by their marks and the addresses by domain', async () => {
   const m = await see('watch', WATCH, { token: true });
-  await m.reads(`All 2 undecided 1 accepted 1 ... Lenovo Anyone Text that reaches it: A note A ping errand Any command accepted Fine by me ... GitHub's runners undecided 1 A stranger A fork A wasted hour`);
+  await m.reads(`All 2 undecided 1 accepted 1 ... Local computer Anyone Text that reaches it: A note A ping errand Any command accepted Fine by me ... GitHub-hosted runner undecided 1 A stranger A fork A wasted hour`);
   await m.done();
   const p = await see('public', WATCH, { token: true });
   await p.reads(`2 files web-tools, scanned 3 days ago at main Marked 2 Private repo 1 Address 1 Last 30 days 2 Images 1 All 4 docs 2 ... a.md not on main now [Private repo] home, den, lab +1 ... old.md not on main now [Address] Ann@x.test`);
@@ -667,7 +667,7 @@ test('Pages puts the coded pages in sections by job, and a code or a warning lea
 });
 test('Writers draws each writer by its machine, and a pick or a question says what starts it and where its changes go', async () => {
   const m = await see('set', SET);
-  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box ... You, An event, A page, The clock Local copy In a browser [Person] A page The clock Working branch, main`);
+  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box ... You, An event, A page, The clock Local copy Browser or unspecified [Person] A page The clock Working branch, main`);
   await m.tap('[data-part="item"]', 'The clock');
   await m.reads(`The clock [Code decided what the commit contains, with no model deciding.] Process Claude docs/clock.md Ticks once a day. Writes with The one key, committing as Keyholder Starts A page , A box ... In the Writes view Authored, the residual`);
   await m.reads('Changes on main directly (docs/direct-to-main.csv) ticks ticks/*.md');

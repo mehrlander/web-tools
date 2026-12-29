@@ -4402,6 +4402,9 @@
   .-left-\[9px\] {
     left: calc(9px * -1);
   }
+  .-left-px {
+    left: -1px;
+  }
   .left-0 {
     left: 0px;
   }
@@ -8571,6 +8574,9 @@
   .rounded-bl {
     border-bottom-left-radius: 0.25rem;
   }
+  .rounded-bl-lg {
+    border-bottom-left-radius: var(--radius-lg);
+  }
   .rounded-bl-sm {
     border-bottom-left-radius: var(--radius-sm);
   }
@@ -11723,6 +11729,9 @@
   .pb-8 {
     padding-bottom: calc(var(--spacing) * 8);
   }
+  .pb-12 {
+    padding-bottom: calc(var(--spacing) * 12);
+  }
   .pb-20 {
     padding-bottom: calc(var(--spacing) * 20);
   }
@@ -14872,6 +14881,9 @@
   .last\:border-b-0:last-child {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 0px;
+  }
+  .last\:border-transparent:last-child {
+    border-color: transparent;
   }
   .last\:after\:bottom-auto:last-child::after {
     content: var(--tw-content);
