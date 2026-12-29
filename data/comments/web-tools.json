@@ -35867,6 +35867,32 @@
 
 ["comment","A session opens in place, unless the click asks for a tab of its own.",[],[]]
 ]],
+["lib/alpineComponents/test-wait-model.js",[
+["header",[
+"test-wait-model.js: interactive decision model for how long synchronous",
+"testing should make the owner wait before a commit, push, or merge.",
+"",
+"Grounded in the December 17-28, 2026 audit of web-tools pull requests",
+"(inquiries/testing-time-limits-a2lgga.md): 422 merged PRs, 101 deduped",
+"change-caused failure episodes (44 gate-only, 23 static/convention, and",
+"34 runtime behavior), and 827 test files totaling 2,074.4 s of CPU time.",
+"",
+"Exports pure math and SVG rendering on window.TestWaitModel and registers",
+"Alpine.data('testWaitModel', ...) for the Map view's Tests tab."
+],[],["inquiries/testing-time-limits-a2lgga.md"]],
+
+["comment",[
+"Piecewise-linear empirical catch-rate curve anchored to Testing's replay:",
+"54/102 at 30 s, 63/102 at 60 s, 81/102 at 120 s, and 100% at the 148 s",
+"8-part full suite (with 34% modeled for the fastest 10 s safety core)."
+],[],[]],
+
+["comment",[
+"Scales the chance the owner visits a broken change during the async CI",
+"window relative to a 5-minute reference window: faster post-merge CI",
+"shrinks the exposure window monotonically."
+],[],[]]
+]],
 ["lib/alpineComponents/token-usage.js",[
 ["header",[
 "token-usage.js — the Token usage tab of the app's Activity row: where token spending",
@@ -158572,6 +158598,13 @@
 ["comment","One row of the default snapshot at fault, which without the fault narrows.",[],[]],
 
 ["comment","These workflow fields use literals, contexts and boolean operators only.",[],[]]
+]],
+["node/test/test-wait-model.test.mjs",[
+["header",[
+"alpineComponents/test-wait-model.js — expected-value math, break-even",
+"thresholds, SVG chart generation, and interactive controls for the Map view's",
+"Tests tab decision model."
+],[],[]]
 ]],
 ["node/test/tests-registry.test.mjs",[
 ["header",[

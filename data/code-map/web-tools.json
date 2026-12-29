@@ -743,7 +743,7 @@
    "family": "loader",
    "lines": 478,
    "bytes": 25763,
-   "tests": 141,
+   "tests": 142,
    "bundle": {
     "app": {
      "raw": 16792,
@@ -2177,17 +2177,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1326,
-   "bytes": 99338,
+   "lines": 1331,
+   "bytes": 99582,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 93926,
-     "gz": 22079
+     "raw": 94193,
+     "gz": 22141
     },
     "lib": {
-     "raw": 93926,
-     "gz": 22079
+     "raw": 94193,
+     "gz": 22141
     }
    },
    "reads": [
@@ -2900,6 +2900,24 @@
    "hears": [
     "notes:changed"
    ]
+  },
+  {
+   "path": "lib/alpineComponents/test-wait-model.js",
+   "layer": "component",
+   "family": "alpineComponents/test-wait-model",
+   "lines": 416,
+   "bytes": 20995,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 21681,
+     "gz": 5903
+    },
+    "lib": {
+     "raw": 21681,
+     "gz": 5903
+    }
+   }
   },
   {
    "path": "lib/alpineComponents/token-usage.js",
@@ -8223,7 +8241,7 @@
    "family": "loader",
    "lines": 463,
    "bytes": 23027,
-   "tests": 152,
+   "tests": 153,
    "bundle": {
     "app": {
      "raw": 14426,
@@ -11575,6 +11593,16 @@
    "head": "lib/alpineComponents/tending.js"
   },
   {
+   "key": "alpineComponents/test-wait-model",
+   "title": "test-wait-model",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/test-wait-model.js"
+   ],
+   "head": "lib/alpineComponents/test-wait-model.js"
+  },
+  {
    "key": "alpineComponents/token-usage",
    "title": "token-usage",
    "kind": "household",
@@ -14300,6 +14328,11 @@
    "from": "lib/alpineComponents/map-skills.js",
    "to": "lib/kits/skill-outputs.js",
    "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-tests.js",
+   "to": "lib/alpineComponents/test-wait-model.js",
+   "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/map-views.js",
