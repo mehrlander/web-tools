@@ -109,6 +109,7 @@ HERE = Path(__file__).resolve().parent
 # What this tells a session to do is in doc-hold-strings.csv beside it. A rule a
 # draft breaks, what a command takes and what was done are said here.
 sys.path.append(str(HERE.parent / "hooks"))
+import script_guide  # noqa: E402
 import strings_file  # noqa: E402
 
 wording = strings_file.beside(__file__)
@@ -2995,6 +2996,7 @@ def main(argv):
             stream.reconfigure(encoding="utf-8", newline="\n")
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
+    script_guide.answer(__file__, argv[1:])
     argv, store_dir = UC.flag(argv, "--store")
     old = {v: k for k, v in {**COMMAND_NAMES, **FLAG_NAMES}.items()}
     now = [old.get(a, a) for a in argv[:2]] + [old.get(a, a) if a.startswith("--") else a for a in argv[2:]]

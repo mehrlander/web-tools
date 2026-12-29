@@ -12479,6 +12479,9 @@
   :is(:where(.group):is([open], :popover-open, :open) .group-open\:rotate-90) {
     rotate: 90deg;
   }
+  :is(:where(.group):is([open], :popover-open, :open) .group-open\:whitespace-normal) {
+    white-space: normal;
+  }
   @media (hover: hover) {
     :is(:where(.group):hover .group-hover\:border-\[var\(--program\)\]) {
       border-color: var(--program);

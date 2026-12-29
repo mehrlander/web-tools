@@ -44227,6 +44227,7 @@ function registerMapSkills() {\n\
           + (meta || it.sub ? `<div class=\"flex flex-col gap-1\">${meta ? `<div class=\"flex flex-wrap items-center gap-2\">${meta}</div>` : ''}${it.sub ? `<p class=\"text-base text-base-content/70\">${esc(it.sub)}</p>` : ''}</div>` : '')\n\
           + (it.process && it.addr ? `<section data-skill-process=\"${esc(it.name)}\" data-diagram=\"map-skill-process\" data-at=\"skill-process\" class=\"hidden min-w-0 flex-col gap-1.5\"></section>` : '')\n\
           + this.harnessDocHtml(it, 'SKILL.md')\n\
+          + (it.addr ? '<section data-harness-scripts class=\"hidden min-w-0 flex-col gap-1.5\"></section>' : '')\n\
           + (it.demo ? `<section class=\"flex flex-col gap-1.5\"><div class=\"flex items-center gap-2\">${this.harnessLabel('Page')}`\n\
               + `<span class=\"min-w-0 truncate text-sm text-base-content/60\">${esc(it.demo.title)}</span><span class=\"grow\"></span>`\n\
               + `<a href=\"${esc(it.demo.app)}\" class=\"flex shrink-0 items-center text-lg text-base-content/50 hover:text-primary\" aria-label=\"Open the page as an app view\" data-title-tip=\"Open the page as an app view\"><i class=\"ph ph-arrow-square-out\"></i></a></div>`\n\
@@ -44360,6 +44361,7 @@ function registerMapSkills() {\n\
 \n\
             const text = moved ? '\\n'.repeat(out.text.slice(0, out.text.length - head.body.length).split('\\n').length - 1) + head.body : out.text;\n\
             await renderDoc(scratch, a.path, text, { repo: a.repo, ref: a.ref || 'main', path: a.path, url: this.harnessBlob(it.addr) });\n\
+            this.tapJob(it.name + ' scripts', () => this.scriptGuidesFill(el.querySelector('[data-harness-scripts]'), a, out.text));\n\
             if (doc.isConnected) {\n\
               doc.replaceChildren(...scratch.childNodes);\n\
               if (moved) {\n\
@@ -44426,6 +44428,42 @@ function registerMapSkills() {\n\
           + `<a href=\"${esc(folderUrl)}\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 text-base-content/40 hover:text-primary\" data-title-tip=\"Open folder on GitHub\" aria-label=\"Open folder on GitHub\"><i class=\"ph ph-folder-open text-base\"></i></a></div>`\n\
           + `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\"><span class=\"font-mono\">${esc(b.folder)}</span>${b.error ? `<span class=\"text-error\">${esc('Not read: ' + b.error)}</span>` : ''}${siblings}</div>`\n\
           + `</div>`;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      async scriptGuidesFill(host, a, text){\n\
+        if (!host) return;\n\
+        const dir = a.path.replace(/\\/[^/]+$/, ''), at = new Map();\n\
+        for (const [, to] of text.matchAll(/\\]\\(([^)\\s#]+\\.(?:py|mjs|js|sh))\\)/g)) {\n\
+          const web = to.match(/^https:\\/\\/github\\.com\\/([^/]+\\/[^/]+)\\/blob\\/([^/]+)\\/(.+)$/);\n\
+          if (!web && /^[a-z]+:/i.test(to)) continue;\n\
+          const repo = web ? web[1] : a.repo, path = web ? web[3] : new URL(to, 'https://x/' + dir + '/').pathname.slice(1);\n\
+          at.set(repo + ':' + path, { repo, path, ref: repo === a.repo ? a.ref : web[2] });\n\
+        }\n\
+        const { got } = await window.GH.readEach([...at.values()], async s => {\n\
+          const guide = await window.GH.found(new window.GH({ token: window.TOKEN, repo: s.repo, ref: s.ref || undefined }).get(s.path.replace(/\\.\\w+$/, '-guide.csv')));\n\
+          return guide && { ...s, rows: window.Csv.rows(guide.text) };\n\
+        }, { where: 'Map: skills', what: 'script guide' });\n\
+        const found = got.filter(Boolean);\n\
+        if (!host.isConnected || !found.length) return;\n\
+        host.innerHTML = this.harnessLabel('Scripts') + found.map(s => this.scriptGuideHtml(s)).join('');\n\
+        host.classList.replace('hidden', 'flex');\n\
+      },\n\
+      scriptGuideHtml(s){\n\
+        const does = s.rows.filter(r => r.part === 'does'), facts = { run: 'Run it', changes: 'Changes', refuses: 'Refuses' };\n\
+        const part = (command) => {\n\
+          const mine = s.rows.filter(r => r.command === command), args = mine.filter(r => r.part === 'argument');\n\
+          return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">`\n\
+            + args.map(r => `<dt class=\"font-mono text-sm leading-6 ${r.required === 'yes' ? 'font-semibold' : 'text-base-content/60'}\">${esc(r.name)}${r.required === 'yes' ? '<span class=\"text-error\" data-title-tip=\"Required\" aria-label=\"required\">*</span>' : ''}</dt><dd>${esc(r.text)}</dd>`).join('')\n\
+            + mine.filter(r => facts[r.part]).map(r => `<dt class=\"text-sm leading-6 text-base-content/50\">${facts[r.part]}</dt><dd>${esc(r.text)}</dd>`).join('') + '</dl>';\n\
+        };\n\
+        const addr = s.repo + (s.ref ? '@' + s.ref : '') + ':' + s.path;\n\
+        return `<div data-script-guide=\"${esc(s.path)}\" class=\"flex min-w-0 flex-col gap-2 rounded-lg border border-base-300 p-3\">`\n\
+          + `<a href=\"${esc(this.harnessBlob(addr))}\" target=\"_blank\" rel=\"noopener\" data-peek=\"${esc(addr)}\" class=\"self-start font-mono text-primary hover:underline\">${esc(s.path.split('/').pop())}</a>`\n\
+          + `<p class=\"text-base\">${esc(does.find(r => !r.command)?.text || '')}</p>` + part('')\n\
+          + `<div class=\"flex flex-col divide-y divide-base-200 border-t border-base-200\">` + does.filter(r => r.command).map(r =>\n\
+            `<details data-script-command=\"${esc(r.command)}\" class=\"group py-1.5\"><summary class=\"flex cursor-pointer list-none items-baseline gap-2\"><i class=\"ph ph-caret-right shrink-0 self-center text-base-content/40 group-open:rotate-90\" aria-hidden=\"true\"></i><span class=\"shrink-0 font-mono text-sm font-semibold\">${esc(r.command)}</span><span class=\"min-w-0 text-base text-base-content/70 truncate group-open:whitespace-normal\">${esc(r.text)}</span></summary><div class=\"py-2 pl-6\">${part(r.command)}</div></details>`).join('') + '</div></div>';\n\
       },\n\
 \n\
 \n\

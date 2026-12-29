@@ -1,0 +1,59 @@
+command,part,name,required,text
+,does,,,Opens an inquiry record in web-tools-private and adds entries to one.
+,run,,,"In a web-tools-private checkout, or beside one."
+,changes,,,"One file, inquiries/<id>.json; related writes two. It leaves the commit to the session."
+,argument,--root,,"The web-tools-private checkout, where it is not found from here."
+,refuses,,,"An em dash, an entry with no text, or a question the record does not have."
+new,does,,,"Opens a record as a draft, and prints its path with the id it made."
+new,argument,id,yes,A slug: two or three lower-case words joined by hyphens.
+new,argument,--title,yes,The question.
+new,argument,--goal,yes,"One sentence: the resulting capability, or the decision the record ends with."
+new,argument,--program,yes,A program declared in .web-tools.json.
+new,argument,--next,yes,The next step. The script opens it with who takes it.
+new,argument,--next-by,yes,"Who takes it, in order: owner, a program or role by name, or a session id."
+new,argument,--text,,"The introduction: the question and where it arose. Without it, the script reads standard input."
+new,argument,--origin,,The session the question came from.
+new,argument,--initiative,,The key of the initiative it belongs to.
+new,argument,--branch,,The branch it is worked on.
+new,argument,--subject,,The app view or page it is about: view:<name> or page:<path>.
+new,argument,--author,,"A name to sign with, where the session keeps no program or role."
+log,does,,,"Adds a dated entry to the log, with the next step."
+log,argument,id,yes,The record.
+log,argument,--text,,"The entry, in Markdown. Without it, the script reads standard input."
+log,argument,--next,yes,The next step. The script opens it with who takes it.
+log,argument,--next-by,yes,"Who takes it, in order: owner, a program or role by name, or a session id."
+log,argument,--questions,,"The questions it bears on, by number: 1,2."
+log,argument,--author,,"A name to sign with, where the session keeps no program or role."
+position,does,,,"Adds the session's position on one question, or on the whole inquiry."
+position,argument,id,yes,The record.
+position,argument,--text,,"The entry, in Markdown. Without it, the script reads standard input."
+position,argument,--question,,"The question it answers, by number."
+position,argument,--whole,,It speaks to the whole inquiry. Give this or --question.
+position,argument,--note,,A short note beside the author's name.
+position,argument,--author,,"A name to sign with, where the session keeps no program or role."
+decision,does,,,Records what the owner decided.
+decision,argument,id,yes,The record.
+decision,argument,--text,,"The entry, in Markdown. Without it, the script reads standard input."
+decision,argument,--questions,,"The questions it bears on, by number: 1,2."
+decision,argument,--whole,,It settles the whole inquiry. Give this or --questions.
+decision,argument,--pending,,The decision is still waiting on the owner.
+decision,argument,--author,,"A name to sign with, where the session keeps no program or role."
+question,does,,,"Adds a question, with the next free number."
+question,argument,id,yes,The record.
+question,argument,--title,yes,The question.
+question,argument,--text,,"What bears on it. Without it, the script reads standard input."
+question,argument,--route,yes,"What answers it: owner, step or evidence."
+question,argument,--how,yes,"How that answers it, in one sentence."
+question,argument,--option,,"One choice, written ""A: text"", with a letter from A to J. Repeat it for each choice."
+landing,does,,,Records a pull request or task and its state. An entry for the same pull request replaces the earlier one.
+landing,argument,id,yes,The record.
+landing,argument,--text,,"The pull request as repository and number, web-tools#12, with its state. Write Merged where it merged. Without it, the script reads standard input."
+landing,argument,--questions,,"The questions it bears on, by number: 1,2."
+related,does,,,"Links two records, and writes both."
+related,argument,id,yes,The record.
+related,argument,other,yes,The other record.
+related,argument,--text,,"How the other record bears on this one. Without it, the script reads standard input."
+related,argument,--back,yes,How this record bears on the other.
+status,does,,,Sets the record's status. closed and dropped also set the date it closed.
+status,argument,id,yes,The record.
+status,argument,status,yes,"seed, draft, open, closed or dropped."
