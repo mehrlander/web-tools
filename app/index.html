@@ -614,8 +614,25 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
 
+      <!-- The cabinet, a glyph a member; the icon on the right opens every persona. -->
+      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarCabinet.length" data-sidebar-personas data-at="sidebar-personas">
+        <div class="flex items-center justify-between gap-1.5 px-2 pb-0.5">
+          <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Cabinet</span>
+          <button type="button" @click="sidebarPersonaGo('')" :class="view==='personas' && !personaName ? 'text-primary' : 'text-base-content/60'"
+                  class="inline-flex cursor-pointer gap-1 items-center text-sm hover:text-primary py-1">
+            <i aria-hidden="true" class="ph ph-users-three"></i>Personas</button>
+        </div>
+        <div class="flex flex-wrap gap-0.5">
+          <template x-for="c in sidebarCabinet" :key="c.key">
+            <button type="button" @click="sidebarPersonaGo(c.persona)" :data-sidebar-persona="c.persona" :data-title-tip="c.label" :aria-label="c.label"
+                    :aria-current="view==='personas' && personaName===c.persona ? 'page' : null"
+                    class="flex size-9 cursor-pointer items-center justify-center rounded-lg text-xl hover:bg-base-200 aria-[current]:bg-primary/10" x-text="c.emoji"></button>
+          </template>
+        </div>
+      </div>
+
       <div class="border-t border-base-200"
-           x-show="estateCtx && estateRepos.length && sidebarPrograms.length"></div>
+           x-show="estateCtx && estateRepos.length && (sidebarPrograms.length || sidebarCabinet.length)"></div>
 
       <!-- Repos: the estate's members (estate:true in their own config), grouped and
            ordered as the Repos grid is. The icon on the right opens that grid. -->
@@ -1060,6 +1077,14 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </template>
     </div>
 
+    <!-- The Personas view: every persona, or one as a page
+         (lib/alpineComponents/personas.js). -->
+    <div x-show="view==='personas'" data-pane="personas" class="h-full overflow-hidden">
+      <template x-if="personasSeen">
+        <div x-data="personas()" class="h-full"></div>
+      </template>
+    </div>
+
     <!-- The Docs view, headed Context: one row of tabs over Documents, the Calls view's
          component in its docs mode; Default, the portable default skill's parts
          (defaultBundle); two lists (contextList); and the Map's sections that belong
@@ -1308,6 +1333,8 @@ const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress
 // The Talk tab was the Notes tab until 2026-11-30; an older address still
 // names it so, and opens Talk.
 const programTabOf = tab => tab === 'notes' ? 'talk' : tab;
+// A persona's tabs, the first where the address names none (kits/personas.js, tabs).
+const PERSONA_TABS = ['role', 'resources', 'memory', 'sheet', 'agent'];
 const mapCtxOf = get => Object.fromEntries(Object.keys(MAP_CTX_TAB).map(k => [k, get(k) || '']));
 // The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,
 // ping, note) or a created list's file name without .json, which is the
@@ -1676,6 +1703,12 @@ function app(){
   // named by &program=, with its tab as &tab= and the plot its Plots tab's
   // side panel is narrowed to as &area=. Held here because the URL is the
   // shell's to own, as the Project view's path and tab are.
+  // The Personas view (lib/alpineComponents/personas.js): one persona and its tab,
+  // or every persona.
+  personasSeen: false,
+  personaName: '',   // the one open as a page
+  personaItem: '',   // the one picked in the list
+  personaTab: '',   // '' is the persona's first tab
   programSeen: false,
   programName: '',
   programTab: '',   // '' is the program's first tab (Plots where it has a charter)
@@ -3112,6 +3145,10 @@ function app(){
         const tab = this.programTab !== PROGRAM_TABS[0] && this.programTab;
         put(p, { program: this.programName, tab, area: !tab && this.programArea, pick: this.programPick, board: !this.programPick && this.programBoard });
       } },
+    // Personas: one persona by its name, and its tab where that is not its first.
+    { key: 'personas',
+      open(u){ if (u.persona) this.goPersona(u.persona, u.tab); else this.goPersonas(u.item); },
+      stamp(p){ put(p, this.personaName ? { persona: this.personaName, tab: this.personaTab } : { item: this.personaItem }); } },
     // The repo's Files view (alpineComponents/file-browser.js): `path` is the folder
     // the tree opens on, and `file` the open file, which routeFromUrl hands to
     // openFile.
@@ -3241,7 +3278,7 @@ function app(){
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'role', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched', 'in', 'watch', 'author', 'q', 'filter',
-              ...Object.keys(MAP_CTX_TAB), 'program', 'status', 'subject', 'area', 'board', 'pick', 'family',
+              ...Object.keys(MAP_CTX_TAB), 'program', 'persona', 'status', 'subject', 'area', 'board', 'pick', 'family',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -3763,8 +3800,8 @@ function app(){
       // One stop, named Stage, over the two things a surface is for, switched
       { view: 'stage',
         icon: 'ph-stack',        label: 'Stage',    go: () => this.stageFloor() },
-      // The Program view stays in the Map navigation group.
-      { view: 'map', views: ['map', 'program'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
+      // The Program and Personas views stay in the Map navigation group.
+      { view: 'map', views: ['map', 'program', 'personas'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
       // State: what the estate keeps derived, and how old each piece is. A
       // standing entry: the answer to "is what I am looking at current" has to be
       // reachable before you know you need it, which is the failure the four
@@ -4292,6 +4329,23 @@ function app(){
     this.programTab = PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = n && !this.programTab && area ? String(area) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
+  },
+  // The Personas view, on one persona or, with no name, on all of them. A tab the
+  // persona lacks is drawn as its first (personas.js, tab).
+  goPersona(name, tab = ''){
+    this.personaName = String(name || '').trim();
+    this.personaTab = this.personaName && PERSONA_TABS.indexOf(tab) > 0 ? tab : '';
+    this.personasSeen = true; this.view = 'personas'; this.syncUrl();
+  },
+  // Every persona, with the one named picked.
+  goPersonas(item){
+    if (item) this.personaItem = String(item);
+    this.goPersona('');
+  },
+  setPersonaItem(name){ if (name) this.pickIn('personas', 'personaItem', name); },
+  sidebarPersonaGo(name){
+    this.goPersona(name);
+    if (!this.wideViewport) this.sidebarOpen = false;
   },
   // The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while
   // it is open and dropped when it closes, as the branch takeover's &detail= is.
@@ -5107,6 +5161,8 @@ function app(){
   // worked out once for a config, since a redraw of that list asks many times.
   get sidebarPrograms(){ return this.declaredIn('rows'); },
   get sidebarStanding(){ return this.declaredIn('standing'); },
+  // The cabinet members that have a session, for the sidebar's row of glyphs.
+  get sidebarCabinet(){ return this.sidebarStanding.filter(s => s.persona); },
   declaredIn(kind){
     const P = window.Programs, s = Alpine.store('browser');
     const config = P && (this.estateConfigs?.[P.HOME] || (s.repo === P.HOME ? s.config : null));

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="feneon agent">
+  <title>feneon agent</title>
+  <desc>A long bar over a shorter one and a shortest, for the agent that writes the shorter version. Drawn on the drawn-mark box and rules (docs/favicons/README.md): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#7c3aed">
+    <path d="M3 5 H29 V10 H3 Z"/>
+    <path d="M3 13.5 H20 V18.5 H3 Z"/>
+    <path d="M3 22 H11 V27 H3 Z"/>
+  </g>
+</svg>

@@ -324,6 +324,7 @@ node/test/github-links.test.mjs,behavior,The GitHub menu builds the right route 
 node/test/glossary.test.mjs,behavior,"The glossary's terms and senses agree: every sense has a term, every term a sense, a plain-safe term its plain sense, cf names terms, homes exist, and only retired senses name a successor."
 node/test/gold-set-sweep.test.mjs,behavior,A gold-set sample whose sheet selection is refused has its committed workbook and note deleted as if no selection claimed them.
 node/test/graphql-schema.test.mjs,behavior,Every named query document the estate depends on is exposed and parses.
+node/test/grid-detail.test.mjs,behavior,"The row detail under a table: a tapped row, an arrow key and a step on the card move the selection and the card together, a filter keeps the open row while it is shown, and a long table draws a span of cards."
 node/test/guide-render.test.mjs,behavior,"The guide renderer shared by the FAB drawer and the branch page: the slashed-ref split that keeps a claude/<slug> address from 404ing, the file routing table, and the chip strip's dedupe by file rather than by address."
 node/test/gz-payload.test.mjs,behavior,"The one #gz= codec (kits/gz-payload.js) losing a round trip, emitting an alphabet a fragment mangles, refusing a payload an older encoder minted, or a page or component growing a gzip codec of its own again."
 node/test/harness-features.test.mjs,behavior,"docs/harness-tools.csv and docs/harness-limits.csv: one row per harness and name, dates that parse and run forward, a basis behind every arrival date, and a first use that names its session"
@@ -517,6 +518,7 @@ node/test/peek-head-link.mjs,behavior,"the peek card's head mark being a link th
 node/test/peek.test.mjs,behavior,The ancestor chain and the two ways peek addresses a node: the unique selector it builds and the tree it serializes.
 node/test/peeves-registry.test.mjs,gate,"The pet-peeves list keeps stable ids and checkable rows, and the peeves-critic agent still preloads it."
 node/test/persistence.test.mjs,behavior,Path parsing splits store from key tail the documented way.
+node/test/personas-view.test.mjs,behavior,"The Personas view: a persona is listed once, a pick shows its card while the list stays, a program's session has its charter, resources and memory, a cabinet member opens with a tab for each record its folder holds, an unknown tab or name is handled, and a record that cannot be read is named."
 node/test/picture-scripts.test.mjs,behavior,"The scripts that keep pictures and readings of the app: a crashed or rate-limited render that replaces the last good one, a picture kept of a subject that is gone, or a run that failed and exits 0."
 node/test/pill-drag.test.mjs,behavior,"The pill-drag kit's click guard: the click a drop's release fires is swallowed however late it arrives, and only that one, so a slow redraw after a drop cannot let the click reach the label and undo the drop."
 node/test/pip-steps-page.test.mjs,behavior,"Floating steps landing between two cards or stopping short of the last, losing its Float button to a tap that came before the video, or showing no steps and no reason."

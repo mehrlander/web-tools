@@ -163,7 +163,7 @@ test('the two sub-tab encodings: a stop\'s keys are routes, and a tab named open
   const keys = STOPS.flatMap(s => s.keys);
   assert.deepEqual(keys.filter(k => !ROUTER.includes(k)), [], 'a nav stop owns a key the router does not dispatch');
   assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], 'two nav stops own one key');
-  const rest = { project: '&project=projects/p', program: '&program=surfacing' };
+  const rest = { project: '&project=projects/p', program: '&program=surfacing', personas: '&persona=hand' };
   for (const r of manifest.routes.filter(r => r.tabs.length)) {
     // Open each address in the shell and read back the one it then shows. A name
     // the shell does not know falls to the view's landing tab, which only
