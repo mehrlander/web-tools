@@ -117881,7 +117881,7 @@ window.FabDrawer = {\n\
                     <i class=\"ph ph-x\"></i>\n\
                   </button>\n\
                 </div>\n\
-                <template x-for=\"row in allowanceRows(allowanceOpen)\" :key=\"row.id\">\n\
+                <template x-for=\"row in allowanceDetail.rows\" :key=\"row.id\">\n\
                   <div class=\"mb-2 last:mb-0\">\n\
                     <div class=\"flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5\">\n\
                       <span class=\"font-semibold\" x-text=\"row.labelText\"></span>\n\
@@ -117901,10 +117901,9 @@ window.FabDrawer = {\n\
                          x-text=\"Math.round(row.tick) + '% of the period has elapsed.'\"></div>\n\
                   </div>\n\
                 </template>\n\
-                <div x-show=\"!allowanceRows(allowanceOpen).length\" class=\"text-[11px] text-base-content/60\"\n\
-                     x-text=\"allowanceNotice(allowanceOpen) || 'No usage reading available.'\"></div>\n\
-                <div x-show=\"allowanceAge(allowanceOpen)\" class=\"text-[11px] text-base-content/55 mt-1.5\"\n\
-                     x-text=\"allowanceAge(allowanceOpen)\"></div>\n\
+                <div x-show=\"allowanceDetail.detail\" x-text=\"allowanceDetail.detail\"></div>\n\
+                <div x-show=\"allowanceDetail.last\" class=\"text-[11px] text-base-content/65 mt-1\"\n\
+                     x-text=\"allowanceDetail.last\"></div>\n\
               </div>\n\
               <div x-show=\"allowanceState === 'ready'\" class=\"grid grid-cols-3 divide-x divide-base-300\"\n\
                    role=\"group\" aria-label=\"Subscription allowances used\" data-fab-allowance-meters>\n\
@@ -117912,22 +117911,24 @@ window.FabDrawer = {\n\
                   <button type=\"button\" @click=\"allowanceOpen = allowanceOpen === p.key ? '' : p.key\"\n\
                           :aria-expanded=\"allowanceOpen === p.key\"\n\
                           :aria-label=\"p.ariaLabel\"\n\
-                          class=\"min-w-0 flex flex-col justify-center gap-1 h-8 px-2 text-left transition-colors hover:bg-base-200/70\"\n\
+                          class=\"min-w-0 flex flex-col justify-center gap-1 h-8 px-1.5 text-left transition-colors hover:bg-base-200/70\"\n\
                           :class=\"allowanceOpen === p.key ? 'bg-base-200' : ''\">\n\
-                    <span class=\"flex items-baseline gap-1 text-[11px] leading-none whitespace-nowrap\">\n\
+                    <span class=\"flex w-full items-baseline gap-1 text-[11px] leading-none whitespace-nowrap\">\n\
                       <b class=\"font-semibold\" x-text=\"p.title\"></b>\n\
-                      <small class=\"text-[9.5px] text-base-content/55\" x-text=\"p.period\"></small>\n\
-                      <strong class=\"ml-auto font-bold tabular-nums\" x-text=\"p.value\"></strong>\n\
+                      <small x-show=\"!p.issue\" class=\"text-[9.5px] text-base-content/55\" x-text=\"p.period\"></small>\n\
+                      <strong class=\"ml-auto font-bold tabular-nums\" :class=\"p.issue ? 'text-[10px] text-amber-800 dark:text-amber-300' : ''\" x-text=\"p.value\"></strong>\n\
                     </span>\n\
-                    <span class=\"relative block h-1 rounded-full bg-base-200 w-full\" aria-hidden=\"true\">\n\
-                      <span x-show=\"!p.empty &amp;&amp; !p.expired\" class=\"block h-1 rounded-full\"\n\
-                            :style=\"p.barStyle\"></span>\n\
-                      <span x-show=\"p.tick !== null &amp;&amp; !p.expired &amp;&amp; p.used > p.tick &amp;&amp; p.used < 90\"\n\
-                            class=\"absolute top-0 h-1 rounded-r-full bg-warning\"\n\
-                            :style=\"p.extraStyle\"></span>\n\
-                      <span x-show=\"p.tick !== null\" class=\"absolute -top-0.5 h-2 w-[1.5px] rounded-full bg-base-content\"\n\
-                            :style=\"p.tickStyle\"></span>\n\
-                    </span>\n\
+                    <template x-if=\"!p.issue\">\n\
+                      <span class=\"relative block h-1 rounded-full bg-base-200 w-full\" aria-hidden=\"true\">\n\
+                        <span class=\"block h-1 rounded-full\"\n\
+                              :style=\"p.barStyle\"></span>\n\
+                        <span x-show=\"p.tick !== null &amp;&amp; p.used > p.tick &amp;&amp; p.used < 90\"\n\
+                              class=\"absolute top-0 h-1 rounded-r-full bg-warning\"\n\
+                              :style=\"p.extraStyle\"></span>\n\
+                        <span x-show=\"p.tick !== null\" class=\"absolute -top-0.5 h-2 w-[1.5px] rounded-full bg-base-content\"\n\
+                              :style=\"p.tickStyle\"></span>\n\
+                      </span>\n\
+                    </template>\n\
                   </button>\n\
                 </template>\n\
               </div>\n\
@@ -118098,7 +118099,7 @@ window.FabDrawer = {\n\
       _allowanceReading(key) {\n\
         const now = Date.now();\n\
         const p = (this.allowanceProviders || []).find(x => x?.provider === key) || null;\n\
-        const at = Date.parse(p?.observedAt || this.allowanceObservedAt || '');\n\
+        const at = Date.parse(p?.observedAt || (p?.status === 'available' && this.allowanceObservedAt) || '');\n\
         const old = !p || p.status !== 'available' || !Number.isFinite(at) || now - at > 35 * 60000 || at > now + 60000;\n\
         const rows = [];\n\
         for (const w of Array.isArray(p?.windows) ? p.windows.slice(0, 20) : []) {\n\
@@ -118128,40 +118129,30 @@ window.FabDrawer = {\n\
         }\n\
         rows.sort((a, b) => a.expired - b.expired || (b.m === 10080) - (a.m === 10080)\n\
           || (a.m || Infinity) - (b.m || Infinity) || b.account - a.account || b.used - a.used);\n\
-        return { rows, at, old, notice: typeof p?.notice === 'string' ? p.notice : '' };\n\
+ \n\
+        const notice = typeof p?.notice === 'string' ? p.notice.trim() : '';\n\
+        const signIn = p?.status === 'signin_required' || /^sign in\\b/i.test(notice);\n\
+        const issue = signIn ? 'Sign in' : !rows.length ? 'No data' : old ? 'Stale' : rows[0].expired ? 'Waiting' : '';\n\
+        const detail = !issue ? '' : notice || (signIn ? 'Sign in to refresh usage.'\n\
+          : issue === 'Waiting' ? 'The limit reset. Waiting for a new reading.' : 'Could not get a recent usage reading.');\n\
+        const last = issue && rows.length && Number.isFinite(at) && at <= now\n\
+          ? 'Last reading · ' + new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';\n\
+        return { rows: issue ? [] : rows.filter(row => !row.expired), issue, detail, last };\n\
       },\n\
       get allowanceSummaries() {\n\
         return ['claude', 'codex', 'gemini'].map(key => {\n\
           const title = this.allowanceTitle(key);\n\
-          const { rows, old } = this._allowanceReading(key);\n\
-          const first = rows[0] || null;\n\
-          const value = !first || first.expired ? '–' : Math.round(first.used) + '%' + (old ? '*' : '');\n\
-          const period = first?.expired ? 'Reset' : (first?.period === 'Week' ? '7d' : first?.period || 'N/A');\n\
-          const used = first?.used || 0;\n\
-          const tick = first?.tick ?? null;\n\
-          const barColor = first?.barColor || '#a2aec0';\n\
+          const { rows, issue } = this._allowanceReading(key);\n\
+          if (issue) return { key, title, issue, value: issue, period: '', ariaLabel: title + ', ' + issue + '. Show details' };\n\
+          const first = rows[0];\n\
+          const value = Math.round(first.used) + '%';\n\
           return {\n\
-            key, title, period, value,\n\
-            empty: !first,\n\
-            expired: !!first?.expired,\n\
-            used,\n\
-            tick,\n\
-            barColor,\n\
-            barStyle: `width:${used}%;background:${barColor}`,\n\
-            extraStyle: tick !== null ? `left:${tick}%;width:${Math.max(0, used - tick)}%` : '',\n\
-            tickStyle: tick !== null ? `left:calc(${tick}% - 0.75px)` : '',\n\
-            ariaLabel: title + ', ' + (!first ? 'Usage unavailable' : first.expired\n\
-              ? 'Waiting for a new reading' : first.period + ', ' + value + ' used' + (old ? ', last reading' : '')),\n\
+            ...first, key, title, issue, value, period: first.period === 'Week' ? '7d' : first.period,\n\
+            ariaLabel: title + ', ' + first.period + ', ' + value + ' used',\n\
           };\n\
         });\n\
       },\n\
-      allowanceRows(key) { return this._allowanceReading(key).rows; },\n\
-      allowanceNotice(key) { return this._allowanceReading(key).notice; },\n\
-      allowanceAge(key) {\n\
-        const { rows, at, old } = this._allowanceReading(key);\n\
-        if (!old || !rows.length) return '';\n\
-        return Number.isFinite(at) ? '* Last reading · ' + this._allowanceClock(at) : '* Reading time unknown';\n\
-      },\n\
+      get allowanceDetail() { return this._allowanceReading(this.allowanceOpen); },\n\
       async loadAllowances(force = false) {\n\
         if (!window.TOKEN || !window.GH) {\n\
           this.allowanceState = 'signed-out';\n\

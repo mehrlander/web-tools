@@ -464,6 +464,30 @@ test('the opened drawer reserves a header embed slot with full-width dock and re
     assert.match(text, /Claude[\s\S]*34%/);
     assert.match(text, /Codex[\s\S]*18%/);
     assert.match(text, /Gemini[\s\S]*52%/);
+    const button = strip.querySelector('[data-fab-allowance-meters] button');
+    const panel = strip.querySelector('[data-fab-allowance-panel]');
+    const current = d.allowanceProviders;
+    const prior = { provider: 'claude', status: 'stale', observedAt: new Date(Date.now() - 86400000).toISOString(),
+      notice: 'Sign in to Claude Code on the Lenovo to connect usage.',
+      windows: [{ id: 'past', usedPercent: 56, durationMinutes: 300, resetsAt: new Date(Date.now() - 60000).toISOString() }] };
+    d.allowanceProviders = [prior];
+    await tick(3);
+    assert.match(button.textContent, /Sign in/);
+    assert.equal(button.querySelector('[aria-hidden]'), null, 'no expired fill or pace tick');
+    button.click();
+    await tick(3);
+    assert.match(panel.textContent, /Sign in to Claude Code on the Lenovo/);
+    assert.match(panel.textContent, /Last reading/);
+    assert.doesNotMatch(panel.textContent, /56%/);
+    d.allowanceProviders = [{ ...prior, notice: '' }];
+    await tick(3);
+    assert.match(button.textContent, /Stale/);
+    assert.match(panel.textContent, /recent usage reading/);
+    d.allowanceProviders = current;
+    await tick(3);
+    assert.match(button.textContent, /34%/);
+    assert.ok(button.querySelector('[aria-hidden]'));
+    assert.doesNotMatch(panel.textContent, /Last reading|Sign in/);
   } finally {
     window.TOKEN = prevToken;
     window.GH = prevGH;
