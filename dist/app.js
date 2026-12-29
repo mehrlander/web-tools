@@ -137817,6 +137817,69 @@ window.FabTuck = {\n\
     return tools;\n\
   }\n\
 \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+  const NOTE_AT = /^ {0,3}\\[\\^([^\\]\\s]+)\\]:/;\n\
+  function footnotes(box, src) {\n\
+    if (!/^ {0,3}\\[\\^[^\\]\\s]+\\]:/m.test(src) || !window.marked?.lexer || box.querySelector('[data-md-notes]')) return;\n\
+    const notes = new Map();\n\
+\n\
+    for (const tok of window.marked.lexer(src)) {\n\
+      if ((tok.type !== 'paragraph' && tok.type !== 'def') || !NOTE_AT.test(tok.raw)) continue;\n\
+      for (const raw of tok.raw.split(/\\n(?= {0,3}\\[\\^[^\\]\\s]+\\]:)/)) {\n\
+        const id = NOTE_AT.exec(raw)[1];\n\
+        if (!notes.has(id)) notes.set(id, raw.replace(NOTE_AT, '').trim());\n\
+      }\n\
+    }\n\
+    if (!notes.size) return;\n\
+    for (const p of box.querySelectorAll(':scope > p')) if (NOTE_AT.test(p.textContent)) p.remove();\n\
+    for (const a of box.querySelectorAll('a')) if (a.textContent[0] === '^' && notes.has(a.textContent.slice(1))) a.replaceWith('[' + a.textContent + ']');\n\
+    box.normalize();\n\
+\n\
+    const seen = [], from = new Map(), rows = new Map();\n\
+    const go = (to) => {\n\
+      to.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
+      to.focus({ preventScroll: true });\n\
+    };\n\
+    const walk = document.createTreeWalker(box, 4), texts = [];\n\
+    while (walk.nextNode()) if (walk.currentNode.data.includes('[^') && !walk.currentNode.parentElement.closest('pre, code, a')) texts.push(walk.currentNode);\n\
+    for (const node of texts) {\n\
+      const parts = node.data.split(/\\[\\^([^\\]\\s]+)\\]/);\n\
+      node.replaceWith(...parts.map((part, i) => {\n\
+        if (i % 2 === 0) return part;\n\
+        if (!notes.has(part)) return '[^' + part + ']';\n\
+        if (!seen.includes(part)) seen.push(part);\n\
+        const n = seen.indexOf(part) + 1;\n\
+        const b = el('button', { type: 'button', class: 'cursor-pointer text-primary', 'data-md-note-ref': n, 'aria-label': 'Note ' + n, text: '[' + n + ']' });\n\
+        b.addEventListener('click', () => { from.set(part, b); go(rows.get(part)); });\n\
+        if (!from.has(part)) from.set(part, b);\n\
+        return el('sup', {}, b);\n\
+      }));\n\
+    }\n\
+    const list = el('ol', { 'data-md-notes': '' });\n\
+    for (const id of [...seen, ...[...notes.keys()].filter((k) => !seen.includes(k))]) {\n\
+      const li = el('li', { tabindex: '-1', class: 'rounded outline-offset-4', html: window.markdownHtml(notes.get(id), { inline: true }) });\n\
+      if (from.has(id)) {\n\
+        const back = el('button', { type: 'button', class: 'cursor-pointer text-primary ml-1', 'aria-label': 'Back to the text', text: '↩' });\n\
+        back.addEventListener('click', () => go(from.get(id)));\n\
+        li.append(back);\n\
+      }\n\
+      rows.set(id, li);\n\
+      list.append(li);\n\
+    }\n\
+    box.append(list);\n\
+  }\n\
+\n\
  \n\
  \n\
  \n\
@@ -137834,6 +137897,7 @@ window.FabTuck = {\n\
   function enhance(box, source, o = {}) {\n\
     if (!box) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
+    footnotes(box, src);\n\
     contain(box, o);\n\
     const full = String(o.full ?? o.edit?.full ?? src);\n\
     const above = full.endsWith(src) ? full.slice(0, full.length - src.length).split('\\n').length - 1 : 0;\n\
