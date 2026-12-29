@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadKit, makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
+import { loadKit, makeWindow, repoRoot, startAlpine, until } from './bootstrap.mjs';
 
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const STORE = 'mehrlander/web-tools-private', ARCHIVE = 'mehrlander/session-histories';
@@ -272,7 +272,7 @@ test('the subagents\' own work is left out where it is large, and read when the 
   const line = box.querySelector('[data-at="left"]');
   assert.match(line.textContent, /not read: 1\.9 GB/);
   line.querySelector('button').click();
-  for (let i = 0; i < 100 && !d.record?.agents.length; i++) await new Promise((r) => setTimeout(r, 5));
+  await until(() => d.record?.agents.length, 'the subagents\' rows');
   assert.deepEqual([d.record.agents.map((a) => a.id).join(), d.record._left, asked(new RegExp(dir + '0002'))], ['a1,a2', undefined, 1]);
 
   fresh();
@@ -291,6 +291,6 @@ test('a record too large to read says its size, shows what its head holds, and r
   await p.readAll();
   assert.deepEqual([p.large, p.turn.n, p.record.prompts.length], [0, 1, 1]);
   box.querySelector('[data-at="large"] button').click();
-  for (let i = 0; i < 100 && !d.record; i++) await new Promise((r) => setTimeout(r, 5));
+  await until(() => d.record, 'the record');
   assert.deepEqual([d.record.prompts.length, d.large], [1, null]);
 });
