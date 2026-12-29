@@ -24163,7 +24163,7 @@ document.addEventListener('alpine:init', function () {\n\
             const what = q.title ? `<span class=\"font-semibold\">${esc(R.plain(q.title))}</span>`\n\
               : `<span class=\"line-clamp-2\">${esc(R.plain(q.text))}</span>`;\n\
             return `<li class=\"flex items-baseline gap-2 px-3 py-1\" data-card-q=\"${q.n}\"><span class=\"w-5 flex-none text-right font-mono text-sm tabular-nums text-base-content/50\">${q.n}</span>`\n\
-              + `<span class=\"min-w-0 flex-1 text-sm leading-snug\">${what}</span><span class=\"badge badge-sm flex-none border ${st.pill}\">${esc(st.label)}</span></li>`;\n\
+              + `<span class=\"min-w-0 flex-1 text-sm leading-snug\">${what}</span>${R.stateBadge(st)}</li>`;\n\
           }).join('') + `</ul>`;\n\
       }\n\
       const cs = this.callIdsOf(r).map((id) => CALLS.get(id)).filter(Boolean).sort((a, b) => b.open - a.open);\n\
@@ -26301,7 +26301,7 @@ document.addEventListener('alpine:init', function () {\n\
       const qu = this.cardOf(key).qu, st = qu && this.qstate(qu.n);\n\
       return window.linkedSwiper.head({ title: this.cardTitle(key) }, i, n, 'section', {\n\
         deck: true, tight, wrap: true,\n\
-        after: st ? `<span class=\"badge badge-sm flex-none border ${st.pill}\">${esc(st.label)}</span>` : '',\n\
+        after: window.InquiryRecords.stateBadge(st),\n\
         beside: qu && !tight && this.waits(qu) ? this.callsFor(qu.n).map((c) => this.callHtml(c)).join('') : '',\n\
       }) + (this.wide ? '' : '<button type=\"button\" class=\"btn btn-ghost btn-sm btn-square flex-none\" aria-label=\"Close\" data-part=\"panel-close\"><i class=\"ph ph-x text-lg\"></i></button>');\n\
     },\n\
@@ -26310,7 +26310,7 @@ document.addEventListener('alpine:init', function () {\n\
       const keys = this.keys(), start = Math.max(0, keys.indexOf(this.at().key));\n\
       const mark = (i) => {\n\
         const qu = this.cardOf(keys[i]).qu;\n\
-        return { title: this.cardTitle(keys[i]), subtitle: qu ? this.qstate(qu.n).label : '', icon: qu ? 'ph-seal-question' : this.parts().find((p) => p.key === keys[i])?.icon };\n\
+        return { title: this.cardTitle(keys[i]), subtitle: qu ? window.InquiryRecords.stateWord(this.qstate(qu.n)) : '', icon: qu ? 'ph-seal-question' : this.parts().find((p) => p.key === keys[i])?.icon };\n\
       };\n\
       const name = (i) => { const m = mark(i); deck.setTitle(m.title); deck.setSubtitle([m.subtitle, this.rec.title].filter(Boolean).join(' · ')); deck.setIcon(m.icon); };\n\
       deck = window.swipeDeck.open({\n\
@@ -123278,6 +123278,8 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -124166,7 +124168,8 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
  \n\
   const STATUS_MARK = {\n\
@@ -124178,12 +124181,15 @@ window.FabTuck = {\n\
   };\n\
   const markOf = (status) => STATUS_MARK[status] || { icon: 'ph-circle', cls: 'text-base-content/40', label: status || 'No status' };\n\
   const QSTATE = {\n\
-    open: { label: 'open', mark: 'border-base-content/40', dot: 'border-base-content/30 text-base-content/60', pill: 'badge-ghost' },\n\
-    positioned: { label: 'positioned', mark: 'border-base-content/40 bg-base-content/40', dot: 'border-base-content/50 bg-base-200 text-base-content', pill: 'badge-ghost' },\n\
+    open: { label: 'open', quiet: true, mark: 'border-base-content/40', dot: 'border-base-content/30 text-base-content/60', pill: 'badge-ghost' },\n\
+    positioned: { label: 'positioned', quiet: true, mark: 'border-base-content/40 bg-base-content/40', dot: 'border-base-content/50 bg-base-200 text-base-content', pill: 'badge-ghost' },\n\
     decided: { label: 'decided', mark: 'border-indigo-500 bg-indigo-500', dot: 'border-indigo-500 bg-indigo-100 text-indigo-800', pill: 'bg-indigo-100 text-indigo-800 border-indigo-300' },\n\
     building: { label: 'building', mark: 'border-sky-400 bg-sky-400', dot: 'border-sky-500 bg-sky-100 text-sky-800', pill: 'bg-sky-100 text-sky-800 border-sky-300' },\n\
     landed: { label: 'landed', mark: 'border-emerald-600 bg-emerald-600', dot: 'border-emerald-600 bg-emerald-600 text-white', pill: 'bg-emerald-100 text-emerald-800 border-emerald-300' },\n\
   };\n\
+\n\
+  const stateWord = (st) => st && !st.quiet ? st.label : '';\n\
+  const stateBadge = (st) => stateWord(st) ? `<span class=\"badge badge-sm flex-none border ${st.pill}\">${escHtml(st.label)}</span>` : '';\n\
 \n\
 \n\
   function addressed(sessions) {\n\
@@ -124240,7 +124246,7 @@ window.FabTuck = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, data, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, stateWord, stateBadge, data, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
     read, addressed, sessions, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
