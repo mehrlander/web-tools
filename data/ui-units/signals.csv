@@ -78,7 +78,7 @@ web-tools:lib/alpineComponents/map.js,web-tools,1649,2,0,0,0,0,0,0,1,1,0,0,0,2,0
 web-tools:lib/alpineComponents/matter-brief.js,web-tools,886,0,0,0,0,0,0,0,0,0,0,0,15,0,0,0,0,0,0,8,call-answer;doc-releases;guide-render;inquiry-records;kept-files;linked-swiper;matters;md-diff;md-doc;propositions;pulls;repo-mark;src-doc;word-counts,,,
 web-tools:lib/alpineComponents/mention.js,web-tools,451,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,,,,
 web-tools:lib/alpineComponents/path-picker.js,web-tools,518,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,,,,
-web-tools:lib/alpineComponents/personas.js,web-tools,236,1,0,0,0,0,0,0,0,0,0,0,4,0,0,2,0,1,3,0,linked-swiper;personas;swipe-deck,,,
+web-tools:lib/alpineComponents/personas.js,web-tools,242,1,0,0,0,0,0,0,0,0,0,0,4,0,0,2,0,1,3,0,linked-swiper;personas;swipe-deck,,,
 web-tools:lib/alpineComponents/powershell-file.js,web-tools,326,0,0,0,1,0,0,0,0,0,0,0,2,0,0,0,0,2,2,1,,,,
 web-tools:lib/alpineComponents/powershell-outpost-view.js,web-tools,2500,1,0,0,2,0,0,0,0,0,0,0,36,0,0,0,0,2,4,1,powershell-language;powershell-match;powershell-outpost;swipe-deck;sync-status;view-declarations,yes,,
 web-tools:lib/alpineComponents/probe-record.js,web-tools,259,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,2,0,guide-render;research-parts,,,
