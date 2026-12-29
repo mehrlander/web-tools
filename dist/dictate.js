@@ -18830,8 +18830,9 @@ window.copy.text = (text) => {\n\
 //     search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,\n\
 //                title, icon, sub, go(S) },\n\
 //     refresh: [{ label, kind, run, last?, default?, remounts? }],\n\
-//     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }\n\
-//              or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },\n\
+//     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }], slots? }\n\
+//              or { default?, tabs: [{ tab, label?, shape, row, key, sources, slots? }] },\n\
+//     item:    () => ({ kind, fill, has }),   the item on screen, for a model with slots\n\
 //   })\n\
 //\n\
 // A second declare for the same id MERGES: a `search` or a `model` given\n\
@@ -18857,6 +18858,10 @@ window.copy.text = (text) => {\n\
 // default with no entry is a tab that shows no rows). A tab written '{name}'\n\
 // stands for every tab the model does not name; without one, a tab the model\n\
 // does not name has no model.\n\
+//\n\
+// `slots` says which property fills each place on the page, so the Data tab can\n\
+// draw the page with the properties' names in place of their values\n\
+// (kits/data-wireframe.js, which gives a slot's form and the page's marks).\n\
 //\n\
 // A view whose tabs live in files of their own declares its model in parts:\n\
 // each file declares the same id with `part: true` and its own `tabs`, and a\n\
@@ -18939,6 +18944,7 @@ window.copy.text = (text) => {\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
+      slots: [].concat(t?.slots || []).filter(s => s && s.key && s.from),\n\
     })).filter(t => t.row && t.sources.length);\n\
     return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
@@ -19076,6 +19082,7 @@ window.copy.text = (text) => {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
+      if (entry.item !== undefined) held.item = entry.item;\n\
       if (entry.model !== undefined) {\n\
         const m = normModel(entry.model);\n\
         held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
@@ -19152,6 +19159,9 @@ window.copy.text = (text) => {\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
       return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
+    // The item on screen, as the view's own `item` gives it; null where none is.\n\
+    itemOf(id = api.modelId()) { try { return views.get(String(id))?.item?.() || null; } catch { return null; } },\n\
+    filled: filledIn,\n\
     // What the page put in its sources' placeholders (THE MODEL, above).\n\
     fill(id, values) {\n\
       const at = fills.get(String(id)) || {};\n\
