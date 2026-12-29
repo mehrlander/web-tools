@@ -84,6 +84,10 @@ window.__app = { powershellOutpostItem: '', syncUrl() {}, goProject() {}, goStag
   pasteAnywhere() { this.pasted++; } };
 document.addEventListener('alpine:init', () => Alpine.store('browser',
   { repo: window.__fixture.repo, ref: 'main', defaultRef: 'main', gh: new window.GH({ repo: window.__fixture.repo, ref: 'main' }) }));
+// x-menu, as lib/alpine-bundle.js has it: this page starts Alpine alone.
+document.addEventListener('alpine:init', () => Alpine.directive('menu', (el, { modifiers }) => {
+  PanelTip.hold(el, () => el.parentElement.querySelector(':scope > button'), { align: modifiers.includes('end') ? 'end' : 'start' });
+}));
 </script>
 ${scripts.map(file => '<script defer src="/lib/' + file + '"></script>').join('\n')}
 <script defer src="/node_modules/alpinejs/dist/cdn.min.js"></script>
