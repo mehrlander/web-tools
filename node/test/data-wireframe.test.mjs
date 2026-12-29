@@ -37,9 +37,9 @@ const open = () => {
       <ul><li data-prop-each="set" data-box="0,300,400,40"><span data-prop="name" data-box="10,300,90,20">a</span></li>
         <li data-prop-each="set" data-box="0,340,400,40"><span data-prop="name" data-box="10,340,90,20">b</span><span data-prop="why" data-box="10,360,90,20">c</span></li></ul>
     </div><div id="host"></div></body></html>` });
+  // own way: the drawing is read from where each element stands, so each needs its own box
   for (const e of window.document.querySelectorAll('[data-box]')) e.getBoundingClientRect = () => RECT(...e.dataset.box.split(',').map(Number));
-  window.Range.prototype.getBoundingClientRect = undefined;
-  runLib(window, 'lib/kits/data-wireframe.js');
+  runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/data-wireframe.js');
   return window;
 };
 const model = { sources: [{ source: 'o/r:p/{name}.json' }, { source: 'o/r:all.csv' }], slots: [

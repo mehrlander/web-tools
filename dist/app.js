@@ -92846,7 +92846,7 @@ return (async () => {\n\
 \n\
 (() => {\n\
   if (window.DataWireframe) return;\n\
-  const esc = (s) => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\n\
+  const esc = (s) => window.esc(s);\n\
   const shown = (r) => r.width > 1 && r.height > 1;\n\
  \n\
 \n\
