@@ -9277,6 +9277,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
  \n\
+ \n\
 \n\
   const HEAD = (v) => `\n\
               <header class=\"flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm text-sm\" :class=\"[${v}.level ? 'mt-0.5 border-b border-base-200 pl-4 pb-0.5 text-base-content/80' : 'border-b border-base-300 pb-0.5', ${v}.matter && ${v}.matter === focusMatter ? 'bg-primary/10' : '']\" data-part=\"group\" :data-docs-head=\"${v}.facet\" :data-docs-head-value=\"${v}.value\" :data-docs-matter=\"${v}.matter || null\" @contextmenu.prevent=\"excludeGroup(${v}.facet, ${v}.value)\">\n\
@@ -9293,17 +9294,20 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
+                    <span x-show=\"${v}.net\" class=\"ml-auto shrink-0 self-center rounded-full px-2 text-sm tabular-nums\" data-docs-matter-net\n\
+                          :class=\"${v}.net?.tone\" :data-title-tip=\"${v}.net?.tip\" x-text=\"${v}.net?.text\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
 \n\
                     <button type=\"button\" @click.stop.prevent=\"copyMatter(${v})\" data-docs-matter-copy\n\
                             class=\"relative shrink-0 self-center cursor-pointer text-base-content/60 hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
+                            :class=\"!${v}.net && 'ml-auto'\"\n\
                             :aria-label=\"copiedMatter === ${v}.matter ? 'Copied' : 'Copy reference to these edits'\" :data-title-tip=\"copiedMatter === ${v}.matter ? 'Copied' : 'Copy reference to these edits'\">\n\
-                      <i class=\"ph text-base\" :class=\"copiedMatter === ${v}.matter ? 'ph-check text-success' : 'ph-copy'\"></i></button>\n\
-\n\
-\n\
-\n\
-                    <span x-show=\"${v}.net\" class=\"ml-auto shrink-0 self-center rounded-full px-2 text-sm tabular-nums\" data-docs-matter-net\n\
-                          :class=\"${v}.net?.tone\" :data-title-tip=\"${v}.net?.tip\" x-text=\"${v}.net?.text\"></span></span>\n\
+                      <i class=\"ph text-base\" :class=\"copiedMatter === ${v}.matter ? 'ph-check text-success' : 'ph-copy'\"></i></button></span>\n\
                 </template>\n\
                 <template x-if=\"!${v}.matter\">\n\
                   <span class=\"flex min-w-0 flex-wrap items-baseline gap-x-2\">\n\
