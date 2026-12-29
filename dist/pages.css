@@ -4778,8 +4778,14 @@
   .z-\[71\] {
     z-index: 71;
   }
+  .z-\[74\] {
+    z-index: 74;
+  }
   .z-\[75\] {
     z-index: 75;
+  }
+  .z-\[76\] {
+    z-index: 76;
   }
   .z-\[79\] {
     z-index: 79;
@@ -7081,6 +7087,9 @@
   }
   .max-w-\[calc\(100vw-2rem\)\] {
     max-width: calc(100vw - 2rem);
+  }
+  .max-w-\[calc\(100vw-7rem\)\] {
+    max-width: calc(100vw - 7rem);
   }
   .max-w-\[min\(20rem\,calc\(100vw-7rem\)\)\] {
     max-width: min(20rem, calc(100vw - 7rem));
@@ -11840,6 +11849,9 @@
   .pl-\[18px\] {
     padding-left: 18px;
   }
+  .pl-\[22px\] {
+    padding-left: 22px;
+  }
   .text-center {
     text-align: center;
   }
@@ -13306,6 +13318,10 @@
   }
   .ring-2 {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .ring-3 {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .ring-4 {
@@ -15943,6 +15959,22 @@
   }
   .data-none\:opacity-40[data-none] {
     opacity: 40%;
+  }
+  .data-on\:border-primary[data-on] {
+    border-color: var(--color-primary);
+  }
+  .data-on\:bg-primary\/10[data-on] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    }
+  }
+  .data-on\:ring-1[data-on] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .data-on\:ring-primary[data-on] {
+    --tw-ring-color: var(--color-primary);
   }
   .data-same\:bg-primary\/25[data-same] {
     background-color: var(--color-primary);
@@ -19629,6 +19661,9 @@
     }
     .pointer-coarse\:h-8 {
       height: calc(var(--spacing) * 8);
+    }
+    .pointer-coarse\:h-11 {
+      height: calc(var(--spacing) * 11);
     }
     .pointer-coarse\:min-h-8 {
       min-height: calc(var(--spacing) * 8);

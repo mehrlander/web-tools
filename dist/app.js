@@ -51850,20 +51850,20 @@ document.addEventListener('alpine:init', function() {\n\
                     <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
                       <h2 x-show=\"!group\" class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
                       <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
-                        <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
+                        <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\" data-props=\"row\"\n\
                              class=\"flex cursor-pointer items-start gap-3 border-b border-base-200 px-4 py-2 hover:bg-base-200/60 aria-selected:bg-primary/10\">\n\
-                          <span x-show=\"p.emoji\" class=\"w-7 shrink-0 text-center text-xl leading-6\" x-text=\"p.emoji\"></span>\n\
-                          <img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-6 shrink-0\">\n\
+                          <span x-show=\"p.emoji\" data-prop=\"glyph\" class=\"w-7 shrink-0 text-center text-xl leading-6\" x-text=\"p.emoji\"></span>\n\
+                          <img x-show=\"p.icon\" data-prop=\"glyph\" :src=\"p.icon\" alt=\"\" class=\"size-6 shrink-0\">\n\
                           <span class=\"min-w-0 flex-1\">\n\
-                            <span class=\"flex items-baseline gap-x-2\"><span class=\"shrink-0 text-base font-medium\" x-text=\"p.label\"></span><span class=\"truncate text-sm text-base-content/60\" x-text=\"p.under\"></span></span>\n\
-                            <span class=\"block truncate text-sm text-base-content/70\" x-text=\"p.line\"></span>\n\
+                            <span class=\"flex items-baseline gap-x-2\"><span class=\"shrink-0 text-base font-medium\" data-prop=\"label\" x-text=\"p.label\"></span><span class=\"truncate text-sm text-base-content/60\" data-prop=\"group\" x-text=\"p.under\"></span></span>\n\
+                            <span class=\"block truncate text-sm text-base-content/70\" data-prop=\"line\" x-text=\"p.line\"></span>\n\
                           </span>\n\
                         </div>\n\
                       </template>\n\
                     </section>\n\
                   </template>\n\
                 </div>\n\
-                <div x-ref=\"card\" data-part=\"detail\" @click=\"onOpen($event)\"></div>\n\
+                <div x-ref=\"card\" data-part=\"detail\" data-props=\"detail\" @click=\"onOpen($event)\"></div>\n\
               </div>\n\
             </section>\n\
           </template>\n\
@@ -51884,8 +51884,50 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
  });\n\
-        window.ViewDeclarations?.declare?.('personas', { refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
+        window.ViewDeclarations?.declare?.('personas', { item: () => this.onScreen(), refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
  \n\
         this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
         if (this.config) this.load();\n\
@@ -51897,6 +51939,12 @@ document.addEventListener('alpine:init', function() {\n\
       hasToken() { return !!window.__app?.hasToken?.(); },\n\
       get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
       get all() { return this.groups.flatMap(g => g.rows); },\n\
+\n\
+ \n\
+      onScreen() {\n\
+        const p = this.rowOf(this.name || this.item), at = this.$root.querySelector(`[data-persona=\"${p?.name}\"] [data-persona-at]`)?.dataset.personaAt;\n\
+        return p && { kind: p.kind, fill: { name: p.name, ...(at ? { path: at } : {}) }, has: { motto: !!p.motto } };\n\
+      },\n\
       rowOf(name) { return this.all.find(p => p.name === name) || null; },\n\
 \n\
       get group() { const k = window.__app?.personaGroup || ''; return this.groups.some(g => g.key === k) ? k : ''; },\n\
@@ -51949,9 +51997,9 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       headHtml(p, i, n, tight) {\n\
         if (!p) return '';\n\
-        const mark = p.emoji ? `<span class=\"mr-2 flex-none text-lg\">${esc(p.emoji)}</span>` : p.icon ? `<img src=\"${esc(p.icon)}\" alt=\"\" class=\"mr-2 size-5 flex-none\">` : '';\n\
+        const mark = p.emoji ? `<span class=\"mr-2 flex-none text-lg\" data-prop=\"glyph\">${esc(p.emoji)}</span>` : p.icon ? `<img src=\"${esc(p.icon)}\" alt=\"\" class=\"mr-2 size-5 flex-none\" data-prop=\"glyph\">` : '';\n\
         const open = `<a href=\"${esc(window.RepoAddress.app({ view: 'personas', persona: p.name }))}\" data-persona-open=\"${esc(p.name)}\" class=\"btn btn-ghost btn-sm btn-square -my-1 flex-none\" aria-label=\"Open as a page\" data-title-tip=\"Open as a page\"><i class=\"ph ph-arrows-out-simple text-lg\"></i></a>`;\n\
-        return mark + window.linkedSwiper.head({ title: p.label }, i, n, 'persona', { tight, slim: true, beside: open });\n\
+        return mark + window.linkedSwiper.head({ title: p.label }, i, n, 'persona', { tight, slim: true, beside: open, prop: 'label' });\n\
       },\n\
     };\n\
   });\n\
@@ -51962,16 +52010,16 @@ document.addEventListener('alpine:init', function() {\n\
     return {\n\
       view, fixed, at: '', err: '', shown: '',\n\
       template: `\n\
-        <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\">\n\
+        <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\" :data-props=\"fixed ? null : 'detail'\">\n\
           <header class=\"shrink-0 px-4\" :class=\"fixed ? 'pt-1' : 'sm:px-6 pt-3'\">\n\
             <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2\">\n\
               <div x-show=\"!fixed\" class=\"flex min-w-0 items-center gap-2.5\" data-part=\"title\">\n\
                 <button type=\"button\" @click=\"back()\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"All personas\" data-title-tip=\"All personas\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
-                <span x-show=\"p?.emoji\" class=\"text-2xl\" x-text=\"p?.emoji\"></span>\n\
-                <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\">\n\
-                <h1 class=\"truncate text-xl font-bold\" x-text=\"p?.label || name\"></h1>\n\
+                <span x-show=\"p?.emoji\" class=\"text-2xl\" data-prop=\"glyph\" x-text=\"p?.emoji\"></span>\n\
+                <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\" data-prop=\"glyph\">\n\
+                <h1 class=\"truncate text-xl font-bold\" data-prop=\"label\" x-text=\"p?.label || name\"></h1>\n\
               </div>\n\
-              <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-slot=\"frame:tabs\">\n\
+              <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-prop=\"tabs\" data-slot=\"frame:tabs\">\n\
                 <template x-for=\"t in tabs\" :key=\"t.k\">\n\
                   <button type=\"button\" role=\"tab\" @click=\"setTab(t.k)\" :aria-selected=\"tab === t.k\" :data-persona-tab=\"t.k\"\n\
                           class=\"flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium\"\n\
@@ -51980,12 +52028,12 @@ document.addEventListener('alpine:init', function() {\n\
               </div>\n\
             </div>\n\
             <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
-              <span x-show=\"p?.motto\" class=\"italic\" x-text=\"p?.motto\"></span>\n\
-              <span x-show=\"p?.figure\" x-text=\"p?.figure\"></span>\n\
+              <span x-show=\"p?.motto\" class=\"italic\" data-prop=\"motto\" x-text=\"p?.motto\"></span>\n\
+              <span x-show=\"p?.figure\" data-prop=\"figure\" x-text=\"p?.figure\"></span>\n\
               <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
-                <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
+                <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\" data-prop=\"program\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
               </template>\n\
-              <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
+              <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session data-prop=\"session\"><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
             </div>\n\
           </header>\n\
           <p x-show=\"err || view.err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err || view.err\"></p>\n\
@@ -51994,15 +52042,15 @@ document.addEventListener('alpine:init', function() {\n\
           <p x-show=\"p?.member && !tabs.length\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No role page or resources yet.</p>\n\
           <ul x-show=\"tab === 'resources'\" class=\"min-h-0 grow divide-y divide-base-200 overflow-y-auto px-4 sm:px-6 pb-8 pt-3\" data-at=\"persona-resources\" data-pattern=\"list\">\n\
             <template x-for=\"r in p?.resources || []\" :key=\"r.at\">\n\
-              <li><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
+              <li data-prop-each=\"resources\"><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
                 <i class=\"ph mt-0.5 text-xl text-base-content/60\" :class=\"r.icon\"></i>\n\
-                <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" x-text=\"r.label\"></span>\n\
-                  <span class=\"block break-words text-sm text-base-content/70\" x-show=\"r.for\" x-text=\"r.for\"></span></span>\n\
-                <span x-show=\"r.reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
+                <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" data-prop=\"resource\" x-text=\"r.label\"></span>\n\
+                  <span class=\"block break-words text-sm text-base-content/70\" x-show=\"r.for\" data-prop=\"resource-for\" x-text=\"r.for\"></span></span>\n\
+                <span x-show=\"r.reloads\" data-prop=\"reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
               </button></li>\n\
             </template>\n\
           </ul>\n\
-          <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc></div>\n\
+          <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc data-prop=\"document\" :data-persona-at=\"doc\"></div>\n\
         </section>`,\n\
       init() { window.mountTemplate(this); },\n\
       get name() { return this.fixed || this.view.name; },\n\
@@ -52037,8 +52085,8 @@ document.addEventListener('alpine:init', function() {\n\
             el.innerHTML = [['insights', 'Insights', 'ph-sparkle'], ['owner', 'The owner', 'ph-user'], ['mistakes', 'Mistakes to avoid', 'ph-warning']]\n\
               .filter(([k]) => memory[k]?.length).map(([k, title, icon]) => `<section class=\"pt-3\" data-memory-list=\"${k}\">\n\
                 <h2 class=\"flex items-center gap-2 pb-1 text-sm font-medium text-base-content/60\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i>${title}</h2>\n\
-                <ul class=\"divide-y divide-base-200\" data-pattern=\"list\">${memory[k].map(e => `<li class=\"py-2.5 text-base\" data-part=\"item\" data-memory-entry=\"${esc(e.id)}\">${window.markdownHtml.line(e.text)}\n\
-                  <span class=\"whitespace-nowrap text-sm text-base-content/50\" data-title-tip=\"${esc((e.seen || []).join(', '))}\">${esc((e.seen || []).map(day).join(', '))}</span></li>`).join('')}</ul></section>`).join('')\n\
+                <ul class=\"divide-y divide-base-200\" data-pattern=\"list\">${memory[k].map(e => `<li class=\"py-2.5 text-base\" data-part=\"item\" data-memory-entry=\"${esc(e.id)}\" data-prop-each=\"memory\"><span data-prop=\"memory-text\">${window.markdownHtml.line(e.text)}</span>\n\
+                  <span class=\"whitespace-nowrap text-sm text-base-content/50\" data-prop=\"memory-seen\" data-title-tip=\"${esc((e.seen || []).join(', '))}\">${esc((e.seen || []).map(day).join(', '))}</span></li>`).join('')}</ul></section>`).join('')\n\
               || '<p class=\"pt-3 text-base text-base-content/60\">No entries yet.</p>';\n\
           } catch (e) {\n\
             el.innerHTML = `<p class=\"pt-3 text-base text-error\">${esc('Could not load it: ' + window.GH.why(e))}</p>`;\n\
@@ -92774,6 +92822,294 @@ return (async () => {\n\
   window.Csv = { parseLine, line, cells, rows, list, split, join };\n\
 })();\n\
 ",
+  "lib/kits/data-wireframe.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+(() => {\n\
+  if (window.DataWireframe) return;\n\
+  const esc = (s) => window.esc(s);\n\
+  const shown = (r) => r.width > 1 && r.height > 1;\n\
+ \n\
+\n\
+  const placeOf = (el) => {\n\
+    const r = el.getBoundingClientRect();\n\
+    if (r.height > 90 || !el.textContent.trim()) return r;\n\
+    const g = el.ownerDocument.createRange();\n\
+    if (!g.getBoundingClientRect) return r;\n\
+    g.selectNodeContents(el);\n\
+    const t = g.getBoundingClientRect(), left = Math.max(r.left, t.left), right = Math.min(r.right, t.right);\n\
+    return t.width > 1 && right > left ? { left, right, top: r.top, bottom: r.bottom, width: right - left, height: r.height } : r;\n\
+  };\n\
+  const pathOf = (s) => s.replace(/^[^:/\\s]+\\/[^:/\\s]+:/, '');\n\
+\n\
+  const COLORS = ['text-sky-600', 'text-amber-600', 'text-emerald-600', 'text-fuchsia-600', 'text-indigo-600', 'text-rose-600', 'text-stone-500'];\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const measure = (win) => {\n\
+    const doc = win.document, out = [];\n\
+    for (const region of ['row', 'detail']) {\n\
+      const all = [...doc.querySelectorAll(`[data-props=\"${region}\"]`)].filter(e => shown(e.getBoundingClientRect()));\n\
+      const root = all.find(e => e.getAttribute('aria-selected') === 'true') || (region === 'detail' ? all[0] : null);\n\
+      if (!root) continue;\n\
+      const R = root.getBoundingClientRect(), found = new Map();\n\
+      const first = new Map();\n\
+      for (const el of root.querySelectorAll('[data-prop]')) {\n\
+        const r = placeOf(el), mid = r.left + r.width / 2;\n\
+        if (!shown(r) || mid < R.left || mid > R.right || el.querySelector('[data-prop]')) continue;\n\
+        const key = el.dataset.prop, item = el.closest('[data-prop-each]'), set = item?.dataset.propEach || '';\n\
+        let up = 0;\n\
+        if (item) {\n\
+          const t = item.getBoundingClientRect().top;\n\
+          if (!first.has(set)) first.set(set, { top: t, items: new Set() });\n\
+          first.get(set).items.add(item);\n\
+          up = t - first.get(set).top;\n\
+        }\n\
+        const held = found.get(key);\n\
+        if (held) { held.n++; held.els.push(el); continue; }\n\
+        const css = win.getComputedStyle(el);\n\
+        found.set(key, { key, n: 1, els: [el], each: set, x: r.left - R.left, y: r.top - R.top - up, w: Math.min(r.width, R.right - r.left), h: r.height,\n\
+          bold: +css.fontWeight >= 500, italic: css.fontStyle === 'italic' });\n\
+      }\n\
+ \n\
+      const slots = [...found.values()], edge = Math.min(...slots.map(s => s.x));\n\
+      for (const s of slots) s.x -= edge;\n\
+      if (slots.length) out.push({ region, w: Math.max(1, R.width - 2 * edge), slots, sets: Object.fromEntries([...first].map(([k, v]) => [k, v.items.size])) });\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+ \n\
+  const lines = (set) => {\n\
+    const out = [];\n\
+    for (const s of [...set.slots].sort((a, b) => a.y - b.y || a.x - b.x)) {\n\
+      const mid = s.y + s.h / 2, at = out.find(l => l.each === s.each && mid > l.top && mid < l.bottom && s.h < 120 && l.bottom - l.top < 120);\n\
+      if (at) at.slots.push(s); else out.push({ top: s.y, bottom: s.y + s.h, each: s.each, slots: [s] });\n\
+    }\n\
+    return out.map(l => ({ ...l, slots: l.slots.sort((a, b) => a.x - b.x) }));\n\
+  };\n\
+\n\
+ \n\
+\n\
+  const slotsFor = (model, item, filled) => {\n\
+    const fill = item?.fill || {}, has = item?.has || {}, src = model?.sources || [], out = {};\n\
+    const words = (s) => String(s || '').replace(/\\{(\\w+)\\}/g, (m, k) => (fill[k] == null ? m : fill[k]));\n\
+    for (const s of model?.slots || []) {\n\
+      const from = (s.from[item?.kind] || s.from.all || []).filter(f => !f.needs || has[f.needs]).map(f => {\n\
+        const at = src.findIndex(x => pathOf(x.source) === f.in), whole = at < 0 ? '' : src[at].source;\n\
+        const real = whole ? (filled?.(whole, fill) || [whole])[0] : '', cut = real.indexOf(':');\n\
+        return { source: whole, repo: cut > 0 ? real.slice(0, cut) : '', file: cut > 0 ? real.slice(cut + 1) : real, field: words(f.field), note: words(f.note), or: !!f.or, color: at < 0 ? '' : COLORS[at % COLORS.length] };\n\
+      });\n\
+      const last = /(?:^|[.\\]])([A-Za-z_]\\w*)(?:\\[\\])?$/.exec(from[0]?.field || '');\n\
+      out[s.key] = { key: s.key, name: s.name || (last && !/\\s/.test(from[0].field) ? last[1] : s.key), says: s.name || s.key, from };\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+  let ring = null;\n\
+  const unring = () => { if (!ring) return; cancelAnimationFrame(ring.raf); ring.box.remove(); ring.chip?.remove(); ring.off?.(); ring = null; };\n\
+  const frameAt = (win) => { if (win === window) return { left: 0, top: 0 }; try { return win.frameElement.getBoundingClientRect(); } catch { return { left: 0, top: 0 }; } };\n\
+  const drawRing = (win, els, { chip, color = '' } = {}) => {\n\
+    unring();\n\
+    const box = document.createElement('div');\n\
+    box.dataset.wireRing = ''; box.className = 'pointer-events-none fixed inset-0 z-[74] overflow-hidden';\n\
+    const on = els.filter(e => e.isConnected && shown(e.getBoundingClientRect())).slice(0, 40);\n\
+    box.innerHTML = on.map(() => '<div class=\"absolute rounded-md bg-primary/10 ring-3 ring-primary\"></div>').join('');\n\
+    document.body.append(box);\n\
+    ring = { box, els: on };\n\
+    if (chip && on.length) {\n\
+      const b = ring.chip = document.createElement('button');\n\
+      b.type = 'button'; b.dataset.wireChip = '';\n\
+      b.className = 'fixed z-[76] flex max-w-[calc(100vw-7rem)] cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-left text-sm text-primary-content shadow-lg';\n\
+      b.innerHTML = chip.html; b.addEventListener('click', (ev) => { ev.stopPropagation(); unring(); chip.back(); });\n\
+      document.body.append(b);\n\
+      const away = (ev) => { if (!b.contains(ev.target)) unring(); };\n\
+      setTimeout(() => { if (ring?.chip === b) { document.addEventListener('click', away, true); ring.off = () => document.removeEventListener('click', away, true); } }, 50);\n\
+    }\n\
+    const follow = () => {\n\
+      if (!ring || ring.box !== box) return;\n\
+      if (!on.some(e => e.isConnected)) return unring();\n\
+      const o = frameAt(win);\n\
+      on.forEach((e, i) => {\n\
+        const r = placeOf(e), d = box.children[i], p = 2;\n\
+        const l = Math.max(p, r.left - p), t = Math.max(p, r.top - p), w = Math.min(win.innerWidth - p, r.right + p) - l, h = Math.min(win.innerHeight - p, r.bottom + p) - t;\n\
+        d.style.cssText = `left:${o.left + l}px;top:${o.top + t}px;width:${Math.max(0, w)}px;height:${Math.max(0, h)}px`;\n\
+        d.hidden = !shown(r) || w <= 0 || h <= 0;\n\
+      });\n\
+      const c = ring.chip;\n\
+      if (c) {\n\
+ \n\
+        const h = c.offsetHeight, low = window.innerHeight - h - 48, last = placeOf(chip.of || on[0]);\n\
+        c.style.left = '12px';\n\
+        c.style.top = (last.height < 90 && o.top + last.bottom > low - 8 && o.top + last.top < low + h ? 12 : low) + 'px';\n\
+      }\n\
+      ring.raf = requestAnimationFrame(follow);\n\
+    };\n\
+    follow();\n\
+  };\n\
+\n\
+\n\
+  let again = '';\n\
+  const mount = (host, { win = window, model, item, filled, source, aside, show, back }) => {\n\
+    let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false;\n\
+    const boxes = (key) => [...host.querySelectorAll(`[data-wire=\"${key}\"]`)];\n\
+\n\
+\n\
+    const fieldOf = (k) => { const f = slots[k]?.from[0]; return f?.field ? f.source + ' ' + f.field : ''; };\n\
+    const kin = (key) => {\n\
+      const home = regions.filter(r => r.slots.some(s => s.key === key)), f = fieldOf(key);\n\
+      return [key, ...regions.filter(r => !home.includes(r)).flatMap(r => r.slots.map(s => s.key)).filter(k => f && fieldOf(k) === f)];\n\
+    };\n\
+    const elsOf = (key) => { const ks = kin(key); return regions.flatMap(r => r.slots.filter(s => ks.includes(s.key)).flatMap(s => s.els)); };\n\
+\n\
+    const mark = (key, file) => {\n\
+      const ks = key ? kin(key) : [];\n\
+      host.querySelectorAll('[data-wire]').forEach(b => {\n\
+        const on = key ? ks.includes(b.dataset.wire) : !!file && slots[b.dataset.wire]?.from.some(f => f.source === file);\n\
+        b.toggleAttribute('data-on', on);\n\
+      });\n\
+      source?.(key ? (slots[key]?.from || []).map(f => f.source) : []);\n\
+    };\n\
+    const hover = (key) => { if (open || lit === key) return; lit = key; mark(key); key ? drawRing(win, elsOf(key)) : unring(); };\n\
+    const closeTip = () => { held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
+\n\
+    const box = (s, w) => {\n\
+      const d = slots[s.key] || { name: s.key, from: [] }, tall = s.h > 90;\n\
+      const files = [...new Map(d.from.filter(f => !f.or && f.color).map(f => [f.source, f])).values()];\n\
+      return `<button type=\"button\" data-wire=\"${esc(s.key)}\" aria-label=\"${esc(d.name + ', ' + d.says)}\" style=\"flex:${Math.max(1, Math.round(100 * s.w / w))} 1 auto${tall ? ';min-height:' + Math.round(Math.min(150, 64 + s.h / 8)) + 'px' : ''}\"\n\
+        class=\"inline-flex min-w-0 max-w-full cursor-pointer ${tall ? 'items-start pt-1.5' : 'items-center'} gap-1 rounded border border-base-300 bg-base-100 px-1.5 py-0.5 text-left text-[13px] leading-5 pointer-coarse:min-h-9 hover:border-primary data-on:border-primary data-on:bg-primary/10 data-on:ring-1 data-on:ring-primary\">\n\
+        ${files.map(f => `<i class=\"ph-fill ph-circle text-[8px] ${tall ? 'mt-1.5' : ''} ${f.color}\" aria-hidden=\"true\"></i>`).join('')}<span class=\"truncate ${s.bold ? 'font-semibold' : ''} ${s.italic ? 'italic' : ''}\">${esc(d.name)}</span>${s.n > 1 && !s.each ? `<span class=\"text-xs tabular-nums text-base-content/60\">×${s.n}</span>` : ''}</button>`;\n\
+    };\n\
+\n\
+    const line = (l, w) => {\n\
+      let x = 0, h = '';\n\
+      for (const s of l.slots) {\n\
+        const gap = Math.round(100 * (s.x - x) / w);\n\
+        if (gap > 3 && s.x - x > 20) h += `<span aria-hidden=\"true\" style=\"flex:${gap} 1 0\"></span>`;\n\
+        h += box(s, w); x = s.x + s.w;\n\
+      }\n\
+      const rest = Math.round(100 * (w - x) / w);\n\
+      return `<div class=\"flex flex-wrap items-center gap-1\">${h}${rest > 3 ? `<span aria-hidden=\"true\" style=\"flex:${rest} 1 0\"></span>` : ''}</div>`;\n\
+    };\n\
+    const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'] };\n\
+    const draw = () => {\n\
+      if (dead) return;\n\
+      regions = measure(win);\n\
+      const it = item?.() || null;\n\
+      slots = slotsFor(model(), it, filled);\n\
+      const next = JSON.stringify([it?.kind, it?.fill, slots, regions.map(r => [r.region, Math.round(r.w), r.sets, r.slots.map(s => [s.key, s.n, Math.round(s.x / 8), Math.round(s.y / 8), Math.round(s.w / 8), Math.round(s.h / 8)])])]);\n\
+      if (next === sig) return;\n\
+      sig = next;\n\
+      const was = open; closeTip();\n\
+      host.hidden = !regions.length;\n\
+      host.innerHTML = regions.map(r => {\n\
+        const [icon, name] = REGION[r.region];\n\
+        let html = '', set = '';\n\
+        for (const l of lines(r)) {\n\
+          if (l.each !== set) { if (set) html += '</div></div>'; set = l.each;\n\
+            if (set) html += `<div class=\"flex items-start gap-1.5\">${r.sets[set] > 1 ? `<span class=\"order-last w-7 pt-1 text-xs tabular-nums text-base-content/60\">×${r.sets[set]}</span>` : ''}<div class=\"min-w-0 grow space-y-1 border-l-2 border-base-300 pl-1.5\">`; }\n\
+          html += line(l, r.w);\n\
+        }\n\
+        if (set) html += '</div></div>';\n\
+        return `<div data-wire-region=\"${r.region}\"><div class=\"flex items-center gap-1.5 pb-1 text-[13px] font-medium\"><i class=\"ph ${icon} text-base text-base-content/60\" aria-hidden=\"true\"></i>${name}</div>\n\
+          <div class=\"space-y-1 rounded-lg border border-base-300 bg-base-200/50 p-1.5\">${html}</div></div>`;\n\
+      }).join('');\n\
+      if (was && boxes(was)[0]) pick(was, boxes(was)[0], false);\n\
+\n\
+      const to = again; again = '';\n\
+      if (to) setTimeout(() => { const b = !dead && !open && boxes(to)[0]; if (b) pick(to, b, false); }, 400);\n\
+    };\n\
+\n\
+\n\
+    const tipHtml = (d, now, hidden) => `\n\
+      <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
+        ${hidden ? `<button type=\"button\" data-wire-show class=\"btn btn-primary btn-sm shrink-0 font-normal pointer-coarse:h-11\"><i class=\"ph ph-crosshair text-base\" aria-hidden=\"true\"></i>Show on the page</button>` : ''}</div>\n\
+      <div class=\"space-y-2.5 px-3 py-2.5 text-[13px]\">\n\
+        ${now ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
+        ${d.from.map(f => `<div data-wire-from>\n\
+          ${f.or ? '<div class=\"text-base-content/60\">where that is empty</div>' : ''}\n\
+          ${f.file ? `<a class=\"flex items-start gap-1.5 hover:text-primary\" target=\"_blank\" rel=\"noopener\" ${f.repo && !/[{]/.test(f.repo + f.file) ? `href=\"${esc(window.RepoAddress?.github?.blob?.(f.repo, 'main', f.file) || '')}\"` : ''}>\n\
+            <i class=\"ph-fill ph-circle mt-1.5 shrink-0 text-[10px] ${f.color}\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block break-all font-mono\">${esc(f.file)}</span><span class=\"block text-base-content/60\">${esc(f.repo)}</span></span></a>` : ''}\n\
+          ${f.field ? `<div class=\"flex items-start gap-1.5 pt-0.5\"><i class=\"ph ph-brackets-curly mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Property\"></i><span class=\"min-w-0 break-words font-medium ${/\\s/.test(f.field) ? '' : 'font-mono'}\">${esc(f.field)}</span></div>` : ''}\n\
+          ${f.note ? `<div class=\"pt-0.5 text-base-content/70 ${f.file ? 'pl-[22px]' : ''}\">${esc(f.note)}</div>` : ''}</div>`).join('') || '<p>No source is declared for this value.</p>'}\n\
+      </div>`;\n\
+    const pick = (key, from, scroll = true) => {\n\
+      const same = open === key;\n\
+      closeTip();\n\
+      if (same) return;\n\
+      open = key; lit = '';\n\
+      const d = slots[key] || { name: key, says: key, from: [] }, els = elsOf(key), el = regions.findLast(r => r.slots.some(s => s.key === key))?.slots.find(s => s.key === key).els[0];\n\
+      if (scroll) el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });\n\
+      mark(key); drawRing(win, els);\n\
+      const cover = aside?.()?.getBoundingClientRect?.(), o = frameAt(win);\n\
+      const hid = !!cover && els.every(e => { const r = e.getBoundingClientRect(); return o.left + r.left + Math.min(r.width / 2, 60) > cover.left; });\n\
+      tip = document.createElement('div');\n\
+      tip.dataset.wireTip = key;\n\
+      tip.className = 'fixed z-[90] overflow-y-auto rounded-xl border border-base-300 bg-base-100 text-base-content shadow-xl';\n\
+      tip.innerHTML = tipHtml(d, (el?.innerText ?? el?.textContent ?? '').replace(/\\s+/g, ' ').trim(), hid);\n\
+      document.body.append(tip);\n\
+      window.PanelTip?.place(from, tip, { width: 328, gutter: 10, apply: true });\n\
+      held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], label: 'data property' });\n\
+      tip.querySelector('[data-wire-show]')?.addEventListener('click', () => {\n\
+        const file = d.from[0]?.file || '';\n\
+        closeTip(); show?.();\n\
+        el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });\n\
+        drawRing(win, els, { chip: { of: el, html: `<i class=\"ph ph-arrow-u-up-left text-lg\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block font-semibold\">${esc(d.name)}</span>${file ? `<span class=\"block truncate opacity-90\">${esc(file)}</span>` : ''}</span>`, back: () => { again = key; back?.(); } } });\n\
+      });\n\
+    };\n\
+\n\
+    const onClick = (ev) => { const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b); };\n\
+    const over = (ev) => { if (ev.pointerType !== 'touch') hover(ev.target.closest('[data-wire]')?.dataset.wire || ''); };\n\
+    const leave = () => hover('');\n\
+\n\
+    const onPage = (ev) => {\n\
+      if (open || ev.pointerType === 'touch' || host.contains(ev.target)) return;\n\
+      const el = ev.target.closest?.('[data-props] [data-prop]'), key = el && elsOf(el.dataset.prop).includes(el) ? el.dataset.prop : '';\n\
+      if (key !== lit) { lit = key; mark(key); unring(); }\n\
+    };\n\
+    host.addEventListener('click', onClick); host.addEventListener('pointerover', over); host.addEventListener('pointerleave', leave);\n\
+    win.document.addEventListener('pointerover', onPage);\n\
+\n\
+ \n\
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => { draw(); timer = setTimeout(draw, 500); }, 120); };\n\
+    const MO = win.MutationObserver;\n\
+    if (MO) {\n\
+      seen = new MO(ms => { if (ms.some(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && !t.closest('[data-fab-viewport],[data-wire-ring],[data-wire-tip],[data-wire-chip]') && t !== document.body; })) later(); });\n\
+      seen.observe(win.document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'data-props'] });\n\
+    }\n\
+    win.addEventListener('resize', later);\n\
+    draw();\n\
+    return { draw, mark, get open() { return open; },\n\
+      destroy() { dead = true; clearTimeout(timer); seen?.disconnect(); win.removeEventListener('resize', later); win.document.removeEventListener('pointerover', onPage); if (tip || lit) { closeTip(); unring(); } host.replaceChildren(); } };\n\
+  };\n\
+\n\
+  window.DataWireframe = { mount, measure, lines, slotsFor, COLORS, unring };\n\
+})();\n\
+",
   "lib/kits/dated-store.js": "\n\
  \n\
 \n\
@@ -106326,7 +106662,15 @@ window.FabData = {\n\
                         this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; },\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; this.wired(D, id, mine); },\n\
+                      // The drawing of the item on screen, for a model with slots (kits/data-wireframe.js).\n\
+                      wire: null, drawn: '', lit: [], dead: false, wired(D, id, mine) {\n\
+                        const key = mine && this.m?.slots?.length && !this.pick ? id + ' ' + this.m.tab : '';\n\
+                        if (key === this.drawn) { this.wire?.draw(); return; }\n\
+                        this.wire?.destroy(); this.wire = null; this.drawn = key;\n\
+                        if (key) this.drawWire(this.$refs.wire, D, () => this.m, (at) => { this.lit = at; }).then(w => { if (this.dead || this.drawn !== key) w?.destroy(); else this.wire = w; }); },\n\
+                      destroy() { this.dead = true; this.wire?.destroy(); },\n\
+                      dot(s) { return this.wire && this.m ? window.DataWireframe.COLORS[this.m.sources.findIndex(x => x.source === s.source) % window.DataWireframe.COLORS.length] : ''; },\n\
                       name: '', page: false, file: '', own: null, files: false,\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
@@ -106364,6 +106708,7 @@ window.FabData = {\n\
                                 @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
+                    <div x-ref=\"wire\" x-show=\"drawn\" class=\"space-y-3 pt-1 pb-3\" data-fab-data-wire></div>\n\
                     <template x-if=\"own\">\n\
                       <div class=\"space-y-2 pb-2\" data-fab-data-record>\n\
                         <div>\n\
@@ -106418,8 +106763,9 @@ window.FabData = {\n\
                           <div data-fab-data-sources :data-group=\"g.k\">\n\
                             <div class=\"text-[13px] font-medium border-t border-base-200 pt-2\" x-text=\"g.label\"></div>\n\
                             <template x-for=\"s in g.items\" :key=\"s.source\">\n\
-                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\" data-fab-data-source :data-role=\"s.role\" :data-state=\"s.state\">\n\
-                                <i class=\"ph text-base shrink-0 mt-0.5 text-base-content/50\" :class=\"icon(s)\" :data-title-tip=\"kind(s)\" :aria-label=\"kind(s)\"></i>\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\" data-fab-data-source :data-role=\"s.role\" :data-state=\"s.state\"\n\
+                                   :class=\"lit.includes(s.source) && 'rounded bg-primary/10'\" @pointerenter=\"wire?.mark('', s.source)\" @pointerleave=\"wire?.mark(wire.open)\">\n\
+                                <i class=\"ph shrink-0\" :class=\"dot(s) ? 'ph-fill ph-circle mt-1.5 mx-0.5 text-[12px] ' + dot(s) : 'text-base mt-0.5 text-base-content/50 ' + icon(s)\" :data-title-tip=\"kind(s)\" :aria-label=\"kind(s)\"></i>\n\
                                 <div class=\"grow min-w-0\">\n\
                                   <template x-for=\"n in names(s)\" :key=\"n\"><div class=\"font-mono text-[13px] break-all\" x-text=\"n\"></div></template>\n\
                                   <div class=\"text-[12px] text-base-content/55 flex flex-wrap gap-x-2\">\n\
@@ -106456,6 +106802,15 @@ window.FabData = {\n\
  \n\
 \n\
       openData() {},\n\
+      async drawWire(host, D, model, source) {\n\
+        try {\n\
+          const W = await this._need('kits/data-wireframe.js', 'DataWireframe');\n\
+          await this._need('kits/panel-tip.js', 'PanelTip');\n\
+          if (!host?.isConnected) return null;\n\
+          return W.mount(host, { model, source, item: () => D.itemOf(), filled: D.filled, aside: () => host.closest('[data-fab-data-pane]'),\n\
+            show: () => this.close(), back: () => { this.activeTab = 'data'; this.open = true; } });\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-data.js', why: 'The drawing of the page is left out of the Data tab' }); return null; }\n\
+      },\n\
  \n\
       srcRepo(s) { const i = s.source.indexOf(':'); return s.kind === 'file' && i > 0 ? s.source.slice(0, i) : ''; },\n\
       srcPath(s) { const i = s.source.indexOf(':'); return s.kind === 'file' && i > 0 ? s.source.slice(i + 1) : s.source; },\n\
@@ -127439,7 +127794,7 @@ window.FabTuck = {\n\
 \n\
 \n\
     const pill = name.pill != null && name.pill !== '';\n\
-    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : !o.wrap ? 'truncate' : o.tight ? 'line-clamp-2' : ''}\" data-title-tip=\"${esc(full)}\">`\n\
+    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : !o.wrap ? 'truncate' : o.tight ? 'line-clamp-2' : ''}\" data-title-tip=\"${esc(full)}\"${o.prop ? ` data-prop=\"${esc(o.prop)}\"` : ''}>`\n\
       + lead\n\
       + (pill\n\
         ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\
@@ -144381,7 +144736,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -144423,7 +144778,7 @@ ${body.outerHTML}\n\
       const s = standing[m.name] || {}, dir = DIR + m.name + '/', reload = new Set((s.context || []).map(addressOf));\n\
       const resources = (m.resources || []).map(r => ({ ...r, label: labelOf(r.at), icon: iconOf(r.at), reloads: reload.has(r.at) }));\n\
       const has = (f) => files.includes(dir + f), own = (m.programs || []).map(n => programs[n] || { name: n, label: n, emoji: '' });\n\
-      return { name: m.name, member: true, label: s.label || m.label || m.name, emoji: s.emoji || m.emoji || '', icon: '', motto: m.motto || '', figure: m.figure || '',\n\
+      return { kind: 'member', name: m.name, member: true, label: s.label || m.label || m.name, emoji: s.emoji || m.emoji || '', icon: '', motto: m.motto || '', figure: m.figure || '',\n\
         line: m.motto || m.figure || '', under: own.map(p => p.label).join(', '), programs: own, session: s.session || '', resources,\n\
         tabs: [\n\
           has('role.md') && { k: 'role', n: 'Role', i: 'ph-identification-card', at: HOME + ':' + dir + 'role.md' },\n\
@@ -144439,7 +144794,7 @@ ${body.outerHTML}\n\
     const seat = (s, at, more) => {\n\
       const reads = (s.context || []).map(addressOf), memory = reads.find(a => /\\/memory\\.json$/.test(a));\n\
       const resources = reads.filter(a => a !== memory).map(a => ({ at: a, for: '', label: labelOf(a), icon: iconOf(a), reloads: true }));\n\
-      return { name: s.name, member: true, label: s.label || s.name, emoji: s.emoji || '', icon: '', motto: '', figure: '', line: '', under: '', session: s.session || '', resources, ...more,\n\
+      return { kind: 'program', name: s.name, member: true, label: s.label || s.name, emoji: s.emoji || '', icon: '', motto: '', figure: '', line: '', under: '', session: s.session || '', resources, ...more,\n\
         tabs: [\n\
           { k: 'role', n: 'Charter', i: 'ph-scroll', at },\n\
           resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
@@ -144448,13 +144803,13 @@ ${body.outerHTML}\n\
     };\n\
     const seats = [\n\
       ...(config?.programs || []).filter(p => p.session).map(p => seat(p, charter(p.name), { line: p.scope || p.note || '', programs: [programs[p.name]] })),\n\
-      ...(config?.standing || []).filter(s => !folk.has(s.name) && s.page).map(s => seat(s, addressOf(s.page.includes(':') ? s.page : HOME + ':' + s.page), { under: 'Domain', programs: programs.domain ? [programs.domain] : [] })),\n\
+      ...(config?.standing || []).filter(s => !folk.has(s.name) && s.page).map(s => seat(s, addressOf(s.page.includes(':') ? s.page : HOME + ':' + s.page), { kind: 'subject', under: 'Domain', programs: programs.domain ? [programs.domain] : [] })),\n\
     ];\n\
     const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks);\n\
 \n\
     const one = (row, at) => ({ emoji: '', icon: '', resources: [], programs: [], ...row, tabs: [{ k: 'doc', n: 'Document', i: 'ph-file-text', at }] });\n\
     const sheets = sheetsOf(readme).filter(s => !shown.has(HOME + ':' + DIR + s.file + '.md'));\n\
-    const sheet = (s) => one({ name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
+    const sheet = (s) => one({ kind: s.lens ? 'lens' : 'voice', name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
     const subs = agents.filter(a => a.kind === 'definition' && !shown.has(HUB + ':' + a.path));\n\
     return [\n\
       { key: 'cabinet', label: 'Cabinet', icon: 'ph-users-three', rows: cabinet },\n\
@@ -144463,7 +144818,7 @@ ${body.outerHTML}\n\
       { key: 'lenses', label: 'Analysis lenses', icon: 'ph-eyeglasses', rows: sheets.filter(s => s.lens).map(sheet) },\n\
       { key: 'agents', label: 'Subagents', icon: 'ph-robot', rows: subs.map(a => {\n\
         const name = a.id.split(':').pop();\n\
-        return one({ name, label: (name[0].toUpperCase() + name.slice(1)).replace(/-/g, ' '), line: a.role, under: a.team, icon: a.icon ? ICONS + a.icon : '' }, HUB + ':' + a.path);\n\
+        return one({ kind: 'agent', name, label: (name[0].toUpperCase() + name.slice(1)).replace(/-/g, ' '), line: a.role, under: a.team, icon: a.icon ? ICONS + a.icon : '' }, HUB + ':' + a.path);\n\
       }) },\n\
     ].filter(g => g.rows.length);\n\
   };\n\
@@ -179952,17 +180307,12 @@ window.StageTransform = {\n\
 \n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -179971,11 +180321,21 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
 \n\
  \n\
  \n\
  \n\
 \n\
+\n\
+\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -180058,6 +180418,7 @@ window.StageTransform = {\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
+      slots: [].concat(t?.slots || []).filter(s => s && s.key && s.from),\n\
     })).filter(t => t.row && t.sources.length);\n\
     return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
@@ -180195,6 +180556,7 @@ window.StageTransform = {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
+      if (entry.item !== undefined) held.item = entry.item;\n\
       if (entry.model !== undefined) {\n\
         const m = normModel(entry.model);\n\
         held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
@@ -180271,6 +180633,9 @@ window.StageTransform = {\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
       return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
+\n\
+    itemOf(id = api.modelId()) { try { return views.get(String(id))?.item?.() || null; } catch { return null; } },\n\
+    filled: filledIn,\n\
 \n\
     fill(id, values) {\n\
       const at = fills.get(String(id)) || {};\n\

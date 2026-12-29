@@ -4517,8 +4517,14 @@
   .z-\[70\] {
     z-index: 70;
   }
+  .z-\[74\] {
+    z-index: 74;
+  }
   .z-\[75\] {
     z-index: 75;
+  }
+  .z-\[76\] {
+    z-index: 76;
   }
   .z-\[80\] {
     z-index: 80;
@@ -6542,6 +6548,9 @@
   .max-w-\[calc\(100vw-2rem\)\] {
     max-width: calc(100vw - 2rem);
   }
+  .max-w-\[calc\(100vw-7rem\)\] {
+    max-width: calc(100vw - 7rem);
+  }
   .max-w-fit {
     max-width: fit-content;
   }
@@ -7473,6 +7482,11 @@
     --tw-space-y-reverse: 0;
     margin-block-start: calc(calc(var(--spacing) * 2) * var(--tw-space-y-reverse));
     margin-block-end: calc(calc(var(--spacing) * 2) * calc(1 - var(--tw-space-y-reverse)));
+  }
+  :where(.space-y-2\.5 > :not(:last-child)) {
+    --tw-space-y-reverse: 0;
+    margin-block-start: calc(calc(var(--spacing) * 2.5) * var(--tw-space-y-reverse));
+    margin-block-end: calc(calc(var(--spacing) * 2.5) * calc(1 - var(--tw-space-y-reverse)));
   }
   :where(.space-y-3 > :not(:last-child)) {
     --tw-space-y-reverse: 0;
@@ -10661,6 +10675,9 @@
   .pl-\[18px\] {
     padding-left: 18px;
   }
+  .pl-\[22px\] {
+    padding-left: 22px;
+  }
   .text-center {
     text-align: center;
   }
@@ -11738,6 +11755,9 @@
   .opacity-80 {
     opacity: 80%;
   }
+  .opacity-90 {
+    opacity: 90%;
+  }
   .opacity-100 {
     opacity: 100%;
   }
@@ -11815,6 +11835,10 @@
   }
   .ring-2 {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .ring-3 {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .ring-4 {
@@ -13832,6 +13856,22 @@
   }
   .data-none\:opacity-40[data-none] {
     opacity: 40%;
+  }
+  .data-on\:border-primary[data-on] {
+    border-color: var(--color-primary);
+  }
+  .data-on\:bg-primary\/10[data-on] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    }
+  }
+  .data-on\:ring-1[data-on] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .data-on\:ring-primary[data-on] {
+    --tw-ring-color: var(--color-primary);
   }
   .data-\[more\]\:\[mask-image\:linear-gradient\(to_bottom\,black_calc\(100\%-2rem\)\,transparent\)\][data-more] {
     mask-image: linear-gradient(to bottom,black calc(100% - 2rem),transparent);
@@ -16780,6 +16820,9 @@
     }
     .pointer-coarse\:h-8 {
       height: calc(var(--spacing) * 8);
+    }
+    .pointer-coarse\:h-11 {
+      height: calc(var(--spacing) * 11);
     }
     .pointer-coarse\:min-h-8 {
       min-height: calc(var(--spacing) * 8);
