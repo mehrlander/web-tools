@@ -150223,7 +150223,9 @@
 
 ["comment","The session's first call, and its first wording in a proposition with old decisions.",[],[]],
 
-["comment","Its own decision under a grant is no news; the owner's beside it is.",[],[]]
+["comment","Its own decision under a grant is no news; the owner's beside it is.",[],[]],
+
+["comment","A deeper read of main that the checkout's own history no longer meets.",[],[]]
 ]],
 ["node/test/session-dispatch.test.mjs",[
 ["header",[
@@ -190896,7 +190898,10 @@
 "gigabytes, cut off by the 90 s limit at each try, each try leaving its part",
 "in .git/objects/pack. The depth is the commits the checkout is behind its",
 "last fetched main and a margin for those since, so its own commits keep their",
-"place on main. --shallow-since does not serve: it cuts at that merge itself."
+"place on main. --shallow-since does not serve: it cuts at that merge itself.",
+"Where the checkout's history and main's no longer meet, its commits have no",
+"place to keep, and the count would be the whole of main's history: the margin",
+"alone is the depth."
 ],[],[]],
 
 ["docstring",[
