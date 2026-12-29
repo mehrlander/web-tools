@@ -1,63 +1,63 @@
-command,part,name,required,text
-,does,,,"Holds proposed documentation wording in web-tools-private until the owner decides it, then lands it."
-,run,,,"In a checkout of the document's repository, with web-tools-private beside it. The usual order is draft, review, hold, apply, close. Run it with no arguments for the commands not listed here."
-,changes,,,"propositions/ and doc-drafts/ on web-tools-private main, which it commits and pushes itself. apply writes the document and leaves that commit to the session."
-,argument,--store,,"The doc-holds folder of a web-tools-private checkout, not the checkout itself. Needed only where none is found nearby."
-draft,does,,,"Writes a draft from the edits in the working copy, against main."
-draft,argument,PATH,yes,The edited document.
-draft,argument,-o,,The draft file to write.
-draft,argument,--slug,,Two or three words that name the change.
-draft,argument,--summary,,"What the change is, in one line."
-draft,argument,--why,,"Why it is needed, in 100 characters at most."
-draft,argument,--about,,"What the hold is about, in one line. It also goes in the landing commit."
-draft,argument,--new,,"The document is new, so the draft holds its whole text."
-draft,argument,--base,,"The ref to compare with, where it is not main."
-draft,argument,--branch,,The branch the wording waits on.
-draft,argument,--pr,,The pull request the wording waits on: owner/repo#12.
-draft,argument,--session,,"The short id of the session, where it is not this one."
-draft,refuses,,,"A document that does not differ from main, or one main has changed since the branch was cut."
-review,does,,,"Prints what the critic needs, or records what the critic found."
-review,argument,DRAFT,yes,The draft file.
-review,argument,FILE,,The document.
-review,argument,REPORT,,"The critic's report, a file. Without it, the script reads standard input."
-review,argument,--spans,,"Print each edit's lines for the critic, and record nothing."
-review,argument,--note,,"One line on the latest run, needed to hold after a run that failed."
-review,argument,--answers,,A change and the trips it answers.
-review,argument,--kept,,"A trip left as it is, and why."
-review,argument,--local,,Record without committing the draft.
-review,argument,--base,,"The ref to compare with, where it is not main."
-review,changes,,,"Rebuilds the draft's edits from the working copy, so write each edit's line with why after the last review."
-review,refuses,,,A draft whose committed copy holds more critic runs. Run pull first.
-pull,does,,,"Fetches a committed draft, to record a critic run on it from another session."
-pull,argument,id,yes,The draft's id.
-pull,argument,-o,,The file to write. Use a new one where the draft is already here.
-pull,refuses,,,To write over a file holding what the committed draft lacks.
-why,does,,,Says in one line what each edit does. The owner reads it as the edit's tooltip.
-why,argument,DRAFT,yes,"The draft file, or a held document's id."
-why,argument,N TEXT,yes,"The edit's number, then its line of 100 characters at most. Repeat for each edit."
-hold,does,,,"Files the draft for the owner, and prints its proposition and its page."
-hold,argument,DRAFT,yes,The draft file.
-hold,argument,--proposition,,"The open proposition it joins, by number."
-hold,argument,--new-proposition,,"The title of a new proposition, in place of --proposition."
-hold,argument,--proposition-why,,Why the new proposition is needed.
-hold,argument,--replaces,,"The held document this takes the place of, by id."
-hold,argument,--about,,"What the hold is about, in one line."
-hold,argument,--role,,"The standing role a new proposition belongs to, where it is not the session's own."
-hold,argument,--pairs,,"What the change does: prescriptive or descriptive, joined to new, correct or clarify, as in descriptive-correct. Commas between several."
-hold,refuses,,,"A draft with no critic run, a failed last run with no note, several edits with no line each, or an edit to text another hold edits."
-decisions,does,,,Prints what the owner decided on a held document.
-decisions,argument,id,yes,"The held document, such as 113-1."
-apply,does,,,"Writes the approved edits into the document, and prints the trailers its commit needs."
-apply,argument,id,yes,"The held document, such as 113-1."
-apply,argument,--owner-words,,"The owner's approval, quoted, where it was given in chat."
-apply,argument,--said,,Where and when they said it. Needed with --owner-words.
-apply,argument,--repo-dir,,"A checkout of the document's repository, where it is not this one."
-apply,argument,--proposition,,Apply only this proposition's edits.
-apply,argument,--all-edits,,Has no effect: --owner-words already covers every edit.
-apply,refuses,,,"A hold with no decision, no grant and no quoted approval, or text that main has changed."
-close,does,,,"Records the outcome, once the wording is on main or the owner has turned it down."
-close,argument,id,yes,"The held document, such as 113-1."
-close,argument,DECISION,yes,"released, applied or approved where it landed. Otherwise discarded, withdrawn, replaced, closed or dropped."
-close,argument,NOTE,,"The reason, in one line."
-close,argument,--by,,The assistant that decided it.
-close,argument,--all,,Close it although the owner left an edit undecided.
+command,name,required,text
+*,does,,"Holds proposed documentation wording in web-tools-private until the owner decides it, then lands it."
+*,run,,"In a checkout of the document's repository, with web-tools-private beside it. The usual order is draft, review, hold, apply, close. Run it with no arguments for the commands not listed here."
+*,changes,,"propositions/ and doc-drafts/ on web-tools-private main, which it commits and pushes itself. apply writes the document and leaves that commit to the session."
+*,--store,no,"The doc-holds folder of a web-tools-private checkout, not the checkout itself. Needed only where none is found nearby."
+draft,does,,"Writes a draft from the edits in the working copy, against main."
+draft,PATH,yes,The edited document.
+draft,-o,no,The draft file to write.
+draft,--slug,no,Two or three words that name the change.
+draft,--summary,no,"What the change is, in one line."
+draft,--why,no,"Why it is needed, in 100 characters at most."
+draft,--about,no,"What the hold is about, in one line. It also goes in the landing commit."
+draft,--new,no,"The document is new, so the draft holds its whole text."
+draft,--base,no,"The ref to compare with, where it is not main."
+draft,--branch,no,The branch the wording waits on.
+draft,--pr,no,The pull request the wording waits on: owner/repo#12.
+draft,--session,no,"The short id of the session, where it is not this one."
+draft,refuses,,"A document that does not differ from main, or one main has changed since the branch was cut."
+review,does,,"Prints what the critic needs, or records what the critic found."
+review,DRAFT,yes,The draft file.
+review,FILE,no,The document.
+review,REPORT,no,"The critic's report, a file. Without it, the script reads standard input."
+review,--spans,no,"Print each edit's lines for the critic, and record nothing."
+review,--note,no,"One line on the latest run, needed to hold after a run that failed."
+review,--answers,no,A change and the trips it answers.
+review,--kept,no,"A trip left as it is, and why."
+review,--local,no,Record without committing the draft.
+review,--base,no,"The ref to compare with, where it is not main."
+review,changes,,"Rebuilds the draft's edits from the working copy, so write each edit's line with why after the last review."
+review,refuses,,A draft whose committed copy holds more critic runs. Run pull first.
+pull,does,,"Fetches a committed draft, to record a critic run on it from another session."
+pull,id,yes,The draft's id.
+pull,-o,no,The file to write. Use a new one where the draft is already here.
+pull,refuses,,To write over a file holding what the committed draft lacks.
+why,does,,Says in one line what each edit does. The owner reads it as the edit's tooltip.
+why,DRAFT,yes,"The draft file, or a held document's id."
+why,N TEXT,yes,"The edit's number, then its line of 100 characters at most. Repeat for each edit."
+hold,does,,"Files the draft for the owner, and prints its proposition and its page."
+hold,DRAFT,yes,The draft file.
+hold,--proposition,no,"The open proposition it joins, by number."
+hold,--new-proposition,no,"The title of a new proposition, in place of --proposition."
+hold,--proposition-why,no,Why the new proposition is needed.
+hold,--replaces,no,"The held document this takes the place of, by id."
+hold,--about,no,"What the hold is about, in one line."
+hold,--role,no,"The standing role a new proposition belongs to, where it is not the session's own."
+hold,--pairs,no,"What the change does: prescriptive or descriptive, joined to new, correct or clarify, as in descriptive-correct. Commas between several."
+hold,refuses,,"A draft with no critic run, a failed last run with no note, several edits with no line each, or an edit to text another hold edits."
+decisions,does,,Prints what the owner decided on a held document.
+decisions,id,yes,"The held document, such as 113-1."
+apply,does,,"Writes the approved edits into the document, and prints the trailers its commit needs."
+apply,id,yes,"The held document, such as 113-1."
+apply,--owner-words,no,"The owner's approval, quoted, where it was given in chat."
+apply,--said,no,Where and when they said it. Needed with --owner-words.
+apply,--repo-dir,no,"A checkout of the document's repository, where it is not this one."
+apply,--proposition,no,Apply only this proposition's edits.
+apply,--all-edits,no,Has no effect: --owner-words already covers every edit.
+apply,refuses,,"A hold with no decision, no grant and no quoted approval, or text that main has changed."
+close,does,,"Records the outcome, once the wording is on main or the owner has turned it down."
+close,id,yes,"The held document, such as 113-1."
+close,DECISION,yes,"released, applied or approved where it landed. Otherwise discarded, withdrawn, replaced, closed or dropped."
+close,NOTE,no,"The reason, in one line."
+close,--by,no,The assistant that decided it.
+close,--all,no,Close it although the owner left an edit undecided.

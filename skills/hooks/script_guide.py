@@ -6,9 +6,9 @@
     x.py --help             what the script does, and its commands
     x.py <command> --help   that command alone
 
-Columns: command (empty for the whole script), part, name, required, text. A
-part is does, run, argument, changes or refuses; `name` and `required` are the
-argument's.
+Columns: command (* for the whole script), name, required, text. A name is an
+argument, with `required` yes or no, or one of does, run, changes and refuses,
+with `required` blank.
 node/test/script-guides.test.mjs holds each guide to the arguments its script takes.
 """
 import csv
@@ -23,18 +23,18 @@ def read(script):
         return list(csv.DictReader(fh))
 
 
-def text(script, command=""):
+def text(script, command="*"):
     rows, name = read(script), os.path.basename(script)
     mine = [r for r in rows if r["command"] == command]
-    does = {r["command"]: r["text"] for r in rows if r["part"] == "does"}
-    out = [f"{name} {command}".strip() + ": " + does[command]]
+    does = {r["command"]: r["text"] for r in rows if r["name"] == "does" and not r["required"]}
+    out = [f"{name} {command}".removesuffix(" *") + ": " + does[command]]
     listed = lambda title, pairs: ["", title, *(f"  {a:<{max(len(x) for x, _ in pairs)}}  {b}" for a, b in pairs)] if pairs else []
-    out += listed("Arguments, * required", [(r["name"] + " *" * (r["required"] == "yes"), r["text"]) for r in mine if r["part"] == "argument"])
+    out += listed("Arguments, * required", [(r["name"] + " *" * (r["required"] == "yes"), r["text"]) for r in mine if r["required"]])
     for r in mine:
-        if r["part"] in LABELS:
-            out += ["", f"{LABELS[r['part']]}: {r['text']}"]
-    if not command:
-        out += listed("Commands", [(c, t) for c, t in does.items() if c])
+        if r["name"] in LABELS and not r["required"]:
+            out += ["", f"{LABELS[r['name']]}: {r['text']}"]
+    if command == "*":
+        out += listed("Commands", [(c, t) for c, t in does.items() if c != "*"])
         out += ["", f"For one command: {name} <command> --help"]
     return "\n".join(out)
 
@@ -45,8 +45,8 @@ def answer(script, argv=None):
         return
     try:
         known = {r["command"] for r in read(script)}
-        words = next((a for a in argv if a in known and a), "")
-        if not words and argv[0] not in ("-h", "--help") and not argv[0].startswith("-"):
+        words = next((a for a in argv if a in known), "*")
+        if words == "*" and argv[0] not in ("-h", "--help") and not argv[0].startswith("-"):
             return  # a command the guide does not cover answers for itself
         print(text(script, words))
     except (OSError, KeyError):
