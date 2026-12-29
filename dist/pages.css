@@ -3950,6 +3950,9 @@
       }
     }
   }
+  .\!fixed {
+    position: fixed !important;
+  }
   .absolute {
     position: absolute;
   }
@@ -6491,6 +6494,9 @@
   }
   .max-h-\[min\(38dvh\,18rem\)\] {
     max-height: min(38dvh, 18rem);
+  }
+  .max-h-\[min\(42dvh\,26rem\)\] {
+    max-height: min(42dvh, 26rem);
   }
   .max-h-\[min\(60vh\,26rem\)\] {
     max-height: min(60vh, 26rem);

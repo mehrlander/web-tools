@@ -3763,6 +3763,9 @@
       }
     }
   }
+  .\!fixed {
+    position: fixed !important;
+  }
   .absolute {
     position: absolute;
   }
@@ -6029,6 +6032,9 @@
   }
   .max-h-\[min\(38dvh\,18rem\)\] {
     max-height: min(38dvh, 18rem);
+  }
+  .max-h-\[min\(42dvh\,26rem\)\] {
+    max-height: min(42dvh, 26rem);
   }
   .max-h-\[min\(60vh\,26rem\)\] {
     max-height: min(60vh, 26rem);
@@ -14909,9 +14915,6 @@
     }
     .xl\:columns-2 {
       columns: 2;
-    }
-    .xl\:grid-cols-3 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .xl\:\[--ls-list\:42rem\] {
       --ls-list: 42rem;
