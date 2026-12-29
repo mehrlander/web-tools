@@ -14753,7 +14753,7 @@ const FLOOR_ROWS = {\n\
 \n\
 const FAB_KITS = {\n\
   drawer: { path: 'kits/fab-drawer.js', ns: 'FabDrawer', needs: ['refs', 'guide'],\n\
-    doors: ['ensurePicker'],\n\
+    doors: ['ensurePicker', 'loadAllowances'],\n\
     rests: ['_typeLayers'] },\n\
   newer: { path: 'kits/fab-newer.js', ns: 'FabNewer' },\n\
   refs: { path: 'kits/fab-refs.js', ns: 'FabRefs', needs: ['inspect', 'newer'],\n\
@@ -14940,7 +14940,7 @@ const registerFab = function() {\n\
 \n\
 \n\
         <div :style=\"wrapStyle\"\n\
-             :class=\"(docked ? '!z-[2147483100] ' : '')\n\
+             :class=\"(embedded ? '!z-[2147483100] ' : '')\n\
                      + (padNudge ? 'transition-transform duration-200 ease-out motion-reduce:transition-none ' : '')\n\
                      + (flipGo || dropGlide || dropShift ? 'transition-transform duration-300 ease-out motion-reduce:transition-none ' : '')\n\
                      + (stow === 'out' ? 'transition-[transform,opacity] duration-200 ease-in opacity-0 motion-reduce:transition-none'\n\
@@ -15005,7 +15005,7 @@ const registerFab = function() {\n\
                    : selOffer ? (offRef ? ' ring-2 ring-offset-2 ring-offset-[var(--color-base-100)] ring-[var(--color-warning)]'\n\
                                        : ' ring-2 ring-offset-2 ring-offset-[var(--color-base-100)] ring-[var(--color-primary)]') : '')\n\
                  + (tuckNow && !stow ? ' !hidden' : '')\n\
-                 + (docked ? ' !size-10 !border-transparent !bg-transparent' : '')\">\n\
+                 + (embedded ? ' !size-10 !rounded-xl !border-transparent !bg-transparent hover:!bg-base-200/80 !cursor-pointer' : '')\">\n\
 \n\
 \n\
 \n\
@@ -15021,7 +15021,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-            <button type=\"button\" x-show=\"!hasToken &amp;&amp; !docked\" x-cloak data-fab-token-badge\n\
+            <button type=\"button\" x-show=\"!hasToken &amp;&amp; !embedded\" x-cloak data-fab-token-badge\n\
                     @pointerdown.stop @pointerup.stop @click.stop=\"openTokenCard()\"\n\
                     class=\"absolute -top-1 -right-1 size-5 rounded-full bg-error text-error-content flex items-center justify-center shadow ring-2 ring-[var(--color-base-100)] before:absolute before:-inset-2 before:content-['']\"\n\
                     aria-label=\"No GitHub token in this browser: paste one\"\n\
@@ -15035,7 +15035,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-          <button type=\"button\" x-show=\"pageWalks.length &amp;&amp; !docked &amp;&amp; !tuckNow &amp;&amp; !padOn\" x-cloak data-fab-walk-badge\n\
+          <button type=\"button\" x-show=\"pageWalks.length &amp;&amp; !embedded &amp;&amp; !tuckNow &amp;&amp; !padOn\" x-cloak data-fab-walk-badge\n\
                   @pointerdown.stop @pointerup.stop @click.stop=\"startWalk(pageWalks[0])\"\n\
                   class=\"absolute -top-1.5 -left-1.5 size-6 rounded-full bg-accent text-accent-content flex items-center justify-center shadow ring-2 ring-[var(--color-base-100)] before:absolute before:-inset-2 before:content-['']\"\n\
                   :aria-label=\"pageWalks.length ? 'Start the walkthrough: ' + pageWalks[0] : ''\"\n\
@@ -15208,7 +15208,7 @@ const registerFab = function() {\n\
       get dropCentred() { return !!this.dropShift && this.linkDrop && (!this.linkQuiet || this.linkOver); },\n\
       _readDropShift() {\n\
         this.dropShift = null;\n\
-        if (this.docked || this.tuckNow || this.stow) return;\n\
+        if (this.docked || this.drawerDocked || this.tuckNow || this.stow) return;\n\
         const r = this._wrapRect();\n\
         if (!r || !r.width) return;\n\
         this.dropShift = { dx: window.innerWidth / 2 - (r.left + r.width / 2), dy: window.innerHeight / 2 - (r.top + r.height / 2) };\n\
@@ -15450,15 +15450,20 @@ const registerFab = function() {\n\
             this.openPart('drawer');\n\
             this.ensurePicker();\n\
             this._requestBridgeRegistration();\n\
+            this._syncDrawerSlot(true);\n\
+            if (typeof this.loadAllowances === 'function') this.loadAllowances();\n\
             if (this.activeTab === 'render') this.openAbout();\n\
             else {\n\
               if (this.activeTab === 'inspect') this.openInspect();\n\
 \n\
               if (!this.noteLoaded) this.loadNoteItems();\n\
             }\n\
+          } else {\n\
+            this._clearDrawerSlot(true);\n\
           }\n\
         });\n\
-        this.$watch('bottom', (now, was) => { if (now) { this.floorRelease(); this.bottomLast = now; } this._bottomChanged(now, was); if (!now !== !was) this._liftDocks(!!now || this.footerOn); });\n\
+        this.$watch('partIn.drawer', (ok) => { if (ok && this.open) this._syncDrawerSlot(true); });\n\
+        this.$watch('bottom', (now, was) => { if (now) { this.floorRelease(); this.bottomLast = now; } this._bottomChanged(now, was); if (!now !== !was) this._liftDocks(!!now || this.footerOn); if (this.open) this._syncDrawerSlot(false); });\n\
 \n\
  \n\
 \n\
@@ -15472,7 +15477,7 @@ const registerFab = function() {\n\
           if (window.__ghFiles?.['lib/alpineComponents/fab.js']?.inlined === false) this.openPart('floor');\n\
         });\n\
         on(window, 'web-tools:foot', () => { this.footTick++; });\n\
-        on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
+        on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); if (this.open) this._syncDrawerSlot(false); });\n\
  \n\
 \n\
         on(window, 'look:start', () => { if (this.partIn.dock) this._liftDocks(true); else this.openPart('dock'); });\n\
@@ -15673,6 +15678,8 @@ const registerFab = function() {\n\
         this.joinPart = () => false;\n\
         off.abort();\n\
         this._offConsole?.();\n\
+        cancelAnimationFrame(this._drawerSlotRaf);\n\
+        clearTimeout(this._drawerSlotTimer);\n\
         clearTimeout(this._pageIdentT);\n\
         this.$root?.removeAttribute('data-web-tools-fab');\n\
       },\n\
@@ -16130,7 +16137,9 @@ const registerFab = function() {\n\
       },\n\
       _pageIdentWatch() {\n\
         const again = () => {\n\
-          clearTimeout(this._pageIdentT);\n\
+          cancelAnimationFrame(this._drawerSlotRaf);\n\
+        clearTimeout(this._drawerSlotTimer);\n\
+        clearTimeout(this._pageIdentT);\n\
           this._pageIdentT = setTimeout(() => this._pageIdentRead(), 120);\n\
         };\n\
         for (const type of ['click', 'keyup']) on(document, type, again, { capture: true });\n\
@@ -16217,6 +16226,7 @@ const registerFab = function() {\n\
  \n\
         if (this.down && this.lpFired) return this._ringDrag(e);\n\
         if (!this.down) return;\n\
+        if (this.drawerDocked) return;\n\
         this._pressY = e.clientY;\n\
         const nx = e.clientX - this.sx;\n\
         const ny = e.clientY - this.sy;\n\
@@ -16486,6 +16496,9 @@ const registerFab = function() {\n\
  \n\
  \n\
       lookSlot: null,\n\
+      drawerSlot: null,\n\
+      _drawerSlotRaf: 0,\n\
+      _drawerSlotTimer: 0,\n\
       dockDrag: false,\n\
       flip: null,\n\
       flipGo: false,\n\
@@ -16495,8 +16508,58 @@ const registerFab = function() {\n\
       _lookRaf: 0,\n\
       _preDock: null,\n\
       get docked() { return !!this.lookSlot && !this.dockDrag; },\n\
+      get drawerDocked() { return !!this.open && !!this.drawerSlot && !this.docked && !this.dockDrag; },\n\
+      get embedded() { return this.docked || this.drawerDocked; },\n\
+      _glideFrom(old) {\n\
+        if (!old || this._still()) return;\n\
+        this.flip = null;\n\
+        this.flipGo = false;\n\
+        this.$nextTick(() => {\n\
+          const now = this._wrapRect();\n\
+          if (!now || (!now.width && !now.height)) return;\n\
+          const dx = old.left - now.left;\n\
+          const dy = old.top - now.top;\n\
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;\n\
+          this.flip = { dx, dy };\n\
+          requestAnimationFrame(() => requestAnimationFrame(() => {\n\
+            this.flipGo = true;\n\
+            this.flip = { dx: 0, dy: 0 };\n\
+            clearTimeout(this._drawerSlotTimer);\n\
+            this._drawerSlotTimer = setTimeout(() => { this.flipGo = false; this.flip = null; }, 320);\n\
+          }));\n\
+        });\n\
+      },\n\
+      _syncDrawerSlot(animate = false) {\n\
+        cancelAnimationFrame(this._drawerSlotRaf);\n\
+        if (!this.open || this.docked || this.dockDrag || this.tuckNow) return;\n\
+        const old = animate ? this._wrapRect() : null;\n\
+        const measure = (framesLeft) => {\n\
+          if (!this.open || this.docked || this.dockDrag || this.tuckNow) return;\n\
+          const slot = this.$root?.querySelector?.('[data-fab-drawer-slot]');\n\
+          const r = slot?.getBoundingClientRect?.();\n\
+          if (r && (r.width > 0 || r.height > 0)) {\n\
+            const next = { left: Math.round(r.left + r.width / 2 - 20), top: Math.round(r.top + r.height / 2 - 20) };\n\
+            const changed = !this.drawerSlot || this.drawerSlot.left !== next.left || this.drawerSlot.top !== next.top;\n\
+            if (changed) {\n\
+              this.drawerSlot = next;\n\
+              if (animate && old) this._glideFrom(old);\n\
+            }\n\
+            if (framesLeft > 0) this._drawerSlotRaf = requestAnimationFrame(() => measure(framesLeft - 1));\n\
+          } else if (framesLeft > 0) {\n\
+            this._drawerSlotRaf = requestAnimationFrame(() => measure(framesLeft - 1));\n\
+          }\n\
+        };\n\
+        this.$nextTick(() => measure(animate ? 24 : 2));\n\
+      },\n\
+      _clearDrawerSlot(animate = false) {\n\
+        cancelAnimationFrame(this._drawerSlotRaf);\n\
+        if (!this.drawerSlot) return;\n\
+        const old = animate ? this._wrapRect() : null;\n\
+        this.drawerSlot = null;\n\
+        if (animate && old) this._glideFrom(old);\n\
+      },\n\
       get menuLeft() {\n\
-        const cx = this.docked ? this.lookSlot.left + 28 : windowWidth() - this.HOME - 28 + this.x;\n\
+        const cx = this.docked ? this.lookSlot.left + 28 : this.drawerDocked ? this.drawerSlot.left + 20 : windowWidth() - this.HOME - 28 + this.x;\n\
         return cx < windowWidth() / 2;\n\
       },\n\
       get wrapStyle() {\n\
@@ -16505,12 +16568,12 @@ const registerFab = function() {\n\
           return `left:${this.lookSlot.left}px;top:${this.lookSlot.top}px;right:auto;bottom:auto;transform:`\n\
             + (f ? `translate(${f.dx}px,${f.dy}px)` : 'none');\n\
         }\n\
+        if (this.drawerDocked) {\n\
+          return `left:${this.drawerSlot.left}px;top:${this.drawerSlot.top}px;right:auto;bottom:auto;transform:`\n\
+            + (f ? `translate(${f.dx}px,${f.dy}px)` : 'none');\n\
+        }\n\
         if (this.stow === 'out' || this.stow === 'at') return 'transform:' + this.STOWED;\n\
         if (this.tuckNow) return 'transform:none';\n\
- \n\
-        if (this.open && this.dockBridgeUrl && !this.x && !this.yShown && !this.dropCentred && !f) {\n\
-          return 'right:4px;bottom:' + (this.bottom ? this.launchLift + 'px' : 'var(--deck-bottom, 0px)') + ';transform:scale(.76)';\n\
-        }\n\
         const c = this.dropCentred ? this.dropShift : null;\n\
 \n\
         const lift = this.launchLift, foot = this.footTick >= 0 && !this.bottom && (this.subjectFoot || (lift && getComputedStyle(document.body).getPropertyValue('--fab-bottom').trim()));\n\
@@ -106673,7 +106736,7 @@ window.FabDrawer = {\n\
 \n\
 \n\
           <div x-init=\"_crumbD('d:body')\"\n\
-               class=\"flex-1 min-h-0 bg-base-100 border-l border-base-300 shadow-2xl flex flex-col pointer-events-auto overscroll-contain\">\n\
+               class=\"flex-1 min-h-0 bg-base-100 border-l border-primary/35 shadow-2xl flex flex-col pointer-events-auto overscroll-contain\">\n\
 \n\
 \n\
 \n\
@@ -106789,6 +106852,7 @@ window.FabDrawer = {\n\
                 <button x-show=\"activeTab === 'traffic'\" @click=\"refreshTraffic()\" class=\"btn btn-ghost btn-xs btn-square\" data-title-tip=\"Re-read the meters\" aria-label=\"Re-read\">\n\
                   <i class=\"ph ph-arrows-clockwise\"></i>\n\
                 </button>\n\
+                <span data-fab-drawer-slot class=\"size-9 shrink-0 rounded-xl pointer-events-none\" aria-hidden=\"true\"></span>\n\
               </div>\n\
             </header>\n\
 \n\
@@ -106830,11 +106894,74 @@ window.FabDrawer = {\n\
 \n\
 \n\
 \n\
-            <div data-fab-allowances hidden class=\"shrink-0\"\n\
-                 x-effect=\"$el.toggleAttribute('data-active', open); $dispatch('wt:allowance-drawer')\"></div>\n\
+            <div data-fab-allowances data-native=\"1\" :hidden=\"!allowanceVisible\" class=\"shrink-0 border-t border-base-300 bg-base-100\"\n\
+                 x-effect=\"$el.toggleAttribute('data-active', open); $dispatch('wt:allowance-drawer')\">\n\
+              <div x-show=\"allowanceOpen &amp;&amp; allowanceState === 'ready'\" x-cloak\n\
+                   class=\"max-h-[35dvh] overflow-auto overscroll-contain px-3 py-2.5 border-b border-base-300 text-xs leading-snug\"\n\
+                   role=\"region\" aria-label=\"Allowance details\" data-fab-allowance-panel>\n\
+                <div class=\"flex items-center justify-between gap-2 mb-1.5\">\n\
+                  <span class=\"font-semibold text-[13px]\" x-text=\"allowanceTitle(allowanceOpen) + ' allowance'\"></span>\n\
+                  <button type=\"button\" @click=\"allowanceOpen = ''\" class=\"btn btn-ghost btn-xs btn-square\" aria-label=\"Close allowance details\">\n\
+                    <i class=\"ph ph-x\"></i>\n\
+                  </button>\n\
+                </div>\n\
+                <template x-for=\"row in allowanceRows(allowanceOpen)\" :key=\"row.id\">\n\
+                  <div class=\"mb-2 last:mb-0\">\n\
+                    <div class=\"flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5\">\n\
+                      <span class=\"font-semibold\" x-text=\"row.labelText\"></span>\n\
+                      <span x-text=\"row.expired ? 'Reset passed' : row.usedText\"></span>\n\
+                      <span class=\"ml-auto text-[11px] text-base-content/55\" x-text=\"row.resetText\"></span>\n\
+                    </div>\n\
+                    <div class=\"relative h-1.5 rounded-full bg-base-200 mt-1 overflow-visible\">\n\
+                      <span x-show=\"!row.expired\" class=\"block h-1.5 rounded-full\"\n\
+                            :style=\"row.barStyle\"></span>\n\
+                      <span x-show=\"row.tick !== null &amp;&amp; !row.expired &amp;&amp; row.used > row.tick &amp;&amp; row.used < 90\"\n\
+                            class=\"absolute top-0 h-1.5 rounded-r-full bg-warning\"\n\
+                            :style=\"row.extraStyle\"></span>\n\
+                      <span x-show=\"row.tick !== null\" class=\"absolute -top-0.5 h-2.5 w-[1.5px] rounded-full bg-base-content\"\n\
+                            :style=\"row.tickStyle\"></span>\n\
+                    </div>\n\
+                    <div x-show=\"row.tick !== null\" class=\"text-[11px] text-base-content/55 mt-0.5\"\n\
+                         x-text=\"Math.round(row.tick) + '% of the period has elapsed.'\"></div>\n\
+                  </div>\n\
+                </template>\n\
+                <div x-show=\"!allowanceRows(allowanceOpen).length\" class=\"text-[11px] text-base-content/60\"\n\
+                     x-text=\"allowanceNotice(allowanceOpen) || 'No usage reading available.'\"></div>\n\
+                <div x-show=\"allowanceAge(allowanceOpen)\" class=\"text-[11px] text-base-content/55 mt-1.5\"\n\
+                     x-text=\"allowanceAge(allowanceOpen)\"></div>\n\
+              </div>\n\
+              <div x-show=\"allowanceState === 'ready'\" class=\"grid grid-cols-3 divide-x divide-base-300\"\n\
+                   role=\"group\" aria-label=\"Subscription allowances used\" data-fab-allowance-meters>\n\
+                <template x-for=\"p in allowanceSummaries\" :key=\"p.key\">\n\
+                  <button type=\"button\" @click=\"allowanceOpen = allowanceOpen === p.key ? '' : p.key\"\n\
+                          :aria-expanded=\"allowanceOpen === p.key\"\n\
+                          :aria-label=\"p.ariaLabel\"\n\
+                          class=\"min-w-0 flex flex-col justify-center gap-1 h-8 px-2 text-left transition-colors hover:bg-base-200/70\"\n\
+                          :class=\"allowanceOpen === p.key ? 'bg-base-200' : ''\">\n\
+                    <span class=\"flex items-baseline gap-1 text-[11px] leading-none whitespace-nowrap\">\n\
+                      <b class=\"font-semibold\" x-text=\"p.title\"></b>\n\
+                      <small class=\"text-[9.5px] text-base-content/55\" x-text=\"p.period\"></small>\n\
+                      <strong class=\"ml-auto font-bold tabular-nums\" x-text=\"p.value\"></strong>\n\
+                    </span>\n\
+                    <span class=\"relative block h-1 rounded-full bg-base-200 w-full\" aria-hidden=\"true\">\n\
+                      <span x-show=\"!p.empty &amp;&amp; !p.expired\" class=\"block h-1 rounded-full\"\n\
+                            :style=\"p.barStyle\"></span>\n\
+                      <span x-show=\"p.tick !== null &amp;&amp; !p.expired &amp;&amp; p.used > p.tick &amp;&amp; p.used < 90\"\n\
+                            class=\"absolute top-0 h-1 rounded-r-full bg-warning\"\n\
+                            :style=\"p.extraStyle\"></span>\n\
+                      <span x-show=\"p.tick !== null\" class=\"absolute -top-0.5 h-2 w-[1.5px] rounded-full bg-base-content\"\n\
+                            :style=\"p.tickStyle\"></span>\n\
+                    </span>\n\
+                  </button>\n\
+                </template>\n\
+              </div>\n\
+              <button type=\"button\" x-show=\"allowanceState === 'error' || allowanceState === 'missing'\"\n\
+                      @click=\"loadAllowances(true)\"\n\
+                      class=\"w-full h-8 text-[11px] text-base-content/60 hover:bg-base-200/70 text-center\"\n\
+                      x-text=\"allowanceState === 'missing' ? 'Account usage not published yet · Retry' : 'Usage unavailable · Retry'\"></button>\n\
+            </div>\n\
             <nav data-fab-dock aria-label=\"Favorite links\"\n\
-                 :class=\"dockBridgeUrl ? 'pr-14! pl-1! gap-0! [&_a]:px-0! [&_a]:grow [&_div]:grow' : ''\"\n\
-                 class=\"shrink-0 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-t border-base-300 bg-base-100 pl-2 pr-2 pt-1 pb-[max(0.32rem,env(safe-area-inset-bottom,0px))]\">\n\
+                 class=\"shrink-0 flex items-center justify-between gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-t border-base-300 bg-base-100 px-2 pt-1 pb-[max(0.32rem,env(safe-area-inset-bottom,0px))]\">\n\
               <div class=\"inline-flex items-center gap-0.5 shrink-0\">\n\
                 <a :href=\"homeUrl\" @click.prevent=\"goHome()\" aria-label=\"Web Tools\" data-title-tip=\"Open Web Tools\" data-fab-dock-home\n\
                    class=\"${DOCK_CLS}\">\n\
@@ -106867,7 +106994,18 @@ window.FabDrawer = {\n\
             <div x-init=\"_crumbD('d:end')\" class=\"hidden\"></div>\n\
             </div>` };\n\
   },\n\
-  joined() { this._typeLayers(this.layers, window); },\n\
+  joined() {\n\
+    this._typeLayers(this.layers, window);\n\
+    if (this.open) {\n\
+      this._syncDrawerSlot?.(true);\n\
+      this.loadAllowances?.();\n\
+    }\n\
+  },\n\
+  tokenChanged() {\n\
+    this._allowanceAt = 0;\n\
+    if (window.TOKEN) { if (this.open) this.loadAllowances?.(true); }\n\
+    else { this.allowanceState = 'signed-out'; this.allowanceProviders = []; this.allowanceOpen = ''; }\n\
+  },\n\
   members() {\n\
  \n\
 \n\
@@ -106953,6 +107091,129 @@ window.FabDrawer = {\n\
         try { nav = (shell?.estateNav || []).find(n => n.view === view || (n.views || []).includes(view)) || null; } catch (e) {}\n\
         if (!nav) return pretty(view);\n\
         return nav.view === view ? nav.label : nav.label + ' › ' + pretty(view);\n\
+      },\n\
+      allowanceOpen: '',\n\
+      allowanceState: 'idle',\n\
+      allowanceProviders: [],\n\
+      allowanceObservedAt: '',\n\
+      _allowanceAt: 0,\n\
+      _allowanceBusy: false,\n\
+      get allowanceVisible() {\n\
+        return !!(window.TOKEN && (this.allowanceState === 'ready' || this.allowanceState === 'error' || this.allowanceState === 'missing'));\n\
+      },\n\
+      allowanceTitle(key) {\n\
+        return { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[key] || key;\n\
+      },\n\
+      _allowanceColor(key) {\n\
+        return { claude: '#e57944', codex: '#079b78', gemini: '#4184ed' }[key] || '#64748b';\n\
+      },\n\
+      _allowancePeriod(m) {\n\
+        if (m === 10080) return 'Week';\n\
+        if (!m) return 'Quota';\n\
+        if (m % 1440 === 0) return (m / 1440) + 'd';\n\
+        if (m % 60 === 0) return (m / 60) + 'h';\n\
+        return m + 'm';\n\
+      },\n\
+      _allowanceClock(t) {\n\
+        try { return new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }\n\
+        catch { return ''; }\n\
+      },\n\
+      _allowanceReading(key) {\n\
+        const now = Date.now();\n\
+        const p = (this.allowanceProviders || []).find(x => x?.provider === key) || null;\n\
+        const at = Date.parse(p?.observedAt || this.allowanceObservedAt || '');\n\
+        const old = !p || p.status !== 'available' || !Number.isFinite(at) || now - at > 35 * 60000 || at > now + 60000;\n\
+        const rows = [];\n\
+        for (const w of Array.isArray(p?.windows) ? p.windows.slice(0, 20) : []) {\n\
+          const used = w?.usedPercent;\n\
+          const reset = Date.parse(w?.resetsAt);\n\
+          if (!Number.isFinite(used) || used < 0 || used > 100 || !Number.isFinite(reset)) continue;\n\
+          const m = Number.isFinite(w.durationMinutes) && w.durationMinutes > 0 ? w.durationMinutes : null;\n\
+          const expired = reset <= now;\n\
+          const start = m ? reset - m * 60000 : NaN;\n\
+          const tick = old || expired || !m || !Number.isFinite(at) || at < start ? null : Math.max(0, Math.min(100, (now - start) * 100 / (reset - start)));\n\
+          const label = typeof w.label === 'string' ? w.label.slice(0, 100) : '';\n\
+          const account = !label || [key, 'all models'].includes(label.toLowerCase());\n\
+          const per = this._allowancePeriod(m);\n\
+          const barColor = old ? '#a2aec0' : used >= 90 ? '#dc4658' : this._allowanceColor(key);\n\
+          rows.push({\n\
+            id: w.id || (key + '-' + rows.length),\n\
+            m, used, reset, expired, account, tick, old, label,\n\
+            period: per,\n\
+            labelText: per + (account ? '' : ' · ' + label),\n\
+            usedText: +used.toFixed(1) + '% used',\n\
+            resetText: expired ? 'Awaiting reading' : 'Resets ' + this._allowanceClock(reset),\n\
+            barColor,\n\
+            barStyle: `width:${used}%;background:${barColor}`,\n\
+            extraStyle: tick !== null ? `left:${tick}%;width:${Math.max(0, used - tick)}%` : '',\n\
+            tickStyle: tick !== null ? `left:calc(${tick}% - 0.75px)` : '',\n\
+          });\n\
+        }\n\
+        rows.sort((a, b) => a.expired - b.expired || (b.m === 10080) - (a.m === 10080)\n\
+          || (a.m || Infinity) - (b.m || Infinity) || b.account - a.account || b.used - a.used);\n\
+        return { rows, at, old, notice: typeof p?.notice === 'string' ? p.notice : '' };\n\
+      },\n\
+      get allowanceSummaries() {\n\
+        return ['claude', 'codex', 'gemini'].map(key => {\n\
+          const title = this.allowanceTitle(key);\n\
+          const { rows, old } = this._allowanceReading(key);\n\
+          const first = rows[0] || null;\n\
+          const value = !first || first.expired ? '–' : Math.round(first.used) + '%' + (old ? '*' : '');\n\
+          const period = first?.expired ? 'Reset' : (first?.period === 'Week' ? '7d' : first?.period || 'N/A');\n\
+          const used = first?.used || 0;\n\
+          const tick = first?.tick ?? null;\n\
+          const barColor = first?.barColor || '#a2aec0';\n\
+          return {\n\
+            key, title, period, value,\n\
+            empty: !first,\n\
+            expired: !!first?.expired,\n\
+            used,\n\
+            tick,\n\
+            barColor,\n\
+            barStyle: `width:${used}%;background:${barColor}`,\n\
+            extraStyle: tick !== null ? `left:${tick}%;width:${Math.max(0, used - tick)}%` : '',\n\
+            tickStyle: tick !== null ? `left:calc(${tick}% - 0.75px)` : '',\n\
+            ariaLabel: title + ', ' + (!first ? 'Usage unavailable' : first.expired\n\
+              ? 'Waiting for a new reading' : first.period + ', ' + value + ' used' + (old ? ', last reading' : '')),\n\
+          };\n\
+        });\n\
+      },\n\
+      allowanceRows(key) { return this._allowanceReading(key).rows; },\n\
+      allowanceNotice(key) { return this._allowanceReading(key).notice; },\n\
+      allowanceAge(key) {\n\
+        const { rows, at, old } = this._allowanceReading(key);\n\
+        if (!old || !rows.length) return '';\n\
+        return Number.isFinite(at) ? '* Last reading · ' + this._allowanceClock(at) : '* Reading time unknown';\n\
+      },\n\
+      async loadAllowances(force = false) {\n\
+        if (!window.TOKEN || !window.GH) {\n\
+          this.allowanceState = 'signed-out';\n\
+          return;\n\
+        }\n\
+        const now = Date.now();\n\
+        if (this._allowanceBusy) return;\n\
+        if (!force && this.allowanceState === 'ready' && now - this._allowanceAt < 60000) return;\n\
+        this._allowanceBusy = true;\n\
+        if (this.allowanceState === 'idle') this.allowanceState = 'loading';\n\
+        try {\n\
+          const read = () => new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools-private', ref: 'background' })\n\
+            .get('state/account-usage.json', window.GH.FRESH);\n\
+          const res = window.GH.job\n\
+            ? await window.GH.job('Account usage: latest snapshot', force ? 'tap' : 'drawer', read)\n\
+            : await read();\n\
+          const data = JSON.parse(res.text);\n\
+          if (!data || !Array.isArray(data.providers)) throw new Error('unexpected account-usage shape');\n\
+          this.allowanceProviders = data.providers;\n\
+          this.allowanceObservedAt = data.observedAt || '';\n\
+          this.allowanceState = 'ready';\n\
+          this._allowanceAt = Date.now();\n\
+        } catch (e) {\n\
+          if (e?.status === 404 && !this.allowanceProviders.length) this.allowanceState = 'missing';\n\
+          else if (!this.allowanceProviders.length) this.allowanceState = 'error';\n\
+          this._allowanceAt = Date.now();\n\
+        } finally {\n\
+          this._allowanceBusy = false;\n\
+        }\n\
       },\n\
       dockMark(key) {\n\
         if (key === 'bridge') {\n\

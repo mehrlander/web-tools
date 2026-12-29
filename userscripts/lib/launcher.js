@@ -45,8 +45,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '3365ff6';
-const BUILT = '2026-12-28T00:17:35Z';
+const BUILD = 'f5d0e7b';
+const BUILT = '2026-12-29T16:37:20Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -88,6 +88,10 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   window.__wtLauncherMounting = true;
 
   const BRIDGE_KEY = 'wt_bridge_url';
+  const GH_TOKEN_KEY = 'wt_gh_token';
+  const PROPS_CACHE_KEY = 'wt_props_cache_v1';
+  const PROPS_REPO = 'mehrlander/web-tools-private';
+  const isGhToken = s => /^(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|[0-9a-f]{40})$/i.test(String(s || '').trim());
   const gmGetFn = (gm && typeof gm.getValue === 'function') ? gm.getValue
     : ((typeof GM !== 'undefined' && typeof GM.getValue === 'function') ? GM.getValue.bind(GM)
       : (typeof GM_getValue === 'function' ? k => Promise.resolve(GM_getValue(k)) : null));
@@ -306,9 +310,9 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     };
     // Prefer a current weekly allowance, then the shortest active window.
     // Within that period prefer an account total, otherwise the fullest model.
-    const reading = (key, p, now) => {
+    const reading = (key, p, now, maxAgeMs = 600000) => {
       const at = Date.parse(p?.observedAt);
-      const old = p?.status !== 'available' || !Number.isFinite(at) || now - at > 600000 || at > now;
+      const old = p?.status !== 'available' || !Number.isFinite(at) || now - at > maxAgeMs || at > now + 60000;
       const rows = [];
       for (const w of Array.isArray(p?.windows) ? p.windows.slice(0, 20) : []) {
         const used = w?.usedPercent, reset = Date.parse(w?.resetsAt);
@@ -362,10 +366,10 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       button.style.setProperty('--color', colors[key]);
       button.onclick = () => { show(selected === key ? '' : key); panel.scrollTop = 0; };
     }
-    const render = usage => {
+    const render = (usage, maxAgeMs = 600000) => {
       const now = Date.now();
       for (const [key, title] of Object.entries(names)) {
-        const { rows, old } = readings[key] = reading(key, usage.find(p => p?.provider === key), now);
+        const { rows, old } = readings[key] = reading(key, usage.find(p => p?.provider === key), now, maxAgeMs);
         const first = rows[0], button = buttons[key];
         const value = !first || first.expired ? '–' : Math.round(first.used) + '%' + (old ? '*' : '');
         button.replaceChildren();
@@ -384,7 +388,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       if (focused) panel.querySelector('button')?.focus({ preventScroll: true });
     };
 
-    let address = '', generation = 0, timer, request;
+    let address = '', cachedGhToken = '', activeStrip = false, generation = 0, timer, request;
     const retry = add(box.querySelector('section'), 'button', 'retry', 'Usage unavailable · Retry');
     const visible = on => {
       host.hidden = !on;
@@ -403,26 +407,77 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
         button.removeAttribute('aria-label');
       }
     };
+    const finishUsage = (id, usage, maxAgeMs) => {
+      if (generation !== id) return;
+      generation++;
+      request = null;
+      retry.disabled = false;
+      retry.hidden = Array.isArray(usage);
+      meters.style.display = retry.hidden ? '' : 'none';
+      if (retry.hidden) render(usage, maxAgeMs);
+      else show('');
+      visible(true);
+      timer = setTimeout(load, 60000);
+    };
+    const loadFromGitHub = async id => {
+      let token = '';
+      try { token = String(await gmGetFn(GH_TOKEN_KEY) || '').trim(); } catch {}
+      if (generation !== id) return;
+      if (!isGhToken(token)) {
+        if (address) finishUsage(id, null, 600000);
+        else clear();
+        return;
+      }
+      try {
+        const job = gmXhrFn({
+          method: 'GET',
+          url: `https://api.github.com/repos/${PROPS_REPO}/contents/state/account-usage.json?ref=background`,
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json' },
+          timeout: 10000,
+          anonymous: true,
+          onload: resp => {
+            if (generation !== id) return;
+            let list = null;
+            try {
+              if (resp?.status === 200) {
+                const parsed = JSON.parse(resp.responseText);
+                const raw = Array.isArray(parsed?.providers) ? parsed.providers
+                  : (Array.isArray(parsed?.usage) ? parsed.usage : null);
+                if (raw) {
+                  list = raw.map(p => ({ ...p, observedAt: p?.observedAt || parsed?.observedAt || null }));
+                }
+              }
+            } catch {}
+            finishUsage(id, list, 35 * 60000);
+          },
+          onerror: () => finishUsage(id, null, 35 * 60000),
+          ontimeout: () => finishUsage(id, null, 35 * 60000),
+          onabort: () => finishUsage(id, null, 35 * 60000),
+        });
+        job?.catch?.(() => finishUsage(id, null, 35 * 60000));
+        if (generation === id) request = job;
+      } catch { finishUsage(id, null, 35 * 60000); }
+    };
     const load = () => {
-      if (!address || !host.isConnected || document.hidden) return;
+      if (!activeStrip || !host.isConnected || document.hidden) return;
       const id = ++generation;
       clearTimeout(timer);
       retry.disabled = true;
+      if (!address) { loadFromGitHub(id); return; }
       const finish = response => {
         if (generation !== id) return;
-        generation++;
-        request = null;
         let usage;
         try {
           if (response?.status === 200) usage = JSON.parse(response.responseText).usage;
         } catch { /* A login page or an incomplete snapshot has no readings. */ }
-        retry.disabled = false;
-        retry.hidden = Array.isArray(usage);
-        meters.style.display = retry.hidden ? '' : 'none';
-        if (retry.hidden) render(usage);
-        else show('');
-        visible(true);
-        timer = setTimeout(load, 60000);
+        if (Array.isArray(usage)) {
+          finishUsage(id, usage, 600000);
+        } else if (isGhToken(cachedGhToken)) {
+          // Fall back to the published web-tools-private snapshot when Bridge is unreachable.
+          loadFromGitHub(id);
+        } else {
+          finishUsage(id, null, 600000);
+        }
       };
       try {
         const job = gmXhrFn({
@@ -434,14 +489,21 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       } catch { finish(); }
     };
     retry.onclick = load;
-    const sync = url => {
+    const sync = (url, forceActive) => {
       // Never fetch an app-provided address, a bookmarklet preference or an
       // arbitrary link entered for the Bridge shortcut.
       const next = /^https:\/\/[a-z0-9.-]+\.ts\.net\/$/i.test(url) ? url : '';
-      if (next === address) return;
+      const nextActive = typeof forceActive === 'boolean' ? forceActive : !!next;
+      if (next === address && nextActive === activeStrip) return;
       clear();
       address = next;
-      if (address) load();
+      activeStrip = nextActive;
+      if (activeStrip) {
+        try {
+          Promise.resolve(gmGetFn?.(GH_TOKEN_KEY)).then(v => { cachedGhToken = String(v || '').trim(); }).catch(() => {});
+        } catch {}
+        load();
+      }
     };
     const resume = () => { if (document.hidden) clear(); else load(); };
     document.addEventListener('visibilitychange', resume);
@@ -461,17 +523,40 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     const root = document.documentElement;
     let appHost, appStrip, registered = '';
     // The app builds its drawer on first open, sometimes after registration.
+    let syncedToken = null;
+    const syncHubToken = () => {
+      if (location.origin !== 'https://mehrlander.github.io' || !location.pathname.startsWith('/web-tools/')) return;
+      try {
+        const tok = String(localStorage.getItem('ghToken') || '').trim();
+        if (isGhToken(tok) && tok !== syncedToken) {
+          syncedToken = tok;
+          Promise.resolve(gmSetFn(GH_TOKEN_KEY, tok)).catch(() => {});
+        } else if (!tok && syncedToken) {
+          syncedToken = '';
+          Promise.resolve(gmSetFn(GH_TOKEN_KEY, '')).catch(() => {});
+        }
+      } catch {}
+    };
     const syncApp = () => {
       if (location.origin !== 'https://mehrlander.github.io' || !location.pathname.startsWith('/web-tools/')) return;
+      syncHubToken();
       const slot = document.querySelector('[data-fab-allowances]');
+      if (slot?.hasAttribute('data-native')) {
+        appStrip?.('', false);
+        appHost = slot;
+        appStrip = null;
+        return;
+      }
       if (slot !== appHost) {
-        appStrip?.('');
+        appStrip?.('', false);
         appHost = slot;
         appStrip = slot && allowanceStrip(slot);
       }
-      appStrip?.(slot.hasAttribute('data-active') ? registered : '');
+      appStrip?.(slot?.hasAttribute('data-active') ? registered : '', !!(slot?.hasAttribute('data-active') && registered));
     };
     window.addEventListener('wt:allowance-drawer', syncApp);
+    window.addEventListener('storage', e => { if (e.key === 'ghToken') syncHubToken(); });
+    syncHubToken();
     const publish = url => {
       if (noFab()) url = '';
       registered = url;
@@ -988,6 +1073,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const page = identity();
 
   const ALL_SLIDES = [
+    { id: 'props', label: 'Props', ext: 'md', icon: 'note' },
     { id: 'md', label: 'Markdown', ext: 'md', icon: 'note' },
     { id: 'sel', label: 'Selection', ext: 'txt', icon: 'cursor' },
     { id: 'sandbox', label: 'Sandbox', ext: 'json', icon: 'clipboardText' },
@@ -1000,9 +1086,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   ];
 
   const getSlides = () => {
+    const hasProps = !!state.ghDoc;
     const hasSel = !!(state.sel && state.sel.trim());
     const hasSandbox = !!(state.sandboxOpen || state.pastedItems.length > 0);
     return ALL_SLIDES.filter(s => {
+      if (s.id === 'props' && !hasProps) return false;
       if (s.id === 'sel' && !hasSel) return false;
       if (s.id === 'sandbox' && !hasSandbox) return false;
       return true;
@@ -1061,6 +1149,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     shadowRoots: [], frames: [], activeFrameIndex: -1,
     fullscreen: false, headMenuOpen: false, autoCheck: getPref('autocheck_updates'),
     bridgeUrl: detectedBridge || '',
+    ghDoc: null, propsStatus: 'idle', propsError: '', propsItems: [], propsUrl: '', propsAutoSelected: false, propsPreviewAll: false, propsPreviewIds: new Set(),
     shortcutLinks: [], shortcutLinksLoaded: false, shortcutLinksBusy: false,
     shortcutLinksStatus: '', shortcutLinksError: '',
     pastedItems: [], sandboxOpen: false, sandboxView: 'cards', pasteComposerOpen: false,
@@ -1865,9 +1954,10 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
        desktop and is only observable where it matters. */
     .vp { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh;
           pointer-events: none; z-index: 2147483647; }
-    .wrap { position: absolute; z-index: 2; pointer-events: auto;
+    .wrap { position: absolute; z-index: 5; pointer-events: auto;
             font: 400 14px/1.4 ui-sans-serif, -apple-system, system-ui, sans-serif;
             color: var(--wt-bc); }
+    .wrap.embedded { transition: transform .28s cubic-bezier(.22, 1, .36, 1); }
     .btn { width: 3.5rem; height: 3.5rem; border-radius: 1rem;
            border: 1px solid ${mix(P, 20)}; background: ${mix(P, 10)};
            display: flex; align-items: center; justify-content: center;
@@ -1877,6 +1967,18 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .btn.on { background: ${mix(P, 30)}; border-color: ${mix(P, 50)}; }
     .btn svg { width: 1.5rem; height: 1.5rem; color: ${mix(P, 40)}; transition: color .3s; }
     .btn.on svg { color: var(--wt-p); }
+    .btn.embedded { width: 2.25rem; height: 2.25rem; border-radius: .625rem;
+                    border-color: transparent; background: transparent; cursor: pointer; }
+    .btn.embedded:hover { background: ${mix(P, 12)}; }
+    .btn.embedded svg { width: 1.25rem; height: 1.25rem; color: var(--wt-p); }
+    .fab-prop-badge {
+      position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px;
+      padding: 0 5px; box-sizing: border-box; border-radius: 9999px;
+      background: #d97706; color: #fff; font: 700 11px/19px ui-sans-serif, system-ui, sans-serif;
+      text-align: center; box-shadow: 0 0 0 2px var(--wt-b100), 0 2px 6px rgba(0, 0, 0, .24);
+      pointer-events: none;
+    }
+    .fab-prop-badge[hidden], .btn.embedded .fab-prop-badge { display: none !important; }
 
     .menu { position: absolute; width: 15rem; border-radius: 1rem; border: 1px solid var(--wt-b300);
             background: var(--wt-b100); overflow: hidden;
@@ -1923,7 +2025,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
              width: 22rem; max-width: 88vw;
              transform: translateX(100%); transition: transform .3s cubic-bezier(0.16, 1, 0.3, 1);
              display: flex; flex-direction: column;
-             background: var(--wt-b100); border-left: 1px solid var(--wt-b300);
+             background: var(--wt-b100); border-left: 1.5px solid ${mix(P, 35)};
              box-shadow: 0 25px 50px -12px #00000040;
              pointer-events: none; overscroll-behavior: contain; }
     .panel.open { transform: translateX(0); pointer-events: auto; }
@@ -1943,7 +2045,8 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .plaque { width: 2.25rem; height: 2.25rem; border-radius: .625rem;
               background: ${mix(P, 12)}; color: var(--wt-p);
               display: flex; align-items: center; justify-content: center; flex: none; }
-    .plaque svg { width: 1.25rem; height: 1.25rem; }
+    .plaque svg { width: 1.25rem; height: 1.25rem; transition: opacity .2s; }
+    .plaque.hosted svg { opacity: 0; }
     .head-titles { display: flex; flex-direction: column; min-width: 0; flex: 1; justify-content: center; }
     .head-title { margin: 0; font-size: .875rem; font-weight: 600; line-height: 1.25;
                   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wt-bc); }
@@ -2703,7 +2806,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     }
 
     .foot { border-top: 1px solid var(--wt-b300);
-            padding: .5rem 5rem .5rem .75rem;
+            padding: .5rem .75rem;
             display: flex; flex: none;
             background: var(--wt-b100); min-height: 3.5rem; box-sizing: border-box; }
     .foot-inner { display: flex; gap: .375rem; align-items: center; width: 100%; }
@@ -2719,28 +2822,119 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .dot:hover::before { background: ${mix('var(--wt-bc)', 45)}; transform: scale(1.2); }
     .dot.on::before { width: 14px; background: var(--wt-p); }
 
-    /* Compact borderless quick-links dock pinned along the bottom of drawer mode;
-       right padding reserves the corner gutter for the floating FAB button, and
-       the links share the rest, all six clear of it from a 375px window up. */
+    /* Full-width borderless quick-links dock pinned along the bottom of drawer mode. */
     .dock {
       flex: none;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       overflow-x: auto;
       scrollbar-width: none;
       border-top: 1px solid var(--wt-b300);
       background: var(--wt-b100);
-      padding: .3rem 5.25rem max(.34rem, env(safe-area-inset-bottom, 0px)) .25rem;
+      padding: .3rem .35rem max(.34rem, env(safe-area-inset-bottom, 0px)) .35rem;
       box-sizing: border-box;
     }
     .dock::-webkit-scrollbar { display: none; }
     .panel.fullscreen .dock, .panel.fullscreen [data-wt-allowances] { display: none !important; }
-    .vp:has([data-wt-allowances][data-ready]) .wrap.home {
-      transform: translate(20px, 24px) scale(.76);
-    }
-    [data-wt-allowances][data-ready] + .dock { padding-right: 3.5rem; }
     @media (max-width: 345px) {
-      [data-wt-allowances][data-ready] + .dock .dock-link span { font-size: 9px; letter-spacing: 0; }
+      .dock .dock-link span { font-size: 9px; letter-spacing: 0; }
+    }
+    /* Propositions slide (GitHub document context) */
+    .props-head {
+      display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
+      padding-bottom: .45rem; border-bottom: 1px solid var(--wt-b300); margin-bottom: .6rem;
+    }
+    .props-path {
+      font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--wt-bc); overflow-wrap: anywhere; flex: 1 1 100%; min-width: 0;
+    }
+    .props-count {
+      font: 700 10.5px ui-sans-serif, system-ui, sans-serif;
+      padding: .1rem .42rem; border-radius: 9999px;
+      background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; flex: none;
+    }
+    .props-card {
+      border: 1px solid var(--wt-b300); border-radius: .6rem; background: var(--wt-b100);
+      padding: .625rem; margin-bottom: .625rem; box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+    }
+    .props-card-top {
+      display: flex; align-items: flex-start; gap: .4rem; margin-bottom: .35rem;
+    }
+    .props-animal { font-size: 16px; line-height: 1.2; flex: none; }
+    .props-title {
+      font: 600 13px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--wt-bc); flex: 1; min-width: 0;
+    }
+    .props-meta {
+      display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .4rem;
+    }
+    .props-pill {
+      font: 600 10px/1.2 ui-sans-serif, system-ui, sans-serif;
+      padding: .14rem .4rem; border-radius: 9999px;
+      background: var(--wt-b200); color: ${mix('var(--wt-bc)', 78)}; border: 1px solid var(--wt-b300);
+    }
+    .props-summary {
+      font: 400 12px/1.42 ui-sans-serif, system-ui, sans-serif; color: ${mix('var(--wt-bc)', 82)};
+      margin: 0 0 .5rem;
+    }
+    .props-cta-row {
+      display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .5rem;
+    }
+    .props-btn {
+      display: inline-flex; align-items: center; gap: .28rem;
+      padding: .3rem .55rem; border-radius: .4rem; text-decoration: none; cursor: pointer;
+      font: 600 11px/1.2 ui-sans-serif, system-ui, sans-serif;
+      border: 1px solid var(--wt-b300); background: var(--wt-b200); color: var(--wt-bc);
+      transition: background .15s, border-color .15s;
+    }
+    .props-btn:hover { border-color: ${mix(P, 50)}; color: var(--wt-p); }
+    .props-btn.primary { background: var(--wt-p); color: #fff; border-color: var(--wt-p); }
+    .props-btn.primary:hover { opacity: .92; color: #fff; }
+    .props-btn.active { background: #fef3c7; border-color: #d97706; color: #92400e; }
+    .props-diff-wrap {
+      border: 1px solid var(--wt-b300); border-radius: .45rem; overflow: hidden; margin-bottom: .45rem;
+    }
+    .props-diff-wrap summary {
+      padding: .3rem .5rem; background: var(--wt-b200); cursor: pointer;
+      font: 600 11px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--wt-bc);
+    }
+    .props-edit {
+      padding: .45rem .5rem; border-top: 1px solid var(--wt-b300);
+      font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .props-edit-del, .props-edit-add {
+      white-space: pre-wrap; word-break: break-word; padding: .28rem .4rem; border-radius: .3rem; margin-bottom: .25rem;
+    }
+    .props-edit-del { background: #fef2f2; color: #991b1b; border-left: 2.5px solid #dc2626; }
+    .props-edit-add { background: #f0fdf4; color: #166534; border-left: 2.5px solid #16a34a; margin-bottom: 0; }
+    .props-edit-why {
+      font: 400 11px/1.35 ui-sans-serif, system-ui, sans-serif;
+      color: ${mix('var(--wt-bc)', 70)}; margin-top: .28rem;
+    }
+    .props-gh-row {
+      display: flex; flex-wrap: wrap; gap: .28rem; align-items: center;
+      padding-top: .4rem; border-top: 1px dashed var(--wt-b300);
+    }
+    .props-gh-label {
+      font: 600 10px ui-sans-serif, system-ui, sans-serif; text-transform: uppercase;
+      letter-spacing: .04em; color: ${mix('var(--wt-bc)', 55)}; margin-right: .15rem;
+    }
+    .props-note {
+      font: 400 10.5px/1.35 ui-sans-serif, system-ui, sans-serif;
+      color: ${mix('var(--wt-bc)', 60)}; margin: .35rem 0 0;
+    }
+    .props-setup {
+      border: 1px dashed var(--wt-b300); border-radius: .55rem; padding: .75rem;
+      background: var(--wt-b200); display: flex; flex-direction: column; gap: .45rem;
+    }
+    .props-setup-text { margin: 0; font-size: 12px; }
+    .props-setup-title { margin: 0; font-size: 12px; font-weight: 600; }
+    .props-setup-sub { margin: 0; font-size: 11.5px; opacity: .75; }
+    .props-cta-tight { margin: 0; }
+    .props-token-input {
+      width: 100%; box-sizing: border-box; padding: .35rem .5rem;
+      border-radius: .35rem; border: 1px solid var(--wt-b300); background: var(--wt-b100);
+      font: 11.5px ui-monospace, monospace; color: var(--wt-bc);
     }
     .dock-link {
       display: inline-flex;
@@ -2963,18 +3157,25 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       </div>
       <div class="deck-nav">
         <div class="deck-bar">
-          <button class="deck-tab on" data-slide="0" data-slide-id="md">Markdown</button>
-          <button class="deck-tab" data-slide="1" data-slide-id="sel">Selection</button>
-          <button class="deck-tab" data-slide="2" data-slide-id="sandbox" hidden>Sandbox</button>
-          <button class="deck-tab" data-slide="3" data-slide-id="shortcuts">Shortcuts</button>
-          <button class="deck-tab" data-slide="4" data-slide-id="links">Links</button>
-          <button class="deck-tab" data-slide="5" data-slide-id="html" data-take-html>HTML</button>
-          <button class="deck-tab" data-slide="6" data-slide-id="json">JSON</button>
-          <button class="deck-tab" data-slide="7" data-slide-id="snap">Image</button>
-          <button class="deck-tab" data-slide="8" data-slide-id="meta">Details</button>
+          <button class="deck-tab" data-slide="0" data-slide-id="props" hidden>Props</button>
+          <button class="deck-tab on" data-slide="1" data-slide-id="md">Markdown</button>
+          <button class="deck-tab" data-slide="2" data-slide-id="sel">Selection</button>
+          <button class="deck-tab" data-slide="3" data-slide-id="sandbox" hidden>Sandbox</button>
+          <button class="deck-tab" data-slide="4" data-slide-id="shortcuts">Shortcuts</button>
+          <button class="deck-tab" data-slide="5" data-slide-id="links">Links</button>
+          <button class="deck-tab" data-slide="6" data-slide-id="html" data-take-html>HTML</button>
+          <button class="deck-tab" data-slide="7" data-slide-id="json">JSON</button>
+          <button class="deck-tab" data-slide="8" data-slide-id="snap">Image</button>
+          <button class="deck-tab" data-slide="9" data-slide-id="meta">Details</button>
         </div>
       </div>
       <div class="deck-track" tabindex="0">
+        <!-- Slide -1: GitHub Propositions -->
+        <div class="deck-slide" data-slide-i="0" data-slide-id="props" hidden>
+          <div class="slide-body">
+            <div class="slide-body-inner props-body"></div>
+          </div>
+        </div>
         <!-- Slide 0: Markdown (Local / Text / Jina) -->
         <div class="deck-slide active" data-slide-i="0" data-slide-id="md">
           <div class="slide-tools">
@@ -3170,6 +3371,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       <div class="foot">
         <div class="foot-inner">
           <div class="pager" aria-label="Deck pagination">
+            <button class="dot" data-go="0" data-slide-id="props" aria-label="Slide: Propositions" hidden></button>
             <button class="dot on" data-go="0" data-slide-id="md" aria-label="Slide 1: Markdown"></button>
             <button class="dot" data-go="1" data-slide-id="sel" aria-label="Slide 2: Selection"></button>
             <button class="dot" data-go="2" data-slide-id="sandbox" aria-label="Slide 3: Sandbox" hidden></button>
@@ -3197,7 +3399,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       <button class="row" data-hide>${svg(ICON.hide)}<span>Hide until reload</span></button>
       <div class="menu-foot font-mono">${BUILD}</div>
     </div>
-    <div class="btn" tabindex="0" role="button" aria-label="Web Tools launcher">${svg(ICON.sidebar)}</div>`;
+    <div class="btn" tabindex="0" role="button" aria-label="Web Tools launcher">${svg(ICON.sidebar)}<span class="fab-prop-badge" hidden aria-hidden="true"></span></div>`;
 
   const vp = document.createElement('div');
   vp.className = 'vp';
@@ -3208,7 +3410,8 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   // pinch, or the URL bar sliding away. Without the listeners the root is
   // correct once and wrong after the first gesture.
   const fit = () => {
-    place();
+    if (wrap.classList.contains('embedded')) syncEmbeddedPos();
+    else place();
     const v = window.visualViewport;
     if (!v) return;
     vp.style.width = v.width + 'px';
@@ -3217,12 +3420,13 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   };
   window.visualViewport?.addEventListener('resize', fit);
   window.visualViewport?.addEventListener('scroll', fit);
+  window.addEventListener('resize', fit);
 
   // ---- Behaviour ---------------------------------------------------------
 
   const q = s => root.querySelector(s);
   const strip = allowanceStrip(q('[data-wt-allowances]'));
-  const syncStrip = () => strip(panel.classList.contains('open') && !state.fullscreen ? state.bridgeUrl : '');
+  const syncStrip = () => strip(state.bridgeUrl, panel.classList.contains('open') && !state.fullscreen);
   const qa = s => root.querySelectorAll(s);
   const btn = q('.btn'), menu = q('.menu'), panel = q('.panel');
   const list = q('[data-list]'), btnStore = q('.btn-store'), btnStage = q('.btn-stage');
@@ -3567,8 +3771,17 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   };
 
   const syncDynamicSlides = () => {
+    const hasProps = !!state.ghDoc;
     const hasSel = !!(state.sel && state.sel.trim());
     const hasSandbox = !!(state.sandboxOpen || state.pastedItems.length > 0);
+    root.querySelectorAll('[data-slide-id="props"]').forEach(el => {
+      el.hidden = !hasProps;
+      if (!hasProps) el.classList.remove('on', 'active');
+    });
+    const propsTab = q('.deck-tab[data-slide-id="props"]');
+    if (propsTab) {
+      propsTab.textContent = state.propsItems.length > 0 ? `Props (${state.propsItems.length})` : 'Props';
+    }
     root.querySelectorAll('[data-slide-id="sel"]').forEach(el => {
       el.hidden = !hasSel;
       if (!hasSel) el.classList.remove('on', 'active');
@@ -4530,6 +4743,9 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     const slide = getSlides()[i] || getSlides()[0];
 
     switch (slide.id) {
+      case 'props':
+        renderPropsSlide();
+        break;
       case 'md': {
         const rawEl = q('.md-raw-wrap');
         const prevEl = q('.md-preview-wrap');
@@ -5299,6 +5515,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       const selIdx = slides.findIndex(s => s.id === 'sel');
       if (selIdx >= 0) state.slide = selIdx;
       lastOpenedWithSel = true;
+    } else if (state.propsItems.length > 0 && !state.propsAutoSelected) {
+      const pIdx = slides.findIndex(s => s.id === 'props');
+      if (pIdx >= 0) state.slide = pIdx;
+      state.propsAutoSelected = true;
+      lastOpenedWithSel = false;
     } else if (lastOpenedWithSel) {
       state.slide = 0;
       lastOpenedWithSel = false;
@@ -5314,6 +5535,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     syncStrip();
     layer.classList.add('open');
     btn.classList.add('on');
+    embedIntoPlaque(true);
     const bd = q('.backdrop');
     if (bd) bd.hidden = false;
     requestAnimationFrame(() => {
@@ -5328,6 +5550,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   const closeDrawer = () => {
     highlightOnPage(false);
     setHeadMenu(false);
+    unembedFromPlaque(true);
     panel.classList.remove('open');
     syncStrip();
     panel.classList.remove('fullscreen');
@@ -6322,9 +6545,92 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
   // Drawn where it can be seen, and kept where it was put: a place chosen with
   // the phone on its side is right again when the phone is.
   const drawnAt = () => { const { w, h } = seen(); return { right: within(pos.right, w - 60), bottom: within(pos.bottom, h - 60) }; };
+  let embedRaf = 0;
+  const syncEmbeddedPos = () => {
+    const plaque = q('.plaque');
+    if (!plaque || !wrap.classList.contains('embedded')) return;
+    const pr = plaque.getBoundingClientRect();
+    if (!pr || (!pr.width && !pr.height)) return;
+    const vr = vp.getBoundingClientRect();
+    const left = Math.round(pr.left - (vr.left || 0));
+    const top = Math.round(pr.top - (vr.top || 0));
+    wrap.style.left = left + 'px';
+    wrap.style.top = top + 'px';
+    wrap.style.right = 'auto';
+    wrap.style.bottom = 'auto';
+  };
+  const embedIntoPlaque = (animate = true) => {
+    const plaque = q('.plaque');
+    if (!plaque) return;
+    const oldRect = animate ? wrap.getBoundingClientRect() : null;
+    wrap.classList.add('embedded');
+    btn.classList.add('embedded');
+    plaque.classList.add('hosted');
+    wrap.style.transition = 'none';
+    wrap.style.transform = '';
+    const follow = left => {
+      syncEmbeddedPos();
+      if (left > 0) embedRaf = requestAnimationFrame(() => follow(left - 1));
+    };
+    const pr = plaque.getBoundingClientRect();
+    if (pr && (pr.width > 0 || pr.height > 0)) {
+      syncEmbeddedPos();
+      const nowRect = wrap.getBoundingClientRect();
+      if (animate && oldRect && nowRect && oldRect.width && nowRect.width) {
+        const dx = oldRect.left - nowRect.left;
+        const dy = oldRect.top - nowRect.top;
+        wrap.style.transform = `translate(${dx}px, ${dy}px)`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          wrap.style.transition = '';
+          wrap.style.transform = 'translate(0px, 0px)';
+          setTimeout(() => { if (wrap.classList.contains('embedded')) wrap.style.transform = ''; }, 300);
+        }));
+      } else {
+        wrap.style.transition = '';
+      }
+      if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(embedRaf);
+      embedRaf = requestAnimationFrame(() => follow(22));
+    } else {
+      wrap.style.transition = '';
+    }
+  };
+  const unembedFromPlaque = (animate = true) => {
+    if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(embedRaf);
+    if (!wrap.classList.contains('embedded')) return;
+    const oldRect = animate ? wrap.getBoundingClientRect() : null;
+    const plaque = q('.plaque');
+    plaque?.classList.remove('hosted');
+    wrap.classList.remove('embedded');
+    btn.classList.remove('embedded');
+    wrap.style.left = 'auto';
+    wrap.style.top = 'auto';
+    wrap.style.transition = 'none';
+    wrap.style.transform = '';
+    place();
+    if (animate && oldRect && oldRect.width) {
+      const nowRect = wrap.getBoundingClientRect();
+      if (nowRect && nowRect.width) {
+        const dx = oldRect.left - nowRect.left;
+        const dy = oldRect.top - nowRect.top;
+        wrap.style.transform = `translate(${dx}px, ${dy}px)`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          wrap.style.transition = 'transform .28s cubic-bezier(.22, 1, .36, 1)';
+          wrap.style.transform = 'translate(0px, 0px)';
+          setTimeout(() => { if (!wrap.classList.contains('embedded')) { wrap.style.transition = ''; wrap.style.transform = ''; } }, 300);
+        }));
+        return;
+      }
+    }
+    wrap.style.transition = '';
+  };
+  panel.addEventListener('transitionend', () => { if (wrap.classList.contains('embedded')) syncEmbeddedPos(); });
+
   function place() {
+    if (wrap.classList.contains('embedded')) { syncEmbeddedPos(); return; }
     const at = drawnAt();
     wrap.classList.toggle('home', at.right === 24 && at.bottom === 24);
+    wrap.style.left = 'auto';
+    wrap.style.top = 'auto';
     wrap.style.right = at.right + 'px';
     wrap.style.bottom = at.bottom + 'px';
   }
@@ -6332,8 +6638,11 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
 
   let drag = null, held = 0;
   btn.addEventListener('pointerdown', e => {
-    drag = { x: e.clientX, y: e.clientY, ...drawnAt(), moved: false, spent: false };
-    btn.setPointerCapture(e.pointerId);
+    const isEmbedded = wrap.classList.contains('embedded');
+    drag = isEmbedded
+      ? { x: e.clientX, y: e.clientY, moved: false, spent: false, embedded: true }
+      : { x: e.clientX, y: e.clientY, ...drawnAt(), moved: false, spent: false };
+    if (!isEmbedded) btn.setPointerCapture(e.pointerId);
     held = setTimeout(() => {
       if (!drag || drag.moved) return;
       drag.spent = true;
@@ -6342,7 +6651,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     }, 500);
   });
   btn.addEventListener('pointermove', e => {
-    if (!drag) return;
+    if (!drag || drag.embedded) return;
     const dx = drag.x - e.clientX, dy = drag.y - e.clientY;
     if (!drag.moved && Math.hypot(dx, dy) < 6) return;
     drag.moved = true;
@@ -6486,6 +6795,428 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       return { type: 'error', error: err.message };
     }
   };
+  // ---- GitHub Document Propositions (badge + 4-way slide) ----------------
+  const GH_RESERVED = new Set(['settings', 'explore', 'notifications', 'marketplace', 'topics', 'trending', 'orgs', 'users', 'new', 'login', 'logout', 'sponsors', 'pulls', 'issues', 'search', 'features', 'pricing', 'about', 'site', 'codespaces']);
+  const parseGitHubDoc = (loc = location) => {
+    if (loc.hostname !== 'github.com') return null;
+    const parts = loc.pathname.split('/').filter(Boolean);
+    if (parts.length < 2 || GH_RESERVED.has(parts[0].toLowerCase())) return null;
+    const owner = parts[0], repoName = parts[1];
+    const repo = `${owner}/${repoName}`;
+    if (parts.length === 2) return { owner, repo, rest: '', isRoot: true, url: loc.href };
+    if (parts[2] === 'blob' && parts.length >= 5) {
+      let rest = parts.slice(3).join('/');
+      try { rest = decodeURIComponent(rest); } catch {}
+      return { owner, repo, rest, isRoot: false, url: loc.href };
+    }
+    return null;
+  };
+  const parsePropFile = fileStr => {
+    const clean = String(fileStr || '').split('#')[0];
+    const idx = clean.indexOf(':');
+    if (idx < 0) return null;
+    const head = clean.slice(0, idx), path = clean.slice(idx + 1).replace(/^\/+/, '');
+    const at = head.indexOf('@');
+    const repo = at >= 0 ? head.slice(0, at) : head;
+    const branch = at >= 0 ? head.slice(at + 1) : '';
+    return repo && path ? { repo, branch, path } : null;
+  };
+  const matchPropDoc = (fileStr, ghDoc) => {
+    if (!ghDoc) return null;
+    const parsed = parsePropFile(fileStr);
+    if (!parsed || parsed.repo.toLowerCase() !== ghDoc.repo.toLowerCase()) return null;
+    if (ghDoc.isRoot) return /^readme\.md$/i.test(parsed.path) ? parsed : null;
+    if (ghDoc.rest === parsed.path || ghDoc.rest.endsWith('/' + parsed.path)) return parsed;
+    return null;
+  };
+  const normalizePlain = s => String(s || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/(^|\n)\s*[-*+]\s+/g, '$1')
+    .replace(/[`*_~>#]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+  let activePreviewNodes = [];
+  let activePreviewBanners = [];
+  const clearPagePreviews = () => {
+    for (const item of activePreviewNodes) {
+      try {
+        if (item.wrapper.parentNode) item.wrapper.replaceWith(item.clone);
+      } catch {}
+    }
+    activePreviewNodes = [];
+    for (const b of activePreviewBanners) { try { b.remove(); } catch {} }
+    activePreviewBanners = [];
+    document.getElementById('wt-prop-preview-style')?.remove();
+  };
+  const ensurePreviewStyle = () => {
+    if (document.getElementById('wt-prop-preview-style')) return;
+    const st = document.createElement('style');
+    st.id = 'wt-prop-preview-style';
+    st.textContent = `
+      .wt-prop-inline{margin:.5rem 0;border:1.5px solid #d97706;border-radius:8px;background:#fffbeb;padding:8px 10px;font-family:ui-sans-serif,-apple-system,system-ui,sans-serif;color:#1f2937}
+      .wt-prop-inline-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:700;color:#92400e;margin-bottom:6px}
+      .wt-prop-inline-head a{color:#1d4ed8;text-decoration:none;font-weight:600}
+      .wt-prop-inline-head a:hover{text-decoration:underline}
+      .wt-prop-del{background:#fef2f2;color:#991b1b;border-left:3px solid #dc2626;padding:4px 7px;border-radius:4px;font-size:12.5px;text-decoration:line-through;white-space:pre-wrap;margin-bottom:4px}
+      .wt-prop-add{background:#f0fdf4;color:#166534;border-left:3px solid #16a34a;padding:4px 7px;border-radius:4px;font-size:12.5px;white-space:pre-wrap}
+      .wt-prop-banner{margin:0 0 12px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:8px;padding:8px 12px;font-size:12.5px;font-family:ui-sans-serif,-apple-system,system-ui,sans-serif}
+      .wt-prop-banner a{color:#1d4ed8;font-weight:600}
+    `;
+    document.head.append(st);
+  };
+  const applyPagePreviews = () => {
+    clearPagePreviews();
+    const selected = state.propsItems.filter(it => state.propsPreviewAll || state.propsPreviewIds.has(it.holdId));
+    if (!selected.length) return;
+    const container = document.querySelector('article.markdown-body, .markdown-body');
+    if (!container) return;
+    ensurePreviewStyle();
+    const blocks = Array.from(container.querySelectorAll('p, li, h1, h2, h3, h4, blockquote, pre'));
+    const unmatched = [];
+    let firstEl = null;
+    for (const item of selected) {
+      const openUrl = `https://mehrlander.github.io/web-tools/app/?view=props&item=${encodeURIComponent(item.holdId)}`;
+      const edits = item.new ? [{ from: '', to: item.content || '', why: 'New document proposed' }] : (item.edits || []);
+      for (const ed of edits) {
+        const needle = normalizePlain(ed.from);
+        let hit = null;
+        if (needle.length >= 12) {
+          const snippet = needle.slice(0, Math.min(48, needle.length));
+          hit = blocks.find(el => {
+            if (!el.isConnected || el.closest('.wt-prop-inline')) return false;
+            const txt = normalizePlain(el.textContent);
+            return txt.includes(needle) || (snippet.length >= 20 && txt.includes(snippet));
+          });
+        }
+        if (hit && hit.parentNode) {
+          const clone = hit.cloneNode(true);
+          const wrapEl = document.createElement('div');
+          wrapEl.className = 'wt-prop-inline';
+          wrapEl.setAttribute('data-wt-prop-preview', item.holdId);
+          wrapEl.innerHTML = `<div class="wt-prop-inline-head"><span>${esc((item.animal || '📄') + ' Prop #' + item.n + ': ' + item.title)}</span><a href="${esc(openUrl)}" target="_blank" rel="noopener">Open in Web Tools</a></div>`
+            + (ed.from ? `<div class="wt-prop-del">${esc(ed.from)}</div>` : '')
+            + `<div class="wt-prop-add">${esc(ed.to || '')}</div>`;
+          hit.replaceWith(wrapEl);
+          activePreviewNodes.push({ wrapper: wrapEl, clone });
+          if (!firstEl) firstEl = wrapEl;
+        } else {
+          unmatched.push({ item, ed, openUrl });
+        }
+      }
+    }
+    if (unmatched.length) {
+      const banner = document.createElement('div');
+      banner.className = 'wt-prop-banner';
+      banner.innerHTML = `<strong>${unmatched.length} proposed change${unmatched.length === 1 ? '' : 's'}</strong> shown here (not matched to a single rendered block): `
+        + unmatched.map(u => `<a href="${esc(u.openUrl)}" target="_blank" rel="noopener">${esc((u.item.animal || '') + '#' + u.item.n)}</a>`).join(', ');
+      container.prepend(banner);
+      activePreviewBanners.push(banner);
+      if (!firstEl) firstEl = banner;
+    }
+    try { firstEl?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
+  };
+
+  const updatePropBadge = () => {
+    const badge = q('.fab-prop-badge');
+    const count = state.propsItems.length;
+    if (badge) {
+      badge.textContent = count > 9 ? '9+' : String(count);
+      badge.hidden = count === 0;
+    }
+    btn.title = count > 0
+      ? `Web tools (${count} open proposition${count === 1 ? '' : 's'} on this document)`
+      : 'Web tools';
+    btn.setAttribute('aria-label', btn.title);
+    syncDynamicSlides();
+  };
+
+  const ghGetJson = (url, token) => new Promise((resolve, reject) => {
+    try {
+      gmXhrFn({
+        method: 'GET', url, timeout: 12000, anonymous: true,
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+        onload: r => {
+          if (r?.status >= 200 && r.status < 300) {
+            try { resolve(JSON.parse(r.responseText)); } catch (e) { reject(e); }
+          } else {
+            reject(new Error('HTTP ' + (r?.status || 0)));
+          }
+        },
+        onerror: () => reject(new Error('Network error')),
+        ontimeout: () => reject(new Error('Request timed out')),
+      });
+    } catch (e) { reject(e); }
+  });
+  const ghGetText = (url, token) => new Promise((resolve, reject) => {
+    try {
+      gmXhrFn({
+        method: 'GET', url, timeout: 12000, anonymous: true,
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json' },
+        onload: r => (r?.status >= 200 && r.status < 300) ? resolve(String(r.responseText || '')) : reject(new Error('HTTP ' + (r?.status || 0))),
+        onerror: () => reject(new Error('Network error')),
+        ontimeout: () => reject(new Error('Request timed out')),
+      });
+    } catch (e) { reject(e); }
+  });
+
+  const loadGitHubPropositions = async (force = false) => {
+    const ghDoc = parseGitHubDoc(location);
+    state.ghDoc = ghDoc;
+    if (!ghDoc) {
+      state.propsItems = [];
+      state.propsStatus = 'idle';
+      updatePropBadge();
+      return;
+    }
+    if (!force && state.propsUrl === ghDoc.url && (state.propsStatus === 'ready' || state.propsStatus === 'loading')) return;
+    state.propsUrl = ghDoc.url;
+    state.propsAutoSelected = false;
+    state.propsPreviewAll = false;
+    state.propsPreviewIds = new Set();
+    clearPagePreviews();
+    if (!hasRealGm || !gmXhrFn) {
+      state.propsStatus = 'no-gm';
+      state.propsItems = [];
+      updatePropBadge();
+      return;
+    }
+    let token = '';
+    try { token = String(await gmGetFn(GH_TOKEN_KEY) || '').trim(); } catch {}
+    if (!isGhToken(token)) {
+      state.propsStatus = 'no-token';
+      state.propsItems = [];
+      updatePropBadge();
+      renderPropsSlide();
+      return;
+    }
+    state.propsStatus = 'loading';
+    state.propsError = '';
+    updatePropBadge();
+    renderPropsSlide();
+    try {
+      const tree = await ghGetJson(`https://api.github.com/repos/${PROPS_REPO}/git/trees/main:propositions`, token);
+      const entries = Array.isArray(tree?.tree) ? tree.tree : [];
+      let cache = {};
+      try {
+        const raw = await gmGetFn(PROPS_CACHE_KEY);
+        if (raw) cache = JSON.parse(raw) || {};
+      } catch {}
+      const jsonEntries = entries.filter(e => e.type === 'blob' && /^\d+\.json$/.test(e.path));
+      const decByNum = new Map();
+      for (const e of entries) {
+        const m = e.type === 'blob' && e.path.match(/^(\d+)\.decisions\.jsonl$/);
+        if (m) decByNum.set(m[1], e);
+      }
+      const unseen = jsonEntries.filter(e => !cache[e.sha]);
+      let nextIdx = 0;
+      const worker = async () => {
+        while (nextIdx < unseen.length) {
+          const entry = unseen[nextIdx++];
+          try {
+            const text = await ghGetText(`https://api.github.com/repos/${PROPS_REPO}/git/blobs/${entry.sha}`, token);
+            const rec = JSON.parse(text);
+            if (!rec || rec.status !== 'open' || !Array.isArray(rec.documents)) {
+              cache[entry.sha] = { closed: true };
+            } else {
+              cache[entry.sha] = {
+                n: rec.n, animal: rec.animal || '', title: rec.title || '', why: rec.why || '',
+                role: rec.role || '', needs: Array.isArray(rec.needs) ? rec.needs : [],
+                documents: rec.documents.map(d => ({
+                  status: d.status, draft: d.draft || 1, file: d.file || '', base: d.base || 'main',
+                  summary: d.summary || '', why: d.why || '', pr: d.pr || '',
+                  new: !!d.new, content: d.new ? String(d.content || '').slice(0, 6000) : '',
+                  edits: Array.isArray(d.edits) ? d.edits.map(x => ({ from: x.from || '', to: x.to || '', why: x.why || '' })) : [],
+                })),
+              };
+            }
+          } catch {}
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, unseen.length) }, worker));
+      if (unseen.length) {
+        try { await gmSetFn(PROPS_CACHE_KEY, JSON.stringify(cache)); } catch {}
+      }
+
+      const matches = [];
+      for (const entry of jsonEntries) {
+        const rec = cache[entry.sha];
+        if (!rec || rec.closed || !Array.isArray(rec.documents)) continue;
+        for (let i = 0; i < rec.documents.length; i++) {
+          const doc = rec.documents[i];
+          if (doc.status !== 'held') continue;
+          const hit = matchPropDoc(doc.file, ghDoc);
+          if (!hit) continue;
+          const docIndex = i + 1;
+          let decided = false;
+          const decEntry = decByNum.get(String(rec.n));
+          if (decEntry) {
+            try {
+              const dText = await ghGetText(`https://api.github.com/repos/${PROPS_REPO}/git/blobs/${decEntry.sha}`, token);
+              for (const line of dText.split('\n')) {
+                if (!line.trim()) continue;
+                const d = JSON.parse(line);
+                if (d.document === docIndex && (d.draft || 1) === (doc.draft || 1)) { decided = true; break; }
+              }
+            } catch {}
+          }
+          if (decided) continue;
+          matches.push({
+            holdId: `${rec.n}-${docIndex}`,
+            n: rec.n, animal: rec.animal, title: rec.title, why: rec.why || doc.why || '',
+            role: rec.role, summary: doc.summary || rec.title, base: doc.base || 'main',
+            file: doc.file, path: hit.path, repo: hit.repo, branch: hit.branch, pr: doc.pr,
+            needs: rec.needs || [], new: doc.new, content: doc.content, edits: doc.edits || [],
+          });
+        }
+      }
+      if (state.propsUrl !== ghDoc.url) return;
+      state.propsItems = matches;
+      state.propsStatus = 'ready';
+      updatePropBadge();
+      renderPropsSlide();
+    } catch (err) {
+      if (state.propsUrl !== ghDoc.url) return;
+      state.propsStatus = 'error';
+      state.propsError = String(err?.message || err || 'Could not load propositions');
+      updatePropBadge();
+      renderPropsSlide();
+    }
+  };
+
+  function renderPropsSlide() {
+    const body = q('.props-body');
+    if (!body) return;
+    const ghDoc = state.ghDoc;
+    if (!ghDoc) { body.innerHTML = '<p class="none">Open a GitHub file or repo page to check propositions.</p>'; return; }
+    const labelPath = ghDoc.isRoot ? `${ghDoc.repo}:README.md` : `${ghDoc.repo}:${ghDoc.rest}`;
+    if (state.propsStatus === 'no-gm') {
+      body.innerHTML = `<div class="props-setup"><p class="props-setup-text">Propositions lookup requires the installed Userscripts extension (GM storage &amp; cross-origin fetch).</p></div>`;
+      return;
+    }
+    if (state.propsStatus === 'no-token') {
+      body.innerHTML = `<div class="props-setup">
+        <p class="props-setup-title">Connect GitHub token for propositions</p>
+        <p class="props-setup-sub">Visit Web Tools once to sync automatically into private GM storage, or paste a token here (stored only in GM storage, never on github.com).</p>
+        <div class="props-cta-row props-cta-tight">
+          <a class="props-btn primary" href="${esc(app)}" target="_blank" rel="noopener">Open Web Tools to sync</a>
+        </div>
+        <input type="password" class="props-token-input" data-prop-token-input placeholder="ghp_... or github_pat_..." />
+        <button type="button" class="props-btn" data-prop-token-save>Save to GM storage</button>
+      </div>`;
+      body.querySelector('[data-prop-token-save]')?.addEventListener('click', async () => {
+        const val = String(body.querySelector('[data-prop-token-input]')?.value || '').trim();
+        if (!isGhToken(val)) return;
+        await gmSetFn(GH_TOKEN_KEY, val);
+        state.propsUrl = '';
+        loadGitHubPropositions(true);
+      });
+      return;
+    }
+    const count = state.propsItems.length;
+    const headHtml = `<div class="props-head">
+      <span class="props-path">${esc(labelPath)}</span>
+      <span class="props-count">${count} open</span>
+      <button type="button" class="props-btn" data-props-refresh>${state.propsStatus === 'loading' ? 'Checking…' : 'Refresh'}</button>
+      ${count > 0 ? `<button type="button" class="props-btn ${state.propsPreviewAll ? 'active' : ''}" data-props-preview-all>${state.propsPreviewAll ? 'Restore page' : 'Preview all'}</button>` : ''}
+    </div>`;
+    let inner = '';
+    if (state.propsStatus === 'loading' && !count) {
+      inner = '<p class="none">Checking propositions in web-tools-private…</p>';
+    } else if (state.propsStatus === 'error') {
+      inner = `<p class="none">Could not load propositions (${esc(state.propsError)}).</p>`;
+    } else if (!count) {
+      inner = '<p class="none">No open propositions affect this document.</p>';
+    } else {
+      inner = state.propsItems.map((it, idx) => {
+        const wtItemUrl = `https://mehrlander.github.io/web-tools/app/?view=props&item=${encodeURIComponent(it.holdId)}`;
+        const wtMatterUrl = `https://mehrlander.github.io/web-tools/pages/matter.html#id=${encodeURIComponent(it.n)}`;
+        const wtListUrl = `https://mehrlander.github.io/web-tools/app/?view=props&group=matter&matter=${encodeURIComponent(it.n)}`;
+        const recordUrl = `https://github.com/${PROPS_REPO}/blob/main/propositions/${encodeURIComponent(it.n)}.json`;
+        const historyUrl = `https://github.com/${it.repo}/commits/${encodeURIComponent(it.base || 'main')}/${it.path.split('/').map(encodeURIComponent).join('/')}`;
+        const branchUrl = it.branch ? `https://github.com/${it.repo}/blob/${it.branch.split('/').map(encodeURIComponent).join('/')}/${it.path.split('/').map(encodeURIComponent).join('/')}` : '';
+        let prLink = '';
+        const prRef = it.pr || (it.needs.find(x => x?.pull)?.pull || '');
+        const prMatch = String(prRef).match(/^([^/#]+)\/([^/#]+)#(\d+)$/);
+        if (prMatch) prLink = `https://github.com/${prMatch[1]}/${prMatch[2]}/pull/${prMatch[3]}`;
+        const isPreview = state.propsPreviewAll || state.propsPreviewIds.has(it.holdId);
+        const editsHtml = it.new
+          ? `<div class="props-edit"><div class="props-edit-add">${esc(it.content || '')}</div></div>`
+          : (it.edits || []).map(ed => `<div class="props-edit">
+              ${ed.from ? `<div class="props-edit-del">${esc(ed.from)}</div>` : ''}
+              <div class="props-edit-add">${esc(ed.to || '')}</div>
+              ${ed.why ? `<div class="props-edit-why">${esc(ed.why)}</div>` : ''}
+            </div>`).join('');
+        return `<article class="props-card" data-prop-hold="${esc(it.holdId)}">
+          <div class="props-card-top">
+            <span class="props-animal">${esc(it.animal || '📄')}</span>
+            <div class="props-title">#${esc(it.n)} · ${esc(it.title)}</div>
+          </div>
+          <div class="props-meta">
+            ${it.role ? `<span class="props-pill">${esc(it.role)}</span>` : ''}
+            <span class="props-pill">${it.new ? 'New doc' : `${(it.edits || []).length} edit${(it.edits || []).length === 1 ? '' : 's'}`}</span>
+            <span class="props-pill">hold ${esc(it.holdId)}</span>
+          </div>
+          ${it.summary ? `<p class="props-summary">${esc(it.summary)}</p>` : ''}
+          <div class="props-cta-row">
+            <a class="props-btn primary" href="${esc(wtItemUrl)}" target="_blank" rel="noopener">Open diff in Web Tools</a>
+            <a class="props-btn" href="${esc(wtMatterUrl)}" target="_blank" rel="noopener">Prop #${esc(it.n)}</a>
+            <a class="props-btn" href="${esc(wtListUrl)}" target="_blank" rel="noopener">Props list</a>
+            <button type="button" class="props-btn ${isPreview ? 'active' : ''}" data-prop-preview="${esc(it.holdId)}">${isPreview ? 'Restore page' : 'Preview on page'}</button>
+          </div>
+          <details class="props-diff-wrap" ${idx === 0 ? 'open' : ''}>
+            <summary>Inline diff (${it.new ? 'new file' : `${(it.edits || []).length} hunk${(it.edits || []).length === 1 ? '' : 's'}`})</summary>
+            ${editsHtml}
+          </details>
+          <div class="props-gh-row">
+            <span class="props-gh-label">On GitHub</span>
+            <a class="props-btn" href="${esc(recordUrl)}" target="_blank" rel="noopener">Record JSON</a>
+            ${prLink ? `<a class="props-btn" href="${esc(prLink)}" target="_blank" rel="noopener">PR #${esc(prMatch[3])}</a>` : ''}
+            ${branchUrl ? `<a class="props-btn" href="${esc(branchUrl)}" target="_blank" rel="noopener">Branch ${esc(it.branch)}</a>` : ''}
+            <a class="props-btn" href="${esc(historyUrl)}" target="_blank" rel="noopener">File history</a>
+          </div>
+          ${!branchUrl && !prLink ? '<p class="props-note">Held inline in web-tools-private (no branch or commit on this repo yet).</p>' : ''}
+        </article>`;
+      }).join('');
+    }
+    body.innerHTML = headHtml + inner;
+    body.querySelector('[data-props-refresh]')?.addEventListener('click', () => loadGitHubPropositions(true));
+    body.querySelector('[data-props-preview-all]')?.addEventListener('click', () => {
+      state.propsPreviewAll = !state.propsPreviewAll;
+      if (!state.propsPreviewAll) state.propsPreviewIds.clear();
+      applyPagePreviews();
+      renderPropsSlide();
+    });
+    body.querySelectorAll('[data-prop-preview]').forEach(btnEl => {
+      btnEl.addEventListener('click', () => {
+        const id = btnEl.getAttribute('data-prop-preview');
+        if (state.propsPreviewAll) {
+          state.propsPreviewAll = false;
+          state.propsPreviewIds = new Set(state.propsItems.map(x => x.holdId).filter(x => x !== id));
+        } else if (state.propsPreviewIds.has(id)) {
+          state.propsPreviewIds.delete(id);
+        } else {
+          state.propsPreviewIds.add(id);
+        }
+        applyPagePreviews();
+        renderPropsSlide();
+      });
+    });
+  }
+
+  const checkGitHubNav = () => {
+    if (location.hostname !== 'github.com') return;
+    if (location.href !== state.propsUrl) loadGitHubPropositions(false);
+  };
+  if (location.hostname === 'github.com') {
+    window.addEventListener('turbo:load', checkGitHubNav);
+    window.addEventListener('pjax:end', checkGitHubNav);
+    window.addEventListener('popstate', checkGitHubNav);
+    loadGitHubPropositions(false);
+  }
+
   document.documentElement.append(host);
   window.__wtLauncherMounted = true;
   window.__wtLauncherMounting = false;

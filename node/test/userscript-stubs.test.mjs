@@ -1137,6 +1137,127 @@ test('a bookmarklet, non-tailnet shortcut or imitation app cannot request allowa
     } finally { dom.window.close(); }
   }
 });
+
+test('launcher embeds into header plaque on open, yields to native allowances, and falls back to account-usage.json', async () => {
+  const token = 'ghp_testtoken1234567890abcdefghij';
+  const now = new Date().toISOString();
+  const reset = new Date(Date.now() + 3600000).toISOString();
+  const calls = [];
+  const away = mountLauncherInJsdom(ARTICLE, {
+    before: awake,
+    gmStore: new Map([['wt_gh_token', token]]),
+    xhr: req => {
+      calls.push(req);
+      if (req.url.includes('state/account-usage.json')) {
+        req.onload({
+          status: 200,
+          responseText: JSON.stringify({
+            schema: 1,
+            observedAt: now,
+            providers: [
+              { provider: 'claude', status: 'available', observedAt: now, windows: [{ id: 'five_hour', label: 'All models', usedPercent: 41, resetsAt: reset, durationMinutes: 300 }] },
+              { provider: 'codex', status: 'available', observedAt: now, windows: [{ id: 'codex:primary', label: 'Codex', usedPercent: 12, resetsAt: reset, durationMinutes: 300 }] },
+              { provider: 'gemini', status: 'available', observedAt: now, windows: [{ id: 'gemini-weekly', label: 'Gemini', usedPercent: 60, resetsAt: reset, durationMinutes: 10080 }] },
+            ],
+          }),
+        });
+      }
+    },
+  });
+  try {
+    assert.doesNotMatch(away.window.sheet, /padding:\s*\.3rem\s+5\.25rem/, 'dock removes reserved corner gutter');
+    await settleStrip();
+    assert.ok(away.root.querySelector('.wrap').classList.contains('embedded'), 'wrap embeds on open');
+    assert.ok(away.root.querySelector('.btn').classList.contains('embedded'), 'button loses border/fill when embedded');
+    assert.ok(away.root.querySelector('.plaque').classList.contains('hosted'), 'plaque hides duplicate glyph');
+    assert.ok(calls.some(r => r.url.includes('state/account-usage.json')), 'falls back to published account-usage.json');
+    const host = away.root.querySelector('[data-wt-allowances]');
+    assert.equal(host.hidden, false);
+    const box = launcherRoots.get(host);
+    assert.match(box.textContent, /41%/);
+    away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerdown'));
+    away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerup'));
+    assert.equal(away.root.querySelector('.wrap').classList.contains('embedded'), false, 'wrap unembeds on close');
+  } finally { away.dom.window.close(); }
+
+  const nativeCalls = [];
+  const hub = mountLauncherInJsdom('<body><div data-web-tools-fab><div data-fab-allowances data-native="1" data-active></div></div></body>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+    before: w => { w.localStorage.setItem('ghToken', token); },
+    gmStore: new Map([['wt_bridge_url', BRIDGE]]),
+    xhr: req => { nativeCalls.push(req.url); },
+  });
+  try {
+    await settleStrip();
+    hub.window.dispatchEvent(new hub.window.Event('wt:allowance-drawer'));
+    await settleStrip();
+    assert.equal(hub.window.document.querySelector('[data-fab-allowances]').shadowRoot, null, 'yields to native allowance slot');
+    assert.ok(!nativeCalls.some(u => u.endsWith('/api/v1/now')), 'does not attach competing Bridge strip on native slot');
+  } finally { hub.dom.window.close(); }
+});
+
+test('GitHub document propositions surface badge, all four slide approaches, reversible preview, and keep token private', async () => {
+  const token = 'ghp_testtoken1234567890abcdefghij';
+  const propDoc = {
+    schema: 'proposition/1',
+    n: 108,
+    animal: '🐰',
+    role: 'background',
+    title: 'Job placement rule',
+    why: 'Keep placement concise.',
+    status: 'open',
+    needs: [{ pull: 'mehrlander/web-tools#2500' }],
+    documents: [{
+      status: 'held',
+      draft: 2,
+      file: 'mehrlander/web-tools:docs/machines.md',
+      base: 'main',
+      summary: 'Clarify Lenovo daemon placement.',
+      edits: [{
+        from: 'Jobs run wherever a checkout happens to exist today.',
+        to: 'Jobs run on the Lenovo daemon checkout of main.',
+        why: 'Matches current practice.',
+      }],
+    }],
+  };
+  const ghHtml = '<!doctype html><html><head><title>machines.md</title></head><body><article class="markdown-body"><p>Jobs run wherever a checkout happens to exist today.</p></article></body></html>';
+  const away = mountLauncherInJsdom(ghHtml, {
+    url: 'https://github.com/mehrlander/web-tools/blob/main/docs/machines.md',
+    gmStore: new Map([['wt_gh_token', token]]),
+    xhr: req => {
+      if (req.url.includes('/git/trees/main:propositions')) {
+        req.onload({ status: 200, responseText: JSON.stringify({ tree: [{ type: 'blob', path: '108.json', sha: 'sha108' }] }) });
+      } else if (req.url.includes('/git/blobs/sha108')) {
+        req.onload({ status: 200, responseText: JSON.stringify(propDoc) });
+      } else {
+        req.onload({ status: 404, responseText: '' });
+      }
+    },
+  });
+  try {
+    await until(() => away.root.querySelector('.fab-prop-badge') && !away.root.querySelector('.fab-prop-badge').hidden, 'prop badge visible');
+    assert.equal(away.root.querySelector('.fab-prop-badge').textContent, '1');
+    assert.doesNotMatch(JSON.stringify({ ...away.window.localStorage }), /ghp_testtoken/, 'token never enters github.com localStorage');
+    openDrawer(away.window);
+    await settleStrip();
+    const slide = away.root.querySelector('.props-body');
+    assert.match(slide.textContent, /#108 · Job placement rule/);
+    const hrefs = [...slide.querySelectorAll('a')].map(a => a.getAttribute('href') || '');
+    assert.ok(hrefs.some(h => h.includes('view=props&item=108-1')), 'Web Tools diff link');
+    assert.ok(hrefs.some(h => h.includes('pages/matter.html#id=108')), 'Web Tools matter link');
+    assert.ok(hrefs.some(h => h.includes('propositions/108.json')), 'GitHub record JSON link');
+    assert.ok(hrefs.some(h => h.includes('/pull/2500')), 'GitHub coupled PR link');
+    assert.match(slide.querySelector('.props-diff-wrap').textContent, /Jobs run on the Lenovo daemon/);
+
+    slide.querySelector('[data-prop-preview="108-1"]').click();
+    assert.ok(away.window.document.querySelector('[data-wt-prop-preview="108-1"]'), 'in-place preview mounts on GitHub DOM');
+    assert.ok(away.window.document.getElementById('wt-prop-preview-style'), 'preview stylesheet mounts');
+    away.root.querySelector('[data-prop-preview="108-1"]').click();
+    assert.equal(away.window.document.querySelector('[data-wt-prop-preview="108-1"]'), null, 'restore reverts DOM');
+    assert.equal(away.window.document.getElementById('wt-prop-preview-style'), null, 'restore removes stylesheet');
+    assert.match(away.window.document.querySelector('.markdown-body').textContent, /wherever a checkout happens/);
+  } finally { away.dom.window.close(); }
+});
 // Everything the page itself can read of the launcher and the Bridge address.
 const pageSees = ({ document, localStorage }) => {
   const host = document.getElementById('wt-launcher');
