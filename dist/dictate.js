@@ -31745,9 +31745,11 @@ if (boot) {\n\
     return rec;\n\
   }\n\
 \n\
-  async function assemble(head, read, { pool = POOL, skip = null } = {}) {\n\
+  // `agents: false` leaves the subagents' rows out: a shard of theirs alone is not\n\
+  // read, and one that holds both, from an older writer, gives the rest.\n\
+  async function assemble(head, read, { pool = POOL, agents = true } = {}) {\n\
     if (!isSharded(head)) return head;\n\
-    const entries = skip ? head.shards.filter((e) => !skip(e)) : head.shards;\n\
+    const entries = agents ? head.shards : head.shards.filter((e) => !agentsAlone(e));\n\
     const raws = new Array(entries.length);\n\
     let i = 0;\n\
     const worker = async () => {\n\
@@ -31768,7 +31770,9 @@ if (boot) {\n\
     await Promise.all(Array.from({ length: Math.min(Math.max(1, pool), entries.length) }, worker));\n\
     const state = {};\n\
     for (let n = 0; n < raws.length; n++) {\n\
-      applyOps(state, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n])).ops);\n\
+      const { ops } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n]));\n\
+      if (!agents) delete ops.agents;\n\
+      applyOps(state, ops);\n\
       raws[n] = null;\n\
     }\n\
     return fullRecord(head, state);\n\
@@ -31784,7 +31788,7 @@ if (boot) {\n\
       throw Object.assign(new Error(`This session's record is ${window.Traffic.fmtBytes(all)}, too much to read without asking.`), { large: all, head: mark(ownerText(head), '__v_skip', true) });\n\
     }\n\
     if (agents <= AGENTS_BYTES) return assemble(head, fromClient(client));\n\
-    return mark(await assemble(head, fromClient(client), { skip: agentsAlone }), '_left', agents);\n\
+    return mark(await assemble(head, fromClient(client), { agents: false }), '_left', agents);\n\
   }\n\
 \n\
   const REQUEST = /^\\s*<USER_REQUEST>([\\s\\S]*?)<\\/USER_REQUEST>/;\n\
