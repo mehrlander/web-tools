@@ -1091,17 +1091,17 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1902,
-   "bytes": 134326,
+   "lines": 1906,
+   "bytes": 134562,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 95355,
-     "gz": 25211
+     "raw": 95433,
+     "gz": 25228
     },
     "lib": {
-     "raw": 95355,
-     "gz": 25211
+     "raw": 95433,
+     "gz": 25228
     }
    },
    "reads": [

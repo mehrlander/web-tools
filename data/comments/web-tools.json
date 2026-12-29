@@ -10617,22 +10617,25 @@
 "A matter's head is one line (owner, 2026-12-16: \"they need a short name",
 "to fit in our list\"): its title, a link to the matter's page with its",
 "why in the tip; a drafted matter's mark as an icon (ph-scribble-loop, not",
-"a pencil, which reads as an edit control); the count; and a button that",
-"copies a reference to the matter's held edits (copyMatter)."
-],[],[]],
-
-["comment",[
-"Copy a reference to the matter's held edits, to paste",
-"into a conversation about them (owner, 2026-12-22).",
-"A 44px target drawn round an icon-sized box, so the",
-"line keeps its height; .stop keeps the tap off the",
-"matter link and the group's fold."
+"a pencil, which reads as an edit control); the net-words pill; and a",
+"button at the right that copies a reference to the matter's held edits",
+"(copyMatter)."
 ],[],[]],
 
 ["comment",[
 "Whether the matter's edits add or remove, in words",
 "(owner, 2026-12-22): added less removed, over every",
 "held document it covers."
+],[],[]],
+
+["comment",[
+"Copy a reference to the matter's held edits, to paste",
+"into a conversation about them (owner, 2026-12-22).",
+"Sits at the right after the net pill (owner,",
+"2026-12-29), pushing right itself when no pill shows.",
+"A 44px target drawn round an icon-sized box, so the",
+"line keeps its height; .stop keeps the tap off the",
+"matter link and the group's fold."
 ],[],[]],
 
 ["comment",[
@@ -127812,6 +127815,12 @@
 ],[],[]],
 
 ["comment","Owner, 2026-12-22: the rows below show how many there are.",[],[]],
+
+["comment","Owner, 2026-12-29: the copy button sits at the far right, after the net pill.",[],[]],
+
+["comment","own way: right-edge flex alignment is expressed only through ml-auto",[],[]],
+
+["comment","own way: right-edge flex alignment is expressed only through ml-auto",[],[]],
 
 ["comment","A list mounted on an address that names one follows the address, not the browser.",[],[]],
 
