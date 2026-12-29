@@ -35,6 +35,7 @@ window.mdDiff = {
   blocks: (md) => String(md).split('\n\n').map((text) => ({ text })),
   render: async (host, a, b) => { host.innerHTML = '<div class="md-diff-change"><span class="md-diff-idx"></span>' + b + '</div>'; },
 };
+window.eval(readFileSync(new URL('../../lib/kits/repo-address.js', import.meta.url), 'utf8'));
 window.eval(readFileSync(new URL('../../lib/kits/panel-tip.js', import.meta.url), 'utf8'));
 window.eval(readFileSync(new URL('../../lib/kits/held-edits.js', import.meta.url), 'utf8'));
 const H = window.HeldEdits;

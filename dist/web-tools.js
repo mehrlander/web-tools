@@ -134513,7 +134513,7 @@ window.FabTuck = {\n\
     const at = c.created ? new Date(c.created) : null;\n\
     const from = [\n\
       P ? link(page('pages/matter.html#id=' + P.n), '<span class=\"shrink-0\">' + esc((P.animal || 'Proposition') + ' ' + P.n) + '</span><span class=\"truncate\">' + esc(P.title || '') + '</span>', 'Open proposition ' + P.n) : '',\n\
-      c.session ? link(page('pages/session.html#id=' + c.session), '<i class=\"ph ph-chat-circle text-base\"></i>' + (at && !isNaN(at) ? esc(at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : 'Session'), 'Open the session that wrote it') : '',\n\
+      c.session ? link(window.RepoAddress?.session?.(c.session) || '#', '<i class=\"ph ph-chat-circle text-base\"></i>' + (at && !isNaN(at) ? esc(at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : 'Session'), 'Open the session that wrote it') : '',\n\
     ].filter(Boolean);\n\
     if (!lines.length && !from.length) return '';\n\
     return '<div class=\"flex flex-col gap-1 border-t border-base-200 pt-2\" data-held-edit-backstory>'\n\
@@ -134600,6 +134600,7 @@ window.FabTuck = {\n\
       if (!window.mdDiff) await load('kits/md-diff.js');\n\
       if (!window.CallAnswer) await load('kits/call-answer.js');\n\
       if (!window.PanelTip) await load('kits/panel-tip.js');\n\
+      if (!window.RepoAddress) await load('kits/repo-address.js');\n\
       calls = opts.record ? [opts.record] : await window.DocReleases.list({ token });\n\
       lost = window.GH.leftOut?.(calls.unread, 'held record') || null;\n\
     } catch (e) {\n\
