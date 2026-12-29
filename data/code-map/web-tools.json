@@ -3013,17 +3013,17 @@
    "path": "lib/alpineComponents/viewer.js",
    "layer": "component",
    "family": "alpineComponents/viewer",
-   "lines": 1885,
-   "bytes": 107906,
+   "lines": 1886,
+   "bytes": 107940,
    "tests": 31,
    "bundle": {
     "app": {
-     "raw": 63350,
-     "gz": 16646
+     "raw": 63387,
+     "gz": 16656
     },
     "lib": {
-     "raw": 63350,
-     "gz": 16646
+     "raw": 63387,
+     "gz": 16656
     }
    },
    "emits": [
@@ -5020,6 +5020,20 @@
    }
   },
   {
+   "path": "lib/kits/grid-detail.js",
+   "layer": "kit",
+   "family": "shared:none",
+   "lines": 117,
+   "bytes": 5336,
+   "tests": 1,
+   "bundle": {
+    "lib": {
+     "raw": 4172,
+     "gz": 1611
+    }
+   }
+  },
+  {
    "path": "lib/kits/guide-render.js",
    "layer": "kit",
    "family": "shared:both",
@@ -5257,17 +5271,17 @@
    "path": "lib/kits/linked-swiper.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 669,
-   "bytes": 36014,
-   "tests": 22,
+   "lines": 671,
+   "bytes": 36164,
+   "tests": 23,
    "bundle": {
     "app": {
-     "raw": 23390,
-     "gz": 7106
+     "raw": 23420,
+     "gz": 7115
     },
     "lib": {
-     "raw": 23390,
-     "gz": 7106
+     "raw": 23420,
+     "gz": 7115
     }
    }
   },
@@ -6425,17 +6439,17 @@
    "path": "lib/kits/record-deck.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 328,
-   "bytes": 16698,
-   "tests": 3,
+   "lines": 345,
+   "bytes": 17555,
+   "tests": 4,
    "bundle": {
     "app": {
-     "raw": 9131,
-     "gz": 2987
+     "raw": 9632,
+     "gz": 3126
     },
     "lib": {
-     "raw": 9131,
-     "gz": 2987
+     "raw": 9632,
+     "gz": 3126
     }
    }
   },
@@ -7374,7 +7388,7 @@
    "family": "shared:both",
    "lines": 2153,
    "bytes": 123471,
-   "tests": 88,
+   "tests": 89,
    "bundle": {
     "app": {
      "raw": 53464,
@@ -7426,17 +7440,17 @@
    "path": "lib/kits/tabular-explorer.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 1395,
-   "bytes": 76417,
+   "lines": 1445,
+   "bytes": 79700,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 70712,
-     "gz": 16558
+     "raw": 73582,
+     "gz": 17192
     },
     "lib": {
-     "raw": 70712,
-     "gz": 16558
+     "raw": 73582,
+     "gz": 17192
     }
    }
   },
@@ -8209,7 +8223,7 @@
    "family": "loader",
    "lines": 463,
    "bytes": 23027,
-   "tests": 151,
+   "tests": 152,
    "bundle": {
     "app": {
      "raw": 14426,
@@ -12228,6 +12242,7 @@
    "layer": "kit",
    "files": [
     "lib/kits/dock-split.js",
+    "lib/kits/grid-detail.js",
     "lib/kits/lineup.js",
     "lib/kits/reach-figures.js",
     "lib/kits/report-layout.js",
