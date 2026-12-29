@@ -92944,27 +92944,28 @@ return (async () => {\n\
     if (chip && on.length) {\n\
       const b = ring.chip = document.createElement('button');\n\
       b.type = 'button'; b.dataset.wireChip = '';\n\
-      b.className = 'fixed z-[76] flex max-w-[92vw] cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-left text-base text-primary-content shadow-lg';\n\
+      b.className = 'fixed z-[76] flex max-w-[calc(100vw-7rem)] cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-left text-sm text-primary-content shadow-lg';\n\
       b.innerHTML = chip.html; b.addEventListener('click', (ev) => { ev.stopPropagation(); unring(); chip.back(); });\n\
       document.body.append(b);\n\
       const away = (ev) => { if (!b.contains(ev.target)) unring(); };\n\
-      setTimeout(() => { if (ring?.chip === b) { document.addEventListener('pointerdown', away, true); ring.off = () => document.removeEventListener('pointerdown', away, true); } }, 50);\n\
+      setTimeout(() => { if (ring?.chip === b) { document.addEventListener('click', away, true); ring.off = () => document.removeEventListener('click', away, true); } }, 50);\n\
     }\n\
     const follow = () => {\n\
       if (!ring || ring.box !== box) return;\n\
       if (!on.some(e => e.isConnected)) return unring();\n\
       const o = frameAt(win);\n\
       on.forEach((e, i) => {\n\
-        const r = placeOf(e), d = box.children[i], p = 3;\n\
+        const r = placeOf(e), d = box.children[i], p = 2;\n\
         const l = Math.max(p, r.left - p), t = Math.max(p, r.top - p), w = Math.min(win.innerWidth - p, r.right + p) - l, h = Math.min(win.innerHeight - p, r.bottom + p) - t;\n\
         d.style.cssText = `left:${o.left + l}px;top:${o.top + t}px;width:${Math.max(0, w)}px;height:${Math.max(0, h)}px`;\n\
         d.hidden = !shown(r) || w <= 0 || h <= 0;\n\
       });\n\
       const c = ring.chip;\n\
       if (c) {\n\
-        const r = on[0].getBoundingClientRect(), vh = window.innerHeight, below = o.top + r.bottom + 12, h = c.offsetHeight;\n\
-        c.style.left = Math.max(8, Math.min(o.left + r.left, window.innerWidth - c.offsetWidth - 8)) + 'px';\n\
-        c.style.top = (below + h < vh - 8 ? below : Math.max(8, o.top + r.top - h - 12 > 8 ? o.top + r.top - h - 12 : vh - h - 96)) + 'px';\n\
+ \n\
+        const h = c.offsetHeight, low = window.innerHeight - h - 48, last = placeOf(chip.of || on[0]);\n\
+        c.style.left = '12px';\n\
+        c.style.top = (last.height < 90 && o.top + last.bottom > low - 8 && o.top + last.top < low + h ? 12 : low) + 'px';\n\
       }\n\
       ring.raf = requestAnimationFrame(follow);\n\
     };\n\
@@ -92976,11 +92977,19 @@ return (async () => {\n\
   const mount = (host, { win = window, model, item, filled, source, aside, show, back }) => {\n\
     let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false;\n\
     const boxes = (key) => [...host.querySelectorAll(`[data-wire=\"${key}\"]`)];\n\
-    const elsOf = (key) => regions.flatMap(r => r.slots.filter(s => s.key === key).flatMap(s => s.els));\n\
+\n\
+\n\
+    const fieldOf = (k) => { const f = slots[k]?.from[0]; return f?.field ? f.source + ' ' + f.field : ''; };\n\
+    const kin = (key) => {\n\
+      const home = regions.filter(r => r.slots.some(s => s.key === key)), f = fieldOf(key);\n\
+      return [key, ...regions.filter(r => !home.includes(r)).flatMap(r => r.slots.map(s => s.key)).filter(k => f && fieldOf(k) === f)];\n\
+    };\n\
+    const elsOf = (key) => { const ks = kin(key); return regions.flatMap(r => r.slots.filter(s => ks.includes(s.key)).flatMap(s => s.els)); };\n\
 \n\
     const mark = (key, file) => {\n\
+      const ks = key ? kin(key) : [];\n\
       host.querySelectorAll('[data-wire]').forEach(b => {\n\
-        const on = key ? b.dataset.wire === key : !!file && slots[b.dataset.wire]?.from.some(f => f.source === file);\n\
+        const on = key ? ks.includes(b.dataset.wire) : !!file && slots[b.dataset.wire]?.from.some(f => f.source === file);\n\
         b.toggleAttribute('data-on', on);\n\
       });\n\
       source?.(key ? (slots[key]?.from || []).map(f => f.source) : []);\n\
@@ -93037,9 +93046,9 @@ return (async () => {\n\
 \n\
 \n\
     const tipHtml = (d, now, hidden) => `\n\
-      <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-base font-semibold\">${esc(d.name)}</span>\n\
+      <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
         ${hidden ? `<button type=\"button\" data-wire-show class=\"btn btn-primary btn-sm shrink-0 font-normal pointer-coarse:h-11\"><i class=\"ph ph-crosshair text-base\" aria-hidden=\"true\"></i>Show on the page</button>` : ''}</div>\n\
-      <div class=\"space-y-2.5 px-3 py-2.5 text-sm\">\n\
+      <div class=\"space-y-2.5 px-3 py-2.5 text-[13px]\">\n\
         ${now ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
         ${d.from.map(f => `<div data-wire-from>\n\
           ${f.or ? '<div class=\"text-base-content/60\">where that is empty</div>' : ''}\n\
@@ -93069,7 +93078,7 @@ return (async () => {\n\
         const file = d.from[0]?.file || '';\n\
         closeTip(); show?.();\n\
         el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });\n\
-        drawRing(win, els, { chip: { html: `<i class=\"ph ph-arrow-u-up-left text-lg\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block font-semibold\">${esc(d.name)}</span>${file ? `<span class=\"block truncate text-sm opacity-90\">${esc(file)}</span>` : ''}</span>`, back: () => { again = key; back?.(); } } });\n\
+        drawRing(win, els, { chip: { of: el, html: `<i class=\"ph ph-arrow-u-up-left text-lg\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block font-semibold\">${esc(d.name)}</span>${file ? `<span class=\"block truncate opacity-90\">${esc(file)}</span>` : ''}</span>`, back: () => { again = key; back?.(); } } });\n\
       });\n\
     };\n\
 \n\

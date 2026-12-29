@@ -75,8 +75,8 @@ test('a tap names the file and rings the value on the page, and leaving takes bo
   host.querySelector('[data-wire="motto"]').click();
   const tip = d.querySelector('[data-wire-tip="motto"]');
   assert.match(tip.textContent, /Rules\s+p\/hand\.json/);
-  assert.equal(d.querySelector('[data-wire-ring]').children.length, 1);
-  assert.ok(host.querySelector('[data-wire="motto"]').hasAttribute('data-on'));
+  assert.equal(d.querySelector('[data-wire-ring]').children.length, 2, 'the motto and the row\'s line');
+  assert.deepEqual([...host.querySelectorAll('[data-on]')].map(b => b.dataset.wire), ['line', 'motto'], 'the row shows the same field under another key');
   host.querySelector('[data-wire="label"]').click();
   assert.equal(d.querySelectorAll('[data-wire-tip]').length, 1, 'one tip at a time');
   assert.equal(d.querySelector('[data-wire-ring]').children.length, 2, 'the row and the detail are both ringed');

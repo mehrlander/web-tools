@@ -7088,6 +7088,9 @@
   .max-w-\[calc\(100vw-2rem\)\] {
     max-width: calc(100vw - 2rem);
   }
+  .max-w-\[calc\(100vw-7rem\)\] {
+    max-width: calc(100vw - 7rem);
+  }
   .max-w-\[min\(20rem\,calc\(100vw-7rem\)\)\] {
     max-width: min(20rem, calc(100vw - 7rem));
   }

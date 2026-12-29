@@ -6548,6 +6548,9 @@
   .max-w-\[calc\(100vw-2rem\)\] {
     max-width: calc(100vw - 2rem);
   }
+  .max-w-\[calc\(100vw-7rem\)\] {
+    max-width: calc(100vw - 7rem);
+  }
   .max-w-fit {
     max-width: fit-content;
   }
