@@ -9530,6 +9530,14 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
 \n\
    const memo = { q: null, k: [] };\n\
+ \n\
+ \n\
+ \n\
+   const shownFrom = { from: [] }, treeFrom = { from: [] }, orderFrom = { from: [] }, countFrom = { from: [] };\n\
+   const once = (kept, from, work) => {\n\
+     if (!kept.v || !from.every((x, i) => x === kept.from[i])) { kept.v = Object.freeze(work()); kept.from = from; }\n\
+     return kept.v;\n\
+   };\n\
 \n\
 \n\
    let drawnGroups = new Map();\n\
@@ -9729,7 +9737,7 @@ ${ROWS('h')}\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
 \n\
@@ -9864,8 +9872,9 @@ ${ROWS('h')}\n\
       });\n\
       let mattersIn;\n\
       if (PROPS) this.mattersIn = new Promise((r) => { mattersIn = r; });\n\
-      const indexed = this.readDocIndex(fresh), programs = this.readPrograms(fresh), holds = this.readHolds(fresh);\n\
+      const holds = this.readHolds(fresh);\n\
       if (PROPS) {\n\
+        const indexed = this.readDocIndex(fresh), programs = this.readPrograms(fresh);\n\
         const rest = [this.readMatters(fresh, mattersIn), this.readActivity(fresh), programs, kits];\n\
         await holds;\n\
         this.loading = false;\n\
@@ -9873,8 +9882,15 @@ ${ROWS('h')}\n\
         await Promise.all([this.readLanded(fresh), ...rest]);\n\
         return;\n\
       }\n\
-      await Promise.all([indexed, programs, kits, this.readHubDocs(fresh)]);\n\
-      this.buildDocRows();\n\
+\n\
+ \n\
+      const parts = new Set(), got = (part) => () => {\n\
+        if (parts.add(part).size < 4) return;\n\
+        this.buildDocRows();\n\
+        this.loading = false;\n\
+      };\n\
+      await Promise.all([this.readDocIndex(fresh, got('index')), this.readPrograms(fresh, got('programs')), this.readHubDocs(fresh, got('hub')), kits.then(got('kits'))]);\n\
+      if (parts.size < 4) this.buildDocRows();\n\
       this.loading = false;\n\
       await holds;\n\
     },\n\
@@ -9888,10 +9904,14 @@ ${ROWS('h')}\n\
       }\n\
     },\n\
 \n\
-    async registryJson(path, fresh) {\n\
-      const g = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
-      const got = await window.GH.found(g.get(path, fresh ? window.GH.FRESH : {}));\n\
-      return got ? JSON.parse(got.text) : {};\n\
+ \n\
+\n\
+    async stored(path, fresh, draw) {\n\
+      if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+      const reg = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
+      let was;\n\
+      const take = (doc) => { if (doc !== was) draw(was = doc); };\n\
+      take((await window.GH.found(window.StateFiles.read(reg, path, { fresh: !!fresh, draw: take })))?.doc || {});\n\
     },\n\
     async readHolds(fresh) {\n\
       const from = Date.now();\n\
@@ -10088,20 +10108,26 @@ ${ROWS('h')}\n\
  \n\
 \n\
  \n\
-    readHubDocs(fresh) {\n\
+    readHubDocs(fresh, got) {\n\
       return this.reading(\"the hub's documents\", async () => {\n\
-        const g = new window.GH({ token: this.token, repo: HUB, ref: 'main' });\n\
-        const got = await window.GH.found(g.get('docs/docs.csv', fresh ? window.GH.FRESH : {}));\n\
-        this.hubDocs = got && window.Csv.rows(got.text).filter((r) => r.path).map((r) => ({ path: r.path, words: r.words ? Number(r.words) : null }));\n\
+        if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+        const path = 'docs/docs.csv';\n\
+        await window.KeptFiles.feed([path], (files) => {\n\
+          if (!files.has(path)) return;\n\
+          const text = files.get(path);\n\
+          this.hubDocs = text && window.Csv.rows(text).filter((r) => r.path).map((r) => ({ path: r.path, words: r.words ? Number(r.words) : null }));\n\
+          got();\n\
+        }, { job: 'Read docs.csv' }).read(new window.GH({ token: this.token, repo: HUB, ref: 'main' }), { cause: fresh ? 'tap' : 'draw' });\n\
       });\n\
     },\n\
  \n\
 \n\
+\n\
     buildDocRows() {\n\
-      const out = [], idx = this.docIndex || {};\n\
+      const out = [], idx = this.docIndex || {}, was = new Map(this.docRows.map((r) => [r.id, r]));\n\
       const add = (repo, path, words) => {\n\
         const base = path.split('/').pop(), dk = window.DocKinds?.of(path), dir = dirOf(path);\n\
-        out.push(Object.freeze({\n\
+        const row = {\n\
           id: 'doc:' + repo + ':' + path, held: false, repo, ref: '', path, dir, off: false, base,\n\
           name: dk ? dk.name : base, byDir: !!(dk?.kind.byDir && dir.split('/').pop() === dk.name),\n\
           mark: dk ? Object.freeze({ id: dk.kind.id, icon: dk.kind.icon, ...window.DocKinds.cls(dk.kind.tone),\n\
@@ -10111,7 +10137,8 @@ ${ROWS('h')}\n\
           landed: null, sessions: NO_SESSIONS, sessTip: '', ...this.contributorsOf(repo, path),\n\
           question: '',\n\
           href: window.RepoAddress?.github?.blob?.(repo, 'main', path) || '',\n\
-        }));\n\
+        }, w = was.get(row.id);\n\
+        out.push(w && same(w, row) ? w : Object.freeze(row));\n\
       };\n\
  \n\
       const listed = new Set((this.hubDocs || []).map((d) => d.path));\n\
@@ -10127,12 +10154,7 @@ ${ROWS('h')}\n\
       return watchers[repo]?.find((p) => window.RepoAddress.watching(p.watches, repo, path))?.name || '';\n\
     },\n\
     readActivity(fresh) {\n\
-      return this.reading('pull request states', async () => {\n\
-        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
-        const reg = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
-        const take = (doc) => { this.activity = doc?.repos || null; };\n\
-        take((await window.GH.found(window.StateFiles.read(reg, 'state/activity.json', { fresh: !!fresh, draw: take })))?.doc);\n\
-      });\n\
+      return this.reading('pull request states', () => this.stored('state/activity.json', fresh, (doc) => { this.activity = doc.repos || null; }));\n\
     },\n\
 \n\
 \n\
@@ -10151,9 +10173,8 @@ ${ROWS('h')}\n\
       }\n\
       return added && added.includes(path);\n\
     },\n\
-    readDocIndex(fresh) {\n\
-      return this.reading('the document index', async () => {\n\
-        const j = await this.registryJson('state/docs.json', fresh);\n\
+    readDocIndex(fresh, got) {\n\
+      return this.reading('the document index', () => this.stored('state/docs.json', fresh, (j) => {\n\
         const idx = {};\n\
         for (const [repo, e] of Object.entries(j.repos || {})) {\n\
           const m = new Map();\n\
@@ -10169,7 +10190,8 @@ ${ROWS('h')}\n\
         }\n\
         this.authorsIndex = Object.freeze(j);\n\
         this.docIndex = j.repos ? idx : null;\n\
-      });\n\
+        got?.();\n\
+      }));\n\
     },\n\
  \n\
  \n\
@@ -10222,9 +10244,9 @@ ${ROWS('h')}\n\
     },\n\
     get sessionIndex() { return this.cfg.sessions?.() || NONE; },\n\
     sessionOf(short) { return this.sessionIndex[short] || {}; },\n\
-    readPrograms(fresh) {\n\
-      return this.reading('the programs', async () => {\n\
-        const repo = this.cfg.registry(), config = await this.registryJson('.web-tools.json', fresh), next = {};\n\
+    readPrograms(fresh, got) {\n\
+      return this.reading('the programs', () => this.stored('.web-tools.json', fresh, (config) => {\n\
+        const repo = this.cfg.registry(), next = {};\n\
         for (const p of (config.programs || []).filter((x) => x && x.name)) {\n\
           for (const w of window.RepoAddress.watches(p, repo)) {\n\
             const ps = next[w.repo] ||= [], mine = ps.find((x) => x.name === p.name);\n\
@@ -10235,7 +10257,8 @@ ${ROWS('h')}\n\
  \n\
         if (window.Programs) this.progs = Object.fromEntries(window.Programs.rows([{ repo, ref: 'main', config }]).map((x) => [x.name, x]));\n\
         this.programsAt++;\n\
-      });\n\
+        got?.();\n\
+      }));\n\
     },\n\
  \n\
     async readChecks({ repo, head }) {\n\
@@ -10464,7 +10487,9 @@ ${ROWS('h')}\n\
       const keep = PROPS && this.cfg.keep && kept ? this.cfg.keep : null;\n\
       const rows = this.rows.filter((r) => !window.__app?.isRepoHidden?.(r.repo) && (!keep || (r.held && keep(r.call))));\n\
       const was = new Map(rows.length && memo.q ? memo.q.filter((r) => r.held).map((r) => [r.id, r]) : []);\n\
-      memo.k = k; memo.q = rows.map((r) => { const w = was.get(r.id); return w && same(w, r) ? w : r; });\n\
+      const next = rows.map((r) => { const w = was.get(r.id); return w && same(w, r) ? w : r; });\n\
+      memo.k = k;\n\
+      if (next.length !== memo.q?.length || next.some((r, i) => r !== memo.q[i])) memo.q = Object.freeze(next);\n\
       return memo.q;\n\
     },\n\
  \n\
@@ -10472,19 +10497,21 @@ ${ROWS('h')}\n\
     get filterRows() {\n\
       const L = window.ListFacets;\n\
       if (!this.facetsReady || !L) return [];\n\
-      const counted = L.counts(this.queried, FACETS, this.picks);\n\
-      return FACETS.filter((f) => f.filter).map((f) => {\n\
-        const vals = counted[f.key] || [];\n\
-        const options = vals.sort((a, b) => (f.rank ? f.rank(a[0]) - f.rank(b[0]) : 0) || (a[0] === L.NONE) - (b[0] === L.NONE) || b[1] - a[1] || a[0].localeCompare(b[0]))\n\
-          .map(([value, n]) => this.optionOf(f.key, value, n));\n\
+      const rows = this.queried, picks = this.picks;\n\
+      const counted = once(countFrom, [rows, picks], () => {\n\
+        const by = L.counts(rows, FACETS, picks);\n\
+        return FACETS.filter((f) => f.filter).map((f) => ({ f,\n\
+          values: (by[f.key] || []).sort((a, b) => (f.rank ? f.rank(a[0]) - f.rank(b[0]) : 0) || (a[0] === L.NONE) - (b[0] === L.NONE) || b[1] - a[1] || a[0].localeCompare(b[0])),\n\
  \n\
-        const total = L.filter(this.queried, FACETS.filter((o) => o.key !== f.key), this.picks).length;\n\
-        return { key: f.key, label: f.label, icon: f.icon, options, total };\n\
-      }).filter((f) => f.key === 'author' || f.options.length > 1 || this.picks[f.key]);\n\
+          total: L.filter(rows, FACETS.filter((o) => o.key !== f.key), picks).length,\n\
+          data: f.key === 'repo' ? rows.filter((r) => r.repo === HUB && !r.held && !/\\.(md|markdown)$/i.test(r.path)).length : 0 }));\n\
+      });\n\
+      return counted.map(({ f, values, total, data }) => ({ key: f.key, label: f.label, icon: f.icon, total, options: values.map(([value, n]) => this.optionOf(f.key, value, n, data)) }))\n\
+        .filter((f) => f.key === 'author' || f.options.length > 1 || picks[f.key]);\n\
     },\n\
-    optionOf(key, value, n) {\n\
+    optionOf(key, value, n, data) {\n\
       const L = window.ListFacets;\n\
-      if (key === 'repo') return { value, n, data: value === HUB ? this.queried.filter((r) => r.repo === HUB && !r.held && !/\\.(md|markdown)$/i.test(r.path)).length : 0, label: value.split('/')[1] || value, mark: this.markOf(value), tip: value };\n\
+      if (key === 'repo') return { value, n, data: value === HUB ? data : 0, label: value.split('/')[1] || value, mark: this.markOf(value), tip: value };\n\
       if (key === 'author') return { value, n, label: this.authorLabel(value), mark: this.authorMark(value),\n\
                                     tip: value === 'unknown' ? 'Files with no recorded author' : 'Files with recorded contributions by ' + this.authorLabel(value) };\n\
       return { value, n, label: value === L.NONE ? 'No program' : value, tip: value === L.NONE ? 'Watched by no program' : 'Watched by ' + value };\n\
@@ -10535,34 +10562,35 @@ ${ROWS('h')}\n\
     sizeOf(r) { return !r.held || r.delta.isNew ? Infinity : r.delta.del + r.delta.add; },\n\
     get shown() {\n\
       if (!this.facetsReady) return [];\n\
-      return window.ListFacets.filter(this.queried, FACETS, this.picks);\n\
+      return once(shownFrom, [this.queried, this.picks], () => window.ListFacets.filter(this.queried, FACETS, this.picks));\n\
     },\n\
  \n\
+\n\
+    get tree() {\n\
+      const sized = (g) => ({ ...g, rows: g.groups ? g.rows : this.sortRows(g.rows), groups: g.groups && g.groups.map(sized),\n\
+                              size: g.rows.reduce((n, r) => n + this.sizeOf(r), 0) });\n\
+      return once(treeFrom, [this.shown, this.by, this.sort], () => this.by.length ? window.ListFacets.group(this.shown, FACETS, this.by).map(sized)\n\
+        : [{ key: '', facet: '', level: 0, rows: this.sortRows([...this.shown]), groups: null }]);\n\
+    },\n\
  \n\
-    paged(gs) {\n\
+\n\
+\n\
+    get page() {\n\
       const id = this.cfg.selected?.() || '';\n\
       let left = this.limit, sel = !id;\n\
       const cut = (g) => {\n\
-        if (g.groups) return { ...g, n: g.rows.length, groups: g.groups.map(cut).filter((h) => h.rows.length) };\n\
+        if (g.groups) return { ...g, n: g.rows.length, all: g.rows, groups: g.groups.map(cut).filter((h) => h.rows.length) };\n\
         const rows = g.rows.slice(0, left);\n\
         left -= rows.length;\n\
         if (!sel && g.rows.some((r) => r.id === id)) { sel = true; if (!rows.some((r) => r.id === id)) rows.push(g.rows.find((r) => r.id === id)); }\n\
-        return { ...g, n: g.rows.length, rows };\n\
+        return { ...g, n: g.rows.length, all: g.rows, rows };\n\
       };\n\
-      const drawn = new Map(), keep = (g) => {\n\
-        if (g.groups) g.groups = g.groups.map(keep);\n\
-        const w = drawnGroups.get(g.key), out = w && same(w, g) ? w : g;\n\
-        drawn.set(g.key, out);\n\
-        return out;\n\
-      };\n\
-      const out = gs.map(cut).filter((g) => (g.groups || g.rows).length).map(keep);\n\
-      drawnGroups = drawn;\n\
-      return out;\n\
+      return this.arranged.map(cut).filter((g) => (g.groups || g.rows).length);\n\
     },\n\
     get more() { return this.shown.length - this.order.length; },\n\
 \n\
 \n\
-    get order() { return [...new Set(this.groups.flatMap((g) => (g.groups || [g]).flatMap((h) => h.rows.map((r) => r.id))))]; },\n\
+    get order() { return [...new Set(this.page.flatMap((g) => (g.groups || [g]).flatMap((h) => h.rows.map((r) => r.id))))]; },\n\
     isPicked(r) { return !!this.cfg.selected && this.cfg.selected() === r.id; },\n\
  \n\
  \n\
@@ -10754,30 +10782,15 @@ ${ROWS('h')}\n\
         : ck === 'error' ? { icon: 'ph-warning', tone: 'text-warning', text: '', tip: 'Checks could not be read; tap to try again' }\n\
         : { icon: 'ph-seal-question', tone: 'text-base-content/40', text: '', tip: 'Tap to read this pull request\\'s checks' };\n\
     },\n\
+    headOf(g, rows = g.rows) { return g.key === 'branch' ? this.branchHead(rows) : g.key === 'folder' ? this.folderHead(rows) : this.plainHead(g.key, g.value, rows); },\n\
+\n\
 \n\
  \n\
- \n\
- \n\
- \n\
- \n\
-    get groups() {\n\
-      const L = window.ListFacets;\n\
-      if (!this.facetsReady || !L) return [];\n\
-      const rows = this.shown;\n\
-      if (!this.by.length) return this.paged([{ key: '', facet: '', level: 0, rows: this.sortRows([...rows]), groups: null }]);\n\
-      const dress = (gs, level, parent, outer = '', inMatter = '') => {\n\
-        const out = gs.map((g) => {\n\
-          const key = (parent ? parent + ' > ' : '') + g.value;\n\
-          let head = g.key === 'branch' ? this.branchHead(g.rows) : g.key === 'folder' ? this.folderHead(g.rows) : this.plainHead(g.key, g.value, g.rows);\n\
- \n\
 \n\
-          if (outer === 'repo' && g.key === 'folder') head = { ...head, repoShort: '' };\n\
-          if (outer === 'branch' && g.key === 'folder') head = { label: head.label, repoShort: head.repoShort, tip: head.tip, sortAt: head.sortAt };\n\
-          const within = head.matter || inMatter;\n\
-          return { icon: facetOf(g.key).icon, ...head, key, value: g.value, facet: g.key, level, inMatter: within,\n\
-                   rows: g.groups ? g.rows : this.sortRows(g.rows), groups: g.groups ? dress(g.groups, level + 1, key, g.key, within) : null,\n\
-                   size: g.rows.reduce((n, r) => n + this.sizeOf(r), 0) };\n\
-        });\n\
+\n\
+    get arranged() {\n\
+      const arrange = (gs) => {\n\
+        const out = gs.map((g) => { const { label, sortAt, matter } = this.headOf(g); return { ...g, label, sortAt, matter, groups: g.groups && arrange(g.groups) }; });\n\
         if (DERIVED_HEAD[gs[0]?.key]) return out;\n\
  \n\
  \n\
@@ -10793,7 +10806,32 @@ ${ROWS('h')}\n\
         if (this.sort === 'small') return out.sort((a, b) => tie(a, b) || a.size - b.size || a.label.localeCompare(b.label));\n\
         return out.sort((a, b) => tie(a, b) || String(b.sortAt).localeCompare(String(a.sortAt)) || a.label.localeCompare(b.label));\n\
       };\n\
-      return this.paged(dress(L.group(rows, FACETS, this.by), 0, ''));\n\
+      return once(orderFrom, [this.tree, this.activity, this.matters, this.authorsAt], () => this.by.length ? arrange(this.tree) : this.tree);\n\
+    },\n\
+\n\
+ \n\
+    get groups() {\n\
+      if (!this.facetsReady || !window.ListFacets) return [];\n\
+      const dress = (gs, level, parent, outer = '', inMatter = '') => gs.map((g) => {\n\
+        const key = (parent ? parent + ' > ' : '') + g.value;\n\
+        let head = this.headOf(g, g.all);\n\
+ \n\
+\n\
+        if (outer === 'repo' && g.key === 'folder') head = { ...head, repoShort: '' };\n\
+        if (outer === 'branch' && g.key === 'folder') head = { label: head.label, repoShort: head.repoShort, tip: head.tip, sortAt: head.sortAt };\n\
+        const within = head.matter || inMatter;\n\
+        return { icon: facetOf(g.key).icon, ...head, key, value: g.value, facet: g.key, level, inMatter: within,\n\
+                 rows: g.rows, n: g.n, groups: g.groups ? dress(g.groups, level + 1, key, g.key, within) : null, size: g.size };\n\
+      });\n\
+      const drawn = new Map(), keep = (g) => {\n\
+        if (g.groups) g.groups = g.groups.map(keep);\n\
+        const w = drawnGroups.get(g.key), out = w && same(w, g) ? w : g;\n\
+        drawn.set(g.key, out);\n\
+        return out;\n\
+      };\n\
+      const out = (this.by.length ? dress(this.page, 0, '') : this.page.map(({ all, ...g }) => g)).map(keep);\n\
+      drawnGroups = drawn;\n\
+      return out;\n\
     },\n\
    };\n\
   }));\n\
@@ -111191,10 +111229,10 @@ window.FabLinks = {\n\
           const text = (await new window.GH({ repo: HUB, token, ref: 'main' }).get('docs/docs.csv')).text;\n\
           for (const r of window.Csv.rows(text)) if (r.path) listed.add(HUB + ':' + r.path);\n\
           hubRead = true;\n\
-        } catch (e) {}\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-links.js', why: 'The document index stands in for docs/docs.csv' }); }\n\
         try {\n\
           const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          const j = JSON.parse((await reg.get('state/docs.json')).text);\n\
+          const S = await this._need('kits/state-files.js', 'StateFiles'), { doc: j } = await S.read(reg, 'state/docs.json');\n\
           for (const [repo, e] of Object.entries(j.repos || {})) {\n\
             if (repo === HUB && hubRead) continue;\n\
             for (const [dir, files] of Object.entries((e && e.dirs) || {})) {\n\
@@ -111202,7 +111240,7 @@ window.FabLinks = {\n\
               for (const name of Object.keys(files)) listed.add(repo + ':' + (dir ? dir + '/' + name : name));\n\
             }\n\
           }\n\
-        } catch (e) {}\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-links.js', why: \"Another repository's document opens in the file view, not in Docs\" }); }\n\
         this._docsIdx = { held, listed };\n\
         this._docsIdxAt = Date.now();\n\
         return this._docsIdx;\n\
@@ -125740,7 +125778,7 @@ window.FabTuck = {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -169638,7 +169676,7 @@ window.StageTransform = {\n\
   "lib/kits/state-files.js": "\n\
 \n\
  \n\
- \n\
+\n\
  \n\
 \n\
 \n\

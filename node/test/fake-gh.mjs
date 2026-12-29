@@ -156,10 +156,11 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
           if ((!repo || repo === r.repo) && [entry(p, files[key]).sha, listed[key]].includes(r.path.slice(10))) return file({ ...r, ref }, p, key);
         }
       }
-      // `main:docs` is the folder docs at main, its paths written from there.
+      // `main:docs` is the folder docs at main, its paths written from there, and
+      // `main` the repository's own.
       // Not recursive, it names the folders in it and not what they hold.
       const [ref, dir] = r.path.startsWith('git/trees/') ? r.path.slice(10).split(/:(.*)/) : [];
-      if (r.method === 'GET' && ref && (r.query.recursive || dir)) {
+      if (r.method === 'GET' && ref) {
         const under = dir ? dir + '/' : '';
         const rows = Object.entries(tree({ ...r, ref })).filter(([p, k]) => p.startsWith(under) && files[k] !== 404);
         if (dir && !rows.length) return refuse(404);
