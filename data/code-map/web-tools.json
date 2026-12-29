@@ -8824,8 +8824,8 @@
    "path": "node/build/tests-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 251,
-   "bytes": 13313,
+   "lines": 252,
+   "bytes": 13336,
    "tests": 2,
    "invocation": "npm:tests-index"
   },
@@ -9321,7 +9321,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 296,
+   "tests": 297,
    "invocation": "imported"
   },
   {

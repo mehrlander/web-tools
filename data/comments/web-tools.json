@@ -136065,6 +136065,27 @@
 
 ["comment","Reads every tracked JSON file. Test selection cannot skip it on a JSON change.",[],[]]
 ]],
+["node/test/format-records.test.mjs",[
+["header",[
+"The committed JSON records of the formats that have a JSON Schema, each read",
+"against that schema. A page or a writer can gain a field its schema lacks, and",
+"the schema then turns away records the page draws. The workbook extracts have",
+"no committed record here; xlsx-extract.test.mjs reads what the kit writes."
+],[],[]],
+
+["comment",[
+"The formats a document says it is: an id under `schema`, or a name and version",
+"under its manifest's `schema` and `profile`."
+],[],[]]
+]],
+["node/test/format-schema.mjs",[
+["header",[
+"What a document breaks in its format's JSON Schema, as \"path: message\" lines;",
+"an empty list is a document the schema accepts."
+],[],[]],
+
+["comment","strict and the date and URI formats are off: they are lint and add-ons, not the shape.",[],[]]
+]],
 ["node/test/formats-registry.test.mjs",[
 ["header",[
 "docs/formats.csv: the JSON formats web-tools defines or renders, one row per",
