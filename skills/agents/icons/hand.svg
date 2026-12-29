@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="hand agent">
+  <title>hand agent</title>
+  <desc>An open scroll between two rollers, three lines written on it, the chat's 📜, for the agent that reads the house rules. Drawn on the drawn-mark box and rules (docs/favicons/README.md): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#92400e">
+    <path d="M4 3 H28 V7.5 H4 Z"/>
+    <path d="M4 25 H28 V29.5 H4 Z"/>
+    <path d="M7 10 H25 V12.5 H7 Z"/>
+    <path d="M7 15 H25 V17.5 H7 Z"/>
+    <path d="M7 20 H18 V22.5 H7 Z"/>
+  </g>
+</svg>
