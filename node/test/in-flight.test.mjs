@@ -271,13 +271,18 @@ test('an open inquiry naming a branch is a claim; a missing branch is unverifiab
   writeFileSync(path.join(idir, 'elsewhere-aaaaaa.md'), rec('elsewhere-aaaaaa', 'open', 'other-repo-branch'));
   writeFileSync(path.join(idir, 'closed-aaaaaa.md'), rec('closed-aaaaaa', 'closed', 'live-b'));
   writeFileSync(path.join(idir, 'nobranch-aaaaaa.md'), rec('nobranch-aaaaaa', 'open', ''));
+  // Longer than the 8 KB a Markdown record's front matter is looked for in.
+  const data = (id, branch) => JSON.stringify({ id, title: id, status: 'open', branch, goal: 'g '.repeat(6000) });
+  writeFileSync(path.join(idir, 'data-aaaaaa.json'), data('data-aaaaaa', 'live-b'));
+  writeFileSync(path.join(idir, 'elsewhere-aaaaaa.json'), data('elsewhere-aaaaaa', 'other-repo-branch'));
   try {
     const r = run(dir);
-    assert.equal(r.total_tasks, 5, 'every record is counted');
+    assert.equal(r.total_tasks, 6, 'every record is counted, one with both forms once');
     const by = Object.fromEntries(r.claims.map((c) => [c.title, c]));
-    assert.deepEqual(Object.keys(by).sort(), ['elsewhere-aaaaaa', 'landed-aaaaaa', 'live-aaaaaa']);
+    assert.deepEqual(Object.keys(by).sort(), ['data-aaaaaa', 'elsewhere-aaaaaa', 'landed-aaaaaa', 'live-aaaaaa']);
     assert.equal(by['live-aaaaaa'].verdict, 'live');
     assert.equal(by['live-aaaaaa'].kind, 'inquiry');
+    assert.equal(by['data-aaaaaa'].verdict, 'live');
     assert.equal(by['landed-aaaaaa'].verdict, 'stale');
     assert.match(by['landed-aaaaaa'].why, /close the inquiry/);
     assert.equal(by['elsewhere-aaaaaa'].verdict, 'unverifiable');

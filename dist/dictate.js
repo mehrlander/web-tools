@@ -5989,6 +5989,8 @@ return (async () => {\n\
 //\n\
 //   PanelTip.wire(el, { onClose, except, stale, label })  -> { detach() }\n\
 //   PanelTip.place(anchor, tip, opts)   // -> { left, top, width, maxHeight, above, style }\n\
+//   PanelTip.put(anchor, menu, opts)  // a drop-down menu, placed once by `place`\n\
+//   PanelTip.hold(menu, anchor, opts) // and kept placed while it shows\n\
 //   PanelTip.coarse()                   // no hover available on this screen\n\
 //   PanelTip.closeHTML(pinned)          // '' always; kept so existing callers still run\n\
 //\n\
@@ -6306,7 +6308,114 @@ return (async () => {\n\
     return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
   }\n\
 \n\
-  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
+  // ── A MENU, PLACED AT THE CONTROL THAT OPENS IT ─────────────────────────\n\
+  //\n\
+  // `put` places a drop-down menu once, by `place`, and settles what a menu\n\
+  // brings with it: it is `fixed`, so no row or pane clips it; offsets, margins\n\
+  // and scaling its own classes set are cleared; a menu taller than the room\n\
+  // scrolls inside; and under an ancestor that `fixed` is measured from (a\n\
+  // transform, a filter, a size container) the difference is taken off.\n\
+  //\n\
+  // `hold` keeps a menu so placed while it shows, for a menu that shows and\n\
+  // hides itself: Alpine's x-show or x-if, a `hidden` class. It places the menu\n\
+  // when it appears, when its content changes size, when the window does, and\n\
+  // when its control scrolls. `anchor` is the control, or a function that finds\n\
+  // it. A daisyUI `.dropdown` needs no call: the listeners below place each one\n\
+  // that opens at its own control. In Alpine markup, write x-menu\n\
+  // (alpine-bundle.js).\n\
+  //\n\
+  //   PanelTip.put(anchor, el, opts)    opts as for `place`, gutter 8 by default;\n\
+  //   PanelTip.hold(el, anchor, opts)   `match: true` gives the anchor's width.\n\
+  //                                     hold returns { place, detach }\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none', transitionProperty: 'opacity' };\n\
+  function put(anchor, el, { match = false, ...opts } = {}) {\n\
+    if (!anchor || !el) return null;\n\
+    const s = el.style;\n\
+    Object.assign(s, STILL, { left: '0px', top: '0px', maxHeight: '' });\n\
+    if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
+    // Its own classes may cap the height; the cap is read, then lifted to\n\
+    // measure the whole menu.\n\
+    const own = window.getComputedStyle(el), cap = own.maxHeight;\n\
+    if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
+    s.maxHeight = 'none';\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(cap) ? { maxHeight: parseFloat(cap) } : {}), ...opts, apply: true });\n\
+    if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
+    const r = el.getBoundingClientRect();\n\
+    if (r.width) {\n\
+      if (Math.abs(r.left - at.left) > 0.5) s.left = 2 * at.left - r.left + 'px';\n\
+      if (Math.abs(r.top - at.top) > 0.5) s.top = 2 * at.top - r.top + 'px';\n\
+    }\n\
+    return at;\n\
+  }\n\
+  const holds = new WeakMap();\n\
+  function hold(el, anchor, opts = {}) {\n\
+    if (!el) return { place() {}, detach() {} };\n\
+    holds.get(el)?.detach();\n\
+    const find = () => { const a = typeof anchor === 'function' ? anchor() : anchor; return a?.nodeType && !a.isConnected ? null : a; };\n\
+    const showing = () => el.isConnected && el.getClientRects().length > 0;\n\
+    let size = '', above = false;\n\
+    const placeNow = () => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      const a = find();\n\
+      if (!a) return;\n\
+      // Measuring lifts the height, which would scroll the menu and any list in\n\
+      // it back to the top. A menu that opened above stays there as it shortens.\n\
+      const scrolled = [el, ...el.querySelectorAll('*')].filter((n) => n.scrollTop).map((n) => [n, n.scrollTop]);\n\
+      const o = typeof opts === 'function' ? opts() : opts;\n\
+      above = !!put(a, el, above ? { ...o, prefer: 'above' } : o)?.above;\n\
+      for (const [n, top] of scrolled) if (n.scrollTop !== top) n.scrollTop = top;\n\
+      size = el.offsetWidth + ' ' + el.offsetHeight;\n\
+    };\n\
+    // Placing can change the menu's height, and an observer told of its own\n\
+    // change reports an error, so it stops watching for the frame.\n\
+    const sizes = window.ResizeObserver ? new window.ResizeObserver(() => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      if (size === el.offsetWidth + ' ' + el.offsetHeight) return;\n\
+      sizes.disconnect();\n\
+      placeNow();\n\
+      requestAnimationFrame(() => { if (holds.get(el) === held) sizes.observe(el); });\n\
+    }) : null;\n\
+    sizes?.observe(el);\n\
+    const onScroll = (e) => {\n\
+      if (!showing()) return;\n\
+      const a = find();\n\
+      if (!a?.nodeType || (e.target.contains?.(a) && !el.contains(e.target))) placeNow();\n\
+    };\n\
+    document.addEventListener('scroll', onScroll, true);\n\
+    window.addEventListener('resize', placeNow);\n\
+    const held = {\n\
+      place: placeNow,\n\
+      detach() {\n\
+        sizes?.disconnect();\n\
+        document.removeEventListener('scroll', onScroll, true);\n\
+        window.removeEventListener('resize', placeNow);\n\
+        if (holds.get(el) === held) holds.delete(el);\n\
+      },\n\
+    };\n\
+    holds.set(el, held);\n\
+    placeNow();\n\
+    return held;\n\
+  }\n\
+\n\
+  // daisyUI's dropdown: <details> opens by its summary, the other form by\n\
+  // focus. dropdown-end, -center and -top keep their meaning.\n\
+  let openDrop = null;\n\
+  const drop = (box) => {\n\
+    const menu = box?.querySelector('.dropdown-content');\n\
+    if (!menu || menu.closest('.dropdown') !== box) return;\n\
+    if (openDrop && openDrop.menu !== menu) { openDrop.held.detach(); openDrop = null; }\n\
+    const has = (c) => box.classList.contains('dropdown-' + c);\n\
+    openDrop ||= { menu, held: hold(menu, () => box.querySelector(':scope > summary') || box.firstElementChild,\n\
+      () => ({ align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('top') ? 'above' : '' })) };\n\
+    openDrop.held.place();\n\
+  };\n\
+  document.addEventListener('toggle', (e) => { if (e.target.open && e.target.matches?.('details.dropdown')) drop(e.target); }, true);\n\
+  document.addEventListener('focusin', (e) => {\n\
+    const box = e.target.closest?.('.dropdown');\n\
+    if (box && !box.matches('details')) drop(box);\n\
+  });\n\
+\n\
+  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom, put, hold };\n\
 })();\n\
 ",
   "lib/kits/title-tip.js": "// title-tip.js — the TITLE-TIP of the house popup rule: `data-title-tip=\"…\"` in place of\n\
@@ -6813,7 +6922,7 @@ return (async () => {\n\
 //   rowMenu.grid(el, config, opts) -> Tabulator    a new grid with a header menu\n\
 //                                                  on every column and the row menu\n\
 //   rowMenu.headerDefaults(opts)  -> columnDefaults  the header menu alone\n\
-//   rowMenu.open({ x, y, items, square }) -> close()   the menu alone, for any host\n\
+//   rowMenu.open({ x, y, items, square, anchor, align }) -> close()   the menu alone, for any host\n\
 //   rowMenu.tsv(columns, rows)    -> string        the copy format, exported\n\
 //\n\
 // THE GESTURE THE OTHER TWO KITS DECLINED TO IMPOSE. record-deck's header says\n\
@@ -6913,12 +7022,20 @@ return (async () => {\n\
   // Placed after it is in the document, because its size is not known until it\n\
   // has been laid out and the clamp needs the size. Hidden for that one frame\n\
   // so the reader never sees it at the origin first.\n\
-  function place(el, x, y) {\n\
+  // At the pointer, or at the control named by `anchor`, by kits/panel-tip.js\n\
+  // where the page has it.\n\
+  function place(el, x, y, anchor, align) {\n\
     el.style.visibility = 'hidden';\n\
     el.style.left = '0px';\n\
     el.style.top = '0px';\n\
     document.body.append(el);\n\
+    if (window.PanelTip?.put) {\n\
+      window.PanelTip.put(anchor || { x, y }, el, { gap: anchor ? 4 : 0, align });\n\
+      el.style.visibility = '';\n\
+      return;\n\
+    }\n\
     const r = el.getBoundingClientRect();\n\
+    if (anchor) { const a = anchor.getBoundingClientRect(); x = align === 'end' ? a.right - r.width : a.left; y = a.bottom + 4; }\n\
     const w = window.innerWidth, hgt = window.innerHeight;\n\
     el.style.left = Math.round(Math.min(Math.max(8, x), Math.max(8, w - r.width - 8))) + 'px';\n\
     el.style.top = Math.round(Math.min(Math.max(8, y), Math.max(8, hgt - r.height - 8))) + 'px';\n\
@@ -6934,7 +7051,7 @@ return (async () => {\n\
   // The phone hit target stays, since a mis-tap there costs an action.\n\
   // `dense`: rows a third shorter, for a long list of short choices (a\n\
   // filter's values); the phone target drops to 32px, about a fingertip.\n\
-  function open({ x = 0, y = 0, items = [], mark = null, square = false, dense = false } = {}) {\n\
+  function open({ x = 0, y = 0, anchor = null, align = 'start', items = [], mark = null, square = false, dense = false } = {}) {\n\
     close();\n\
     if (!items.length) return () => {};\n\
     const el = h('div', {\n\
@@ -6988,7 +7105,7 @@ return (async () => {\n\
     const onDoc = (e) => { if (!el.contains(e.target)) close(); };\n\
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };\n\
     const onMove = () => close();\n\
-    place(el, x, y);\n\
+    place(el, x, y, anchor, align);\n\
     // THE ROW IS TINTED while its menu is up, so the reader can see what\n\
     // \"this row\" is. The cells carry the tint, not the row: Tabulator's\n\
     // stylesheet paints the row outside Tailwind's layers, so a utility on\n\
@@ -8537,7 +8654,7 @@ return (async () => {\n\
         await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
       }\n\
       const r = more.getBoundingClientRect();\n\
-      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
+      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, anchor: more, align: 'end', items });\n\
       else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
@@ -10348,6 +10465,11 @@ return (async () => {\n\
     let authored = 0, inferred = 0;\n\
     for (const a of root.querySelectorAll('a[href]')) {\n\
       const target = repoPath(file, a.getAttribute('href'));\n\
+      // A link to an inquiry record's Markdown reaches the data that replaced it.\n\
+      if (target && !known.has(target.path) && window.RepoAddress?.inquiryId(target.path)) {\n\
+        const now = target.path.replace(/\\.md$/, '.json');\n\
+        if (known.has(now)) target.path = now;\n\
+      }\n\
       // With a known set, only re-aim a path the repository says exists.\n\
       // Without one, leave resolution to the browser rather than manufacture\n\
       // certainty this renderer does not have. Unsupported files still need\n\
@@ -10385,7 +10507,7 @@ return (async () => {\n\
   // names the file and so replaces linkRepoFiles' title-tip. Inside a toss\n\
   // the frame cannot navigate the top window, so the toss re-routes itself.\n\
   // No GH client or no relative link: no change.\n\
-  const TOSS = 'https://mehrlander.github.io/web-tools/pages/toss-render.html';\n\
+  const SITE = 'https://mehrlander.github.io/web-tools/', TOSS = SITE + 'pages/toss-render.html';\n\
   async function linkInRepo(root, { repo, ref, path } = {}) {\n\
     if (!root || !repo || !ref || !path || !window.GH) return 0;\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
@@ -10401,11 +10523,15 @@ return (async () => {\n\
     const folders = new Set(tree.tree.filter((t) => t.type === 'tree').map((t) => t.path));\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
+    const record = (p) => (/\\.json$/.test(p) && window.RepoAddress.inquiryId(p) ? 'pages/inquiry.html#gh=' + at(p) : '');\n\
     linkRepoFiles(root, {\n\
       path, paths,\n\
-      // The data view reads a file, so a folder opens on GitHub.\n\
-      href: (p, hash) => folders.has(p) ? window.RepoAddress.github.tree(repo, ref, p) : TOSS + '#data=' + at(p) + (hash || ''),\n\
+      // The data view reads a file, so a folder opens on GitHub, and an\n\
+      // inquiry record kept as data opens as its page.\n\
+      href: (p, hash) => record(p) ? SITE + record(p) : folders.has(p) ? window.RepoAddress.github.tree(repo, ref, p) : TOSS + '#data=' + at(p) + (hash || ''),\n\
       open: ({ path: p, hash }) => {\n\
+        try { if (record(p) && window.top.__tossNavigate) return window.top.__tossNavigate('mehrlander/web-tools:' + record(p)); } catch { /* cross-origin top */ }\n\
+        if (record(p)) { location.href = SITE + record(p); return; }\n\
         try { if (window.top.__tossRoute) return window.top.__tossRoute('data', at(p) + (hash || '')); } catch { /* cross-origin top */ }\n\
         location.href = TOSS + '#data=' + at(p) + (hash || '');\n\
       },\n\
@@ -13772,6 +13898,37 @@ return (async () => {\n\
 \n\
         Alpine.interceptInit?.(el => el.classList?.contains('scroll-strip') && scrollStrip.watch(el))\n\
 \n\
+        // x-menu[.end|.center|.above|.match]=\"[control]\"  — a drop-down menu,\n\
+        // placed at the control that opens it while it shows\n\
+        // (kits/panel-tip.js, `hold`). The control is the nearest button\n\
+        // before the menu; an expression names another, and an empty one\n\
+        // leaves the menu where its classes put it. `.end` and `.center`\n\
+        // align the edges, `.above` prefers over, `.match` takes the\n\
+        // control's width.\n\
+        Alpine.directive('menu', (el, { expression, modifiers }, { evaluateLater, effect, cleanup }) => {\n\
+            const before = () => {\n\
+                for (let n = el.previousElementSibling; n; n = n.previousElementSibling) {\n\
+                    const b = n.matches('button') ? n : n.querySelector('button')\n\
+                    if (b) return b\n\
+                }\n\
+                return null\n\
+            }\n\
+            const has = (m) => modifiers.includes(m)\n\
+            const opts = { align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('above') ? 'above' : '', match: has('match') }\n\
+            let anchor = null, held = null, gone = false\n\
+            const place = () => {\n\
+                if (gone) return\n\
+                if (!held) held = window.PanelTip?.hold?.(el, () => (expression ? anchor : before()), opts)\n\
+                else held.place()\n\
+            }\n\
+            if (expression) {\n\
+                const read = evaluateLater(expression)\n\
+                effect(() => read(v => { anchor = v; place() }))\n\
+            }\n\
+            Promise.resolve(window.PanelTip?.hold || !window.gh?.load || window.gh.load('kits/panel-tip.js')).then(place, () => {})\n\
+            cleanup(() => { gone = true; held?.detach() })\n\
+        })\n\
+\n\
         // x-lines.<gap-N>  — flex column container; default gap-0.\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
             el.classList.add('flex', 'flex-col')\n\
@@ -13970,6 +14127,8 @@ return (async () => {\n\
     // data-title-tip where they once wrote title. Delegated and guarded against\n\
     // a second copy, so a late or duplicate load costs nothing.\n\
     if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')\n\
+    // And the panel-tip kit, which places every drop-down menu at its control.\n\
+    if (!window.PanelTip && window.gh?.load) window.gh.load('kits/panel-tip.js')\n\
 \n\
     // Pinned, so each address is one cacheable answer rather than a redirect\n\
     // to revalidate, and inserted together with async off, so both download at\n\
@@ -15399,6 +15558,15 @@ window.copy.text = (text) => {\n\
     return best;\n\
   }\n\
 \n\
+  // AN INQUIRY RECORD is one file in web-tools-private: inquiries/<id>.json, or\n\
+  // <id>.md where the record is still Markdown, and tracker/inquiries/ in older\n\
+  // links. A link that names either opens the record as it is now kept, so a\n\
+  // surface asks here for its id, '' where there is none: inquiryId of a path,\n\
+  // inquiryAt of an address, which must be the registry's at main.\n\
+  const REGISTRY = 'mehrlander/web-tools-private';\n\
+  const inquiryId = (path) => (/^(?:tracker\\/)?inquiries\\/(?!README\\.)([^/]+)\\.(?:md|json)$/.exec(String(path || '')) || [])[1] || '';\n\
+  const inquiryAt = (a) => (a && a.repo === REGISTRY && (!a.ref || a.ref === 'main') ? inquiryId(a.path) : '');\n\
+\n\
   // What a manifest's path names: the address it is, for a page kept in another\n\
   // repository, or a file of the repository that wrote it.\n\
   const from = (raw, repo, ref = '') => parse(raw) || { repo, ref, path: raw };\n\
@@ -15596,7 +15764,7 @@ window.copy.text = (text) => {\n\
   // A repo-relative path: no scheme, drive, query or climb.\n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, inquiryId, inquiryAt, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
@@ -15631,7 +15799,7 @@ window.copy.text = (text) => {\n\
     { id: 'skills', title: 'Skills', one: 'skill', icon: 'ph-sparkle', tone: 'primary', byDir: true, word: 'skill',\n\
       test: /(?:^|\\/)([^/]+)\\/SKILL\\.md$/i, name: m => m[1] },\n\
     { id: 'inquiries', title: 'Inquiries', one: 'inquiry', icon: 'ph-seal-question', tone: 'warning',\n\
-      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.md$/, name: m => m[1] },\n\
+      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.(?:md|json)$/, name: m => m[1] },\n\
     { id: 'tasks', title: 'Tasks', one: 'task', icon: 'ph-check-square', tone: 'success',\n\
       test: /(?:^|\\/)tracker\\/tasks\\/([^/]+)\\.md$/, name: m => m[1] },\n\
     { id: 'calls', title: 'User calls', one: 'user call', icon: 'ph-scales', tone: 'error',\n\
@@ -15698,7 +15866,7 @@ window.copy.text = (text) => {\n\
 // Until 2026-12-03 each had its own recognizer in app/index.html, and they\n\
 // disagreed: the drop took this app's address and pages/*.html, the paste took\n\
 // addresses, toss links, session ids and branches but not pages. This kit is\n\
-// the one rule list both call (inquiries/app-link-drop-jur75f.md in\n\
+// the one rule list both call (inquiries/app-link-drop-jur75f.json in\n\
 // web-tools-private, question 7). docs/routes-paste.csv records each rule as a\n\
 // row, and node/test/link-route.test.mjs holds the two in step.\n\
 //\n\
@@ -15733,7 +15901,7 @@ window.copy.text = (text) => {\n\
 // it (PLACES, below). place(path) names that tab for any path, and the Map's\n\
 // distOwner reads it; mapSearch(repo, path, hub) gives the Map address of the\n\
 // entry, or '' where the Map holds none, for a document page to link to\n\
-// (inquiries/record-addresses-j78nq4.md in web-tools-private,\n\
+// (inquiries/record-addresses-j78nq4.json in web-tools-private,\n\
 // question 6).\n\
 //\n\
 // Attaches to window.LinkRoute, loaded via gh.load('kits/link-route.js').\n\
@@ -15832,7 +16000,8 @@ window.copy.text = (text) => {\n\
   // at no ref or main, since the Map reads the hub at the build's own ref. A\n\
   // link pinned to another ref, another repo's file, or a path with no entry\n\
   // declines to the next rule, which keeps the document page; that page links\n\
-  // to the entry (mapSearch, through toss-render's data view).\n\
+  // to the entry (mapSearch, through toss-render's data view). An inquiry\n\
+  // record, by any of these or a bare address, opens in the Inquiries view.\n\
   function addrOf(s) {\n\
     let t = String(s || '');\n\
     try { t = decodeURIComponent(t); } catch (e) {}\n\
@@ -15873,9 +16042,15 @@ window.copy.text = (text) => {\n\
   function documentLink(u, loc, ctx) {\n\
     const doc = docOf(u, loc, ctx);\n\
     if (!doc || (doc.ref && doc.ref !== 'main')) return null;\n\
-    const search = mapSearch(doc.repo, doc.path, ctx.hub);\n\
+    return docHref(doc, loc, ctx);\n\
+  }\n\
+  // An inquiry record has a place of its own, the Inquiries view, whichever\n\
+  // extension the link names it by.\n\
+  function docHref(doc, loc, ctx) {\n\
+    const id = window.RepoAddress?.inquiryAt(doc);\n\
+    const search = id ? '?view=inquiries&item=' + encodeURIComponent(id) : mapSearch(doc.repo, doc.path, ctx.hub);\n\
     if (!search) return null;\n\
-    // The app's current ?use= rides along, so the Map opens in this build.\n\
+    // The app's current ?use= rides along, so the entry opens in this build.\n\
     const use = pin(loc.search);\n\
     const href = dirs(loc).appDir + search + (use ? '&use=' + encodeURIComponent(use) : '');\n\
     return { kind: 'app', href, here: true };\n\
@@ -16179,7 +16354,11 @@ window.copy.text = (text) => {\n\
     const u = isUrl ? urlOf(text, loc) : null;\n\
     const same = !!u && !!originOf(loc) && u.origin === originOf(loc);\n\
     const read = {\n\
-      'document': () => u ? documentLink(u, loc, c) : null,\n\
+      'document': () => {\n\
+        if (u) return documentLink(u, loc, c);\n\
+        const a = window.RepoAddress?.parse(text);\n\
+        return a && window.RepoAddress.inquiryAt(a) ? docHref(a, loc, c) : null;\n\
+      },\n\
       'app-address': () => same ? appAddress(u, loc, c) : null,\n\
       'repo-page': () => same ? repoPage(u, loc, c) : null,\n\
       'toss-link': () => u ? tossLink(u, loc, c, text) : null,\n\
@@ -16198,7 +16377,7 @@ window.copy.text = (text) => {\n\
 \n\
   // ── describe ─────────────────────────────────────────────────────────────\n\
   // WHAT THE ADDRESS ALONE SAYS, for the reception card a drop on the FAB's\n\
-  // disc opens in the floor panel (inquiries/drop-reception-ty6mwn.md\n\
+  // disc opens in the floor panel (inquiries/drop-reception-ty6mwn.json\n\
   // in web-tools-private, question 2 (A)). It reads the route resolve() gave\n\
   // for the same text, so the card and the drop cannot disagree about where\n\
   // the link goes, and reads the link's own shape only for what the route\n\
@@ -16299,7 +16478,11 @@ window.copy.text = (text) => {\n\
     Object.assign(out, whereOf(r.href, loc, c.hub));\n\
     if (r.rule === 'github') return out;\n\
     if (KIND_OF_RULE[r.rule]) out.kind = KIND_OF_RULE[r.rule];\n\
-    if (r.rule === 'document') { if (u) set(docOf(u, loc, c)); return out; }\n\
+    if (r.rule === 'document') {\n\
+      if (u) set(docOf(u, loc, c));\n\
+      if (/[?&]view=inquiries&/.test(r.href)) out.kind = 'app address';   // the record, not its file\n\
+      return out;\n\
+    }\n\
     // The page an app address frames, or the page itself beside the app.\n\
     const h = urlOf(r.href, loc);\n\
     const q = h ? h.searchParams : new URLSearchParams();\n\
@@ -16603,6 +16786,19 @@ window.copy.text = (text) => {\n\
     return repo + (ref ? '@' + ref : '') + ':' + path;\n\
   }\n\
 \n\
+  // An inquiry record is peeked at as its title, status, goal and next step,\n\
+  // whether the link names its Markdown or the data that replaced it.\n\
+  // Its kit is loaded by a name held here, so that a page's offline build\n\
+  // (node/build/graph.mjs) does not take in every kit that one loads in turn.\n\
+  const RECORDS = 'kits/inquiry-records.js';\n\
+  async function inquiry(gh, path) {\n\
+    if (!window.InquiryRecords) await window.gh.load(RECORDS);\n\
+    const { text } = await window.InquiryRecords.get(gh, path), r = window.InquiryRecords.read(text);\n\
+    if (!r.isData) return text;\n\
+    const next = r.next?.next;\n\
+    return [`# ${r.title}`, `Status: ${r.status}`, r.goal && `Goal: ${r.goal}`, r.intro, next && `Next: ${next}`].filter(Boolean).join('\\n\\n');\n\
+  }\n\
+\n\
   async function read(addr) {\n\
     const hit = cache.get(addr);\n\
     if (hit) return hit;\n\
@@ -16612,6 +16808,7 @@ window.copy.text = (text) => {\n\
       try {\n\
         // An address with no ref reads where the page's selection puts the file.\n\
         const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n\
+        if (window.RepoAddress.inquiryId(parsed.path)) return { text: await inquiry(gh, parsed.path), kind: 'markdown' };\n\
         const res = await gh.get(parsed.path);\n\
         if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n\
         return { text: res.text };\n\
@@ -16760,6 +16957,7 @@ window.copy.text = (text) => {\n\
   }\n\
 \n\
   function place(el) {\n\
+    if (window.PanelTip?.put) { window.PanelTip.put(el, card, { gap: 6 }); return; }\n\
     const r = el.getBoundingClientRect();\n\
     const c = card.getBoundingClientRect();\n\
     const pad = 6;\n\
@@ -17944,7 +18142,7 @@ window.copy.text = (text) => {\n\
 // again: the branch takeover (alpineComponents/branch-brief.js, both its own\n\
 // header and the deck header it moves into) and the Activity list's branch\n\
 // row (alpineComponents/estate.js). Settled in the inquiry\n\
-// inquiries/branch-sessions-kwcu6s.md.\n\
+// inquiries/branch-sessions-kwcu6s.json.\n\
 //\n\
 // The session list is the branch's own, newest first, as BranchStatus.sessionsIn\n\
 // returns it: claude.ai URLs and nothing more. What names an entry comes from the\n\
@@ -24319,19 +24517,30 @@ if (boot) {\n\
     else delete root.dataset.deckOpen;\n\
   };\n\
 \n\
+  // A menu kept at its control by kits/panel-tip.js, loaded where a page has the\n\
+  // deck without it. Until that kit is there the menu stands under its control.\n\
+  const holdAt = (el, btn, opts) => {\n\
+    let held = null, gone = false;\n\
+    const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
+    if (window.PanelTip?.hold) { go(); return { detach() { gone = true; held?.detach(); } }; }\n\
+    const r = btn.getBoundingClientRect();\n\
+    el.style.top = r.bottom + 4 + 'px';\n\
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';\n\
+    if (window.gh?.load) window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    return { detach() { gone = true; held?.detach(); } };\n\
+  };\n\
+\n\
   // ── A MENU UNDER A HEADER ACTION ─────────────────────────────────────\n\
   //\n\
-  // The kit's, not the caller's, because placing it is the one part only the\n\
-  // kit can answer: the popover hangs from the action cluster, inside the\n\
-  // header's own stacking context and above the track. A caller that built\n\
-  // its own would be guessing at both.\n\
+  // The kit's, not the caller's: the menu stands in the header, whose stacking\n\
+  // context is above the track, and opens at the button that raised it.\n\
   //\n\
   // Rows are { label, icon, href | onClick, active }. An href opens in a new\n\
   // tab and closes the menu; an onClick closes it first, so a row that\n\
   // rebuilds the header is not removing the element it is running inside.\n\
   // The outside click is captured rather than bubbled and armed a tick late,\n\
   // or the same tap that opened the menu closes it again.\n\
-  // `under` is the header the menu hangs below: the takeover's own, or a\n\
+  // `under` is the header the menu stands in: the takeover's own, or a\n\
   // linked-swiper head row (kits/linked-swiper.js) that shows a slide's chrome.\n\
   //\n\
   // One is open at a time: its own button closes it, and so does Escape, before\n\
@@ -24346,12 +24555,12 @@ if (boot) {\n\
     if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
     // The width is the caller's: a menu of view modes wants less than one of\n\
     // file destinations, and neither is the kit's business beyond placing it.\n\
-    // Which SIDE it opens from is the kit's, and is measured below.\n\
-    const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
+    const box = h('ul', { class: 'sd-hdr-menu menu fixed z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
     const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
     const close = () => {\n\
+      held?.detach();\n\
       box.remove();\n\
       document.removeEventListener('click', away, true);\n\
       if (openMenu?.box === box) openMenu = null;\n\
@@ -24375,66 +24584,11 @@ if (boot) {\n\
       a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
-    // A header ACTION sits in a `display: contents` wrapper (actionWrap), which\n\
-    // has no box: measured, it reads as the viewport's left edge, and the\n\
-    // menu opened there rather than under its button (seen 2026-09-24 on the\n\
-    // PowerShell file deck at desktop width). Hang it from the row that\n\
-    // wrapper's children lay out in, offset to the button's own left edge.\n\
-    let host = btn.parentElement, dx = 0;\n\
-    if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {\n\
-      host = host.parentElement;\n\
-      dx = btn.getBoundingClientRect().left - host.getBoundingClientRect().left;\n\
-    }\n\
-    if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';\n\
-    (host || btn).append(box);\n\
-    // ── WHERE IT OPENS, MEASURED ─────────────────────────────────────────\n\
-    //\n\
-    // A hardcoded right-0 is correct for an anchor in the header's right-hand\n\
-    // cluster and wrong for one anywhere else: a mark beside the title opens\n\
-    // its menu leftward across the whole header, away from the thing it\n\
-    // belongs to. The caller cannot declare the side either, since the anchor\n\
-    // moves with the title's length and the room depends on the viewport and\n\
-    // on whether the deck is docked.\n\
-    //\n\
-    // SO IT SLIDES RATHER THAN FLIPS. Opening from the anchor's own left edge\n\
-    // is the intent; where that runs off the right, shift back by exactly the\n\
-    // overflow, which keeps the menu under its mark instead of throwing it to\n\
-    // the far side. Flipping is no better than a hardcoded side: at phone\n\
-    // widths a menu is usually WIDER than the room beside its mark (measured:\n\
-    // a 224px menu on a mark at x=180 has 202px), so it flips every time and\n\
-    // still opens well to the LEFT of its mark.\n\
-    //\n\
-    // Appended before measuring because the width is a class, not a number\n\
-    // this can compute.\n\
-    //\n\
-    // AND MEASURED AGAIN ON THE NEXT FRAME. A page on the Tailwind browser\n\
-    // build writes a class's CSS only after the class first appears in the\n\
-    // DOM, so the first menu a session opens can be measured before `absolute`\n\
-    // and its width exist. Measured 2026-09-24 on the budget-drs request\n\
-    // viewer at 1320px: the first open read an overflow of about 8px against\n\
-    // a real 82px and hung 74px off the right edge; the second open, with the\n\
-    // CSS in place, was correct. The second read settles on the real box.\n\
-    const place = () => {\n\
-      if (!box.isConnected) return;\n\
-      const anchor = (host || btn).getBoundingClientRect();\n\
-      // BELOW THE HEADER, not below the anchor. top-full hangs the box off\n\
-      // whatever it is nested in, which for a mark inside the h1 is the title\n\
-      // TEXT: the menu then started mid-header and covered the crumb under it.\n\
-      // The header is the thing a header menu belongs under, and only the kit\n\
-      // knows where that ends.\n\
-      box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';\n\
-      box.style.left = dx + 'px';\n\
-      const r = box.getBoundingClientRect();\n\
-      const over = r.right - (window.innerWidth - 8);\n\
-      if (over > 0) {\n\
-        // Never past the viewport's left edge: a menu wider than the room\n\
-        // beside its anchor is pinned rather than hung off the side, since\n\
-        // half a menu on screen is worse than one that is not aligned.\n\
-        box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';\n\
-      }\n\
-    };\n\
-    place();\n\
-    requestAnimationFrame(place);\n\
+    // In the header, for its stacking context, and at the button: under it,\n\
+    // from its left edge, slid back where that runs off the right\n\
+    // (kits/panel-tip.js, `hold`, which also places it again on a resize).\n\
+    under.append(box);\n\
+    const held = holdAt(box, btn);\n\
     setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
@@ -25164,7 +25318,7 @@ if (boot) {\n\
     // itself, and leaves the page it belongs to visible behind it, which is\n\
     // also what makes tapping away an obvious way out. Height is capped rather\n\
     // than fitted: 47 rows and 3 both want a panel that ends before the footer.\n\
-    const sheet = h('div', { class: 'sd-index absolute z-20 w-80 max-w-[calc(100%-1rem)] '\n\
+    const sheet = h('div', { class: 'sd-index fixed z-20 w-80 max-w-[calc(100%-1rem)] '\n\
       + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '\n\
       + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });\n\
     // `section` is a heading for a run of rows: printed once, above the first\n\
@@ -25229,19 +25383,13 @@ if (boot) {\n\
       if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;\n\
       closeIndex();\n\
     };\n\
+    let indexHeld = null;\n\
     const openIndex = () => {\n\
       if (indexOpen || !indexOf) return;\n\
       indexOpen = true;\n\
       const cur = buildIndex();\n\
       panel.append(sheet);\n\
-      // Hung off the mark, measured on every open: the header is one line at\n\
-      // every width today, but a number written down here would be a second\n\
-      // copy of a padding class nobody would think to look at, and the mark\n\
-      // moves with the ✕ beside it.\n\
-      const box = overlay.getBoundingClientRect();\n\
-      const r = mark.getBoundingClientRect();\n\
-      sheet.style.top = (r.bottom - box.top + 6) + 'px';\n\
-      sheet.style.left = Math.max(8, r.left - box.left) + 'px';\n\
+      indexHeld = holdAt(sheet, mark, { gap: 6 });\n\
       // Open ON the reader, not at the top. In a long set the row they are\n\
       // standing on is the one row they are certain to want.\n\
       try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}\n\
@@ -25254,6 +25402,7 @@ if (boot) {\n\
       if (!indexOpen) return;\n\
       indexOpen = false;\n\
       document.removeEventListener('pointerdown', awayFromIndex, true);\n\
+      indexHeld?.detach();\n\
       sheet.remove();\n\
       paintMark();\n\
       if (!pop) return;\n\
@@ -28620,13 +28769,15 @@ if (boot) {\n\
         update();\n\
       }, ms);\n\
     };\n\
+    let atChip;\n\
     const openChecks = () => {\n\
       checksOpen = true;\n\
       sheet.className = wide\n\
-        ? 'absolute right-2 top-full z-30 mt-1 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
+        ? 'fixed z-30 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
         : 'absolute inset-x-0 bottom-0 z-40 max-h-[70%] overflow-y-auto rounded-t-box border-t border-base-300 bg-base-100 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl';\n\
       (wide ? head : root).append(sheet);\n\
       sheet.hidden = false;\n\
+      if (wide) atChip = window.PanelTip?.hold(sheet, chip, { align: 'end' });\n\
       scrim.hidden = wide;\n\
       chip.setAttribute('aria-expanded', 'true');\n\
       paintChecks();\n\
@@ -28636,6 +28787,9 @@ if (boot) {\n\
     const closeChecks = () => {\n\
       if (!checksOpen) return;\n\
       checksOpen = false;\n\
+      atChip?.detach();\n\
+      atChip = null;\n\
+      sheet.removeAttribute('style');\n\
       sheet.hidden = scrim.hidden = true;\n\
       chip.setAttribute('aria-expanded', 'false');\n\
       clearTimeout(asyncT);\n\
@@ -29909,7 +30063,8 @@ if (boot) {\n\
 // Each repo's default branch, files of the KINDS below. Left out: the repos in\n\
 // SKIP, the paths in EXCLUDE_ALL and EXCLUDE, and any file over its size cap\n\
 // (DATA_CAP for CSV and JSON, SIZE_CAP for the rest; Markdown has no cap, as\n\
-// it had none when the index held Markdown alone). HTML is read as text: tags\n\
+// it had none when the index held Markdown alone, nor has an inquiry record,\n\
+// which is prose kept as JSON). HTML is read as text: tags\n\
 // and their names go, and so do the values of class, style and SVG geometry\n\
 // attributes and any data: URI, while scripts, styles and the other attribute\n\
 // values stay, since an Alpine binding or a title is something a person types.\n\
@@ -29954,7 +30109,7 @@ if (boot) {\n\
 (() => {\n\
   const MANIFEST = 'state/content-index.json';\n\
   const SHARD_DIR = 'state/content-index';\n\
-  const RULES = 3;               // 1 was Markdown alone, 2 a 128 KB cap; bump when what is indexed changes\n\
+  const RULES = 4;               // 1 was Markdown alone, 2 a 128 KB cap, 3 capped inquiry records; bump when what is indexed changes\n\
   const READ = 1;                // how a file becomes terms; rules 2 read this way, without saying so\n\
   const BUCKET_DOCS = 1000;\n\
   const BUCKET_POSTINGS = 400000;\n\
@@ -29994,7 +30149,8 @@ if (boot) {\n\
     const stem = m[1];\n\
     return /(^|[-_.])data$/i.test(stem) || /[a-z0-9]Data$/.test(stem) || /^data[-_]/i.test(stem);\n\
   };\n\
-  const capOf = (kind, path = '') => (kind === 'md' ? Infinity\n\
+  const RECORD = /^inquiries\\/[^/]+\\.json$/;\n\
+  const capOf = (kind, path = '') => (kind === 'md' || RECORD.test(path) ? Infinity\n\
     : KINDS[kind]?.group === 'data' || (kind === 'js' && isDataScript(path)) ? DATA_CAP : SIZE_CAP);\n\
 \n\
   // Repos the index leaves out, each with its reason.\n\
@@ -30186,7 +30342,7 @@ if (boot) {\n\
     const statement = 'Searches the words in ' + list(Object.values(KINDS).map(d => d.label)) + ' files, '\n\
       + 'at each repo\\'s default branch only. '\n\
       + 'Left out: CSV, JSON and data-bundle scripts (data.js, *-data.js) over ' + DATA_CAP_SAYS + ' and other files over ' + SIZE_CAP_SAYS\n\
-      + ' (Markdown has no size cap); ' + list([...new Set(EXCLUDE_ALL.map(([, what]) => what))]) + '; '\n\
+      + ' (Markdown and inquiry records have no size cap); ' + list([...new Set(EXCLUDE_ALL.map(([, what]) => what))]) + '; '\n\
       + perRepo.join('; ') + '; and the ' + list(Object.keys(SKIP).map(short)) + ' repos. '\n\
       + (files ? files.toLocaleString('en-US') + ' files in ' + entries.length + (entries.length === 1 ? ' repo. ' : ' repos. ') : '')\n\
       + (nowISO ? 'Built ' + when(nowISO) + '.' : '');\n\

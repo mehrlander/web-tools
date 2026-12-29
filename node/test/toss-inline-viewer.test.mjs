@@ -6,7 +6,7 @@ import { makeWindow, tick, until, withBase64 } from './bootstrap.mjs';
 import { lift } from './lift.mjs';
 
 const SRC = readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
-function harness(item = { name: 'readme.md', spec: { repo: 'other/repo', ref: 'abc1234', branch: 'feature/docs', path: 'docs/readme.md' } }) {
+function harness(item = { name: 'readme.md', spec: { repo: 'other/repo', ref: 'abc1234', branch: 'feature/docs', path: 'docs/readme.md' } }, error = '') {
   const dom = new JSDOM('<body><iframe id="frame"></iframe><div id="empty"></div><main id="toss-data"></main></body>', { url: 'https://example.test/pages/toss-render.html?lib=viewer-code' });
   const win = dom.window, doc = win.document;
   // `order` is what a reader would see happen, `asked` the refs the viewer's code was loaded at.
@@ -15,14 +15,14 @@ function harness(item = { name: 'readme.md', spec: { repo: 'other/repo', ref: 'a
     calls.push(opts);
     root.innerHTML = '<article>File</article>';
     opts.onItem(item, item.spec?.ref || '');
-    return { state: { error: '' }, ready: tick().then(() => { order.push('file'); }), destroy() { root.replaceChildren(); } };
+    return { state: { error }, ready: tick().then(() => { order.push('file'); }), destroy() { root.replaceChildren(); } };
   } };
   const run = new Function('window', 'document', 'location', 'history', 'CustomEvent', 'URLSearchParams', 'dataRuntime', 'framed', 'order',
     `const frame=document.getElementById('frame'),empty=document.getElementById('empty'),dataRoot=document.getElementById('toss-data');
      let dataHost=null,dataSequence=0,dataRequest=null,tossLinkFn=null,forcedWidth=0,dataLookOff=null;
      const SELECTED={'mehrlander/web-tools':'viewer-code'}, DATA_VIEWER_REPO='mehrlander/web-tools';
      const setFavicon=()=>{},clearMark=()=>{},adoptSubjectIcon=()=>{},baseIcon='',applyWidth=()=>{};
-     let cancelIconWatch=null;
+     let cancelIconWatch=null; const parse=a=>window.RepoAddress?.parse(a);
      const refForIn=(E,I,repo)=>E[repo]||'',dataViewerRef=()=> 'main';
      const splitFrag=v=>{const i=v.indexOf('#');return i<0?[v,'']:[v.slice(0,i),v.slice(i+1)]};
      const showAddress=async addr=>{framed.push(addr);window.__tossSurface=null;};
@@ -315,4 +315,14 @@ test('a viewer that did not load is asked for again', async () => {
   const were = loads;
   await dataRuntime('main');
   assert.equal(loads, were, 'and once it is in, it is kept');
+});
+
+test('a missing inquiry record named by its Markdown opens the record\'s page, and any other missing file says so', async () => {
+  const h = harness(undefined, 'GitHub Error 404'), went = [];
+  h.win.RepoAddress = { parse: (a) => ({ path: a.split(':')[1] }) };
+  h.win.__tossNavigate = (a) => went.push(a);
+  await h.showFile('o/r:inquiries/tiles-ab12cd.md');
+  assert.deepEqual(went, ['mehrlander/web-tools:pages/inquiry.html#gh=o/r:inquiries/tiles-ab12cd.md']);
+  for (const other of ['o/r:inquiries/materials/tiles.md', 'o/r:docs/a.md']) await assert.rejects(h.showFile(other), /404/, other);
+  assert.equal(went.length, 1);
 });

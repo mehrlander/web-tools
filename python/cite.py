@@ -44,6 +44,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.append(str(ROOT / "skills" / "inquiries"))
+import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
 
 
 def module():
@@ -154,16 +156,19 @@ def record_name(ck, kind, ident):
     """(name, note): the title of an inquiry or the question of a user call as
     its record has it; the name None where the record cannot be read."""
     f = ck.parse(kind, ident)
-    repo, path = (REGISTRY, f"inquiries/{f['id']}.md") if kind == "inquiry" else (f["repo"], f["path"])
+    repo, paths = (REGISTRY, [f"inquiries/{f['id']}.json", f"inquiries/{f['id']}.md"]) if kind == "inquiry" else (f["repo"], [f["path"]])
     why = []
     for name, read in store_sources(repo):
-        text, bad = read(path)
+        for path in paths:
+            text, bad = read(path)
+            if text is not None:
+                break
         if text is None:
             why.append(f"{name}: {bad}")
             continue
         try:
-            found = (re.search(r"^title:[ \t]*(.+)$", text, re.M) or [None, ""])[1] if kind == "inquiry" else json.loads(text).get("question")
-        except ValueError:
+            found = (re.search(r"^title:[ \t]*(.+)$", inquiry_text.as_markdown(text), re.M) or [None, ""])[1] if kind == "inquiry" else json.loads(text).get("question")
+        except (KeyError, TypeError, ValueError):
             found = ""
         found = " ".join(str(found or "").strip().strip("\"'").split())
         if found:

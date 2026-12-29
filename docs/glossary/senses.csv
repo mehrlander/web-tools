@@ -13,7 +13,7 @@ gate,plain,general,"a barrier that opens to let people through, or the way throu
 harness,assistant,environment,"the software that runs a model as an assistant: what enters a session, the tools it runs, the hooks and permission rules on its actions, what it keeps, and its interface to the user",docs/environment/README.md,current,
 harness,plain,general,"the straps that fasten an animal to a load or a person to a line",,current,
 inquiry,plain,general,"a question being looked into, as research pursues one",,current,
-inquiry,tracker,constellation,"a question several sessions hold positions on, recorded at inquiries/<id>.md and kept by its program's standing session",skills/inquiries/SKILL.md,current,
+inquiry,tracker,constellation,"a question several sessions hold positions on, recorded at inquiries/<id>.json and kept by its program's standing session",skills/inquiries/SKILL.md,current,
 list,lists-view,lists,"a JSON file in the lists/ folder of web-tools-private or web-tools, that the Lists view reads and writes",lib/kits/lists.js,current,
 list,plain,general,items written one after another,,current,
 look link,page,content,"a page link whose fragment scrolls to one element, tints it and shows a note on what to see or do there",skills/look-markers/SKILL.md,current,

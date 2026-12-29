@@ -8,6 +8,7 @@
 <meta name="shot-query" content="src=self">
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="../lib/kits/app-css-probe.js"></script>
+<script src="../lib/kits/panel-tip.js"></script>
 <script>AppCssProbe.start()</script>
 <script src="https://cdn.jsdelivr.net/combine/npm/@phosphor-icons/web"></script>
 <script defer src="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js"></script>
@@ -114,8 +115,7 @@
          text selected; leaving BOTH it and its node starts the close timer. -->
     <div id="tip" x-show="tip" x-cloak
          @pointerenter="clearTimeout(closeT)" @pointerleave="scheduleClose()"
-         class="absolute z-30 w-72 rounded-lg border border-base-300 bg-base-100 shadow-lg px-3 py-2.5"
-         :style="'left:' + tipX + 'px; top:' + tipY + 'px'">
+         class="fixed z-30 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-base-300 bg-base-100 shadow-lg px-3 py-2.5">
       <template x-if="tip">
         <div class="flex flex-col gap-1.5">
           <div class="flex items-baseline gap-2 flex-wrap">
@@ -170,7 +170,7 @@ const svgEl = (tag, attrs = {}, text = null) => {
 
 function delivery() {
   return {
-    data: null, snaps: [], i: 0, err: '', tip: null, tipX: 0, tipY: 0, openT: 0, closeT: 0, pinnedId: '',
+    data: null, snaps: [], i: 0, err: '', tip: null, tipHeld: null, openT: 0, closeT: 0, pinnedId: '',
 
     get contextMapUrl() {
       const ref = new URLSearchParams(location.search).get('use');
@@ -359,27 +359,10 @@ function delivery() {
     show(id, el) {
       const n = this.nodeById(id);
       if (!n) return;
-      const main = document.getElementById('pane');
-      if (!main) return;
-      const host = main.getBoundingClientRect();
-      const r = el.getBoundingClientRect();
-      // Coordinates in the pane's scrolled content space, since the panel is
-      // absolutely positioned inside it. Clamped so it never hangs off an edge.
-      this.tipX = Math.max(8, Math.min(
-        r.left - host.left + main.scrollLeft + r.width / 2 - 144,
-        Math.max(8, main.scrollWidth - 296)));
-      this.tipY = r.bottom - host.top + main.scrollTop + 8;
       this.tip = n;
-      // Flip above the node when the panel would run past the bottom of the
-      // pane. Its height is only knowable once rendered, so measure and adjust.
-      this.$nextTick(() => {
-        const panel = document.getElementById('tip');
-        if (!panel) return;
-        const h = panel.offsetHeight;
-        if (this.tipY - main.scrollTop + h > main.clientHeight - 8) {
-          this.tipY = Math.max(8, r.top - host.top + main.scrollTop - h - 8);
-        }
-      });
+      // Under its node, or over it, while it shows (kits/panel-tip.js).
+      this.tipHeld?.detach();
+      this.tipHeld = window.PanelTip.hold(document.getElementById('tip'), el, { align: 'center', gap: 8 });
     },
     scheduleClose() { clearTimeout(this.closeT); this.closeT = setTimeout(() => { this.tip = null; this.pinnedId = ''; }, 220); },
 
