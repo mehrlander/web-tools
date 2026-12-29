@@ -20698,7 +20698,7 @@ else document.addEventListener('alpine:init', registerFloorMatters);\n\
  \n\
 \n\
 \n\
- \n\
+\n\
  \n\
 \n\
  \n\
@@ -21288,17 +21288,17 @@ else document.addEventListener('alpine:init', registerFloorStanding);\n\
 \n\
  \n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
  \n\
 \n\
  \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -23815,7 +23815,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
 \n\
@@ -24738,7 +24738,7 @@ document.addEventListener('alpine:init', function () {\n\
         if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || a.dataset.inquiryPage) return;\n\
         const R = window.InquiryRecords, href = a.getAttribute('href') || '';\n\
         const page = /pages\\/inquiry\\.html#id=([\\w-]+)$/.exec(href);\n\
-        const raw = a.dataset.repoPath || (/^[\\w.-]+\\.md$/.test(href) ? R.DIR + '/' + href : '');\n\
+        const raw = a.dataset.repoPath || (/^[\\w.-]+\\.(?:md|json)$/.test(href) ? R.DIR + '/' + href : '');\n\
         const sib = page ? page[1] : R.siblingId(raw);\n\
         if (!sib || sib === id || !this.rowOf(sib)) return;\n\
         ev.preventDefault(); ev.stopPropagation();\n\
@@ -24827,11 +24827,11 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
  \n\
  \n\
- \n\
+\n\
  \n\
  \n\
 \n\
@@ -25022,6 +25022,10 @@ document.addEventListener('alpine:init', function () {\n\
             </template>\n\
 \n\
             <template x-if=\"card().key === 'prior'\"><div data-part=\"prior\" x-html=\"md(rec.prior)\"></div></template>\n\
+\n\
+            <template x-if=\"card().key === 'other'\">\n\
+              <div data-part=\"other\" class=\"space-y-5\"><template x-for=\"(x, i) in rec.other\" :key=\"i\"><div><h3 class=\"mb-1 font-semibold\" x-html=\"inl(x.heading)\"></h3><div x-html=\"md(x.body)\"></div></div></template></div>\n\
+            </template>\n\
 \n\
             <template x-if=\"card().key === 'positions'\">\n\
               <div>\n\
@@ -25251,12 +25255,12 @@ document.addEventListener('alpine:init', function () {\n\
         <button type=\"button\" class=\"inline-flex h-10 cursor-pointer items-center gap-1 px-1 hover:text-primary @3xl:hidden\" @click.stop=\"more = !more\" :aria-expanded=\"more\" data-part=\"more\"><i class=\"ph ph-dots-three text-lg\"></i><span class=\"text-sm\">More</span></button>\n\
         <div class=\"@3xl:contents @max-3xl:absolute @max-3xl:top-full @max-3xl:right-0 @max-3xl:z-30 @max-3xl:grid-cols-2 @max-3xl:rounded-box @max-3xl:border @max-3xl:border-base-300 @max-3xl:bg-base-100 @max-3xl:p-1 @max-3xl:shadow-lg\"\n\
              :class=\"more ? '@max-3xl:grid' : '@max-3xl:hidden'\" @click.outside=\"more = false\" data-part=\"exits\">\n\
-        <a :href=\"appHref({ view: 'map', tab: 'connections', focus: 'web-tools-private:inquiries/' + rec.id + '.md' })\" @click=\"follow($event)\"\n\
+        <a :href=\"appHref({ view: 'map', tab: 'connections', focus: 'web-tools-private:' + file })\" @click=\"follow($event)\"\n\
            class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" data-title-tip=\"Explore connections in Map\" aria-label=\"Explore connections in Map\"><i class=\"ph ph-graph text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">Connections</span></a>\n\
         <a x-show=\"!opts.inView\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" :href=\"appHref({ view: 'inquiries', item: rec.id })\" @click=\"follow($event)\" data-title-tip=\"This record in the Inquiries view\" aria-label=\"This record in the Inquiries view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">Inquiries</span></a>\n\
-        <button type=\"button\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" @click=\"copy()\" data-part=\"copy\"\n\
+        <button type=\"button\" x-show=\"!rec.isData\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" @click=\"copy()\" data-part=\"copy\"\n\
                 :data-title-tip=\"copied ? 'Copied' : 'Copy the Markdown of the record'\" aria-label=\"Copy the Markdown of the record\"><i class=\"ph text-lg\" :class=\"copied ? 'ph-check text-success' : 'ph-copy'\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">Copy</span></button>\n\
-        <a class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" :href=\"githubUrl()\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"The record on GitHub\" aria-label=\"The record on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">GitHub</span></a>\n\
+        <a x-show=\"!rec.isData\" class=\"inline-flex cursor-pointer items-center gap-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-2\" :href=\"githubUrl()\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"The record on GitHub\" aria-label=\"The record on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i><span class=\"text-sm @3xl:hidden @5xl:inline\">GitHub</span></a>\n\
         <span x-show=\"opts.tailHtml\" class=\"contents\" x-html=\"opts.tailHtml || ''\"></span>\n\
         </div>\n\
         </div>\n\
@@ -25513,7 +25517,7 @@ document.addEventListener('alpine:init', function () {\n\
           if (!window[name]) await window.gh.load('kits/' + kit + '.js');\n\
       } catch (e) { this.err = 'Could not load the page: ' + (e?.message || e); this.loading = false; return; }\n\
       const R = window.InquiryRecords;\n\
-      this.file = this.opts.path || (R.DIR + '/' + this.opts.id + '.md');\n\
+      this.file = this.opts.path || (R.DIR + '/' + this.opts.id + '.json');\n\
       try {\n\
         const programs = this.loadPrograms();\n\
         let text = this.opts.text;\n\
@@ -25521,14 +25525,14 @@ document.addEventListener('alpine:init', function () {\n\
           if (!hasToken() && this.repo === REGISTRY) {\n\
             throw new Error('Sign in with a GitHub token to read inquiry records from ' + REGISTRY + '.');\n\
           }\n\
-          if (this.opts.path) text = (await this.gh().get(this.file)).text;\n\
-          else ({ path: this.file, text } = await R.get(this.gh(), this.opts.id));\n\
+          if (this.opts.path && !R.siblingId(this.opts.path)) text = (await this.gh().get(this.file)).text;\n\
+          else ({ path: this.file, text } = await R.get(this.gh(), this.opts.path || this.opts.id));\n\
         }\n\
         await programs;\n\
         const rec = R.read(text, { programs: this.programs.map((p) => p.label) });\n\
         if (!rec.id) throw new Error('This file is not an inquiry record: it has no id in its front matter.');\n\
         this.text = text;\n\
-        if (!this.opts.path) this.file = this.file.replace(/[^/]+\\.md$/, rec.id + '.md');\n\
+        if (!this.opts.path) this.file = this.file.replace(/[^/]+(\\.\\w+)$/, rec.id + '$1');\n\
         this.rec = rec;\n\
         this.opts.onMeta?.({ title: rec.title, id: rec.id, status: rec.status });\n\
       } catch (e) {\n\
@@ -25540,7 +25544,17 @@ document.addEventListener('alpine:init', function () {\n\
       this.look();\n\
       if (this.pane === 'record') this.renderRecord();\n\
  \n\
+      this.sayModel();\n\
       await Promise.all([this.loadSessions(), this.loadPrs(), this.loadCalls(), this.loadRelated(), this.loadBacklinks()]);\n\
+      this.sayModel();\n\
+    },\n\
+ \n\
+\n\
+    async sayModel() {\n\
+      const D = window.ViewDeclarations;\n\
+      if (D?.modelId?.() !== 'page/inquiry') return;\n\
+      if (!window.RecordModels) await window.gh.load('kits/record-models.js');\n\
+      D.showRecord?.('page/inquiry', window.RecordModels.of('inquiry', this.rec, this.backlinks));\n\
     },\n\
  \n\
  \n\
@@ -26118,7 +26132,8 @@ document.addEventListener('alpine:init', function () {\n\
         ...(this.wide && this.table().authors.length > 1 ? [{ key: 'compare', label: 'Compare answers', icon: 'ph-table', n: '' }] : []),\n\
         { key: 'timeline', label: 'Timeline', icon: 'ph-clock-counter-clockwise', n: this.events().length || '', fresh: !!this.seen && this.moved().items.length > 0 },\n\
         { key: 'sessions', label: 'Sessions', icon: 'ph-users-three', n: this.people().length || '' },\n\
-        { key: 'record', label: 'Record', tip: this.opts.reader ? 'The record, to read or edit' : '', icon: 'ph-file-text', n: '' },\n\
+\n\
+        ...(this.rec.isData ? [] : [{ key: 'record', label: 'Record', tip: this.opts.reader ? 'The record, to read or edit' : '', icon: 'ph-file-text', n: '' }]),\n\
       ];\n\
     },\n\
     setPane(p) {\n\
@@ -26171,6 +26186,7 @@ document.addEventListener('alpine:init', function () {\n\
       return [\n\
         { key: 'goal', label: 'Goal', icon: 'ph-target', n: '', on: r.goal || r.intro || r.standing },\n\
         { key: 'prior', label: 'Prior discussion', icon: 'ph-quotes', n: '', on: r.prior },\n\
+        { key: 'other', label: 'More background', icon: 'ph-article', n: r.other?.length, on: r.other?.length },\n\
         { key: 'positions', label: 'Positions', icon: 'ph-chat-centered-text', n: r.positions.length, on: r.positions.length },\n\
         { key: 'whole', label: 'General', icon: 'ph-chats', n: this.unplaced().length, on: this.unplaced().length },\n\
         { key: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
@@ -36735,8 +36751,10 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
 (window.__mapParts = window.__mapParts || {}).lifetimes = true;\n\
 ",
   "lib/alpineComponents/map-model.js": "\n\
+ \n\
 \n\
  \n\
+\n\
 \n\
  \n\
 function registerMapModel() {\n\
@@ -36752,7 +36770,7 @@ function registerMapModel() {\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -36767,45 +36785,73 @@ function registerMapModel() {\n\
     } = window.MapUi;\n\
 \n\
  \n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    const SIMPLE = ['figure', 'document', 'fields', 'tool'], COLLECTION = ['list', 'card-grid', 'grid', 'deck-page'];\n\
+    const MODEL_LEVELS = {\n\
+      pattern: { name: 'Pattern', gloss: 'the setup of a whole page: its parts and their arrangement; each page has one. A part marked ? is optional', arrange: {\n\
+        position: 'where each part stands: beside, over, or filling the page', link: 'what a pick, a swipe or a scroll in one part does in another', order: 'which part comes first' } },\n\
+      part: { name: 'Part', gloss: 'a named region of a page: its objects and their arrangement. An object marked ? is optional' },\n\
+      object: { name: 'Object', gloss: 'what a part shows: one simple object, or a collection of objects; it stands in place, or is shown over the page' },\n\
+      simple: { name: 'Simple', gloss: 'one object, not made of items' },\n\
+      collection: { name: 'Collection', gloss: 'a run of items, each an object', holds: [['level:object', 'each item']] },\n\
+    };\n\
 \n\
-    const MODEL_FAMILIES = {\n\
-      object: { name: 'Object', gloss: 'one object, drawn whole; the Body patterns that draw one', codes: ['figure', 'document', 'fields', 'tool'] },\n\
-      collection: { name: 'Collection', gloss: 'a run of items; the Body patterns that draw one', codes: ['list', 'card-grid', 'grid', 'deck-page'] },\n\
-      arrangement: { name: 'Arrangement', gloss: 'objects and collections together, or whole views held; the Body patterns that draw one',\n\
-        codes: ['list-detail', 'header-swiper', 'linked-swiper', 'source-beside', 'list-stack', 'app-split', 'host'] },\n\
+\n\
+    const MODEL_PARTS = {\n\
+      list: { holds: [['level:collection', 'the items to pick from']] },\n\
+      detail: { holds: [['level:object', 'one item of the list, in full']] },\n\
+      main: { name: 'Main region', proposed: true, gloss: 'the one region of a page that shows a single object', holds: [['level:object', 'one, of any kind']] },\n\
+      header: { name: 'Header', proposed: true, gloss: 'a fixed region about a set of materials: a judgment, a guide or a question',\n\
+        holds: [['body:document', 'the guide or the question'], ['body:tool?', 'where the reader answers']],\n\
+        arrange: { position: 'Document over Tool', order: 'Document, Tool' } },\n\
+      strip: { name: 'Strip', proposed: true, gloss: 'the materials, a card each, swiped sideways', holds: [['level:collection', 'the cards']] },\n\
+      reader: { name: 'Reader', proposed: true, gloss: 'the document that is cited', holds: [['body:document', 'the source']] },\n\
+      material: { name: 'Material', proposed: true, gloss: 'what cites the document', holds: [['level:object', 'one, of any kind']] },\n\
+      pane: { name: 'Pane', proposed: true, gloss: 'a region that holds another page whole', holds: [['level:pattern', 'the held page has its own']] },\n\
     };\n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-    const patterns = f => MODEL_FAMILIES[f].codes.map(c => ({ key: 'body:' + c, pattern: true }));\n\
+    const MODEL_SETUPS = {\n\
+      'pattern:single': { parts: ['part:main', 'dim:frame?'], arrange: { position: 'Frame over Main region, or beside it', link: 'a control in Frame changes what Main region holds', order: 'Frame, Main region' } },\n\
+      'body:list-detail': { parts: ['part:list', 'part:detail', 'dim:frame?'], arrange: { position: 'List beside Detail, or over it', link: 'a pick in List redraws Detail', order: 'List, Detail' } },\n\
+      'body:linked-swiper': { parts: ['part:list', 'part:detail', 'dim:frame?'], arrange: { position: 'List beside Detail, or over it', link: 'a pick in List moves Detail, and a swipe of Detail moves the pick', order: 'List, Detail' } },\n\
+      'body:header-swiper': { parts: ['part:header', 'part:strip', 'dim:frame?'], arrange: { position: 'Header over Strip', link: 'none', order: 'Header, Strip' } },\n\
+      'body:source-beside': { parts: ['part:reader', 'part:material', 'dim:frame?'], arrange: { position: 'Reader beside Material, with a drag-splitter between them', link: 'a cited item in Material opens its place in Reader', order: 'Reader, Material' } },\n\
+      'body:list-stack': { parts: ['part:list', 'dim:frame?'], many: 'part:list', arrange: { position: 'each List over the next, in fixed shares of the page', link: 'none: each scrolls on its own' } },\n\
+      'body:app-split': { parts: ['part:pane', 'dim:frame?'], many: 'part:pane', arrange: { position: 'two Panes side by side', link: 'none: each has its own address' } },\n\
+      'body:host': { parts: ['part:pane', 'dim:frame?'], arrange: { position: 'Pane fills the page' } },\n\
+    };\n\
+    const bare = k => k.replace(/\\?$/, '');\n\
+    const kids = keys => keys.map(key => ({ key, leaf: true }));\n\
     const MODEL_TREE = { title: 'Shell', sub: 'bars and buttons around a page', kids: [\n\
-      { title: 'Page', kids: [\n\
-        { key: 'dim:frame', sub: 'tabs, lede, search, chips', tone: 'accent', aka: 'chrome' },\n\
-        { key: 'dim:body', sub: 'what the page shows, one of:', tone: 'info', aka: 'content', kids: [\n\
-          { key: 'family:object', sub: 'one object', tone: 'secondary', kids: [\n\
-            ...patterns('object'), { key: 'family:collection', sub: 'inside some objects', tone: 'primary' }] },\n\
-          { key: 'family:collection', sub: 'a run of items', tone: 'primary', kids: [\n\
-            ...patterns('collection'), { key: 'part:item', sub: 'an object', tone: 'secondary' }] },\n\
-          { key: 'family:arrangement', sub: 'parts put together', kids: patterns('arrangement') },\n\
-        ] },\n\
+      { title: 'Page', sub: 'has one pattern', kids: [\n\
+        { key: 'level:pattern', sub: 'parts, arranged', kids: [...kids(Object.keys(MODEL_SETUPS)),\n\
+          { key: 'level:part', sub: 'objects, arranged', kids: [{ key: 'dim:frame', leaf: true, sub: 'eleven controls' }, ...kids(Object.keys(MODEL_PARTS).map(k => 'part:' + k)),\n\
+            { key: 'level:object', sub: 'in or over the page', tone: 'secondary', kids: [\n\
+              { key: 'level:simple', kind: true, tone: 'secondary', kids: kids(SIMPLE.map(c => 'body:' + c)) },\n\
+              { key: 'level:collection', kind: true, sub: 'of objects', tone: 'primary', kids: kids(COLLECTION.map(c => 'body:' + c)) }] }] }] },\n\
       ] },\n\
-      { title: 'Overlay', sub: 'opens over a page' },\n\
     ] };\n\
+ \n\
+    const MODEL_WAS = { 'dim:body': 'level:pattern', 'family:arrangement': 'level:pattern', 'family:object': 'level:simple', 'family:collection': 'level:collection', 'part:item': 'level:collection' };\n\
 \n\
  \n\
+ \n\
+\n\
     const MODEL_NODES = (function walk(n, more) {\n\
-      return [{ ...n, depth: more.length, more }, ...(n.kids || []).flatMap((k, i) => walk(k, [...more, i < n.kids.length - 1]))];\n\
+      const down = i => n.kids.slice(i + 1).some(k => !k.leaf && !k.kind);\n\
+      return [{ ...n, depth: more.length, more }, ...(n.kids || []).flatMap((k, i) => walk(k, [...more, down(i)]))];\n\
     })(MODEL_TREE, []);\n\
-    const MODEL_TONE = { accent: 'bg-accent/10 border-accent/60', info: 'bg-info/10 border-info/60',\n\
-      secondary: 'bg-secondary/10 border-secondary/60', primary: 'bg-primary/10 border-primary/60 border-dashed' };\n\
- \n\
- \n\
+    const MODEL_TONE = { secondary: 'bg-secondary/10 border-secondary/60', primary: 'bg-primary/10 border-primary/60 border-dashed' };\n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -36818,20 +36864,19 @@ function registerMapModel() {\n\
       return MODEL_NODES.map(n => {\n\
         const d = n.key && def(n.key);\n\
         if (n.key && !d) return '';\n\
-        const box = !d ? 'cursor-default border-transparent' : n.pattern ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
+        const box = !d ? 'cursor-default border-transparent' : n.leaf ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
         return `<div role=\"treeitem\" aria-level=\"${n.depth + 1}\" data-part=\"item\"${d ? ` data-row=\"${esc(n.key)}\" tabindex=\"-1\" aria-selected=\"false\"` : ' aria-disabled=\"true\"'} class=\"group flex items-center${d ? ' cursor-pointer' : ''}\">`\n\
-          + n.more.map((on, i) => rail(on, i === n.depth - 1)).join('')\n\
+          + n.more.map((on, i) => rail(on, i === n.depth - 1 && !n.leaf && !n.kind)).join('')\n\
           + `<span class=\"my-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 text-base ${box}${d ? ' group-hover:border-primary group-data-lit:border-primary group-aria-selected:border-solid group-aria-selected:border-primary group-aria-selected:ring-2 group-aria-selected:ring-primary' : ''}\">`\n\
-          + `<span class=\"shrink-0${n.pattern ? '' : d ? ' font-semibold' : ' text-base-content/70'}\" data-part=\"title\">${esc(d ? d.name : n.title)}</span>`\n\
+          + `<span class=\"shrink-0${n.leaf ? '' : d ? ' font-semibold' : ' text-base-content/70'}\" data-part=\"title\">${esc(d ? d.name : n.title)}</span>`\n\
           + (n.sub ? `<span class=\"min-w-0 flex-1 truncate text-base-content/70\" data-part=\"summary\">${esc(n.sub)}</span>` : '')\n\
-          + (n.pattern ? `<span class=\"ml-auto shrink-0\">${modelPic(S, n.key.slice(5))}</span>` : '')\n\
+          + (n.leaf ? `<span class=\"ml-auto shrink-0\">${modelPic(S, n.key)}</span>` : '')\n\
           + '</span></div>';\n\
       }).join('');\n\
     };\n\
- \n\
+\n\
 \n\
     const modelSketches = () => {\n\
-      const g = (x, y, parts) => `<g transform=\"translate(${x},${y})\">${parts}</g>`;\n\
       const r = (x, y, w, h, cls, o = {}) => `<rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"${o.r ?? 2}\" stroke-width=\"${o.sw || 1}\" class=\"${cls}\"${o.dash ? ' stroke-dasharray=\"3 2\"' : ''}/>`;\n\
       const bar = (x, y, w, h, cls) => `<rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"1.5\" class=\"${cls}\"/>`;\n\
       const UG = {\n\
@@ -36843,7 +36888,7 @@ function registerMapModel() {\n\
       const CG = {\n\
         list: [0, 1, 2].map(j => r(4, 4 + j * 8, 32, 6, 'fill-base-100 stroke-violet-600')).join(''),\n\
         'card-grid': [0, 1, 2, 3].map(j => r(4 + (j % 2) * 17, 4 + (j >> 1) * 12, 15, 10, 'fill-base-100 stroke-violet-600')).join(''),\n\
-        grid: [0, 1, 2, 3].map(j => bar(4, 5 + j * 6, 32, 1.5, 'fill-blue-600')).join('') + [0, 1].map(j => bar(16 + j * 10, 4, 1.5, 22, 'fill-blue-600')).join(''),\n\
+        grid: bar(4, 4, 32, 3, 'fill-blue-600') + [0, 1, 2].map(j => r(4, 9 + j * 6, 32, 5, 'fill-base-100 stroke-violet-600')).join('') + [0, 1].map(j => bar(14 + j * 11, 4, 1.5, 22, 'fill-blue-600')).join(''),\n\
         'deck-page': r(5, 3, 30, 24, 'fill-base-100 stroke-violet-600', { sw: 1.2 }),\n\
       };\n\
 \n\
@@ -36851,75 +36896,105 @@ function registerMapModel() {\n\
       const U = o => r(0, 0, 40, 30, C.unit, { r: 4, sw: 1.5, ...o }), L = (x, y, w, h) => r(x, y, w, h, C.coll, { r: 3, sw: 1.5, dash: true });\n\
       const V = (x, y, w, h) => r(x, y, w, h, C.unit, { r: 3, sw: 1.5 }), N = (x, y, w, h) => r(x, y, w, h, 'fill-base-200 stroke-base-content/40', { r: 3, sw: 1.5 });\n\
       const lines = (x, y, w, n) => Array.from({ length: n }, (_, j) => bar(x, y + j * 6, w, 2.5, 'fill-base-content/40')).join('');\n\
-      return { r, g,\n\
-        object: Object.fromEntries(Object.entries(UG).map(([k, p]) => [k, U() + p])),\n\
-        collection: Object.fromEntries(Object.entries(CG).map(([k, p]) => [k, L(0, 0, 40, 30) + p])),\n\
-\n\
-        joins: {\n\
-          'list-detail': L(0, 0, 40, 30) + V(44, 0, 40, 30),\n\
-          'header-swiper': V(0, 0, 84, 10) + L(0, 13, 84, 19) + strip(4, 16, 76, 13),\n\
-          'linked-swiper': L(0, 0, 30, 30) + L(34, 0, 50, 30) + strip(37, 4, 44, 22),\n\
-          'source-beside': V(0, 0, 40, 30) + lines(6, 7, 28, 3) + V(44, 0, 40, 30),\n\
-          'list-stack': L(0, 0, 84, 9) + L(0, 11, 84, 9) + L(0, 22, 84, 9),\n\
-        },\n\
-\n\
-        holds: {\n\
-          'app-split': N(0, 0, 40, 30) + N(44, 0, 40, 30),\n\
-          host: N(0, 0, 84, 30) + r(6, 5, 72, 20, 'fill-base-100 stroke-base-content/40'),\n\
+      const keyed = (rows, base) => Object.fromEntries(Object.entries(rows).map(([k, p]) => ['body:' + k, base + p]));\n\
+      return {\n\
+        one: { ...keyed(UG, U()), ...keyed(CG, L(0, 0, 40, 30)),\n\
+          'part:list': L(0, 0, 40, 30) + lines(6, 7, 28, 3), 'part:detail': V(0, 0, 40, 30), 'part:main': V(0, 0, 40, 30),\n\
+          'part:header': V(0, 0, 40, 12), 'part:strip': L(0, 0, 40, 30) + strip(4, 5, 32, 20), 'part:reader': V(0, 0, 40, 30) + lines(6, 7, 28, 3), 'part:material': V(0, 0, 40, 30),\n\
+          'part:pane': N(0, 0, 40, 30) + r(5, 5, 30, 20, 'fill-base-100 stroke-base-content/40'),\n\
+          'dim:frame': [0, 14, 28].map(x => N(x, 9, 12, 12)).join('') },\n\
+        wide: {\n\
+          'pattern:single': V(0, 0, 84, 30),\n\
+          'body:list-detail': L(0, 0, 40, 30) + V(44, 0, 40, 30),\n\
+          'body:header-swiper': V(0, 0, 84, 10) + L(0, 13, 84, 19) + strip(4, 16, 76, 13),\n\
+          'body:linked-swiper': L(0, 0, 30, 30) + strip(34, 0, 50, 30),\n\
+          'body:source-beside': V(0, 0, 40, 30) + lines(6, 7, 28, 3) + V(44, 0, 40, 30),\n\
+          'body:list-stack': L(0, 0, 84, 9) + L(0, 11, 84, 9) + L(0, 22, 84, 9),\n\
+          'body:app-split': N(0, 0, 40, 30) + N(44, 0, 40, 30),\n\
+          'body:host': N(0, 0, 84, 30) + r(6, 5, 72, 20, 'fill-base-100 stroke-base-content/40'),\n\
         } };\n\
     };\n\
-    const modelPic = (S, code) => {\n\
-      const one = S.object[code] || S.collection[code];\n\
-      return `<svg viewBox=\"-1 -1 ${one ? 42 : 86} 34\" class=\"block h-6 ${one ? 'w-8' : 'w-16'}\" aria-hidden=\"true\">${one || S.joins[code] || S.holds[code] || ''}</svg>`;\n\
+    const modelPic = (S, key) => {\n\
+      const one = S.one[key];\n\
+      return `<svg viewBox=\"-1 -1 ${one ? 42 : 86} 34\" class=\"block h-6 ${one ? 'w-8' : 'w-16'}\" aria-hidden=\"true\">${one || S.wide[key] || ''}</svg>`;\n\
     };\n\
-\n\
- \n\
  \n\
 \n\
 \n\
  \n\
-    const MODEL_PATTERNS = {\n\
-      figure: d => { d.u(8, 8, 138, 100, 'chart'); [[22, 46], [46, 28], [70, 60], [94, 38], [118, 20]].forEach(([x, h]) => d.ink(x, 100 - h, 16, h)); d.u(152, 8, 60, 100, 'legend'); },\n\
-      document: d => { d.u(8, 8, 204, 100, 'prose'); [34, 48, 62, 76, 90].forEach((y, i) => d.bar(18, y, i === 4 ? 110 : 184)); },\n\
-      fields: d => [8, 42, 76].forEach((y, i) => { d.u(8, y, 62, 28, i ? '' : 'label'); d.u(74, y, 138, 28, i ? '' : 'value'); }),\n\
-      tool: d => { d.u(8, 8, 204, 34, 'input'); d.u(8, 48, 204, 60, 'output'); },\n\
-      list: d => { d.p(8, 8, 204, 100, 'list'); [30, 55, 80].forEach(y => d.p(16, y, 188, 21, 'item', true)); },\n\
-      'card-grid': d => { d.p(8, 8, 204, 100, 'list'); [0, 1, 2, 3, 4, 5].forEach(i => d.p(16 + (i % 3) * 64, 28 + Math.floor(i / 3) * 38, 60, 34, 'item', true)); },\n\
-      grid: d => { d.c(8, 8, 204, 24, 'column headers'); [36, 61, 86].forEach((y, i) => d.c(8, y, 204, 21, i ? '' : 'row')); },\n\
-      'deck-page': d => { d.u(8, 8, 204, 84, 'card'); [0, 1, 2, 3].forEach(i => d.dot(98 + i * 9, 101, i === 1)); },\n\
-      'list-detail': d => { d.p(8, 8, 86, 100, 'list'); [30, 55, 80].forEach(y => d.p(14, y, 74, 21, 'item', true)); d.p(100, 8, 112, 100, 'detail', true); },\n\
-      'linked-swiper': d => { d.c(8, 8, 60, 100, 'list'); [32, 50, 68, 86].forEach(y => d.bar(15, y, 46)); d.c(74, 8, 138, 100, 'strip'); d.u(81, 30, 86, 70, 'card'); d.u(173, 30, 33, 70, ''); },\n\
-      'header-swiper': d => { d.u(8, 8, 204, 34, 'fixed region'); d.c(8, 48, 204, 60, 'strip'); d.u(60, 54, 92, 48, 'card'); d.u(158, 54, 48, 48, ''); },\n\
-      'source-beside': d => { d.u(8, 8, 94, 100, 'reader'); [34, 48, 62, 76].forEach(y => d.bar(16, y, 78)); d.rule(109); d.u(116, 8, 96, 100, 'material'); },\n\
-      'list-stack': d => [8, 43, 78].forEach(y => { d.c(8, y, 204, 30, 'list'); d.bar(60, y + 13, 140); }),\n\
-      'app-split': d => { d.r(8, 8, 99, 100, 'view'); d.r(113, 8, 99, 100, 'view'); },\n\
-      host: d => d.r(8, 8, 204, 100, 'held page'),\n\
+ \n\
+    const MODEL_DRAWN = {\n\
+      'body:figure': d => { d.u(8, 8, 138, 100, 'chart'); [[22, 46], [46, 28], [70, 60], [94, 38], [118, 20]].forEach(([x, h]) => d.ink(x, 100 - h, 16, h)); d.u(152, 8, 60, 100, 'legend'); },\n\
+      'body:document': d => { d.u(8, 8, 204, 100, 'prose'); [34, 48, 62, 76, 90].forEach((y, i) => d.bar(18, y, i === 4 ? 110 : 184)); },\n\
+      'body:fields': d => [8, 42, 76].forEach((y, i) => { d.u(8, y, 62, 28, i ? '' : 'label'); d.u(74, y, 138, 28, i ? '' : 'value'); }),\n\
+      'body:tool': d => { d.u(8, 8, 204, 34, 'input'); d.u(8, 48, 204, 60, 'output'); },\n\
+      'body:list': d => { d.c(8, 8, 204, 100, ''); [16, 46, 76].forEach(y => d.u(16, y, 188, 25, 'item')); },\n\
+      'body:card-grid': d => { d.c(8, 8, 204, 100, ''); [0, 1, 2, 3, 4, 5].forEach(i => d.u(16 + (i % 3) * 64, 16 + Math.floor(i / 3) * 44, 60, 38, 'item')); },\n\
+      'body:grid': d => { d.c(8, 8, 204, 24, 'column headers'); [36, 61, 86].forEach(y => d.u(8, y, 204, 21, 'item')); },\n\
+      'body:deck-page': d => { d.c(8, 8, 204, 100, ''); d.u(16, 16, 188, 74, 'item'); [0, 1, 2, 3].forEach(i => d.dot(98 + i * 9, 99, i === 1)); },\n\
+      'pattern:single': d => d.p(8, 8, 204, 100, 'main'),\n\
+      'body:list-detail': d => { d.p(8, 8, 86, 100, 'list', true); [32, 50, 68, 86].forEach(y => d.bar(15, y, 72)); d.p(100, 8, 112, 100, 'detail'); },\n\
+      'body:linked-swiper': d => { d.p(8, 8, 60, 100, 'list', true); [32, 50, 68, 86].forEach(y => d.bar(15, y, 46)); d.p(81, 8, 92, 100, 'detail'); d.u(179, 8, 33, 100, ''); },\n\
+      'body:header-swiper': d => { d.p(8, 8, 204, 34, 'header'); d.p(8, 48, 204, 60, 'strip', true); d.u(60, 54, 92, 48, ''); d.u(158, 54, 48, 48, ''); },\n\
+      'body:source-beside': d => { d.p(8, 8, 94, 100, 'reader'); [34, 48, 62, 76].forEach(y => d.bar(16, y, 78)); d.rule(109); d.p(116, 8, 96, 100, 'material'); },\n\
+      'body:list-stack': d => [8, 43, 78].forEach(y => { d.p(8, y, 204, 30, 'list', true); d.bar(60, y + 13, 140); }),\n\
+      'body:app-split': d => { d.p(8, 8, 99, 100, 'pane'); d.p(113, 8, 99, 100, 'pane'); },\n\
+      'body:host': d => d.p(8, 8, 204, 100, 'pane'),\n\
     };\n\
-    const modelPatternSvg = (code) => {\n\
-      const draw = MODEL_PATTERNS[code];\n\
+    const modelPatternSvg = (key, nameOf) => {\n\
+      const draw = MODEL_DRAWN[key];\n\
       if (!draw) return '';\n\
       const out = [], DASH = '[stroke-dasharray:5_3]';\n\
-      const text = (x, y, s, cls, mono) => out.push(`<text x=\"${x}\" y=\"${y}\" font-size=\"${mono ? 13 : 14}\" class=\"${cls}\"`\n\
-        + (mono ? ' font-family=\"ui-monospace, SFMono-Regular, Menlo, monospace\"' : '') + `>${esc(s)}</text>`);\n\
+      const text = (x, y, s, cls) => out.push(`<text x=\"${x}\" y=\"${y}\" font-size=\"14\" class=\"${cls}\">${esc(s)}</text>`);\n\
       const rect = (x, y, w, h, cls, r = 5) => out.push(`<rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"${r}\" stroke-width=\"1.2\" class=\"${cls}\"/>`);\n\
       draw({\n\
- \n\
 \n\
-        p: (x, y, w, h, name, inner) => { const c = name === 'list'; out.push(`<g data-model-part=\"${name}\" class=\"data-lit:[&_rect]:stroke-[3]\">`); rect(x, y, w, h, c ? C.coll + ' ' + DASH : inner ? 'fill-base-100 stroke-violet-600' : C.unit);\n\
-          text(x + 6, y + 16, name, c ? C.collInk : C.unitInk, true); out.push('</g>'); },\n\
-\n\
+        p: (x, y, w, h, part, coll) => { const key = 'part:' + part, pane = part === 'pane';\n\
+          out.push(`<g data-model-go=\"${key}\" class=\"cursor-pointer data-lit:[&_rect]:stroke-[3]\">`);\n\
+          rect(x, y, w, h, coll ? C.coll + ' ' + DASH : pane ? 'fill-base-200 stroke-base-content/40' : 'fill-base-100 stroke-violet-600');\n\
+          text(x + 6, y + 16, nameOf(key), coll ? C.collInk : pane ? 'fill-base-content/70' : C.unitInk); out.push('</g>'); },\n\
  \n\
         c: (x, y, w, h, name) => { rect(x, y, w, h, C.coll + ' ' + DASH); if (name) text(x + 6, y + 16, name, C.collInk); },\n\
         u: (x, y, w, h, name) => { rect(x, y, w, h, 'fill-base-100 stroke-violet-600'); if (name) text(x + 6, y + 16, name, C.unitInk); },\n\
-\n\
-        r: (x, y, w, h, name, inner) => { rect(x, y, w, h, inner ? 'fill-base-100 stroke-base-content/40' : 'fill-base-200 stroke-base-content/40'); if (name) text(x + 6, y + 16, name, 'fill-base-content/70'); },\n\
         bar: (x, y, w) => rect(x, y, w, 5, 'fill-base-content/20 stroke-transparent', 2),\n\
         ink: (x, y, w, h) => rect(x, y, w, h, 'fill-violet-600 stroke-transparent', 2),\n\
         dot: (x, y, on) => out.push(`<circle cx=\"${x}\" cy=\"${y}\" r=\"2.5\" class=\"${on ? 'fill-violet-600' : 'fill-base-content/30'}\"/>`),\n\
         rule: (x) => rect(x - 1, 8, 2, 100, 'fill-base-content/40 stroke-transparent', 0),\n\
       });\n\
-      return `<svg viewBox=\"0 0 220 116\" class=\"block w-full h-auto max-w-[17rem]\" font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif\" role=\"img\" aria-label=\"The pattern's regions\">`\n\
+      return `<svg viewBox=\"0 0 220 116\" class=\"block w-full h-auto max-w-[17rem]\" font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif\" role=\"img\" aria-label=\"Its regions\">`\n\
         + '<rect x=\"1\" y=\"1\" width=\"218\" height=\"114\" rx=\"8\" stroke-width=\"1.5\" class=\"fill-base-100 stroke-base-content/30\"/>' + out.join('') + '</svg>';\n\
+    };\n\
+\n\
+\n\
+\n\
+ \n\
+    const FIGS = [['tree', 'Tree', 'ph-tree-structure'], ['page', 'Page', 'ph-layout'], ['grid', 'Grid', 'ph-grid-nine']];\n\
+    const PATTERNS = Object.keys(MODEL_SETUPS), SINGLES = [...SIMPLE, ...COLLECTION];\n\
+    const ROWS = ['dim:frame', ...Object.keys(MODEL_PARTS).map(k => 'part:' + k)];\n\
+\n\
+    const member = (pattern, key) => { const S = MODEL_SETUPS[pattern], k = S?.parts.find(x => bare(x) === key);\n\
+      return k ? { optional: k.endsWith('?'), many: S.many === key } : null; };\n\
+\n\
+    const BOX = { coll: 'border-dashed border-blue-600 bg-blue-600/5', unit: 'border-violet-600 bg-violet-600/5', none: 'border-base-content/40 bg-base-200/60' };\n\
+    const INK = { coll: 'text-blue-700', unit: 'text-violet-700', none: 'text-base-content/70' };\n\
+    const KIND = { 'part:list': 'coll', 'part:strip': 'coll', 'part:pane': 'none', 'dim:frame': 'none' };\n\
+    const prose = n => `<span class=\"flex flex-col gap-1.5\" aria-hidden=\"true\">${Array.from({ length: n }, (_, i) => `<span class=\"h-1.5 rounded bg-base-content/20 ${i % 2 ? 'w-3/4' : 'w-full'}\"></span>`).join('')}</span>`;\n\
+\n\
+\n\
+ \n\
+    const pickBtn = (slot, i, on, label) => `<button type=\"button\" data-model-do=\"${slot}:${i}\" aria-pressed=\"${on}\" class=\"w-full cursor-pointer truncate rounded border px-2 py-1 text-left ${on ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 bg-base-100 hover:border-primary'}\">${label}</button>`;\n\
+    const step = (slot, i, n, d) => `<button type=\"button\" data-model-do=\"${slot}:${(i + d + n) % n}\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"${d < 0 ? 'Previous' : 'Next'}\"><i class=\"ph ${d < 0 ? 'ph-caret-left' : 'ph-caret-right'}\" aria-hidden=\"true\"></i></button>`;\n\
+    const listOf = (slot, at, n = 4) => `<span class=\"flex flex-col gap-1\">${Array.from({ length: n }, (_, i) => pickBtn(slot, i, at === i, 'Item ' + (i + 1))).join('')}</span>`;\n\
+    const itemOf = (i, n = 5) => `<span class=\"flex flex-col gap-2\"><span class=\"font-semibold\">Item ${i + 1}</span>${prose(n)}</span>`;\n\
+    const deckOf = (slot, i, n, word) => `<span class=\"flex items-center gap-1\">${step(slot, i, n, -1)}<span class=\"flex min-h-24 min-w-0 flex-1 flex-col gap-2 rounded border border-violet-600 bg-base-100 p-2\"><span class=\"font-semibold\">${word} ${i + 1}</span>${prose(3)}</span>${step(slot, i, n, 1)}</span>`;\n\
+    const MODEL_WORKS = {\n\
+      'body:list-detail': (at, box) => `<div class=\"grid grid-cols-[2fr_3fr] gap-2\">${box('part:list', listOf('a', at.a))}${box('part:detail', itemOf(at.a))}</div>`,\n\
+      'body:linked-swiper': (at, box) => `<div class=\"grid grid-cols-[2fr_3fr] gap-2\">${box('part:list', listOf('a', at.a))}${box('part:detail', deckOf('a', at.a, 4, 'Item'))}</div>`,\n\
+      'body:header-swiper': (at, box) => `<div class=\"flex flex-col gap-2\">${box('part:header', `<span class=\"flex flex-wrap items-center gap-2\"><span class=\"mr-auto\">Which of these?</span>${[0, 1].map(i => `<button type=\"button\" data-model-do=\"b:${i}\" aria-pressed=\"${at.b === i}\" class=\"btn btn-sm ${at.b === i ? 'btn-primary' : ''}\">Answer ${i + 1}</button>`).join('')}</span>`)}${box('part:strip', deckOf('a', at.a, 4, 'Card'))}</div>`,\n\
+      'body:source-beside': (at, box) => `<div class=\"grid grid-cols-2 gap-2\">${box('part:reader', `<span class=\"flex flex-col gap-1\">${[0, 1, 2, 3].map(i => `<span class=\"rounded px-1 ${i === at.a ? 'bg-warning/40 font-semibold' : ''}\">Passage ${i + 1}</span>`).join('')}</span>`)}${box('part:material', `<span class=\"flex flex-col gap-1\">${[2, 0, 3].map(i => pickBtn('a', i, at.a === i, 'Cites passage ' + (i + 1))).join('')}</span>`)}</div>`,\n\
+      'body:list-stack': (at, box) => `<div class=\"flex flex-col gap-2\">${['a', 'b', 'c'].map(k => box('part:list', `<span class=\"flex gap-1 *:min-w-0\">${[0, 1, 2].map(i => pickBtn(k, i, at[k] === i, 'Item ' + (i + 1))).join('')}</span>`)).join('')}</div>`,\n\
+      'body:app-split': (at, box) => `<div class=\"grid grid-cols-2 gap-2\">${['a', 'b'].map(k => box('part:pane', `<span class=\"flex flex-col gap-2\">${[0, 1].map(i => pickBtn(k, i, at[k] === i, 'Page ' + 'AB'[i])).join('')}${prose(3)}</span>`)).join('')}</div>`,\n\
+      'body:host': (at, box) => box('part:pane', `<span class=\"flex flex-col gap-2\"><span class=\"font-semibold\">Another page, whole</span>${prose(5)}</span>`),\n\
     };\n\
 \n\
     return {\n\
@@ -36935,8 +37010,24 @@ function registerMapModel() {\n\
 \n\
           <section x-show=\"mapTab==='model'\" data-pattern=\"linked-swiper\" @pointerover=\"modelLight($event)\" @pointerleave=\"modelLight(null)\">\n\
             <p x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></p>\n\
-            <div x-show=\"modelRows.length\" data-model-root data-at=\"model-strip\"\n\
-                 x-effect=\"mapTab === 'model' && modelRows.length && $nextTick(() => modelMount($el))\">\n\
+            <div x-show=\"modelRows.length\" role=\"group\" aria-label=\"Figure\" class=\"join mb-3\">\n\
+              ${FIGS.map(([k, n, icon]) => `<button type=\"button\" class=\"btn btn-sm join-item text-base\" data-at=\"model-fig-${k}\" @click=\"modelFigSet('${k}')\" :aria-pressed=\"modelFig === '${k}'\" :class=\"modelFig === '${k}' && 'btn-active'\"><i class=\"ph ${icon}\" aria-hidden=\"true\"></i>${n}</button>`).join('')}\n\
+            </div>\n\
+            <template x-if=\"modelFig !== 'tree' && modelRows.length\">\n\
+              <div class=\"@container text-base\" data-model-figure @click=\"modelTap($event)\">\n\
+\n\
+\n\
+                <div class=\"grid gap-5\" :class=\"modelFig === 'grid' && '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'\">\n\
+                  <div class=\"min-w-0\"><div x-html=\"modelFigure\"></div>\n\
+                    <button type=\"button\" x-show=\"modelFig === 'grid'\" data-at=\"model-pick\" @click.stop=\"$root.querySelector('[data-model-panel]')?.scrollIntoView({ block: 'start', behavior: 'smooth' })\"\n\
+                            class=\"sticky bottom-2 z-10 mt-3 flex w-full cursor-pointer items-center gap-2 rounded-md border border-primary bg-base-100 px-3 py-2 text-left shadow @5xl:hidden\">\n\
+                      <span class=\"min-w-0 flex-1\" x-text=\"modelSays\"></span><i class=\"ph ph-arrow-down\" aria-hidden=\"true\"></i></button></div>\n\
+                  <div class=\"min-w-0\" x-html=\"modelPanel\" data-at=\"model-panel\"></div>\n\
+                </div>\n\
+              </div>\n\
+            </template>\n\
+            <div x-show=\"modelFig === 'tree' && modelRows.length\" data-model-root data-at=\"model-strip\"\n\
+                 x-effect=\"mapTab === 'model' && modelFig === 'tree' && modelRows.length && $nextTick(() => modelMount($el))\">\n\
               <div role=\"tree\" aria-label=\"A page and what it holds\" data-part=\"list\" data-diagram=\"map-model-tree\" class=\"px-1 py-0.5\"><div role=\"presentation\" x-html=\"modelTree\"></div></div>\n\
               <div data-part=\"detail\" data-at=\"model-detail\"></div>\n\
             </div>\n\
@@ -36949,21 +37040,146 @@ function registerMapModel() {\n\
 \n\
       modelSel: '',\n\
       modelAt: '',\n\
-      init(){ const q = new URLSearchParams(location.search); if (q.get('tab') === 'model') this.modelGo(q.get('term')); },\n\
+\n\
+\n\
+ \n\
+      modelFig: 'tree',\n\
+      modelPart: '',\n\
+      modelDo: { a: 0, b: 0, c: 0 },\n\
+      init(){ const q = new URLSearchParams(location.search); if (q.get('tab') === 'model') this.modelOpen({ term: q.get('term'), modelfig: q.get('modelfig'), modelpart: q.get('modelpart') }); },\n\
+      modelOpen({ term, modelfig, modelpart }){\n\
+        this.modelFig = FIGS.some(([k]) => k === modelfig) ? modelfig : 'tree';\n\
+        this.modelPart = modelpart || '';\n\
+        this.modelGo(term);\n\
+      },\n\
+      modelStamp(){ window.__app?.setMapCtx?.({ term: this.modelSel, modelfig: this.modelFig === 'tree' ? '' : this.modelFig, modelpart: this.modelFig === 'tree' ? '' : this.modelPart }); },\n\
+\n\
+      get modelPattern(){ return MODEL_SETUPS[this.modelSel] ? this.modelSel : 'body:list-detail'; },\n\
+      modelFigSet(fig){\n\
+\n\
+        if (this.modelFig === 'tree' && fig !== 'tree') {\n\
+          const from = this.modelSel, has = PATTERNS.find(p => member(p, from));\n\
+          this.modelPart = has ? from : '';\n\
+          this.modelSel = MODEL_SETUPS[from] ? from : has || 'body:list-detail';\n\
+        }\n\
+        this.modelFig = fig;\n\
+        this.modelStamp();\n\
+      },\n\
+      modelPick(pattern, part = ''){\n\
+        if (pattern !== this.modelPattern) this.modelDo = { a: 0, b: 0, c: 0 };\n\
+        this.modelSel = pattern;\n\
+        this.modelPart = part;\n\
+        this.modelStamp();\n\
+      },\n\
+ \n\
+ \n\
+      modelTap(e){\n\
+        const el = e.target.closest('[data-model-do], [data-model-cell], [data-model-pages], [data-model-fig]');\n\
+        if (!el) return;\n\
+        const d = el.dataset;\n\
+        if (d.modelDo) { const [slot, i] = d.modelDo.split(':'); this.modelDo = { ...this.modelDo, [slot]: +i }; }\n\
+        else if (d.modelFig) this.modelFigSet(d.modelFig);\n\
+        else if (d.modelPages != null) this.modelShowUnits(this.modelPattern, this.modelPart);\n\
+        else { const [pattern, part] = d.modelCell.split('|');\n\
+\n\
+          this.modelPick(pattern || (member(this.modelPattern, part.replace(/^frame:.*/, 'dim:frame')) ? this.modelPattern : PATTERNS.find(p => member(p, part))), part); }\n\
+      },\n\
+ \n\
+      modelPagesOf(pattern, control = ''){\n\
+        const codes = pattern === 'pattern:single' ? SINGLES : [pattern.slice(5)];\n\
+        const rows = [...new Set(codes.flatMap(c => this.modelUnits('body', c)))];\n\
+        return control ? rows.filter(u => u.frameList.some(x => x.split(':')[0] === control)) : rows;\n\
+      },\n\
+ \n\
+      get modelSays(){\n\
+        if (!this.patReg) return '';\n\
+        const P = this.modelPattern, key = this.modelPart, c = key.startsWith('frame:') ? key.slice(6) : '';\n\
+        return (key ? this.modelLookup(key)?.name + ' in ' : '') + this.modelLookup(P)?.name + ': ' + (c ? this.modelPagesOf(P, c).length + ' of ' : '') + window.plural(this.modelPagesOf(P).length, 'page or tab', 'pages and tabs');\n\
+      },\n\
+      get modelControls(){ return (this.patReg?.codes || []).filter(c => c.axis === 'frame'); },\n\
+      get modelFigure(){ return !this.patReg ? '' : this.modelFig === 'page' ? this.modelPageHtml() : this.modelGridHtml(); },\n\
+\n\
+      modelPageHtml(){\n\
+        const S = modelSketches(), P = this.modelPattern, at = this.modelDo, name = k => this.modelLookup(k)?.name || '';\n\
+        const list = PATTERNS.map(k => `<button type=\"button\" data-model-cell=\"${k}|\" data-at=\"model-pattern-${k}\" aria-pressed=\"${k === P}\" class=\"flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-left ${k === P ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 hover:border-primary'}\">`\n\
+          + `<span class=\"shrink-0 [&>svg]:h-auto [&>svg]:w-9 @2xl:[&>svg]:w-16\">${modelPic(S, k)}</span><span class=\"min-w-0 flex-1 leading-tight\">${esc(name(k))}</span><span class=\"tabular-nums font-normal text-base-content/60\" aria-label=\"${this.modelPagesOf(k).length} pages and tabs\">${this.modelPagesOf(k).length}</span></button>`).join('');\n\
+        const box = (key, inner) => { const kind = KIND[key] || 'unit', on = key === this.modelPart || (key === 'dim:frame' && this.modelPart.startsWith('frame:'));\n\
+          return `<div data-model-cell=\"${P}|${key}\" data-model-region=\"${key}\" class=\"flex min-w-0 cursor-pointer flex-col gap-2 rounded-md border-2 p-2 ${BOX[kind]} ${on ? 'ring-2 ring-primary' : ''}\">`\n\
+            + `<button type=\"button\" class=\"cursor-pointer self-start font-semibold ${INK[kind]}\" aria-pressed=\"${on}\">${esc(name(key))}${member(P, key)?.optional ? '?' : ''}</button>${inner}</div>`; };\n\
+        const total = this.modelPagesOf(P).length;\n\
+        const controls = this.modelControls.map(c => [c, this.modelPagesOf(P, c.code).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);\n\
+        const frame = box('dim:frame', controls.length ? `<span class=\"flex flex-wrap gap-1\">${controls.slice(0, 5).map(([c, n]) => `<button type=\"button\" data-model-cell=\"${P}|frame:${c.code}\" aria-pressed=\"${this.modelPart === 'frame:' + c.code}\" class=\"flex cursor-pointer items-center gap-1 rounded border px-2 py-0.5 ${this.modelPart === 'frame:' + c.code ? 'border-primary bg-primary/10' : 'border-base-content/20 bg-base-100 hover:border-primary'}\"><i class=\"ph ${esc(c.icon)}\" aria-hidden=\"true\"></i>${esc(c.name)}<span class=\"tabular-nums text-base-content/60\">${n}/${total}</span></button>`).join('')}</span>` : '');\n\
+        const body = P === 'pattern:single'\n\
+          ? box('part:main', `<span class=\"flex flex-wrap gap-1\">${SINGLES.map((c, i) => `<button type=\"button\" data-model-do=\"a:${i}\" aria-pressed=\"${at.a === i}\" class=\"cursor-pointer rounded border px-2 py-0.5 ${at.a === i ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 bg-base-100 hover:border-primary'}\">${esc(name('body:' + c))} <span class=\"tabular-nums font-normal text-base-content/60\">${this.modelUnits('body', c).length}</span></button>`).join('')}</span><span class=\"block max-w-[17rem]\">${modelPatternSvg('body:' + SINGLES[at.a], name)}</span>`)\n\
+          : MODEL_WORKS[P](at, box);\n\
+        return '<div class=\"grid gap-4 @2xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]\">'\n\
+          + `<div class=\"grid grid-cols-2 content-start gap-1.5 @2xl:grid-cols-1\" role=\"group\" aria-label=\"Pattern\">${list}</div>`\n\
+          + `<div class=\"flex min-w-0 flex-col gap-3\"><div class=\"flex flex-col gap-2 rounded-xl border-2 border-base-content/30 bg-base-100 p-2\" data-diagram=\"map-model-page\" data-at=\"model-page\">${frame}${body}</div>${this.modelArranged(P)}</div></div>`;\n\
+      },\n\
+      modelArranged(P){\n\
+        return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">${Object.entries(MODEL_SETUPS[P].arrange).map(([k, v]) => `<dt class=\"font-semibold\">${esc(k[0].toUpperCase() + k.slice(1))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;\n\
+      },\n\
+\n\
+ \n\
+\n\
+      modelGridHtml(){\n\
+        const S = modelSketches(), P = this.modelPattern, sel = this.modelPart, name = k => this.modelLookup(k)?.name || '';\n\
+        const col = k => k === P ? ' bg-primary/10' : '';\n\
+        const cell = (k, key, inner, label) => `<td class=\"p-0 text-center${col(k)}\">` + (inner ? `<button type=\"button\" data-model-cell=\"${k}|${key}\" aria-label=\"${esc(label)}\" aria-pressed=\"${k === P && key === sel}\" class=\"grid h-9 w-full cursor-pointer place-items-center rounded tabular-nums hover:bg-primary/20 ${k === P && key === sel ? 'ring-2 ring-inset ring-primary' : ''}\">${inner}</button>` : '') + '</td>';\n\
+        const row = (key, label, cells) => `<tr class=\"border-t border-base-200\"><th scope=\"row\" class=\"p-0 text-left font-normal\"><button type=\"button\" data-model-cell=\"|${key}\" class=\"min-h-9 w-full cursor-pointer pr-1 text-left leading-tight hover:text-primary ${key === sel ? 'font-semibold text-primary' : ''}\">${esc(label)}</button></th>${cells}</tr>`;\n\
+        const dot = m => { const d = `<span class=\"size-3 rounded-full border-2 border-violet-600 ${m.optional ? '' : 'bg-violet-600'}\"></span>`; return `<span class=\"flex gap-0.5\">${d}${m.many ? d : ''}</span>`; };\n\
+        const head = (label, cells) => `<tr class=\"border-t-2 border-base-content/30\"><th scope=\"row\" class=\"pt-2 pb-1 text-left font-semibold\">${label}</th>${cells}</tr>`;\n\
+        return `<div data-diagram=\"map-model-grid\" data-at=\"model-grid\"><table class=\"mt-1 w-full table-fixed border-collapse\"><colgroup><col class=\"w-28 @2xl:w-48\">${PATTERNS.map(() => '<col>').join('')}</colgroup><thead><tr><td></td>`\n\
+          + PATTERNS.map(k => `<th scope=\"col\" class=\"p-0 align-bottom font-normal${col(k)}\"><button type=\"button\" data-model-cell=\"${k}|\" aria-pressed=\"${k === P && !sel}\" class=\"flex w-full cursor-pointer flex-col items-center justify-end gap-1 pt-1.5 pb-1 leading-tight hover:text-primary ${k === P ? 'font-semibold text-primary' : ''}\">`\n\
+            + `<span class=\"rotate-180 [writing-mode:vertical-rl]\">${esc(name(k))}</span><span class=\"[&>svg]:h-auto [&>svg]:w-7 @2xl:[&>svg]:w-14\">${modelPic(S, k)}</span></button></th>`).join('') + '</tr></thead><tbody>'\n\
+          + ROWS.map(key => row(key, name(key), PATTERNS.map(k => { const m = member(k, key);\n\
+              return cell(k, key, m && dot(m), m && `${name(key)} in ${name(k)}: ${m.optional ? 'optional' : m.many ? 'two or more' : 'one'}`); }).join(''))).join('')\n\
+          + head('Pages and tabs', PATTERNS.map(k => `<td class=\"pt-2 pb-1 text-center font-semibold tabular-nums${col(k)}\">${this.modelPagesOf(k).length}</td>`).join(''))\n\
+          + this.modelControls.map(c => row('frame:' + c.code, c.name, PATTERNS.map(k => { const n = this.modelPagesOf(k, c.code).length;\n\
+              return cell(k, 'frame:' + c.code, n && String(n), `${n} of ${this.modelPagesOf(k).length} ${name(k)} pages and tabs have ${c.name}`); }).join(''))).join('')\n\
+          + '</tbody></table>'\n\
+          + '<div class=\"mt-2 flex flex-wrap gap-x-5 gap-y-1 text-base-content/70\">' + [[{}, 'one'], [{ many: true }, 'two or more'], [{ optional: true }, 'optional']].map(([m, w]) => `<span class=\"flex items-center gap-1.5\">${dot(m)}${w}</span>`).join('') + '</div></div>';\n\
+      },\n\
+\n\
+\n\
+      get modelPanel(){\n\
+        if (!this.patReg || this.modelFig === 'tree') return '';\n\
+        const P = this.modelPattern, key = this.modelPart, name = k => this.modelLookup(k)?.name || '', soft = 'text-base-content/70';\n\
+        const control = key.startsWith('frame:') ? key.slice(6) : '';\n\
+        const t = this.modelLookup(control ? key : member(P, key) ? key : P), all = this.modelPagesOf(P), pages = this.modelPagesOf(P, control);\n\
+        const chip = (cell, label, on) => `<button type=\"button\" class=\"${mapChip} ${mapChipOff} cursor-pointer !text-base !text-base-content${on ? ' ring-1 ring-primary' : ''}\" data-model-cell=\"${esc(cell)}\">${esc(label)}</button>`;\n\
+        const line = (head, body) => `<div class=\"flex flex-wrap items-center gap-1.5\"><span class=\"${soft} mr-1\">${head}</span>${body}</div>`;\n\
+        const others = control ? PATTERNS.filter(k => this.modelPagesOf(k, control).length) : t.key === P ? [] : PATTERNS.filter(k => member(k, key));\n\
+        const holds = (t.holds || []).map(([k, says]) => `<span><span class=\"font-semibold\">${esc(name(bare(k)))}${k.endsWith('?') ? '?' : ''}</span> ${esc(says)}</span>`).join('<span aria-hidden=\"true\">·</span>');\n\
+        const href = u => { const a = this.patAddr(u); return a.startsWith('?') ? a : u.repo === 'web-tools' && /^[\\w./-]+\\.html$/.test(a) ? '../' + a : ''; };\n\
+        const link = (u, inner, cls) => { const h = href(u); return h ? `<a href=\"${esc(h)}\" class=\"${cls} hover:text-primary\">${inner}</a>` : `<span class=\"${cls}\">${inner}</span>`; };\n\
+ \n\
+        const kind = this.patShot === 'phone' ? 'phone' : 'desk', shot = pages.filter(u => this.patShotFile(u, kind)).sort((a, b) => !href(a) - !href(b)).slice(0, 4), rest = pages.filter(u => !shot.includes(u));\n\
+        return `<section class=\"flex scroll-mt-16 flex-col gap-3 border-t border-base-content/20 pt-4${this.modelFig === 'grid' ? ' @5xl:border-t-0 @5xl:pt-0' : ''}\" data-model-panel=\"${esc(t.key)}\">`\n\
+          + `<div class=\"flex flex-wrap items-center gap-2\"><h2 class=\"text-lg font-semibold\">${esc(t.name)}</h2>${t.key === P ? '' : `<span class=\"${soft}\">in ${esc(name(P))}</span>`}${t.proposed ? '<span class=\"badge badge-outline badge-sm\">proposed name</span>' : ''}`\n\
+          + (this.modelFig === 'grid' ? '<button type=\"button\" class=\"btn btn-sm ml-auto text-base\" data-model-fig=\"page\"><i class=\"ph ph-layout\" aria-hidden=\"true\"></i>Draw the page</button>' : '') + '</div>'\n\
+          + `<p>${esc(t.gloss)}</p>` + (holds ? line('Holds', holds) : '')\n\
+          + (t.key === P ? line('Parts', MODEL_SETUPS[P].parts.map(k => chip(P + '|' + bare(k), name(bare(k)) + (k.endsWith('?') ? '?' : ''))).join('')) + (this.modelFig === 'grid' ? this.modelArranged(P) : '') : '')\n\
+          + (others.length ? line('In', others.map(k => chip(k + '|' + key, name(k), k === P)).join('')) : '')\n\
+          + `<div class=\"flex flex-wrap items-center gap-2\"><h3 class=\"font-semibold\">${control ? `${pages.length} of ${all.length} pages and tabs` : window.plural(all.length, 'page or tab', 'pages and tabs')}</h3>`\n\
+          + (pages.length && P !== 'pattern:single' ? '<button type=\"button\" class=\"btn btn-ghost btn-sm text-base\" data-model-pages>Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>' : '') + '</div>'\n\
+          + (shot.length ? `<div class=\"grid grid-cols-2 gap-3${this.modelFig === 'grid' ? '' : ' @2xl:grid-cols-4'}\">${shot.map(u => link(u, `<span class=\"relative block overflow-hidden rounded-md border border-base-content/20\">${this.patImg(this.patShotFile(u, kind), 'block h-auto w-full')}${this.shotMarks(u, kind, { page: true })}</span><span class=\"mt-1 block leading-tight\">${esc(u.label)}</span>`, 'block min-w-0')).join('')}</div>` : '')\n\
+          + (rest.length ? `<div class=\"flex flex-wrap gap-x-5 gap-y-1\">${rest.slice(0, 24).map(u => link(u, esc(u.label), '')).join('')}${rest.length > 24 ? `<span class=\"${soft}\">and ${rest.length - 24} more</span>` : ''}</div>` : '')\n\
+          + '</section>';\n\
+      },\n\
       modelGo(term){\n\
         const frame = /^frame:/.test(term || '');\n\
         this.modelAt = frame ? term : '';\n\
-        this.modelSel = frame ? 'dim:frame' : term || '';\n\
+        this.modelSel = frame ? 'dim:frame' : MODEL_WAS[term] || term || '';\n\
       },\n\
-      addressed({ term }) {\n\
-        this.modelGo(term);\n\
-        this.$nextTick(() => this.modelMount(this.$root.querySelector('[data-model-root]')));\n\
+      addressed(asked) {\n\
+        this.modelOpen(asked);\n\
+        if (this.modelFig === 'tree') this.$nextTick(() => this.modelMount(this.$root.querySelector('[data-model-root]')));\n\
       },\n\
- \n\
- \n\
+\n\
       get modelRows(){\n\
         if (!this.patReg) return [];\n\
-        return [...new Set(MODEL_NODES.map(n => n.key).filter(Boolean))].map(k => this.modelLookup(k)).filter(Boolean);\n\
+        return MODEL_NODES.map(n => n.key).filter(Boolean).map(k => this.modelLookup(k)).filter(Boolean);\n\
       },\n\
       modelMount(root){\n\
         return this.strip(root, { sel: 'modelSel', rows: () => this.modelRows, id: t => t.key, name: t => ({ title: t.name }),\n\
@@ -36984,13 +37200,12 @@ function registerMapModel() {\n\
       },\n\
       _modelNext: null,\n\
       _modelLast: '',\n\
-\n\
  \n\
+\n\
       modelLight(e){\n\
         if (e && e.pointerType !== 'mouse') return;\n\
-        const on = e?.target.closest?.('[data-row], [data-model-go], [data-model-part]')?.dataset, term = on?.row || on?.modelGo;\n\
-        for (const el of this.$root.querySelectorAll('[data-model-root] :is([data-row], [data-model-part])'))\n\
-          el.toggleAttribute('data-lit', el.dataset.row ? el.dataset.row === term : el.dataset.modelPart === on?.modelPart);\n\
+        const key = el => el.dataset.row || el.dataset.modelGo, on = e?.target.closest?.('[data-row], [data-model-go]');\n\
+        for (const el of this.$root.querySelectorAll('[data-model-root] :is([data-row], [data-model-go])')) el.toggleAttribute('data-lit', !!on && key(el) === key(on));\n\
       },\n\
  \n\
  \n\
@@ -37002,7 +37217,7 @@ function registerMapModel() {\n\
           this._modelNext = go;\n\
           this.stripAt(root)?.closeDeck();\n\
         };\n\
-        if (!full && this.modelAt) this.$nextTick(() => el.querySelector('[data-model-at]')?.scrollIntoView({ block: 'nearest' }));\n\
+        if (!full && this.modelAt) this.$nextTick(() => el.querySelector('[data-model-at]')?.scrollIntoView({ block: 'center' }));\n\
       },\n\
  \n\
  \n\
@@ -37011,71 +37226,76 @@ function registerMapModel() {\n\
         const R = this.patReg;\n\
         if (!R || !key) return null;\n\
         const [src, id] = key.split(':');\n\
-        if (src === 'family') {\n\
-          const f = MODEL_FAMILIES[id];\n\
-          return f && { key, kind: 'Body patterns', name: f.name, gloss: f.gloss, test: '', family: id };\n\
-        }\n\
-        if (src === 'dim') {\n\
-          const d = (R.dims || []).find(r => r.dimension === id);\n\
-          return d && { key, kind: 'Dimension', name: d.name, gloss: d.holds, test: d.test, dim: id };\n\
-        }\n\
+        if (src === 'level') return MODEL_LEVELS[id] ? { ...MODEL_LEVELS[id], key, kind: '', test: '' } : null;\n\
+        if (key === 'pattern:single') return { key, kind: 'Pattern', name: 'Single object', proposed: true, gloss: 'one object is the whole of the page, under its controls', test: '' };\n\
         if (src === 'part') {\n\
-          const p = (R.parts || []).find(r => r.part === id);\n\
-          return p && { key, kind: 'Part', name: p.name, gloss: p.gloss, test: '', part: id };\n\
+          const p = MODEL_PARTS[id] && { ...MODEL_PARTS[id], ...(MODEL_PARTS[id].proposed ? {} : (R.parts || []).find(r => r.part === id)) };\n\
+          return p?.name ? { ...p, key, kind: 'Part', test: '' } : null;\n\
+        }\n\
+        if (key === 'dim:frame') {\n\
+          const d = (R.dims || []).find(r => r.dimension === id);\n\
+          return d ? { key, kind: 'Eleven parts', name: d.name, gloss: d.holds, test: d.test } : null;\n\
         }\n\
         const c = (R.codes || []).find(r => r.axis === src && r.code === id);\n\
-        return c && { key, kind: (R.dims || []).find(d => d.dimension === src)?.name || src, name: c.name, gloss: c.gloss, test: c.test, axis: src, code: id };\n\
+        return c ? { key, kind: src !== 'body' ? '' : MODEL_SETUPS[key] ? 'Pattern' : COLLECTION.includes(id) ? 'Collection' : 'Simple object',\n\
+          name: c.name, gloss: c.gloss, test: c.test, icon: c.icon, axis: src, code: id } : null;\n\
       },\n\
-\n\
+ \n\
+      modelUnits(axis, code){\n\
+        return (this.patReg.rows || []).filter(u => window.Csv.list(u[axis]).some(x => x.split(':')[0] === code)).sort((a, b) => a.label.localeCompare(b.label));\n\
+      },\n\
  \n\
 \n\
-      modelTerm(t){\n\
-        const R = this.patReg, rows = R.rows || [];\n\
-        const codesOf = (u, axis) => window.Csv.list(u[axis]).map(x => x.split(':')[0]);\n\
-        if (t.family) return { ...t, units: [], codes: MODEL_FAMILIES[t.family].codes.map(k => (R.codes || []).find(c => c.axis === 'body' && c.code === k)).filter(Boolean)\n\
-          .map(c => ({ key: 'body:' + c.code, name: c.name, n: rows.filter(u => codesOf(u, 'body').includes(c.code)).length })) };\n\
-        if (t.dim) return { ...t, units: [], codes: (R.codes || []).filter(c => c.axis === t.dim)\n\
-          .map(c => ({ ...c, key: t.dim + ':' + c.code, n: rows.filter(u => codesOf(u, t.dim).includes(c.code)).length })) };\n\
-        if (t.part) return { ...t, units: [], codes: (R.codes || []).filter(c => window.Csv.list(c.parts).some(p => p.replace(/\\?$/, '') === t.part))\n\
-          .map(c => ({ key: c.axis + ':' + c.code, name: c.name, n: rows.filter(u => codesOf(u, c.axis).includes(c.code)).length })) };\n\
-        const units = rows.filter(u => codesOf(u, t.axis).includes(t.code)).sort((a, b) => a.label.localeCompare(b.label));\n\
-\n\
- \n\
-        const row = (R.codes || []).find(c => c.axis === t.axis && c.code === t.code);\n\
-        const parts = window.Csv.list(row?.parts).map(p => { const k = p.replace(/\\?$/, ''), r = (R.parts || []).find(x => x.part === k);\n\
-          return { part: k, gloss: r?.gloss || '', optional: p.endsWith('?') }; });\n\
-        return { ...t, units, codes: [], sketch: t.axis === 'body' ? modelPatternSvg(t.code) : '', parts };\n\
+      modelCount(key){\n\
+        const of = { 'pattern:single': [...SIMPLE, ...COLLECTION], 'level:simple': SIMPLE, 'level:collection': COLLECTION }[key] || [key.slice(5)];\n\
+        return of.reduce((n, c) => n + this.modelUnits('body', c).length, 0);\n\
       },\n\
-      modelCard(row, full){\n\
-        const t = this.modelTerm(row), aka = MODEL_NODES.find(n => n.key === t.key)?.aka;\n\
-        const units = (c, n, label) => `<button type=\"button\" class=\"btn btn-ghost btn-sm shrink-0 cursor-pointer tabular-nums hover:text-primary\" data-model-units=\"${esc(c)}\" aria-label=\"${esc(label)}\">${n}<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>`;\n\
-        const more = t.units.length - 24;\n\
-        const parts = list => `<ul class=\"flex flex-col gap-1\">${list.map(p => `<li class=\"rounded data-lit:bg-primary/10\" data-model-part=\"${esc(p.part)}\"><code class=\"font-mono\">${esc(p.part)}</code> ${esc(p.gloss)}</li>`).join('')}</ul>`;\n\
-        return `<article class=\"@container flex flex-col gap-3 ${full ? 'text-xl leading-8' : 'text-base'}\" data-model-card=\"${esc(t.key)}\">`\n\
+      modelCard(t, full){\n\
+        const id = t.key.split(':')[1], find = k => this.modelLookup(k), soft = 'text-base-content/70';\n\
+        const pages = (c, n, label) => `<button type=\"button\" class=\"btn btn-ghost btn-sm !text-[length:inherit] shrink-0 cursor-pointer tabular-nums hover:text-primary\" data-model-units=\"${esc(c)}\" aria-label=\"${esc(label)}\">${n}<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>`;\n\
+        const chip = (key, n) => { const x = find(key); return x ? `<button type=\"button\" class=\"${mapChip} ${mapChipOff} cursor-pointer !text-base-content !text-[length:inherit] data-lit:border-primary\" data-model-go=\"${esc(key)}\" data-at=\"model-code-${esc(key)}\"><span>${esc(x.name)}</span>${n == null ? '' : `<span class=\"tabular-nums text-base-content/60\">${n}</span>`}</button>` : ''; };\n\
+        const block = (head, body) => `<div class=\"flex min-w-0 flex-col gap-1.5\"><h3 class=\"${soft}\">${head}</h3>${body}</div>`;\n\
+        const chips = (head, keys, count) => block(head, `<div class=\"flex flex-wrap gap-1.5\">${keys.map(k => chip(k, count ? this.modelCount(k) : null)).join('')}</div>`);\n\
+\n\
+        const members = (head, rows) => block(head, `<ul class=\"flex flex-col gap-1\">${rows.map(([k, says]) => { const x = find(bare(k));\n\
+          return x ? `<li><button type=\"button\" class=\"cursor-pointer rounded font-semibold hover:text-primary data-lit:text-primary\" data-model-go=\"${esc(x.key)}\">${esc(x.name)}${k.endsWith('?') ? '?' : ''}</button> ${esc(says ?? x.gloss)}</li>` : ''; }).join('')}</ul>`);\n\
+        const arranged = a => block('Arrangement', `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">${Object.entries(a).map(([k, v]) => `<dt class=\"font-semibold\">${esc(k[0].toUpperCase() + k.slice(1))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`);\n\
+\n\
+        const setup = MODEL_SETUPS[t.key], drawn = modelPatternSvg(t.key, k => find(k)?.name || ''), about = [];\n\
+        if (setup) about.push(members('Parts', setup.parts.map(k => [k, (k === setup.many ? 'two or more; ' : '') + find(bare(k))?.gloss])));\n\
+        if (t.holds) about.push(members(t.key.startsWith('part:') ? 'Objects' : 'Items', t.holds));\n\
+        if (setup || t.arrange) about.push(arranged((setup || t).arrange));\n\
+        if (t.key === 'level:pattern') about.push(chips('Patterns, by pages and tabs coded', Object.keys(MODEL_SETUPS), true));\n\
+        if (t.key === 'level:part') about.push(chips('Parts', ['dim:frame', ...Object.keys(MODEL_PARTS).map(k => 'part:' + k)]));\n\
+        if (t.key === 'level:object') about.push(chips('Objects, by pages and tabs that hold one alone', ['level:simple', 'level:collection'], true));\n\
+        if (['level:simple', 'level:collection', 'pattern:single'].includes(t.key)) about.push(chips('Objects, by pages and tabs that hold one alone',\n\
+          (id === 'simple' ? SIMPLE : id === 'collection' ? COLLECTION : [...SIMPLE, ...COLLECTION]).map(c => 'body:' + c), true));\n\
+        if (t.kind.startsWith('Part')) about.push(chips('In these patterns', Object.keys(MODEL_SETUPS).filter(k => MODEL_SETUPS[k].parts.some(x => bare(x) === t.key))));\n\
+ \n\
+        if (t.key === 'dim:frame') about.unshift(`<div><div class=\"flex justify-between ${soft}\"><h3>Controls</h3><span>pages and tabs with it</span></div><ul class=\"flex flex-col\">`\n\
+          + (this.patReg.codes || []).filter(c => c.axis === 'frame').map(c => { const key = 'frame:' + c.code, n = this.modelUnits('frame', c.code).length;\n\
+            return `<li class=\"flex items-start gap-3 border-t border-base-200 py-2${key === this.modelAt ? ' bg-primary/10\" data-model-at=\"' : ''}\" data-at=\"model-code-${esc(key)}\">`\n\
+              + `<i class=\"ph ${esc(c.icon)} mt-1 text-lg text-base-content/60\" aria-hidden=\"true\"></i><div class=\"min-w-0 flex-1\"><span class=\"font-semibold\">${esc(c.name)}</span> ${esc(c.gloss)}${c.test ? `<div class=\"${soft}\"><span class=\"font-medium\">Test:</span> ${esc(c.test)}</div>` : ''}</div>`\n\
+              + (n ? pages(key, n, `Show ${window.plural(n, 'page')} with ${c.name} on the Pages tab`) : '<span class=\"btn btn-ghost btn-sm !text-[length:inherit] pointer-events-none shrink-0 tabular-nums\">0<i class=\"ph ph-arrow-right invisible\" aria-hidden=\"true\"></i></span>') + '</li>'; }).join('') + '</ul></div>');\n\
+        const units = t.axis === 'body' ? this.modelUnits('body', t.code) : [], more = units.length - 24;\n\
+        return `<article class=\"@container flex flex-col gap-4 ${full ? 'text-xl leading-8' : 'text-base'}\" data-model-card=\"${esc(t.key)}\">`\n\
           + (full ? `<h2 class=\"font-semibold\" data-show-deck-title>${esc(t.name)}</h2>` : '')\n\
-          + `<div class=\"flex flex-wrap items-center gap-2\"><span class=\"badge badge-sm badge-ghost\">${esc(t.kind)}</span>${aka ? `<span class=\"text-base-content/70\">also called ${esc(aka)}</span>` : ''}</div>`\n\
-          + `<p>${esc(t.gloss)}</p>`\n\
-          + (t.test ? `<p class=\"text-base-content/70\"><span class=\"font-medium\">Test:</span> ${esc(t.test)}</p>` : '')\n\
- \n\
-          + (t.sketch || t.parts?.length ? '<div class=\"flex flex-col gap-4 @xl:flex-row @xl:items-start\">'\n\
-            + (t.sketch ? `<div class=\"w-full max-w-[17rem] shrink-0\" data-diagram=\"map-model-pattern\">${t.sketch}</div>` : '')\n\
-            + (t.parts?.length ? `<div class=\"min-w-0\">${parts(t.parts.filter(p => !p.optional))}${t.parts.some(p => p.optional) ? '<div class=\"pt-2 text-base-content/70\">Optional</div>' + parts(t.parts.filter(p => p.optional)) : ''}</div>` : '') + '</div>' : '')\n\
- \n\
-          + (t.dim === 'frame' ? `<ul class=\"flex flex-col\">${t.codes.map(c => `<li class=\"flex items-start gap-3 border-t border-base-200 py-2${c.key === this.modelAt ? ' bg-primary/10\" data-model-at=\"' : ''}\" data-at=\"model-code-${esc(c.key)}\">`\n\
-              + `<i class=\"ph ${esc(c.icon)} mt-1 text-lg text-base-content/60\" aria-hidden=\"true\"></i><div class=\"min-w-0 flex-1\"><span class=\"font-semibold\">${esc(c.name)}</span> ${esc(c.gloss)}${c.test ? `<div class=\"text-base-content/70\"><span class=\"font-medium\">Test:</span> ${esc(c.test)}</div>` : ''}</div>`\n\
-              + (c.n ? units(c.key, c.n, `Show ${window.plural(c.n, 'page')} with ${c.name} on the Pages tab`) : '<span class=\"btn btn-ghost btn-sm pointer-events-none shrink-0 tabular-nums\">0<i class=\"ph ph-arrow-right invisible\" aria-hidden=\"true\"></i></span>') + '</li>').join('')}</ul>`\n\
-            : t.codes.length ? `<div class=\"flex flex-wrap gap-1.5\">${t.codes.map(c => `<button type=\"button\" class=\"${mapChip} ${mapChipOff}\" data-model-go=\"${esc(c.key)}\" data-at=\"model-code-${esc(c.key)}\"><span>${esc(c.name)}</span><span class=\"tabular-nums text-base-content/60\">${c.n}</span></button>`).join('')}</div>` : '')\n\
-          + (t.axis ? `<div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"text-base-content/70\">${esc(window.plural(t.units.length, 'page or tab coded with it', 'pages and tabs coded with it'))}</span>`\n\
-            + (t.units.length && t.axis in this.patPick ? `<button type=\"button\" class=\"btn btn-ghost btn-sm cursor-pointer hover:text-primary\" data-model-units=\"${esc(t.key)}\">Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>` : '') + '</div>'\n\
-            + `<div class=\"flex flex-wrap gap-x-5 gap-y-1\">${t.units.slice(0, 24).map(u => `<span>${esc(u.label)}</span>`).join('')}${more > 0 ? `<span class=\"text-base-content/60\">and ${more} more</span>` : ''}</div></div>` : '')\n\
+          + (t.kind ? `<div class=\"flex flex-wrap items-center gap-2\"><span class=\"badge badge-sm badge-ghost\">${esc(t.kind)}</span>${t.proposed ? '<span class=\"badge badge-sm badge-outline\">proposed name</span>' : ''}</div>` : '')\n\
+          + `<div><p>${esc(t.gloss)}</p>` + (t.test ? `<p class=\"mt-1 ${soft}\"><span class=\"font-medium\">Test:</span> ${esc(t.test)}</p>` : '') + '</div>'\n\
+          + (drawn ? '<div class=\"flex flex-col gap-4 @xl:flex-row @xl:items-start\">' + `<div class=\"w-full max-w-[17rem] shrink-0\" data-diagram=\"map-model-pattern\">${drawn}</div>`\n\
+            + `<div class=\"flex min-w-0 flex-1 flex-col gap-4\">${about.join('')}</div></div>` : about.join(''))\n\
+          + (t.axis ? `<div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"${soft}\">${esc(setup ? window.plural(units.length, 'page or tab coded with it', 'pages and tabs coded with it') : window.plural(units.length, 'page or tab holds this object alone', 'pages and tabs hold this object alone'))}</span>`\n\
+            + (units.length ? `<button type=\"button\" class=\"btn btn-ghost btn-sm !text-[length:inherit] cursor-pointer hover:text-primary\" data-model-units=\"${esc(t.key)}\">Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>` : '') + '</div>'\n\
+            + `<div class=\"flex flex-wrap gap-x-5 gap-y-1\">${units.slice(0, 24).map(u => `<span>${esc(u.label)}</span>`).join('')}${more > 0 ? `<span class=\"text-base-content/60\">and ${more} more</span>` : ''}</div></div>` : '')\n\
           + '</article>';\n\
       },\n\
 \n\
-      modelShowUnits(key){\n\
-        const [axis, code] = key.split(':');\n\
-        if (!(axis in this.patPick)) return;\n\
+\n\
+      modelShowUnits(...keys){\n\
+        const picks = keys.map(k => k.split(':')).filter(([axis]) => axis in this.patPick);\n\
+        if (!picks.length) return;\n\
         this.patClear();\n\
-        this.patPickSet(axis, code);\n\
+        for (const [axis, code] of picks) this.patPickSet(axis, code);\n\
         this.setTab('units');\n\
       },\n\
     };\n\
@@ -50552,9 +50772,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
       for (const o of this.all) if ((o.needs || []).includes(m.id) && o.status === 'open') add('props', propRow(o.id, { put: { sub: 'Waits on this one' } }));\n\
       const L = m.links || {}, seen = this.near.back;\n\
-      const inquiries = [...new Set([L.inquiry, ...seen.filter((b) => b.k === 'inquiry').map((b) => b.s.split('/').pop().replace(/\\.md$/, ''))].filter(Boolean))];\n\
+      const inquiries = [...new Set([L.inquiry, ...seen.filter((b) => b.k === 'inquiry').map((b) => b.s.split('/').pop().replace(/\\.(?:md|json)$/, ''))].filter(Boolean))];\n\
       for (const id of inquiries) {\n\
-        const r = this.near.records[id], b = seen.find((x) => x.s.endsWith('/' + id + '.md'));\n\
+        const r = this.near.records[id], b = seen.find((x) => x.k === 'inquiry' && x.s.split('/').pop().replace(/\\.(?:md|json)$/, '') === id);\n\
         add('inquiry', { id: 'inq:' + id, icon: 'ph-seal-question', title: r?.title || b?.l || id, kind: 'Inquiry', state: inquiryState(r?.status || ''), tip: r?.status || '',\n\
           href: window.RepoAddress.page('inquiry.html', '#id=' + encodeURIComponent(id)), sub: r?.next ? 'Next: ' + r.next : r?.goal || b?.c || '' });\n\
       }\n\
@@ -50800,14 +51020,13 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         for (const list of Object.values(all)) for (const k of new Set(list.map((b) => b.s))) many[k] = (many[k] || 0) + 1;\n\
         near.back = (all[this.n] || []).filter((b) => many[b.s] <= 12);\n\
       });\n\
-      const ids = [m.links?.inquiry, ...near.back.filter((b) => b.k === 'inquiry').map((b) => b.s.split('/').pop().replace(/\\.md$/, ''))].filter(Boolean);\n\
+      const ids = [m.links?.inquiry, ...near.back.filter((b) => b.k === 'inquiry').map((b) => b.s.split('/').pop().replace(/\\.(?:md|json)$/, ''))].filter(Boolean);\n\
       await Promise.all([\n\
         part('Related inquiries show no status', async () => {\n\
           const R = await records();\n\
           const { got } = await window.GH.readEach([...new Set(ids)].slice(0, 10), async (id) => {\n\
-            const text = (await R.get(at('main'), id)).text, f = R.front(text) || {};\n\
-            const next = [...text.matchAll(/\\bNext:\\s*([^\\n]+)/g)].at(-1);\n\
-            return [id, { title: f.title || id, status: f.status || '', goal: R.plain(text.match(/^Goal:\\s*(.+)$/m)?.[1] || ''), next: R.plain(next?.[1] || '') }];\n\
+            const r = R.read((await R.get(at('main'), id)).text);\n\
+            return [id, { title: r.title || id, status: r.status || '', goal: R.plain(r.goal || ''), next: R.plain(r.next?.next || '') }];\n\
           }, { where: WHERE, what: 'related inquiry' });\n\
           near.records = Object.fromEntries(got);\n\
         }),\n\
@@ -50883,11 +51102,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       if (!iq) { this.quotesRead = true; return; }\n\
       try {\n\
         const g = new window.GH({ token: token(), repo: STORE, ref: 'main' });\n\
-        const text = (await g.get('inquiries/' + iq + '.md')).text || '';\n\
-        const dec = (text.split(/^## Decisions\\s*$/m)[1] || '').split(/^## /m)[0];\n\
+        if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
+        const { decisions } = window.InquiryRecords.read((await window.InquiryRecords.get(g, iq)).text);\n\
         const was = this.m.proposition?.was || {};\n\
         const keys = this.n ? [...(was.matters || []), ...(was.holds || [])] : [this.m.id, ...this.m.releases.map((x) => x.id)];\n\
-        this.quotes = dec.split(/\\n(?=- )/).map((b) => b.replace(/^- /, '').trim())\n\
+        this.quotes = decisions.map((d) => d.text.trim())\n\
           .filter((b) => b && (keys.some((k) => b.includes(k)) || (this.n && new RegExp('\\\\bproposition ' + this.n + '\\\\b', 'i').test(b))) && /[“\"]/.test(b))\n\
           .map((b) => ({ where: iq, text: b }));\n\
         this.quotesRead = true;\n\
@@ -51452,6 +51671,249 @@ const registerPathPicker = function() {\n\
 };\n\
 if (window.Alpine && window.Alpine.data) registerPathPicker();\n\
 else document.addEventListener('alpine:init', registerPathPicker);\n\
+",
+  "lib/alpineComponents/personas.js": "\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+document.addEventListener('alpine:init', function() {\n\
+  const WHERE = 'alpineComponents/personas.js', esc = (s) => window.esc(s);\n\
+  Alpine.data('personas', function() {\n\
+    let swiper = null;\n\
+    return {\n\
+      description: 'Personas view: the cabinet, the program sessions, the writing voices, the analysis lenses and the subagents as a list with a detail, and a page for each with its role, resources, memory or sheet',\n\
+      groups: [], loading: false, err: '', left: '',\n\
+\n\
+      template: `\n\
+        <div class=\"h-full\" data-shown=\"list\">\n\
+          <template x-if=\"!hasToken()\"><p class=\"p-6 text-base text-base-content/60\">Save a GitHub token to read the personas: they are in a private repository.</p></template>\n\
+          <template x-if=\"hasToken() && !name\">\n\
+            <section class=\"flex h-full min-h-0 flex-col\" data-at=\"personas-list\">\n\
+              <header class=\"flex shrink-0 items-center gap-3 px-4 py-2\" data-part=\"title\">\n\
+                <h1 class=\"text-xl font-bold\">Personas</h1>\n\
+                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"rows.length\"></span>\n\
+                <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-lg\"></i></button>\n\
+              </header>\n\
+              <p x-show=\"err\" class=\"px-4 text-base text-error break-words\" x-text=\"err\"></p>\n\
+              <p x-show=\"left\" class=\"px-4 text-base text-error break-words\" x-text=\"left\"></p>\n\
+              <p x-show=\"loading && !groups.length\" class=\"px-4 text-base text-base-content/60\">Loading…</p>\n\
+              <div x-ref=\"root\" x-init=\"$nextTick(() => attach())\" x-show=\"groups.length\" data-pattern=\"linked-swiper\">\n\
+                <div x-ref=\"list\" role=\"listbox\" aria-label=\"Personas\" data-part=\"list\">\n\
+                  <template x-for=\"g in groups\" :key=\"g.key\">\n\
+                    <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
+                      <h2 class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
+                      <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
+                        <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
+                             class=\"flex cursor-pointer items-start gap-3 border-b border-base-200 px-4 py-2 hover:bg-base-200/60 aria-selected:bg-primary/10\">\n\
+                          <span x-show=\"p.emoji\" class=\"w-7 shrink-0 text-center text-xl leading-6\" x-text=\"p.emoji\"></span>\n\
+                          <img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-6 shrink-0\">\n\
+                          <span class=\"min-w-0 flex-1\">\n\
+                            <span class=\"flex items-baseline gap-x-2\"><span class=\"shrink-0 text-base font-medium\" x-text=\"p.label\"></span><span class=\"truncate text-sm text-base-content/60\" x-text=\"p.under\"></span></span>\n\
+                            <span class=\"block truncate text-sm text-base-content/70\" x-text=\"p.line\"></span>\n\
+                          </span>\n\
+                        </div>\n\
+                      </template>\n\
+                    </section>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-ref=\"card\" data-part=\"detail\" @click=\"onOpen($event)\"></div>\n\
+              </div>\n\
+            </section>\n\
+          </template>\n\
+          <template x-if=\"hasToken() && name\">\n\
+            <div class=\"h-full\" x-data=\"personaPage($data)\"></div>\n\
+          </template>\n\
+        </div>`,\n\
+\n\
+      init() {\n\
+        window.mountTemplate(this);\n\
+        window.ViewDeclarations?.declare?.('personas', { model: {}\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
+        window.ViewDeclarations?.declare?.('personas', { refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
+ \n\
+        this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
+        if (this.config) this.load();\n\
+      },\n\
+      destroy() { window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
+\n\
+      hasToken() { return !!window.__app?.hasToken?.(); },\n\
+      get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
+      get rows() { return this.groups.flatMap(g => g.rows); },\n\
+      rowOf(name) { return this.rows.find(p => p.name === name) || null; },\n\
+      get item() { return this.rowOf(window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
+      get name() { return window.__app?.personaName || ''; },\n\
+      load(cause = 'arrival') { if (this.hasToken()) return window.__job('Personas', { cause }, () => this.read()); },\n\
+      async read() {\n\
+        this.loading = true; this.err = ''; this.left = '';\n\
+        try {\n\
+          if (!window.Personas) await window.gh.load('kits/personas.js', { retry: true });\n\
+          const { groups, unread } = await window.Personas.read({ token: window.TOKEN, config: this.config });\n\
+          this.groups = groups;\n\
+          this.$nextTick(() => swiper?.mount());\n\
+          this.left = unread.length ? 'Not read: ' + unread.map(u => u.id).join(', ') : '';\n\
+        } catch (e) {\n\
+          this.err = 'The personas could not be read: ' + window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'The personas are shown as last read' });\n\
+        } finally { this.loading = false; }\n\
+      },\n\
+\n\
+\n\
+      async attach() {\n\
+        const { root, list, card } = this.$refs;\n\
+        for (const [has, k] of [['swipeDeck', 'swipe-deck'], ['dragSplitter', 'drag-splitter'], ['linkedSwiper', 'linked-swiper']])\n\
+          if (!window[has]) await window.gh.load('kits/' + k + '.js', { retry: true });\n\
+        if (!root?.isConnected) return;\n\
+        swiper = window.linkedSwiper.attach({\n\
+          root, list, detail: card, key: 'persona-row', noun: 'persona', dragSplitter: 'personas-list', slim: true,\n\
+          listMax: 'max-h-[min(42dvh,26rem)]', innerClass: 'h-full w-full min-w-0', slidePad: '', slideScroll: false, preload: 0,\n\
+          ids: () => this.rows.map(p => p.name), sel: () => this.item,\n\
+          head: ({ i, n, tight }) => this.headHtml(this.rows[i], i, n, tight),\n\
+          body: (name, el) => {\n\
+            const box = document.createElement('div');\n\
+            box.className = 'h-full w-full min-w-0'; box.__view = this;\n\
+            box.setAttribute('x-data', 'personaPage($el.__view, ' + JSON.stringify(name) + ')');\n\
+            el.replaceChildren(box); window.Alpine.initTree(box);\n\
+          },\n\
+          release: (i, el) => { el.replaceChildren(); },\n\
+          onPick: (name) => window.__app?.setPersonaItem?.(name),\n\
+        });\n\
+      },\n\
+\n\
+      onOpen(ev) {\n\
+        const a = ev.target.closest('[data-persona-open]');\n\
+        if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;\n\
+        ev.preventDefault(); window.__app?.goPersona?.(a.dataset.personaOpen);\n\
+      },\n\
+      headHtml(p, i, n, tight) {\n\
+        if (!p) return '';\n\
+        const mark = p.emoji ? `<span class=\"mr-2 flex-none text-lg\">${esc(p.emoji)}</span>` : p.icon ? `<img src=\"${esc(p.icon)}\" alt=\"\" class=\"mr-2 size-5 flex-none\">` : '';\n\
+        const open = `<a href=\"${esc(window.RepoAddress.app({ view: 'personas', persona: p.name }))}\" data-persona-open=\"${esc(p.name)}\" class=\"btn btn-ghost btn-sm btn-square -my-1 flex-none\" aria-label=\"Open as a page\" data-title-tip=\"Open as a page\"><i class=\"ph ph-arrows-out-simple text-lg\"></i></a>`;\n\
+        return mark + window.linkedSwiper.head({ title: p.label }, i, n, 'persona', { tight, slim: true, beside: open });\n\
+      },\n\
+    };\n\
+  });\n\
+\n\
+ \n\
+\n\
+  Alpine.data('personaPage', function(view, fixed = '') {\n\
+    return {\n\
+      view, fixed, at: '', err: '', shown: '',\n\
+      template: `\n\
+        <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\">\n\
+          <header class=\"shrink-0 px-4\" :class=\"fixed ? 'pt-1' : 'sm:px-6 pt-3'\">\n\
+            <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2\">\n\
+              <div x-show=\"!fixed\" class=\"flex min-w-0 items-center gap-2.5\" data-part=\"title\">\n\
+                <button type=\"button\" @click=\"back()\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"All personas\" data-title-tip=\"All personas\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
+                <span x-show=\"p?.emoji\" class=\"text-2xl\" x-text=\"p?.emoji\"></span>\n\
+                <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\">\n\
+                <h1 class=\"truncate text-xl font-bold\" x-text=\"p?.label || name\"></h1>\n\
+              </div>\n\
+              <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-slot=\"frame:tabs\">\n\
+                <template x-for=\"t in tabs\" :key=\"t.k\">\n\
+                  <button type=\"button\" role=\"tab\" @click=\"setTab(t.k)\" :aria-selected=\"tab === t.k\" :data-persona-tab=\"t.k\"\n\
+                          class=\"flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium\"\n\
+                          :class=\"tab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"><i class=\"ph hidden text-base sm:inline\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+            </div>\n\
+            <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
+              <span x-show=\"p?.motto\" class=\"italic\" x-text=\"p?.motto\"></span>\n\
+              <span x-show=\"p?.figure\" x-text=\"p?.figure\"></span>\n\
+              <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
+                <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
+              </template>\n\
+              <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
+            </div>\n\
+          </header>\n\
+          <p x-show=\"err || view.err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err || view.err\"></p>\n\
+          <p x-show=\"view.loading && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">Loading…</p>\n\
+          <p x-show=\"!view.loading && !view.err && view.groups.length && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No persona has this name.</p>\n\
+          <p x-show=\"p?.member && !tabs.length\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No role page or resources yet.</p>\n\
+          <ul x-show=\"tab === 'resources'\" class=\"min-h-0 grow divide-y divide-base-200 overflow-y-auto px-4 sm:px-6 pb-8 pt-3\" data-at=\"persona-resources\" data-pattern=\"list\">\n\
+            <template x-for=\"r in p?.resources || []\" :key=\"r.at\">\n\
+              <li><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
+                <i class=\"ph mt-0.5 text-xl text-base-content/60\" :class=\"r.icon\"></i>\n\
+                <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" x-text=\"r.label\"></span>\n\
+                  <span class=\"block break-words text-sm text-base-content/70\" x-show=\"r.for\" x-text=\"r.for\"></span></span>\n\
+                <span x-show=\"r.reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
+              </button></li>\n\
+            </template>\n\
+          </ul>\n\
+          <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc></div>\n\
+        </section>`,\n\
+      init() { window.mountTemplate(this); },\n\
+      get name() { return this.fixed || this.view.name; },\n\
+      get p() { return this.view.rowOf(this.name); },\n\
+      get tabs() { return this.p?.tabs || []; },\n\
+      get tab() { const asked = this.fixed ? this.at : window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
+      get doc() { return this.tabs.find(t => t.k === this.tab)?.at || ''; },\n\
+      setTab(k) { if (this.fixed) this.at = k; else window.__app?.goPersona?.(this.name, k); },\n\
+      back() { window.__app?.goPersonas?.(this.name); },\n\
+      openProgram(name) { window.__app?.goProgram?.(name); },\n\
+\n\
+ \n\
+      mountDoc(at) {\n\
+        const box = this.$refs.doc;\n\
+        if (!box || this.shown === at && box.firstChild) return;\n\
+        this.shown = at; box.replaceChildren();\n\
+        if (at) window.Alpine.nextTick(() => { if (this.shown === at) this.mountFile(at, box); });\n\
+      },\n\
+      mountFile(at, box) {\n\
+        const [repo, path] = at.split(/:(.*)/s), el = document.createElement('div');\n\
+        el.className = 'flex h-full w-full min-w-0 flex-col overflow-hidden';\n\
+        el.setAttribute('x-data', 'viewer({ bindStore: false, fill: true, identify: false, defaultMode: (f) => window.ViewRegistry.READ_MODE(f) })');\n\
+        el.dataset.personaFile = at;\n\
+        box.append(el); window.Alpine.initTree(el);\n\
+        return window.__job('Personas: a file', { cause: 'tap' }, async () => {\n\
+          try {\n\
+            const { text } = await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path);\n\
+            if (el.isConnected) await el.__viewer?.show(path, text, { repo, ref: 'main' });\n\
+          } catch (e) {\n\
+            if (!el.isConnected) return;\n\
+            const note = document.createElement('p');\n\
+            note.className = 'px-6 py-4 text-base text-error';\n\
+            note.textContent = 'Could not load it: ' + window.GH.why(e);\n\
+            el.replaceWith(note);\n\
+          }\n\
+        });\n\
+      },\n\
+\n\
+      async openFile(r) {\n\
+        const [repo, path] = r.at.split(/:(.*)/s);\n\
+        try { if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js', { retry: true }); }\n\
+        catch (e) { this.err = 'The file did not open: ' + window.GH.why(e); return; }\n\
+        const list = this.p.resources, at = list.indexOf(r), file = (i) => list[i].at.split(/:(.*)/s);\n\
+        window.swipeDeck.open({\n\
+          count: list.length, start: Math.max(0, at), title: r.label, subtitle: repo.split('/').pop() + ' · ' + path, icon: 'ph-file-text',\n\
+          index: (i) => ({ title: list[i].label, subtitle: file(i)[1], icon: list[i].icon }),\n\
+          render: (i, slide) => this.mountFile(list[i].at, slide),\n\
+          release: (i, slide) => { slide.replaceChildren(); },\n\
+          slideScroll: false, innerClass: 'h-full w-full min-w-0', immersive: true,\n\
+        });\n\
+      },\n\
+    };\n\
+  });\n\
+});\n\
 ",
   "lib/alpineComponents/powershell-file.js": " \n\
  \n\
@@ -55045,7 +55507,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
  \n\
  \n\
  \n\
@@ -75974,8 +76436,8 @@ window.__trafficViewRegistered = true;\n\
         out.kind = md ? 'md' : page ? 'html' : 'code';\n\
 \n\
  \n\
-        const inq = /^(?:tracker\\/)?inquiries\\/([\\w-]+-[0-9a-z]{6})\\.md$/.exec(path);\n\
-        if (inq) { out.href = window.RepoAddress.page('inquiry.html', '#id=' + inq[1]); out.icon = 'ph-compass'; }\n\
+        const inq = window.RepoAddress.inquiryId(path);\n\
+        if (inq) { out.href = window.RepoAddress.page('inquiry.html', '#id=' + inq); out.icon = 'ph-compass'; }\n\
       }\n\
     } else if (l?.kind === 'task') {\n\
  \n\
@@ -79348,6 +79810,7 @@ const ViewRegistry = {\n\
                 name: f.name,\n\
                 opts: {\n\
                   ...filterOpts,\n\
+                  at: atOpts?.at,\n\
 \n\
                   onWorkbench: window.parent?.__intakeDelimited ? (r, n) => window.parent.__intakeDelimited(f.content, n)\n\
                     : window.__tf?.wb?.() ? () => window.__tf.wb().processText(f.content) : undefined,\n\
@@ -81521,13 +81984,13 @@ ${CARD}\n\
         const take = ({ dir, records, unread = [] }, early) => {\n\
           const by = new Map();\n\
           for (const rec of records) {\n\
-            try { const r = window.InquiryRecords.parse(rec.name, rec.text, dir); if (r?.id + '.md' !== rec.name) continue;\n\
+            try { const r = window.InquiryRecords.parse(rec.name, rec.text, dir); if (!r || !['.json', '.md'].includes(rec.name.replace(r.id, ''))) continue;\n\
  \n\
               if (ids.includes(r.id)) r.asked = window.InquiryRecords.read(rec.text).questions;\n\
               by.set(r.id, r); }\n\
             catch (e) { window.__note?.(e, { where: WHERE, why: 'The inquiry record ' + rec.name + ' names no call' }); }\n\
           }\n\
-          const left = (id) => early || unread.some((u) => u.id === id + '.md');\n\
+          const left = (id) => early || unread.some((u) => u.id.replace(/\\.\\w+$/, '') === id);\n\
           set((id) => by.get(id) || (left(id) && this.inquiryContext[id]) || (early ? undefined : null));\n\
         };\n\
         try {\n\
@@ -91242,7 +91705,7 @@ return (async () => {\n\
       } catch { return ''; }\n\
     }\n\
     const file = key.match(/^([\\w.-]+):(.+)$/);\n\
-    if (kind === 'inquiry' && file) return site + 'app/?view=inquiries&item=' + enc(file[2].split('/').pop().replace(/\\.md$/, ''));\n\
+    if (kind === 'inquiry' && file) return site + 'app/?view=inquiries&item=' + enc(file[2].split('/').pop().replace(/\\.(?:md|json)$/, ''));\n\
     if (kind === 'user-call' && file) return site + 'pages/user-call.html#src=mehrlander/' + file[1] + ':' + window.GH.path(file[2]);\n\
  \n\
 \n\
@@ -91451,6 +91914,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -91495,7 +91959,7 @@ return (async () => {\n\
 (() => {\n\
   const MANIFEST = 'state/content-index.json';\n\
   const SHARD_DIR = 'state/content-index';\n\
-  const RULES = 3;\n\
+  const RULES = 4;\n\
   const READ = 1;\n\
   const BUCKET_DOCS = 1000;\n\
   const BUCKET_POSTINGS = 400000;\n\
@@ -91535,7 +91999,8 @@ return (async () => {\n\
     const stem = m[1];\n\
     return /(^|[-_.])data$/i.test(stem) || /[a-z0-9]Data$/.test(stem) || /^data[-_]/i.test(stem);\n\
   };\n\
-  const capOf = (kind, path = '') => (kind === 'md' ? Infinity\n\
+  const RECORD = /^inquiries\\/[^/]+\\.json$/;\n\
+  const capOf = (kind, path = '') => (kind === 'md' || RECORD.test(path) ? Infinity\n\
     : KINDS[kind]?.group === 'data' || (kind === 'js' && isDataScript(path)) ? DATA_CAP : SIZE_CAP);\n\
 \n\
 \n\
@@ -91727,7 +92192,7 @@ return (async () => {\n\
     const statement = 'Searches the words in ' + list(Object.values(KINDS).map(d => d.label)) + ' files, '\n\
       + 'at each repo\\'s default branch only. '\n\
       + 'Left out: CSV, JSON and data-bundle scripts (data.js, *-data.js) over ' + DATA_CAP_SAYS + ' and other files over ' + SIZE_CAP_SAYS\n\
-      + ' (Markdown has no size cap); ' + list([...new Set(EXCLUDE_ALL.map(([, what]) => what))]) + '; '\n\
+      + ' (Markdown and inquiry records have no size cap); ' + list([...new Set(EXCLUDE_ALL.map(([, what]) => what))]) + '; '\n\
       + perRepo.join('; ') + '; and the ' + list(Object.keys(SKIP).map(short)) + ' repos. '\n\
       + (files ? files.toLocaleString('en-US') + ' files in ' + entries.length + (entries.length === 1 ? ' repo. ' : ' repos. ') : '')\n\
       + (nowISO ? 'Built ' + when(nowISO) + '.' : '');\n\
@@ -94245,7 +94710,7 @@ return (async () => {\n\
     { id: 'skills', title: 'Skills', one: 'skill', icon: 'ph-sparkle', tone: 'primary', byDir: true, word: 'skill',\n\
       test: /(?:^|\\/)([^/]+)\\/SKILL\\.md$/i, name: m => m[1] },\n\
     { id: 'inquiries', title: 'Inquiries', one: 'inquiry', icon: 'ph-seal-question', tone: 'warning',\n\
-      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.md$/, name: m => m[1] },\n\
+      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.(?:md|json)$/, name: m => m[1] },\n\
     { id: 'tasks', title: 'Tasks', one: 'task', icon: 'ph-check-square', tone: 'success',\n\
       test: /(?:^|\\/)tracker\\/tasks\\/([^/]+)\\.md$/, name: m => m[1] },\n\
     { id: 'calls', title: 'User calls', one: 'user call', icon: 'ph-scales', tone: 'error',\n\
@@ -105684,8 +106149,8 @@ window.FabData = {\n\
                    x-data=\"{ tick: 0 }\" x-init=\"document.addEventListener('web-tools:views-declared', () => { if (open && activeTab === 'data') tick++; })\" @pointerenter=\"tick++\">\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
-                      bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
-                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : own && id === 'map' ? window.__app?.mapTab || '' : '');\n\
+                      bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own: mine, live } = this.dataSubject();\n\
+                        const q = new URLSearchParams(mine ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : mine && id === 'map' ? window.__app?.mapTab || '' : '');\n\
                         if (id !== this.id || at !== this.at) { this.id = id; this.at = at; this.pick = null; }\n\
                         this.page = String(id || '').startsWith('page/');\n\
                         this.name = (this.page ? id.slice(5) + '.html' : q.get('view') || id || '') + (at ? ' / ' + at : '');\n\
@@ -105695,8 +106160,8 @@ window.FabData = {\n\
                         this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id, m.tab) : ''; },\n\
-                      name: '', page: false, file: '',\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; },\n\
+                      name: '', page: false, file: '', own: null, files: false,\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
                       seen(a) { return a && Reflect.ownKeys(a).filter(k => /^(view|programName)$|Tab$/.test(String(k))).map(k => a[k]); },\n\
@@ -105733,8 +106198,49 @@ window.FabData = {\n\
                                 @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
+                    <template x-if=\"own\">\n\
+                      <div class=\"space-y-2 pb-2\" data-fab-data-record>\n\
+                        <div>\n\
+                          <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph ph-article text-base text-base-content/60\" aria-hidden=\"true\"></i><span x-text=\"own.name\"></span></div>\n\
+                          <div class=\"text-[12px] text-base-content/55 flex items-baseline gap-1\"><i class=\"ph ph-key\" data-title-tip=\"What identifies it\" aria-label=\"What identifies it\"></i><span class=\"font-mono break-all\" x-text=\"own.id\"></span></div>\n\
+                        </div>\n\
+                          <div x-show=\"own.parts.length\" class=\"border-t border-base-200 pt-2\" data-fab-data-holds>\n\
+                            <div class=\"text-[13px] font-medium\">It holds</div>\n\
+                            <template x-for=\"p in own.parts\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-dot-outline text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div><div class=\"text-[12px] text-base-content/55\" x-text=\"p.has\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                          <div x-show=\"own.links.filter(l => l.n).length\" class=\"border-t border-base-200 pt-2\" data-fab-data-links>\n\
+                            <div class=\"text-[13px] font-medium\">It points to</div>\n\
+                            <template x-for=\"p in own.links.filter(l => l.n)\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-arrow-up-right text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div><div class=\"text-[12px] text-base-content/55\" x-text=\"'by ' + p.by + (p.kept === 'text' ? ', found in its text' : '')\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                          <div x-show=\"(own.from || []).length\" class=\"border-t border-base-200 pt-2\" data-fab-data-from>\n\
+                            <div class=\"text-[13px] font-medium\">Points to it</div>\n\
+                            <template x-for=\"p in (own.from || [])\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-arrow-down-left text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                        <button type=\"button\" class=\"flex w-full cursor-pointer items-center gap-1.5 border-t border-base-200 py-2 max-sm:h-11 text-[13px] font-medium hover:text-primary\" :aria-expanded=\"files\" @click=\"files = !files\" data-fab-data-files>\n\
+                          <i class=\"ph text-base\" :class=\"files ? 'ph-caret-down' : 'ph-caret-right'\" aria-hidden=\"true\"></i><span>Files this page reads</span>\n\
+                        </button>\n\
+                      </div>\n\
+                    </template>\n\
                     <template x-if=\"m\">\n\
-                      <div class=\"space-y-2\" data-shown=\"content\">\n\
+                      <div x-show=\"!own || files\" class=\"space-y-2\" data-shown=\"content\">\n\
                         <div data-fab-data-row :data-shape=\"m.shape\">\n\
                           <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph text-base text-base-content/60\" :class=\"shape().icon\" aria-hidden=\"true\"></i><span data-fab-data-shape x-text=\"shape().says\"></span></div>\n\
                           <div class=\"text-[13px] leading-5\" x-text=\"m.row\"></div>\n\
@@ -107651,14 +108157,14 @@ ${FIND_TIP}` }),\n\
         const blob = String(url).match(/github\\.com\\/([^/]+\\/[^/]+)\\/blob\\/([^/]+)\\/(.+?)(?:[?#].*)?$/);\n\
         const page = String(url).match(/pages\\/inquiry\\.html#(?:.*&)?id=([\\w-]+)/);\n\
         const at = blob ? { repo: blob[1], ref: blob[2], path: decodeURIComponent(blob[3]) }\n\
-          : page ? { repo: this.noteRegistry(), ref: 'main', path: 'inquiries/' + page[1] + '.md' } : null;\n\
+          : page ? { repo: this.noteRegistry(), ref: 'main', path: 'inquiries/' + page[1] + '.json' } : null;\n\
         if (!at) return null;\n\
+        const R = await this._need('kits/inquiry-records.js', 'InquiryRecords'), read = (path) => (R.siblingId(path) ? R.get(gh, path) : gh.get(path));\n\
         const gh = new window.GH({ token, repo: at.repo, ref: at.ref });\n\
 \n\
 \n\
-        const text = (await gh.get(at.path).catch((e) => (page && e?.status === 404 ? gh.get('tracker/' + at.path) : Promise.reject(e)))).text;\n\
-        const head = (String(text).replace(/\\r\\n/g, '\\n').match(/^---\\n([\\s\\S]*?)\\n---/) || [])[1] || '';\n\
-        const status = ((head.match(/^status:\\s*(\\S+)/m) || [])[1] || '').toLowerCase();\n\
+        const text = (await read(at.path).catch((e) => (page && e?.status === 404 ? read('tracker/' + at.path) : Promise.reject(e)))).text;\n\
+        const status = (R.front(text)?.status || '').split(/\\s/)[0].toLowerCase();\n\
         return status ? { label: status, tone: status === 'open' || status === 'draft' ? 'text-amber-700' : 'text-base-content/60' } : null;\n\
       },\n\
  \n\
@@ -115412,7 +115918,6 @@ const SEARCH_BODY = `\n\
             class=\"btn btn-ghost btn-sm w-full mt-1 cursor-pointer\" x-text=\"floorSearchReach\" data-fab-search-reach></button>\n\
     <button type=\"button\" x-show=\"floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; floorSearchGroup === 'files' &amp;&amp; floorSearchWiden\" @click=\"floorSearchEveryKind = true; floorSearchRun()\"\n\
             class=\"btn btn-ghost btn-sm w-full mt-1 cursor-pointer\" x-text=\"floorSearchWiden\" data-fab-search-widen></button>\n\
-    <div class=\"h-16\" aria-hidden=\"true\"></div>\n\
   </div>\n\
 `;\n\
 \n\
@@ -122746,7 +123251,7 @@ window.FabTuck = {\n\
   window.HeldEdits = { mark, unmark, on, setOn, draft: state, forget };\n\
 })();\n\
 ",
-  "lib/kits/inquiry-records.js": "\n\
+  "lib/kits/inquiry-records.js": " \n\
 \n\
 \n\
 \n\
@@ -122756,6 +123261,11 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
 \n\
  \n\
  \n\
@@ -122859,7 +123369,19 @@ window.FabTuck = {\n\
   }, { fresh });\n\
 \n\
   const list = async (gh, opt) => ({ dir: DIR, entries: await gh.ls(DIR, opt) });\n\
-  async function get(gh, id, opt) { const path = DIR + '/' + id + '.md'; return { path, text: (await gh.get(path, opt)).text }; }\n\
+ \n\
+\n\
+  async function get(gh, id, opt) {\n\
+    const at = async (path) => ({ path, text: (await gh.get(path, opt)).text });\n\
+    const stem = siblingId(id) ? id.replace(/\\.\\w+$/, '') : DIR + '/' + id;\n\
+    try { return await at(stem + '.json'); }\n\
+    catch (e) { if (e?.status !== 404 && !/404/.test(e?.message)) throw e; return at(stem + '.md'); }\n\
+  }\n\
+ \n\
+  const chosen = (entries) => {\n\
+    const data = new Set(entries.map((e) => e.path).filter((p) => /\\.json$/.test(p)));\n\
+    return entries.filter((e) => e.type === 'blob' && (data.has(e.path) || (/\\.md$/.test(e.path) && !data.has(e.path.replace(/\\.md$/, '.json')))));\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -122882,7 +123404,7 @@ window.FabTuck = {\n\
     const K = window.KeptFiles, key = gh.repo, st = store || window.UserCalls?.shaStore?.(STORE_DB) || null;\n\
 \n\
     const records = async (entries, text) => {\n\
-      const files = (entries || []).filter((e) => e.type === 'blob' && /\\.md$/.test(e.path));\n\
+      const files = chosen(entries || []);\n\
       let have = new Map();\n\
       try { if (st) have = await st.getMany(files.map((f) => f.sha)); } catch {}\n\
       const fetched = [];\n\
@@ -122893,6 +123415,7 @@ window.FabTuck = {\n\
           if (!text) throw new Error('not kept on this device');\n\
           t = await text(f.sha); fetched.push([f.sha, t]);\n\
         }\n\
+        data(t);\n\
         return { name: f.path, text: t };\n\
       }, { where: text && 'kits/inquiry-records.js', what: 'inquiry record', id: (f) => f.path });\n\
       if (text) {\n\
@@ -122926,6 +123449,8 @@ window.FabTuck = {\n\
   const STATUS = ['seed', 'draft', 'open', 'closed', 'dropped'];\n\
 \n\
   function front(text) {\n\
+    const d = data(text);\n\
+    if (d) return fromData(d).front;\n\
     const m = String(text ?? '').replace(/\\r\\n/g, '\\n').match(/^---\\n([\\s\\S]*?)\\n---\\n/);\n\
     if (!m) return null;\n\
     return Object.fromEntries(m[1].split('\\n').filter((l) => l.includes(':'))\n\
@@ -123005,11 +123530,11 @@ window.FabTuck = {\n\
   }\n\
 \n\
   function parse(name, text, dir = DIR) {\n\
-    const k = front(text);\n\
+    const d = data(text), k = front(text);\n\
     if (!k || !k.id) return null;\n\
-    const s = sections(text);\n\
-    const log = items(s['Progress log']).at(-1);\n\
-    let latest = null;\n\
+    const s = d ? {} : sections(text);\n\
+    const log = d ? null : items(s['Progress log']).at(-1), end = d?.log?.at(-1);\n\
+    let latest = end ? { date: end.date || '', line: plain(String(end.text || '').split('\\n')[0]) } : null;\n\
     if (log) {\n\
       const m = /^(\\d{4}-\\d{2}-\\d{2})\\s*:?\\s*(.*)$/.exec(log[0]);\n\
       latest = m ? { date: m[1], line: plain(m[2]) } : { date: '', line: plain(log[0]) };\n\
@@ -123022,7 +123547,7 @@ window.FabTuck = {\n\
       program: k.program || '', initiative: k.initiative || '',\n\
       origin: k.origin || '', opened: k.opened || '', closed: k.closed || '', branch: k.branch || '',\n\
       subject: k.subject || '',\n\
-      questions: q === undefined ? null : items(q).length, latest, calls: callIds(text),\n\
+      questions: d ? d.questions?.length ?? null : q === undefined ? null : items(q).length, latest, calls: callIds(d ? dataText(d) : text),\n\
     };\n\
   }\n\
 \n\
@@ -123040,10 +123565,7 @@ window.FabTuck = {\n\
     return { kind: m[1], target: m[2], label };\n\
   }\n\
 \n\
-  const siblingId = (path) => {\n\
-    const m = /^(?:tracker\\/)?inquiries\\/([^/]+)\\.md$/.exec(String(path || ''));\n\
-    return m ? m[1] : '';\n\
-  };\n\
+  const siblingId = (path) => window.RepoAddress.inquiryId(path);\n\
 \n\
  \n\
 \n\
@@ -123433,7 +123955,53 @@ window.FabTuck = {\n\
   const lastNext = (log) => log.findLastIndex((e) => e.next && !e.same);\n\
 \n\
  \n\
+  function data(text) {\n\
+    if (!/^\\s*\\{/.test(String(text ?? ''))) return null;\n\
+    const d = JSON.parse(text);\n\
+    return d && typeof d.id === 'string' ? d : null;\n\
+  }\n\
+  const FRONT = ['id', 'title', 'name', 'status', 'opened', 'closed', 'program', 'origin', 'initiative', 'branch', 'subject'];\n\
+ \n\
+  const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);\n\
+  const dataText = (d) => [...strings(d), ...(d.related || []).map((x) => '[' + (x.label || '') + '](' + (x.href || '') + ')')].join('\\n');\n\
+  const numbered = (p) => (p.questions?.length === 1 ? p.questions[0] + '. ' : p.questions?.length ? '**Questions ' + p.questions.join(' and ') + ':** ' : '') + p.text.replace(/\\n/g, '\\n   ');\n\
+\n\
+ \n\
+\n\
+  function fromData(d) {\n\
+    const all = dataText(d), many = (k) => d[k] || [];\n\
+    const questions = many('questions').map((q) => {\n\
+      const options = q.options || [], after = q.after || '', stem = q.text || '';\n\
+      return { n: q.n, title: q.title || '', stem, options, after, route: q.route || null,\n\
+               text: [stem, ...options.map((x) => '- (' + x.key + ') ' + x.text), after].filter(Boolean).join('\\n') };\n\
+    });\n\
+    const positions = many('positions').map((p) => {\n\
+      const parts = (p.parts || []).map((x) => ({ qs: x.questions, text: x.text })), general = p.general || [], answers = {};\n\
+      for (const x of parts) for (const n of x.qs) answers[n] = (answers[n] ? answers[n] + '\\n\\n' : '') + x.text;\n\
+      const body = [...general, ...(parts.length === 1 && !general.length ? [parts[0].text] : (p.parts || []).map(numbered))].join('\\n\\n');\n\
+      return { qs: Object.keys(answers).map(Number), who: p.author || '', note: p.note || '', by: p.sessions || [], date: p.date || '', time: p.time || '',\n\
+               intro: general.join('\\n\\n'), body, parts, general, answers, sessions: [...new Set([...(p.sessions || []), ...sessionRefs((p.note || '') + '\\n' + body)])], text: body };\n\
+    });\n\
+    const decisions = many('decisions').map((x) => ({ date: x.date || '', time: x.time || '', text: x.text, qs: x.questions || [], calls: callIds(x.text), pending: !!x.pending, sessions: sessionRefs(x.text) }));\n\
+    const landing = many('landing').map((x) => ({ text: x.text, prs: prRefs(x.text), qs: x.questions || [], merged: !!x.merged }));\n\
+    const related = many('related').map((x) => ({ id: x.id || '', label: x.label || x.id || '', href: x.href || (x.id ? x.id + '.json' : ''), note: x.note || '' }));\n\
+    const log = many('log').map((x) => ({ date: x.date || '', time: x.time || '', text: x.text || '', next: x.next || '', lead: x.lead || '', by: x.author || '', same: !!x.same,\n\
+      actors: (x.next_by || []).map((a) => ({ then: false, ...a })), sessions: [...new Set([...(x.session ? [x.session] : []), ...sessionRefs(x.text + '\\n' + (x.next || ''))])],\n\
+      prs: prRefs(x.text + '\\n' + (x.next || '')), qs: x.questions || [] }));\n\
+    const at = lastNext(log);\n\
+    return {\n\
+      front: Object.fromEntries(FRONT.filter((k) => d[k]).map((k) => [k, d[k]])), id: d.id, title: d.title || d.id, status: d.status || '', goal: d.goal || '', intro: d.intro || '',\n\
+      questions, positions, decisions, landing, related, log, next: at < 0 ? null : { ...log[at], at, last: log.at(-1).date || log[at].date },\n\
+      prior: d.background || '', standing: d.standing || null, other: d.other || [], isData: true,\n\
+      sessions: [...new Set([...sessionRefs(all), ...positions.flatMap((p) => p.by), ...many('log').map((x) => x.session).filter(Boolean)])],\n\
+      prs: prRefs(all), calls: callIds(all), research: researchRefs(all),\n\
+    };\n\
+  }\n\
+\n\
+ \n\
   function read(text, o = {}) {\n\
+    const kept = data(text);\n\
+    if (kept) return fromData(kept);\n\
     const t = String(text ?? '').replace(/\\r\\n/g, '\\n');\n\
     const k = front(t) || {};\n\
     const s = sections(t);\n\
@@ -123501,7 +124069,7 @@ window.FabTuck = {\n\
   }\n\
 \n\
 \n\
- \n\
+\n\
 \n\
 \n\
   const escHtml = (x) => window.esc(String(x ?? ''));\n\
@@ -123514,7 +124082,7 @@ window.FabTuck = {\n\
     h = h.replace(/\\\\(&(?:quot|#39|amp|lt|gt);|[!-\\/:-@[-`{-~])/g, (_, c) => { marks.push(c); return '\\u0002' + (marks.length - 1) + '\\u0002'; });\n\
     h = h.replace(/\\[([^\\]]+)\\]\\(([^)\\s]+)\\)/g, (_, label, href) => {\n\
       const raw = href.replace(/&amp;/g, '&');\n\
-      const sib = /^(?:\\.\\/)?([\\w-]+-[0-9a-z]{6})\\.md(#.*)?$/.exec(raw);\n\
+      const sib = /^(?:\\.\\/)?([\\w-]+-[0-9a-z]{6})\\.(?:md|json)(#.*)?$/.exec(raw);\n\
       if (sib) return `<a href=\"${escHtml(page + sib[1])}\" data-inq=\"${sib[1]}\" class=\"link link-primary\">${label}</a>`;\n\
  \n\
       if (/^[a-z][\\w+.-]*:/i.test(raw) && !/^(?:https?:|mailto:)/i.test(raw)) return label;\n\
@@ -123639,7 +124207,7 @@ window.FabTuck = {\n\
   function thread(name, text, dir = DIR) {\n\
     const r = parse(name, text, dir);\n\
     if (!r || r.status !== 'open') return null;\n\
-    const log = blocks(sections(text)['Progress log']).map((ls) => logEntry(ls, [])), last = log.at(-1);\n\
+    const log = data(text) ? read(text).log : blocks(sections(text)['Progress log']).map((ls) => logEntry(ls, [])), last = log.at(-1);\n\
     return { id: r.id, title: r.title, program: r.program,\n\
              at: last?.date ? last.date + 'T' + (last.time || '00:00') + ':00Z' : '', next: plain(log[lastNext(log)]?.next).replace(/\\s+/g, ' ') };\n\
   }\n\
@@ -123672,7 +124240,7 @@ window.FabTuck = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, data, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
     read, addressed, sessions, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
@@ -125511,7 +126079,7 @@ window.FabTuck = {\n\
 \n\
   function recordOf(u) {\n\
     const k = viewKey(u), item = u?.searchParams.get('item') || '';\n\
-    if (k === 'inquiries' && item) return { kind: 'inquiry', id: item.replace(/\\.md$/, '').split('/').pop() };\n\
+    if (k === 'inquiries' && item) return { kind: 'inquiry', id: item.replace(/\\.(?:md|json)$/, '').split('/').pop() };\n\
     if ((k === 'calls' || k === 'props' || k === 'docs') && /^[0-9a-f]{8}-[\\w-]+$/.test(item)) return { kind: 'call', id: item };\n\
     const p = /\\/pages\\/user-call\\.html$/.test(u?.pathname || '') ? hashOf(u).get('src') || '' : '';\n\
     const m = p.match(/user-calls\\/(?:closed\\/)?([\\w-]+)\\.json$/);\n\
@@ -125595,13 +126163,13 @@ window.FabTuck = {\n\
     return { ...base, title: base.noun === 'View' ? row.label + ' view' : base.title, note: base.note || lead(row.what) };\n\
   }\n\
  \n\
-  function fromInquiry(text, base = {}) {\n\
-    const t = String(text || '').replace(/\\r\\n/g, '\\n');\n\
-    const fm = Object.fromEntries((t.match(/^---\\n([\\s\\S]*?)\\n---\\n/)?.[1] || '').split('\\n').filter(l => l.includes(':'))\n\
-      .map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));\n\
-    const goal = t.match(/^Goal:\\s*(.+)$/m)?.[1] || '';\n\
-    const status = fm.status || '';\n\
-    return { ...base, title: clip(fm.title || base.title, 140), sub: [fm.program ? fm.program + ' program' : '', fm.opened ? 'opened ' + fm.opened : ''].filter(Boolean).join(' · '),\n\
+  async function readInquiry(gh, id) {\n\
+    if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
+    return window.InquiryRecords.read((await window.InquiryRecords.get(gh, id)).text);\n\
+  }\n\
+  function fromInquiry({ front: fm, goal }, base = {}) {\n\
+    const status = fm?.status || '';\n\
+    return { ...base, title: clip(fm?.title || base.title, 140), sub: [fm?.program ? fm.program + ' program' : '', fm?.opened ? 'opened ' + fm.opened : ''].filter(Boolean).join(' · '),\n\
       note: clip(goal, 220), state: status ? { label: status.replace(/^./, c => c.toUpperCase()), tone: status === 'open' ? 'info' : 'neutral' } : base.state };\n\
   }\n\
  \n\
@@ -125641,7 +126209,7 @@ window.FabTuck = {\n\
       if (look && env.look) return safe(async () => fromLook(await env.look(look), base));\n\
       if (rec?.kind === 'inquiry') {\n\
         const gh = env.gh?.(registry, 'main');\n\
-        return gh ? safe(async () => fromInquiry((await gh.get('inquiries/' + rec.id + '.md')).text, base)) : base;\n\
+        return gh ? safe(async () => fromInquiry(await readInquiry(gh, rec.id), base)) : base;\n\
       }\n\
       if (rec?.kind === 'call') {\n\
         const gh = env.gh?.(registry, 'main');\n\
@@ -125811,6 +126379,7 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
+\n\
   function addrOf(s) {\n\
     let t = String(s || '');\n\
     try { t = decodeURIComponent(t); } catch (e) {}\n\
@@ -125851,7 +126420,13 @@ window.FabTuck = {\n\
   function documentLink(u, loc, ctx) {\n\
     const doc = docOf(u, loc, ctx);\n\
     if (!doc || (doc.ref && doc.ref !== 'main')) return null;\n\
-    const search = mapSearch(doc.repo, doc.path, ctx.hub);\n\
+    return docHref(doc, loc, ctx);\n\
+  }\n\
+ \n\
+ \n\
+  function docHref(doc, loc, ctx) {\n\
+    const id = window.RepoAddress?.inquiryAt(doc);\n\
+    const search = id ? '?view=inquiries&item=' + encodeURIComponent(id) : mapSearch(doc.repo, doc.path, ctx.hub);\n\
     if (!search) return null;\n\
 \n\
     const use = pin(loc.search);\n\
@@ -126157,7 +126732,11 @@ window.FabTuck = {\n\
     const u = isUrl ? urlOf(text, loc) : null;\n\
     const same = !!u && !!originOf(loc) && u.origin === originOf(loc);\n\
     const read = {\n\
-      'document': () => u ? documentLink(u, loc, c) : null,\n\
+      'document': () => {\n\
+        if (u) return documentLink(u, loc, c);\n\
+        const a = window.RepoAddress?.parse(text);\n\
+        return a && window.RepoAddress.inquiryAt(a) ? docHref(a, loc, c) : null;\n\
+      },\n\
       'app-address': () => same ? appAddress(u, loc, c) : null,\n\
       'repo-page': () => same ? repoPage(u, loc, c) : null,\n\
       'toss-link': () => u ? tossLink(u, loc, c, text) : null,\n\
@@ -126277,7 +126856,11 @@ window.FabTuck = {\n\
     Object.assign(out, whereOf(r.href, loc, c.hub));\n\
     if (r.rule === 'github') return out;\n\
     if (KIND_OF_RULE[r.rule]) out.kind = KIND_OF_RULE[r.rule];\n\
-    if (r.rule === 'document') { if (u) set(docOf(u, loc, c)); return out; }\n\
+    if (r.rule === 'document') {\n\
+      if (u) set(docOf(u, loc, c));\n\
+      if (/[?&]view=inquiries&/.test(r.href)) out.kind = 'app address';\n\
+      return out;\n\
+    }\n\
  \n\
     const h = urlOf(r.href, loc);\n\
     const q = h ? h.searchParams : new URLSearchParams();\n\
@@ -126433,6 +127016,8 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
 \n\
@@ -126558,7 +127143,7 @@ window.FabTuck = {\n\
     detail.replaceChildren(headEl, bodyEl);\n\
     cls(detail, C.card, true);\n\
     if (list) cls(list, C.list, true);\n\
-    if (!store) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
+    if (!store && o.frame !== false) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
 \n\
 \n\
     let core = null, cards = [], at = 0, w = 0, stacked = null, tight = false, splitEl = null, split = null;\n\
@@ -136032,6 +136617,11 @@ window.FabTuck = {\n\
     for (const a of root.querySelectorAll('a[href]')) {\n\
       const target = repoPath(file, a.getAttribute('href'));\n\
 \n\
+      if (target && !known.has(target.path) && window.RepoAddress?.inquiryId(target.path)) {\n\
+        const now = target.path.replace(/\\.md$/, '.json');\n\
+        if (known.has(now)) target.path = now;\n\
+      }\n\
+\n\
 \n\
 \n\
  \n\
@@ -136068,7 +136658,7 @@ window.FabTuck = {\n\
 \n\
 \n\
  \n\
-  const TOSS = 'https://mehrlander.github.io/web-tools/pages/toss-render.html';\n\
+  const SITE = 'https://mehrlander.github.io/web-tools/', TOSS = SITE + 'pages/toss-render.html';\n\
   async function linkInRepo(root, { repo, ref, path } = {}) {\n\
     if (!root || !repo || !ref || !path || !window.GH) return 0;\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
@@ -136084,11 +136674,15 @@ window.FabTuck = {\n\
     const folders = new Set(tree.tree.filter((t) => t.type === 'tree').map((t) => t.path));\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
+    const record = (p) => (/\\.json$/.test(p) && window.RepoAddress.inquiryId(p) ? 'pages/inquiry.html#gh=' + at(p) : '');\n\
     linkRepoFiles(root, {\n\
       path, paths,\n\
  \n\
-      href: (p, hash) => folders.has(p) ? window.RepoAddress.github.tree(repo, ref, p) : TOSS + '#data=' + at(p) + (hash || ''),\n\
+ \n\
+      href: (p, hash) => record(p) ? SITE + record(p) : folders.has(p) ? window.RepoAddress.github.tree(repo, ref, p) : TOSS + '#data=' + at(p) + (hash || ''),\n\
       open: ({ path: p, hash }) => {\n\
+        try { if (record(p) && window.top.__tossNavigate) return window.top.__tossNavigate('mehrlander/web-tools:' + record(p)); } catch {   }\n\
+        if (record(p)) { location.href = SITE + record(p); return; }\n\
         try { if (window.top.__tossRoute) return window.top.__tossRoute('data', at(p) + (hash || '')); } catch {   }\n\
         location.href = TOSS + '#data=' + at(p) + (hash || '');\n\
       },\n\
@@ -143294,6 +143888,123 @@ ${body.outerHTML}\n\
   window.persistence = { save, load, remove, list, entries, clearStore, parsePath, collection, idb };\n\
 })();\n\
 ",
+  "lib/kits/personas.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const HUB = 'mehrlander/web-tools', HOME = 'mehrlander/web-tools-private', DIR = 'personas/';\n\
+  const ICONS = 'https://mehrlander.github.io/web-tools/';\n\
+\n\
+  const labelOf = (at) => {\n\
+    const parts = at.split(/:(.*)/s)[1].split('/'), file = parts.pop();\n\
+    return /^(SKILL|README)\\.md$/.test(file) && parts.length ? parts.pop() : file.replace(/\\.md$/, '');\n\
+  };\n\
+  const iconOf = (at) => /\\/SKILL\\.md$/.test(at) ? 'ph-toolbox' : /\\/agents\\//.test(at) ? 'ph-robot' : 'ph-file-text';\n\
+ \n\
+  const addressOf = (c) => c.includes(':') ? c : HUB + ':skills/' + c + '/SKILL.md';\n\
+ \n\
+ \n\
+  const sheetsOf = (md) => {\n\
+    const out = [];\n\
+    let head = '';\n\
+    for (const l of String(md || '').split('\\n')) {\n\
+      if (/^#{2,3}\\s/.test(l)) head = l.replace(/^#+\\s*/, '').replace(/\\s*\\(.*\\)$/, '');\n\
+      if (!l.trim().startsWith('|')) continue;\n\
+      const cells = l.trim().replace(/^\\||\\|$/g, '').split('|').map(c => c.trim());\n\
+      const lens = /^\\[[\\w-]+\\.md\\]\\([\\w-]+\\.md\\)$/.test(cells[1] || '');\n\
+      for (const [, text, file] of (lens ? cells[1] : l).matchAll(/\\[([^\\]]+)\\]\\(([\\w-]+)\\.md\\)/g))\n\
+        if (!out.some(s => s.file === file)) out.push(lens\n\
+          ? { file, lens, label: cells[0], group: head, line: cells[2] || '' } : { file, lens, label: text, group: cells[0], line: '' });\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+  const linesOf = (md) => Object.fromEntries(String(md || '').split(/^## /m).slice(1)\n\
+    .map(s => [(/^Sheet: \\[[^\\]]+\\]\\(([\\w-]+)\\.md\\)/m.exec(s) || [])[1], (/^\\*([^*\\n]+)\\*$/m.exec(s) || [])[1] || '']).filter(([k]) => k));\n\
+\n\
+  const groupsOf = ({ config, members = [], files = [], readme = '', sparks = '', agents = [] }) => {\n\
+    const standing = Object.fromEntries((config?.standing || []).map(s => [s.name, s]));\n\
+    const programs = Object.fromEntries((config?.programs || []).map(p => [p.name, { name: p.name, label: p.label || p.name, emoji: p.emoji || '' }]));\n\
+    const cabinet = members.map(m => {\n\
+      const s = standing[m.name] || {}, dir = DIR + m.name + '/', reload = new Set((s.context || []).map(addressOf));\n\
+      const resources = (m.resources || []).map(r => ({ ...r, label: labelOf(r.at), icon: iconOf(r.at), reloads: reload.has(r.at) }));\n\
+      const has = (f) => files.includes(dir + f), own = (m.programs || []).map(n => programs[n] || { name: n, label: n, emoji: '' });\n\
+      return { name: m.name, member: true, label: s.label || m.label || m.name, emoji: s.emoji || m.emoji || '', icon: '', motto: m.motto || '', figure: m.figure || '',\n\
+        line: m.motto || m.figure || '', under: own.map(p => p.label).join(', '), programs: own, session: s.session || '', resources,\n\
+        tabs: [\n\
+          has('role.md') && { k: 'role', n: 'Role', i: 'ph-identification-card', at: HOME + ':' + dir + 'role.md' },\n\
+          resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
+          has('memory.md') && { k: 'memory', n: 'Memory', i: 'ph-brain', at: HOME + ':' + dir + 'memory.md' },\n\
+          m.sheet && { k: 'sheet', n: 'Sheet', i: 'ph-quotes', at: m.sheet },\n\
+          m.agent && { k: 'agent', n: 'Subagent', i: 'ph-robot', at: HUB + ':skills/agents/' + m.agent.split(':').pop() + '.md' },\n\
+        ].filter(Boolean) };\n\
+    }).sort((a, b) => a.label.localeCompare(b.label));\n\
+\n\
+\n\
+    const folk = new Set(members.map(m => m.name)), charter = (p) => HOME + ':programs/' + p + '/README.md';\n\
+    const seat = (s, at, more) => {\n\
+      const reads = (s.context || []).map(addressOf), memory = reads.find(a => /\\/memory\\.md$/.test(a));\n\
+      const resources = reads.filter(a => a !== memory).map(a => ({ at: a, for: '', label: labelOf(a), icon: iconOf(a), reloads: true }));\n\
+      return { name: s.name, member: true, label: s.label || s.name, emoji: s.emoji || '', icon: '', motto: '', figure: '', line: '', under: '', session: s.session || '', resources, ...more,\n\
+        tabs: [\n\
+          { k: 'role', n: 'Charter', i: 'ph-scroll', at },\n\
+          resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
+          memory && { k: 'memory', n: 'Memory', i: 'ph-brain', at: memory },\n\
+        ].filter(Boolean) };\n\
+    };\n\
+    const seats = [\n\
+      ...(config?.programs || []).filter(p => p.session).map(p => seat(p, charter(p.name), { line: p.scope || p.note || '', programs: [programs[p.name]] })),\n\
+      ...(config?.standing || []).filter(s => !folk.has(s.name) && s.page).map(s => seat(s, addressOf(s.page.includes(':') ? s.page : HOME + ':' + s.page), { under: 'Domain', programs: programs.domain ? [programs.domain] : [] })),\n\
+    ];\n\
+    const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks);\n\
+\n\
+    const one = (row, at) => ({ emoji: '', icon: '', resources: [], programs: [], ...row, tabs: [{ k: 'doc', n: 'Document', i: 'ph-file-text', at }] });\n\
+    const sheets = sheetsOf(readme).filter(s => !shown.has(HOME + ':' + DIR + s.file + '.md'));\n\
+    const sheet = (s) => one({ name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
+    const subs = agents.filter(a => a.kind === 'definition' && !shown.has(HUB + ':' + a.path));\n\
+    return [\n\
+      { key: 'cabinet', label: 'Cabinet', icon: 'ph-users-three', rows: cabinet },\n\
+      { key: 'programs', label: 'Program sessions', icon: 'ph-chat-circle', rows: seats },\n\
+      { key: 'voices', label: 'Writing voices', icon: 'ph-quotes', rows: sheets.filter(s => !s.lens).map(sheet) },\n\
+      { key: 'lenses', label: 'Analysis lenses', icon: 'ph-eyeglasses', rows: sheets.filter(s => s.lens).map(sheet) },\n\
+      { key: 'agents', label: 'Subagents', icon: 'ph-robot', rows: subs.map(a => {\n\
+        const name = a.id.split(':').pop();\n\
+        return one({ name, label: (name[0].toUpperCase() + name.slice(1)).replace(/-/g, ' '), line: a.role, under: a.team, icon: a.icon ? ICONS + a.icon : '' }, HUB + ':' + a.path);\n\
+      }) },\n\
+    ].filter(g => g.rows.length);\n\
+  };\n\
+\n\
+  window.Personas = {\n\
+    groupsOf,\n\
+    async read({ token, config }) {\n\
+      const home = new window.GH({ token, repo: HOME, ref: 'main' }), hub = new window.GH({ token, repo: HUB, ref: 'main' });\n\
+      const tree = await home.req('git/trees/main:personas?recursive=1');\n\
+      const files = (tree?.tree || []).filter(f => f.type === 'blob').map(f => DIR + f.path);\n\
+      const want = [...files.filter(f => /^personas\\/[^/]+\\/persona\\.json$/.test(f)), DIR + 'README.md', DIR + 'sparks.md', 'docs/agents.csv'];\n\
+      const { got, unread } = await window.GH.readEach(want, async (path) => ({ path, text: (await (path.startsWith(DIR) ? home : hub).get(path)).text }),\n\
+        { where: 'kits/personas.js', what: 'persona record' });\n\
+      const text = Object.fromEntries(got.filter(Boolean).map(g => [g.path, g.text]));\n\
+      const members = want.filter(f => f.endsWith('.json') && text[f]).map(f => JSON.parse(text[f]));\n\
+      return { unread, groups: groupsOf({ config, files, members, readme: text[DIR + 'README.md'], sparks: text[DIR + 'sparks.md'], agents: window.Csv.rows(text['docs/agents.csv'] || '') }) };\n\
+    },\n\
+  };\n\
+})();\n\
+",
   "lib/kits/pill-drag.js": " \n\
 \n\
  \n\
@@ -148749,6 +149460,8 @@ window.ProgramTalk = {\n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -149004,7 +149717,8 @@ window.ProgramTalk = {\n\
           .map(p => {\n\
             const name = typeof p.name === 'string' && p.name ? p.name : p.session;\n\
             return { key: s.repo + ':standing:' + name, repo: s.repo, name, label: typeof p.label === 'string' && p.label ? p.label : name,\n\
-                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '' };\n\
+                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '',\n\
+                     persona: (/^personas\\/([^/]+)\\/role\\.md$/.exec(p.page) || [])[1] || '' };\n\
           }));\n\
     },\n\
  \n\
@@ -150956,9 +151670,11 @@ window.ProgramTalk = {\n\
  \n\
 \n\
 \n\
-  const renderRecord = (slide, row, i, o) => {\n\
+ \n\
+ \n\
+  const renderRecord = (slide, row, i, o, { headline = true } = {}) => {\n\
     const columns = o.columns;\n\
-    const filled = [], empty = [], named = headField(row, o.titleFields);\n\
+    const filled = [], empty = [], named = headline ? headField(row, o.titleFields) : null;\n\
 \n\
     for (const c of columns) {\n\
       if (c.field === named) continue;\n\
@@ -150969,27 +151685,34 @@ window.ProgramTalk = {\n\
     const list = h('dl', { class: '' },\n\
       ...filled.map(c => fieldRow(c, row?.[c.field], o.describe)));\n\
 \n\
-    const head = h('div', { class: 'pb-3' },\n\
+    const head = !headline ? null : h('div', { class: 'pb-3' },\n\
       named\n\
         ? h('p', { class: 'text-[11px] uppercase tracking-wider text-base-content/60', text: columns.find(c => c.field === named)?.title }) : null,\n\
       h('h2', { class: 'break-words text-lg font-semibold leading-snug',\n\
                 text: headlineOf(row, o.titleFields, i) }),\n\
       note ? h('p', { class: 'mt-0.5 text-[11px] text-base-content/70', text: note }) : null);\n\
 \n\
-    slide.replaceChildren(head, list);\n\
+    slide.replaceChildren(...[head, list].filter(Boolean));\n\
 \n\
     if (!empty.length) return;\n\
     slide.append(h('p', { class: 'mt-3 break-words text-sm text-base-content/70',\n\
       text: 'Empty: ' + empty.map(c => c.title || c.field).join(', ') }));\n\
   };\n\
 \n\
+\n\
+ \n\
+  function plan(rows, given, o = {}) {\n\
+    const columns = (given && given.length ? given : deriveColumns(rows))\n\
+      .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
+    const titleFields = o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)];\n\
+    return { columns, titleFields, describe: o.describe, name: (row, i) => headlineOf(row, titleFields, i) };\n\
+  }\n\
+\n\
   function open(o = {}) {\n\
     const sd = need();\n\
     const rows = Array.isArray(o.rows) ? o.rows : [];\n\
     if (!rows.length) return null;\n\
-    const columns = (o.columns && o.columns.length ? o.columns : deriveColumns(rows))\n\
-      .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
-    const opts = { columns, titleFields: o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)], describe: o.describe };\n\
+    const opts = plan(rows, o.columns, o), columns = opts.columns;\n\
     const start = Math.max(0, Math.min(o.start || 0, rows.length - 1));\n\
     const sub = (i) => headlineOf(rows[i], opts.titleFields, i);\n\
 \n\
@@ -151039,11 +151762,9 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
-  function fromGrid(table, o = {}) {\n\
-    if (!table || typeof table.getRows !== 'function') return null;\n\
+  function gridRecords(table) {\n\
     const comps = table.getRows('active');\n\
     const rows = comps.map(r => r.getData());\n\
-    if (!rows.length) return null;\n\
     const columns = table.getColumns()\n\
       .filter(c => c.getField && c.getField() && (!c.isVisible || c.isVisible()))\n\
       .map(c => {\n\
@@ -151059,6 +151780,13 @@ window.ProgramTalk = {\n\
         return { field: c.getField(), title,\n\
                  num: def.sorter === 'number' || def.hozAlign === 'right' };\n\
       });\n\
+    return { comps, rows, columns };\n\
+  }\n\
+\n\
+  function fromGrid(table, o = {}) {\n\
+    if (!table || typeof table.getRows !== 'function') return null;\n\
+    const { comps, rows, columns } = gridRecords(table);\n\
+    if (!rows.length) return null;\n\
     let start = o.start || 0;\n\
     if (o.startRow != null) {\n\
       const i = rows.indexOf(o.startRow);\n\
@@ -151067,17 +151795,71 @@ window.ProgramTalk = {\n\
     const handle = open({\n\
       ...o, rows, columns: columns.length ? columns : undefined, start,\n\
       onClose: () => {\n\
+        let i = start;\n\
         try {\n\
-          const i = handle.deck.active();\n\
+          i = handle.deck.active();\n\
           if (comps[i]) table.scrollToRow(comps[i], 'center', false).catch(() => {});\n\
         } catch {   }\n\
-        o.onClose?.();\n\
+        o.onClose?.(i);\n\
       },\n\
     });\n\
     return handle;\n\
   }\n\
 \n\
-  window.recordDeck = { open, fromGrid, deriveColumns };\n\
+ \n\
+\n\
+  window.recordDeck = { open, fromGrid, deriveColumns, plan, gridRecords, card: renderRecord };\n\
+})();\n\
+",
+  "lib/kits/record-models.js": "\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const KINDS = {\n\
+    inquiry: {\n\
+      name: 'An inquiry', key: 'id',\n\
+      parts: [\n\
+        { name: 'Goal and background', has: 'goal, introduction, prior discussion', n: () => null },\n\
+        { name: 'Questions', has: 'title, text, options, how it gets answered', n: (r) => r.questions.length },\n\
+        { name: 'Positions', has: 'author, date, an answer for each question it takes up', n: (r) => r.positions.length },\n\
+        { name: 'Decisions', has: 'date, text, the questions it settles', n: (r) => r.decisions.length },\n\
+        { name: 'Landing', has: 'what was built, the questions it carries out', n: (r) => r.landing.length },\n\
+        { name: 'Log', has: 'date, author, text, the next step and who takes it', n: (r) => r.log.length },\n\
+      ],\n\
+      links: [\n\
+        { to: 'Program', by: 'name', kept: 'field', n: (r) => (r.front.program ? 1 : 0) },\n\
+        { to: 'Related inquiries', by: 'inquiry id', kept: 'field', n: (r) => r.related.filter((x) => x.id).length },\n\
+        { to: 'Sessions', by: 'session id', kept: 'text', n: (r) => r.sessions.length },\n\
+        { to: 'Pull requests', by: 'repository and number', kept: 'text', n: (r) => r.prs.length },\n\
+        { to: 'User calls', by: 'call id', kept: 'text', n: (r) => r.calls.length },\n\
+        { to: 'Research files', by: 'repository and path', kept: 'text', n: (r) => r.research.length },\n\
+      ],\n\
+    },\n\
+  };\n\
+  const FROM = { inquiry: 'Inquiries', 'user-call': 'User calls', find: 'Finds', note: 'Notes', 'file:md': 'Documents' };\n\
+  function of(kind, rec, back = null) {\n\
+    const m = KINDS[kind];\n\
+    if (!m || !rec) return null;\n\
+    const from = new Map();\n\
+    for (const b of back || []) { const k = FROM[b.k] || 'Other records'; from.set(k, (from.get(k) || new Set()).add(b.s)); }\n\
+    const count = (xs) => xs.map(({ n, ...x }) => ({ ...x, n: n(rec) }));\n\
+    return { name: m.name, key: m.key, id: rec.id, parts: count(m.parts), links: count(m.links),\n\
+             from: back && [...from].map(([of, s]) => ({ of, n: s.size })).sort((a, b) => b.n - a.n) };\n\
+  }\n\
+  window.RecordModels = { KINDS, of };\n\
 })();\n\
 ",
   "lib/kits/repo-activity-cache.js": " \n\
@@ -151508,6 +152290,15 @@ window.ProgramTalk = {\n\
   }\n\
 \n\
  \n\
+ \n\
+ \n\
+\n\
+\n\
+  const REGISTRY = 'mehrlander/web-tools-private';\n\
+  const inquiryId = (path) => (/^(?:tracker\\/)?inquiries\\/(?!README\\.)([^/]+)\\.(?:md|json)$/.exec(String(path || '')) || [])[1] || '';\n\
+  const inquiryAt = (a) => (a && a.repo === REGISTRY && (!a.ref || a.ref === 'main') ? inquiryId(a.path) : '');\n\
+\n\
+ \n\
 \n\
   const from = (raw, repo, ref = '') => parse(raw) || { repo, ref, path: raw };\n\
 \n\
@@ -151704,7 +152495,7 @@ window.ProgramTalk = {\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, inquiryId, inquiryAt, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/repo-checks.js": " \n\
@@ -162806,6 +163597,19 @@ window.ShellSwipe = {\n\
     return repo + (ref ? '@' + ref : '') + ':' + path;\n\
   }\n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
+  const RECORDS = 'kits/inquiry-records.js';\n\
+  async function inquiry(gh, path) {\n\
+    if (!window.InquiryRecords) await window.gh.load(RECORDS);\n\
+    const { text } = await window.InquiryRecords.get(gh, path), r = window.InquiryRecords.read(text);\n\
+    if (!r.isData) return text;\n\
+    const next = r.next?.next;\n\
+    return [`# ${r.title}`, `Status: ${r.status}`, r.goal && `Goal: ${r.goal}`, r.intro, next && `Next: ${next}`].filter(Boolean).join('\\n\\n');\n\
+  }\n\
+\n\
   async function read(addr) {\n\
     const hit = cache.get(addr);\n\
     if (hit) return hit;\n\
@@ -162815,6 +163619,7 @@ window.ShellSwipe = {\n\
       try {\n\
 \n\
         const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n\
+        if (window.RepoAddress.inquiryId(parsed.path)) return { text: await inquiry(gh, parsed.path), kind: 'markdown' };\n\
         const res = await gh.get(parsed.path);\n\
         if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n\
         return { text: res.text };\n\
@@ -171208,6 +172013,8 @@ window.StageTransform = {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
  \n\
  \n\
 \n\
@@ -171261,6 +172068,9 @@ window.StageTransform = {\n\
   const ROLE_ICON = { rows: 'ph-rows', cols: 'ph-columns', value: 'ph-sigma', filters: 'ph-funnel' };\n\
   const PIVOT_ZONES = ['rows', 'cols', 'value', 'filters'];\n\
   const DOCK_KEY = 'tabular-explorer.dock';\n\
+ \n\
+\n\
+  const ROW_KEY = 'tabular-explorer.row-detail', TALL_PX = 360;\n\
   let mountSeq = 0;\n\
 \n\
  \n\
@@ -171500,7 +172310,12 @@ window.StageTransform = {\n\
       const pivotHandle = h('div', { class: 'w-full h-2' });\n\
       pivotSplit.append(pivotHandle);\n\
       const pivotPane = h('div', { class: 'hidden shrink-0 min-h-28 flex-col border-t border-base-300 bg-base-100', 'data-pane': 'pivot' });\n\
-      dataStage.append(mainRow, pivotSplit, pivotPane);\n\
+ \n\
+      const rowSplit = h('div', { class: 'hidden shrink-0' });\n\
+      const rowHandle = h('div', { class: 'w-full h-2' });\n\
+      rowSplit.append(rowHandle);\n\
+      const rowPane = h('div', { class: 'hidden shrink-0 min-h-28 border-t border-base-300 bg-base-100', 'data-pane': 'row' });\n\
+      dataStage.append(mainRow, rowSplit, rowPane, pivotSplit, pivotPane);\n\
 \n\
       let tabulatorInstance = null;\n\
  \n\
@@ -171596,6 +172411,7 @@ window.StageTransform = {\n\
         actionGroup.replaceChildren();\n\
 \n\
  \n\
+\n\
         const btnRecords = h('button', {\n\
           type: 'button',\n\
           class: 'btn btn-xs btn-ghost gap-1 px-1.5 font-normal text-base-content/80 hover:text-base-content',\n\
@@ -171613,7 +172429,7 @@ window.StageTransform = {\n\
           },\n\
         }, h('i', { class: 'ph ph-cards-three text-sm' }),\n\
            h('span', { class: 'tabular-nums max-sm:hidden', text: window.plural(profile.rowCount, 'row') }));\n\
-        actionGroup.append(btnRecords);\n\
+        if (activeView !== 'data' || !rowOpen()) actionGroup.append(btnRecords);\n\
 \n\
  \n\
         const menuDetails = h('details', { class: 'dropdown dropdown-end', 'data-auto-close': '' });\n\
@@ -171639,6 +172455,14 @@ window.StageTransform = {\n\
             h('span', { text: headerFiltersVisible ? 'Hide header filters' : 'Show header filters' })\n\
           )\n\
         ));\n\
+\n\
+        if (rowKits && tall && rows.length > 0) menuList.append(h('li', {},\n\
+          h('a', {\n\
+            class: 'flex items-center gap-2',\n\
+            onClick: () => { menuDetails.removeAttribute('open'); setRowDetail(!rowPref); },\n\
+          },\n\
+            h('i', { class: 'ph ph-square-split-vertical' }),\n\
+            h('span', { text: rowPref ? 'Hide row detail' : 'Show row detail' }))));\n\
 \n\
 \n\
         if (emptyColNames.length > 0) {\n\
@@ -172186,12 +173010,21 @@ window.StageTransform = {\n\
  \n\
       let dockPref = false;\n\
       try { dockPref = window.localStorage?.getItem(DOCK_KEY) === 'columns'; } catch {}\n\
-      let narrow = false, dockPct = 26, pivotPct = 40;\n\
+      let narrow = false, dockPct = 26, pivotPct = 40, rowPct = 45;\n\
+      let rowPref = true, tall = true, rowDetail = null, rowKits = false;\n\
+      try { rowPref = window.localStorage?.getItem(ROW_KEY) !== 'off'; } catch {}\n\
       let pv = PivotFields.blank(), paneLast = null;\n\
       const scan = () => (pScan ||= P().scan(rows));\n\
       const isNum = (f) => !!scan().isNum[f];\n\
       const docked = () => dockPref && !narrow;\n\
       const pivotOpen = () => !narrow && !PivotFields.isEmpty(pv);\n\
+\n\
+      const rowOpen = () => rowPref && tall && rowKits && rows.length > 0 && !pivotOpen() && typeof tabulatorInstance?.getRows === 'function';\n\
+      function setRowDetail(on) {\n\
+        rowPref = !!on;\n\
+        try { window.localStorage?.setItem(ROW_KEY, on ? '' : 'off'); } catch {}\n\
+        applyLayout();\n\
+      }\n\
 \n\
       function dockColumns(on) {\n\
         if (on && narrow) return;\n\
@@ -172223,6 +173056,13 @@ window.StageTransform = {\n\
         pivotPane.classList.toggle('hidden', !open);\n\
         pivotPane.classList.toggle('flex', open);\n\
         pivotPane.style.height = `${pivotPct}%`;\n\
+        const detail = rowOpen();\n\
+        rowSplit.classList.toggle('hidden', !detail);\n\
+        rowPane.classList.toggle('hidden', !detail);\n\
+        rowPane.style.height = `${rowPct}%`;\n\
+        if (detail && !rowDetail) rowDetail = window.gridDetail.attach(tabulatorInstance, rowPane, { title: name, at: opts.at });\n\
+        else if (!detail && rowDetail) { rowDetail.destroy(); rowDetail = null; }\n\
+        renderHeaderActions();\n\
         if (d && activeView === 'columns') setView('data');\n\
         if (d) renderSide(); else sidePane.replaceChildren();\n\
         if (open) renderPivotPane(); else { pivotPane.replaceChildren(); paneLast = null; }\n\
@@ -172529,21 +173369,34 @@ window.StageTransform = {\n\
           value: () => pivotPct, min: 20, max: 75, label: 'Resize the pivot pane',\n\
           onChange: (p) => { pivotPct = p; pivotPane.style.height = `${p}%`; }, onCommit: redraw,\n\
         }));\n\
+        splitters.push(S.attach(rowHandle, {\n\
+          axis: 'row', from: 'end', bounds: () => dataStage.getBoundingClientRect(),\n\
+          value: () => rowPct, min: 20, max: 75, label: 'Resize the row detail',\n\
+          onChange: (p) => { rowPct = p; rowPane.style.height = `${p}%`; }, onCommit: redraw,\n\
+        }));\n\
       }\n\
       const kits = [!window.PillDrag && 'kits/pill-drag.js', !window.dragSplitter && 'kits/drag-splitter.js'].filter(Boolean);\n\
       Promise.all(kits.map(p => Promise.resolve(ghRef?.load?.(p)).catch(() => {})))\n\
         .then(() => { if (alive) { wireDrags(); wireSplitters(); } });\n\
+ \n\
+      (async () => {\n\
+        for (const [ns, p] of [['swipeDeck', 'swipe-deck'], ['recordDeck', 'record-deck'], ['linkedSwiper', 'linked-swiper'], ['gridDetail', 'grid-detail']])\n\
+          if (!window[ns]) await ghRef?.load?.(`kits/${p}.js`);\n\
+        rowKits = !!window.gridDetail;\n\
+        if (alive && rowKits) applyLayout();\n\
+      })().catch(e => window.__note?.(e, { where: 'kits/tabular-explorer.js', why: 'The row detail did not load' }));\n\
 \n\
  \n\
 \n\
-      function fit(width) {\n\
-        const was = narrow;\n\
+      function fit(width, height) {\n\
+        const was = narrow, wasTall = tall;\n\
         narrow = width > 0 && width < NARROW_PX;\n\
-        if (narrow !== was) applyLayout();\n\
+        if (height > 0) tall = height >= TALL_PX;\n\
+        if (narrow !== was || tall !== wasTall) applyLayout();\n\
       }\n\
       let ro = null;\n\
       if (typeof ResizeObserver !== 'undefined') {\n\
-        ro = new ResizeObserver((es) => fit(es[0]?.contentRect?.width || 0));\n\
+        ro = new ResizeObserver((es) => fit(es[0]?.contentRect?.width || 0, es[0]?.contentRect?.height || 0));\n\
         ro.observe(root);\n\
       }\n\
 \n\
@@ -172561,13 +173414,15 @@ window.StageTransform = {\n\
         fit,\n\
         place: placeField,\n\
         remove: removeField,\n\
-        state: () => ({ docked: docked(), narrow, pivotOpen: pivotOpen(), pivot: PivotFields.copy(pv) }),\n\
+        rowDetail: setRowDetail,\n\
+        state: () => ({ rowOpen: !!rowDetail, docked: docked(), narrow, pivotOpen: pivotOpen(), pivot: PivotFields.copy(pv) }),\n\
         destroy: () => {\n\
           alive = false;\n\
           window.document.removeEventListener('pointerdown', onDocDown, true);\n\
           window.document.removeEventListener('keydown', onDocKey);\n\
           filterCard?.remove(); filterCard = null;\n\
           offs.forEach(off => off());\n\
+          rowDetail?.destroy(); rowDetail = null;\n\
           splitters.forEach(s => s.destroy());\n\
           ro?.disconnect();\n\
           if (tabulatorInstance) {\n\
@@ -178689,7 +179544,7 @@ window.StageTransform = {\n\
   const MODEL_ROLES = ['base', 'joined'];\n\
   const MODELS = 'dist/view-models.json';\n\
   const RELOAD_MS = 1500;\n\
-  const views = new Map(), fills = new Map();\n\
+  const views = new Map(), fills = new Map(), records = new Map();\n\
  \n\
  \n\
   let built = null, loading = null, failed = false;\n\
@@ -178872,6 +179727,10 @@ window.StageTransform = {\n\
       emit();\n\
       return held;\n\
     },\n\
+\n\
+\n\
+    showRecord(id, model) { if (model) records.set(String(id), model); else records.delete(String(id)); emit(); },\n\
+    record(id = api.modelId()) { return records.get(String(id)) || null; },\n\
  \n\
     forget(id, label) {\n\
       const held = views.get(String(id));\n\
@@ -187009,6 +187868,7 @@ const __DEFER = {
   "lib/alpineComponents/looks.js": [["Looks"],["looks"]],
   "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief"]],
   "lib/alpineComponents/path-picker.js": [[],["pathPicker"]],
+  "lib/alpineComponents/personas.js": [[],["personaPage","personas"]],
   "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],
   "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
   "lib/alpineComponents/probe-record.js": [["ProbeRecord"],["probeRecord"]],
@@ -187191,6 +188051,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/path-picker.js");
+  await window.gh.load("alpineComponents/personas.js");
   await window.gh.load("alpineComponents/powershell-file.js");
   await window.gh.load("alpineComponents/powershell-outpost-view.js");
   await window.gh.load("alpineComponents/probe-record.js");
