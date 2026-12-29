@@ -5627,17 +5627,17 @@
    "path": "lib/kits/md-doc.js",
    "layer": "kit",
    "family": "kits/md-*",
-   "lines": 986,
-   "bytes": 54237,
+   "lines": 1050,
+   "bytes": 57849,
    "tests": 16,
    "bundle": {
     "app": {
-     "raw": 25658,
-     "gz": 7623
+     "raw": 28520,
+     "gz": 8475
     },
     "lib": {
-     "raw": 25658,
-     "gz": 7623
+     "raw": 28520,
+     "gz": 8475
     }
    }
   },

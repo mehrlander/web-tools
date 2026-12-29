@@ -74322,6 +74322,23 @@
 ],[],[]],
 
 ["comment",[
+"── Footnotes ─────────────────────────────────────────────────────────────",
+"marked has no notion of GitHub's footnotes. It showed `[^id]` in the text as",
+"written, and ran the notes together as one paragraph, their line breaks gone.",
+"Here each reference becomes a raised, bracketed number and the notes a",
+"numbered list at the end, in the order the text first cites them, a note",
+"nothing cites last. A reference without a note stays as written.",
+"",
+"DONE ON THE MOUNTED BOX, not in html(): a caller of html() may map the drawn",
+"text onto its source (kits/md-surface.js), which a number is not in.",
+"",
+"BUTTONS, NOT `#` LINKS: a page that routes on its hash would reload, and",
+"linkInRepo takes a bare fragment for a link into the file."
+],[],[]],
+
+["comment","A note that is a bare address reads to marked as a link's definition.",[],[]],
+
+["comment",[
 "ENHANCE takes markup SOMEBODY ELSE produced and does the rest: contain it,",
 "stamp its headings, declare its source. It exists because this kit is not",
 "the only markdown renderer in the estate and should not have to be:",
