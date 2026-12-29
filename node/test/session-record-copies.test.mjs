@@ -5,56 +5,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, rmSync, utimesSync } from 'node:fs';
+import path from 'node:path';
+import { until } from './bootstrap.mjs';
+import { GIT_ENV, git, scratch, scratchRepo } from './scratch-git.mjs';
 
-const HOOK = resolve(import.meta.dirname, '../../skills/hooks/session-record.sh');
-const pause = ms => new Promise(r => setTimeout(r, ms));
+const HOOK = path.resolve(import.meta.dirname, '../../skills/hooks/session-record.sh');
+const tool = n => ({ 'sessions/tools/on-stop.sh': `# SESSIONS_CHECKOUT ${n}\n` });
 
-test('a copy of the tools is kept while the Stop that used it may still be working', async t => {
-  const dir = mkdtempSync(join(tmpdir(), 'record-copies-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
-  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
-    GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
-  const git = (cwd, ...a) => execFileSync('git', a, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  const src = join(dir, 'src'), origin = join(dir, 'origin.git'), root = join(dir, 'work'), store = join(root, 'store');
-  mkdirSync(join(src, 'sessions/tools'), { recursive: true });
-  mkdirSync(root);
-  git(dir, 'init', '-q', '-b', 'main', src);
-  writeFileSync(join(src, '.web-tools.json'), '{"sessions": "sessions"}');
-  const release = n => {
-    writeFileSync(join(src, 'sessions/tools/on-stop.sh'), `# SESSIONS_CHECKOUT ${n}\n`);
-    git(src, 'add', '-A'); git(src, 'commit', '-qm', `v${n}`);
-    if (n > 1) git(src, 'push', '-q', origin, 'main');
-    return git(src, 'rev-parse', 'main:sessions/tools');
-  };
-  const one = release(1);
-  git(dir, 'clone', '-q', '--bare', src, origin);
-  git(origin, 'config', 'uploadpack.allowFilter', 'true');
-  git(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
-  git(root, 'clone', '-q', origin, 'store');
-  const copies = join(store, '.git/sessions-tools');
+test('a copy of the tools is kept while the Stop that used it may still be working', async () => {
+  const root = scratch('record-copies-');
+  const store = scratchRepo({ files: { '.web-tools.json': { sessions: 'sessions' }, ...tool(1) }, origin: true, at: path.join(root, 'store') });
+  git(store.origin, 'config', 'uploadpack.allowFilter', 'true');
+  git(store.origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  const copies = path.join(store.dir, '.git/sessions-tools');
+  const has = tree => existsSync(path.join(copies, tree));
+  const tree = () => store.git('rev-parse', 'HEAD:sessions/tools');
+  const release = n => { store.commit(`v${n}`, tool(n)); store.git('push', '-q', 'origin', 'main'); return tree(); };
   const stop = async want => {
-    rmSync(join(copies, 'checked'), { force: true });
-    execFileSync('bash', [HOOK], { env: { ...env, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '' }, input: '{}' });
-    for (let i = 0; i < 100; i++) {
-      const at = join(copies, 'current');
-      if (existsSync(at) && readFileSync(at, 'utf8').trim() === want && !existsSync(join(copies, 'lock'))) return;
-      await pause(100);
-    }
-    assert.fail(`the copy ${want} never arrived`);
+    rmSync(path.join(copies, 'checked'), { force: true });
+    execFileSync('bash', [HOOK], { env: { ...GIT_ENV, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '' }, input: '{}' });
+    await until(() => readFileSync(path.join(copies, 'current'), 'utf8').trim() === want && !has('lock'), 'the copy ' + want);
   };
-  const age = tree => { const d = new Date(Date.now() - 2 * 864e5); utimesSync(join(copies, tree), d, d); };
+  const age = t => { const d = new Date(Date.now() - 2 * 864e5); utimesSync(path.join(copies, t), d, d); };
 
+  const one = tree();
   await stop(one);
   age(one);
   const two = release(2);
   await stop(two);                       // this Stop ran from `one`
-  assert.ok(existsSync(join(copies, one)), 'the copy this Stop ran from was deleted under it');
+  assert.ok(has(one), 'the copy this Stop ran from was deleted under it');
   age(one);
   const three = release(3);
   await stop(three);                     // this one ran from `two`
-  assert.ok(!existsSync(join(copies, one)), 'an unused copy older than a day was kept');
-  assert.ok(existsSync(join(copies, two)) && existsSync(join(copies, three)));
+  assert.ok(!has(one), 'an unused copy older than a day was kept');
+  assert.ok(has(two) && has(three));
 });
