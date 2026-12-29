@@ -789,18 +789,18 @@ class GH {
     return bytes;
   }
 
- 
-
- 
- 
- 
-
-
 
 
  
+ 
 
-  async rawText(path, opts = {}) {
+
+
+
+
+ 
+
+  async rawBytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
@@ -808,9 +808,10 @@ class GH {
       res = await this._send(url, `contents/${path}`, 'GET',
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);
     } catch { res = null; }
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;
-    return res.text();
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;
+    return new Uint8Array(await res.arrayBuffer());
   }
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }
 
 
 
@@ -174752,7 +174753,7 @@ window.ProgramTalk = {\n\
 \n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
-  const POOL = 4;\n\
+  const POOL = 8;\n\
   const TTL_MS = 60000;\n\
   const AGENTS_BYTES = 8e6, MOST_BYTES = 60e6;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
@@ -174839,7 +174840,7 @@ window.ProgramTalk = {\n\
       while (i < entries.length) {\n\
         const n = i++, e = entries[n];\n\
         let got;\n\
-        try { got = await read(e.path); }\n\
+        try { got = await read(e.path, e); }\n\
         catch (err) {\n\
           if (err?.status === 404) got = null;\n\
           else throw new Error('Session shard ' + e.path + ' could not be read: ' + (err?.message || err));\n\
@@ -174897,7 +174898,8 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
-  const fromClient = (client) => async (path) => (await client.bytes(path)).bytes;\n\
+\n\
+  const fromClient = (client) => async (path, entry) => entry?.bytes > 1e6 && client.rawBytes ? client.rawBytes(path) : (await client.bytes(path)).bytes;\n\
 \n\
 \n\
  \n\

@@ -782,18 +782,18 @@ class GH {
     return bytes;
   }
 
-  // A FILE'S TEXT IN ONE READ, at any size up to the raw cap (100 MB). `get`
-  // asks for the JSON envelope, which carries no body over 1 MB and then
+  // A FILE'S BYTES, OR ITS TEXT, IN ONE READ, at any size up to the raw cap (100 MB).
+  // `get` asks for the JSON envelope, which carries no body over 1 MB and then
   // needs a second read by blob sha; the estate's index shards are mostly
   // over that line (measured 2026-12-11: 7 of 14 content shards, every
-  // recent sessions shard). For a caller that needs the text alone: no sha,
+  // recent sessions shard). For a caller that needs the content alone: no sha,
   // size or url.
   //
   // ITS OWN URL, &media=raw, which GitHub ignores, for the reason _blobBytes
   // gives: one URL per shape, so the browser cache never hands the raw copy
   // to a JSON reader of the same address or the reverse. Anything not ok
-  // falls back to get(), so a failure reads exactly as it always has.
-  async rawText(path, opts = {}) {
+  // falls back to bytes(), so a failure reads exactly as it always has.
+  async rawBytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
@@ -801,9 +801,10 @@ class GH {
       res = await this._send(url, `contents/${path}`, 'GET',
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);
     } catch { res = null; }
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;
-    return res.text();
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;
+    return new Uint8Array(await res.arrayBuffer());
   }
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }
 
   // `run: true` says the caller will run the text rather than show it. Here it
   // changes nothing; under a pre-build it is what lets the build answer from
@@ -23315,18 +23316,18 @@ export default class GH {\n\
     return bytes;\n\
   }\n\
 \n\
-  // A FILE'S TEXT IN ONE READ, at any size up to the raw cap (100 MB). `get`\n\
-  // asks for the JSON envelope, which carries no body over 1 MB and then\n\
+  // A FILE'S BYTES, OR ITS TEXT, IN ONE READ, at any size up to the raw cap (100 MB).\n\
+  // `get` asks for the JSON envelope, which carries no body over 1 MB and then\n\
   // needs a second read by blob sha; the estate's index shards are mostly\n\
   // over that line (measured 2026-12-11: 7 of 14 content shards, every\n\
-  // recent sessions shard). For a caller that needs the text alone: no sha,\n\
+  // recent sessions shard). For a caller that needs the content alone: no sha,\n\
   // size or url.\n\
   //\n\
   // ITS OWN URL, &media=raw, which GitHub ignores, for the reason _blobBytes\n\
   // gives: one URL per shape, so the browser cache never hands the raw copy\n\
   // to a JSON reader of the same address or the reverse. Anything not ok\n\
-  // falls back to get(), so a failure reads exactly as it always has.\n\
-  async rawText(path, opts = {}) {\n\
+  // falls back to bytes(), so a failure reads exactly as it always has.\n\
+  async rawBytes(path, opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;\n\
     let res = null;\n\
@@ -23334,9 +23335,10 @@ export default class GH {\n\
       res = await this._send(url, `contents/${path}`, 'GET',\n\
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);\n\
     } catch { res = null; }\n\
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;\n\
-    return res.text();\n\
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;\n\
+    return new Uint8Array(await res.arrayBuffer());\n\
   }\n\
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }\n\
 \n\
   // `run: true` says the caller will run the text rather than show it. Here it\n\
   // changes nothing; under a pre-build it is what lets the build answer from\n\
@@ -31672,7 +31674,7 @@ if (boot) {\n\
 // Attaches to window.SessionRecord, loaded via gh.load('kits/session-record.js').\n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
-  const POOL = 4;   // shards read at once\n\
+  const POOL = 8;   // shards read at once\n\
   const TTL_MS = 60000;   // how long a read is kept\n\
   const AGENTS_BYTES = 8e6, MOST_BYTES = 60e6;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
@@ -31759,7 +31761,7 @@ if (boot) {\n\
       while (i < entries.length) {\n\
         const n = i++, e = entries[n];\n\
         let got;\n\
-        try { got = await read(e.path); }\n\
+        try { got = await read(e.path, e); }\n\
         catch (err) {\n\
           if (err?.status === 404) got = null;\n\
           else throw new Error('Session shard ' + e.path + ' could not be read: ' + (err?.message || err));\n\
@@ -31817,7 +31819,8 @@ if (boot) {\n\
 \n\
   // A read through a GH client: contents by path, falling back to the blob by\n\
   // sha over the contents cap (GH.prototype.bytes), at the client's ref.\n\
-  const fromClient = (client) => async (path) => (await client.bytes(path)).bytes;\n\
+  // One request for each: `bytes` makes two for a file over 1 MB.\n\
+  const fromClient = (client) => async (path, entry) => entry?.bytes > 1e6 && client.rawBytes ? client.rawBytes(path) : (await client.bytes(path)).bytes;\n\
 \n\
   // The day and short id an address carries: `4ffa8342`, `2026-10-01-4ffa8342`\n\
   // or a record's path. A path that is not a record's names nothing.\n\

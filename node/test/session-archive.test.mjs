@@ -56,7 +56,7 @@ globalThis.fetch = async (url) => {
     return b ? reply(b) : reply({ message: 'Not Found' }, 404);
   }
   const p = rest.replace(/^contents\//, '').replace(/\?.*/, ''), b = held[p];
-  return b ? reply({ content: b.toString('base64'), sha: shaOf(b), size: b.length }) : reply({ message: 'Not Found' }, 404);
+  return b && /media=raw/.test(rest) ? reply(b) : b ? reply({ content: b.toString('base64'), sha: shaOf(b), size: b.length }) : reply({ message: 'Not Found' }, 404);
 };
 // Two minutes on, so that nothing kept for one is still held.
 const fresh = (status = 200) => { mock.timers.setTime(Date.now() + 120000); log = []; archiveStatus = status; GH.memoClear(); };
@@ -279,6 +279,7 @@ test('the subagents\' own work is left out where it is large, and read when the 
   fresh();
   const { d, box } = await panel({ id: 'dddd0001' }, { stay: t });
   assert.deepEqual([d.err, d.record.prompts.length, d.record.agents.length, asked(/0002\.json/)], ['', 2, 0, 0]);
+  assert.deepEqual(log.filter((l) => l.includes(dir + '0001')), [`${STORE} contents/${dir}0001.json?ref=main&media=raw`], 'one request for a piece over 1 MB');
   const line = box.querySelector('[data-at="left"]');
   assert.match(line.textContent, /not read: 1\.9 GB/);
   line.querySelector('button').click();
