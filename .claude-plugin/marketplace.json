@@ -105,6 +105,10 @@
         "./agents/work-caster.md",
         "./agents/session-finder.md",
         "./agents/bach.md",
+        "./agents/hand.md",
+        "./agents/ranganathan.md",
+        "./agents/feneon.md",
+        "./agents/pepys.md",
         "./agents/feynman.md",
         "./agents/sortal-critic.md"
       ],

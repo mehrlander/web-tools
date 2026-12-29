@@ -532,14 +532,15 @@ test('a session holding a cast role closes on the role\'s emoji, linking the rol
   try {
     const declared = path.join(s.dir, 'declared.json');
     writeFileSync(declared, JSON.stringify({ programs: [SESSIONS, { name: 'testing', emoji: '🛡️', session: 'session_01Abc' }],
-      standing: [{ name: 'ranganathan', emoji: '📇', session: 'session_01Cast', page: 'cast/ranganathan.md' },
+      standing: [{ name: 'ranganathan', emoji: '📇', session: 'session_01Cast', page: 'personas/ranganathan/role.md' },
+        { name: 'shortcuts', emoji: '📲', session: 'session_01Subject', page: 'programs/domain/subject-sessions.md' },
         { name: 'bach', emoji: '🎼', session: 'session_01Bare' },
-        { name: 'both', emoji: '🎭', session: 'session_01Abc', page: 'cast/both.md' }] }));
+        { name: 'both', emoji: '🎭', session: 'session_01Abc', page: 'personas/both/role.md' }] }));
     const as = (remote) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
       { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: declared }))
       .hookSpecificOutput.additionalContext.split('\n')[0];
-    // The role page is in the registry; public-github-links keeps its address out of this file.
-    assert.match(as('cse_01Cast'), / \[📇\]\(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/main\/cast\/ranganathan\.md\)$/);
+    assert.ok(as('cse_01Cast').endsWith(' [📇](https://mehrlander.github.io/web-tools/app/?view=personas&persona=ranganathan)'), 'a cabinet member closes on its persona');
+    assert.ok(as('cse_01Subject').endsWith(' [📲](https://mehrlander.github.io/web-tools/app/?view=program&program=domain)'), 'a role page in a program\'s folder closes on that program');
     assert.ok(as('cse_01Bare').endsWith(` ${MARK}`), 'a role with no page closes on the Sessions program');
     assert.ok(as('cse_01Abc').endsWith(' [🛡️](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), 'a program session keeps its program');
   } finally { s.done(); }

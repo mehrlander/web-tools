@@ -463,6 +463,8 @@
 "are already in the sidebar config, so no charter fetch is needed."
 ],[],[]],
 
+["comment","The cabinet, a glyph a member; the icon on the right opens every persona.",[],[]],
+
 ["comment",[
 "Repos: the estate's members (estate:true in their own config), grouped and",
 "ordered as the Repos grid is. The icon on the right opens that grid."
@@ -636,6 +638,11 @@
 ],[],[]],
 
 ["comment",[
+"The Personas view: every persona, or one as a page",
+"(lib/alpineComponents/personas.js)."
+],[],[]],
+
+["comment",[
 "The Docs view, headed Context: one row of tabs over Documents, the Calls view's",
 "component in its docs mode; Default, the portable default skill's parts",
 "(defaultBundle); two lists (contextList); and the Map's sections that belong",
@@ -769,6 +776,8 @@
 "The Talk tab was the Notes tab until 2026-11-30; an older address still",
 "names it so, and opens Talk."
 ],[],[]],
+
+["comment","A persona's tabs, the first where the address names none (kits/personas.js, tabs).",[],[]],
 
 ["comment",[
 "The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,",
@@ -1105,8 +1114,12 @@
 "The Program view (lib/alpineComponents/program.js): one declared program,",
 "named by &program=, with its tab as &tab= and the plot its Plots tab's",
 "side panel is narrowed to as &area=. Held here because the URL is the",
-"shell's to own, as the Project view's path and tab are."
+"shell's to own, as the Project view's path and tab are.",
+"The Personas view (lib/alpineComponents/personas.js): one persona and its tab,",
+"or every persona."
 ],[],[]],
+
+["comment","'' is the persona's first tab",[],[]],
 
 ["comment",[
 "'' is the program's first tab (Plots where it has a charter)",
@@ -2056,6 +2069,8 @@
 "its side panel is narrowed to."
 ],[],[]],
 
+["comment","Personas: one persona by its name, and its tab where that is not its first.",[],[]],
+
 ["comment",[
 "The repo's Files view (alpineComponents/file-browser.js): `path` is the folder",
 "the tree opens on, and `file` the open file, which routeFromUrl hands to",
@@ -2521,7 +2536,7 @@
 
 ["comment","One stop, named Stage, over the two things a surface is for, switched",[],[]],
 
-["comment","The Program view stays in the Map navigation group.",[],[]],
+["comment","The Program and Personas views stay in the Map navigation group.",[],[]],
 
 ["comment",[
 "State: what the estate keeps derived, and how old each piece is. A",
@@ -2831,6 +2846,11 @@
 ],[],[]],
 
 ["comment","Kept with no program too, so the one picked from the list opens on it.",[],[]],
+
+["comment",[
+"The Personas view, on one persona or, with no name, on all of them. A tab the",
+"persona lacks is drawn as its first (personas.js, tab)."
+],[],[]],
 
 ["comment",[
 "The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while",
@@ -3396,6 +3416,8 @@
 "the same way, for the Sessions list's Other standing sessions group. Each is",
 "worked out once for a config, since a redraw of that list asks many times."
 ],[],[]],
+
+["comment","The cabinet members that have a session, for the sidebar's row of glyphs.",[],[]],
 
 ["comment","A program's own icon, an SVG drawn in its own colour like a project's.",[],[]],
 
@@ -18909,6 +18931,11 @@
 ["comment","The rest arrives as it is read; each paints what it holds.",[],[]],
 
 ["comment",[
+"What an inquiry is, counted for this one, for the FAB's Data tab. On this",
+"page only: in the app the tab describes the view the record is shown in."
+],[],[]],
+
+["comment",[
 "The record as it was read again, in place: the question and the panel open",
 "stay. A Record panel being edited is left as it is; its save says what",
 "moved (kits/md-edit.js)."
@@ -22645,37 +22672,44 @@
 ["lib/alpineComponents/map-model.js",[
 ["header",[
 "map-model.js: the Map's Model tab (map.js, MAP_PARTS), in a file of its own.",
-"The UI taxonomy as a tree, each term a row, beside or over a strip of cards,",
-"one a term, with a wireframe of each body pattern.",
+"What a page is made of, a pattern of parts that hold objects, as a tree: each",
+"term a row, beside or over a strip of cards, one a term.",
 "A name this file does not define is the Map's, which mounts it (map.js,",
 "MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
 ["comment",[
-"The tree's three groups of body codes: the patterns that draw one",
-"object whole, those that draw a run of items, and those that arrange",
-"either, or hold whole views. The codes are rows of codes.csv; the",
-"grouping is the tree's own."
+"── The page model: a page has one pattern, a pattern is parts and their",
+"arrangement, a part is objects and their arrangement, and an object is",
+"simple or a collection, whose items are objects. An arrangement has no",
+"row: a pattern's or a part's card gives it as up to three relations,",
+"position, link and order.",
+"",
+"A term's key: level:<name> (MODEL_LEVELS), body:<code> for a row of",
+"codes.csv, pattern:single, part:<name> (MODEL_PARTS) or dim:frame, which",
+"stands for the frame's eleven controls. A name the catalog's registries",
+"do not hold is marked `proposed`, and its card says so."
 ],[],[]],
 
 ["comment",[
-"── The Model tab's tree: the UI taxonomy from the shell down. A node with a",
-"`key` is a term: a body code of codes.csv (body:<code>), a dimension of",
-"dimensions.csv (dim:<name>), a part of parts.csv (part:<name>) or a group",
-"of body codes, which has no row of its own (family:<name>,",
-"MODEL_FAMILIES). A term takes its row's name and has a card. Shell, Page",
-"and Overlay have no row, so no card, and a tap does nothing on them.",
-"`aka` is a term's older name, given on its card."
+"A part's `holds`: the objects it is made of, each a term and a word on",
+"it. A term ending in ? is optional, as in the parts cell of codes.csv."
+],[],[]],
+
+["comment","A pattern's parts, marked ? where optional, and how they are arranged.",[],[]],
+
+["comment","Terms of the tree before 2026-12-29, in links made then.",[],[]],
+
+["comment",[
+"Every node in reading order, each with its depth and `more`: whether",
+"the rail it stands on goes on below it, after the same of each box it",
+"stands in, outermost first. A rail joins a level to the level it holds. A",
+"named term (`leaf`) and a kind of object (`kind`) are on no rail."
 ],[],[]],
 
 ["comment",[
-"Every node in reading order, each with its depth and `more`: whether a",
-"sibling follows it, then the same of each box it stands in, outermost first."
-],[],[]],
-
-["comment",[
-"The tree as rows, a box a term and a pattern with its sketch, each joined",
-"to a rail down its parent's left side. The rows are the list the strip of",
+"The tree as rows, a box for each level, joined by a rail to the level that",
+"holds it, and a named term with its sketch. The rows are the list the strip of",
 "cards follows (kits/linked-swiper.js), which marks the picked one, so the",
 "markup does not change with the pick. A node whose row `def(key)` does",
 "not find is left out. One with no term is a label, with no box.",
@@ -22683,36 +22717,23 @@
 ],[],[]],
 
 ["comment",[
-"Each pattern's sketch, keyed by body code, at the end of its row (modelPic).",
+"Each named term's sketch, keyed by the term, at the end of its row (modelPic).",
 "Blue with a dashed edge is a collection, violet an object, grey neither."
 ],[],[]],
 
 ["comment","A strip of cards, one in full between two cut off: the swiper patterns' lower region.",[],[]],
 
-["comment","The body patterns that join the two.",[],[]],
-
-["comment","Those that hold whole views.",[],[]],
-
 ["comment",[
-"── A body pattern drawn with its regions named, for the Model tab's",
-"card of that pattern. The grey frame is the body. The colours",
-"are the tree's own: blue with a dashed edge is a collection, violet an",
-"object, grey neither. A label in mono is a part the code's `parts` cell",
-"names, which a page writes into its HTML as data-part.",
+"── An object or a pattern drawn with its regions named, for its card.",
+"The grey frame is the page. The colours are the tree's own: blue with a",
+"dashed edge is a collection, violet an object, grey a page held whole.",
+"`p` draws a part, named as its row is, and a tap on it goes to that row.",
 "BODY_SKETCH, the Patterns tab's thumbnails, has no room for a word."
 ],[],[]],
 
-["comment",[
-"A part; `inner` is a part drawn inside another, on white so the two tell apart.",
-"The part named list is the collection; its items and the detail are objects."
-],[],[]],
+["comment","A part, in the colour of what it holds.",[],[]],
 
-["comment",[
-"A collection and an object the gloss names and no part stands for; an",
-"empty name is a repeat of the one before."
-],[],[]],
-
-["comment","A region of a view held whole.",[],[]],
+["comment","A collection and an object that are no part of their own.",[],[]],
 
 ["comment",[
 "── UI / Model: the taxonomy as a tree (modelTreeHtml) whose terms",
@@ -22726,10 +22747,7 @@
 "opens Frame's card at that control, `modelAt`."
 ],[],[]],
 
-["comment",[
-"The tree's terms in reading order, one card each: Collection stands in",
-"the tree twice."
-],[],[]],
+["comment","The tree's terms in reading order, one card each.",[],[]],
 
 ["comment",[
 "The full screen cards close by going Back, to the address they were",
@@ -22737,8 +22755,8 @@
 ],[],[]],
 
 ["comment",[
-"The mouse on a term's row or chip, or on a part's name or box, marks",
-"each other place that term or part stands."
+"The mouse on a term, in the tree, a card or a drawing, marks each other",
+"place that term stands."
 ],[],[]],
 
 ["comment",[
@@ -22747,23 +22765,19 @@
 ],[],[]],
 
 ["comment",[
-"A registry row as a term, by key: body:<code> (any codes.csv axis),",
-"dim:<dimension> or part:<part>. Null until loadPatterns has the rows,",
-"or when no row holds the key."
+"A term by key: a registry row's own name and meaning where it has one,",
+"else the model's. Null until loadPatterns has the rows, or when no row",
+"holds the key. A frame control, frame:<code>, is a term with no card."
 ],[],[]],
+
+["comment","The units coded with a code, by label.",[],[]],
 
 ["comment",[
-"A term with what the coding holds for it: for a code, the units coded",
-"with it; for a dimension or a family of the tree's, its codes with",
-"their counts; for a part, the patterns that name it."
+"How many units a pattern or an object is the body of: Single object has",
+"those of the eight objects, and Simple and Collection those of theirs."
 ],[],[]],
 
-["comment",[
-"A body pattern's drawing, and the parts its row names, each with",
-"its definition from parts.csv; a part marked ? is optional."
-],[],[]],
-
-["comment","A body pattern's regions drawn and named, beside the parts its row names.",[],[]],
+["comment","The members of a pattern or a part, an optional one with a ? after it.",[],[]],
 
 ["comment","The frame's controls have no row in the tree, so its card says each in full.",[],[]],
 
@@ -27899,6 +27913,28 @@
 "active row reset with it. Otherwise a query typed three folders down",
 "silently keeps filtering the level you just returned to."
 ],[],[]]
+]],
+["lib/alpineComponents/personas.js",[
+["header",[
+"alpineComponents/personas.js: every persona, and one persona as a page, at",
+"?view=personas&persona=<name>.",
+"",
+"A persona is a named character a session or a subagent takes on, or whose voice or",
+"method it borrows. The list has four groups: the cabinet, the writing voices, the",
+"analysis lenses and the subagents. A cabinet member has a folder of its own in",
+"web-tools-private, personas/<name>/, and opens as a page with a tab for each file",
+"there and one for its resources. Any other persona opens on its one document.",
+"",
+"The records are read in kits/personas.js (window.Personas), and the shell owns the",
+"address (personaName, personaTab and goPersona in app/index.html), so a persona or",
+"a tab opened is a history entry."
+],[],[]],
+
+["comment","The list waits for the shell's token and declarations.",[],[]],
+
+["comment","The document of the open tab, in the shared reader (viewer.js).",[],[]],
+
+["comment","A resource, in the house deck over the page.",[],[]]
 ]],
 ["lib/alpineComponents/powershell-file.js",[
 ["header",[
@@ -78071,6 +78107,40 @@
 "Roll back the clear and earlier writes before rejecting."
 ],[],[]]
 ]],
+["lib/kits/personas.js",[
+["header",[
+"kits/personas.js: every persona, joined from the records that hold them",
+"(window.Personas).",
+"",
+"A cabinet member's folder is personas/<name>/ in web-tools-private: persona.json,",
+"role.md and, where the member keeps one, memory.md. Its session, glyph and reloaded",
+"documents are its `standing` entry in that repository's .web-tools.json. The writing",
+"voices and the lenses are the sheets personas/README.md lists by group, a voice's",
+"line coming from personas/sparks.md. The subagents are docs/agents.csv's definitions",
+"in web-tools. A sheet or a subagent that a member's persona.json names is shown on",
+"that member's page and left out of its own group, so a persona is listed once.",
+"",
+"  Personas.read({ token, config })   -> { groups: [{ key, label, icon, rows }], unread }",
+"  Personas.groupsOf(raw)             the same from the texts already read, no network",
+"A row: { name, label, line, under, emoji, icon, member, motto, figure, programs,",
+"session, resources: [{ at, for, label, icon, reloads }], tabs: [{ k, n, i, at }] }.",
+"`at` is an address, owner/repo:path. personas/README.md, Cabinet",
+"members, says what persona.json holds."
+],["docs/agents.csv"],["role.md","memory.md","personas/README.md","personas/sparks.md"]],
+
+["comment","A file's name for a reader: its folder's where the file is a folder's index.",[],[]],
+
+["comment","A standing entry's `context` names a skill bare, or a file as owner/repo:path.",[],[]],
+
+["comment",[
+"The sheets README.md links in its tables, each under the heading or the first cell",
+"that groups it: { file, label, group, line }."
+],["lib/kits/README.md"],[]],
+
+["comment","sparks.md: each voice's attitude in a line, by its sheet's file name.",[],["sparks.md"]],
+
+["comment","One document, so one tab, which the page draws without a tab row.",[],[]]
+]],
 ["lib/kits/pill-drag.js",[
 ["header",[
 "kits/pill-drag.js: drag a pill onto a drop zone by mouse or by finger,",
@@ -80051,7 +80121,9 @@
 "                                claude.ai id), emoji",
 "  Programs.standing(sources)    the standing sessions HOME declares outside",
 "                                any program (`standing`): key, repo, name,",
-"                                label, emoji, session, scope",
+"                                label, emoji, session, scope, persona (its",
+"                                folder's name under personas/, where `page` is",
+"                                the role page there, else '')",
 "  Programs.detailOf(r, nodes, edges, owners, bands)",
 "                                a jobs diagram's row as its card, { title,",
 "                                rows }: what alpineComponents/diagram-map.js",
@@ -81493,6 +81565,26 @@
 ["comment","where the reader is as the deck closes",[],[]],
 
 ["comment","a grid destroyed while the deck was open",[],[]]
+]],
+["lib/kits/record-models.js",[
+["header",[
+"kits/record-models.js: what each kind of record in the estate is, apart from any page that shows it (window.RecordModels).",
+"A page's data model (kits/view-declarations.js) lists the files a page reads.",
+"A record's model states what one record holds and which other records it is",
+"tied to, so every page that shows the record can use one statement.",
+"",
+"  RecordModels.KINDS          { kind: model }",
+"  RecordModels.of(kind, rec, back) -> the model with its counts for one record,",
+"                               as the FAB's Data tab draws it; `back` is the",
+"                               record's backlinks, or null before they are read",
+"",
+"A model: { name, key, parts, links }. A part belongs to the record and goes",
+"with it. A link names another record by that record's own key: `to` what it",
+"points to, `by` the key, `kept` 'field' where the record has a field for it",
+"and 'text' where it is found in the prose. What points at the record is not",
+"kept in it: it is derived from the other records' links",
+"(state/connected-web/backlinks in web-tools-private)."
+],[],[]]
 ]],
 ["lib/kits/redact.js",[
 ["header",[
@@ -96683,6 +96775,11 @@
 "page's fill says this record does not have."
 ],[],[]],
 
+["comment",[
+"The record a page shows, as kits/record-models.js counts it: what it",
+"holds and what it is tied to. The Data tab draws it above the files read."
+],[],[]],
+
 ["comment","Drop one refresh (a view's component leaving) or the whole entry.",[],[]],
 
 ["comment","The views with a search prefix, in declaration order: quick-find's lane.",[],[]],
@@ -109561,6 +109658,14 @@
 
 ["comment","{t, method, url, host, kind, bytes}",[],[]]
 ]],
+["node/render/no-fab.mjs",[
+["header",[
+"Styles for a picture without the floating button (the FAB). A page keeps no",
+"room for it (node/test/fab-no-clearance.test.mjs), and a picture that shows",
+"it over the page invites the reader of the picture to make some. The style",
+"lasts for the picture alone, reaches framed pages, and moves nothing."
+],[],[]]
+]],
 ["node/render/page-measures.mjs",[
 ["header",[
 "Run the page-measures pass (screenshot.mjs --measure) over a set of pages",
@@ -117236,6 +117341,11 @@
 "      [--query <k=v&...>] [--hash <fragment>] [--out <png>] [--width N]",
 "      [--height N] [--wait MS] [--full] [--touch] [--scale N] [--script <file>]",
 "      [--eval <js>] [--measure] [--clip <selector>] [--now <ISO time>]",
+"      [--fab]",
+"",
+"The floating button (the FAB) is left out of the picture, since a page keeps",
+"no room for it and need not be judged with it on top. --fab shows it. So does",
+"a page, --script or --clip that names it, which is a picture of the button.",
 "",
 "--now starts the page's clock at that time, and it runs on from there: two",
 "pictures of one page then show the same time, whenever each was taken.",
@@ -117286,6 +117396,8 @@
 "`wrote: <png>` is printed for a picture this run made. A run that made none",
 "says so and exits 1, and leaves an earlier picture of that name as it was."
 ],[],[]],
+
+["comment","Whether the picture shows the floating button (--fab in the header).",[],[]],
 
 ["comment",[
 "In --build mode, rewrite the page's entry.js import to the local dist build",
@@ -133026,7 +133138,7 @@
 "layout for the sake of the FAB.\"",
 "",
 "The test reads every .js and .html file under lib/, app/ and pages/ and",
-"fails on five signs of such room:",
+"fails on six signs of such room:",
 "  1. a padding, margin or scroll-margin class or style computed from --fab-bottom;",
 "  2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);",
 "  3. a comment line that names the launcher (FAB, launcher, floater, floating",
@@ -133039,6 +133151,9 @@
 "  5. a comment that names the launcher, with an `edge:` over 8px in one of the",
 "     two lines of code after it. That is the margin PanelTip.place",
 "     (lib/kits/panel-tip.js) keeps, 8px by default, and it already ends above the bar.",
+"  6. an empty element hidden from readers (aria-hidden) and 40px or more wide",
+"     or high, with no colour, border or picture: a spacer. Comments are not",
+"     asked, since the inspection page kept the button's room this way unsaid.",
 "Room that says nothing of what it is for, such as a bare pb-24 or a height",
 "short of the window's, is not seen.",
 "Setting --fab-bottom itself moves the launcher, not the page, and passes."
@@ -133047,6 +133162,8 @@
 ["comment","The widest right or bottom padding or margin a line of code sets, in px.",[],[]],
 
 ["comment","The margin a line of code gives PanelTip.place, in px.",[],[]],
+
+["comment","An empty, hidden element with nothing to draw: the px it holds open, else 0.",[],[]],
 
 ["comment","The hits of one file's text, each `<line> <what>`.",[],[]]
 ]],
@@ -139802,11 +139919,13 @@
 
 ["comment","Thirty-one lists beside the coded units, two of them out of the alphabet's order.",[],[]],
 
-["comment","The rows in reading order, Collection once: each has a card, and each card a row.",[],[]],
+["comment","The rows in reading order: each has a card, and each card a row.",[],[]],
 
 ["comment","A swipe, once the strip has come to the card picked.",[],[]],
 
 ["comment","Full screen: a slide moves the list, and closing leaves the last card read.",[],[]],
+
+["comment","A link made to a term the tree had before opens the one that took its place.",[],[]],
 
 ["comment","A link to a control of the frame opens Frame's card at it.",[],[]],
 
@@ -140118,7 +140237,9 @@
 
 ["comment","Each page's phone, drawn as its own arrangement and named.",[],[]],
 
-["comment","The words on a pattern's drawing, and how many shapes stand on it besides its frame.",[],[]]
+["comment","The words on each drawing, and how many shapes stand on it besides its frame.",[],[]],
+
+["comment","A pattern's drawing shows the parts its card lists, bar the optional ones.",[],[]]
 ]],
 ["node/test/map-view-use-ref.test.mjs",[
 ["header",[
@@ -144140,6 +144261,13 @@
 
 ["comment","another tab, which does not let go",[],[]]
 ]],
+["node/test/personas-view.test.mjs",[
+["header",[
+"The Personas view (lib/alpineComponents/personas.js, lib/kits/personas.js) mounted",
+"against a stub registry: a persona is listed once, a cabinet member's page has a tab",
+"for each file its folder holds, and a file that cannot be read is named."
+],[],[]]
+]],
 ["node/test/picture-scripts.test.mjs",[
 ["header",[
 "The scripts that keep pictures of the app (node/build/*-shots.mjs) and the",
@@ -146639,6 +146767,9 @@
 "what the tone was for: the host saying this deck is what most readers came",
 "to do. Ghost still earns its colour on hover instead of at rest."
 ],[],[]]
+]],
+["node/test/record-models.test.mjs",[
+["header","kits/record-models.js: an inquiry's own model, counted for one record.",[],[]]
 ]],
 ["node/test/redact.test.mjs",[
 ["header",[
@@ -149751,8 +149882,6 @@
 ["comment","A transcript shorter than what was read is a different file: start over.",[],[]],
 
 ["comment","A folder that is a number, which main() cannot read past.",[],[]],
-
-["comment","The role page is in the registry; public-github-links keeps its address out of this file.",[],[]],
 
 ["comment","The session's first call, and its first wording in a proposition with old decisions.",[],[]],
 
@@ -190168,8 +190297,8 @@
 "program declaration in the archive's .web-tools.json names as its `session`,",
 "closes on that program's emoji, linking that program's page rather than the",
 "Sessions program's; the line carries no program name. A session that holds a role of the owner's cast,",
-"an entry of `standing` with a `page`, closes on the role's emoji, linking that",
-"page in web-tools-private. The cloud id is",
+"an entry of `standing` with a `page`, closes on the role's emoji, linking the",
+"persona's page in the app, or the program whose folder holds that `page`. The cloud id is",
 "CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared",
 "`session_<id>` by the part after the first underscore; it is the id a claude.ai",
 "link carries, which a /clear does not change. The declarations are read from",
@@ -190288,12 +190417,16 @@
 "with `group` \"standing\", the role of the owner's cast."
 ],[],[]],
 
-["comment","The repository a standing role's `page` is a path in.",[],[]],
+["comment",[
+"A standing role's `page` with a page in the Web Tools app: a cabinet member's",
+"role page, or a document in a program's folder."
+],[],[]],
 
 ["docstring",[
 "The closing link: the emoji of the program it links, else `‹⋯›`. A",
 "session holding a role of the owner's cast closes on the role's emoji,",
-"linking the role's page."
+"linking the persona's page, or the program whose folder holds the role",
+"page."
 ],[],[]],
 
 ["comment","── The checkouts, and what moved in them ───────────────────────────────────",[],[]],

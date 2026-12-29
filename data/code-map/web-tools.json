@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5494,
-   "bytes": 318835,
+   "lines": 5543,
+   "bytes": 321828,
    "tests": 138,
    "reads": [
     "state/activity.json",
@@ -340,8 +340,8 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1291,
-   "bytes": 91792,
+   "lines": 1290,
+   "bytes": 91712,
    "tests": 6,
    "boot": "prebuild"
   },
@@ -743,7 +743,7 @@
    "family": "loader",
    "lines": 478,
    "bytes": 25763,
-   "tests": 140,
+   "tests": 141,
    "bundle": {
     "app": {
      "raw": 16792,
@@ -1547,17 +1547,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1553,
-   "bytes": 110818,
+   "lines": 1563,
+   "bytes": 111327,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 94860,
-     "gz": 23916
+     "raw": 95241,
+     "gz": 24031
     },
     "lib": {
-     "raw": 94860,
-     "gz": 23916
+     "raw": 95241,
+     "gz": 24031
     }
    },
    "reads": [
@@ -1931,17 +1931,17 @@
    "path": "lib/alpineComponents/map-model.js",
    "layer": "component",
    "family": "alpineComponents/map-model",
-   "lines": 350,
-   "bytes": 28502,
+   "lines": 377,
+   "bytes": 33479,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 23183,
-     "gz": 7178
+     "raw": 28386,
+     "gz": 8624
     },
     "lib": {
-     "raw": 23183,
-     "gz": 7178
+     "raw": 28386,
+     "gz": 8624
     }
    }
   },
@@ -2429,6 +2429,24 @@
     "path-descend",
     "path-pick"
    ]
+  },
+  {
+   "path": "lib/alpineComponents/personas.js",
+   "layer": "component",
+   "family": "alpineComponents/personas",
+   "lines": 188,
+   "bytes": 14229,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 13104,
+     "gz": 3748
+    },
+    "lib": {
+     "raw": 13104,
+     "gz": 3748
+    }
+   }
   },
   {
    "path": "lib/alpineComponents/powershell-file.js",
@@ -3711,7 +3729,7 @@
    "family": "shared:both",
    "lines": 83,
    "bytes": 3706,
-   "tests": 103,
+   "tests": 104,
    "bundle": {
     "app": {
      "raw": 2287,
@@ -4347,17 +4365,17 @@
    "path": "lib/kits/fab-data.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 153,
-   "bytes": 14232,
+   "lines": 194,
+   "bytes": 18310,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 12446,
-     "gz": 3649
+     "raw": 16779,
+     "gz": 4130
     },
     "lib": {
-     "raw": 12446,
-     "gz": 3649
+     "raw": 16779,
+     "gz": 4130
     }
    }
   },
@@ -4690,17 +4708,17 @@
    "path": "lib/kits/fab-search.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 828,
-   "bytes": 60791,
+   "lines": 827,
+   "bytes": 60743,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 47293,
-     "gz": 11519
+     "raw": 47238,
+     "gz": 11500
     },
     "lib": {
-     "raw": 47293,
-     "gz": 11519
+     "raw": 47238,
+     "gz": 11500
     }
    }
   },
@@ -5079,7 +5097,7 @@
    "family": "shared:both",
    "lines": 929,
    "bytes": 58678,
-   "tests": 20,
+   "tests": 21,
    "bundle": {
     "app": {
      "raw": 44077,
@@ -5914,6 +5932,27 @@
    }
   },
   {
+   "path": "lib/kits/personas.js",
+   "layer": "kit",
+   "family": "alpineComponents/personas",
+   "lines": 97,
+   "bytes": 7275,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 6050,
+     "gz": 2258
+    },
+    "lib": {
+     "raw": 6050,
+     "gz": 2258
+    }
+   },
+   "reads": [
+    "docs/agents.csv"
+   ]
+  },
+  {
    "path": "lib/kits/pill-drag.js",
    "layer": "kit",
    "family": "shared:app",
@@ -6232,17 +6271,17 @@
    "path": "lib/kits/programs.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 588,
-   "bytes": 38615,
-   "tests": 10,
+   "lines": 591,
+   "bytes": 38869,
+   "tests": 11,
    "bundle": {
     "app": {
-     "raw": 24673,
-     "gz": 7606
+     "raw": 24782,
+     "gz": 7650
     },
     "lib": {
-     "raw": 24673,
-     "gz": 7606
+     "raw": 24782,
+     "gz": 7650
     }
    }
   },
@@ -6401,6 +6440,24 @@
    }
   },
   {
+   "path": "lib/kits/record-models.js",
+   "layer": "kit",
+   "family": "alpineComponents/inquiry-brief",
+   "lines": 50,
+   "bytes": 3176,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 2291,
+     "gz": 915
+    },
+    "lib": {
+     "raw": 2291,
+     "gz": 915
+    }
+   }
+  },
+  {
    "path": "lib/kits/redact.js",
    "layer": "kit",
    "family": "alpineComponents/stage",
@@ -6441,7 +6498,7 @@
    "family": "kits/repo-*",
    "lines": 309,
    "bytes": 17944,
-   "tests": 101,
+   "tests": 102,
    "bundle": {
     "app": {
      "raw": 7879,
@@ -7689,17 +7746,17 @@
    "path": "lib/kits/view-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 441,
-   "bytes": 24884,
+   "lines": 445,
+   "bytes": 25253,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 15157,
-     "gz": 4774
+     "raw": 15383,
+     "gz": 4832
     },
     "lib": {
-     "raw": 15157,
-     "gz": 4774
+     "raw": 15383,
+     "gz": 4832
     }
    }
   },
@@ -8690,8 +8747,8 @@
    "path": "node/build/repo-pages-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 189,
-   "bytes": 9173,
+   "lines": 190,
+   "bytes": 9235,
    "tests": 1,
    "invocation": "argv"
   },
@@ -9114,7 +9171,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 190,
-   "bytes": 11110,
+   "bytes": 11124,
    "tests": 1,
    "invocation": "imported"
   },
@@ -9164,6 +9221,15 @@
    "invocation": "argv"
   },
   {
+   "path": "node/render/no-fab.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 5,
+   "bytes": 406,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/page-measures.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -9194,8 +9260,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 374,
-   "bytes": 20271,
+   "lines": 386,
+   "bytes": 20982,
    "tests": 7,
    "invocation": "npm:shot"
   },
@@ -10265,8 +10331,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 929,
-   "bytes": 44203,
+   "lines": 932,
+   "bytes": 44489,
    "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -10846,7 +10912,8 @@
    "kind": "household",
    "layer": "component",
    "files": [
-    "lib/alpineComponents/inquiry-brief.js"
+    "lib/alpineComponents/inquiry-brief.js",
+    "lib/kits/record-models.js"
    ],
    "head": "lib/alpineComponents/inquiry-brief.js"
   },
@@ -11233,6 +11300,17 @@
     "lib/alpineComponents/path-picker.js"
    ],
    "head": "lib/alpineComponents/path-picker.js"
+  },
+  {
+   "key": "alpineComponents/personas",
+   "title": "personas",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/personas.js",
+    "lib/kits/personas.js"
+   ],
+   "head": "lib/alpineComponents/personas.js"
   },
   {
    "key": "alpineComponents/powershell-file",
@@ -12352,6 +12430,7 @@
     "node/render/net-wait-sweep.mjs",
     "node/render/net-wait.mjs",
     "node/render/netlog.mjs",
+    "node/render/no-fab.mjs",
     "node/render/page-measures.mjs",
     "node/render/preview.mjs",
     "node/render/route-audit.mjs",
@@ -12605,6 +12684,11 @@
   {
    "from": "app/index.html",
    "to": "lib/alpineComponents/map.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/alpineComponents/personas.js",
    "kind": "mounts"
   },
   {
@@ -13979,6 +14063,11 @@
   },
   {
    "from": "lib/alpineComponents/inquiry-brief.js",
+   "to": "lib/kits/record-models.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/inquiry-brief.js",
    "to": "lib/kits/title-tip.js",
    "kind": "loads"
   },
@@ -14635,6 +14724,21 @@
   {
    "from": "lib/alpineComponents/matter-brief.js",
    "to": "lib/kits/word-counts.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/personas.js",
+   "to": "lib/alpineComponents/viewer.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/personas.js",
+   "to": "lib/kits/personas.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/personas.js",
+   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
@@ -19143,6 +19247,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/repo-pages-shots.mjs",
+   "to": "node/render/no-fab.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/sample-workbook.mjs",
    "to": "node/build/commit-rules.mjs",
    "kind": "calls"
@@ -19675,6 +19784,11 @@
   {
    "from": "node/render/screenshot.mjs",
    "to": "node/render/measure.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/screenshot.mjs",
+   "to": "node/render/no-fab.mjs",
    "kind": "calls"
   },
   {
@@ -20588,6 +20702,14 @@
     "lib/kits/program-search.js",
     "lib/kits/program-talk.js",
     "lib/alpineComponents/idea-board.js"
+   ]
+  },
+  {
+   "key": "personas",
+   "files": [
+    "lib/alpineComponents/personas.js",
+    "lib/kits/personas.js",
+    "lib/kits/programs.js"
    ]
   },
   {

@@ -64,8 +64,8 @@ THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
 program declaration in the archive's .web-tools.json names as its `session`,
 closes on that program's emoji, linking that program's page rather than the
 Sessions program's; the line carries no program name. A session that holds a role of the owner's cast,
-an entry of `standing` with a `page`, closes on the role's emoji, linking that
-page in web-tools-private. The cloud id is
+an entry of `standing` with a `page`, closes on the role's emoji, linking the
+persona's page in the app, or the program whose folder holds that `page`. The cloud id is
 CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 `session_<id>` by the part after the first underscore; it is the id a claude.ai
 link carries, which a /clear does not change. The declarations are read from
@@ -260,19 +260,22 @@ def standing(environ, group="programs"):
     return None
 
 
-# The repository a standing role's `page` is a path in.
-ROLE_REPO = "mehrlander/web-tools-private"
+# A standing role's `page` with a page in the Web Tools app: a cabinet member's
+# role page, or a document in a program's folder.
+ROLE_PAGE = re.compile(r"(?:personas/(?P<persona>[\w-]+)/role\.md|programs/(?P<program>[\w-]+)/.+)")
 
 
 def closing(environ):
     """The closing link: the emoji of the program it links, else `‹⋯›`. A
     session holding a role of the owner's cast closes on the role's emoji,
-    linking the role's page."""
+    linking the persona's page, or the program whose folder holds the role
+    page."""
     program = standing(environ)
     role = None if program else standing(environ, "standing")
-    if role and role.get("page"):
+    page = ROLE_PAGE.fullmatch(str(role.get("page") or "")) if role else None
+    if page:
         emoji = str(role.get("emoji") or "").strip()
-        return f"[{emoji or '`‹⋯›`'}]({cite('file', repo=ROLE_REPO, path=str(role['page']))})"
+        return f"[{emoji or '`‹⋯›`'}]({cite(page.lastgroup, name=page[page.lastgroup])})"
     name = program["name"] if program else "sessions"
     if not program:
         program = next((p for p in declarations(environ) if p.get("name") == name), {})

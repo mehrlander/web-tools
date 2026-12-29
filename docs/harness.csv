@@ -111,6 +111,7 @@ node/render/net-wait-calibrate.mjs,,node/render,58,npm:net-wait:calibrate,,,yes,
 node/render/net-wait-sweep.mjs,,node/render,270,npm:net-wait,.github/workflows/net-wait.yml,,yes,no,yes
 node/render/net-wait.mjs,,node/render,300,imported,node/render/net-wait-calibrate.mjs;node/render/net-wait-sweep.mjs;node/test/,node/render/net-wait-calibrate.mjs;node/render/net-wait-sweep.mjs;node/test/,no,no,yes
 node/render/netlog.mjs,"the Chromium request log: what a load costs by host and endpoint, writes blocked; the boot-cost measure",node/render,120,argv,,,no,yes,yes
+node/render/no-fab.mjs,,node/render,5,imported,node/build/repo-pages-shots.mjs;node/render/screenshot.mjs,node/build/repo-pages-shots.mjs;node/render/screenshot.mjs,no,no,yes
 node/render/page-measures.mjs,,node/render,130,npm:page-measures,.github/workflows/page-measures.yml,,yes,no,yes
 node/render/preview.mjs,"the jsdom logic render: run the full gh.load chain, mount Alpine, report state; no pixels",node/render,370,npm:preview,,,yes,yes,yes
 node/render/route-audit.mjs,,node/render,530,argv,node/test/,node/test/,yes,no,yes

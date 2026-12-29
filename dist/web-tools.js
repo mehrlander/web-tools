@@ -26794,7 +26794,17 @@ document.addEventListener('alpine:init', function () {\n\
       this.look();\n\
       if (this.pane === 'record') this.renderRecord();\n\
  \n\
+      this.sayModel();\n\
       await Promise.all([this.loadSessions(), this.loadPrs(), this.loadCalls(), this.loadRelated(), this.loadBacklinks()]);\n\
+      this.sayModel();\n\
+    },\n\
+ \n\
+\n\
+    async sayModel() {\n\
+      const D = window.ViewDeclarations;\n\
+      if (D?.modelId?.() !== 'page/inquiry') return;\n\
+      if (!window.RecordModels) await window.gh.load('kits/record-models.js');\n\
+      D.showRecord?.('page/inquiry', window.RecordModels.of('inquiry', this.rec, this.backlinks));\n\
     },\n\
  \n\
  \n\
@@ -37991,8 +38001,8 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
 (window.__mapParts = window.__mapParts || {}).lifetimes = true;\n\
 ",
   "lib/alpineComponents/map-model.js": "\n\
-\n\
  \n\
+\n\
 \n\
  \n\
 function registerMapModel() {\n\
@@ -38008,7 +38018,7 @@ function registerMapModel() {\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -38023,45 +38033,73 @@ function registerMapModel() {\n\
     } = window.MapUi;\n\
 \n\
  \n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    const SIMPLE = ['figure', 'document', 'fields', 'tool'], COLLECTION = ['list', 'card-grid', 'grid', 'deck-page'];\n\
+    const MODEL_LEVELS = {\n\
+      pattern: { name: 'Pattern', gloss: 'the setup of a whole page: its parts and their arrangement; each page has one. A part marked ? is optional', arrange: {\n\
+        position: 'where each part stands: beside, over, or filling the page', link: 'what a pick, a swipe or a scroll in one part does in another', order: 'which part comes first' } },\n\
+      part: { name: 'Part', gloss: 'a named region of a page: its objects and their arrangement. An object marked ? is optional' },\n\
+      object: { name: 'Object', gloss: 'what a part shows: one simple object, or a collection of objects; it stands in place, or is shown over the page' },\n\
+      simple: { name: 'Simple', gloss: 'one object, not made of items' },\n\
+      collection: { name: 'Collection', gloss: 'a run of items, each an object', holds: [['level:object', 'each item']] },\n\
+    };\n\
 \n\
-    const MODEL_FAMILIES = {\n\
-      object: { name: 'Object', gloss: 'one object, drawn whole; the Body patterns that draw one', codes: ['figure', 'document', 'fields', 'tool'] },\n\
-      collection: { name: 'Collection', gloss: 'a run of items; the Body patterns that draw one', codes: ['list', 'card-grid', 'grid', 'deck-page'] },\n\
-      arrangement: { name: 'Arrangement', gloss: 'objects and collections together, or whole views held; the Body patterns that draw one',\n\
-        codes: ['list-detail', 'header-swiper', 'linked-swiper', 'source-beside', 'list-stack', 'app-split', 'host'] },\n\
+\n\
+    const MODEL_PARTS = {\n\
+      list: { holds: [['level:collection', 'the items to pick from']] },\n\
+      detail: { holds: [['level:object', 'one item of the list, in full']] },\n\
+      main: { name: 'Main region', proposed: true, gloss: 'the one region of a page that shows a single object', holds: [['level:object', 'one, of any kind']] },\n\
+      header: { name: 'Header', proposed: true, gloss: 'a fixed region about a set of materials: a judgment, a guide or a question',\n\
+        holds: [['body:document', 'the guide or the question'], ['body:tool?', 'where the reader answers']],\n\
+        arrange: { position: 'Document over Tool', order: 'Document, Tool' } },\n\
+      strip: { name: 'Strip', proposed: true, gloss: 'the materials, a card each, swiped sideways', holds: [['level:collection', 'the cards']] },\n\
+      reader: { name: 'Reader', proposed: true, gloss: 'the document that is cited', holds: [['body:document', 'the source']] },\n\
+      material: { name: 'Material', proposed: true, gloss: 'what cites the document', holds: [['level:object', 'one, of any kind']] },\n\
+      pane: { name: 'Pane', proposed: true, gloss: 'a region that holds another page whole', holds: [['level:pattern', 'the held page has its own']] },\n\
     };\n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-    const patterns = f => MODEL_FAMILIES[f].codes.map(c => ({ key: 'body:' + c, pattern: true }));\n\
+    const MODEL_SETUPS = {\n\
+      'pattern:single': { parts: ['part:main', 'dim:frame?'], arrange: { position: 'Frame over Main region, or beside it', link: 'a control in Frame changes what Main region holds', order: 'Frame, Main region' } },\n\
+      'body:list-detail': { parts: ['part:list', 'part:detail', 'dim:frame?'], arrange: { position: 'List beside Detail, or over it', link: 'a pick in List redraws Detail', order: 'List, Detail' } },\n\
+      'body:linked-swiper': { parts: ['part:list', 'part:detail', 'dim:frame?'], arrange: { position: 'List beside Detail, or over it', link: 'a pick in List moves Detail, and a swipe of Detail moves the pick', order: 'List, Detail' } },\n\
+      'body:header-swiper': { parts: ['part:header', 'part:strip', 'dim:frame?'], arrange: { position: 'Header over Strip', link: 'none', order: 'Header, Strip' } },\n\
+      'body:source-beside': { parts: ['part:reader', 'part:material', 'dim:frame?'], arrange: { position: 'Reader beside Material, with a drag-splitter between them', link: 'a cited item in Material opens its place in Reader', order: 'Reader, Material' } },\n\
+      'body:list-stack': { parts: ['part:list', 'dim:frame?'], many: 'part:list', arrange: { position: 'each List over the next, in fixed shares of the page', link: 'none: each scrolls on its own' } },\n\
+      'body:app-split': { parts: ['part:pane', 'dim:frame?'], many: 'part:pane', arrange: { position: 'two Panes side by side', link: 'none: each has its own address' } },\n\
+      'body:host': { parts: ['part:pane', 'dim:frame?'], arrange: { position: 'Pane fills the page' } },\n\
+    };\n\
+    const bare = k => k.replace(/\\?$/, '');\n\
+    const kids = keys => keys.map(key => ({ key, leaf: true }));\n\
     const MODEL_TREE = { title: 'Shell', sub: 'bars and buttons around a page', kids: [\n\
-      { title: 'Page', kids: [\n\
-        { key: 'dim:frame', sub: 'tabs, lede, search, chips', tone: 'accent', aka: 'chrome' },\n\
-        { key: 'dim:body', sub: 'what the page shows, one of:', tone: 'info', aka: 'content', kids: [\n\
-          { key: 'family:object', sub: 'one object', tone: 'secondary', kids: [\n\
-            ...patterns('object'), { key: 'family:collection', sub: 'inside some objects', tone: 'primary' }] },\n\
-          { key: 'family:collection', sub: 'a run of items', tone: 'primary', kids: [\n\
-            ...patterns('collection'), { key: 'part:item', sub: 'an object', tone: 'secondary' }] },\n\
-          { key: 'family:arrangement', sub: 'parts put together', kids: patterns('arrangement') },\n\
-        ] },\n\
+      { title: 'Page', sub: 'has one pattern', kids: [\n\
+        { key: 'level:pattern', sub: 'parts, arranged', kids: [...kids(Object.keys(MODEL_SETUPS)),\n\
+          { key: 'level:part', sub: 'objects, arranged', kids: [{ key: 'dim:frame', leaf: true, sub: 'eleven controls' }, ...kids(Object.keys(MODEL_PARTS).map(k => 'part:' + k)),\n\
+            { key: 'level:object', sub: 'in or over the page', tone: 'secondary', kids: [\n\
+              { key: 'level:simple', kind: true, tone: 'secondary', kids: kids(SIMPLE.map(c => 'body:' + c)) },\n\
+              { key: 'level:collection', kind: true, sub: 'of objects', tone: 'primary', kids: kids(COLLECTION.map(c => 'body:' + c)) }] }] }] },\n\
       ] },\n\
-      { title: 'Overlay', sub: 'opens over a page' },\n\
     ] };\n\
+ \n\
+    const MODEL_WAS = { 'dim:body': 'level:pattern', 'family:arrangement': 'level:pattern', 'family:object': 'level:simple', 'family:collection': 'level:collection', 'part:item': 'level:collection' };\n\
 \n\
  \n\
+ \n\
+\n\
     const MODEL_NODES = (function walk(n, more) {\n\
-      return [{ ...n, depth: more.length, more }, ...(n.kids || []).flatMap((k, i) => walk(k, [...more, i < n.kids.length - 1]))];\n\
+      const down = i => n.kids.slice(i + 1).some(k => !k.leaf && !k.kind);\n\
+      return [{ ...n, depth: more.length, more }, ...(n.kids || []).flatMap((k, i) => walk(k, [...more, down(i)]))];\n\
     })(MODEL_TREE, []);\n\
-    const MODEL_TONE = { accent: 'bg-accent/10 border-accent/60', info: 'bg-info/10 border-info/60',\n\
-      secondary: 'bg-secondary/10 border-secondary/60', primary: 'bg-primary/10 border-primary/60 border-dashed' };\n\
- \n\
- \n\
+    const MODEL_TONE = { secondary: 'bg-secondary/10 border-secondary/60', primary: 'bg-primary/10 border-primary/60 border-dashed' };\n\
+\n\
+\n\
  \n\
 \n\
  \n\
@@ -38074,20 +38112,19 @@ function registerMapModel() {\n\
       return MODEL_NODES.map(n => {\n\
         const d = n.key && def(n.key);\n\
         if (n.key && !d) return '';\n\
-        const box = !d ? 'cursor-default border-transparent' : n.pattern ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
+        const box = !d ? 'cursor-default border-transparent' : n.leaf ? 'border-transparent' : MODEL_TONE[n.tone] || 'bg-base-100 border-base-content/30';\n\
         return `<div role=\"treeitem\" aria-level=\"${n.depth + 1}\" data-part=\"item\"${d ? ` data-row=\"${esc(n.key)}\" tabindex=\"-1\" aria-selected=\"false\"` : ' aria-disabled=\"true\"'} class=\"group flex items-center${d ? ' cursor-pointer' : ''}\">`\n\
-          + n.more.map((on, i) => rail(on, i === n.depth - 1)).join('')\n\
+          + n.more.map((on, i) => rail(on, i === n.depth - 1 && !n.leaf && !n.kind)).join('')\n\
           + `<span class=\"my-0.5 flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 text-base ${box}${d ? ' group-hover:border-primary group-data-lit:border-primary group-aria-selected:border-solid group-aria-selected:border-primary group-aria-selected:ring-2 group-aria-selected:ring-primary' : ''}\">`\n\
-          + `<span class=\"shrink-0${n.pattern ? '' : d ? ' font-semibold' : ' text-base-content/70'}\" data-part=\"title\">${esc(d ? d.name : n.title)}</span>`\n\
+          + `<span class=\"shrink-0${n.leaf ? '' : d ? ' font-semibold' : ' text-base-content/70'}\" data-part=\"title\">${esc(d ? d.name : n.title)}</span>`\n\
           + (n.sub ? `<span class=\"min-w-0 flex-1 truncate text-base-content/70\" data-part=\"summary\">${esc(n.sub)}</span>` : '')\n\
-          + (n.pattern ? `<span class=\"ml-auto shrink-0\">${modelPic(S, n.key.slice(5))}</span>` : '')\n\
+          + (n.leaf ? `<span class=\"ml-auto shrink-0\">${modelPic(S, n.key)}</span>` : '')\n\
           + '</span></div>';\n\
       }).join('');\n\
     };\n\
- \n\
+\n\
 \n\
     const modelSketches = () => {\n\
-      const g = (x, y, parts) => `<g transform=\"translate(${x},${y})\">${parts}</g>`;\n\
       const r = (x, y, w, h, cls, o = {}) => `<rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"${o.r ?? 2}\" stroke-width=\"${o.sw || 1}\" class=\"${cls}\"${o.dash ? ' stroke-dasharray=\"3 2\"' : ''}/>`;\n\
       const bar = (x, y, w, h, cls) => `<rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"1.5\" class=\"${cls}\"/>`;\n\
       const UG = {\n\
@@ -38099,7 +38136,7 @@ function registerMapModel() {\n\
       const CG = {\n\
         list: [0, 1, 2].map(j => r(4, 4 + j * 8, 32, 6, 'fill-base-100 stroke-violet-600')).join(''),\n\
         'card-grid': [0, 1, 2, 3].map(j => r(4 + (j % 2) * 17, 4 + (j >> 1) * 12, 15, 10, 'fill-base-100 stroke-violet-600')).join(''),\n\
-        grid: [0, 1, 2, 3].map(j => bar(4, 5 + j * 6, 32, 1.5, 'fill-blue-600')).join('') + [0, 1].map(j => bar(16 + j * 10, 4, 1.5, 22, 'fill-blue-600')).join(''),\n\
+        grid: bar(4, 4, 32, 3, 'fill-blue-600') + [0, 1, 2].map(j => r(4, 9 + j * 6, 32, 5, 'fill-base-100 stroke-violet-600')).join('') + [0, 1].map(j => bar(14 + j * 11, 4, 1.5, 22, 'fill-blue-600')).join(''),\n\
         'deck-page': r(5, 3, 30, 24, 'fill-base-100 stroke-violet-600', { sw: 1.2 }),\n\
       };\n\
 \n\
@@ -38107,74 +38144,72 @@ function registerMapModel() {\n\
       const U = o => r(0, 0, 40, 30, C.unit, { r: 4, sw: 1.5, ...o }), L = (x, y, w, h) => r(x, y, w, h, C.coll, { r: 3, sw: 1.5, dash: true });\n\
       const V = (x, y, w, h) => r(x, y, w, h, C.unit, { r: 3, sw: 1.5 }), N = (x, y, w, h) => r(x, y, w, h, 'fill-base-200 stroke-base-content/40', { r: 3, sw: 1.5 });\n\
       const lines = (x, y, w, n) => Array.from({ length: n }, (_, j) => bar(x, y + j * 6, w, 2.5, 'fill-base-content/40')).join('');\n\
-      return { r, g,\n\
-        object: Object.fromEntries(Object.entries(UG).map(([k, p]) => [k, U() + p])),\n\
-        collection: Object.fromEntries(Object.entries(CG).map(([k, p]) => [k, L(0, 0, 40, 30) + p])),\n\
-\n\
-        joins: {\n\
-          'list-detail': L(0, 0, 40, 30) + V(44, 0, 40, 30),\n\
-          'header-swiper': V(0, 0, 84, 10) + L(0, 13, 84, 19) + strip(4, 16, 76, 13),\n\
-          'linked-swiper': L(0, 0, 30, 30) + L(34, 0, 50, 30) + strip(37, 4, 44, 22),\n\
-          'source-beside': V(0, 0, 40, 30) + lines(6, 7, 28, 3) + V(44, 0, 40, 30),\n\
-          'list-stack': L(0, 0, 84, 9) + L(0, 11, 84, 9) + L(0, 22, 84, 9),\n\
-        },\n\
-\n\
-        holds: {\n\
-          'app-split': N(0, 0, 40, 30) + N(44, 0, 40, 30),\n\
-          host: N(0, 0, 84, 30) + r(6, 5, 72, 20, 'fill-base-100 stroke-base-content/40'),\n\
+      const keyed = (rows, base) => Object.fromEntries(Object.entries(rows).map(([k, p]) => ['body:' + k, base + p]));\n\
+      return {\n\
+        one: { ...keyed(UG, U()), ...keyed(CG, L(0, 0, 40, 30)),\n\
+          'part:list': L(0, 0, 40, 30) + lines(6, 7, 28, 3), 'part:detail': V(0, 0, 40, 30), 'part:main': V(0, 0, 40, 30),\n\
+          'part:header': V(0, 0, 40, 12), 'part:strip': L(0, 0, 40, 30) + strip(4, 5, 32, 20), 'part:reader': V(0, 0, 40, 30) + lines(6, 7, 28, 3), 'part:material': V(0, 0, 40, 30),\n\
+          'part:pane': N(0, 0, 40, 30) + r(5, 5, 30, 20, 'fill-base-100 stroke-base-content/40'),\n\
+          'dim:frame': [0, 14, 28].map(x => N(x, 9, 12, 12)).join('') },\n\
+        wide: {\n\
+          'pattern:single': V(0, 0, 84, 30),\n\
+          'body:list-detail': L(0, 0, 40, 30) + V(44, 0, 40, 30),\n\
+          'body:header-swiper': V(0, 0, 84, 10) + L(0, 13, 84, 19) + strip(4, 16, 76, 13),\n\
+          'body:linked-swiper': L(0, 0, 30, 30) + strip(34, 0, 50, 30),\n\
+          'body:source-beside': V(0, 0, 40, 30) + lines(6, 7, 28, 3) + V(44, 0, 40, 30),\n\
+          'body:list-stack': L(0, 0, 84, 9) + L(0, 11, 84, 9) + L(0, 22, 84, 9),\n\
+          'body:app-split': N(0, 0, 40, 30) + N(44, 0, 40, 30),\n\
+          'body:host': N(0, 0, 84, 30) + r(6, 5, 72, 20, 'fill-base-100 stroke-base-content/40'),\n\
         } };\n\
     };\n\
-    const modelPic = (S, code) => {\n\
-      const one = S.object[code] || S.collection[code];\n\
-      return `<svg viewBox=\"-1 -1 ${one ? 42 : 86} 34\" class=\"block h-6 ${one ? 'w-8' : 'w-16'}\" aria-hidden=\"true\">${one || S.joins[code] || S.holds[code] || ''}</svg>`;\n\
+    const modelPic = (S, key) => {\n\
+      const one = S.one[key];\n\
+      return `<svg viewBox=\"-1 -1 ${one ? 42 : 86} 34\" class=\"block h-6 ${one ? 'w-8' : 'w-16'}\" aria-hidden=\"true\">${one || S.wide[key] || ''}</svg>`;\n\
     };\n\
-\n\
- \n\
  \n\
 \n\
 \n\
  \n\
-    const MODEL_PATTERNS = {\n\
-      figure: d => { d.u(8, 8, 138, 100, 'chart'); [[22, 46], [46, 28], [70, 60], [94, 38], [118, 20]].forEach(([x, h]) => d.ink(x, 100 - h, 16, h)); d.u(152, 8, 60, 100, 'legend'); },\n\
-      document: d => { d.u(8, 8, 204, 100, 'prose'); [34, 48, 62, 76, 90].forEach((y, i) => d.bar(18, y, i === 4 ? 110 : 184)); },\n\
-      fields: d => [8, 42, 76].forEach((y, i) => { d.u(8, y, 62, 28, i ? '' : 'label'); d.u(74, y, 138, 28, i ? '' : 'value'); }),\n\
-      tool: d => { d.u(8, 8, 204, 34, 'input'); d.u(8, 48, 204, 60, 'output'); },\n\
-      list: d => { d.p(8, 8, 204, 100, 'list'); [30, 55, 80].forEach(y => d.p(16, y, 188, 21, 'item', true)); },\n\
-      'card-grid': d => { d.p(8, 8, 204, 100, 'list'); [0, 1, 2, 3, 4, 5].forEach(i => d.p(16 + (i % 3) * 64, 28 + Math.floor(i / 3) * 38, 60, 34, 'item', true)); },\n\
-      grid: d => { d.c(8, 8, 204, 24, 'column headers'); [36, 61, 86].forEach((y, i) => d.c(8, y, 204, 21, i ? '' : 'row')); },\n\
-      'deck-page': d => { d.u(8, 8, 204, 84, 'card'); [0, 1, 2, 3].forEach(i => d.dot(98 + i * 9, 101, i === 1)); },\n\
-      'list-detail': d => { d.p(8, 8, 86, 100, 'list'); [30, 55, 80].forEach(y => d.p(14, y, 74, 21, 'item', true)); d.p(100, 8, 112, 100, 'detail', true); },\n\
-      'linked-swiper': d => { d.c(8, 8, 60, 100, 'list'); [32, 50, 68, 86].forEach(y => d.bar(15, y, 46)); d.c(74, 8, 138, 100, 'strip'); d.u(81, 30, 86, 70, 'card'); d.u(173, 30, 33, 70, ''); },\n\
-      'header-swiper': d => { d.u(8, 8, 204, 34, 'fixed region'); d.c(8, 48, 204, 60, 'strip'); d.u(60, 54, 92, 48, 'card'); d.u(158, 54, 48, 48, ''); },\n\
-      'source-beside': d => { d.u(8, 8, 94, 100, 'reader'); [34, 48, 62, 76].forEach(y => d.bar(16, y, 78)); d.rule(109); d.u(116, 8, 96, 100, 'material'); },\n\
-      'list-stack': d => [8, 43, 78].forEach(y => { d.c(8, y, 204, 30, 'list'); d.bar(60, y + 13, 140); }),\n\
-      'app-split': d => { d.r(8, 8, 99, 100, 'view'); d.r(113, 8, 99, 100, 'view'); },\n\
-      host: d => d.r(8, 8, 204, 100, 'held page'),\n\
+ \n\
+    const MODEL_DRAWN = {\n\
+      'body:figure': d => { d.u(8, 8, 138, 100, 'chart'); [[22, 46], [46, 28], [70, 60], [94, 38], [118, 20]].forEach(([x, h]) => d.ink(x, 100 - h, 16, h)); d.u(152, 8, 60, 100, 'legend'); },\n\
+      'body:document': d => { d.u(8, 8, 204, 100, 'prose'); [34, 48, 62, 76, 90].forEach((y, i) => d.bar(18, y, i === 4 ? 110 : 184)); },\n\
+      'body:fields': d => [8, 42, 76].forEach((y, i) => { d.u(8, y, 62, 28, i ? '' : 'label'); d.u(74, y, 138, 28, i ? '' : 'value'); }),\n\
+      'body:tool': d => { d.u(8, 8, 204, 34, 'input'); d.u(8, 48, 204, 60, 'output'); },\n\
+      'body:list': d => { d.c(8, 8, 204, 100, ''); [16, 46, 76].forEach(y => d.u(16, y, 188, 25, 'item')); },\n\
+      'body:card-grid': d => { d.c(8, 8, 204, 100, ''); [0, 1, 2, 3, 4, 5].forEach(i => d.u(16 + (i % 3) * 64, 16 + Math.floor(i / 3) * 44, 60, 38, 'item')); },\n\
+      'body:grid': d => { d.c(8, 8, 204, 24, 'column headers'); [36, 61, 86].forEach(y => d.u(8, y, 204, 21, 'item')); },\n\
+      'body:deck-page': d => { d.c(8, 8, 204, 100, ''); d.u(16, 16, 188, 74, 'item'); [0, 1, 2, 3].forEach(i => d.dot(98 + i * 9, 99, i === 1)); },\n\
+      'pattern:single': d => d.p(8, 8, 204, 100, 'main'),\n\
+      'body:list-detail': d => { d.p(8, 8, 86, 100, 'list', true); [32, 50, 68, 86].forEach(y => d.bar(15, y, 72)); d.p(100, 8, 112, 100, 'detail'); },\n\
+      'body:linked-swiper': d => { d.p(8, 8, 60, 100, 'list', true); [32, 50, 68, 86].forEach(y => d.bar(15, y, 46)); d.p(81, 8, 92, 100, 'detail'); d.u(179, 8, 33, 100, ''); },\n\
+      'body:header-swiper': d => { d.p(8, 8, 204, 34, 'header'); d.p(8, 48, 204, 60, 'strip', true); d.u(60, 54, 92, 48, ''); d.u(158, 54, 48, 48, ''); },\n\
+      'body:source-beside': d => { d.p(8, 8, 94, 100, 'reader'); [34, 48, 62, 76].forEach(y => d.bar(16, y, 78)); d.rule(109); d.p(116, 8, 96, 100, 'material'); },\n\
+      'body:list-stack': d => [8, 43, 78].forEach(y => { d.p(8, y, 204, 30, 'list', true); d.bar(60, y + 13, 140); }),\n\
+      'body:app-split': d => { d.p(8, 8, 99, 100, 'pane'); d.p(113, 8, 99, 100, 'pane'); },\n\
+      'body:host': d => d.p(8, 8, 204, 100, 'pane'),\n\
     };\n\
-    const modelPatternSvg = (code) => {\n\
-      const draw = MODEL_PATTERNS[code];\n\
+    const modelPatternSvg = (key, nameOf) => {\n\
+      const draw = MODEL_DRAWN[key];\n\
       if (!draw) return '';\n\
       const out = [], DASH = '[stroke-dasharray:5_3]';\n\
-      const text = (x, y, s, cls, mono) => out.push(`<text x=\"${x}\" y=\"${y}\" font-size=\"${mono ? 13 : 14}\" class=\"${cls}\"`\n\
-        + (mono ? ' font-family=\"ui-monospace, SFMono-Regular, Menlo, monospace\"' : '') + `>${esc(s)}</text>`);\n\
+      const text = (x, y, s, cls) => out.push(`<text x=\"${x}\" y=\"${y}\" font-size=\"14\" class=\"${cls}\">${esc(s)}</text>`);\n\
       const rect = (x, y, w, h, cls, r = 5) => out.push(`<rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"${r}\" stroke-width=\"1.2\" class=\"${cls}\"/>`);\n\
       draw({\n\
- \n\
 \n\
-        p: (x, y, w, h, name, inner) => { const c = name === 'list'; out.push(`<g data-model-part=\"${name}\" class=\"data-lit:[&_rect]:stroke-[3]\">`); rect(x, y, w, h, c ? C.coll + ' ' + DASH : inner ? 'fill-base-100 stroke-violet-600' : C.unit);\n\
-          text(x + 6, y + 16, name, c ? C.collInk : C.unitInk, true); out.push('</g>'); },\n\
-\n\
+        p: (x, y, w, h, part, coll) => { const key = 'part:' + part, pane = part === 'pane';\n\
+          out.push(`<g data-model-go=\"${key}\" class=\"cursor-pointer data-lit:[&_rect]:stroke-[3]\">`);\n\
+          rect(x, y, w, h, coll ? C.coll + ' ' + DASH : pane ? 'fill-base-200 stroke-base-content/40' : 'fill-base-100 stroke-violet-600');\n\
+          text(x + 6, y + 16, nameOf(key), coll ? C.collInk : pane ? 'fill-base-content/70' : C.unitInk); out.push('</g>'); },\n\
  \n\
         c: (x, y, w, h, name) => { rect(x, y, w, h, C.coll + ' ' + DASH); if (name) text(x + 6, y + 16, name, C.collInk); },\n\
         u: (x, y, w, h, name) => { rect(x, y, w, h, 'fill-base-100 stroke-violet-600'); if (name) text(x + 6, y + 16, name, C.unitInk); },\n\
-\n\
-        r: (x, y, w, h, name, inner) => { rect(x, y, w, h, inner ? 'fill-base-100 stroke-base-content/40' : 'fill-base-200 stroke-base-content/40'); if (name) text(x + 6, y + 16, name, 'fill-base-content/70'); },\n\
         bar: (x, y, w) => rect(x, y, w, 5, 'fill-base-content/20 stroke-transparent', 2),\n\
         ink: (x, y, w, h) => rect(x, y, w, h, 'fill-violet-600 stroke-transparent', 2),\n\
         dot: (x, y, on) => out.push(`<circle cx=\"${x}\" cy=\"${y}\" r=\"2.5\" class=\"${on ? 'fill-violet-600' : 'fill-base-content/30'}\"/>`),\n\
         rule: (x) => rect(x - 1, 8, 2, 100, 'fill-base-content/40 stroke-transparent', 0),\n\
       });\n\
-      return `<svg viewBox=\"0 0 220 116\" class=\"block w-full h-auto max-w-[17rem]\" font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif\" role=\"img\" aria-label=\"The pattern's regions\">`\n\
+      return `<svg viewBox=\"0 0 220 116\" class=\"block w-full h-auto max-w-[17rem]\" font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif\" role=\"img\" aria-label=\"Its regions\">`\n\
         + '<rect x=\"1\" y=\"1\" width=\"218\" height=\"114\" rx=\"8\" stroke-width=\"1.5\" class=\"fill-base-100 stroke-base-content/30\"/>' + out.join('') + '</svg>';\n\
     };\n\
 \n\
@@ -38209,17 +38244,16 @@ function registerMapModel() {\n\
       modelGo(term){\n\
         const frame = /^frame:/.test(term || '');\n\
         this.modelAt = frame ? term : '';\n\
-        this.modelSel = frame ? 'dim:frame' : term || '';\n\
+        this.modelSel = frame ? 'dim:frame' : MODEL_WAS[term] || term || '';\n\
       },\n\
       addressed({ term }) {\n\
         this.modelGo(term);\n\
         this.$nextTick(() => this.modelMount(this.$root.querySelector('[data-model-root]')));\n\
       },\n\
- \n\
- \n\
+\n\
       get modelRows(){\n\
         if (!this.patReg) return [];\n\
-        return [...new Set(MODEL_NODES.map(n => n.key).filter(Boolean))].map(k => this.modelLookup(k)).filter(Boolean);\n\
+        return MODEL_NODES.map(n => n.key).filter(Boolean).map(k => this.modelLookup(k)).filter(Boolean);\n\
       },\n\
       modelMount(root){\n\
         return this.strip(root, { sel: 'modelSel', rows: () => this.modelRows, id: t => t.key, name: t => ({ title: t.name }),\n\
@@ -38240,13 +38274,12 @@ function registerMapModel() {\n\
       },\n\
       _modelNext: null,\n\
       _modelLast: '',\n\
-\n\
  \n\
+\n\
       modelLight(e){\n\
         if (e && e.pointerType !== 'mouse') return;\n\
-        const on = e?.target.closest?.('[data-row], [data-model-go], [data-model-part]')?.dataset, term = on?.row || on?.modelGo;\n\
-        for (const el of this.$root.querySelectorAll('[data-model-root] :is([data-row], [data-model-part])'))\n\
-          el.toggleAttribute('data-lit', el.dataset.row ? el.dataset.row === term : el.dataset.modelPart === on?.modelPart);\n\
+        const key = el => el.dataset.row || el.dataset.modelGo, on = e?.target.closest?.('[data-row], [data-model-go]');\n\
+        for (const el of this.$root.querySelectorAll('[data-model-root] :is([data-row], [data-model-go])')) el.toggleAttribute('data-lit', !!on && key(el) === key(on));\n\
       },\n\
  \n\
  \n\
@@ -38258,7 +38291,7 @@ function registerMapModel() {\n\
           this._modelNext = go;\n\
           this.stripAt(root)?.closeDeck();\n\
         };\n\
-        if (!full && this.modelAt) this.$nextTick(() => el.querySelector('[data-model-at]')?.scrollIntoView({ block: 'nearest' }));\n\
+        if (!full && this.modelAt) this.$nextTick(() => el.querySelector('[data-model-at]')?.scrollIntoView({ block: 'center' }));\n\
       },\n\
  \n\
  \n\
@@ -38267,63 +38300,67 @@ function registerMapModel() {\n\
         const R = this.patReg;\n\
         if (!R || !key) return null;\n\
         const [src, id] = key.split(':');\n\
-        if (src === 'family') {\n\
-          const f = MODEL_FAMILIES[id];\n\
-          return f && { key, kind: 'Body patterns', name: f.name, gloss: f.gloss, test: '', family: id };\n\
-        }\n\
-        if (src === 'dim') {\n\
-          const d = (R.dims || []).find(r => r.dimension === id);\n\
-          return d && { key, kind: 'Dimension', name: d.name, gloss: d.holds, test: d.test, dim: id };\n\
-        }\n\
+        if (src === 'level') return MODEL_LEVELS[id] ? { ...MODEL_LEVELS[id], key, kind: '', test: '' } : null;\n\
+        if (key === 'pattern:single') return { key, kind: 'Pattern', name: 'Single object', proposed: true, gloss: 'one object is the whole of the page, under its controls', test: '' };\n\
         if (src === 'part') {\n\
-          const p = (R.parts || []).find(r => r.part === id);\n\
-          return p && { key, kind: 'Part', name: p.name, gloss: p.gloss, test: '', part: id };\n\
+          const p = MODEL_PARTS[id] && { ...MODEL_PARTS[id], ...(MODEL_PARTS[id].proposed ? {} : (R.parts || []).find(r => r.part === id)) };\n\
+          return p?.name ? { ...p, key, kind: 'Part', test: '' } : null;\n\
+        }\n\
+        if (key === 'dim:frame') {\n\
+          const d = (R.dims || []).find(r => r.dimension === id);\n\
+          return d ? { key, kind: 'Eleven parts', name: d.name, gloss: d.holds, test: d.test } : null;\n\
         }\n\
         const c = (R.codes || []).find(r => r.axis === src && r.code === id);\n\
-        return c && { key, kind: (R.dims || []).find(d => d.dimension === src)?.name || src, name: c.name, gloss: c.gloss, test: c.test, axis: src, code: id };\n\
+        return c ? { key, kind: src !== 'body' ? '' : MODEL_SETUPS[key] ? 'Pattern' : COLLECTION.includes(id) ? 'Collection' : 'Simple object',\n\
+          name: c.name, gloss: c.gloss, test: c.test, icon: c.icon, axis: src, code: id } : null;\n\
       },\n\
-\n\
+ \n\
+      modelUnits(axis, code){\n\
+        return (this.patReg.rows || []).filter(u => window.Csv.list(u[axis]).some(x => x.split(':')[0] === code)).sort((a, b) => a.label.localeCompare(b.label));\n\
+      },\n\
  \n\
 \n\
-      modelTerm(t){\n\
-        const R = this.patReg, rows = R.rows || [];\n\
-        const codesOf = (u, axis) => window.Csv.list(u[axis]).map(x => x.split(':')[0]);\n\
-        if (t.family) return { ...t, units: [], codes: MODEL_FAMILIES[t.family].codes.map(k => (R.codes || []).find(c => c.axis === 'body' && c.code === k)).filter(Boolean)\n\
-          .map(c => ({ key: 'body:' + c.code, name: c.name, n: rows.filter(u => codesOf(u, 'body').includes(c.code)).length })) };\n\
-        if (t.dim) return { ...t, units: [], codes: (R.codes || []).filter(c => c.axis === t.dim)\n\
-          .map(c => ({ ...c, key: t.dim + ':' + c.code, n: rows.filter(u => codesOf(u, t.dim).includes(c.code)).length })) };\n\
-        if (t.part) return { ...t, units: [], codes: (R.codes || []).filter(c => window.Csv.list(c.parts).some(p => p.replace(/\\?$/, '') === t.part))\n\
-          .map(c => ({ key: c.axis + ':' + c.code, name: c.name, n: rows.filter(u => codesOf(u, c.axis).includes(c.code)).length })) };\n\
-        const units = rows.filter(u => codesOf(u, t.axis).includes(t.code)).sort((a, b) => a.label.localeCompare(b.label));\n\
-\n\
- \n\
-        const row = (R.codes || []).find(c => c.axis === t.axis && c.code === t.code);\n\
-        const parts = window.Csv.list(row?.parts).map(p => { const k = p.replace(/\\?$/, ''), r = (R.parts || []).find(x => x.part === k);\n\
-          return { part: k, gloss: r?.gloss || '', optional: p.endsWith('?') }; });\n\
-        return { ...t, units, codes: [], sketch: t.axis === 'body' ? modelPatternSvg(t.code) : '', parts };\n\
+      modelCount(key){\n\
+        const of = { 'pattern:single': [...SIMPLE, ...COLLECTION], 'level:simple': SIMPLE, 'level:collection': COLLECTION }[key] || [key.slice(5)];\n\
+        return of.reduce((n, c) => n + this.modelUnits('body', c).length, 0);\n\
       },\n\
-      modelCard(row, full){\n\
-        const t = this.modelTerm(row), aka = MODEL_NODES.find(n => n.key === t.key)?.aka;\n\
-        const units = (c, n, label) => `<button type=\"button\" class=\"btn btn-ghost btn-sm shrink-0 cursor-pointer tabular-nums hover:text-primary\" data-model-units=\"${esc(c)}\" aria-label=\"${esc(label)}\">${n}<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>`;\n\
-        const more = t.units.length - 24;\n\
-        const parts = list => `<ul class=\"flex flex-col gap-1\">${list.map(p => `<li class=\"rounded data-lit:bg-primary/10\" data-model-part=\"${esc(p.part)}\"><code class=\"font-mono\">${esc(p.part)}</code> ${esc(p.gloss)}</li>`).join('')}</ul>`;\n\
-        return `<article class=\"@container flex flex-col gap-3 ${full ? 'text-xl leading-8' : 'text-base'}\" data-model-card=\"${esc(t.key)}\">`\n\
+      modelCard(t, full){\n\
+        const id = t.key.split(':')[1], find = k => this.modelLookup(k), soft = 'text-base-content/70';\n\
+        const pages = (c, n, label) => `<button type=\"button\" class=\"btn btn-ghost btn-sm !text-[length:inherit] shrink-0 cursor-pointer tabular-nums hover:text-primary\" data-model-units=\"${esc(c)}\" aria-label=\"${esc(label)}\">${n}<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>`;\n\
+        const chip = (key, n) => { const x = find(key); return x ? `<button type=\"button\" class=\"${mapChip} ${mapChipOff} cursor-pointer !text-base-content !text-[length:inherit] data-lit:border-primary\" data-model-go=\"${esc(key)}\" data-at=\"model-code-${esc(key)}\"><span>${esc(x.name)}</span>${n == null ? '' : `<span class=\"tabular-nums text-base-content/60\">${n}</span>`}</button>` : ''; };\n\
+        const block = (head, body) => `<div class=\"flex min-w-0 flex-col gap-1.5\"><h3 class=\"${soft}\">${head}</h3>${body}</div>`;\n\
+        const chips = (head, keys, count) => block(head, `<div class=\"flex flex-wrap gap-1.5\">${keys.map(k => chip(k, count ? this.modelCount(k) : null)).join('')}</div>`);\n\
+\n\
+        const members = (head, rows) => block(head, `<ul class=\"flex flex-col gap-1\">${rows.map(([k, says]) => { const x = find(bare(k));\n\
+          return x ? `<li><button type=\"button\" class=\"cursor-pointer rounded font-semibold hover:text-primary data-lit:text-primary\" data-model-go=\"${esc(x.key)}\">${esc(x.name)}${k.endsWith('?') ? '?' : ''}</button> ${esc(says ?? x.gloss)}</li>` : ''; }).join('')}</ul>`);\n\
+        const arranged = a => block('Arrangement', `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">${Object.entries(a).map(([k, v]) => `<dt class=\"font-semibold\">${esc(k[0].toUpperCase() + k.slice(1))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`);\n\
+\n\
+        const setup = MODEL_SETUPS[t.key], drawn = modelPatternSvg(t.key, k => find(k)?.name || ''), about = [];\n\
+        if (setup) about.push(members('Parts', setup.parts.map(k => [k, (k === setup.many ? 'two or more; ' : '') + find(bare(k))?.gloss])));\n\
+        if (t.holds) about.push(members(t.key.startsWith('part:') ? 'Objects' : 'Items', t.holds));\n\
+        if (setup || t.arrange) about.push(arranged((setup || t).arrange));\n\
+        if (t.key === 'level:pattern') about.push(chips('Patterns, by pages and tabs coded', Object.keys(MODEL_SETUPS), true));\n\
+        if (t.key === 'level:part') about.push(chips('Parts', ['dim:frame', ...Object.keys(MODEL_PARTS).map(k => 'part:' + k)]));\n\
+        if (t.key === 'level:object') about.push(chips('Objects, by pages and tabs that hold one alone', ['level:simple', 'level:collection'], true));\n\
+        if (['level:simple', 'level:collection', 'pattern:single'].includes(t.key)) about.push(chips('Objects, by pages and tabs that hold one alone',\n\
+          (id === 'simple' ? SIMPLE : id === 'collection' ? COLLECTION : [...SIMPLE, ...COLLECTION]).map(c => 'body:' + c), true));\n\
+        if (t.kind.startsWith('Part')) about.push(chips('In these patterns', Object.keys(MODEL_SETUPS).filter(k => MODEL_SETUPS[k].parts.some(x => bare(x) === t.key))));\n\
+ \n\
+        if (t.key === 'dim:frame') about.unshift(`<div><div class=\"flex justify-between ${soft}\"><h3>Controls</h3><span>pages and tabs with it</span></div><ul class=\"flex flex-col\">`\n\
+          + (this.patReg.codes || []).filter(c => c.axis === 'frame').map(c => { const key = 'frame:' + c.code, n = this.modelUnits('frame', c.code).length;\n\
+            return `<li class=\"flex items-start gap-3 border-t border-base-200 py-2${key === this.modelAt ? ' bg-primary/10\" data-model-at=\"' : ''}\" data-at=\"model-code-${esc(key)}\">`\n\
+              + `<i class=\"ph ${esc(c.icon)} mt-1 text-lg text-base-content/60\" aria-hidden=\"true\"></i><div class=\"min-w-0 flex-1\"><span class=\"font-semibold\">${esc(c.name)}</span> ${esc(c.gloss)}${c.test ? `<div class=\"${soft}\"><span class=\"font-medium\">Test:</span> ${esc(c.test)}</div>` : ''}</div>`\n\
+              + (n ? pages(key, n, `Show ${window.plural(n, 'page')} with ${c.name} on the Pages tab`) : '<span class=\"btn btn-ghost btn-sm !text-[length:inherit] pointer-events-none shrink-0 tabular-nums\">0<i class=\"ph ph-arrow-right invisible\" aria-hidden=\"true\"></i></span>') + '</li>'; }).join('') + '</ul></div>');\n\
+        const units = t.axis === 'body' ? this.modelUnits('body', t.code) : [], more = units.length - 24;\n\
+        return `<article class=\"@container flex flex-col gap-4 ${full ? 'text-xl leading-8' : 'text-base'}\" data-model-card=\"${esc(t.key)}\">`\n\
           + (full ? `<h2 class=\"font-semibold\" data-show-deck-title>${esc(t.name)}</h2>` : '')\n\
-          + `<div class=\"flex flex-wrap items-center gap-2\"><span class=\"badge badge-sm badge-ghost\">${esc(t.kind)}</span>${aka ? `<span class=\"text-base-content/70\">also called ${esc(aka)}</span>` : ''}</div>`\n\
-          + `<p>${esc(t.gloss)}</p>`\n\
-          + (t.test ? `<p class=\"text-base-content/70\"><span class=\"font-medium\">Test:</span> ${esc(t.test)}</p>` : '')\n\
- \n\
-          + (t.sketch || t.parts?.length ? '<div class=\"flex flex-col gap-4 @xl:flex-row @xl:items-start\">'\n\
-            + (t.sketch ? `<div class=\"w-full max-w-[17rem] shrink-0\" data-diagram=\"map-model-pattern\">${t.sketch}</div>` : '')\n\
-            + (t.parts?.length ? `<div class=\"min-w-0\">${parts(t.parts.filter(p => !p.optional))}${t.parts.some(p => p.optional) ? '<div class=\"pt-2 text-base-content/70\">Optional</div>' + parts(t.parts.filter(p => p.optional)) : ''}</div>` : '') + '</div>' : '')\n\
- \n\
-          + (t.dim === 'frame' ? `<ul class=\"flex flex-col\">${t.codes.map(c => `<li class=\"flex items-start gap-3 border-t border-base-200 py-2${c.key === this.modelAt ? ' bg-primary/10\" data-model-at=\"' : ''}\" data-at=\"model-code-${esc(c.key)}\">`\n\
-              + `<i class=\"ph ${esc(c.icon)} mt-1 text-lg text-base-content/60\" aria-hidden=\"true\"></i><div class=\"min-w-0 flex-1\"><span class=\"font-semibold\">${esc(c.name)}</span> ${esc(c.gloss)}${c.test ? `<div class=\"text-base-content/70\"><span class=\"font-medium\">Test:</span> ${esc(c.test)}</div>` : ''}</div>`\n\
-              + (c.n ? units(c.key, c.n, `Show ${window.plural(c.n, 'page')} with ${c.name} on the Pages tab`) : '<span class=\"btn btn-ghost btn-sm pointer-events-none shrink-0 tabular-nums\">0<i class=\"ph ph-arrow-right invisible\" aria-hidden=\"true\"></i></span>') + '</li>').join('')}</ul>`\n\
-            : t.codes.length ? `<div class=\"flex flex-wrap gap-1.5\">${t.codes.map(c => `<button type=\"button\" class=\"${mapChip} ${mapChipOff}\" data-model-go=\"${esc(c.key)}\" data-at=\"model-code-${esc(c.key)}\"><span>${esc(c.name)}</span><span class=\"tabular-nums text-base-content/60\">${c.n}</span></button>`).join('')}</div>` : '')\n\
-          + (t.axis ? `<div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"text-base-content/70\">${esc(window.plural(t.units.length, 'page or tab coded with it', 'pages and tabs coded with it'))}</span>`\n\
-            + (t.units.length && t.axis in this.patPick ? `<button type=\"button\" class=\"btn btn-ghost btn-sm cursor-pointer hover:text-primary\" data-model-units=\"${esc(t.key)}\">Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>` : '') + '</div>'\n\
-            + `<div class=\"flex flex-wrap gap-x-5 gap-y-1\">${t.units.slice(0, 24).map(u => `<span>${esc(u.label)}</span>`).join('')}${more > 0 ? `<span class=\"text-base-content/60\">and ${more} more</span>` : ''}</div></div>` : '')\n\
+          + (t.kind ? `<div class=\"flex flex-wrap items-center gap-2\"><span class=\"badge badge-sm badge-ghost\">${esc(t.kind)}</span>${t.proposed ? '<span class=\"badge badge-sm badge-outline\">proposed name</span>' : ''}</div>` : '')\n\
+          + `<div><p>${esc(t.gloss)}</p>` + (t.test ? `<p class=\"mt-1 ${soft}\"><span class=\"font-medium\">Test:</span> ${esc(t.test)}</p>` : '') + '</div>'\n\
+          + (drawn ? '<div class=\"flex flex-col gap-4 @xl:flex-row @xl:items-start\">' + `<div class=\"w-full max-w-[17rem] shrink-0\" data-diagram=\"map-model-pattern\">${drawn}</div>`\n\
+            + `<div class=\"flex min-w-0 flex-1 flex-col gap-4\">${about.join('')}</div></div>` : about.join(''))\n\
+          + (t.axis ? `<div class=\"flex flex-col gap-1.5\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"${soft}\">${esc(setup ? window.plural(units.length, 'page or tab coded with it', 'pages and tabs coded with it') : window.plural(units.length, 'page or tab holds this object alone', 'pages and tabs hold this object alone'))}</span>`\n\
+            + (units.length ? `<button type=\"button\" class=\"btn btn-ghost btn-sm !text-[length:inherit] cursor-pointer hover:text-primary\" data-model-units=\"${esc(t.key)}\">Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>` : '') + '</div>'\n\
+            + `<div class=\"flex flex-wrap gap-x-5 gap-y-1\">${units.slice(0, 24).map(u => `<span>${esc(u.label)}</span>`).join('')}${more > 0 ? `<span class=\"text-base-content/60\">and ${more} more</span>` : ''}</div></div>` : '')\n\
           + '</article>';\n\
       },\n\
 \n\
@@ -53154,6 +53191,195 @@ const registerPathPicker = function() {\n\
 };\n\
 if (window.Alpine && window.Alpine.data) registerPathPicker();\n\
 else document.addEventListener('alpine:init', registerPathPicker);\n\
+",
+  "lib/alpineComponents/personas.js": "\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+document.addEventListener('alpine:init', function() {\n\
+  const WHERE = 'alpineComponents/personas.js';\n\
+  Alpine.data('personas', function() {\n\
+    return {\n\
+      description: 'Personas view: the cabinet, the writing voices, the analysis lenses and the subagents, and a page for each with its role, resources, memory or sheet',\n\
+      groups: [], loading: false, err: '', left: '', shown: '',\n\
+\n\
+      template: `\n\
+        <div class=\"h-full\" data-shown=\"list\">\n\
+          <template x-if=\"!hasToken()\"><p class=\"p-6 text-base text-base-content/60\">Save a GitHub token to read the personas: they are in a private repository.</p></template>\n\
+          <template x-if=\"hasToken() && !name\">\n\
+            <section class=\"h-full overflow-y-auto px-4 sm:px-6 pb-8\" data-at=\"personas-list\">\n\
+              <header class=\"flex items-center gap-3 py-3\" data-part=\"title\">\n\
+                <h1 class=\"text-xl font-bold\">Personas</h1>\n\
+                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"groups.reduce((n, g) => n + g.rows.length, 0)\"></span>\n\
+                <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-lg\"></i></button>\n\
+              </header>\n\
+              <p x-show=\"err\" class=\"text-base text-error break-words\" x-text=\"err\"></p>\n\
+              <p x-show=\"left\" class=\"text-base text-error break-words\" x-text=\"left\"></p>\n\
+              <p x-show=\"loading && !groups.length\" class=\"text-base text-base-content/60\">Loading…</p>\n\
+              <div class=\"flex flex-col gap-6\">\n\
+                <template x-for=\"g in groups\" :key=\"g.key\">\n\
+                  <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
+                    <h2 class=\"flex items-center gap-2 pb-2 text-base font-semibold\"><i class=\"ph text-lg text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
+                    <div class=\"grid gap-2 sm:grid-cols-2 xl:grid-cols-3\">\n\
+                      <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
+                        <button type=\"button\" @click=\"open(p)\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
+                                class=\"flex min-w-0 items-start gap-3 rounded-lg p-3 text-left hover:bg-base-200\" :class=\"p.member ? 'bg-base-200/60' : ''\">\n\
+                          <span x-show=\"p.emoji\" class=\"shrink-0 text-2xl leading-7\" x-text=\"p.emoji\"></span>\n\
+                          <img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-7 shrink-0\">\n\
+                          <span class=\"min-w-0 flex-1\">\n\
+                            <span class=\"flex flex-wrap items-baseline gap-x-2\"><span class=\"text-base font-semibold\" x-text=\"p.label\"></span><span class=\"text-sm text-base-content/60\" x-text=\"p.under\"></span></span>\n\
+                            <span class=\"block break-words text-sm text-base-content/70\" x-text=\"p.line\"></span>\n\
+                          </span>\n\
+                        </button>\n\
+                      </template>\n\
+                    </div>\n\
+                  </section>\n\
+                </template>\n\
+              </div>\n\
+            </section>\n\
+          </template>\n\
+          <template x-if=\"hasToken() && name\">\n\
+            <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\">\n\
+              <header class=\"shrink-0 px-4 sm:px-6 pt-3\">\n\
+                <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2\">\n\
+                  <div class=\"flex min-w-0 items-center gap-2.5\" data-part=\"title\">\n\
+                    <button type=\"button\" @click=\"open(null)\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"All personas\" data-title-tip=\"All personas\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
+                    <span x-show=\"p?.emoji\" class=\"text-2xl\" x-text=\"p?.emoji\"></span>\n\
+                    <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\">\n\
+                    <h1 class=\"truncate text-xl font-bold\" x-text=\"p?.label || name\"></h1>\n\
+                  </div>\n\
+                  <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-slot=\"frame:tabs\">\n\
+                    <template x-for=\"t in tabs\" :key=\"t.k\">\n\
+                      <button type=\"button\" role=\"tab\" @click=\"setTab(t.k)\" :aria-selected=\"tab === t.k\" :data-persona-tab=\"t.k\"\n\
+                              class=\"flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium\"\n\
+                              :class=\"tab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"><i class=\"ph hidden text-base sm:inline\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+                <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
+                  <span x-show=\"p?.motto\" class=\"italic\" x-text=\"p?.motto\"></span>\n\
+                  <span x-show=\"p?.figure\" x-text=\"p?.figure\"></span>\n\
+                  <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
+                    <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
+                  </template>\n\
+                  <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
+                </div>\n\
+              </header>\n\
+              <p x-show=\"err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err\"></p>\n\
+              <p x-show=\"loading && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">Loading…</p>\n\
+              <p x-show=\"!loading && !err && groups.length && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No persona has this name.</p>\n\
+              <p x-show=\"p?.member && !tabs.length\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No role page or resources yet.</p>\n\
+              <ul x-show=\"tab === 'resources'\" class=\"min-h-0 grow divide-y divide-base-200 overflow-y-auto px-4 sm:px-6 pb-8 pt-3\" data-at=\"persona-resources\" data-pattern=\"list\">\n\
+                <template x-for=\"r in p?.resources || []\" :key=\"r.at\">\n\
+                  <li><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
+                    <i class=\"ph mt-0.5 text-xl text-base-content/60\" :class=\"r.icon\"></i>\n\
+                    <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" x-text=\"r.label\"></span>\n\
+                      <span class=\"block break-words text-sm text-base-content/70\" x-text=\"r.for\"></span></span>\n\
+                    <span x-show=\"r.reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
+                  </button></li>\n\
+                </template>\n\
+              </ul>\n\
+              <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc></div>\n\
+            </section>\n\
+          </template>\n\
+        </div>`,\n\
+\n\
+      init() {\n\
+        window.mountTemplate(this);\n\
+        window.ViewDeclarations?.declare?.('personas', { model: {}\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
+        window.ViewDeclarations?.declare?.('personas', { refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
+ \n\
+        this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
+        if (this.config) this.load();\n\
+      },\n\
+      destroy() { window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
+\n\
+      hasToken() { return !!window.__app?.hasToken?.(); },\n\
+      get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
+      get name() { return window.__app?.personaName || ''; },\n\
+      get p() { return this.groups.flatMap(g => g.rows).find(p => p.name === this.name) || null; },\n\
+      get tabs() { return this.p?.tabs || []; },\n\
+      get tab() { const asked = window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
+      get doc() { return this.tabs.find(t => t.k === this.tab)?.at || ''; },\n\
+      open(p) { window.__app?.goPersona?.(p?.name || ''); },\n\
+      setTab(k) { window.__app?.goPersona?.(this.name, k); },\n\
+      openProgram(name) { window.__app?.goProgram?.(name); },\n\
+\n\
+      load(cause = 'arrival') { if (this.hasToken()) return window.__job('Personas', { cause }, () => this.read()); },\n\
+      async read() {\n\
+        this.loading = true; this.err = ''; this.left = '';\n\
+        try {\n\
+          if (!window.Personas) await window.gh.load('kits/personas.js', { retry: true });\n\
+          const { groups, unread } = await window.Personas.read({ token: window.TOKEN, config: this.config });\n\
+          this.groups = groups;\n\
+          this.left = unread.length ? 'Not read: ' + unread.map(u => u.id).join(', ') : '';\n\
+        } catch (e) {\n\
+          this.err = 'The personas could not be read: ' + window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'The personas are shown as last read' });\n\
+        } finally { this.loading = false; }\n\
+      },\n\
+\n\
+ \n\
+      mountDoc(at) {\n\
+        const box = this.$refs.doc;\n\
+        if (!box || this.shown === at && box.firstChild) return;\n\
+        this.shown = at; box.replaceChildren();\n\
+        if (at) window.Alpine.nextTick(() => { if (this.shown === at) this.mountFile(at, box); });\n\
+      },\n\
+      mountFile(at, box) {\n\
+        const [repo, path] = at.split(/:(.*)/s), el = document.createElement('div');\n\
+        el.className = 'flex h-full w-full min-w-0 flex-col overflow-hidden';\n\
+        el.setAttribute('x-data', 'viewer({ bindStore: false, fill: true, identify: false, defaultMode: (f) => window.ViewRegistry.READ_MODE(f) })');\n\
+        el.dataset.personaFile = at;\n\
+        box.append(el); window.Alpine.initTree(el);\n\
+        return window.__job('Personas: a file', { cause: 'tap' }, async () => {\n\
+          try {\n\
+            const { text } = await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path);\n\
+            if (el.isConnected) await el.__viewer?.show(path, text, { repo, ref: 'main' });\n\
+          } catch (e) {\n\
+            if (!el.isConnected) return;\n\
+            const note = document.createElement('p');\n\
+            note.className = 'px-6 py-4 text-base text-error';\n\
+            note.textContent = 'Could not load it: ' + window.GH.why(e);\n\
+            el.replaceWith(note);\n\
+          }\n\
+        });\n\
+      },\n\
+\n\
+      async openFile(r) {\n\
+        const [repo, path] = r.at.split(/:(.*)/s);\n\
+        try { if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js', { retry: true }); }\n\
+        catch (e) { this.err = 'The file did not open: ' + window.GH.why(e); return; }\n\
+        const list = this.p.resources, at = list.indexOf(r), file = (i) => list[i].at.split(/:(.*)/s);\n\
+        window.swipeDeck.open({\n\
+          count: list.length, start: Math.max(0, at), title: r.label, subtitle: repo.split('/').pop() + ' · ' + path, icon: 'ph-file-text',\n\
+          index: (i) => ({ title: list[i].label, subtitle: file(i)[1], icon: list[i].icon }),\n\
+          render: (i, slide) => this.mountFile(list[i].at, slide),\n\
+          release: (i, slide) => { slide.replaceChildren(); },\n\
+          slideScroll: false, innerClass: 'h-full w-full min-w-0', immersive: true,\n\
+        });\n\
+      },\n\
+    };\n\
+  });\n\
+});\n\
 ",
   "lib/alpineComponents/powershell-file.js": " \n\
  \n\
@@ -115800,8 +116026,8 @@ window.FabData = {\n\
                    x-data=\"{ tick: 0 }\" x-init=\"document.addEventListener('web-tools:views-declared', () => { if (open && activeTab === 'data') tick++; })\" @pointerenter=\"tick++\">\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
-                      bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own, live } = this.dataSubject();\n\
-                        const q = new URLSearchParams(own ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : own && id === 'map' ? window.__app?.mapTab || '' : '');\n\
+                      bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own: mine, live } = this.dataSubject();\n\
+                        const q = new URLSearchParams(mine ? location.search : ''), at = q.get('tab') || (id === 'program' && !q.get('program') ? 'all' : mine && id === 'map' ? window.__app?.mapTab || '' : '');\n\
                         if (id !== this.id || at !== this.at) { this.id = id; this.at = at; this.pick = null; }\n\
                         this.page = String(id || '').startsWith('page/');\n\
                         this.name = (this.page ? id.slice(5) + '.html' : q.get('view') || id || '') + (at ? ' / ' + at : '');\n\
@@ -115811,8 +116037,8 @@ window.FabData = {\n\
                         this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id, m.tab) : ''; },\n\
-                      name: '', page: false, file: '',\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; },\n\
+                      name: '', page: false, file: '', own: null, files: false,\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
                       seen(a) { return a && Reflect.ownKeys(a).filter(k => /^(view|programName)$|Tab$/.test(String(k))).map(k => a[k]); },\n\
@@ -115849,8 +116075,49 @@ window.FabData = {\n\
                                 @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
+                    <template x-if=\"own\">\n\
+                      <div class=\"space-y-2 pb-2\" data-fab-data-record>\n\
+                        <div>\n\
+                          <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph ph-article text-base text-base-content/60\" aria-hidden=\"true\"></i><span x-text=\"own.name\"></span></div>\n\
+                          <div class=\"text-[12px] text-base-content/55 flex items-baseline gap-1\"><i class=\"ph ph-key\" data-title-tip=\"What identifies it\" aria-label=\"What identifies it\"></i><span class=\"font-mono break-all\" x-text=\"own.id\"></span></div>\n\
+                        </div>\n\
+                          <div x-show=\"own.parts.length\" class=\"border-t border-base-200 pt-2\" data-fab-data-holds>\n\
+                            <div class=\"text-[13px] font-medium\">It holds</div>\n\
+                            <template x-for=\"p in own.parts\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-dot-outline text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div><div class=\"text-[12px] text-base-content/55\" x-text=\"p.has\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                          <div x-show=\"own.links.filter(l => l.n).length\" class=\"border-t border-base-200 pt-2\" data-fab-data-links>\n\
+                            <div class=\"text-[13px] font-medium\">It points to</div>\n\
+                            <template x-for=\"p in own.links.filter(l => l.n)\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-arrow-up-right text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div><div class=\"text-[12px] text-base-content/55\" x-text=\"'by ' + p.by + (p.kept === 'text' ? ', found in its text' : '')\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                          <div x-show=\"(own.from || []).length\" class=\"border-t border-base-200 pt-2\" data-fab-data-from>\n\
+                            <div class=\"text-[13px] font-medium\">Points to it</div>\n\
+                            <template x-for=\"p in (own.from || [])\" :key=\"p.name || p.to || p.of\">\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\">\n\
+                                <i class=\"ph ph-arrow-down-left text-base shrink-0 mt-0.5 text-base-content/50\" aria-hidden=\"true\"></i>\n\
+                                <div class=\"grow min-w-0\"><div class=\"text-[13px]\" x-text=\"p.name || p.to || p.of\"></div></div>\n\
+                                <span x-show=\"p.n != null\" class=\"shrink-0 text-[13px] tabular-nums\" x-text=\"p.n\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                        <button type=\"button\" class=\"flex w-full cursor-pointer items-center gap-1.5 border-t border-base-200 py-2 max-sm:h-11 text-[13px] font-medium hover:text-primary\" :aria-expanded=\"files\" @click=\"files = !files\" data-fab-data-files>\n\
+                          <i class=\"ph text-base\" :class=\"files ? 'ph-caret-down' : 'ph-caret-right'\" aria-hidden=\"true\"></i><span>Files this page reads</span>\n\
+                        </button>\n\
+                      </div>\n\
+                    </template>\n\
                     <template x-if=\"m\">\n\
-                      <div class=\"space-y-2\" data-shown=\"content\">\n\
+                      <div x-show=\"!own || files\" class=\"space-y-2\" data-shown=\"content\">\n\
                         <div data-fab-data-row :data-shape=\"m.shape\">\n\
                           <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph text-base text-base-content/60\" :class=\"shape().icon\" aria-hidden=\"true\"></i><span data-fab-data-shape x-text=\"shape().says\"></span></div>\n\
                           <div class=\"text-[13px] leading-5\" x-text=\"m.row\"></div>\n\
@@ -125528,7 +125795,6 @@ const SEARCH_BODY = `\n\
             class=\"btn btn-ghost btn-sm w-full mt-1 cursor-pointer\" x-text=\"floorSearchReach\" data-fab-search-reach></button>\n\
     <button type=\"button\" x-show=\"floorSearchRan &amp;&amp; !floorSearchBusy &amp;&amp; floorSearchGroup === 'files' &amp;&amp; floorSearchWiden\" @click=\"floorSearchEveryKind = true; floorSearchRun()\"\n\
             class=\"btn btn-ghost btn-sm w-full mt-1 cursor-pointer\" x-text=\"floorSearchWiden\" data-fab-search-widen></button>\n\
-    <div class=\"h-16\" aria-hidden=\"true\"></div>\n\
   </div>\n\
 `;\n\
 \n\
@@ -156796,6 +157062,104 @@ ${body.outerHTML}\n\
   window.persistence = { save, load, remove, list, entries, clearStore, parsePath, collection, idb };\n\
 })();\n\
 ",
+  "lib/kits/personas.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const HUB = 'mehrlander/web-tools', HOME = 'mehrlander/web-tools-private', DIR = 'personas/';\n\
+  const ICONS = 'https://mehrlander.github.io/web-tools/';\n\
+\n\
+  const labelOf = (at) => {\n\
+    const parts = at.split(/:(.*)/s)[1].split('/'), file = parts.pop();\n\
+    return /^(SKILL|README)\\.md$/.test(file) && parts.length ? parts.pop() : file.replace(/\\.md$/, '');\n\
+  };\n\
+  const iconOf = (at) => /\\/SKILL\\.md$/.test(at) ? 'ph-toolbox' : /\\/agents\\//.test(at) ? 'ph-robot' : 'ph-file-text';\n\
+ \n\
+  const addressOf = (c) => c.includes(':') ? c : HUB + ':skills/' + c + '/SKILL.md';\n\
+ \n\
+ \n\
+  const sheetsOf = (md) => {\n\
+    const out = [];\n\
+    let head = '';\n\
+    for (const l of String(md || '').split('\\n')) {\n\
+      if (/^#{2,3}\\s/.test(l)) head = l.replace(/^#+\\s*/, '').replace(/\\s*\\(.*\\)$/, '');\n\
+      if (!l.trim().startsWith('|')) continue;\n\
+      const cells = l.trim().replace(/^\\||\\|$/g, '').split('|').map(c => c.trim());\n\
+      const lens = /^\\[[\\w-]+\\.md\\]\\([\\w-]+\\.md\\)$/.test(cells[1] || '');\n\
+      for (const [, text, file] of (lens ? cells[1] : l).matchAll(/\\[([^\\]]+)\\]\\(([\\w-]+)\\.md\\)/g))\n\
+        if (!out.some(s => s.file === file)) out.push(lens\n\
+          ? { file, lens, label: cells[0], group: head, line: cells[2] || '' } : { file, lens, label: text, group: cells[0], line: '' });\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+  const linesOf = (md) => Object.fromEntries(String(md || '').split(/^## /m).slice(1)\n\
+    .map(s => [(/^Sheet: \\[[^\\]]+\\]\\(([\\w-]+)\\.md\\)/m.exec(s) || [])[1], (/^\\*([^*\\n]+)\\*$/m.exec(s) || [])[1] || '']).filter(([k]) => k));\n\
+\n\
+  const groupsOf = ({ config, members = [], files = [], readme = '', sparks = '', agents = [] }) => {\n\
+    const standing = Object.fromEntries((config?.standing || []).map(s => [s.name, s]));\n\
+    const programs = Object.fromEntries((config?.programs || []).map(p => [p.name, { name: p.name, label: p.label || p.name, emoji: p.emoji || '' }]));\n\
+    const cabinet = members.map(m => {\n\
+      const s = standing[m.name] || {}, dir = DIR + m.name + '/', reload = new Set((s.context || []).map(addressOf));\n\
+      const resources = (m.resources || []).map(r => ({ ...r, label: labelOf(r.at), icon: iconOf(r.at), reloads: reload.has(r.at) }));\n\
+      const has = (f) => files.includes(dir + f), own = (m.programs || []).map(n => programs[n] || { name: n, label: n, emoji: '' });\n\
+      return { name: m.name, member: true, label: s.label || m.label || m.name, emoji: s.emoji || m.emoji || '', icon: '', motto: m.motto || '', figure: m.figure || '',\n\
+        line: m.motto || m.figure || '', under: own.map(p => p.label).join(', '), programs: own, session: s.session || '', resources,\n\
+        tabs: [\n\
+          has('role.md') && { k: 'role', n: 'Role', i: 'ph-identification-card', at: HOME + ':' + dir + 'role.md' },\n\
+          resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
+          has('memory.md') && { k: 'memory', n: 'Memory', i: 'ph-brain', at: HOME + ':' + dir + 'memory.md' },\n\
+          m.sheet && { k: 'sheet', n: 'Sheet', i: 'ph-quotes', at: m.sheet },\n\
+          m.agent && { k: 'agent', n: 'Subagent', i: 'ph-robot', at: HUB + ':skills/agents/' + m.agent.split(':').pop() + '.md' },\n\
+        ].filter(Boolean) };\n\
+    }).sort((a, b) => a.label.localeCompare(b.label));\n\
+    const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks);\n\
+\n\
+    const one = (row, at) => ({ emoji: '', icon: '', resources: [], programs: [], ...row, tabs: [{ k: 'doc', n: 'Document', i: 'ph-file-text', at }] });\n\
+    const sheets = sheetsOf(readme).filter(s => !shown.has(HOME + ':' + DIR + s.file + '.md'));\n\
+    const sheet = (s) => one({ name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
+    const subs = agents.filter(a => a.kind === 'definition' && !shown.has(HUB + ':' + a.path));\n\
+    return [\n\
+      { key: 'cabinet', label: 'Cabinet', icon: 'ph-users-three', rows: cabinet },\n\
+      { key: 'voices', label: 'Writing voices', icon: 'ph-quotes', rows: sheets.filter(s => !s.lens).map(sheet) },\n\
+      { key: 'lenses', label: 'Analysis lenses', icon: 'ph-eyeglasses', rows: sheets.filter(s => s.lens).map(sheet) },\n\
+      { key: 'agents', label: 'Subagents', icon: 'ph-robot', rows: subs.map(a => {\n\
+        const name = a.id.split(':').pop();\n\
+        return one({ name, label: (name[0].toUpperCase() + name.slice(1)).replace(/-/g, ' '), line: a.role, under: a.team, icon: a.icon ? ICONS + a.icon : '' }, HUB + ':' + a.path);\n\
+      }) },\n\
+    ].filter(g => g.rows.length);\n\
+  };\n\
+\n\
+  window.Personas = {\n\
+    groupsOf,\n\
+    async read({ token, config }) {\n\
+      const home = new window.GH({ token, repo: HOME, ref: 'main' }), hub = new window.GH({ token, repo: HUB, ref: 'main' });\n\
+      const tree = await home.req('git/trees/main:personas?recursive=1');\n\
+      const files = (tree?.tree || []).filter(f => f.type === 'blob').map(f => DIR + f.path);\n\
+      const want = [...files.filter(f => /^personas\\/[^/]+\\/persona\\.json$/.test(f)), DIR + 'README.md', DIR + 'sparks.md', 'docs/agents.csv'];\n\
+      const { got, unread } = await window.GH.readEach(want, async (path) => ({ path, text: (await (path.startsWith(DIR) ? home : hub).get(path)).text }),\n\
+        { where: 'kits/personas.js', what: 'persona record' });\n\
+      const text = Object.fromEntries(got.filter(Boolean).map(g => [g.path, g.text]));\n\
+      const members = want.filter(f => f.endsWith('.json') && text[f]).map(f => JSON.parse(text[f]));\n\
+      return { unread, groups: groupsOf({ config, files, members, readme: text[DIR + 'README.md'], sparks: text[DIR + 'sparks.md'], agents: window.Csv.rows(text['docs/agents.csv'] || '') }) };\n\
+    },\n\
+  };\n\
+})();\n\
+",
   "lib/kits/pill-drag.js": " \n\
 \n\
  \n\
@@ -162251,6 +162615,8 @@ window.ProgramTalk = {\n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -162506,7 +162872,8 @@ window.ProgramTalk = {\n\
           .map(p => {\n\
             const name = typeof p.name === 'string' && p.name ? p.name : p.session;\n\
             return { key: s.repo + ':standing:' + name, repo: s.repo, name, label: typeof p.label === 'string' && p.label ? p.label : name,\n\
-                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '' };\n\
+                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '',\n\
+                     persona: (/^personas\\/([^/]+)\\/role\\.md$/.exec(p.page) || [])[1] || '' };\n\
           }));\n\
     },\n\
  \n\
@@ -165080,6 +165447,57 @@ window.ProgramTalk = {\n\
   }\n\
 \n\
   window.recordDeck = { open, fromGrid, deriveColumns };\n\
+})();\n\
+",
+  "lib/kits/record-models.js": "\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const KINDS = {\n\
+    inquiry: {\n\
+      name: 'An inquiry', key: 'id',\n\
+      parts: [\n\
+        { name: 'Goal and background', has: 'goal, introduction, prior discussion', n: () => null },\n\
+        { name: 'Questions', has: 'title, text, options, how it gets answered', n: (r) => r.questions.length },\n\
+        { name: 'Positions', has: 'author, date, an answer for each question it takes up', n: (r) => r.positions.length },\n\
+        { name: 'Decisions', has: 'date, text, the questions it settles', n: (r) => r.decisions.length },\n\
+        { name: 'Landing', has: 'what was built, the questions it carries out', n: (r) => r.landing.length },\n\
+        { name: 'Log', has: 'date, author, text, the next step and who takes it', n: (r) => r.log.length },\n\
+      ],\n\
+      links: [\n\
+        { to: 'Program', by: 'name', kept: 'field', n: (r) => (r.front.program ? 1 : 0) },\n\
+        { to: 'Related inquiries', by: 'inquiry id', kept: 'field', n: (r) => r.related.filter((x) => x.id).length },\n\
+        { to: 'Sessions', by: 'session id', kept: 'text', n: (r) => r.sessions.length },\n\
+        { to: 'Pull requests', by: 'repository and number', kept: 'text', n: (r) => r.prs.length },\n\
+        { to: 'User calls', by: 'call id', kept: 'text', n: (r) => r.calls.length },\n\
+        { to: 'Research files', by: 'repository and path', kept: 'text', n: (r) => r.research.length },\n\
+      ],\n\
+    },\n\
+  };\n\
+  const FROM = { inquiry: 'Inquiries', 'user-call': 'User calls', find: 'Finds', note: 'Notes', 'file:md': 'Documents' };\n\
+  function of(kind, rec, back = null) {\n\
+    const m = KINDS[kind];\n\
+    if (!m || !rec) return null;\n\
+    const from = new Map();\n\
+    for (const b of back || []) { const k = FROM[b.k] || 'Other records'; from.set(k, (from.get(k) || new Set()).add(b.s)); }\n\
+    const count = (xs) => xs.map(({ n, ...x }) => ({ ...x, n: n(rec) }));\n\
+    return { name: m.name, key: m.key, id: rec.id, parts: count(m.parts), links: count(m.links),\n\
+             from: back && [...from].map(([of, s]) => ({ of, n: s.size })).sort((a, b) => b.n - a.n) };\n\
+  }\n\
+  window.RecordModels = { KINDS, of };\n\
 })();\n\
 ",
   "lib/kits/redact.js": " \n\
@@ -194569,7 +194987,7 @@ window.StageTransform = {\n\
   const MODEL_ROLES = ['base', 'joined'];\n\
   const MODELS = 'dist/view-models.json';\n\
   const RELOAD_MS = 1500;\n\
-  const views = new Map(), fills = new Map();\n\
+  const views = new Map(), fills = new Map(), records = new Map();\n\
  \n\
  \n\
   let built = null, loading = null, failed = false;\n\
@@ -194752,6 +195170,10 @@ window.StageTransform = {\n\
       emit();\n\
       return held;\n\
     },\n\
+\n\
+\n\
+    showRecord(id, model) { if (model) records.set(String(id), model); else records.delete(String(id)); emit(); },\n\
+    record(id = api.modelId()) { return records.get(String(id)) || null; },\n\
  \n\
     forget(id, label) {\n\
       const held = views.get(String(id));\n\
@@ -210192,6 +210614,7 @@ const __DEFER = {
   "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief"]],
   "lib/alpineComponents/mention.js": [[],["mention"]],
   "lib/alpineComponents/path-picker.js": [[],["pathPicker"]],
+  "lib/alpineComponents/personas.js": [[],["personas"]],
   "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],
   "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
   "lib/alpineComponents/probe-record.js": [["ProbeRecord"],["probeRecord"]],
@@ -210342,6 +210765,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/mention.js");
   await window.gh.load("alpineComponents/path-picker.js");
+  await window.gh.load("alpineComponents/personas.js");
   await window.gh.load("alpineComponents/powershell-file.js");
   await window.gh.load("alpineComponents/powershell-outpost-view.js");
   await window.gh.load("alpineComponents/probe-record.js");
