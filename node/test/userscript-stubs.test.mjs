@@ -1196,7 +1196,7 @@ test('launcher embeds into header plaque on open, yields to native allowances, a
   } finally { hub.dom.window.close(); }
 });
 
-test('GitHub document propositions surface badge, all four slide approaches, reversible preview, and keep token private', async () => {
+test('GitHub document propositions surface badge, minimal icon-led slide, surgical redline preview, and keep token private', async () => {
   const token = 'ghp_testtoken1234567890abcdefghij';
   const propDoc = {
     schema: 'proposition/1',
@@ -1214,13 +1214,31 @@ test('GitHub document propositions surface badge, all four slide approaches, rev
       base: 'main',
       summary: 'Clarify Lenovo daemon placement.',
       edits: [{
-        from: 'Jobs run wherever a checkout happens to exist today.',
-        to: 'Jobs run on the Lenovo daemon checkout of main.',
+        from: [
+          '- First bullet stays identical in the rendered document.',
+          '- The Lenovo daemon polls `main`: errands and scheduled rows wait while asleep.',
+          '- No machine is the default for unattended work today.',
+          '- Last bullet also stays completely untouched.',
+        ].join('\n'),
+        to: [
+          '- First bullet stays identical in the rendered document.',
+          '- The Lenovo daemon polls `main`: errands and the scheduled jobs it runs wait while asleep.',
+          '- Choose the `runner` in order ([Reserved decisions](WORKING-MANDATE.md#reserved-decisions)).',
+          '- Added guidance bullet for future jobs.',
+          '- Last bullet also stays completely untouched.',
+        ].join('\n'),
         why: 'Matches current practice.',
       }],
     }],
   };
-  const ghHtml = '<!doctype html><html><head><title>machines.md</title></head><body><article class="markdown-body"><p>Jobs run wherever a checkout happens to exist today.</p></article></body></html>';
+  const ghHtml = [
+    '<!doctype html><html><head><title>machines.md</title></head><body><article class="markdown-body"><ul>',
+    '<li>First bullet stays identical in the rendered document.</li>',
+    '<li>The Lenovo daemon polls <code>main</code>: errands and scheduled rows wait while asleep.</li>',
+    '<li>No machine is the default for unattended work today.</li>',
+    '<li>Last bullet also stays completely untouched.</li>',
+    '</ul></article></body></html>',
+  ].join('');
   const away = mountLauncherInJsdom(ghHtml, {
     url: 'https://github.com/mehrlander/web-tools/blob/main/docs/machines.md',
     gmStore: new Map([['wt_gh_token', token]]),
@@ -1242,21 +1260,40 @@ test('GitHub document propositions surface badge, all four slide approaches, rev
     await settleStrip();
     const slide = away.root.querySelector('.props-body');
     assert.match(slide.textContent, /#108 · Job placement rule/);
+    assert.equal(slide.querySelector('.props-diff-wrap'), null, 'sidebar omits inline diff box');
     const hrefs = [...slide.querySelectorAll('a')].map(a => a.getAttribute('href') || '');
     assert.ok(hrefs.some(h => h.includes('view=props&item=108-1')), 'Web Tools diff link');
     assert.ok(hrefs.some(h => h.includes('pages/matter.html#id=108')), 'Web Tools matter link');
     assert.ok(hrefs.some(h => h.includes('propositions/108.json')), 'GitHub record JSON link');
     assert.ok(hrefs.some(h => h.includes('/pull/2500')), 'GitHub coupled PR link');
-    assert.match(slide.querySelector('.props-diff-wrap').textContent, /Jobs run on the Lenovo daemon/);
 
+    const docRef = away.window.document;
+    const origItems = [...docRef.querySelectorAll('article li')].map(li => li.textContent);
     slide.querySelector('[data-prop-preview="108-1"]').click();
-    assert.ok(away.window.document.querySelector('[data-wt-prop-preview="108-1"]'), 'in-place preview mounts on GitHub DOM');
-    assert.ok(away.window.document.getElementById('wt-prop-preview-style'), 'preview stylesheet mounts');
+    assert.ok(docRef.getElementById('wt-prop-preview-style'), 'preview stylesheet mounts');
+    const liveLis = [...docRef.querySelectorAll('article ul > li')];
+    assert.equal(liveLis[0].hasAttribute('data-wt-prop-preview'), false, 'unchanged first bullet left untouched');
+    assert.equal(liveLis[liveLis.length - 1].hasAttribute('data-wt-prop-preview'), false, 'unchanged last bullet left untouched');
+    assert.ok(docRef.querySelector('del.wt-rl-del'), 'word-level deletion rendered');
+    assert.ok(docRef.querySelector('ins.wt-rl-ins'), 'word-level insertion rendered');
+    assert.deepEqual([...docRef.querySelectorAll('del.wt-rl-del')].map(el => el.textContent.trim()), ['rows'], 'only changed word struck');
+    assert.deepEqual([...docRef.querySelectorAll('ins.wt-rl-ins')].map(el => el.textContent.trim()), ['the', 'jobs it runs'], 'only inserted words highlighted while keeping scheduled equal');
+    assert.ok(docRef.querySelector('li.wt-rl-removed'), 'rewritten bullet marked removed');
+    const addedLis = [...docRef.querySelectorAll('li.wt-rl-added')];
+    assert.equal(addedLis.length, 2, 'two added bullets rendered as native list items');
+    assert.equal(addedLis[0].querySelector('code')?.textContent, 'runner', 'added bullet renders inline code');
+    assert.equal(
+      addedLis[0].querySelector('a')?.getAttribute('href'),
+      'https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#reserved-decisions',
+      'relative link resolves against GitHub file URL'
+    );
+    assert.ok(docRef.querySelector('.wt-rl-pill'), 'quiet Web Tools pill attached');
+
     away.root.querySelector('[data-prop-preview="108-1"]').click();
-    assert.equal(away.window.document.querySelector('[data-wt-prop-preview="108-1"]'), null, 'restore reverts DOM');
-    assert.equal(away.window.document.getElementById('wt-prop-preview-style'), null, 'restore removes stylesheet');
-    const docArticle = away.window.document.querySelector('article');
-    assert.match(docArticle.textContent, /wherever a checkout happens/);
+    assert.equal(docRef.querySelector('[data-wt-prop-preview="108-1"]'), null, 'restore reverts DOM');
+    assert.equal(docRef.querySelector('.wt-rl-pill'), null, 'restore removes pill');
+    assert.equal(docRef.getElementById('wt-prop-preview-style'), null, 'restore removes stylesheet');
+    assert.deepEqual([...docRef.querySelectorAll('article li')].map(li => li.textContent), origItems, 'exact original list restored');
   } finally { away.dom.window.close(); }
 });
 // Everything the page itself can read of the launcher and the Bridge address.
