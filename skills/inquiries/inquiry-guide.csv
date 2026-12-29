@@ -3,8 +3,9 @@ command,name,required,text
 *,run,,"In a web-tools-private checkout, or beside one."
 *,changes,,"One file, inquiries/<id>.json; related writes two. It leaves the commit to the session."
 *,--root,no,"The web-tools-private checkout, where it is not found from here."
+*,prints,,The path of each file it wrote.
 *,refuses,,"An em dash, an entry with no text, or a question the record does not have."
-new,does,,"Opens a record as a draft, and prints its path with the id it made."
+new,does,,Opens a record as a draft.
 new,id,yes,A slug: two or three lower-case words joined by hyphens.
 new,--title,yes,The question.
 new,--goal,yes,"One sentence: the resulting capability, or the decision the record ends with."
@@ -17,6 +18,7 @@ new,--initiative,no,The key of the initiative it belongs to.
 new,--branch,no,The branch it is worked on.
 new,--subject,no,The app view or page it is about: view:<name> or page:<path>.
 new,--author,no,"A name to sign with, where the session keeps no program or role."
+new,prints,,"The new record's path, which holds the id every other command takes."
 log,does,,"Adds a dated entry to the log, with the next step."
 log,id,yes,The record.
 log,--text,no,"The entry, in Markdown. Without it, the script reads standard input."

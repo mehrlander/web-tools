@@ -3,24 +3,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { py } from './python.mjs';
 
-// {command: [[argument, required]]}, as the script's own parser has them. A
-// script that reads its flags from a list gives those, with no word for which
-// it requires.
-const TAKES = {
-  'skills/inquiries/inquiry.py': `
-subs = next(a for a in m.parser()._actions if a.dest == "cmd").choices
-takes = {c: [[(a.option_strings or [a.dest])[-1], bool(a.required)] for a in p._actions if a.dest != "help"] for c, p in subs.items()}`,
-  'skills/documentation/doc-hold.py': `
-takes = {c: [[f, None] for f in flags.split()] for c, flags in m.COMMANDS.items()}`,
-};
-const FACTS = ['does', 'run', 'changes', 'refuses'];
+// {command: [[argument, required]]}: from the parser() of a script that has one,
+// else from COMMANDS, a list of flags with no word for which it requires.
+const TAKES = `
+import script_guide
+if hasattr(m, "parser"):
+    subs = next(a for a in m.parser()._actions if a.dest == "cmd").choices
+    takes = {c: [[(a.option_strings or [a.dest])[-1], bool(a.required)] for a in p._actions if a.dest != "help"] for c, p in subs.items()}
+else:
+    takes = {c: [[f, None] for f in flags.split()] for c, flags in m.COMMANDS.items()}
+{"rows": script_guide.read(m.__file__), "has": takes}`;
+const FACTS = ['does', 'run', 'prints', 'changes', 'refuses'];
+const guided = readdirSync(path.join(repoRoot, 'skills'), { recursive: true }).filter(f => f.endsWith('-guide.csv'))
+  .map(f => path.posix.join('skills', f.split(path.sep).join('/').replace(/-guide\.csv$/, '.py')));
 
-for (const [file, takes] of Object.entries(TAKES)) test(`${file}: its guide has the arguments it takes`, () => {
-  const { rows, has } = py(file, `import script_guide${takes}\n{"rows": script_guide.read(m.__file__), "has": takes}`);
+test('there are guides to check', () => assert.ok(guided.length));
+for (const file of guided) test(`${file}: its guide has the arguments it takes`, () => {
+  const { rows, has } = py(file, TAKES);
   for (const r of rows) assert.ok((r.required ? ['yes', 'no'].includes(r.required) : FACTS.includes(r.name)) && r.text && !r.text.includes('\u2014'), JSON.stringify(r));
   for (const c of new Set(rows.map(r => r.command).filter(c => c !== '*'))) {
     assert.ok(has[c], `${c} is a command of ${file}`);

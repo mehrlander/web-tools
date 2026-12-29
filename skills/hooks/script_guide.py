@@ -7,15 +7,15 @@
     x.py <command> --help   that command alone
 
 Columns: command (* for the whole script), name, required, text. A name is an
-argument, with `required` yes or no, or one of does, run, changes and refuses,
-with `required` blank.
+argument, with `required` yes or no, or one of does, run, prints, changes and
+refuses, with `required` blank.
 node/test/script-guides.test.mjs holds each guide to the arguments its script takes.
 """
 import csv
 import os
 import sys
 
-LABELS = {"run": "Run it", "changes": "Changes", "refuses": "Refuses"}
+LABELS = {"run": "Run it", "prints": "Prints", "changes": "Changes", "refuses": "Refuses"}
 
 
 def read(script):

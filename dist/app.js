@@ -43201,7 +43201,7 @@ function registerMapSkills() {\n\
         host.classList.replace('hidden', 'flex');\n\
       },\n\
       scriptGuideHtml(s){\n\
-        const does = s.rows.filter(r => r.name === 'does' && !r.required), facts = { run: 'Run it', changes: 'Changes', refuses: 'Refuses' };\n\
+        const does = s.rows.filter(r => r.name === 'does' && !r.required), facts = { run: 'Run it', prints: 'Prints', changes: 'Changes', refuses: 'Refuses' };\n\
         const part = (command) => {\n\
           const mine = s.rows.filter(r => r.command === command), args = mine.filter(r => r.required);\n\
           return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">`\n\
