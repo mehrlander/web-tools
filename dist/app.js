@@ -51485,6 +51485,195 @@ const registerPathPicker = function() {\n\
 if (window.Alpine && window.Alpine.data) registerPathPicker();\n\
 else document.addEventListener('alpine:init', registerPathPicker);\n\
 ",
+  "lib/alpineComponents/personas.js": "\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+document.addEventListener('alpine:init', function() {\n\
+  const WHERE = 'alpineComponents/personas.js';\n\
+  Alpine.data('personas', function() {\n\
+    return {\n\
+      description: 'Personas view: the cabinet, the writing voices, the analysis lenses and the subagents, and a page for each with its role, resources, memory or sheet',\n\
+      groups: [], loading: false, err: '', left: '', shown: '',\n\
+\n\
+      template: `\n\
+        <div class=\"h-full\" data-shown=\"list\">\n\
+          <template x-if=\"!hasToken()\"><p class=\"p-6 text-base text-base-content/60\">Save a GitHub token to read the personas: they are in a private repository.</p></template>\n\
+          <template x-if=\"hasToken() && !name\">\n\
+            <section class=\"h-full overflow-y-auto px-4 sm:px-6 pb-8\" data-at=\"personas-list\">\n\
+              <header class=\"flex items-center gap-3 py-3\" data-part=\"title\">\n\
+                <h1 class=\"text-xl font-bold\">Personas</h1>\n\
+                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"groups.reduce((n, g) => n + g.rows.length, 0)\"></span>\n\
+                <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-lg\"></i></button>\n\
+              </header>\n\
+              <p x-show=\"err\" class=\"text-base text-error break-words\" x-text=\"err\"></p>\n\
+              <p x-show=\"left\" class=\"text-base text-error break-words\" x-text=\"left\"></p>\n\
+              <p x-show=\"loading && !groups.length\" class=\"text-base text-base-content/60\">Loading…</p>\n\
+              <div class=\"flex flex-col gap-6\">\n\
+                <template x-for=\"g in groups\" :key=\"g.key\">\n\
+                  <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
+                    <h2 class=\"flex items-center gap-2 pb-2 text-base font-semibold\"><i class=\"ph text-lg text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
+                    <div class=\"grid gap-2 sm:grid-cols-2 xl:grid-cols-3\">\n\
+                      <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
+                        <button type=\"button\" @click=\"open(p)\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
+                                class=\"flex min-w-0 items-start gap-3 rounded-lg p-3 text-left hover:bg-base-200\" :class=\"p.member ? 'bg-base-200/60' : ''\">\n\
+                          <span x-show=\"p.emoji\" class=\"shrink-0 text-2xl leading-7\" x-text=\"p.emoji\"></span>\n\
+                          <img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-7 shrink-0\">\n\
+                          <span class=\"min-w-0 flex-1\">\n\
+                            <span class=\"flex flex-wrap items-baseline gap-x-2\"><span class=\"text-base font-semibold\" x-text=\"p.label\"></span><span class=\"text-sm text-base-content/60\" x-text=\"p.under\"></span></span>\n\
+                            <span class=\"block break-words text-sm text-base-content/70\" x-text=\"p.line\"></span>\n\
+                          </span>\n\
+                        </button>\n\
+                      </template>\n\
+                    </div>\n\
+                  </section>\n\
+                </template>\n\
+              </div>\n\
+            </section>\n\
+          </template>\n\
+          <template x-if=\"hasToken() && name\">\n\
+            <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\">\n\
+              <header class=\"shrink-0 px-4 sm:px-6 pt-3\">\n\
+                <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2\">\n\
+                  <div class=\"flex min-w-0 items-center gap-2.5\" data-part=\"title\">\n\
+                    <button type=\"button\" @click=\"open(null)\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"All personas\" data-title-tip=\"All personas\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
+                    <span x-show=\"p?.emoji\" class=\"text-2xl\" x-text=\"p?.emoji\"></span>\n\
+                    <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\">\n\
+                    <h1 class=\"truncate text-xl font-bold\" x-text=\"p?.label || name\"></h1>\n\
+                  </div>\n\
+                  <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-slot=\"frame:tabs\">\n\
+                    <template x-for=\"t in tabs\" :key=\"t.k\">\n\
+                      <button type=\"button\" role=\"tab\" @click=\"setTab(t.k)\" :aria-selected=\"tab === t.k\" :data-persona-tab=\"t.k\"\n\
+                              class=\"flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium\"\n\
+                              :class=\"tab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"><i class=\"ph hidden text-base sm:inline\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+                <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
+                  <span x-show=\"p?.motto\" class=\"italic\" x-text=\"p?.motto\"></span>\n\
+                  <span x-show=\"p?.figure\" x-text=\"'Named for ' + (p?.figure || '').replace(/\\\\.$/, '')\"></span>\n\
+                  <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
+                    <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
+                  </template>\n\
+                  <a x-show=\"p?.session\" :href=\"p?.session ? 'https://claude.ai/code/' + p.session : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
+                </div>\n\
+              </header>\n\
+              <p x-show=\"err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err\"></p>\n\
+              <p x-show=\"loading && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">Loading…</p>\n\
+              <p x-show=\"!loading && !err && groups.length && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No persona has this name.</p>\n\
+              <p x-show=\"p?.member && !tabs.length\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No role page or resources yet.</p>\n\
+              <ul x-show=\"tab === 'resources'\" class=\"min-h-0 grow divide-y divide-base-200 overflow-y-auto px-4 sm:px-6 pb-8 pt-3\" data-at=\"persona-resources\" data-pattern=\"list\">\n\
+                <template x-for=\"r in p?.resources || []\" :key=\"r.at\">\n\
+                  <li><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
+                    <i class=\"ph mt-0.5 text-xl text-base-content/60\" :class=\"r.icon\"></i>\n\
+                    <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" x-text=\"r.label\"></span>\n\
+                      <span class=\"block break-words text-sm text-base-content/70\" x-text=\"r.for\"></span></span>\n\
+                    <span x-show=\"r.reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
+                  </button></li>\n\
+                </template>\n\
+              </ul>\n\
+              <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc></div>\n\
+            </section>\n\
+          </template>\n\
+        </div>`,\n\
+\n\
+      init() {\n\
+        window.mountTemplate(this);\n\
+        window.ViewDeclarations?.declare?.('personas', { model: {}\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
+        window.ViewDeclarations?.declare?.('personas', { refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
+ \n\
+        this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
+        if (this.config) this.load();\n\
+      },\n\
+      destroy() { window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
+\n\
+      hasToken() { return !!window.__app?.hasToken?.(); },\n\
+      get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
+      get name() { return window.__app?.personaName || ''; },\n\
+      get p() { return this.groups.flatMap(g => g.rows).find(p => p.name === this.name) || null; },\n\
+      get tabs() { return this.p?.tabs || []; },\n\
+      get tab() { const asked = window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
+      get doc() { return this.tabs.find(t => t.k === this.tab)?.at || ''; },\n\
+      open(p) { window.__app?.goPersona?.(p?.name || ''); },\n\
+      setTab(k) { window.__app?.goPersona?.(this.name, k); },\n\
+      openProgram(name) { window.__app?.goProgram?.(name); },\n\
+\n\
+      load(cause = 'arrival') { if (this.hasToken()) return window.__job('Personas', { cause }, () => this.read()); },\n\
+      async read() {\n\
+        this.loading = true; this.err = ''; this.left = '';\n\
+        try {\n\
+          if (!window.Personas) await window.gh.load('kits/personas.js', { retry: true });\n\
+          const { groups, unread } = await window.Personas.read({ token: window.TOKEN, config: this.config });\n\
+          this.groups = groups;\n\
+          this.left = unread.length ? 'Not read: ' + unread.map(u => u.id).join(', ') : '';\n\
+        } catch (e) {\n\
+          this.err = 'The personas could not be read: ' + window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'The personas are shown as last read' });\n\
+        } finally { this.loading = false; }\n\
+      },\n\
+\n\
+ \n\
+      mountDoc(at) {\n\
+        const box = this.$refs.doc;\n\
+        if (!box || this.shown === at && box.firstChild) return;\n\
+        this.shown = at; box.replaceChildren();\n\
+        if (at) window.Alpine.nextTick(() => { if (this.shown === at) this.mountFile(at, box); });\n\
+      },\n\
+      mountFile(at, box) {\n\
+        const [repo, path] = at.split(/:(.*)/s), el = document.createElement('div');\n\
+        el.className = 'flex h-full w-full min-w-0 flex-col overflow-hidden';\n\
+        el.setAttribute('x-data', 'viewer({ bindStore: false, fill: true, identify: false, defaultMode: (f) => window.ViewRegistry.READ_MODE(f) })');\n\
+        el.dataset.personaFile = at;\n\
+        box.append(el); window.Alpine.initTree(el);\n\
+        return window.__job('Personas: a file', { cause: 'tap' }, async () => {\n\
+          try {\n\
+            const { text } = await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path);\n\
+            if (el.isConnected) await el.__viewer?.show(path, text, { repo, ref: 'main' });\n\
+          } catch (e) {\n\
+            if (!el.isConnected) return;\n\
+            const note = document.createElement('p');\n\
+            note.className = 'px-6 py-4 text-base text-error';\n\
+            note.textContent = 'Could not load it: ' + window.GH.why(e);\n\
+            el.replaceWith(note);\n\
+          }\n\
+        });\n\
+      },\n\
+\n\
+      async openFile(r) {\n\
+        const [repo, path] = r.at.split(/:(.*)/s);\n\
+        try { if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js', { retry: true }); }\n\
+        catch (e) { this.err = 'The file did not open: ' + window.GH.why(e); return; }\n\
+        const list = this.p.resources, at = list.indexOf(r), file = (i) => list[i].at.split(/:(.*)/s);\n\
+        window.swipeDeck.open({\n\
+          count: list.length, start: Math.max(0, at), title: r.label, subtitle: repo.split('/').pop() + ' · ' + path, icon: 'ph-file-text',\n\
+          index: (i) => ({ title: list[i].label, subtitle: file(i)[1], icon: list[i].icon }),\n\
+          render: (i, slide) => this.mountFile(list[i].at, slide),\n\
+          release: (i, slide) => { slide.replaceChildren(); },\n\
+          slideScroll: false, innerClass: 'h-full w-full min-w-0', immersive: true,\n\
+        });\n\
+      },\n\
+    };\n\
+  });\n\
+});\n\
+",
   "lib/alpineComponents/powershell-file.js": " \n\
  \n\
  \n\
@@ -142949,6 +143138,104 @@ ${body.outerHTML}\n\
   window.persistence = { save, load, remove, list, entries, clearStore, parsePath, collection, idb };\n\
 })();\n\
 ",
+  "lib/kits/personas.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const HUB = 'mehrlander/web-tools', HOME = 'mehrlander/web-tools-private', DIR = 'personas/';\n\
+  const ICONS = 'https://mehrlander.github.io/web-tools/';\n\
+\n\
+  const labelOf = (at) => {\n\
+    const parts = at.split(/:(.*)/s)[1].split('/'), file = parts.pop();\n\
+    return /^(SKILL|README)\\.md$/.test(file) && parts.length ? parts.pop() : file.replace(/\\.md$/, '');\n\
+  };\n\
+  const iconOf = (at) => /\\/SKILL\\.md$/.test(at) ? 'ph-toolbox' : /\\/agents\\//.test(at) ? 'ph-robot' : 'ph-file-text';\n\
+ \n\
+  const addressOf = (c) => c.includes(':') ? c : HUB + ':skills/' + c + '/SKILL.md';\n\
+ \n\
+ \n\
+  const sheetsOf = (md) => {\n\
+    const out = [];\n\
+    let head = '';\n\
+    for (const l of String(md || '').split('\\n')) {\n\
+      if (/^#{2,3}\\s/.test(l)) head = l.replace(/^#+\\s*/, '').replace(/\\s*\\(.*\\)$/, '');\n\
+      if (!l.trim().startsWith('|')) continue;\n\
+      const cells = l.trim().replace(/^\\||\\|$/g, '').split('|').map(c => c.trim());\n\
+      const lens = /^\\[[\\w-]+\\.md\\]\\([\\w-]+\\.md\\)$/.test(cells[1] || '');\n\
+      for (const [, text, file] of (lens ? cells[1] : l).matchAll(/\\[([^\\]]+)\\]\\(([\\w-]+)\\.md\\)/g))\n\
+        if (!out.some(s => s.file === file)) out.push(lens\n\
+          ? { file, lens, label: cells[0], group: head, line: cells[2] || '' } : { file, lens, label: text, group: cells[0], line: '' });\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+  const linesOf = (md) => Object.fromEntries(String(md || '').split(/^## /m).slice(1)\n\
+    .map(s => [(/^Sheet: \\[[^\\]]+\\]\\(([\\w-]+)\\.md\\)/m.exec(s) || [])[1], (/^\\*([^*\\n]+)\\*$/m.exec(s) || [])[1] || '']).filter(([k]) => k));\n\
+\n\
+  const groupsOf = ({ config, members = [], files = [], readme = '', sparks = '', agents = [] }) => {\n\
+    const standing = Object.fromEntries((config?.standing || []).map(s => [s.name, s]));\n\
+    const programs = Object.fromEntries((config?.programs || []).map(p => [p.name, { name: p.name, label: p.label || p.name, emoji: p.emoji || '' }]));\n\
+    const cabinet = members.map(m => {\n\
+      const s = standing[m.name] || {}, dir = DIR + m.name + '/', reload = new Set((s.context || []).map(addressOf));\n\
+      const resources = (m.resources || []).map(r => ({ ...r, label: labelOf(r.at), icon: iconOf(r.at), reloads: reload.has(r.at) }));\n\
+      const has = (f) => files.includes(dir + f), own = (m.programs || []).map(n => programs[n] || { name: n, label: n, emoji: '' });\n\
+      return { name: m.name, member: true, label: s.label || m.label || m.name, emoji: s.emoji || m.emoji || '', icon: '', motto: m.motto || '', figure: m.figure || '',\n\
+        line: m.motto || m.figure || '', under: own.map(p => p.label).join(', '), programs: own, session: s.session || '', resources,\n\
+        tabs: [\n\
+          has('role.md') && { k: 'role', n: 'Role', i: 'ph-identification-card', at: HOME + ':' + dir + 'role.md' },\n\
+          resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
+          has('memory.md') && { k: 'memory', n: 'Memory', i: 'ph-brain', at: HOME + ':' + dir + 'memory.md' },\n\
+          m.sheet && { k: 'sheet', n: 'Sheet', i: 'ph-quotes', at: m.sheet },\n\
+          m.agent && { k: 'agent', n: 'Subagent', i: 'ph-robot', at: HUB + ':skills/agents/' + m.agent.split(':').pop() + '.md' },\n\
+        ].filter(Boolean) };\n\
+    }).sort((a, b) => a.label.localeCompare(b.label));\n\
+    const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks);\n\
+\n\
+    const one = (row, at) => ({ emoji: '', icon: '', resources: [], programs: [], ...row, tabs: [{ k: 'doc', n: 'Document', i: 'ph-file-text', at }] });\n\
+    const sheets = sheetsOf(readme).filter(s => !shown.has(HOME + ':' + DIR + s.file + '.md'));\n\
+    const sheet = (s) => one({ name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
+    const subs = agents.filter(a => a.kind === 'definition' && !shown.has(HUB + ':' + a.path));\n\
+    return [\n\
+      { key: 'cabinet', label: 'Cabinet', icon: 'ph-users-three', rows: cabinet },\n\
+      { key: 'voices', label: 'Writing voices', icon: 'ph-quotes', rows: sheets.filter(s => !s.lens).map(sheet) },\n\
+      { key: 'lenses', label: 'Analysis lenses', icon: 'ph-eyeglasses', rows: sheets.filter(s => s.lens).map(sheet) },\n\
+      { key: 'agents', label: 'Subagents', icon: 'ph-robot', rows: subs.map(a => {\n\
+        const name = a.id.split(':').pop();\n\
+        return one({ name, label: (name[0].toUpperCase() + name.slice(1)).replace(/-/g, ' '), line: a.role, under: a.team, icon: a.icon ? ICONS + a.icon : '' }, HUB + ':' + a.path);\n\
+      }) },\n\
+    ].filter(g => g.rows.length);\n\
+  };\n\
+\n\
+  window.Personas = {\n\
+    groupsOf,\n\
+    async read({ token, config }) {\n\
+      const home = new window.GH({ token, repo: HOME, ref: 'main' }), hub = new window.GH({ token, repo: HUB, ref: 'main' });\n\
+      const tree = await home.req('git/trees/main:personas?recursive=1');\n\
+      const files = (tree?.tree || []).filter(f => f.type === 'blob').map(f => DIR + f.path);\n\
+      const want = [...files.filter(f => /^personas\\/[^/]+\\/persona\\.json$/.test(f)), DIR + 'README.md', DIR + 'sparks.md', 'docs/agents.csv'];\n\
+      const { got, unread } = await window.GH.readEach(want, async (path) => ({ path, text: (await (path.startsWith(DIR) ? home : hub).get(path)).text }),\n\
+        { where: 'kits/personas.js', what: 'persona record' });\n\
+      const text = Object.fromEntries(got.filter(Boolean).map(g => [g.path, g.text]));\n\
+      const members = want.filter(f => f.endsWith('.json') && text[f]).map(f => JSON.parse(text[f]));\n\
+      return { unread, groups: groupsOf({ config, files, members, readme: text[DIR + 'README.md'], sparks: text[DIR + 'sparks.md'], agents: window.Csv.rows(text['docs/agents.csv'] || '') }) };\n\
+    },\n\
+  };\n\
+})();\n\
+",
   "lib/kits/pill-drag.js": " \n\
 \n\
  \n\
@@ -148404,6 +148691,8 @@ window.ProgramTalk = {\n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -148659,7 +148948,8 @@ window.ProgramTalk = {\n\
           .map(p => {\n\
             const name = typeof p.name === 'string' && p.name ? p.name : p.session;\n\
             return { key: s.repo + ':standing:' + name, repo: s.repo, name, label: typeof p.label === 'string' && p.label ? p.label : name,\n\
-                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '' };\n\
+                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '',\n\
+                     persona: (/^personas\\/([^/]+)\\/role\\.md$/.exec(p.page) || [])[1] || '' };\n\
           }));\n\
     },\n\
  \n\
@@ -186719,6 +187009,7 @@ const __DEFER = {
   "lib/alpineComponents/looks.js": [["Looks"],["looks"]],
   "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief"]],
   "lib/alpineComponents/path-picker.js": [[],["pathPicker"]],
+  "lib/alpineComponents/personas.js": [[],["personas"]],
   "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],
   "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
   "lib/alpineComponents/probe-record.js": [["ProbeRecord"],["probeRecord"]],
@@ -186900,6 +187191,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/path-picker.js");
+  await window.gh.load("alpineComponents/personas.js");
   await window.gh.load("alpineComponents/powershell-file.js");
   await window.gh.load("alpineComponents/powershell-outpost-view.js");
   await window.gh.load("alpineComponents/probe-record.js");
