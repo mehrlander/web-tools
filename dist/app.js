@@ -1275,6 +1275,37 @@ const __CACHE = {
         Alpine.interceptInit?.(el => el.classList?.contains('scroll-strip') && scrollStrip.watch(el))\n\
 \n\
 \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+        Alpine.directive('menu', (el, { expression, modifiers }, { evaluateLater, effect, cleanup }) => {\n\
+            const before = () => {\n\
+                for (let n = el.previousElementSibling; n; n = n.previousElementSibling) {\n\
+                    const b = n.matches('button') ? n : n.querySelector('button')\n\
+                    if (b) return b\n\
+                }\n\
+                return null\n\
+            }\n\
+            const has = (m) => modifiers.includes(m)\n\
+            const opts = { align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('above') ? 'above' : '', match: has('match') }\n\
+            let anchor = null, held = null, gone = false\n\
+            const place = () => {\n\
+                if (gone) return\n\
+                if (!held) held = window.PanelTip?.hold?.(el, () => (expression ? anchor : before()), opts)\n\
+                else held.place()\n\
+            }\n\
+            if (expression) {\n\
+                const read = evaluateLater(expression)\n\
+                effect(() => read(v => { anchor = v; place() }))\n\
+            }\n\
+            Promise.resolve(window.PanelTip?.hold || !window.gh?.load || window.gh.load('kits/panel-tip.js')).then(place, () => {})\n\
+            cleanup(() => { gone = true; held?.detach() })\n\
+        })\n\
+\n\
+\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
             el.classList.add('flex', 'flex-col')\n\
             el.classList.add(modifiers.find(m => /^gap-\\d$/.test(m)) || 'gap-0')\n\
@@ -1472,6 +1503,8 @@ const __CACHE = {
  \n\
 \n\
     if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')\n\
+ \n\
+    if (!window.PanelTip && window.gh?.load) window.gh.load('kits/panel-tip.js')\n\
 \n\
 \n\
 \n\
@@ -1601,8 +1634,8 @@ document.addEventListener('alpine:init', function () {\n\
                   :aria-label=\"(selfRow.name || 'This app') + ': switch app'\" data-title-tip=\"Switch app\">\n\
             <img :src=\"selfMark\" alt=\"\" width=\"24\" height=\"24\" class=\"size-6 shrink-0\">\n\
           </button>\n\
-          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms role=\"menu\" aria-label=\"Apps\" data-app-switch-menu\n\
-               class=\"absolute left-0 top-full z-50 mt-1 w-60 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl\">\n\
+          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms x-menu role=\"menu\" aria-label=\"Apps\" data-app-switch-menu\n\
+               class=\"fixed z-50 w-60 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl\">\n\
             <template x-for=\"a in apps\" :key=\"a.app\">\n\
               <button type=\"button\" role=\"menuitem\" @click=\"go(a)\" :data-app=\"a.app\"\n\
                       class=\"flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 text-left text-base transition-colors hover:bg-base-200 active:bg-base-300\"\n\
@@ -2195,18 +2228,14 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                 <details x-show=\"!!card?.read && !['image', 'pdf', 'binary'].includes(card?.kind)\"\n\
                          @toggle=\"$el.open && card?.loadVersions()\"\n\
-                         data-compare-menu class=\"dropdown dropdown-end shrink-0 max-sm:static\" x-ref=\"slideCmp\">\n\
+                         data-compare-menu class=\"dropdown dropdown-end shrink-0\" x-ref=\"slideCmp\">\n\
                   <summary class=\"btn btn-ghost btn-sm gap-1 px-1.5 max-sm:px-1 cursor-pointer\" data-title-tip=\"Compare against\">\n\
                     <i class=\"ph text-lg\" :class=\"card?.compareOff ? 'ph-git-diff opacity-40' : 'ph-git-diff'\"></i>\n\
                     <span class=\"max-sm:hidden text-xs font-normal\"\n\
                           x-text=\"card?.stepLabel || [...(card?.compareChoices || []), ...(card?.versionChoices || [])].find(c => c.on)?.label || ''\"></span>\n\
                     <i class=\"ph ph-caret-down text-[10px] opacity-50 max-sm:hidden\"></i>\n\
                   </summary>\n\
-\n\
-\n\
-\n\
-                  <ul class=\"dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\n\
-                             max-sm:right-1 max-sm:top-full\">\n\
+                  <ul class=\"dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\">\n\
                     <template x-for=\"c in (card?.compareChoices || [])\" :key=\"c.key\">\n\
                       <li><button type=\"button\" :class=\"c.on && 'menu-active'\"\n\
                                   @click=\"$refs.slideCmp.open = false; card.pickCompare(c)\"\n\
@@ -9569,7 +9598,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
               <button type=\"button\" @click=\"open = !open\" data-docs-sort :data-sort=\"sort\"\n\
                       class=\"flex cursor-pointer items-center gap-1 rounded px-1 text-sm text-base-content/60 hover:bg-base-200\" aria-label=\"Order the rows\">\n\
                 <span x-text=\"sort === 'new' ? 'Newest' : 'Smallest'\"></span><i class=\"ph ph-caret-down text-xs text-base-content/40\" aria-hidden=\"true\"></i></button>\n\
-              <ul x-show=\"open\" x-cloak class=\"menu menu-sm absolute right-0 top-full z-30 mt-1 w-max rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\" data-docs-sort-menu>\n\
+              <ul x-show=\"open\" x-cloak x-menu.end class=\"menu menu-sm fixed z-30 w-max rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\" data-docs-sort-menu>\n\
                 <li><button type=\"button\" data-docs-sort-pick=\"new\" @click=\"open = false; sort = 'new'\" :class=\"sort === 'new' && 'menu-active'\">\n\
                   <i class=\"ph ph-calendar-dots\" aria-hidden=\"true\"></i>Newest first</button></li>\n\
                 <li><button type=\"button\" data-docs-sort-pick=\"small\" @click=\"open = false; sort = 'small'\" :class=\"sort === 'small' && 'menu-active'\">\n\
@@ -14498,7 +14527,7 @@ guardFocusZoom(window);\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -24163,7 +24192,7 @@ document.addEventListener('alpine:init', function () {\n\
             const what = q.title ? `<span class=\"font-semibold\">${esc(R.plain(q.title))}</span>`\n\
               : `<span class=\"line-clamp-2\">${esc(R.plain(q.text))}</span>`;\n\
             return `<li class=\"flex items-baseline gap-2 px-3 py-1\" data-card-q=\"${q.n}\"><span class=\"w-5 flex-none text-right font-mono text-sm tabular-nums text-base-content/50\">${q.n}</span>`\n\
-              + `<span class=\"min-w-0 flex-1 text-sm leading-snug\">${what}</span><span class=\"badge badge-sm flex-none border ${st.pill}\">${esc(st.label)}</span></li>`;\n\
+              + `<span class=\"min-w-0 flex-1 text-sm leading-snug\">${what}</span>${R.stateBadge(st)}</li>`;\n\
           }).join('') + `</ul>`;\n\
       }\n\
       const cs = this.callIdsOf(r).map((id) => CALLS.get(id)).filter(Boolean).sort((a, b) => b.open - a.open);\n\
@@ -26301,7 +26330,7 @@ document.addEventListener('alpine:init', function () {\n\
       const qu = this.cardOf(key).qu, st = qu && this.qstate(qu.n);\n\
       return window.linkedSwiper.head({ title: this.cardTitle(key) }, i, n, 'section', {\n\
         deck: true, tight, wrap: true,\n\
-        after: st ? `<span class=\"badge badge-sm flex-none border ${st.pill}\">${esc(st.label)}</span>` : '',\n\
+        after: window.InquiryRecords.stateBadge(st),\n\
         beside: qu && !tight && this.waits(qu) ? this.callsFor(qu.n).map((c) => this.callHtml(c)).join('') : '',\n\
       }) + (this.wide ? '' : '<button type=\"button\" class=\"btn btn-ghost btn-sm btn-square flex-none\" aria-label=\"Close\" data-part=\"panel-close\"><i class=\"ph ph-x text-lg\"></i></button>');\n\
     },\n\
@@ -26310,7 +26339,7 @@ document.addEventListener('alpine:init', function () {\n\
       const keys = this.keys(), start = Math.max(0, keys.indexOf(this.at().key));\n\
       const mark = (i) => {\n\
         const qu = this.cardOf(keys[i]).qu;\n\
-        return { title: this.cardTitle(keys[i]), subtitle: qu ? this.qstate(qu.n).label : '', icon: qu ? 'ph-seal-question' : this.parts().find((p) => p.key === keys[i])?.icon };\n\
+        return { title: this.cardTitle(keys[i]), subtitle: qu ? window.InquiryRecords.stateWord(this.qstate(qu.n)) : '', icon: qu ? 'ph-seal-question' : this.parts().find((p) => p.key === keys[i])?.icon };\n\
       };\n\
       const name = (i) => { const m = mark(i); deck.setTitle(m.title); deck.setSubtitle([m.subtitle, this.rec.title].filter(Boolean).join(' · ')); deck.setIcon(m.icon); };\n\
       deck = window.swipeDeck.open({\n\
@@ -26621,13 +26650,12 @@ document.addEventListener('alpine:init', function() {\n\
     const menuItem = (label, icon, click, cls = '') => `\n\
                                 <li><button type=\"button\" role=\"menuitem\" aria-label=\"${label}\"${cls ? ` class=\"${cls}\"` : ''} @click=\"menu = false; ${click}\"><i class=\"ph ${icon}\"></i>${label}</button></li>`;\n\
     const rowMenu = (items, show = 'true') => `\n\
-                          <div class=\"relative flex-none\" x-show=\"${show}\" x-data=\"{ menu: false, up: false }\" @click.outside=\"menu = false\" data-part=\"actions\">\n\
-                            <button type=\"button\" @click=\"up = $el.getBoundingClientRect().bottom + 260 > window.innerHeight; menu = !menu\"\n\
+                          <div class=\"relative flex-none\" x-show=\"${show}\" x-data=\"{ menu: false }\" @click.outside=\"menu = false\" data-part=\"actions\">\n\
+                            <button type=\"button\" @click=\"menu = !menu\"\n\
                                     class=\"${iconButton} -my-2 text-base-content hover:text-primary\"\n\
                                     data-title-tip=\"More\" aria-label=\"More\" :aria-expanded=\"menu\"><i class=\"ph-bold ph-dots-three-vertical\"></i></button>\n\
                             <template x-if=\"menu\">\n\
-                              <ul role=\"menu\" class=\"menu absolute right-0 z-30 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\"\n\
-                                  :class=\"up ? 'bottom-full mb-1' : 'top-full mt-1'\">${items}\n\
+                              <ul role=\"menu\" x-menu.end class=\"menu fixed z-30 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">${items}\n\
                               </ul>\n\
                             </template>\n\
                           </div>`;\n\
@@ -26771,7 +26799,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <button type=\"button\" @click=\"menu = !menu\" class=\"${iconButton} -my-2.5 text-base-content hover:text-primary\"\n\
                           data-title-tip=\"More\" aria-label=\"More\" :aria-expanded=\"menu\"><i class=\"ph-bold ph-dots-three-vertical\"></i></button>\n\
                   <template x-if=\"menu\">\n\
-                    <ul role=\"menu\" class=\"menu absolute right-0 top-full z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">${items}\n\
+                    <ul role=\"menu\" x-menu.end class=\"menu fixed z-30 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">${items}\n\
                     </ul>\n\
                   </template>\n\
                 </div>\n\
@@ -27375,7 +27403,7 @@ document.addEventListener('alpine:init', function() {\n\
                               :aria-expanded=\"menu\">\n\
                         <span class=\"inline-flex\" x-html=\"repoMarkHtml(snagPickRepo, { cls: 'text-lg' })\"></span><i class=\"ph ph-caret-down text-xs\"></i></button>\n\
                       <template x-if=\"menu\">\n\
-                        <ul role=\"menu\" class=\"menu absolute right-0 top-full z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
+                        <ul role=\"menu\" x-menu.end class=\"menu fixed z-30 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
                           <template x-for=\"r in snagRepos\" :key=\"r\">\n\
                             <li><button type=\"button\" role=\"menuitemradio\" :aria-checked=\"String(r === snagPickRepo)\"\n\
                                         :class=\"r === snagPickRepo && 'font-semibold'\" @click=\"snagRepo = r; menu = false\">\n\
@@ -36753,6 +36781,8 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
   "lib/alpineComponents/map-model.js": "\n\
  \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
 function registerMapModel() {\n\
@@ -36963,6 +36993,38 @@ function registerMapModel() {\n\
         + '<rect x=\"1\" y=\"1\" width=\"218\" height=\"114\" rx=\"8\" stroke-width=\"1.5\" class=\"fill-base-100 stroke-base-content/30\"/>' + out.join('') + '</svg>';\n\
     };\n\
 \n\
+\n\
+\n\
+ \n\
+    const FIGS = [['tree', 'Tree', 'ph-tree-structure'], ['page', 'Page', 'ph-layout'], ['grid', 'Grid', 'ph-grid-nine']];\n\
+    const PATTERNS = Object.keys(MODEL_SETUPS), SINGLES = [...SIMPLE, ...COLLECTION];\n\
+    const ROWS = ['dim:frame', ...Object.keys(MODEL_PARTS).map(k => 'part:' + k)];\n\
+\n\
+    const member = (pattern, key) => { const S = MODEL_SETUPS[pattern], k = S?.parts.find(x => bare(x) === key);\n\
+      return k ? { optional: k.endsWith('?'), many: S.many === key } : null; };\n\
+\n\
+    const BOX = { coll: 'border-dashed border-blue-600 bg-blue-600/5', unit: 'border-violet-600 bg-violet-600/5', none: 'border-base-content/40 bg-base-200/60' };\n\
+    const INK = { coll: 'text-blue-700', unit: 'text-violet-700', none: 'text-base-content/70' };\n\
+    const KIND = { 'part:list': 'coll', 'part:strip': 'coll', 'part:pane': 'none', 'dim:frame': 'none' };\n\
+    const prose = n => `<span class=\"flex flex-col gap-1.5\" aria-hidden=\"true\">${Array.from({ length: n }, (_, i) => `<span class=\"h-1.5 rounded bg-base-content/20 ${i % 2 ? 'w-3/4' : 'w-full'}\"></span>`).join('')}</span>`;\n\
+\n\
+\n\
+ \n\
+    const pickBtn = (slot, i, on, label) => `<button type=\"button\" data-model-do=\"${slot}:${i}\" aria-pressed=\"${on}\" class=\"w-full cursor-pointer truncate rounded border px-2 py-1 text-left ${on ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 bg-base-100 hover:border-primary'}\">${label}</button>`;\n\
+    const step = (slot, i, n, d) => `<button type=\"button\" data-model-do=\"${slot}:${(i + d + n) % n}\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"${d < 0 ? 'Previous' : 'Next'}\"><i class=\"ph ${d < 0 ? 'ph-caret-left' : 'ph-caret-right'}\" aria-hidden=\"true\"></i></button>`;\n\
+    const listOf = (slot, at, n = 4) => `<span class=\"flex flex-col gap-1\">${Array.from({ length: n }, (_, i) => pickBtn(slot, i, at === i, 'Item ' + (i + 1))).join('')}</span>`;\n\
+    const itemOf = (i, n = 5) => `<span class=\"flex flex-col gap-2\"><span class=\"font-semibold\">Item ${i + 1}</span>${prose(n)}</span>`;\n\
+    const deckOf = (slot, i, n, word) => `<span class=\"flex items-center gap-1\">${step(slot, i, n, -1)}<span class=\"flex min-h-24 min-w-0 flex-1 flex-col gap-2 rounded border border-violet-600 bg-base-100 p-2\"><span class=\"font-semibold\">${word} ${i + 1}</span>${prose(3)}</span>${step(slot, i, n, 1)}</span>`;\n\
+    const MODEL_WORKS = {\n\
+      'body:list-detail': (at, box) => `<div class=\"grid grid-cols-[2fr_3fr] gap-2\">${box('part:list', listOf('a', at.a))}${box('part:detail', itemOf(at.a))}</div>`,\n\
+      'body:linked-swiper': (at, box) => `<div class=\"grid grid-cols-[2fr_3fr] gap-2\">${box('part:list', listOf('a', at.a))}${box('part:detail', deckOf('a', at.a, 4, 'Item'))}</div>`,\n\
+      'body:header-swiper': (at, box) => `<div class=\"flex flex-col gap-2\">${box('part:header', `<span class=\"flex flex-wrap items-center gap-2\"><span class=\"mr-auto\">Which of these?</span>${[0, 1].map(i => `<button type=\"button\" data-model-do=\"b:${i}\" aria-pressed=\"${at.b === i}\" class=\"btn btn-sm ${at.b === i ? 'btn-primary' : ''}\">Answer ${i + 1}</button>`).join('')}</span>`)}${box('part:strip', deckOf('a', at.a, 4, 'Card'))}</div>`,\n\
+      'body:source-beside': (at, box) => `<div class=\"grid grid-cols-2 gap-2\">${box('part:reader', `<span class=\"flex flex-col gap-1\">${[0, 1, 2, 3].map(i => `<span class=\"rounded px-1 ${i === at.a ? 'bg-warning/40 font-semibold' : ''}\">Passage ${i + 1}</span>`).join('')}</span>`)}${box('part:material', `<span class=\"flex flex-col gap-1\">${[2, 0, 3].map(i => pickBtn('a', i, at.a === i, 'Cites passage ' + (i + 1))).join('')}</span>`)}</div>`,\n\
+      'body:list-stack': (at, box) => `<div class=\"flex flex-col gap-2\">${['a', 'b', 'c'].map(k => box('part:list', `<span class=\"flex gap-1 *:min-w-0\">${[0, 1, 2].map(i => pickBtn(k, i, at[k] === i, 'Item ' + (i + 1))).join('')}</span>`)).join('')}</div>`,\n\
+      'body:app-split': (at, box) => `<div class=\"grid grid-cols-2 gap-2\">${['a', 'b'].map(k => box('part:pane', `<span class=\"flex flex-col gap-2\">${[0, 1].map(i => pickBtn(k, i, at[k] === i, 'Page ' + 'AB'[i])).join('')}${prose(3)}</span>`)).join('')}</div>`,\n\
+      'body:host': (at, box) => box('part:pane', `<span class=\"flex flex-col gap-2\"><span class=\"font-semibold\">Another page, whole</span>${prose(5)}</span>`),\n\
+    };\n\
+\n\
     return {\n\
       tabReads() { return Promise.all([this.loadPatterns(), this.loadMapKit()]); },\n\
 \n\
@@ -36976,8 +37038,24 @@ function registerMapModel() {\n\
 \n\
           <section x-show=\"mapTab==='model'\" data-pattern=\"linked-swiper\" @pointerover=\"modelLight($event)\" @pointerleave=\"modelLight(null)\">\n\
             <p x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></p>\n\
-            <div x-show=\"modelRows.length\" data-model-root data-at=\"model-strip\"\n\
-                 x-effect=\"mapTab === 'model' && modelRows.length && $nextTick(() => modelMount($el))\">\n\
+            <div x-show=\"modelRows.length\" role=\"group\" aria-label=\"Figure\" class=\"join mb-3\">\n\
+              ${FIGS.map(([k, n, icon]) => `<button type=\"button\" class=\"btn btn-sm join-item text-base\" data-at=\"model-fig-${k}\" @click=\"modelFigSet('${k}')\" :aria-pressed=\"modelFig === '${k}'\" :class=\"modelFig === '${k}' && 'btn-active'\"><i class=\"ph ${icon}\" aria-hidden=\"true\"></i>${n}</button>`).join('')}\n\
+            </div>\n\
+            <template x-if=\"modelFig !== 'tree' && modelRows.length\">\n\
+              <div class=\"@container text-base\" data-model-figure @click=\"modelTap($event)\">\n\
+\n\
+\n\
+                <div class=\"grid gap-5\" :class=\"modelFig === 'grid' && '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'\">\n\
+                  <div class=\"min-w-0\"><div x-html=\"modelFigure\"></div>\n\
+                    <button type=\"button\" x-show=\"modelFig === 'grid'\" data-at=\"model-pick\" @click.stop=\"$root.querySelector('[data-model-panel]')?.scrollIntoView({ block: 'start', behavior: 'smooth' })\"\n\
+                            class=\"sticky bottom-2 z-10 mt-3 flex w-full cursor-pointer items-center gap-2 rounded-md border border-primary bg-base-100 px-3 py-2 text-left shadow @5xl:hidden\">\n\
+                      <span class=\"min-w-0 flex-1\" x-text=\"modelSays\"></span><i class=\"ph ph-arrow-down\" aria-hidden=\"true\"></i></button></div>\n\
+                  <div class=\"min-w-0\" x-html=\"modelPanel\" data-at=\"model-panel\"></div>\n\
+                </div>\n\
+              </div>\n\
+            </template>\n\
+            <div x-show=\"modelFig === 'tree' && modelRows.length\" data-model-root data-at=\"model-strip\"\n\
+                 x-effect=\"mapTab === 'model' && modelFig === 'tree' && modelRows.length && $nextTick(() => modelMount($el))\">\n\
               <div role=\"tree\" aria-label=\"A page and what it holds\" data-part=\"list\" data-diagram=\"map-model-tree\" class=\"px-1 py-0.5\"><div role=\"presentation\" x-html=\"modelTree\"></div></div>\n\
               <div data-part=\"detail\" data-at=\"model-detail\"></div>\n\
             </div>\n\
@@ -36990,15 +37068,141 @@ function registerMapModel() {\n\
 \n\
       modelSel: '',\n\
       modelAt: '',\n\
-      init(){ const q = new URLSearchParams(location.search); if (q.get('tab') === 'model') this.modelGo(q.get('term')); },\n\
+\n\
+\n\
+ \n\
+      modelFig: 'tree',\n\
+      modelPart: '',\n\
+      modelDo: { a: 0, b: 0, c: 0 },\n\
+      init(){ const q = new URLSearchParams(location.search); if (q.get('tab') === 'model') this.modelOpen({ term: q.get('term'), modelfig: q.get('modelfig'), modelpart: q.get('modelpart') }); },\n\
+      modelOpen({ term, modelfig, modelpart }){\n\
+        this.modelFig = FIGS.some(([k]) => k === modelfig) ? modelfig : 'tree';\n\
+        this.modelPart = modelpart || '';\n\
+        this.modelGo(term);\n\
+      },\n\
+      modelStamp(){ window.__app?.setMapCtx?.({ term: this.modelSel, modelfig: this.modelFig === 'tree' ? '' : this.modelFig, modelpart: this.modelFig === 'tree' ? '' : this.modelPart }); },\n\
+\n\
+      get modelPattern(){ return MODEL_SETUPS[this.modelSel] ? this.modelSel : 'body:list-detail'; },\n\
+      modelFigSet(fig){\n\
+\n\
+        if (this.modelFig === 'tree' && fig !== 'tree') {\n\
+          const from = this.modelSel, has = PATTERNS.find(p => member(p, from));\n\
+          this.modelPart = has ? from : '';\n\
+          this.modelSel = MODEL_SETUPS[from] ? from : has || 'body:list-detail';\n\
+        }\n\
+        this.modelFig = fig;\n\
+        this.modelStamp();\n\
+      },\n\
+      modelPick(pattern, part = ''){\n\
+        if (pattern !== this.modelPattern) this.modelDo = { a: 0, b: 0, c: 0 };\n\
+        this.modelSel = pattern;\n\
+        this.modelPart = part;\n\
+        this.modelStamp();\n\
+      },\n\
+ \n\
+ \n\
+      modelTap(e){\n\
+        const el = e.target.closest('[data-model-do], [data-model-cell], [data-model-pages], [data-model-fig]');\n\
+        if (!el) return;\n\
+        const d = el.dataset;\n\
+        if (d.modelDo) { const [slot, i] = d.modelDo.split(':'); this.modelDo = { ...this.modelDo, [slot]: +i }; }\n\
+        else if (d.modelFig) this.modelFigSet(d.modelFig);\n\
+        else if (d.modelPages != null) this.modelShowUnits(this.modelPattern, this.modelPart);\n\
+        else { const [pattern, part] = d.modelCell.split('|');\n\
+\n\
+          this.modelPick(pattern || (member(this.modelPattern, part.replace(/^frame:.*/, 'dim:frame')) ? this.modelPattern : PATTERNS.find(p => member(p, part))), part); }\n\
+      },\n\
+ \n\
+      modelPagesOf(pattern, control = ''){\n\
+        const codes = pattern === 'pattern:single' ? SINGLES : [pattern.slice(5)];\n\
+        const rows = [...new Set(codes.flatMap(c => this.modelUnits('body', c)))];\n\
+        return control ? rows.filter(u => u.frameList.some(x => x.split(':')[0] === control)) : rows;\n\
+      },\n\
+ \n\
+      get modelSays(){\n\
+        if (!this.patReg) return '';\n\
+        const P = this.modelPattern, key = this.modelPart, c = key.startsWith('frame:') ? key.slice(6) : '';\n\
+        return (key ? this.modelLookup(key)?.name + ' in ' : '') + this.modelLookup(P)?.name + ': ' + (c ? this.modelPagesOf(P, c).length + ' of ' : '') + window.plural(this.modelPagesOf(P).length, 'page or tab', 'pages and tabs');\n\
+      },\n\
+      get modelControls(){ return (this.patReg?.codes || []).filter(c => c.axis === 'frame'); },\n\
+      get modelFigure(){ return !this.patReg ? '' : this.modelFig === 'page' ? this.modelPageHtml() : this.modelGridHtml(); },\n\
+\n\
+      modelPageHtml(){\n\
+        const S = modelSketches(), P = this.modelPattern, at = this.modelDo, name = k => this.modelLookup(k)?.name || '';\n\
+        const list = PATTERNS.map(k => `<button type=\"button\" data-model-cell=\"${k}|\" data-at=\"model-pattern-${k}\" aria-pressed=\"${k === P}\" class=\"flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-left ${k === P ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 hover:border-primary'}\">`\n\
+          + `<span class=\"shrink-0 [&>svg]:h-auto [&>svg]:w-9 @2xl:[&>svg]:w-16\">${modelPic(S, k)}</span><span class=\"min-w-0 flex-1 leading-tight\">${esc(name(k))}</span><span class=\"tabular-nums font-normal text-base-content/60\" aria-label=\"${this.modelPagesOf(k).length} pages and tabs\">${this.modelPagesOf(k).length}</span></button>`).join('');\n\
+        const box = (key, inner) => { const kind = KIND[key] || 'unit', on = key === this.modelPart || (key === 'dim:frame' && this.modelPart.startsWith('frame:'));\n\
+          return `<div data-model-cell=\"${P}|${key}\" data-model-region=\"${key}\" class=\"flex min-w-0 cursor-pointer flex-col gap-2 rounded-md border-2 p-2 ${BOX[kind]} ${on ? 'ring-2 ring-primary' : ''}\">`\n\
+            + `<button type=\"button\" class=\"cursor-pointer self-start font-semibold ${INK[kind]}\" aria-pressed=\"${on}\">${esc(name(key))}${member(P, key)?.optional ? '?' : ''}</button>${inner}</div>`; };\n\
+        const total = this.modelPagesOf(P).length;\n\
+        const controls = this.modelControls.map(c => [c, this.modelPagesOf(P, c.code).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);\n\
+        const frame = box('dim:frame', controls.length ? `<span class=\"flex flex-wrap gap-1\">${controls.slice(0, 5).map(([c, n]) => `<button type=\"button\" data-model-cell=\"${P}|frame:${c.code}\" aria-pressed=\"${this.modelPart === 'frame:' + c.code}\" class=\"flex cursor-pointer items-center gap-1 rounded border px-2 py-0.5 ${this.modelPart === 'frame:' + c.code ? 'border-primary bg-primary/10' : 'border-base-content/20 bg-base-100 hover:border-primary'}\"><i class=\"ph ${esc(c.icon)}\" aria-hidden=\"true\"></i>${esc(c.name)}<span class=\"tabular-nums text-base-content/60\">${n}/${total}</span></button>`).join('')}</span>` : '');\n\
+        const body = P === 'pattern:single'\n\
+          ? box('part:main', `<span class=\"flex flex-wrap gap-1\">${SINGLES.map((c, i) => `<button type=\"button\" data-model-do=\"a:${i}\" aria-pressed=\"${at.a === i}\" class=\"cursor-pointer rounded border px-2 py-0.5 ${at.a === i ? 'border-primary bg-primary/10 font-semibold' : 'border-base-content/20 bg-base-100 hover:border-primary'}\">${esc(name('body:' + c))} <span class=\"tabular-nums font-normal text-base-content/60\">${this.modelUnits('body', c).length}</span></button>`).join('')}</span><span class=\"block max-w-[17rem]\">${modelPatternSvg('body:' + SINGLES[at.a], name)}</span>`)\n\
+          : MODEL_WORKS[P](at, box);\n\
+        return '<div class=\"grid gap-4 @2xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]\">'\n\
+          + `<div class=\"grid grid-cols-2 content-start gap-1.5 @2xl:grid-cols-1\" role=\"group\" aria-label=\"Pattern\">${list}</div>`\n\
+          + `<div class=\"flex min-w-0 flex-col gap-3\"><div class=\"flex flex-col gap-2 rounded-xl border-2 border-base-content/30 bg-base-100 p-2\" data-diagram=\"map-model-page\" data-at=\"model-page\">${frame}${body}</div>${this.modelArranged(P)}</div></div>`;\n\
+      },\n\
+      modelArranged(P){\n\
+        return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1\">${Object.entries(MODEL_SETUPS[P].arrange).map(([k, v]) => `<dt class=\"font-semibold\">${esc(k[0].toUpperCase() + k.slice(1))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;\n\
+      },\n\
+\n\
+ \n\
+\n\
+      modelGridHtml(){\n\
+        const S = modelSketches(), P = this.modelPattern, sel = this.modelPart, name = k => this.modelLookup(k)?.name || '';\n\
+        const col = k => k === P ? ' bg-primary/10' : '';\n\
+        const cell = (k, key, inner, label) => `<td class=\"p-0 text-center${col(k)}\">` + (inner ? `<button type=\"button\" data-model-cell=\"${k}|${key}\" aria-label=\"${esc(label)}\" aria-pressed=\"${k === P && key === sel}\" class=\"grid h-9 w-full cursor-pointer place-items-center rounded tabular-nums hover:bg-primary/20 ${k === P && key === sel ? 'ring-2 ring-inset ring-primary' : ''}\">${inner}</button>` : '') + '</td>';\n\
+        const row = (key, label, cells) => `<tr class=\"border-t border-base-200\"><th scope=\"row\" class=\"p-0 text-left font-normal\"><button type=\"button\" data-model-cell=\"|${key}\" class=\"min-h-9 w-full cursor-pointer pr-1 text-left leading-tight hover:text-primary ${key === sel ? 'font-semibold text-primary' : ''}\">${esc(label)}</button></th>${cells}</tr>`;\n\
+        const dot = m => { const d = `<span class=\"size-3 rounded-full border-2 border-violet-600 ${m.optional ? '' : 'bg-violet-600'}\"></span>`; return `<span class=\"flex gap-0.5\">${d}${m.many ? d : ''}</span>`; };\n\
+        const head = (label, cells) => `<tr class=\"border-t-2 border-base-content/30\"><th scope=\"row\" class=\"pt-2 pb-1 text-left font-semibold\">${label}</th>${cells}</tr>`;\n\
+        return `<div data-diagram=\"map-model-grid\" data-at=\"model-grid\"><table class=\"mt-1 w-full table-fixed border-collapse\"><colgroup><col class=\"w-28 @2xl:w-48\">${PATTERNS.map(() => '<col>').join('')}</colgroup><thead><tr><td></td>`\n\
+          + PATTERNS.map(k => `<th scope=\"col\" class=\"p-0 align-bottom font-normal${col(k)}\"><button type=\"button\" data-model-cell=\"${k}|\" aria-pressed=\"${k === P && !sel}\" class=\"flex w-full cursor-pointer flex-col items-center justify-end gap-1 pt-1.5 pb-1 leading-tight hover:text-primary ${k === P ? 'font-semibold text-primary' : ''}\">`\n\
+            + `<span class=\"rotate-180 [writing-mode:vertical-rl]\">${esc(name(k))}</span><span class=\"[&>svg]:h-auto [&>svg]:w-7 @2xl:[&>svg]:w-14\">${modelPic(S, k)}</span></button></th>`).join('') + '</tr></thead><tbody>'\n\
+          + ROWS.map(key => row(key, name(key), PATTERNS.map(k => { const m = member(k, key);\n\
+              return cell(k, key, m && dot(m), m && `${name(key)} in ${name(k)}: ${m.optional ? 'optional' : m.many ? 'two or more' : 'one'}`); }).join(''))).join('')\n\
+          + head('Pages and tabs', PATTERNS.map(k => `<td class=\"pt-2 pb-1 text-center font-semibold tabular-nums${col(k)}\">${this.modelPagesOf(k).length}</td>`).join(''))\n\
+          + this.modelControls.map(c => row('frame:' + c.code, c.name, PATTERNS.map(k => { const n = this.modelPagesOf(k, c.code).length;\n\
+              return cell(k, 'frame:' + c.code, n && String(n), `${n} of ${this.modelPagesOf(k).length} ${name(k)} pages and tabs have ${c.name}`); }).join(''))).join('')\n\
+          + '</tbody></table>'\n\
+          + '<div class=\"mt-2 flex flex-wrap gap-x-5 gap-y-1 text-base-content/70\">' + [[{}, 'one'], [{ many: true }, 'two or more'], [{ optional: true }, 'optional']].map(([m, w]) => `<span class=\"flex items-center gap-1.5\">${dot(m)}${w}</span>`).join('') + '</div></div>';\n\
+      },\n\
+\n\
+\n\
+      get modelPanel(){\n\
+        if (!this.patReg || this.modelFig === 'tree') return '';\n\
+        const P = this.modelPattern, key = this.modelPart, name = k => this.modelLookup(k)?.name || '', soft = 'text-base-content/70';\n\
+        const control = key.startsWith('frame:') ? key.slice(6) : '';\n\
+        const t = this.modelLookup(control ? key : member(P, key) ? key : P), all = this.modelPagesOf(P), pages = this.modelPagesOf(P, control);\n\
+        const chip = (cell, label, on) => `<button type=\"button\" class=\"${mapChip} ${mapChipOff} cursor-pointer !text-base !text-base-content${on ? ' ring-1 ring-primary' : ''}\" data-model-cell=\"${esc(cell)}\">${esc(label)}</button>`;\n\
+        const line = (head, body) => `<div class=\"flex flex-wrap items-center gap-1.5\"><span class=\"${soft} mr-1\">${head}</span>${body}</div>`;\n\
+        const others = control ? PATTERNS.filter(k => this.modelPagesOf(k, control).length) : t.key === P ? [] : PATTERNS.filter(k => member(k, key));\n\
+        const holds = (t.holds || []).map(([k, says]) => `<span><span class=\"font-semibold\">${esc(name(bare(k)))}${k.endsWith('?') ? '?' : ''}</span> ${esc(says)}</span>`).join('<span aria-hidden=\"true\">·</span>');\n\
+        const href = u => { const a = this.patAddr(u); return a.startsWith('?') ? a : u.repo === 'web-tools' && /^[\\w./-]+\\.html$/.test(a) ? '../' + a : ''; };\n\
+        const link = (u, inner, cls) => { const h = href(u); return h ? `<a href=\"${esc(h)}\" class=\"${cls} hover:text-primary\">${inner}</a>` : `<span class=\"${cls}\">${inner}</span>`; };\n\
+ \n\
+        const kind = this.patShot === 'phone' ? 'phone' : 'desk', shot = pages.filter(u => this.patShotFile(u, kind)).sort((a, b) => !href(a) - !href(b)).slice(0, 4), rest = pages.filter(u => !shot.includes(u));\n\
+        return `<section class=\"flex scroll-mt-16 flex-col gap-3 border-t border-base-content/20 pt-4${this.modelFig === 'grid' ? ' @5xl:border-t-0 @5xl:pt-0' : ''}\" data-model-panel=\"${esc(t.key)}\">`\n\
+          + `<div class=\"flex flex-wrap items-center gap-2\"><h2 class=\"text-lg font-semibold\">${esc(t.name)}</h2>${t.key === P ? '' : `<span class=\"${soft}\">in ${esc(name(P))}</span>`}${t.proposed ? '<span class=\"badge badge-outline badge-sm\">proposed name</span>' : ''}`\n\
+          + (this.modelFig === 'grid' ? '<button type=\"button\" class=\"btn btn-sm ml-auto text-base\" data-model-fig=\"page\"><i class=\"ph ph-layout\" aria-hidden=\"true\"></i>Draw the page</button>' : '') + '</div>'\n\
+          + `<p>${esc(t.gloss)}</p>` + (holds ? line('Holds', holds) : '')\n\
+          + (t.key === P ? line('Parts', MODEL_SETUPS[P].parts.map(k => chip(P + '|' + bare(k), name(bare(k)) + (k.endsWith('?') ? '?' : ''))).join('')) + (this.modelFig === 'grid' ? this.modelArranged(P) : '') : '')\n\
+          + (others.length ? line('In', others.map(k => chip(k + '|' + key, name(k), k === P)).join('')) : '')\n\
+          + `<div class=\"flex flex-wrap items-center gap-2\"><h3 class=\"font-semibold\">${control ? `${pages.length} of ${all.length} pages and tabs` : window.plural(all.length, 'page or tab', 'pages and tabs')}</h3>`\n\
+          + (pages.length && P !== 'pattern:single' ? '<button type=\"button\" class=\"btn btn-ghost btn-sm text-base\" data-model-pages>Show on the Pages tab<i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i></button>' : '') + '</div>'\n\
+          + (shot.length ? `<div class=\"grid grid-cols-2 gap-3${this.modelFig === 'grid' ? '' : ' @2xl:grid-cols-4'}\">${shot.map(u => link(u, `<span class=\"relative block overflow-hidden rounded-md border border-base-content/20\">${this.patImg(this.patShotFile(u, kind), 'block h-auto w-full')}${this.shotMarks(u, kind, { page: true })}</span><span class=\"mt-1 block leading-tight\">${esc(u.label)}</span>`, 'block min-w-0')).join('')}</div>` : '')\n\
+          + (rest.length ? `<div class=\"flex flex-wrap gap-x-5 gap-y-1\">${rest.slice(0, 24).map(u => link(u, esc(u.label), '')).join('')}${rest.length > 24 ? `<span class=\"${soft}\">and ${rest.length - 24} more</span>` : ''}</div>` : '')\n\
+          + '</section>';\n\
+      },\n\
       modelGo(term){\n\
         const frame = /^frame:/.test(term || '');\n\
         this.modelAt = frame ? term : '';\n\
         this.modelSel = frame ? 'dim:frame' : MODEL_WAS[term] || term || '';\n\
       },\n\
-      addressed({ term }) {\n\
-        this.modelGo(term);\n\
-        this.$nextTick(() => this.modelMount(this.$root.querySelector('[data-model-root]')));\n\
+      addressed(asked) {\n\
+        this.modelOpen(asked);\n\
+        if (this.modelFig === 'tree') this.$nextTick(() => this.modelMount(this.$root.querySelector('[data-model-root]')));\n\
       },\n\
 \n\
       get modelRows(){\n\
@@ -37114,11 +37318,12 @@ function registerMapModel() {\n\
           + '</article>';\n\
       },\n\
 \n\
-      modelShowUnits(key){\n\
-        const [axis, code] = key.split(':');\n\
-        if (!(axis in this.patPick)) return;\n\
+\n\
+      modelShowUnits(...keys){\n\
+        const picks = keys.map(k => k.split(':')).filter(([axis]) => axis in this.patPick);\n\
+        if (!picks.length) return;\n\
         this.patClear();\n\
-        this.patPickSet(axis, code);\n\
+        for (const [axis, code] of picks) this.patPickSet(axis, code);\n\
         this.setTab('units');\n\
       },\n\
     };\n\
@@ -43768,6 +43973,11 @@ function registerMapTests() {\n\
               <button x-show=\"testObservationRows.length > testObservationLimit\" type=\"button\" class=\"btn btn-sm btn-ghost self-start\" @click=\"testObservationLimit += 12\" x-text=\"'Show ' + Math.min(12, testObservationRows.length - testObservationLimit) + ' more'\"></button>\n\
             </div>\n\
             </div>\n\
+            <template x-if=\"window.TestWaitModel\">\n\
+              <div class=\"mt-6 pt-6 border-t border-base-300\" data-at=\"tests-wait-model-wrap\">\n\
+                <div x-data=\"testWaitModel()\"></div>\n\
+              </div>\n\
+            </template>\n\
           </section>\n\
       `,\n\
 \n\
@@ -50372,7 +50582,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
         <div class=\"relative z-20\" @keydown.escape.window=\"pane = ''\">\n\
           <template x-if=\"pane && panel\">\n\
-            <aside class=\"absolute inset-x-2 top-1 flex max-h-[60dvh] flex-col rounded-box border border-base-300 bg-base-100 shadow-lg lg:right-auto lg:left-4 lg:w-[34rem]\" data-part=\"panel\"\n\
+            <aside x-menu=\"$root.querySelector('[data-flair=&quot;' + pane + '&quot;]')\" class=\"fixed z-20 flex max-h-[60dvh] w-[34rem] max-w-[calc(100vw-1rem)] flex-col rounded-box border border-base-300 bg-base-100 shadow-lg\" data-part=\"panel\"\n\
                    @click.outside=\"if ($event.target.isConnected && !$event.target.closest('[data-flair], [data-part=standing]')) pane = ''\">\n\
               <div class=\"shrink-0 border-b border-base-200 px-4 py-2 font-semibold\" x-text=\"panel.label\"></div>\n\
               <div class=\"min-h-0 overflow-y-auto overscroll-contain\" data-part=\"panel-body\" x-html=\"panelHtml(panel)\"></div>\n\
@@ -51108,9 +51318,9 @@ const registerPathPicker = function() {\n\
             <i x-show=\"open\" class=\"ph ph-caret-up ml-auto shrink-0 opacity-40\"></i>\n\
           </button>\n\
 \n\
-          <section x-cloak x-show=\"open\"\n\
+          <section x-cloak x-show=\"open\" x-menu.match=\"!inline && $root.querySelector('button')\"\n\
                    class=\"flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100\"\n\
-                   :class=\"inline ? 'h-full' : 'absolute inset-x-0 top-full z-40 mt-1 max-h-[50vh] shadow-xl'\">\n\
+                   :class=\"inline ? 'h-full' : 'fixed z-40 max-h-[50vh] shadow-xl'\">\n\
 \n\
 \n\
 \n\
@@ -52134,7 +52344,7 @@ document.addEventListener('alpine:init', function () {\n\
       'differs-changed': { ...STAGE.differs, label: 'Differs, and GitHub changed since' },\n\
       'repo-only': { ...STAGE.repo, label: 'Repository only, not installed' },\n\
     };\n\
-\n\
+ \n\
 \n\
  \n\
     const statusMenu = (path, side, part = '') => `\n\
@@ -52142,8 +52352,8 @@ document.addEventListener('alpine:init', function () {\n\
         <button @click.stop=\"toggleMenu(${path})\" class=\"p-1.5 leading-none rounded-full cursor-pointer transition-opacity hover:opacity-60\" data-status\n\
                 :data-title-tip=\"statusOf(${path}).short\" :aria-label=\"statusOf(${path}).label + ', actions'\" :aria-expanded=\"menuFor === ${path}\">\n\
           <i class=\"text-xl\" :class=\"statusOf(${path}).cls\"></i></button>\n\
-        <template x-if=\"menuFor === ${path}\"><ul data-status-menu\n\
-            class=\"menu absolute ${side}-0 top-full z-30 mt-1 w-64 rounded-box bg-base-100 border border-base-300 shadow-lg p-1 text-base\">\n\
+        <template x-if=\"menuFor === ${path}\"><ul data-status-menu x-menu${side === 'right' ? '.end' : ''}\n\
+            class=\"menu fixed z-30 w-64 rounded-box bg-base-100 border border-base-300 shadow-lg p-1 text-base\">\n\
           <li class=\"menu-title\" x-text=\"statusOf(${path}).label\"></li>\n\
           <template x-for=\"a in actionsFor(${path})\" :key=\"a.key\">\n\
             <li><button @click.stop=\"runAction(${path}, a.key)\"><i class=\"ph text-lg\" :class=\"a.icon\"></i><span x-text=\"a.label\"></span></button></li>\n\
@@ -58472,7 +58682,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-            <button type=\"button\" @click=\"toggle()\" @pointerenter=\"load()\"\n\
+            <button type=\"button\" data-ref-opener @click=\"toggle()\" @pointerenter=\"load()\"\n\
                     :data-title-tip=\"openerTitle\"\n\
                     class=\"sm:hidden relative shrink-0 p-1.5 rounded-lg transition-colors\"\n\
                     :class=\"riding ? 'text-warning hover:bg-warning/10'\n\
@@ -58496,7 +58706,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-            <label :data-title-tip=\"openerTitle\"\n\
+            <label data-ref-opener :data-title-tip=\"openerTitle\"\n\
                    class=\"hidden sm:flex input input-sm input-bordered items-center gap-1.5 w-64 shrink-0 font-mono text-sm transition-colors\"\n\
                    :class=\"riding ? 'border-warning text-warning bg-warning/10' : ''\">\n\
               <i class=\"ph ph-git-branch shrink-0 opacity-60\"></i>\n\
@@ -58526,15 +58736,8 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms\n\
-                 :style=\"panelMax ? 'max-width:' + panelMax : ''\"\n\
-                 class=\"absolute right-0 top-full z-40 mt-1 w-96 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 shadow-xl\">\n\
+            <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms x-menu.end=\"open && opener()\"\n\
+                 class=\"fixed z-40 w-96 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 shadow-xl\">\n\
 \n\
 \n\
 \n\
@@ -58747,23 +58950,11 @@ document.addEventListener('alpine:init', () => {\n\
         },\n\
 \n\
 \n\
- \n\
+        opener() { return [...this.$root.querySelectorAll('[data-ref-opener]')].find(b => b.offsetWidth) || this.$root; },\n\
 \n\
  \n\
-\n\
- \n\
- \n\
-        panelMax: '',\n\
-        measurePanel() {\n\
-          const r = this.$el?.getBoundingClientRect?.();\n\
-          this.panelMax = r ? Math.max(240, Math.round(r.right - 8)) + 'px' : '';\n\
-        },\n\
- \n\
- \n\
-\n\
         show() {\n\
           this.open = true;\n\
-          this.measurePanel();\n\
           this.load();\n\
         },\n\
         toggle() {\n\
@@ -70110,6 +70301,423 @@ document.addEventListener('alpine:init', function() {\n\
   });\n\
 });\n\
 ",
+  "lib/alpineComponents/test-wait-model.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+(() => {\n\
+  const EMPIRICAL_SNAPSHOT = Object.freeze({\n\
+    windowLabel: '2026-12-17 to 2026-12-28',\n\
+    mergedPrs: 422,\n\
+    changeEpisodes: 101,\n\
+    gateOnlyEpisodes: 44,\n\
+    staticOnlyEpisodes: 23,\n\
+    runtimeEpisodes: 34,\n\
+    suiteFiles: 827,\n\
+    suiteCpuSec: 2074.4,\n\
+    gateFiles: 61,\n\
+    gateCpuSec: 143.1,\n\
+    behaviorFiles: 766,\n\
+    behaviorCpuSec: 1931.3,\n\
+    formerGateSec: 270,\n\
+    currentGateSec: 148,\n\
+    quickCapSec: 30,\n\
+  });\n\
+\n\
+\n\
+ \n\
+\n\
+  const CATCH_CURVE = Object.freeze([\n\
+    Object.freeze([0, 0]),\n\
+    Object.freeze([10, 0.34]),\n\
+    Object.freeze([30, 0.54]),\n\
+    Object.freeze([60, 0.62]),\n\
+    Object.freeze([120, 0.79]),\n\
+    Object.freeze([148, 1.0]),\n\
+    Object.freeze([270, 1.0]),\n\
+  ]);\n\
+\n\
+  const DEFAULT_PARAMS = Object.freeze({\n\
+    syncSec: 30,\n\
+    breakRate: 0.081,\n\
+    visitProb: 0.25,\n\
+    hitCostMin: 5,\n\
+    asyncMin: 2.5,\n\
+    mergesPerWeek: 250,\n\
+    humanWaitWeight: 1,\n\
+  });\n\
+\n\
+  const PRESETS = Object.freeze([\n\
+    Object.freeze({ id: 'async', label: 'Async only (0 s)', patch: Object.freeze({ syncSec: 0, humanWaitWeight: 1 }) }),\n\
+    Object.freeze({ id: 'cap30', label: '30 s cap (30 s)', patch: Object.freeze({ syncSec: 30, humanWaitWeight: 1 }) }),\n\
+    Object.freeze({ id: 'ci148', label: 'Current 8-part CI (148 s)', patch: Object.freeze({ syncSec: 148, humanWaitWeight: 1 }) }),\n\
+    Object.freeze({ id: 'agent', label: 'Background agent', patch: Object.freeze({ syncSec: 148, humanWaitWeight: 0.1 }) }),\n\
+  ]);\n\
+\n\
+  const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);\n\
+\n\
+  function catchRateAt(waitSec, curve = CATCH_CURVE) {\n\
+    const x = Number(waitSec);\n\
+    if (!Number.isFinite(x) || x <= curve[0][0]) return curve[0][1];\n\
+    const last = curve[curve.length - 1];\n\
+    if (x >= last[0]) return last[1];\n\
+    for (let i = 1; i < curve.length; i++) {\n\
+      const [x1, y1] = curve[i];\n\
+      if (x <= x1) {\n\
+        const [x0, y0] = curve[i - 1];\n\
+        const t = x1 === x0 ? 0 : (x - x0) / (x1 - x0);\n\
+        return y0 + (y1 - y0) * t;\n\
+      }\n\
+    }\n\
+    return last[1];\n\
+  }\n\
+\n\
+\n\
+ \n\
+ \n\
+  function effectiveVisitProb(baseVisitProb, asyncMin, refAsyncMin = 5) {\n\
+    const p = clamp01(Number(baseVisitProb) || 0);\n\
+    const w = Number(asyncMin) || 0;\n\
+    const ref = Number(refAsyncMin) || 5;\n\
+    if (p <= 0 || w <= 0 || ref <= 0) return 0;\n\
+    if (p >= 1) return 1;\n\
+    return clamp01(1 - Math.pow(1 - p, w / ref));\n\
+  }\n\
+\n\
+  function evaluate(rawParams = {}) {\n\
+    const syncSec = Math.max(0, Number(rawParams.syncSec ?? DEFAULT_PARAMS.syncSec));\n\
+    const breakRate = clamp01(Number(rawParams.breakRate ?? DEFAULT_PARAMS.breakRate));\n\
+    const visitProb = clamp01(Number(rawParams.visitProb ?? DEFAULT_PARAMS.visitProb));\n\
+    const hitCostMin = Math.max(0, Number(rawParams.hitCostMin ?? DEFAULT_PARAMS.hitCostMin));\n\
+    const asyncMin = Math.max(0, Number(rawParams.asyncMin ?? DEFAULT_PARAMS.asyncMin));\n\
+    const mergesPerWeek = Math.max(0, Number(rawParams.mergesPerWeek ?? DEFAULT_PARAMS.mergesPerWeek));\n\
+    const humanWaitWeight = Math.max(0, Number(rawParams.humanWaitWeight ?? DEFAULT_PARAMS.humanWaitWeight));\n\
+\n\
+    const catchRate = catchRateAt(syncSec);\n\
+    const escapeRate = breakRate * (1 - catchRate);\n\
+    const effVisit = effectiveVisitProb(visitProb, asyncMin);\n\
+    const hitCostSec = hitCostMin * 60;\n\
+    const waitCostSec = syncSec * humanWaitWeight;\n\
+    const escapeCostSec = escapeRate * effVisit * hitCostSec;\n\
+    const totalCostSec = waitCostSec + escapeCostSec;\n\
+    const denom = effVisit * hitCostSec;\n\
+    const breakEvenCatchRate = denom > 0 ? waitCostSec / denom : (waitCostSec === 0 ? 0 : Infinity);\n\
+    const hitsPerWeek = mergesPerWeek * escapeRate * effVisit;\n\
+    const hoursPerWeek = (mergesPerWeek * totalCostSec) / 3600;\n\
+\n\
+    return {\n\
+      syncSec,\n\
+      catchRate,\n\
+      escapeRate,\n\
+      effVisit,\n\
+      waitCostSec,\n\
+      escapeCostSec,\n\
+      totalCostSec,\n\
+      breakEvenCatchRate,\n\
+      hitsPerWeek,\n\
+      hoursPerWeek,\n\
+    };\n\
+  }\n\
+\n\
+  function findOptimum(rawParams = {}, maxSec = 180) {\n\
+    const limit = Math.max(1, Math.round(maxSec));\n\
+    let best = null;\n\
+    for (let s = 0; s <= limit; s++) {\n\
+      const r = evaluate({ ...rawParams, syncSec: s });\n\
+      if (!best || r.totalCostSec < best.totalCostSec - 1e-9) best = r;\n\
+    }\n\
+    const atCurrent = evaluate({ ...rawParams, syncSec: EMPIRICAL_SNAPSHOT.currentGateSec });\n\
+    const atFormer = evaluate({ ...rawParams, syncSec: EMPIRICAL_SNAPSHOT.formerGateSec });\n\
+    const selected = evaluate(rawParams);\n\
+    const savedHoursPerWeekVsCurrent = atCurrent.hoursPerWeek - selected.hoursPerWeek;\n\
+    const savedHoursPerWeekAtOptVsCurrent = atCurrent.hoursPerWeek - best.hoursPerWeek;\n\
+    const selectedCatchSec = (selected.escapeCostSec === 0 && selected.syncSec === 0)\n\
+      ? 0\n\
+      : (evaluate({ ...rawParams, syncSec: 0 }).escapeCostSec - selected.escapeCostSec);\n\
+    const marginalRoiRatio = selected.waitCostSec > 0 ? selectedCatchSec / selected.waitCostSec : 0;\n\
+\n\
+    return {\n\
+      optimum: best,\n\
+      atCurrent,\n\
+      atFormer,\n\
+      selected,\n\
+      savedHoursPerWeekVsCurrent,\n\
+      savedHoursPerWeekAtOptVsCurrent,\n\
+      marginalRoiRatio,\n\
+    };\n\
+  }\n\
+\n\
+  function fmtSec(s) {\n\
+    const v = Math.round(Number(s) || 0);\n\
+    return v + ' s';\n\
+  }\n\
+\n\
+  function fmtHours(h) {\n\
+    const v = Number(h) || 0;\n\
+    const abs = Math.abs(v);\n\
+    const sign = v > 0.005 ? '+' : v < -0.005 ? '-' : '';\n\
+    return sign + abs.toFixed(1) + ' h/wk';\n\
+  }\n\
+\n\
+  function fmtBreakEven(rate) {\n\
+    if (!Number.isFinite(rate)) return 'Never';\n\
+    if (rate <= 0) return '0% (free)';\n\
+    if (rate > 1) return Math.round(rate * 100) + '% (>100%)';\n\
+    const oneIn = 1 / rate;\n\
+    return '1 in ' + (oneIn < 10 ? oneIn.toFixed(1) : Math.round(oneIn));\n\
+  }\n\
+\n\
+  function buildChartSvg(params, currentResult, optResult) {\n\
+    const W = 640, H = 240, maxSec = 180;\n\
+    const padL = 52, padR = 20, padT = 22, padB = 38;\n\
+    const plotW = W - padL - padR;\n\
+    const plotH = H - padT - padB;\n\
+\n\
+    const samples = [];\n\
+    let maxY = 10;\n\
+    for (let s = 0; s <= maxSec; s += 2) {\n\
+      const r = evaluate({ ...params, syncSec: s });\n\
+      samples.push(r);\n\
+      if (r.totalCostSec > maxY) maxY = r.totalCostSec;\n\
+    }\n\
+    const niceMax = Math.max(15, Math.ceil(maxY / 15) * 15);\n\
+\n\
+    const sx = (s) => padL + (Math.min(Math.max(s, 0), maxSec) / maxSec) * plotW;\n\
+    const sy = (c) => padT + plotH - (Math.min(Math.max(c, 0), niceMax) / niceMax) * plotH;\n\
+    const linePath = (fn) => samples.map((r, i) => (i ? 'L' : 'M') + sx(r.syncSec).toFixed(1) + ',' + sy(fn(r)).toFixed(1)).join(' ');\n\
+\n\
+    const waitPath = linePath((r) => r.waitCostSec);\n\
+    const escPath = linePath((r) => r.escapeCostSec);\n\
+    const totPath = linePath((r) => r.totalCostSec);\n\
+\n\
+    const yTicks = [0, niceMax / 3, (niceMax * 2) / 3, niceMax].map((v) => {\n\
+      const y = sy(v).toFixed(1);\n\
+      return `<line x1=\"${padL}\" y1=\"${y}\" x2=\"${W - padR}\" y2=\"${y}\" stroke=\"currentColor\" stroke-opacity=\"0.12\" stroke-width=\"1\"/>`\n\
+        + `<text x=\"${padL - 8}\" y=\"${(Number(y) + 4).toFixed(1)}\" text-anchor=\"end\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.65\">${Math.round(v)}s</text>`;\n\
+    }).join('');\n\
+\n\
+    const xTicks = [0, 30, 60, 90, 120, 148, 180].map((s) => {\n\
+      const x = sx(s).toFixed(1);\n\
+      return `<line x1=\"${x}\" y1=\"${padT + plotH}\" x2=\"${x}\" y2=\"${padT + plotH + 4}\" stroke=\"currentColor\" stroke-opacity=\"0.3\" stroke-width=\"1\"/>`\n\
+        + `<text x=\"${x}\" y=\"${padT + plotH + 18}\" text-anchor=\"middle\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.65\">${s}s</text>`;\n\
+    }).join('');\n\
+\n\
+    const optX = sx(optResult.syncSec).toFixed(1);\n\
+    const optY = sy(optResult.totalCostSec).toFixed(1);\n\
+    const curX = sx(currentResult.syncSec).toFixed(1);\n\
+    const curY = sy(currentResult.totalCostSec).toFixed(1);\n\
+    const ciX = sx(EMPIRICAL_SNAPSHOT.currentGateSec).toFixed(1);\n\
+\n\
+    const aria = `Expected cost per merge from 0 to ${maxSec} seconds of synchronous wait. Optimal wait is ${optResult.syncSec} seconds at ${optResult.totalCostSec.toFixed(1)} seconds total expected cost. Selected wait is ${currentResult.syncSec} seconds at ${currentResult.totalCostSec.toFixed(1)} seconds total expected cost.`;\n\
+\n\
+    return `<svg viewBox=\"0 0 ${W} ${H}\" class=\"w-full h-auto block\" role=\"img\" aria-label=\"${aria}\">\n\
+      ${yTicks}\n\
+      ${xTicks}\n\
+      <line x1=\"${padL}\" y1=\"${padT + plotH}\" x2=\"${W - padR}\" y2=\"${padT + plotH}\" stroke=\"currentColor\" stroke-opacity=\"0.35\" stroke-width=\"1\"/>\n\
+      <line x1=\"${ciX}\" y1=\"${padT}\" x2=\"${ciX}\" y2=\"${padT + plotH}\" stroke=\"currentColor\" stroke-opacity=\"0.28\" stroke-dasharray=\"3 3\" stroke-width=\"1\"/>\n\
+      <text x=\"${(Number(ciX) - 4).toFixed(1)}\" y=\"${padT + 11}\" text-anchor=\"end\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\"0.6\">8-part CI (148s)</text>\n\
+      <path d=\"${waitPath}\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.45\" stroke-dasharray=\"5 4\" stroke-width=\"1.5\"/>\n\
+      <path d=\"${escPath}\" fill=\"none\" stroke=\"var(--color-warning, #d97706)\" stroke-width=\"2\"/>\n\
+      <path d=\"${totPath}\" fill=\"none\" stroke=\"var(--color-primary, #2563eb)\" stroke-width=\"2.5\"/>\n\
+      <line x1=\"${optX}\" y1=\"${padT}\" x2=\"${optX}\" y2=\"${padT + plotH}\" stroke=\"var(--color-success, #16a34a)\" stroke-opacity=\"0.65\" stroke-dasharray=\"2 3\" stroke-width=\"1.5\"/>\n\
+      <circle cx=\"${optX}\" cy=\"${optY}\" r=\"5\" fill=\"var(--color-success, #16a34a)\" stroke=\"var(--color-base-100, #fff)\" stroke-width=\"1.5\"/>\n\
+      <circle cx=\"${curX}\" cy=\"${curY}\" r=\"5.5\" fill=\"var(--color-primary, #2563eb)\" stroke=\"var(--color-base-100, #fff)\" stroke-width=\"1.5\"/>\n\
+      <text x=\"${(padL + plotW / 2).toFixed(1)}\" y=\"${H - 4}\" text-anchor=\"middle\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\">Synchronous wait budget per merge (seconds)</text>\n\
+      <text x=\"12\" y=\"${(padT + plotH / 2).toFixed(1)}\" text-anchor=\"middle\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\" transform=\"rotate(-90 12 ${(padT + plotH / 2).toFixed(1)})\">Cost / merge (s)</text>\n\
+    </svg>`;\n\
+  }\n\
+\n\
+  function sliderHtml(field, label, min, max, step, readoutExpr, hint) {\n\
+    return `<label class=\"flex flex-col gap-1 min-w-0\">\n\
+      <span class=\"flex items-baseline justify-between gap-2 text-sm\">\n\
+        <span class=\"font-medium\">${label}</span>\n\
+        <span class=\"font-mono tabular-nums text-base-content/75\" x-text=\"${readoutExpr}\"></span>\n\
+      </span>\n\
+      <input type=\"range\" class=\"range range-sm range-primary w-full\" min=\"${min}\" max=\"${max}\" step=\"${step}\" x-model.number=\"${field}\" data-wait-slider=\"${field}\">\n\
+      <span class=\"text-sm text-base-content/60\">${hint}</span>\n\
+    </label>`;\n\
+  }\n\
+\n\
+  const TEMPLATE = `\n\
+    <div class=\"border border-base-300 rounded-xl bg-base-100 p-4 flex flex-col gap-4 min-w-0\" data-at=\"tests-wait-model\" data-test-wait-model>\n\
+      <div class=\"flex flex-wrap items-start justify-between gap-3\">\n\
+        <div class=\"min-w-0\">\n\
+          <h3 class=\"text-base font-semibold flex items-center gap-2\">\n\
+            <i class=\"ph ph-gauge text-primary\" aria-hidden=\"true\"></i>\n\
+            <span>When is waiting for tests worth it?</span>\n\
+          </h3>\n\
+          <p class=\"text-sm text-base-content/75 mt-1\">\n\
+            A synchronous wait only pays for itself when the live-break risk it stops exceeds the guaranteed delay:\n\
+            <span class=\"font-mono tabular-nums\">wait &le; catch &times; visit &times; hit cost</span>.\n\
+          </p>\n\
+        </div>\n\
+        <div class=\"flex flex-wrap gap-1.5\" role=\"group\" aria-label=\"Model presets\">\n\
+          <template x-for=\"p in presets\" :key=\"p.id\">\n\
+            <button type=\"button\" class=\"btn btn-sm\"\n\
+                    :class=\"isPreset(p) ? 'btn-primary' : 'btn-ghost border border-base-300'\"\n\
+                    @click=\"applyPreset(p)\" :data-wait-preset=\"p.id\" x-text=\"p.label\"></button>\n\
+          </template>\n\
+        </div>\n\
+      </div>\n\
+\n\
+      <div class=\"grid grid-cols-2 @3xl:grid-cols-4 gap-3\">\n\
+        <div class=\"rounded-lg bg-base-200/60 p-3 min-w-0\" data-wait-kpi=\"opt\">\n\
+          <div class=\"text-sm text-base-content/70\">Optimal sync wait</div>\n\
+          <div class=\"text-xl font-semibold tabular-nums mt-0.5\" x-text=\"fmtSec(summary.optimum.syncSec)\"></div>\n\
+          <div class=\"text-sm text-base-content/60 tabular-nums\" x-text=\"summary.optimum.totalCostSec.toFixed(1) + ' s cost / merge'\"></div>\n\
+        </div>\n\
+        <div class=\"rounded-lg bg-base-200/60 p-3 min-w-0\" data-wait-kpi=\"breakeven\">\n\
+          <div class=\"text-sm text-base-content/70\">Break-even catch rate</div>\n\
+          <div class=\"text-xl font-semibold tabular-nums mt-0.5\" x-text=\"fmtBreakEven(summary.selected.breakEvenCatchRate)\"></div>\n\
+          <div class=\"text-sm text-base-content/60\">needed to justify this wait</div>\n\
+        </div>\n\
+        <div class=\"rounded-lg bg-base-200/60 p-3 min-w-0\" data-wait-kpi=\"saved\">\n\
+          <div class=\"text-sm text-base-content/70\">Net vs. 148 s gate</div>\n\
+          <div class=\"text-xl font-semibold tabular-nums mt-0.5\"\n\
+               :class=\"summary.savedHoursPerWeekVsCurrent >= 0 ? 'text-success' : 'text-warning'\"\n\
+               x-text=\"fmtHours(summary.savedHoursPerWeekVsCurrent)\"></div>\n\
+          <div class=\"text-sm text-base-content/60 tabular-nums\" x-text=\"mergesPerWeek + ' merges / week'\"></div>\n\
+        </div>\n\
+        <div class=\"rounded-lg bg-base-200/60 p-3 min-w-0\" data-wait-kpi=\"hits\">\n\
+          <div class=\"text-sm text-base-content/70\">Expected live hits</div>\n\
+          <div class=\"text-xl font-semibold tabular-nums mt-0.5\" x-text=\"summary.selected.hitsPerWeek.toFixed(1) + ' / wk'\"></div>\n\
+          <div class=\"text-sm text-base-content/60 tabular-nums\" x-text=\"(summary.selected.effVisit * 100).toFixed(0) + '% visit in ' + asyncMin + ' min'\"></div>\n\
+        </div>\n\
+      </div>\n\
+\n\
+      <div class=\"rounded-lg border border-base-200 bg-base-100 p-3 min-w-0\" data-wait-chart>\n\
+        <div x-html=\"chartSvg\" data-diagram=\"test-wait-model\"></div>\n\
+        <div class=\"flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-base-content/75 mt-2\">\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block w-4 border-t-2 border-primary\"></span>Total expected cost</span>\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block w-4 border-t-2 border-warning\"></span>Live-escape risk cost</span>\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block w-4 border-t-2 border-dashed border-base-content/50\"></span>Guaranteed wait cost</span>\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block size-2.5 rounded-full bg-success\"></span>Optimum</span>\n\
+          <span class=\"inline-flex items-center gap-1.5\"><span class=\"inline-block size-2.5 rounded-full bg-primary\"></span>Selected</span>\n\
+        </div>\n\
+        <p class=\"text-sm mt-2\" data-wait-verdict x-text=\"verdict\"></p>\n\
+      </div>\n\
+\n\
+      <div class=\"grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-4\">\n\
+        ${sliderHtml('syncSec', 'Sync wait budget', 0, 180, 5, \"syncSec + ' s'\", 'Hard limit before commit, push, or merge.')}\n\
+        ${sliderHtml('hitCostMin', 'Cost of hitting a break', 1, 30, 1, \"hitCostMin + ' min'\", 'Time lost poking around and reporting it.')}\n\
+        ${sliderHtml('visitProb', 'Visit before async CI', 0, 100, 5, \"visitProb + '%'\", 'Chance you open the app in a 5-min window.')}\n\
+        ${sliderHtml('breakRatePct', 'Runtime break rate', 1, 25, 0.5, \"breakRatePct.toFixed(1) + '%'\", 'Dec 17-28 measured 8.1% (34 of 422 merges).')}\n\
+        ${sliderHtml('asyncMin', 'Post-merge async CI', 1, 15, 0.5, \"asyncMin.toFixed(1) + ' min'\", 'Sharding main shrinks this exposure window.')}\n\
+        ${sliderHtml('mergesPerWeek', 'Merges per week', 10, 350, 10, \"mergesPerWeek + ' / wk'\", 'Scales waiting time into weekly hours.')}\n\
+      </div>\n\
+\n\
+      <details class=\"rounded-lg border border-base-200 bg-base-200/40 px-3 py-2 text-sm\">\n\
+        <summary class=\"cursor-pointer font-medium select-none\">Empirical baseline (Dec 17-28, 2026) and three-tier policy</summary>\n\
+        <div class=\"mt-3 grid grid-cols-1 @2xl:grid-cols-2 gap-4\">\n\
+          <div class=\"space-y-1.5\">\n\
+            <h4 class=\"font-semibold\">What the last 101 failure episodes actually were</h4>\n\
+            <p class=\"text-base-content/75\">Across 422 merged pull requests, 827 test files totaled 2,074.4 s of summed CPU time:</p>\n\
+            <ul class=\"list-disc pl-5 space-y-1 text-base-content/80 tabular-nums\">\n\
+              <li><strong>44 gate-only (43.6%):</strong> registries, habits, and derived outputs (cannot break the live app).</li>\n\
+              <li><strong>23 static or convention (22.8%):</strong> style, comments, vocabulary, and link contracts.</li>\n\
+              <li><strong>34 runtime behavior (33.7%, 8.1% of merges):</strong> actual app or feature regressions.</li>\n\
+            </ul>\n\
+          </div>\n\
+          <div class=\"space-y-1.5\">\n\
+            <h4 class=\"font-semibold\">Three-tier placement by risk and wait</h4>\n\
+            <ul class=\"list-disc pl-5 space-y-1 text-base-content/80\">\n\
+              <li><strong>Tier 1 (safety floor, up to 10 s):</strong> privacy, parse, auth, and fast freshness checks.</li>\n\
+              <li><strong>Tier 2 (interactive cap, up to 30 s):</strong> <span class=\"font-mono\">npm run test:quick</span> ranked by changed files and failure history.</li>\n\
+              <li><strong>Tier 3 (async post-merge, 0 s wait):</strong> full behavior suite, convention gates, and slow browser checks sharded on <span class=\"font-mono\">main</span> with owner alert to fix or revert.</li>\n\
+            </ul>\n\
+          </div>\n\
+        </div>\n\
+      </details>\n\
+    </div>\n\
+  `;\n\
+\n\
+  window.TestWaitModel = {\n\
+    EMPIRICAL_SNAPSHOT,\n\
+    CATCH_CURVE,\n\
+    DEFAULT_PARAMS,\n\
+    PRESETS,\n\
+    catchRateAt,\n\
+    effectiveVisitProb,\n\
+    evaluate,\n\
+    findOptimum,\n\
+    buildChartSvg,\n\
+    fmtSec,\n\
+    fmtHours,\n\
+    fmtBreakEven,\n\
+  };\n\
+\n\
+  document.addEventListener('alpine:init', () => {\n\
+    Alpine.data('testWaitModel', () => ({\n\
+      presets: PRESETS,\n\
+      syncSec: DEFAULT_PARAMS.syncSec,\n\
+      hitCostMin: DEFAULT_PARAMS.hitCostMin,\n\
+      visitProb: Math.round(DEFAULT_PARAMS.visitProb * 100),\n\
+      breakRatePct: Number((DEFAULT_PARAMS.breakRate * 100).toFixed(1)),\n\
+      asyncMin: DEFAULT_PARAMS.asyncMin,\n\
+      mergesPerWeek: DEFAULT_PARAMS.mergesPerWeek,\n\
+      humanWaitWeight: DEFAULT_PARAMS.humanWaitWeight,\n\
+      template: TEMPLATE,\n\
+\n\
+      init() {\n\
+        window.mountTemplate(this);\n\
+      },\n\
+\n\
+      get params() {\n\
+        return {\n\
+          syncSec: this.syncSec,\n\
+          hitCostMin: this.hitCostMin,\n\
+          visitProb: this.visitProb / 100,\n\
+          breakRate: this.breakRatePct / 100,\n\
+          asyncMin: this.asyncMin,\n\
+          mergesPerWeek: this.mergesPerWeek,\n\
+          humanWaitWeight: this.humanWaitWeight,\n\
+        };\n\
+      },\n\
+\n\
+      get summary() {\n\
+        return findOptimum(this.params);\n\
+      },\n\
+\n\
+      get chartSvg() {\n\
+        const s = this.summary;\n\
+        return buildChartSvg(this.params, s.selected, s.optimum);\n\
+      },\n\
+\n\
+      get verdict() {\n\
+        const s = this.summary;\n\
+        const diff = s.selected.syncSec - s.optimum.syncSec;\n\
+        if (Math.abs(diff) <= 5) {\n\
+          return `Near optimal: ${s.selected.syncSec} s sits within 5 s of the ${s.optimum.syncSec} s minimum (${s.selected.totalCostSec.toFixed(1)} s expected cost per merge).`;\n\
+        }\n\
+        const deltaH = ((s.selected.hoursPerWeek - s.optimum.hoursPerWeek));\n\
+        if (diff > 0) {\n\
+          return `Over-waiting by ${diff} s per merge: cutting back to ${s.optimum.syncSec} s saves ${deltaH.toFixed(1)} h/wk at ${this.mergesPerWeek} merges/wk.`;\n\
+        }\n\
+        return `Under-testing by ${Math.abs(diff)} s per merge: raising the wait to ${s.optimum.syncSec} s saves ${deltaH.toFixed(1)} h/wk in expected live-break cost.`;\n\
+      },\n\
+\n\
+      isPreset(p) {\n\
+        return this.syncSec === p.patch.syncSec && this.humanWaitWeight === p.patch.humanWaitWeight;\n\
+      },\n\
+\n\
+      applyPreset(p) {\n\
+        this.syncSec = p.patch.syncSec;\n\
+        this.humanWaitWeight = p.patch.humanWaitWeight;\n\
+      },\n\
+\n\
+      fmtSec,\n\
+      fmtHours,\n\
+      fmtBreakEven,\n\
+    }));\n\
+  });\n\
+})();\n\
+",
   "lib/alpineComponents/token-usage.js": " \n\
 \n\
 \n\
@@ -76513,10 +77121,9 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
-          <div x-show=\"vOpen\" role=\"menu\" aria-label=\"Answer\"\n\
+          <div x-show=\"vOpen\" x-menu.end=\"_vEl\" role=\"menu\" aria-label=\"Answer\"\n\
                @click.outside=\"if (!$event.target.closest('[data-verdict]')) vOpen = false\" @keydown.escape.window=\"vOpen = false\"\n\
-               class=\"fixed z-[1000] w-64 rounded-xl border border-base-300 bg-base-100 shadow-lg py-1\"\n\
-               :style=\"vAt ? 'left:' + vAt.x + 'px;top:' + vAt.y + 'px' : ''\">\n\
+               class=\"fixed z-[1000] w-64 rounded-xl border border-base-300 bg-base-100 shadow-lg py-1\">\n\
             <template x-for=\"v in verdicts\" :key=\"v.o\">\n\
               <button type=\"button\" role=\"menuitem\" @click=\"choose(v)\"\n\
                       class=\"flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-base-200\">\n\
@@ -76530,9 +77137,8 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
-          <div x-ref=\"prTip\" x-show=\"prOpen\" role=\"dialog\" aria-label=\"Pull request\"\n\
-               class=\"fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6\"\n\
-               :style=\"prAt ? 'left:' + prAt.x + 'px;top:' + prAt.y + 'px;width:' + prAt.w + 'px' : ''\">\n\
+          <div x-ref=\"prTip\" x-show=\"prOpen\" x-menu=\"prEl\" role=\"dialog\" aria-label=\"Pull request\"\n\
+               class=\"fixed z-[1000] w-[22.5rem] max-w-[calc(100vw-1rem)] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 md:w-[30rem]\">\n\
             <div class=\"grid gap-1.5\">\n\
               <div class=\"flex items-center gap-2 min-w-0 -my-1\">\n\
                 <i class=\"ph ph-git-branch text-lg shrink-0\"></i>\n\
@@ -76704,8 +77310,8 @@ window.__trafficViewRegistered = true;\n\
         pick: '', note: '', answersErr: '', answering: false, comment: false, view: 0, vw: null, asideAt: 0, asidesOff: false, busy: false, sendErr: '', chainHTML: '', chainErr: '', deckReady: !!window.swipeDeck,\n\
         gloss: [], kinds: [], act: null, pin: null, _glossRead: null,\n\
         doc: { base: null, raw: '', at: '', filed: false, status: [], dec: [], notes: [], amend: [], wording: {}, was: null, note: '', sent: '', sentKey: '', err: '', ready: false }, docView: 'changes', docActive: -1, docSel: -1, docCopied: false, docListH: listH(), criticBy: 'edit',\n\
-        prOpen: false, prAt: null, _prWired: false,\n\
-        kit: !!window.CallAnswer, hosted: !!o.hosted, embedded: !!o.embedded, viewsHosted: !!o.strip, _onKey: null, _vEl: null, vOpen: false, vAt: null, KIND_TONE, facts: null, factsErr: '', answers: [], board: '', at: 0, listOpen: false, seen: {}, hovered: false, inCard: false, _onBlur: null, _lastFocus: null, _afterGo: null, _offKeys: null,\n\
+        prOpen: false, prEl: null, _prWired: false,\n\
+        kit: !!window.CallAnswer, hosted: !!o.hosted, embedded: !!o.embedded, viewsHosted: !!o.strip, _onKey: null, _vEl: null, vOpen: false, KIND_TONE, facts: null, factsErr: '', answers: [], board: '', at: 0, listOpen: false, seen: {}, hovered: false, inCard: false, _onBlur: null, _lastFocus: null, _afterGo: null, _offKeys: null,\n\
 \n\
  \n\
 \n\
@@ -77302,8 +77908,6 @@ window.__trafficViewRegistered = true;\n\
             if (this.c?.kind === 'documentation') { this.sendDoc(); return; }\n\
             if (this.done || this.c?.closed || this.busy) return;\n\
             if (this.vOpen) { this.vOpen = false; return; }\n\
-            const r = b.getBoundingClientRect();\n\
-            this.vAt = { x: Math.max(8, Math.min(r.right - 256, innerWidth - 264)), y: r.bottom + 6 };\n\
             this.vOpen = true;\n\
           };\n\
           this.paintVerdict();\n\
@@ -77392,9 +77996,7 @@ window.__trafficViewRegistered = true;\n\
               window.PanelTip.wire(this.$refs.prTip, { onClose: () => { this.prOpen = false; }, except: ['[data-pr-chip]'] });\n\
             }\n\
           }\n\
-          const r = el.getBoundingClientRect();\n\
-          const w = Math.min(innerWidth >= 768 ? 480 : 360, innerWidth - 16);\n\
-          this.prAt = { w, x: Math.max(8, Math.min(r.left, innerWidth - w - 8)), y: r.bottom + 6 };\n\
+          this.prEl = el;\n\
           this.prOpen = true;\n\
         },\n\
         shortBranch() { return window.AssistantMark.shortBranch(this.facts?.branch); },\n\
@@ -78231,12 +78833,13 @@ window.__trafficViewRegistered = true;\n\
           if (window.gh?.load && !window.PanelTip) await window.gh.load('kits/panel-tip.js').catch(() => {});\n\
           const p = document.createElement('div');\n\
           p.dataset.docTipPanel = 'background';\n\
-          p.className = 'absolute left-1 top-3 z-30 w-72 max-w-[calc(100%-0.5rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md';\n\
+          p.className = 'fixed z-30 w-72 max-w-[calc(100vw-1rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md';\n\
           p.innerHTML = '<p>' + tipText(e.background) + '</p>';\n\
           p._hover = hover;\n\
           box.append(p);\n\
+          const at = window.PanelTip?.hold(p, box.querySelector('[data-doc-tip]'));\n\
           let w = null;\n\
-          p._close = () => { clearTimeout(p._fade); w?.detach?.(); p.remove(); };\n\
+          p._close = () => { clearTimeout(p._fade); w?.detach?.(); at?.detach(); p.remove(); };\n\
           p.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') this.docTipLeave(box); });\n\
           p.addEventListener('click', (ev) => { ev.stopPropagation(); p._close(); });\n\
           if (window.PanelTip) w = window.PanelTip.wire(p, { onClose: p._close, except: ['[data-doc-tip]'], stale: 'geometry' });\n\
@@ -86330,7 +86933,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
  \n\
 \n\
@@ -96738,7 +97341,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-          <div x-show=\"branchMenuAt\" x-cloak @click.outside=\"branchMenuAt = null\" data-branch-menu\n\
+          <div x-show=\"branchMenuAt\" x-cloak @click.outside=\"branchMenuAt = null\" @resize.window=\"branchMenuAt = null\" data-branch-menu\n\
                @mouseenter=\"cancelBranchClose()\" @mouseleave=\"hoverLeaveBranchMenu()\"\n\
                class=\"fixed z-[55] w-56 max-h-[60vh] overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
                :style=\"branchMenuStyle\">\n\
@@ -97768,7 +98371,7 @@ window.EstateCard = {\n\
         const at = window.__app?.menuStyle?.(this.rowCardAt) || 'left:-9999px;top:-9999px';\n\
         const fit = this.rowCard?.kind === 'prose' || this.rowCard?.kind === 'headlines';\n\
         const w = fit ? this.REPLY_CARD_W : this.ROW_CARD_W;\n\
-        return at + ';max-height:' + this.rowCardMaxH() + 'px'\n\
+        return at + ';max-height:' + Math.min(this.rowCardMaxH(), this.rowCardAt?.mh || Infinity) + 'px'\n\
           + ';max-width:min(' + w + 'px, calc(100vw - 1rem))'\n\
 \n\
  \n\
@@ -102820,7 +103423,7 @@ window.EstateSessions = {\n\
                         x-text=\"scopeCount(sessionScopeMeta.count)\"></span>\n\
                 </button>\n\
                 <template x-if=\"timeMenu\">\n\
-                  <ul role=\"menu\" class=\"menu absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
+                  <ul role=\"menu\" x-menu class=\"menu fixed z-30 w-44 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
                     <template x-for=\"s in sessionScopes\" :key=\"s.key\">\n\
 \n\
 \n\
@@ -106826,7 +107429,7 @@ window.FabDrop = {\n\
       },\n\
  \n\
       get dropCardWeb() { return /^https?:\\/\\//i.test(this.dropCard?.uri || ''); },\n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -107014,7 +107617,7 @@ window.FabDrop = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -113048,7 +113651,7 @@ window.FabRefs = {\n\
                     <i x-show=\"!subjectLocal\" class=\"ph shrink-0 text-xs opacity-40\"\n\
                        :class=\"repoPickerOpen ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
                   </button>\n\
-                    <button x-show=\"repo\" @click=\"toggleGhMenu()\"\n\
+                    <button x-show=\"repo\" x-ref=\"ghMenuBtn\" @click=\"toggleGhMenu()\"\n\
                             :data-title-tip=\"'GitHub links for ' + repo + ' at ' + viewingRef\"\n\
                             aria-label=\"GitHub links\"\n\
                             class=\"mt-0.5 shrink-0 flex items-center gap-0.5 opacity-40 hover:opacity-90 transition-opacity\">\n\
@@ -113064,8 +113667,8 @@ window.FabRefs = {\n\
                     <div x-data=\"pathPicker({ trigger: false, dense: true, gh: () => self.pickerGh(), roots: () => self.pickerRoots(), startRepo: () => self.repo })\"></div>\n\
                   </template>\n\
                 </div>\n\
-                  <div x-show=\"ghMenu\" x-cloak\n\
-                       class=\"absolute right-2 top-full z-30 mt-0.5 w-60 max-h-[60vh] overflow-y-auto overscroll-contain rounded-box border border-base-300 bg-base-100 shadow-xl py-1\">\n\
+                  <div x-show=\"ghMenu\" x-cloak x-menu.end=\"$refs.ghMenuBtn\"\n\
+                       class=\"fixed z-30 w-60 max-h-[60vh] overflow-y-auto overscroll-contain rounded-box border border-base-300 bg-base-100 shadow-xl py-1\">\n\
                     <div class=\"px-3 pb-1 text-[11px] font-mono uppercase tracking-wider text-base-content/40 truncate\"\n\
                          x-text=\"'at ' + viewingRef\"></div>\n\
                     <template x-for=\"r in ghRows\" :key=\"r.key\">\n\
@@ -122679,6 +123282,8 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -123567,7 +124172,8 @@ window.FabTuck = {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
  \n\
   const STATUS_MARK = {\n\
@@ -123579,12 +124185,15 @@ window.FabTuck = {\n\
   };\n\
   const markOf = (status) => STATUS_MARK[status] || { icon: 'ph-circle', cls: 'text-base-content/40', label: status || 'No status' };\n\
   const QSTATE = {\n\
-    open: { label: 'open', mark: 'border-base-content/40', dot: 'border-base-content/30 text-base-content/60', pill: 'badge-ghost' },\n\
-    positioned: { label: 'positioned', mark: 'border-base-content/40 bg-base-content/40', dot: 'border-base-content/50 bg-base-200 text-base-content', pill: 'badge-ghost' },\n\
+    open: { label: 'open', quiet: true, mark: 'border-base-content/40', dot: 'border-base-content/30 text-base-content/60', pill: 'badge-ghost' },\n\
+    positioned: { label: 'positioned', quiet: true, mark: 'border-base-content/40 bg-base-content/40', dot: 'border-base-content/50 bg-base-200 text-base-content', pill: 'badge-ghost' },\n\
     decided: { label: 'decided', mark: 'border-indigo-500 bg-indigo-500', dot: 'border-indigo-500 bg-indigo-100 text-indigo-800', pill: 'bg-indigo-100 text-indigo-800 border-indigo-300' },\n\
     building: { label: 'building', mark: 'border-sky-400 bg-sky-400', dot: 'border-sky-500 bg-sky-100 text-sky-800', pill: 'bg-sky-100 text-sky-800 border-sky-300' },\n\
     landed: { label: 'landed', mark: 'border-emerald-600 bg-emerald-600', dot: 'border-emerald-600 bg-emerald-600 text-white', pill: 'bg-emerald-100 text-emerald-800 border-emerald-300' },\n\
   };\n\
+\n\
+  const stateWord = (st) => st && !st.quiet ? st.label : '';\n\
+  const stateBadge = (st) => stateWord(st) ? `<span class=\"badge badge-sm flex-none border ${st.pill}\">${escHtml(st.label)}</span>` : '';\n\
 \n\
 \n\
   function addressed(sessions) {\n\
@@ -123641,7 +124250,7 @@ window.FabTuck = {\n\
       };\n\
     }).sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
   }\n\
-  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, data, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
+  window.InquiryRecords = { questionParts, DIR, WORKTHREADS, workthreads, list, get, readAll, STATUS, markOf, QSTATE, stateWord, stateBadge, data, front, sections, parse, byAction, acted, statusRank, subject, siblingId, callIds, researchRefs, studies,\n\
     read, addressed, sessions, thread, questionState, questionRefs, sessionRefs, prRefs, actors, picks, inline, markdown, plain };\n\
 })();\n\
 ",
@@ -125394,7 +126003,7 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -126156,7 +126765,7 @@ window.FabTuck = {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
  \n\
  \n\
  \n\
@@ -127392,7 +128001,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-  const MENU = 'menu menu-sm absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';\n\
+  const MENU = 'menu menu-sm fixed z-30 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';\n\
   const crumbs = (o = {}) => `\n\
         <div class=\"flex min-w-0 flex-none flex-wrap items-center gap-x-1 gap-y-0.5 rounded ${o.label ? '' : 'px-1'} text-sm text-base-content/60 data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\"\n\
              data-slot=\"frame:group\" ${o.slot || ''} ${o.at ? `data-at=\"${o.at}\"` : ''} data-pill-zone=\"group\" data-pill-slots :data-pill-scope=\"dragScope\">\n\
@@ -127417,7 +128026,7 @@ window.FabTuck = {\n\
                   <i class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n\
                   <span class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span></button>\n\
               </span>\n\
-              <ul x-show=\"open\" x-cloak class=\"${MENU}\" :data-crumb-menu=\"k\">\n\
+              <ul x-show=\"open\" x-cloak x-menu class=\"${MENU}\" :data-crumb-menu=\"k\">\n\
                 <template x-for=\"o in groupable.filter((o) => o !== k)\" :key=\"'swap-' + o\">\n\
                   <li><button type=\"button\" :data-crumb-swap=\"o\" @click=\"open = false; swapGroup(i, o)\">\n\
                     <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n\
@@ -127433,7 +128042,7 @@ window.FabTuck = {\n\
             <button type=\"button\" class=\"btn btn-ghost btn-xs btn-circle\" data-crumb-add aria-label=\"Add a grouping level\"\n\
                     data-title-tip=\"Add a grouping level\" @click=\"open = !open\">\n\
               <i class=\"ph ph-plus\" aria-hidden=\"true\"></i></button>\n\
-            <ul x-show=\"open\" x-cloak class=\"${MENU}\">\n\
+            <ul x-show=\"open\" x-cloak x-menu class=\"${MENU}\">\n\
               <template x-for=\"o in groupable.filter((o) => !by.includes(o))\" :key=\"'add-' + o\">\n\
                 <li><button type=\"button\" :data-crumb-add-key=\"o\" @click=\"open = false; toggleGroup(o)\">\n\
                   <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n\
@@ -131949,18 +132558,8 @@ window.FabTuck = {\n\
               run: () => { this._deck?.close(); this.openHubFile(path); } },\n\
           ];\n\
           const menu = document.createElement('div');\n\
-          menu.className = 'absolute z-30 w-64 max-w-[calc(100%-1rem)] overflow-hidden rounded-xl '\n\
+          menu.className = 'fixed z-30 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl '\n\
             + 'border border-base-300 bg-base-100 shadow-xl';\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-          const box = host.getBoundingClientRect();\n\
-          const r = btn?.getBoundingClientRect?.();\n\
-          menu.style.top = ((r ? r.bottom - box.top : (host.querySelector('.sd-header')?.offsetHeight || 56)) + 4) + 'px';\n\
-          menu.style.right = Math.max(8, r ? box.right - r.right : 8) + 'px';\n\
           for (const r of rows) {\n\
             const b = document.createElement('button');\n\
             b.type = 'button';\n\
@@ -131986,10 +132585,13 @@ window.FabTuck = {\n\
             destroy(){\n\
               document.removeEventListener('pointerdown', away, true);\n\
               document.removeEventListener('keydown', key, true);\n\
+              held?.detach();\n\
               menu.remove();\n\
             },\n\
           };\n\
           host.append(menu);\n\
+\n\
+          const held = window.PanelTip?.hold(menu, btn?.isConnected ? btn : host.querySelector('.sd-header'), { align: 'end' });\n\
 \n\
           requestAnimationFrame(() => {\n\
             document.addEventListener('pointerdown', away, true);\n\
@@ -134536,7 +135138,7 @@ window.FabTuck = {\n\
         await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
       }\n\
       const r = more.getBoundingClientRect();\n\
-      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
+      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, anchor: more, align: 'end', items });\n\
       else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
@@ -137054,13 +137656,15 @@ window.FabTuck = {\n\
         update();\n\
       }, ms);\n\
     };\n\
+    let atChip;\n\
     const openChecks = () => {\n\
       checksOpen = true;\n\
       sheet.className = wide\n\
-        ? 'absolute right-2 top-full z-30 mt-1 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
+        ? 'fixed z-30 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
         : 'absolute inset-x-0 bottom-0 z-40 max-h-[70%] overflow-y-auto rounded-t-box border-t border-base-300 bg-base-100 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl';\n\
       (wide ? head : root).append(sheet);\n\
       sheet.hidden = false;\n\
+      if (wide) atChip = window.PanelTip?.hold(sheet, chip, { align: 'end' });\n\
       scrim.hidden = wide;\n\
       chip.setAttribute('aria-expanded', 'true');\n\
       paintChecks();\n\
@@ -137070,6 +137674,9 @@ window.FabTuck = {\n\
     const closeChecks = () => {\n\
       if (!checksOpen) return;\n\
       checksOpen = false;\n\
+      atChip?.detach();\n\
+      atChip = null;\n\
+      sheet.removeAttribute('style');\n\
       sheet.hidden = scrim.hidden = true;\n\
       chip.setAttribute('aria-expanded', 'false');\n\
       clearTimeout(asyncT);\n\
@@ -140701,7 +141308,7 @@ window.FabTuck = {\n\
         st.sel = { a: at, b: at };\n\
         place(at);\n\
       });\n\
-      const menu = el('ul', 'menu menu-sm absolute bottom-full left-0 sm:left-auto sm:right-0 mb-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 shadow-lg hidden');\n\
+      const menu = el('ul', 'menu menu-sm fixed w-72 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 shadow-lg hidden');\n\
       const path = menuItem('ph-map-pin', 'Copy address', 'The file and the lines the edit touches', async () => {\n\
         const [o, n] = full(file, base, st.text);\n\
         copy(where(file, o, n), 'address');\n\
@@ -140736,16 +141343,17 @@ window.FabTuck = {\n\
       bar.append(btn('ph-caret-left', 'Previous change', nav(-1)), count, btn('ph-caret-right', 'Next change', nav(1)), sep(), bar.__ticket,\n\
                  bar.__undo, send, out, sep(), bar.__mode, menu, bar.__sheet);\n\
       (box.parentElement || box).append(bar);\n\
+      bar.__held = [menu, bar.__sheet].map((m) => win.PanelTip?.hold(m, send, { align: 'end', prefer: 'above' }));\n\
       st.bar = bar;\n\
     };\n\
-    const removeBar = () => { if (st.bar) st.bar.remove(); st.bar = null; };\n\
+    const removeBar = () => { for (const h of st.bar?.__held || []) h?.detach(); st.bar?.remove(); st.bar = null; };\n\
 \n\
 \n\
 \n\
  \n\
 \n\
     const buildSheet = () => {\n\
-      const sheet = el('div', 'absolute bottom-full left-0 sm:left-auto sm:right-0 mb-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg hidden flex flex-col gap-2');\n\
+      const sheet = el('div', 'fixed w-80 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg hidden flex flex-col gap-2');\n\
       sheet.dataset.mdTrackSheet = '';\n\
       sheet.append(el('div', 'font-medium', 'Submit ticket'));\n\
       const note = el('textarea', 'textarea textarea-sm w-full min-h-16 text-sm');\n\
@@ -141811,6 +142419,8 @@ window.PageStorage = {\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -142126,7 +142736,114 @@ window.PageStorage = {\n\
     return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
   }\n\
 \n\
-  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none', transitionProperty: 'opacity' };\n\
+  function put(anchor, el, { match = false, ...opts } = {}) {\n\
+    if (!anchor || !el) return null;\n\
+    const s = el.style;\n\
+    Object.assign(s, STILL, { left: '0px', top: '0px', maxHeight: '' });\n\
+    if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
+\n\
+\n\
+    const own = window.getComputedStyle(el), cap = own.maxHeight;\n\
+    if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
+    s.maxHeight = 'none';\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(cap) ? { maxHeight: parseFloat(cap) } : {}), ...opts, apply: true });\n\
+    if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
+    const r = el.getBoundingClientRect();\n\
+    if (r.width) {\n\
+      if (Math.abs(r.left - at.left) > 0.5) s.left = 2 * at.left - r.left + 'px';\n\
+      if (Math.abs(r.top - at.top) > 0.5) s.top = 2 * at.top - r.top + 'px';\n\
+    }\n\
+    return at;\n\
+  }\n\
+  const holds = new WeakMap();\n\
+  function hold(el, anchor, opts = {}) {\n\
+    if (!el) return { place() {}, detach() {} };\n\
+    holds.get(el)?.detach();\n\
+    const find = () => { const a = typeof anchor === 'function' ? anchor() : anchor; return a?.nodeType && !a.isConnected ? null : a; };\n\
+    const showing = () => el.isConnected && el.getClientRects().length > 0;\n\
+    let size = '', above = false;\n\
+    const placeNow = () => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      const a = find();\n\
+      if (!a) return;\n\
+\n\
+\n\
+      const scrolled = [el, ...el.querySelectorAll('*')].filter((n) => n.scrollTop).map((n) => [n, n.scrollTop]);\n\
+      const o = typeof opts === 'function' ? opts() : opts;\n\
+      above = !!put(a, el, above ? { ...o, prefer: 'above' } : o)?.above;\n\
+      for (const [n, top] of scrolled) if (n.scrollTop !== top) n.scrollTop = top;\n\
+      size = el.offsetWidth + ' ' + el.offsetHeight;\n\
+    };\n\
+\n\
+ \n\
+    const sizes = window.ResizeObserver ? new window.ResizeObserver(() => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      if (size === el.offsetWidth + ' ' + el.offsetHeight) return;\n\
+      sizes.disconnect();\n\
+      placeNow();\n\
+      requestAnimationFrame(() => { if (holds.get(el) === held) sizes.observe(el); });\n\
+    }) : null;\n\
+    sizes?.observe(el);\n\
+    const onScroll = (e) => {\n\
+      if (!showing()) return;\n\
+      const a = find();\n\
+      if (!a?.nodeType || (e.target.contains?.(a) && !el.contains(e.target))) placeNow();\n\
+    };\n\
+    document.addEventListener('scroll', onScroll, true);\n\
+    window.addEventListener('resize', placeNow);\n\
+    const held = {\n\
+      place: placeNow,\n\
+      detach() {\n\
+        sizes?.disconnect();\n\
+        document.removeEventListener('scroll', onScroll, true);\n\
+        window.removeEventListener('resize', placeNow);\n\
+        if (holds.get(el) === held) holds.delete(el);\n\
+      },\n\
+    };\n\
+    holds.set(el, held);\n\
+    placeNow();\n\
+    return held;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  let openDrop = null;\n\
+  const drop = (box) => {\n\
+    const menu = box?.querySelector('.dropdown-content');\n\
+    if (!menu || menu.closest('.dropdown') !== box) return;\n\
+    if (openDrop && openDrop.menu !== menu) { openDrop.held.detach(); openDrop = null; }\n\
+    const has = (c) => box.classList.contains('dropdown-' + c);\n\
+    openDrop ||= { menu, held: hold(menu, () => box.querySelector(':scope > summary') || box.firstElementChild,\n\
+      () => ({ align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('top') ? 'above' : '' })) };\n\
+    openDrop.held.place();\n\
+  };\n\
+  document.addEventListener('toggle', (e) => { if (e.target.open && e.target.matches?.('details.dropdown')) drop(e.target); }, true);\n\
+  document.addEventListener('focusin', (e) => {\n\
+    const box = e.target.closest?.('.dropdown');\n\
+    if (box && !box.matches('details')) drop(box);\n\
+  });\n\
+\n\
+  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom, put, hold };\n\
 })();\n\
 ",
   "lib/kits/peek.js": "\n\
@@ -155848,12 +156565,20 @@ window.ProgramTalk = {\n\
  \n\
  \n\
 \n\
-  function place(el, x, y) {\n\
+ \n\
+\n\
+  function place(el, x, y, anchor, align) {\n\
     el.style.visibility = 'hidden';\n\
     el.style.left = '0px';\n\
     el.style.top = '0px';\n\
     document.body.append(el);\n\
+    if (window.PanelTip?.put) {\n\
+      window.PanelTip.put(anchor || { x, y }, el, { gap: anchor ? 4 : 0, align });\n\
+      el.style.visibility = '';\n\
+      return;\n\
+    }\n\
     const r = el.getBoundingClientRect();\n\
+    if (anchor) { const a = anchor.getBoundingClientRect(); x = align === 'end' ? a.right - r.width : a.left; y = a.bottom + 4; }\n\
     const w = window.innerWidth, hgt = window.innerHeight;\n\
     el.style.left = Math.round(Math.min(Math.max(8, x), Math.max(8, w - r.width - 8))) + 'px';\n\
     el.style.top = Math.round(Math.min(Math.max(8, y), Math.max(8, hgt - r.height - 8))) + 'px';\n\
@@ -155869,7 +156594,7 @@ window.ProgramTalk = {\n\
 \n\
  \n\
  \n\
-  function open({ x = 0, y = 0, items = [], mark = null, square = false, dense = false } = {}) {\n\
+  function open({ x = 0, y = 0, anchor = null, align = 'start', items = [], mark = null, square = false, dense = false } = {}) {\n\
     close();\n\
     if (!items.length) return () => {};\n\
     const el = h('div', {\n\
@@ -155923,7 +156648,7 @@ window.ProgramTalk = {\n\
     const onDoc = (e) => { if (!el.contains(e.target)) close(); };\n\
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };\n\
     const onMove = () => close();\n\
-    place(el, x, y);\n\
+    place(el, x, y, anchor, align);\n\
  \n\
  \n\
  \n\
@@ -162240,7 +162965,7 @@ window.ShellMenu = {\n\
 \n\
 \n\
 \n\
-      <div x-show=\"repoMenuAt\" x-cloak @click.outside=\"repoMenuAt = null\" data-at-open=\"repo-menu-open\"\n\
+      <div x-show=\"repoMenuAt\" x-cloak @click.outside=\"repoMenuAt = null\" @resize.window=\"repoMenuAt = null\" data-at-open=\"repo-menu-open\"\n\
            @mouseenter=\"cancelMenuClose()\" @mouseleave=\"hoverLeaveMenu()\"\n\
            class=\"fixed z-[55] max-h-[60vh] overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
            :style=\"repoMenuStyle\">\n\
@@ -163169,6 +163894,7 @@ window.ShellSwipe = {\n\
   }\n\
 \n\
   function place(el) {\n\
+    if (window.PanelTip?.put) { window.PanelTip.put(el, card, { gap: 6 }); return; }\n\
     const r = el.getBoundingClientRect();\n\
     const c = card.getBoundingClientRect();\n\
     const pad = 6;\n\
@@ -169646,17 +170372,28 @@ window.StageTransform = {\n\
 \n\
  \n\
 \n\
+  const holdAt = (el, btn, opts) => {\n\
+    let held = null, gone = false;\n\
+    const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
+    if (window.PanelTip?.hold) { go(); return { detach() { gone = true; held?.detach(); } }; }\n\
+    const r = btn.getBoundingClientRect();\n\
+    el.style.top = r.bottom + 4 + 'px';\n\
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';\n\
+    if (window.gh?.load) window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    return { detach() { gone = true; held?.detach(); } };\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
  \n\
  \n\
 \n\
 \n\
-\n\
- \n\
  \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -169671,12 +170408,12 @@ window.StageTransform = {\n\
     if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
  \n\
  \n\
-\n\
-    const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
+    const box = h('ul', { class: 'sd-hdr-menu menu fixed z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
     const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
     const close = () => {\n\
+      held?.detach();\n\
       box.remove();\n\
       document.removeEventListener('click', away, true);\n\
       if (openMenu?.box === box) openMenu = null;\n\
@@ -169700,66 +170437,11 @@ window.StageTransform = {\n\
       a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-    let host = btn.parentElement, dx = 0;\n\
-    if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {\n\
-      host = host.parentElement;\n\
-      dx = btn.getBoundingClientRect().left - host.getBoundingClientRect().left;\n\
-    }\n\
-    if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';\n\
-    (host || btn).append(box);\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-    const place = () => {\n\
-      if (!box.isConnected) return;\n\
-      const anchor = (host || btn).getBoundingClientRect();\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';\n\
-      box.style.left = dx + 'px';\n\
-      const r = box.getBoundingClientRect();\n\
-      const over = r.right - (window.innerWidth - 8);\n\
-      if (over > 0) {\n\
- \n\
-\n\
-\n\
-        box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';\n\
-      }\n\
-    };\n\
-    place();\n\
-    requestAnimationFrame(place);\n\
+    under.append(box);\n\
+    const held = holdAt(box, btn);\n\
     setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
@@ -170489,7 +171171,7 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
-    const sheet = h('div', { class: 'sd-index absolute z-20 w-80 max-w-[calc(100%-1rem)] '\n\
+    const sheet = h('div', { class: 'sd-index fixed z-20 w-80 max-w-[calc(100%-1rem)] '\n\
       + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '\n\
       + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });\n\
 \n\
@@ -170554,19 +171236,13 @@ window.StageTransform = {\n\
       if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;\n\
       closeIndex();\n\
     };\n\
+    let indexHeld = null;\n\
     const openIndex = () => {\n\
       if (indexOpen || !indexOf) return;\n\
       indexOpen = true;\n\
       const cur = buildIndex();\n\
       panel.append(sheet);\n\
- \n\
-\n\
-\n\
- \n\
-      const box = overlay.getBoundingClientRect();\n\
-      const r = mark.getBoundingClientRect();\n\
-      sheet.style.top = (r.bottom - box.top + 6) + 'px';\n\
-      sheet.style.left = Math.max(8, r.left - box.left) + 'px';\n\
+      indexHeld = holdAt(sheet, mark, { gap: 6 });\n\
 \n\
  \n\
       try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}\n\
@@ -170579,6 +171255,7 @@ window.StageTransform = {\n\
       if (!indexOpen) return;\n\
       indexOpen = false;\n\
       document.removeEventListener('pointerdown', awayFromIndex, true);\n\
+      indexHeld?.detach();\n\
       sheet.remove();\n\
       paintMark();\n\
       if (!pop) return;\n\
@@ -187289,6 +187966,7 @@ const __DEFER = {
   "lib/alpineComponents/stage.js": [[],["stager"]],
   "lib/alpineComponents/state-view.js": [[],["stateView"]],
   "lib/alpineComponents/tending.js": [[],["tending"]],
+  "lib/alpineComponents/test-wait-model.js": [["TestWaitModel"],["testWaitModel"]],
   "lib/alpineComponents/token-usage.js": [["TokenUsage"],["tokenUsage"]],
   "lib/alpineComponents/tools.js": [[],["tools"]],
   "lib/alpineComponents/user-call-form.js": [["UserCallForm"],["userCallForm"]],
@@ -187472,6 +188150,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/stage.js");
   await window.gh.load("alpineComponents/state-view.js");
   await window.gh.load("alpineComponents/tending.js");
+  await window.gh.load("alpineComponents/test-wait-model.js");
   await window.gh.load("alpineComponents/token-usage.js");
   await window.gh.load("alpineComponents/tools.js");
   await window.gh.load("alpineComponents/traffic-view.js");

@@ -427,3 +427,44 @@ test('Model draws each pattern and object with its regions named, says what a pa
   await until(() => m.frame.mapTab === 'units' && [...m.el.querySelectorAll('[data-pat-card]')].map((c) => c.dataset.unit).sort().join() === 'web-tools:map/two,web-tools:view/three', 'the two pages alone');
   m.done();
 });
+
+test('Model draws a picked pattern as a page that works, and the parts against the patterns with the pages of each', async () => {
+  const m = await units('model', { app: goes });
+  const q = (sel) => m.el.querySelector('[data-model-figure] ' + sel), tap = async (sel) => (await until(() => q(sel), sel)).click();
+  const panel = (re) => until(() => re.test(plain(q('[data-model-panel]'))), String(re)).catch(() => assert.match(plain(q('[data-model-panel]')), re));
+  (await until(() => m.el.querySelector('[data-at="model-fig-page"]'), 'the figures')).click();
+  const inside = (part) => plain(q(`[data-model-region="${part}"]`));
+  await until(() => /Item 1/.test(inside('part:detail')), 'List and detail first');
+  // A pick in the list redraws the detail; a step of the swiper moves the pick.
+  await tap('[data-model-region="part:list"] [data-model-do="a:2"]');
+  await until(() => /Item 3/.test(inside('part:detail')), 'the detail redrawn');
+  await tap('[data-model-cell="body:linked-swiper|"]');
+  await tap('[data-model-region="part:detail"] [aria-label="Next"]');
+  await until(() => plain(q('[data-model-region="part:list"] [aria-pressed="true"][data-model-do]')) === 'Item 2', 'the pick moved');
+  // Stacked lists have no link: a pick in one leaves the others.
+  await tap('[data-model-cell="body:list-stack|"]');
+  await tap('[data-model-do="b:1"]');
+  await until(() => [...m.el.querySelectorAll('[data-model-region="part:list"] [aria-pressed="true"][data-model-do]')].map(plain).join() === 'Item 1,Item 2,Item 1', 'each on its own');
+  // Every pattern draws the parts its setup lists, and no other.
+  for (const p of [...m.el.querySelectorAll('[data-model-cell$="|"]')].map((b) => b.dataset.modelCell.slice(0, -1))) {
+    await tap(`[data-model-cell="${p}|"]`);
+    await panel(/Parts/);
+    const drawn = new Set([...m.el.querySelectorAll('[data-model-region]')].map((r) => r.dataset.modelRegion));
+    const listed = new Set([...q('[data-model-panel]').querySelectorAll('[data-model-cell]')].map((b) => b.dataset.modelCell.split('|')[1]));
+    assert.deepEqual([...drawn].sort(), [...listed].sort(), p);
+  }
+  // The grid: a cell picks a control in a pattern, and the pages follow.
+  m.el.querySelector('[data-at="model-fig-grid"]').click();
+  await tap('[data-model-cell="body:list-detail|frame:tabs"]');
+  await panel(/Tabs in List and detail .* 1 of 1 pages and tabs .* Map: Set › One/);
+  assert.equal(q('[data-model-cell="body:list-detail|part:strip"]'), null, 'no cell where the pattern lacks the part');
+  // A row's name keeps the pattern that has the part, else goes to the first that has.
+  await tap('[data-model-cell="|part:detail"]');
+  assert.deepEqual([m.part.modelPattern, m.part.modelPart], ['body:list-detail', 'part:detail']);
+  await tap('[data-model-cell="|part:reader"]');
+  assert.deepEqual([m.part.modelPattern, m.part.modelPart], ['body:source-beside', 'part:reader']);
+  await tap('[data-model-cell="body:list-detail|frame:tabs"]');
+  await tap('[data-model-pages]');
+  await until(() => m.frame.mapTab === 'units' && [...new Set([...m.el.querySelectorAll('[data-pat-card]')].map((c) => c.dataset.unit))].join() === 'web-tools:map/one', 'the page with both');
+  m.done();
+});

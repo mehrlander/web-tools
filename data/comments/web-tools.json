@@ -99,6 +99,8 @@
 "dropped."
 ],[],[]],
 
+["comment","Places each menu at the control that opens it.",[],[]],
+
 ["comment",[
 "gh-store rides in the pre-build cached but unexecuted; this load runs it",
 "from the inlined cache (no network) so GH.prototype.save exists as before."
@@ -1916,6 +1918,11 @@
 ["comment",[
 "How tall the panel will be, which decides the flip. A caller whose panel is not a",
 "list of rows passes its own height."
+],[],[]],
+
+["comment",[
+"Over the trigger it is held by its bottom edge, so a menu shorter than `h` still",
+"meets the trigger."
 ],[],[]],
 
 ["comment",[
@@ -6662,7 +6669,7 @@
 ["docs/prototypes/session-companion-options.html",[
 ["header",[
 "A lineup (skills/design-sprint, \"Comparing working options\"), built",
-"2026-11-30 for the inquiry inquiries/session-companion-k7rm2q.md:",
+"2026-11-30 for the inquiry inquiries/session-companion-k7rm2q.json:",
 "three forms of a page that sits in a 420px Chrome split-screen column beside",
 "one Claude Code session. Each column is a static sketch populated by hand",
 "from the Sessions standing session (28cc5a0f) as its records stood at",
@@ -6670,7 +6677,7 @@
 "session record, the Gemini topics file, and user-calls/. Times are Pacific.",
 "The \"cleaned\" prompt line is written for the sketch, not produced by Gemini.",
 "Not app code; nothing here reads or writes."
-],[],["inquiries/session-companion-k7rm2q.md"]]
+],[],[]]
 ]],
 ["docs/prototypes/session-timeline.html",[
 ["comment",[
@@ -6771,14 +6778,14 @@
 ["docs/prototypes/talk-page-options.html",[
 ["header",[
 "An option page (skills/design-sprint, \"Comparing working options\"), built",
-"2026-11-30 for the inquiry inquiries/talk-pages-v7nh3z.md: three",
+"2026-11-30 for the inquiry inquiries/talk-pages-v7nh3z.json: three",
 "sketches of a Talk tab on the program view, populated with the real notes",
 "addressed to programs/sessions/README.md and programs/testing/README.md in",
 "web-tools-private notes/notes.jsonl as of that date. Notes marked \"sample\"",
 "were written for this page and exist in no store. The talk/run split and",
 "the section placings are made by hand here; no note carries them today.",
 "#v=a|b|c and &p=sessions|testing address one view, for screenshots."
-],[],["inquiries/talk-pages-v7nh3z.md","programs/sessions/README.md","programs/testing/README.md"]],
+],[],["programs/sessions/README.md","programs/testing/README.md"]],
 
 ["comment","The program view's head and tabs, as a frame for the sketch.",[],[]]
 ]],
@@ -7006,6 +7013,16 @@
 "(x-btn.xs.shadow-md)."
 ],[],[]],
 
+["comment",[
+"x-menu[.end|.center|.above|.match]=\"[control]\"  — a drop-down menu,",
+"placed at the control that opens it while it shows",
+"(kits/panel-tip.js, `hold`). The control is the nearest button",
+"before the menu; an expression names another, and an empty one",
+"leaves the menu where its classes put it. `.end` and `.center`",
+"align the edges, `.above` prefers over, `.match` takes the",
+"control's width."
+],[],[]],
+
 ["comment","x-lines.<gap-N>  — flex column container; default gap-0.",[],[]],
 
 ["comment",[
@@ -7090,6 +7107,8 @@
 "data-title-tip where they once wrote title. Delegated and guarded against",
 "a second copy, so a late or duplicate load costs nothing."
 ],[],[]],
+
+["comment","And the panel-tip kit, which places every drop-down menu at its control.",[],[]],
 
 ["comment",[
 "Pinned, so each address is one cacheable answer rather than a redirect",
@@ -7494,12 +7513,6 @@
 "a file identical to the base (an edit reverted, a squash",
 "read against main today) is when an earlier version or",
 "another base is the thing to reach for."
-],[],[]],
-
-["comment",[
-"On a phone the summary sits mid-row, and a panel hung from",
-"it runs off the left edge; static above makes the header",
-"the anchor, so the panel ends at the header's right edge."
 ],[],[]],
 
 ["comment",[
@@ -11253,8 +11266,8 @@
 ["comment",[
 "The zone answers file drags only (data-own-drop=\"files\"). A link or",
 "dragged text passes through to the page, or to the app, whose cue",
-"then shows in place of this one (inquiries/app-link-drop-jur75f.md)."
-],[],["inquiries/app-link-drop-jur75f.md"]],
+"then shows in place of this one (inquiries/app-link-drop-jur75f.json)."
+],[],[]],
 
 ["comment","A FileList from a drop, browse, or file-paste. Honor `multiple`.",[],[]],
 
@@ -13650,7 +13663,7 @@
 "── A PAGE'S OWN DROP BUTTONS ─────────────────────────────────────────────",
 "The shape a page declares to add a button beside the launcher's two drop",
 "ears (Go and Open) while a link drag is in flight in the app",
-"(inquiries/drop-reception-ty6mwn.md in web-tools-private,",
+"(inquiries/drop-reception-ty6mwn.json in web-tools-private,",
 "question 4 (C)). One declaration is a plain object:",
 "",
 "  { id: 'pin', label: 'Pin to the board', icon: 'ph-push-pin' }",
@@ -13675,7 +13688,7 @@
 "A drop on a page's button reaches that page as the window event",
 "'web-tools:drop-button', detail { id, uri, text }: the link and the drag's",
 "plain text. The page receives it the same way framed or alone."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment","The declarations a window's own page makes, by both routes.",[],[]],
 
@@ -22683,7 +22696,9 @@
 ["header",[
 "map-model.js: the Map's Model tab (map.js, MAP_PARTS), in a file of its own.",
 "What a page is made of, a pattern of parts that hold objects, as a tree: each",
-"term a row, beside or over a strip of cards, one a term.",
+"term a row, beside or over a strip of cards, one a term. Two more figures draw",
+"the same terms: a pattern picked and drawn as a page that works (modelPageHtml),",
+"and the parts against the patterns (modelGridHtml).",
 "A name this file does not define is the Map's, which mounts it (map.js,",
 "MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
@@ -22746,9 +22761,30 @@
 ["comment","A collection and an object that are no part of their own.",[],[]],
 
 ["comment",[
+"── The two figures beside the tree. Both hold one pick, a pattern (modelSel)",
+"and a part of it or a control of its frame (modelPart), which one panel",
+"under either reads (modelPartHtml)."
+],[],[]],
+
+["comment","A pattern's part as its setup lists it: optional, several, or null for none.",[],[]],
+
+["comment","Each part's box on the working page, in the colours of the tree's sketches.",[],[]],
+
+["comment",[
+"The inside of each pattern's parts, `at` being the item picked in each",
+"region: a button with data-model-do sets one, so a pick here does what",
+"the pattern's Link says it does on a page."
+],[],[]],
+
+["comment",[
 "── UI / Model: the taxonomy as a tree (modelTreeHtml) whose terms",
 "are the rows of a list, over a strip of their cards (modelCard)",
 "or beside it."
+],[],[]],
+
+["comment",[
+"The panel stands beside the grid where there is room, else under",
+"it, with the pick named at the foot of the screen till then."
 ],[],[]],
 
 ["comment",[
@@ -22756,6 +22792,42 @@
 "control of the frame (frame:<code>), which has no row of its own: it",
 "opens Frame's card at that control, `modelAt`."
 ],[],[]],
+
+["comment",[
+"The figure shown, held as &modelfig= unless it is the tree; the part of",
+"the pattern picked, or frame:<code>, held as &modelpart=; and the item",
+"picked in each region of the working page."
+],[],[]],
+
+["comment","The pattern the two figures read: the one picked, else List and detail.",[],[]],
+
+["comment","A part picked in the tree opens in the first pattern that has it.",[],[]],
+
+["comment",[
+"A tap in either figure or the panel: an item on the working page, a",
+"pattern, a part, a cell (both), or a way to the pages."
+],[],[]],
+
+["comment","A row's own name keeps the pattern where it has the part.",[],[]],
+
+["comment","The pages of a pattern, and of those the ones with a frame control.",[],[]],
+
+["comment","The pick in one line: a part or a control, its pattern and its pages.",[],[]],
+
+["comment","The patterns to pick from, and the picked one as a page that works.",[],[]],
+
+["comment",[
+"The parts against the patterns: a filled dot is a part the pattern",
+"needs, an open one a part it may have, two dots several of it. Under",
+"them each control of the frame, with the pages of the pattern that have it."
+],[],[]],
+
+["comment",[
+"What is picked, in the pattern it is picked in: the part, what it holds",
+"and the other patterns that have it; and the pages it stands on."
+],[],[]],
+
+["comment","Four pages with a shot first, those a link opens before the rest; the shot carries boxes on its frame and body.",[],[]],
 
 ["comment","The tree's terms in reading order, one card each.",[],[]],
 
@@ -22791,7 +22863,10 @@
 
 ["comment","The frame's controls have no row in the tree, so its card says each in full.",[],[]],
 
-["comment","Opens the Pages tab filtered to a code, named <axis>:<code>.",[],[]]
+["comment",[
+"Opens the Pages tab filtered to a code, named <axis>:<code>.",
+"A second key narrows it further, where its axis is one the tab filters by."
+],[],[]]
 ]],
 ["lib/alpineComponents/map-overview.js",[
 ["header",[
@@ -27640,6 +27715,11 @@
 ],[],[]],
 
 ["comment",[
+"Wide, the picker stands at the message box (x-menu). On a phone it is",
+"a sheet along the bottom, so what the placing set on it is cleared."
+],[],[]],
+
+["comment",[
 "Repo-first: the root set is an explicit, mount-time argument, so the",
 "picker does not follow the shared browser store."
 ],[],[]],
@@ -28095,8 +28175,8 @@
 ],[],[]],
 
 ["comment",[
-"The status icon and its menu: tap or right-click. `side` anchors the",
-"menu so it opens into the pane rather than off its edge. `part` is a",
+"The status icon and its menu: tap or right-click. `side` is the edge",
+"the menu shares with the icon. `part` is a",
 "data-part for a list row's copy, which declares the menu its actions."
 ],[],[]],
 
@@ -30691,14 +30771,8 @@
 ],[],[]],
 
 ["comment",[
-"The panel hangs from the BOX's right edge, so what bounds its",
-"width is the room to its left, and in a phone header that is",
-"less than the panel wants: 24 rem hung off a box that ends",
-"~40 px from the right edge of a 390 px viewport starts at",
-"-26 px, off screen, with no scrollbar to reveal it. Clamped on",
-"open by measuring, not by a media query, because a query cannot",
-"know where this mount sits and the mount moves with whatever",
-"else the header is carrying."
+"The panel hangs from the control on screen, its right edge on",
+"the control's: the box, or the branch icon below sm."
 ],[],[]],
 
 ["comment",[
@@ -30818,20 +30892,11 @@
 "remember."
 ],[],[]],
 
-["comment",[
-"How wide the panel may be, in px, measured at the moment it opens:",
-"everything from the viewport's left gutter to this control's right",
-"edge, which is the edge the panel hangs from. Empty until the first",
-"open, so the CSS width stands on a desktop where nothing needs",
-"clamping. The floor keeps a pathologically narrow mount from",
-"producing a panel too thin to read; it would overflow left, which is",
-"the lesser failure of the two."
-],[],[]],
+["comment","The control on screen: the box, or the branch icon below sm.",[],[]],
 
 ["comment",[
-"One door for every way the panel opens (the caret, and typing into",
-"the box), so the measurement cannot be attached to one of them and",
-"forgotten on the other."
+"One door for every way the panel opens: the caret, and typing into",
+"the box."
 ],[],[]],
 
 ["comment",[
@@ -33998,8 +34063,8 @@
 ["comment",[
 "The Stage takes every file and text drag (data-own-drop), so the",
 "app's cue and dock zones stand down over it and the bench's",
-"own cue is the one lit (inquiries/app-link-drop-jur75f.md)."
-],[],["inquiries/app-link-drop-jur75f.md"]],
+"own cue is the one lit (inquiries/app-link-drop-jur75f.json)."
+],[],[]],
 
 ["comment",[
 "The Stage split is keyed to this view's CONTAINER, not the",
@@ -35804,6 +35869,32 @@
 ["comment","When it was found, and the day of a later assessment: Nov 7 → Dec 3.",[],[]],
 
 ["comment","A session opens in place, unless the click asks for a tab of its own.",[],[]]
+]],
+["lib/alpineComponents/test-wait-model.js",[
+["header",[
+"test-wait-model.js: interactive decision model for how long synchronous",
+"testing should make the owner wait before a commit, push, or merge.",
+"",
+"Grounded in the December 17-28, 2026 audit of web-tools pull requests",
+"(inquiries/testing-time-limits-a2lgga.json): 422 merged PRs, 101 deduped",
+"change-caused failure episodes (44 gate-only, 23 static/convention, and",
+"34 runtime behavior), and 827 test files totaling 2,074.4 s of CPU time.",
+"",
+"Exports pure math and SVG rendering on window.TestWaitModel and registers",
+"Alpine.data('testWaitModel', ...) for the Map view's Tests tab."
+],[],[]],
+
+["comment",[
+"Piecewise-linear empirical catch-rate curve anchored to Testing's replay:",
+"54/102 at 30 s, 63/102 at 60 s, 81/102 at 120 s, and 100% at the 148 s",
+"8-part full suite (with 34% modeled for the fastest 10 s safety core)."
+],[],[]],
+
+["comment",[
+"Scales the chance the owner visits a broken change during the async CI",
+"window relative to a 5-minute reference window: faster post-merge CI",
+"shrinks the exposure window monotonically."
+],[],[]]
 ]],
 ["lib/alpineComponents/token-usage.js",[
 ["header",[
@@ -47048,7 +47139,7 @@
 "A session title, a topic name or a turn headline on screen is somebody's",
 "writing, often a model's, and reads like a fact unless the view says so.",
 "The owner settled the rule on 2026-12-13 (web-tools-private",
-"inquiries/authored-categories-om9y7j.md, the call",
+"inquiries/authored-categories-om9y7j.json, the call",
 "071df7ff-authored-categories-plan): a title-tip on each authored label,",
 "its lead the kind and its text the author, the source and the time. Where",
 "the record does not settle the author, the tip says \"author not recorded\"",
@@ -47067,7 +47158,7 @@
 "     :data-title-tip-lead=\"s.tip.lead\" :data-title-tip-lead-icon=\"s.tip.icon\">",
 "",
 "Pure: no fetch, no DOM, no Alpine. Attaches to window.AuthoredTip."
-],["docs/subjects.csv"],["inquiries/authored-categories-om9y7j.md"]],
+],["docs/subjects.csv"],[]],
 
 ["comment",[
 "An ISO time as the tip shows it: day and minute, UTC, no seconds. A time",
@@ -60443,7 +60534,7 @@
 "FAB\"). The",
 "disc itself opens the reception card in the floor panel, which",
 "says what the link is before anything is done with it",
-"(inquiries/drop-reception-ty6mwn.md, a trial of its",
+"(inquiries/drop-reception-ty6mwn.json, a trial of its",
 "questions 1 (B), 2 (A), 3 (A) and 4 (C)). The app reads which",
 "from data-fab-drop at the drop (app/index.html, fabDropChoice).",
 "An invisible disc behind the ears keeps the pointer inside the",
@@ -60454,7 +60545,7 @@
 "No text hint stands beside the launcher while a link drag is in",
 "flight; the lit disc is the cue (the owner, 2026-12-08: remove",
 "\"Drop on the button\", keep the ears labelled)."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "THE DRAG WASH: while a link drag is in flight the page under the",
@@ -60469,7 +60560,7 @@
 "open or shut, and it is Stage: a link let go on it stages, even a",
 "Web Tools link (data-fab-drop 'stage'; the app's fabDropChoice,",
 "and _recvChoice off the app). The disc keeps 'info', the",
-"reception card (inquiries/drop-reception-ty6mwn.md in",
+"reception card (inquiries/drop-reception-ty6mwn.json in",
 "web-tools-private, question 6 (B)).",
 "",
 "OPEN, the whole panel is the target, and its drop face says so:",
@@ -60493,7 +60584,7 @@
 "after the pointer leaves it (floorSink), or as the drag ends",
 "anywhere else; a drop in it holds it up until the Stage page",
 "opens on what staged (floorRelease)."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "Read after the tree's other components have run their init, so the app's",
@@ -60637,7 +60728,7 @@
 ["comment","A web address, which Open can leave the app for.",[],[]],
 
 ["comment",[
-"THE CARD'S ACTIONS, BY KIND (inquiries/drop-reception-ty6mwn.md,",
+"THE CARD'S ACTIONS, BY KIND (inquiries/drop-reception-ty6mwn.json,",
 "questions 6 (B) and the owner's 2026-12-15 22:07Z review): the first",
 "is the card itself, so a tap on the referent opens it; the rest are",
 "icons on the card's provenance line. Each is { how, label, icon, tip,",
@@ -60652,7 +60743,7 @@
 "                        itself on GitHub",
 "  unplaced web address  the page, in a new tab; Stage",
 "  anything else         Stage"
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "Where a session or branch lives outside the app: the lookup's link",
@@ -60726,7 +60817,7 @@
 ["comment",[
 "── Reception off the app ────────────────────────────────────────────",
 "A LINK DRAGGED ONTO A PAGE OUTSIDE THE APP gets the reception it gets",
-"inside (inquiries/drop-reception-ty6mwn.md in web-tools-private,",
+"inside (inquiries/drop-reception-ty6mwn.json in web-tools-private,",
 "question 5 (A)): the launcher lights, the ears open, and a drop does",
 "what the target names. Inside the app the shell announces and takes",
 "the drop (app/index.html, wireAppDrop; kits/shell-intake.js, noteLinkDrag) and this stands",
@@ -60747,7 +60838,7 @@
 "ears. Off them, this page and its frames keep what they did before:",
 "a page's own drop handler, or the browser's navigation to the link.",
 "Unlike the app, nothing here prevents that or answers with a toast."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment","the parent is cross-origin: this is the top this script can reach",[],[]],
 
@@ -64712,9 +64803,9 @@
 "any page's own buttons, and ✕, which puts the card away",
 "and stages nothing. One line",
 "appears only when the lookup could not answer. Built for",
-"inquiries/drop-reception-ty6mwn.md, questions 1 (B),",
+"inquiries/drop-reception-ty6mwn.json, questions 1 (B),",
 "2 (A) and 6 (B)."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "ONE PREVIEW, beside the list from 48rem and under it",
@@ -67418,7 +67509,9 @@
 "  InquiryRecords.acted(row)          -> the date byAction sorts the row by",
 "  InquiryRecords.statusRank(status)  -> a status's place in STATUS, unknown last",
 "  InquiryRecords.markOf(status)      { icon, cls, label }, a record's status as drawn",
-"  InquiryRecords.QSTATE              { state: { label, mark, dot, pill } }, a question",
+"  InquiryRecords.stateBadge(st)      the badge of a QSTATE entry, '' for a quiet one;",
+"                                     stateWord(st) its word alone",
+"  InquiryRecords.QSTATE              { state: { label, mark, dot, pill, quiet? } }, a question",
 "                                        state's colours (questionState's states)",
 "  InquiryRecords.subject(value)      -> { kind, target, label } for a `subject:`",
 "                                        value such as view:calls or",
@@ -67763,7 +67856,8 @@
 "the inquiry page's question cards and the Inquiries list's question",
 "panel: open and positioned stay neutral, a decision is the owner's amber,",
 "a build under way blue, a landing green. `dot` is the number's circle,",
-"`pill` the state's badge.",
+"`pill` the state's badge. A `quiet` state is written as no word beside a",
+"question: the question's text and its positions already show it.",
 "Amber is kept for what waits on the owner, so no state is drawn in it.",
 "A record's status as every view draws it, an icon in its colour."
 ],[],[]],
@@ -68580,8 +68674,8 @@
 
 ["comment",[
 "── The menu: every option with its letter and description ──",
-"Fixed to the viewport under the strip, so the strip's horizontal scroll",
-"on a narrow phone does not clip it."
+"Fixed, so the strip's sideways scroll on a phone does not clip it, and",
+"placed at the mark, by kits/panel-tip.js where the page has it."
 ],[],[]],
 
 ["comment","── Drawing the choice ──",[],[]],
@@ -68598,7 +68692,7 @@
 "name the link's kind (\"Web Tools app link\") and print its address. The",
 "owner, 2026-12-15: \"We care about the thing referenced not about the",
 "reference\". This kit turns a link and LinkRoute.describe's reading of it",
-"into a REFERENT, the card's subject (inquiries/drop-reception-ty6mwn.md in",
+"into a REFERENT, the card's subject (inquiries/drop-reception-ty6mwn.json in",
 "web-tools-private):",
 "",
 "  { noun     what the thing is, in a word or two ('Walkthrough', 'Pull",
@@ -68632,7 +68726,7 @@
 "Pure apart from env: it reads no location and opens nothing.",
 "",
 "Attaches to window.LinkReferent, loaded via gh.load('kits/link-referent.js')."
-],["docs/app-routes.csv"],["inquiries/drop-reception-ty6mwn.md"]],
+],["docs/app-routes.csv"],[]],
 
 ["comment",[
 "The first sentence or clause of a gloss: the part before the first",
@@ -68691,7 +68785,7 @@
 "Until 2026-12-03 each had its own recognizer in app/index.html, and they",
 "disagreed: the drop took this app's address and pages/*.html, the paste took",
 "addresses, toss links, session ids and branches but not pages. This kit is",
-"the one rule list both call (inquiries/app-link-drop-jur75f.md in",
+"the one rule list both call (inquiries/app-link-drop-jur75f.json in",
 "web-tools-private, question 7). docs/routes-paste.csv records each rule as a",
 "row, and node/test/link-route.test.mjs holds the two in step.",
 "",
@@ -68726,11 +68820,11 @@
 "it (PLACES, below). place(path) names that tab for any path, and the Map's",
 "distOwner reads it; mapSearch(repo, path, hub) gives the Map address of the",
 "entry, or '' where the Map holds none, for a document page to link to",
-"(inquiries/record-addresses-j78nq4.md in web-tools-private,",
+"(inquiries/record-addresses-j78nq4.json in web-tools-private,",
 "question 6).",
 "",
 "Attaches to window.LinkRoute, loaded via gh.load('kits/link-route.js')."
-],["docs/routes-paste.csv"],["inquiries/app-link-drop-jur75f.md","inquiries/record-addresses-j78nq4.md"]],
+],["docs/routes-paste.csv"],[]],
 
 ["comment",[
 "THE RULES, IN ORDER. The first that answers wins, so a shape two rules",
@@ -68930,7 +69024,7 @@
 ["comment",[
 "── describe ─────────────────────────────────────────────────────────────",
 "WHAT THE ADDRESS ALONE SAYS, for the reception card a drop on the FAB's",
-"disc opens in the floor panel (inquiries/drop-reception-ty6mwn.md",
+"disc opens in the floor panel (inquiries/drop-reception-ty6mwn.json",
 "in web-tools-private, question 2 (A)). It reads the route resolve() gave",
 "for the same text, so the card and the drop cannot disagree about where",
 "the link goes, and reads the link's own shape only for what the route",
@@ -68945,7 +69039,7 @@
 "         view, Content\"), or '' where none can be named",
 "  view   the short name of the destination ('Repos', 'Sessions',",
 "         'Branch page'), for a button that opens it, or ''"
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "An app view's name by its ?view= key: its label in docs/app-routes.csv,",
@@ -71360,15 +71454,6 @@
 ["comment","the button toggles",[],[]],
 
 ["comment",[
-"IT HANGS OFF ITS OWN BUTTON. Pinned to the panel's right edge it",
-"dropped from under the counter pill, two controls away from the thing",
-"that opened it, which reads as a panel that arrived on its own. The",
-"kit hands an action its button for exactly this. Falling back to the",
-"header's measured height keeps it sane if a caller ever fires the",
-"action from somewhere other than the header."
-],[],[]],
-
-["comment",[
 "The elided hint in full, for a reader with a pointer. A phone gets",
 "nothing from this and loses nothing by it."
 ],[],[]],
@@ -71379,6 +71464,8 @@
 "listener here the key would take the whole takeover down while a menu",
 "was the only thing the reader meant to shut."
 ],[],[]],
+
+["comment","Under the button that opened it (kits/panel-tip.js).",[],[]],
 
 ["comment","Next frame, so the click that opened this does not immediately close it.",[],[]]
 ]],
@@ -76322,6 +76409,8 @@
 "",
 "  PanelTip.wire(el, { onClose, except, stale, label })  -> { detach() }",
 "  PanelTip.place(anchor, tip, opts)   // -> { left, top, width, maxHeight, above, style }",
+"  PanelTip.put(anchor, menu, opts)  // a drop-down menu, placed once by `place`",
+"  PanelTip.hold(menu, anchor, opts) // and kept placed while it shows",
 "  PanelTip.coarse()                   // no hover available on this screen",
 "  PanelTip.closeHTML(pinned)          // '' always; kept so existing callers still run",
 "",
@@ -76540,6 +76629,48 @@
 "",
 "Returns { left, top, width, maxHeight, above, style }, `style` being the",
 "same four as an inline style string."
+],[],[]],
+
+["comment",[
+"── A MENU, PLACED AT THE CONTROL THAT OPENS IT ─────────────────────────",
+"",
+"`put` places a drop-down menu once, by `place`, and settles what a menu",
+"brings with it: it is `fixed`, so no row or pane clips it; offsets, margins",
+"and scaling its own classes set are cleared; a menu taller than the room",
+"scrolls inside; and under an ancestor that `fixed` is measured from (a",
+"transform, a filter, a size container) the difference is taken off.",
+"",
+"`hold` keeps a menu so placed while it shows, for a menu that shows and",
+"hides itself: Alpine's x-show or x-if, a `hidden` class. It places the menu",
+"when it appears, when its content changes size, when the window does, and",
+"when its control scrolls. `anchor` is the control, or a function that finds",
+"it. A daisyUI `.dropdown` needs no call: the listeners below place each one",
+"that opens at its own control. In Alpine markup, write x-menu",
+"(alpine-bundle.js).",
+"",
+"  PanelTip.put(anchor, el, opts)    opts as for `place`, gutter 8 by default;",
+"  PanelTip.hold(el, anchor, opts)   `match: true` gives the anchor's width.",
+"                                    hold returns { place, detach }"
+],[],[]],
+
+["comment",[
+"Its own classes may cap the height; the cap is read, then lifted to",
+"measure the whole menu."
+],[],[]],
+
+["comment",[
+"Measuring lifts the height, which would scroll the menu and any list in",
+"it back to the top. A menu that opened above stays there as it shortens."
+],[],[]],
+
+["comment",[
+"Placing can change the menu's height, and an observer told of its own",
+"change reports an error, so it stops watching for the frame."
+],[],[]],
+
+["comment",[
+"daisyUI's dropdown: <details> opens by its summary, the other form by",
+"focus. dropdown-end, -center and -top keep their meaning."
 ],[],[]]
 ]],
 ["lib/kits/pdf-tables.js",[
@@ -85039,7 +85170,7 @@
 "  rowMenu.grid(el, config, opts) -> Tabulator    a new grid with a header menu",
 "                                                 on every column and the row menu",
 "  rowMenu.headerDefaults(opts)  -> columnDefaults  the header menu alone",
-"  rowMenu.open({ x, y, items, square }) -> close()   the menu alone, for any host",
+"  rowMenu.open({ x, y, items, square, anchor, align }) -> close()   the menu alone, for any host",
 "  rowMenu.tsv(columns, rows)    -> string        the copy format, exported",
 "",
 "THE GESTURE THE OTHER TWO KITS DECLINED TO IMPOSE. record-deck's header says",
@@ -85117,7 +85248,9 @@
 ["comment",[
 "Placed after it is in the document, because its size is not known until it",
 "has been laid out and the clamp needs the size. Hidden for that one frame",
-"so the reader never sees it at the origin first."
+"so the reader never sees it at the origin first.",
+"At the pointer, or at the control named by `anchor`, by kits/panel-tip.js",
+"where the page has it."
 ],[],[]],
 
 ["comment",[
@@ -86302,7 +86435,7 @@
 "again: the branch takeover (alpineComponents/branch-brief.js, both its own",
 "header and the deck header it moves into) and the Activity list's branch",
 "row (alpineComponents/estate.js). Settled in the inquiry",
-"inquiries/branch-sessions-kwcu6s.md.",
+"inquiries/branch-sessions-kwcu6s.json.",
 "",
 "The session list is the branch's own, newest first, as BranchStatus.sessionsIn",
 "returns it: claude.ai URLs and nothing more. What names an entry comes from the",
@@ -86328,7 +86461,7 @@
 "beside it in the takeover; a click outside closes any open one.",
 "",
 "Read at render time, like claude-mark.js, so a BOOT entry is sufficient."
-],[],["inquiries/branch-sessions-kwcu6s.md"]],
+],[],[]],
 
 ["comment","lib/vanilla-bundle.js, loaded earlier in BOOT",[],[]],
 
@@ -92619,19 +92752,22 @@
 ],[],[]],
 
 ["comment",[
+"A menu kept at its control by kits/panel-tip.js, loaded where a page has the",
+"deck without it. Until that kit is there the menu stands under its control."
+],[],[]],
+
+["comment",[
 "── A MENU UNDER A HEADER ACTION ─────────────────────────────────────",
 "",
-"The kit's, not the caller's, because placing it is the one part only the",
-"kit can answer: the popover hangs from the action cluster, inside the",
-"header's own stacking context and above the track. A caller that built",
-"its own would be guessing at both.",
+"The kit's, not the caller's: the menu stands in the header, whose stacking",
+"context is above the track, and opens at the button that raised it.",
 "",
 "Rows are { label, icon, href | onClick, active }. An href opens in a new",
 "tab and closes the menu; an onClick closes it first, so a row that",
 "rebuilds the header is not removing the element it is running inside.",
 "The outside click is captured rather than bubbled and armed a tick late,",
 "or the same tap that opened the menu closes it again.",
-"`under` is the header the menu hangs below: the takeover's own, or a",
+"`under` is the header the menu stands in: the takeover's own, or a",
 "linked-swiper head row (kits/linked-swiper.js) that shows a slide's chrome.",
 "",
 "One is open at a time: its own button closes it, and so does Escape, before",
@@ -92640,60 +92776,13 @@
 
 ["comment",[
 "The width is the caller's: a menu of view modes wants less than one of",
-"file destinations, and neither is the kit's business beyond placing it.",
-"Which SIDE it opens from is the kit's, and is measured below."
+"file destinations, and neither is the kit's business beyond placing it."
 ],[],[]],
 
 ["comment",[
-"A header ACTION sits in a `display: contents` wrapper (actionWrap), which",
-"has no box: measured, it reads as the viewport's left edge, and the",
-"menu opened there rather than under its button (seen 2026-09-24 on the",
-"PowerShell file deck at desktop width). Hang it from the row that",
-"wrapper's children lay out in, offset to the button's own left edge."
-],[],[]],
-
-["comment",[
-"── WHERE IT OPENS, MEASURED ─────────────────────────────────────────",
-"",
-"A hardcoded right-0 is correct for an anchor in the header's right-hand",
-"cluster and wrong for one anywhere else: a mark beside the title opens",
-"its menu leftward across the whole header, away from the thing it",
-"belongs to. The caller cannot declare the side either, since the anchor",
-"moves with the title's length and the room depends on the viewport and",
-"on whether the deck is docked.",
-"",
-"SO IT SLIDES RATHER THAN FLIPS. Opening from the anchor's own left edge",
-"is the intent; where that runs off the right, shift back by exactly the",
-"overflow, which keeps the menu under its mark instead of throwing it to",
-"the far side. Flipping is no better than a hardcoded side: at phone",
-"widths a menu is usually WIDER than the room beside its mark (measured:",
-"a 224px menu on a mark at x=180 has 202px), so it flips every time and",
-"still opens well to the LEFT of its mark.",
-"",
-"Appended before measuring because the width is a class, not a number",
-"this can compute.",
-"",
-"AND MEASURED AGAIN ON THE NEXT FRAME. A page on the Tailwind browser",
-"build writes a class's CSS only after the class first appears in the",
-"DOM, so the first menu a session opens can be measured before `absolute`",
-"and its width exist. Measured 2026-09-24 on the budget-drs request",
-"viewer at 1320px: the first open read an overflow of about 8px against",
-"a real 82px and hung 74px off the right edge; the second open, with the",
-"CSS in place, was correct. The second read settles on the real box."
-],[],[]],
-
-["comment",[
-"BELOW THE HEADER, not below the anchor. top-full hangs the box off",
-"whatever it is nested in, which for a mark inside the h1 is the title",
-"TEXT: the menu then started mid-header and covered the crumb under it.",
-"The header is the thing a header menu belongs under, and only the kit",
-"knows where that ends."
-],[],[]],
-
-["comment",[
-"Never past the viewport's left edge: a menu wider than the room",
-"beside its anchor is pinned rather than hung off the side, since",
-"half a menu on screen is worse than one that is not aligned."
+"In the header, for its stacking context, and at the button: under it,",
+"from its left edge, slid back where that runs off the right",
+"(kits/panel-tip.js, `hold`, which also places it again on a resize)."
 ],[],[]],
 
 ["comment",[
@@ -93280,13 +93369,6 @@
 ["comment",[
 "Tapping the page behind a dropdown closes it, which is the affordance a",
 "takeover did not have and did not need."
-],[],[]],
-
-["comment",[
-"Hung off the mark, measured on every open: the header is one line at",
-"every width today, but a number written down here would be a second",
-"copy of a padding class nobody would think to look at, and the mark",
-"moves with the ✕ beside it."
 ],[],[]],
 
 ["comment",[
@@ -110024,7 +110106,7 @@
 "The route audit: every route of the Web Tools app (docs/app-routes.csv),",
 "rendered headless at desktop and phone width, with the four budget",
 "categories the perf-budgets inquiry names (web-tools-private",
-"inquiries/perf-budgets-fchj94.md, question 4) recorded per route and width:",
+"inquiries/perf-budgets-fchj94.json, question 4) recorded per route and width:",
 "",
 "  Traffic     requests, bytes, and api.github.com calls by how each was",
 "              answered (local, live, blocked)",
@@ -110077,7 +110159,7 @@
 "",
 "Drives a browser, so it is named without `.test.` and stays out of npm test;",
 "the arithmetic below is pure and checked by node/test/route-audit.test.mjs."
-],["docs/app-routes.csv"],["inquiries/perf-budgets-fchj94.md"]],
+],["docs/app-routes.csv"],[]],
 
 ["comment",[
 "Network quiet (ms) that counts as settled, the longest wait for it after the",
@@ -134893,21 +134975,11 @@
 ],[],[]],
 
 ["comment",[
-"The menu is the KIT's, because placing it is the half only the kit can",
-"answer: it hangs inside the header's stacking context, above the track."
+"The menu stands in the header, whose stacking context is above the track, and",
+"opens at the button that raised it, by kits/panel-tip.js."
 ],[],[]],
 
-["comment","A mark at `at`, a header ending at 56, and a menu 224 wide wherever it is put.",[],[]],
-
-["comment",[
-"PLACED BY MEASUREMENT, not by a fixed side. right-0 and top-full were",
-"hardcoded, which is right for an anchor in the header's right-hand cluster",
-"and wrong for a mark beside the title: the menu opened 156px to the LEFT",
-"of what it hangs from, and started mid-header over the crumb. jsdom",
-"computes no layout, so what is holdable here is that the decision is",
-"inline and the classes no longer name a side; where it actually lands is",
-"measured in node/render/scenarios/deck-chrome.mjs."
-],[],[]],
+["comment","A button at `at`, a header ending at 56, and a menu 224 wide wherever it is put.",[],[]],
 
 ["comment",[
 "A CARET IS WHAT SAYS IT IS SAFE TO TAP. Without it the mark reads as a link,",
@@ -135973,6 +136045,27 @@
 ],[],[]],
 
 ["comment","Reads every tracked JSON file. Test selection cannot skip it on a JSON change.",[],[]]
+]],
+["node/test/format-records.test.mjs",[
+["header",[
+"The committed JSON records of the formats that have a JSON Schema, each read",
+"against that schema. A page or a writer can gain a field its schema lacks, and",
+"the schema then turns away records the page draws. The workbook extracts have",
+"no committed record here; xlsx-extract.test.mjs reads what the kit writes."
+],[],[]],
+
+["comment",[
+"The formats a document says it is: an id under `schema`, or a name and version",
+"under its manifest's `schema` and `profile`."
+],[],[]]
+]],
+["node/test/format-schema.mjs",[
+["header",[
+"What a document breaks in its format's JSON Schema, as \"path: message\" lines;",
+"an empty list is a document the schema accepts."
+],[],[]],
+
+["comment","strict and the date and URI formats are off: they are lint and add-ons, not the shape.",[],[]]
 ]],
 ["node/test/formats-registry.test.mjs",[
 ["header",[
@@ -140471,7 +140564,17 @@
 
 ["comment","The words on each drawing, and how many shapes stand on it besides its frame.",[],[]],
 
-["comment","A pattern's drawing shows the parts its card lists, bar the optional ones.",[],[]]
+["comment","A pattern's drawing shows the parts its card lists, bar the optional ones.",[],[]],
+
+["comment","A pick in the list redraws the detail; a step of the swiper moves the pick.",[],[]],
+
+["comment","Stacked lists have no link: a pick in one leaves the others.",[],[]],
+
+["comment","Every pattern draws the parts its setup lists, and no other.",[],[]],
+
+["comment","The grid: a cell picks a control in a pattern, and the pages follow.",[],[]],
+
+["comment","A row's name keeps the pattern that has the part, else goes to the first that has.",[],[]]
 ]],
 ["node/test/map-view-use-ref.test.mjs",[
 ["header",[
@@ -143163,7 +143266,13 @@
 "inside rather than covering the anchor."
 ],[],[]],
 
-["comment","More room under than over: it stays under, capped.",[],[]]
+["comment","More room under than over: it stays under, capped.",[],[]],
+
+["comment",[
+"── A drop-down menu at its control ────────────────────────────────────────",
+"A box laid out by hand: a control, and a menu 200 by 90 that stands where its",
+"own style puts it, less `shift` for an ancestor `fixed` is measured from."
+],[],[]]
 ]],
 ["node/test/part-facts.mjs",[
 ["header",[
@@ -150122,7 +150231,9 @@
 
 ["comment","The session's first call, and its first wording in a proposition with old decisions.",[],[]],
 
-["comment","Its own decision under a grant is no news; the owner's beside it is.",[],[]]
+["comment","Its own decision under a grant is no news; the owner's beside it is.",[],[]],
+
+["comment","A deeper read of main that the checkout's own history no longer meets.",[],[]]
 ]],
 ["node/test/session-dispatch.test.mjs",[
 ["header",[
@@ -158500,6 +158611,13 @@
 ["comment","One row of the default snapshot at fault, which without the fault narrows.",[],[]],
 
 ["comment","These workflow fields use literals, contexts and boolean operators only.",[],[]]
+]],
+["node/test/test-wait-model.test.mjs",[
+["header",[
+"alpineComponents/test-wait-model.js — expected-value math, break-even",
+"thresholds, SVG chart generation, and interactive controls for the Map view's",
+"Tests tab decision model."
+],[],[]]
 ]],
 ["node/test/tests-registry.test.mjs",[
 ["header",[
@@ -167692,15 +167810,7 @@
 "fall out of step."
 ],[],[]],
 
-["comment",[
-"Coordinates in the pane's scrolled content space, since the panel is",
-"absolutely positioned inside it. Clamped so it never hangs off an edge."
-],[],[]],
-
-["comment",[
-"Flip above the node when the panel would run past the bottom of the",
-"pane. Its height is only knowable once rendered, so measure and adjust."
-],[],[]],
+["comment","Under its node, or over it, while it shows (kits/panel-tip.js).",[],[]],
 
 ["comment",[
 "No snapshot is current after the injector was retired. Open on the",
@@ -177623,7 +177733,7 @@
 "360 to 600 px Chrome split-screen column beside it. Form \"Prompt pin\", picked",
 "on the user call 28cc5a0f-companion-form (2026-12-03) from the lineup in",
 "docs/prototypes/session-companion-options.html; inquiry",
-"web-tools-private inquiries/session-companion-k7rm2q.md.",
+"web-tools-private inquiries/session-companion-k7rm2q.json.",
 "",
 "Read through the viewer's stored token, all from web-tools-private:",
 "  sessions/activity/<day>/<short>.json (background)  the live turn signal:",
@@ -177645,7 +177755,7 @@
 "column this narrow the FAB covers the draft box.",
 "",
 "  #id=<short>   the session in focus"
-],[],["inquiries/session-companion-k7rm2q.md"]],
+],[],[]],
 
 ["comment",[
 "owner prompts shown: the latest, then earlier ones",
@@ -182619,7 +182729,7 @@
 "    python3 python/connected-web.py --write         # and write <private>/state/connected-web/",
 "    python3 python/connected-web.py --repo home=/elsewhere/home --write",
 "",
-"The record is web-tools-private inquiries/connected-web-0o5clv.md. Its survey",
+"The record is web-tools-private inquiries/connected-web-0o5clv.json. Its survey",
 "(materials/connected-web-0o5clv/survey.py) counted every reference field in web-tools,",
 "web-tools-private, home and budget-drs; this script indexes the two tiers the record's",
 "Content position names, and nothing else:",
@@ -182659,7 +182769,7 @@
 "The output depends only on the checkouts' tracked files, so a rerun at the same commits",
 "writes the same bytes. A repository whose checkout is absent is skipped and named in",
 "summary.json."
-],["docs/registries.csv"],["inquiries/connected-web-0o5clv.md"]],
+],["docs/registries.csv"],[]],
 
 ["comment","noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)",[],[]],
 
@@ -186148,7 +186258,7 @@
 ],[],[]],
 
 ["comment",[
-"THE APP ADDRESS FOR A DECLARED PAGE (inquiries/full-app-address-q2zvuy.md,",
+"THE APP ADDRESS FOR A DECLARED PAGE (inquiries/full-app-address-q2zvuy.json,",
 "question 4). A page this repo's `.web-tools.json` declares as an app view",
 "(`appView`) or a full app (`fullApp`) opens in the Web Tools app at",
 "`app/?app=<repo>@<ref>:<path>`, its own query in the fragment, and that address",
@@ -186159,7 +186269,7 @@
 "the page is never the tab), a --refs selection (it rides the renderer's own",
 "query) and an --at fragment (the app reads its fragment as the page's query,",
 "so a look link or a page's own hash would land on the app)."
-],[],["inquiries/full-app-address-q2zvuy.md"]],
+],[],[]],
 
 ["docstring",[
 "{path: slug} for the pages this repo's manifest declares as an app view or",
@@ -190021,7 +190131,7 @@
 "whose `.web-tools.json` declaration names this session. Each line carries the record's Goal and the",
 "Next text, so the session receives the aim and its latitude along with the",
 "step. Standing sessions run for days and rarely start or resume, so the hook",
-"also runs after a compaction (inquiries/inquiry-throughput-gxwl5k.md,",
+"also runs after a compaction (inquiries/inquiry-throughput-gxwl5k.json,",
 "question 1). At most MAX lines print, then a \"+N more\" line.",
 "",
 "The session id comes from CLAUDE_CODE_REMOTE_SESSION_ID (`cse_<id>`), the",
@@ -190040,7 +190150,7 @@
 "",
 "Never fails into the session: every path exits 0, and it prints nothing when",
 "there is nothing to name."
-],["skills/inquiries/SKILL.md"],["inquiries/inquiry-throughput-gxwl5k.md"]],
+],["skills/inquiries/SKILL.md"],[]],
 
 ["docstring",[
 "The record's inquiry page, which shows where it stands and who holds its",
@@ -190788,7 +190898,10 @@
 "gigabytes, cut off by the 90 s limit at each try, each try leaving its part",
 "in .git/objects/pack. The depth is the commits the checkout is behind its",
 "last fetched main and a margin for those since, so its own commits keep their",
-"place on main. --shallow-since does not serve: it cuts at that merge itself."
+"place on main. --shallow-since does not serve: it cuts at that merge itself.",
+"Where the checkout's history and main's no longer meet, its commits have no",
+"place to keep, and the count would be the whole of main's history: the margin",
+"alone is the depth."
 ],[],[]],
 
 ["docstring",[
@@ -192811,7 +192924,7 @@
 "    call_buster.py [--store D] [--json] [--only ID[,ID]] [--calls-only | --errands-only]",
 "",
 "The patterns and their order come from web-tools-private",
-"inquiries/call-buster-zy5egy.md. Each check returns findings; an item",
+"inquiries/call-buster-zy5egy.json. Each check returns findings; an item",
 "gets the first finding with the strongest verdict, and every other finding is",
 "printed under it. A verdict is one of:",
 "",
@@ -192829,7 +192942,7 @@
 "parent call from its closed/ subfolder when a call depends on one. Errands are requests on the store repo's `background`",
 "branch, errands/requests/<id>.json, with no errands/results/<id>.json. Remote",
 "reads (pull requests) go through `gh api`."
-],[],["inquiries/call-buster-zy5egy.md"]],
+],[],[]],
 
 ["comment","What happens if the owner never answers, per pattern.",[],[]],
 

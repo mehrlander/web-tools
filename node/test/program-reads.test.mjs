@@ -197,6 +197,7 @@ test('a panel, a board or a mark whose first load fails opens at the next try', 
   await until(() => noted.includes('The program two shows a stock icon'), 'the mark\'s failure');
   const { data } = page, mark = page.el.querySelector('h1'), now = window.Date.now;
   refusedKit = 'kits/panel-tip.js';
+  window.PanelTip = undefined;
   await data.toggleChartTip('k', mark, { title: 'A mark' });
   assert.equal(data.chartTip, null);
   assert.ok(noted.includes('The panel of a chart mark did not open'));
