@@ -133,6 +133,25 @@ test('Documents draws the list once from what this device kept, then the one row
   } finally { L.group = group; v.end(); }
 });
 
+test('Documents waits for the grouping kit without a fault, then draws', async () => {
+  const L = window.ListFacets, load = window.gh, faults = [];
+  let come;
+  const heard = (e) => faults.push(e.message || e.error?.message);
+  await first("docsHeld({ list: 'docs', registry: () => 'me/store', select() {}, selected: () => '' })", { 'state/docs.json': { repos: { 'me/home': { dirs: { '': { 'a.md': [1, 'x'] } } } } }, '.web-tools.json': {}, 'docs/docs.csv': 'path,words\n' });
+  window.ListFacets = undefined;
+  window.gh = { load: async (k) => /list-facets/.test(k) && new Promise((r) => { come = () => { window.ListFacets = L; r(); }; }) };
+  window.addEventListener('error', heard);
+  gate = null;
+  const v = await visit("docsHeld({ list: 'docs', registry: () => 'me/store', select() {}, selected: () => '' })");
+  try {
+    await until(() => v.d.docRows.length, 'the documents');
+    assert.deepEqual([v.d.groups.length, v.d.order.length, v.d.more], [0, 0, 0]);
+    come();
+    await until(() => v.q('[data-docs-row]').length === 1, 'the row');
+    assert.deepEqual(faults, []);
+  } finally { window.ListFacets = L; window.gh = load; window.removeEventListener('error', heard); v.end(); }
+});
+
 test('a refresh that fails keeps the rows with their age and says why; with none kept it says only that', async () => {
   for (const [data, now, row, asof, says] of [
     ['waiting()', CALLS, '[data-waiting-call]', '[data-waiting-asof]', 'Could not refresh: GitHub did not answer'],

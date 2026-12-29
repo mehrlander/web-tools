@@ -10789,6 +10789,7 @@ ${ROWS('h')}\n\
 \n\
 \n\
     get arranged() {\n\
+      if (!this.facetsReady) return [];\n\
       const arrange = (gs) => {\n\
         const out = gs.map((g) => { const { label, sortAt, matter } = this.headOf(g); return { ...g, label, sortAt, matter, groups: g.groups && arrange(g.groups) }; });\n\
         if (DERIVED_HEAD[gs[0]?.key]) return out;\n\
@@ -10811,7 +10812,6 @@ ${ROWS('h')}\n\
 \n\
  \n\
     get groups() {\n\
-      if (!this.facetsReady || !window.ListFacets) return [];\n\
       const dress = (gs, level, parent, outer = '', inMatter = '') => gs.map((g) => {\n\
         const key = (parent ? parent + ' > ' : '') + g.value;\n\
         let head = this.headOf(g, g.all);\n\
