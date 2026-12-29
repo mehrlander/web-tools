@@ -10728,6 +10728,12 @@
 ],[],[]],
 
 ["comment",[
+"What the picks leave of that list, that in its groups, those in order, and",
+"the filters' counts, each kept with what it was worked out from: the page",
+"draws again for every few rows it adds and for each mark that arrives. Frozen, or Alpine reads each row of them through a proxy."
+],[],[]],
+
+["comment",[
 "The groups as last drawn, by key. One that comes out the same is given back as",
 "it was, and so is a row (queried): a new object has everything it shows drawn over."
 ],[],[]],
@@ -10830,11 +10836,20 @@
 ],[],[]],
 
 ["comment",[
+"The list is drawn once it has each part, which on a later visit this",
+"device has kept, and again for a part GitHub holds another of."
+],[],[]],
+
+["comment",[
 "A read the list can stand without: its failure is said over the list",
 "(leftOut) as `what`."
 ],[],[]],
 
-["comment","A JSON file of the registry, {} where there is none.",[],[]],
+["comment",[
+"A JSON file of the registry, from the page's copy (kits/state-files.js):",
+"`draw` has it as last kept, and again where GitHub holds another; {} for",
+"one that is not there."
+],[],[]],
 
 ["comment","the list as last read, once it is drawn",[],[]],
 
@@ -10922,7 +10937,8 @@
 
 ["comment",[
 "One row per document the index holds, frozen; a held document is drawn",
-"from its call instead (rows)."
+"from its call instead (rows). A row that comes out the same is the one",
+"on screen, so it is not drawn over."
 ],[],[]],
 
 ["comment","The hub's registry first, then each repo as the index holds it.",[],[]],
@@ -11082,8 +11098,14 @@
 ],[],[]],
 
 ["comment",[
+"Those rows as a tree (ListFacets.group), each last level's in the sort's",
+"order, with each group's size: what of `groups` the rows alone decide."
+],[],[]],
+
+["comment",[
 "The page of rows drawn: the first `limit` in the groups' order, the",
-"selected row always among them. A head counts its whole group (n)."
+"selected row always among them. A group counts all its rows (n) and",
+"holds them (all), for its head."
 ],[],[]],
 
 ["comment",[
@@ -11153,17 +11175,11 @@
 ["comment","A head's check-run reading, as Checks left it.",[],[]],
 
 ["comment",[
-"The grouping as a tree (ListFacets.group), each head given its facet's",
-"facts. Rows run in the sort's order inside a group. Folders run",
-"newest staged first (with \"smallest first\", lightest first), then the",
-"folders with nothing on their staging branch, by name; branches, top",
-"folders and repos largest first, then by name. Flat is one group with",
-"no head."
-],[],[]],
-
-["comment",[
-"Under a branch, a folder's head names the folder alone: the",
-"branch's facts are on the head above it."
+"The tree's groups in the order they stand, by their heads. Rows run in",
+"the sort's order inside a group. Folders run newest staged first (with",
+"\"smallest first\", lightest first), then the folders with nothing on their",
+"staging branch, by name; branches, top folders and repos largest first,",
+"then by name."
 ],[],[]],
 
 ["comment",[
@@ -11173,7 +11189,17 @@
 
 ["comment","The Docs list opens on the hub's documents.",[],[]],
 
-["comment","The hub's folders first, then each repo's together.",[],[]]
+["comment","The hub's folders first, then each repo's together.",[],[]],
+
+["comment",[
+"The groups on the page, each head given its facet's facts. Flat is one",
+"group with no head."
+],[],[]],
+
+["comment",[
+"Under a branch, a folder's head names the folder alone: the",
+"branch's facts are on the head above it."
+],[],[]]
 ]],
 ["lib/alpineComponents/drag-splitter.js",[
 ["header",[
@@ -68318,7 +68344,7 @@
 "its blob sha, and an index naming each file's sha and when it was last",
 "current, with the answers and listings above beside them. One turn on the",
 "index writes both, so two tabs cannot part them. Past MOST characters the",
-"files longest unread go. The registry's three crawl files take 7.4 million",
+"files longest unread go. The registry's four crawl files take 11 million",
 "(kits/state-files.js) and its lists 2.5. Storage that fails is an empty one.",
 "",
 "WHAT IS KEPT BELONGS TO ONE TOKEN, named by its last four characters in the",
@@ -92028,8 +92054,8 @@
 ["header",[
 "kits/state-files.js: the registry's large crawl files, one parsed copy of each for the whole page (window.StateFiles).",
 "",
-"state/configs.json, state/activity.json and state/sessions.json are 2 to 3 MB",
-"each, and most views of the app draw from one or more. Here each is drawn from",
+"state/configs.json, state/activity.json, state/sessions.json and state/docs.json",
+"are 2 to 4 MB each, and most views of the app draw from one or more. Here each is drawn from",
 "this device's last copy (kits/kept-files.js) and then as GitHub holds it, and",
 "every reader on the page shares the copy, the read and its answer.",
 "",
@@ -134740,7 +134766,8 @@
 ["comment","A blob is asked for by its sha alone, whatever ref holds it.",[],[]],
 
 ["comment",[
-"`main:docs` is the folder docs at main, its paths written from there.",
+"`main:docs` is the folder docs at main, its paths written from there, and",
+"`main` the repository's own.",
 "Not recursive, it names the folders in it and not what they hold."
 ],[],[]],
 
@@ -138211,6 +138238,8 @@
 "A visit: a view mounted, the kits forgetting what this page has read and the",
 "store of what the device keeps left as it is."
 ],[],[]],
+
+["comment","state-files.js's copy, which is the page's",[],[]],
 
 ["comment","The rows any element of which is built again.",[],[]],
 
