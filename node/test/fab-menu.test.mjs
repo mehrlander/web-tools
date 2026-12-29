@@ -471,22 +471,18 @@ test('the opened drawer reserves a header embed slot with full-width dock and re
       notice: 'Sign in to Claude Code on the Lenovo to connect usage.',
       windows: [{ id: 'past', usedPercent: 56, durationMinutes: 300, resetsAt: new Date(Date.now() - 60000).toISOString() }] };
     d.allowanceProviders = [prior];
-    await tick(3);
-    assert.match(button.textContent, /Sign in/);
+    await until(() => button.textContent.includes('Sign in'), 'sign-in label');
     assert.equal(button.querySelector('[aria-hidden]'), null, 'no expired fill or pace tick');
     button.click();
-    await tick(3);
+    await until(() => panel.textContent.includes('Last reading'), 'last successful reading');
     assert.match(panel.textContent, /Sign in to Claude Code on the Lenovo/);
-    assert.match(panel.textContent, /Last reading/);
     assert.doesNotMatch(panel.textContent, /56%/);
     d.allowanceProviders = [{ ...prior, notice: '' }];
-    await tick(3);
-    assert.match(button.textContent, /Stale/);
+    await until(() => button.textContent.includes('Stale'), 'stale label without a sign-in notice');
     assert.match(panel.textContent, /recent usage reading/);
     d.allowanceProviders = current;
-    await tick(3);
+    await until(() => button.querySelector('[aria-hidden]'), 'meter after a fresh reading');
     assert.match(button.textContent, /34%/);
-    assert.ok(button.querySelector('[aria-hidden]'));
     assert.doesNotMatch(panel.textContent, /Last reading|Sign in/);
   } finally {
     window.TOKEN = prevToken;
