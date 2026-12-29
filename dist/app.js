@@ -24789,7 +24789,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
  \n\
@@ -24797,24 +24796,32 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
  \n\
 \n\
 \n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
  \n\
 \n\
 \n\
+ \n\
  \n\
  \n\
 \n\
@@ -24861,6 +24868,7 @@ document.addEventListener('alpine:init', function () {\n\
   const WHERE = 'alpineComponents/inquiry-brief.js';\n\
   const esc = (s) => window.esc(String(s ?? ''));\n\
   const DAY = 86400000;\n\
+  const PART_WIDE = 360, PART_HIGH = 440, PART_LOW = 200;\n\
   const WIDE = 768, MIN_FIT = 240, SHORT = 480;\n\
  \n\
  \n\
@@ -24928,6 +24936,15 @@ document.addEventListener('alpine:init', function () {\n\
                       :class=\"at().key === p.key ? 'bg-base-200 font-semibold' : 'text-base-content/70'\">\n\
                 <i class=\"ph\" :class=\"p.icon\"></i><span x-text=\"p.label\"></span>\n\
                 <span x-show=\"p.n\" class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"p.n\"></span></button>\n\
+            </template>`;\n\
+ \n\
+  const PART_ICONS = `\n\
+            <template x-for=\"p in iconParts()\" :key=\"p.key\">\n\
+              <button type=\"button\" :data-row=\"p.key\" @click=\"part === p.key ? closePart() : openPart(p.key, $el)\" :aria-label=\"p.label\" :aria-expanded=\"part === p.key\" :data-title-tip=\"part ? null : p.label\"\n\
+                      class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-field px-2 hover:text-primary @max-3xl:h-11 @max-3xl:px-2.5\"\n\
+                      :class=\"part === p.key ? 'bg-primary/10 text-primary' : 'text-base-content/70'\">\n\
+                <i class=\"ph text-xl\" :class=\"p.icon\"></i>\n\
+                <span x-show=\"p.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"p.n\"></span></button>\n\
             </template>`;\n\
 \n\
 \n\
@@ -25188,14 +25205,14 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
 \n\
-   let strip = null, shown = '', built = '', deck = null, host = null, follow = null, tip = null;\n\
+   let strip = null, shown = '', built = '', deck = null, host = null, follow = null, tip = null, from = null;\n\
    const off = [];\n\
    return {\n\
     description: 'Inquiry page: one inquiry record from inquiries/, its Goal, status, program and next step, its questions each with the positions, decisions and pull requests that name it, a merged timeline of its log, positions, decisions and pull request events, the sessions that took part, the probes and studies it links, and the records and files that link to it.',\n\
     opts,\n\
     rec: null, err: '', loading: true,\n\
     repo: opts.repo || REGISTRY, ref: opts.ref || 'main', file: '',\n\
-    paneBox: '',\n\
+    partBox: '',\n\
     across: 0,\n\
     pane: opts.pane || 'questions', q: /^\\d+$/.test(opts.q ?? '') ? +opts.q : null, hot: '',\n\
     part: '',\n\
@@ -25244,15 +25261,16 @@ document.addEventListener('alpine:init', function () {\n\
         <span class=\"grow\"></span>\n\
 \n\
 \n\
-\n\
-        <div class=\"relative flex items-center gap-x-3 @max-3xl:basis-full @max-3xl:gap-x-1\" data-part=\"tools\">\n\
+        <div class=\"relative flex items-center gap-x-3 @max-3xl:-mx-1.5 @max-3xl:basis-full\" data-part=\"tools\">\n\
+        <div role=\"tablist\" aria-label=\"The record\" class=\"flex min-w-0 items-center @3xl:gap-x-1\">\n\
         <template x-for=\"f in flairs()\" :key=\"f.key\">\n\
-          <button type=\"button\" class=\"inline-flex cursor-pointer items-center gap-1 rounded-field px-1 hover:text-primary @max-3xl:h-10 @max-3xl:px-1\" :class=\"pane === f.key ? 'bg-base-200 text-primary' : ''\" @click.stop=\"setPane(pane === f.key ? 'questions' : f.key)\"\n\
-                  :data-flair=\"f.key\" :data-title-tip=\"f.tip || null\" :aria-label=\"f.label\" :aria-expanded=\"pane === f.key\">\n\
-            <i class=\"ph text-lg\" :class=\"f.icon\"></i><span class=\"text-sm\" x-text=\"f.label\"></span><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
+          <button type=\"button\" role=\"tab\" class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-full px-2 hover:text-primary @3xl:px-3 @max-3xl:h-10\" :class=\"pane === f.key ? 'bg-primary/10 font-semibold text-primary' : ''\" @click.stop=\"setPane(f.key)\"\n\
+                  :data-flair=\"f.key\" :data-title-tip=\"f.tip || null\" :aria-label=\"f.label\" :aria-selected=\"pane === f.key\">\n\
+            <i class=\"ph text-lg @max-3xl:hidden\" :class=\"f.icon\"></i><span class=\"text-sm\" x-text=\"f.label\"></span><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
         </template>\n\
+        </div>\n\
         <span class=\"grow @3xl:hidden\"></span>\n\
-        <button type=\"button\" class=\"inline-flex h-10 cursor-pointer items-center gap-1 px-1 hover:text-primary @3xl:hidden\" @click.stop=\"more = !more\" :aria-expanded=\"more\" data-part=\"more\"><i class=\"ph ph-dots-three text-lg\"></i><span class=\"text-sm\">More</span></button>\n\
+        <button type=\"button\" class=\"inline-flex size-10 flex-none cursor-pointer items-center justify-center hover:text-primary @3xl:hidden\" @click.stop=\"more = !more\" :aria-expanded=\"more\" aria-label=\"More\" data-part=\"more\"><i class=\"ph ph-dots-three text-xl\"></i></button>\n\
         <div class=\"@3xl:contents @max-3xl:absolute @max-3xl:top-full @max-3xl:right-0 @max-3xl:z-30 @max-3xl:grid-cols-2 @max-3xl:rounded-box @max-3xl:border @max-3xl:border-base-300 @max-3xl:bg-base-100 @max-3xl:p-1 @max-3xl:shadow-lg\"\n\
              :class=\"more ? '@max-3xl:grid' : '@max-3xl:hidden'\" @click.outside=\"more = false\" data-part=\"exits\">\n\
         <a :href=\"appHref({ view: 'map', tab: 'connections', focus: 'web-tools-private:' + file })\" @click=\"follow($event)\"\n\
@@ -25266,29 +25284,36 @@ document.addEventListener('alpine:init', function () {\n\
         </div>\n\
       </div>\n\
       <h1 x-show=\"!opts.titled\" class=\"mt-1 text-xl font-semibold leading-tight @3xl:text-2xl\" x-text=\"rec.title\"></h1>\n\
-      <p x-show=\"rec.goal\" class=\"mt-1 text-base leading-6 text-base-content/70 [&_a]:link\" :class=\"short ? 'line-clamp-1' : 'line-clamp-2'\" x-html=\"'<span class=&quot;font-semibold text-base-content&quot;>Goal:</span> ' + inl(rec.goal)\"></p>\n\
+      <p x-show=\"rec.goal && pane === 'questions'\" data-part=\"goal-line\" @click=\"$event.target.closest('a') || solo() || (part === 'goal' ? closePart() : openPart('goal', $el))\" :class=\"(solo() ? '' : 'cursor-pointer ') + (short ? 'line-clamp-1' : 'line-clamp-2')\" class=\"mt-1 text-base leading-6 text-base-content/70 [&_a]:link\" x-html=\"(solo() ? '<span class=&quot;font-semibold text-base-content&quot;>Goal:</span> ' : '<button type=&quot;button&quot; class=&quot;cursor-pointer font-semibold text-base-content hover:text-primary&quot;>Goal:</button> ') + inl(rec.goal)\"></p>\n\
     </header>\n\
 \n\
-    <div class=\"relative flex min-h-0 grow flex-col\" :class=\"solo() ? '@max-3xl:shrink-0' : ''\">\n\
+    <div class=\"relative flex min-h-0 grow flex-col\" :class=\"solo() && pane === 'questions' ? '@max-3xl:shrink-0' : ''\">\n\
+\n\
 \n\
 \n\
       <template x-if=\"!solo()\">\n\
         <div x-init=\"mountCards($el)\" data-part=\"list-detail\"\n\
              :class=\"listOnly() || fills() ? 'grid-rows-[minmax(0,1fr)]! [&>.drag-splitter]:hidden!' : ''\" :style=\"'--list-high:' + Math.round(fit * 0.31) + 'px'\">\n\
           <main class=\"min-w-0 px-2.5 pt-1.5 [scrollbar-width:thin] @5xl:px-4\" :class=\"fills() ? 'hidden' : listOnly() ? 'max-h-none!' : ''\" data-part=\"questions\">\n\
-            <div data-part=\"lines\">\n\
+            <div x-show=\"iconParts().length\" class=\"sticky top-0 z-[5] -mt-1.5 flex flex-wrap items-center gap-1 border-b border-base-200 bg-base-100 py-0.5\" data-part=\"parts\">${PART_ICONS}\n\
+            </div>\n\
+            <div data-part=\"lines\" class=\"pt-1 divide-y divide-base-200\">\n\
             <template x-for=\"qu in rec.questions\" :key=\"qu.n\">\n\
               <button type=\"button\" :id=\"'q' + qu.n\" :data-row=\"'q' + qu.n\" data-part=\"question\" @click=\"pick(qu.n)\" :aria-current=\"at().key === 'q' + qu.n\"\n\
-                      class=\"flex min-h-8 w-full scroll-my-3 cursor-pointer items-center gap-2 rounded-field px-1.5 py-1 text-left hover:bg-base-200 @max-3xl:min-h-11\"\n\
-                      :class=\"at().key === 'q' + qu.n ? 'bg-base-200 font-medium' : ''\">\n\
-                <span class=\"flex size-6 flex-none items-center justify-center rounded-full border-2 font-mono text-xs font-semibold tabular-nums\" :class=\"qstate(qu.n).dot\" :data-title-tip=\"qstate(qu.n).label\" x-text=\"qu.n\"></span>\n\
-                <span class=\"line-clamp-2 min-w-0 flex-1 text-base leading-5\" :data-title-tip=\"qu.title\" x-html=\"plainTitle(qu)\"></span>\n\
-                <span x-show=\"newOn(qu.n)\" class=\"flex-none text-xs font-semibold text-primary\">new</span>\n\
-                <i x-show=\"waits(qu)\" class=\"ph-fill ph-user flex-none text-amber-600\" data-part=\"waits\" role=\"img\" aria-label=\"Waiting on the owner\" data-title-tip=\"Waiting on the owner\"></i>\n\
+                      class=\"flex min-h-8 w-full scroll-mt-14 scroll-mb-3 cursor-pointer items-start gap-2.5 px-1.5 py-2 text-left hover:bg-base-200 @max-3xl:min-h-11\"\n\
+                      :class=\"at().key === 'q' + qu.n ? 'bg-base-200' : ''\">\n\
+                <span class=\"flex size-6 flex-none items-center justify-center rounded-full border-2 font-mono text-xs font-semibold tabular-nums\" :class=\"qstate(qu.n).dot\" x-text=\"qu.n\"></span>\n\
+                <span class=\"flex min-w-0 flex-1 flex-col gap-0.5 text-base leading-5\">\n\
+                  <span class=\"line-clamp-2 pt-0.5 font-semibold\" data-part=\"question-title\" x-html=\"plainTitle(qu)\"></span>\n\
+                  <span x-show=\"(wide || !opened()) && wordsOf(qu)\" class=\"line-clamp-2 text-base-content/80\" data-part=\"question-ask\" x-text=\"wordsOf(qu)\"></span>\n\
+                  <span x-show=\"wide || !opened()\" class=\"flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-base-content/70\" data-part=\"question-stands\">\n\
+                    <template x-for=\"w in [needOf(qu)].filter(Boolean)\" :key=\"w.text\"><span class=\"inline-flex flex-none items-center gap-1\" :class=\"w.cls\" :data-part=\"w.waits ? 'waits' : null\"><i class=\"ph\" :class=\"w.icon\"></i><span x-text=\"w.text\"></span></span></template>\n\
+                    <span x-show=\"answered(qu.n) || !settled(qu)\" class=\"inline-flex min-w-0 items-center gap-1\"><i class=\"ph ph-chat-centered-text flex-none\"></i><span class=\"truncate\" x-text=\"answered(qu.n) || 'No position yet'\"></span></span>\n\
+                    <span x-show=\"newOn(qu.n)\" class=\"flex-none text-xs font-semibold text-primary\">new</span>\n\
+                  </span>\n\
+                </span>\n\
               </button>\n\
             </template>\n\
-            </div>\n\
-            <div class=\"mt-1 flex flex-wrap gap-1 border-t border-base-200 py-1.5\" data-part=\"parts\">${PARTS}\n\
             </div>\n\
           </main>\n\
           <article class=\"min-w-0\" :class=\"listOnly() ? 'hidden!' : ''\" @click=\"$event.target.closest('[data-part=panel-close]') && back()\" data-part=\"detail\" data-at=\"inquiry-question\"></article>\n\
@@ -25309,48 +25334,9 @@ document.addEventListener('alpine:init', function () {\n\
           </article>\n\
         </div>\n\
       </template>\n\
-    </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-    <template x-if=\"solo() && !done() && rec.next\">\n\
-      <div class=\"sticky bottom-0 z-10 -mb-10 flex h-10 flex-none cursor-pointer items-center gap-1.5 border-t border-l-4 px-3 @3xl:hidden\" :class=\"nextTone()\" data-part=\"next-line\"\n\
-           @click=\"$event.target.closest('a') || toNext()\">\n\
-        <span class=\"flex-none text-sm font-semibold uppercase tracking-wide text-base-content/60\">Next</span>\n\
-        <span class=\"max-w-[45%] flex-none truncate\" x-html=\"holders()[0] ? chipHtml(holders()[0]) : ''\"></span>\n\
-        <button type=\"button\" class=\"min-w-0 flex-1 cursor-pointer truncate text-left text-base\" x-text=\"nextPlain()\"></button>\n\
-        <i class=\"ph ph-arrow-down flex-none text-base-content/60\" aria-hidden=\"true\"></i>\n\
-      </div>\n\
-    </template>\n\
-    <section x-show=\"done() ? rec.log.length : rec.next\" data-part=\"next\"\n\
-             class=\"relative z-20 flex flex-none flex-col gap-1 border-t border-l-4 px-3 py-1.5 @5xl:px-5\"\n\
-             :class=\"(done() ? 'border-base-300 bg-base-200/50' : nextTone()) + (opened() ? ' @max-3xl:hidden' : '')\">\n\
-      <div class=\"flex flex-wrap items-center gap-1.5\" data-part=\"next-who\">\n\
-        <span x-show=\"done()\" class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"status().label\"></span>\n\
-        <button x-show=\"!done()\" type=\"button\" @click.stop=\"openNext()\" class=\"mr-1 cursor-pointer text-sm font-semibold uppercase tracking-wide text-base-content/60 hover:text-primary\" aria-label=\"Next: open its Progress log entry\" data-part=\"next-entry\">Next<span x-show=\"nextOld()\" class=\"ml-1 font-mono text-xs font-normal normal-case\" x-text=\"nextOld()\"></span></button>\n\
-        <template x-for=\"(a, i) in done() ? [] : holders()\" :key=\"i\">\n\
-          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" :class=\"hotCls(a)\" x-html=\"chipHtml(a)\"></span></span>\n\
-        </template>\n\
-      <div x-show=\"openCalls().length || (ownerNext() && keeper()?.claude)\" class=\"flex min-w-0 flex-wrap items-center gap-1.5\" data-part=\"answer\">\n\
-        <template x-for=\"c in openCalls()\" :key=\"c.id\">\n\
-          <span class=\"contents\" x-html=\"callHtml(c, true)\"></span>\n\
-        </template>\n\
-        <span x-show=\"!openCalls().length\" class=\"contents\" x-html=\"talkHtml('Reply')\"></span>\n\
-      </div>\n\
-      <button type=\"button\" x-show=\"done() && !wide && pane !== 'timeline'\" @click.stop=\"wholeNote()\" class=\"ml-auto inline-flex h-8 cursor-pointer items-center gap-1 px-1 text-sm hover:text-primary\" data-part=\"whole-note\"><i class=\"ph ph-clock-counter-clockwise text-lg\"></i>Whole note</button>\n\
-      </div>\n\
-      <div class=\"min-w-0 text-base leading-6 [scrollbar-width:thin] [&_a]:link\" :class=\"done() && !wide ? 'line-clamp-2' : 'max-h-60 overflow-y-auto'\" :data-title-tip=\"nextWhen()\" x-html=\"done() ? inl(lastWords()) : nextHtml()\"></div>\n\
-    </section>\n\
-\n\
 \n\
       <template x-if=\"pane !== 'questions'\">\n\
-        <aside class=\"absolute z-30 flex flex-col rounded-box border border-base-300 bg-base-100 shadow-lg\" :style=\"paneBox\" x-init=\"wirePane($el)\" x-effect=\"flairs(); placePane()\" :aria-label=\"flairs().find((f) => f.key === pane)?.label\" data-part=\"panel\">\n\
+        <section class=\"absolute inset-0 z-10 flex flex-col bg-base-100\" role=\"tabpanel\" :aria-label=\"flairs().find((f) => f.key === pane)?.label\" data-part=\"panel\">\n\
           <div class=\"min-h-0 overflow-auto px-4 pt-1 pb-4 [overflow-wrap:anywhere] [scrollbar-width:thin]\" data-part=\"panel-body\">\n\
 \n\
         <template x-if=\"pane === 'compare'\">\n\
@@ -25430,6 +25416,52 @@ document.addEventListener('alpine:init', function () {\n\
             <div x-show=\"pane === 'record' && !!opts.reader\" data-part=\"record-reader\" class=\"min-w-0\"></div>\n\
             <section x-show=\"pane === 'record' && !opts.reader\" data-part=\"record\" class=\"pt-2 text-base leading-7 [&_a]:link\" x-html=\"recordHtml\"></section>\n\
           </div>\n\
+        </section>\n\
+      </template>\n\
+    </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+    <template x-if=\"solo() && !done() && rec.next\">\n\
+      <div class=\"sticky bottom-0 z-10 -mb-10 flex h-10 flex-none cursor-pointer items-center gap-1.5 border-t border-l-4 px-3 @3xl:hidden\" :class=\"nextTone()\" data-part=\"next-line\"\n\
+           @click=\"$event.target.closest('a') || toNext()\">\n\
+        <span class=\"flex-none text-sm font-semibold uppercase tracking-wide text-base-content/60\">Next</span>\n\
+        <span class=\"max-w-[45%] flex-none truncate\" x-html=\"holders()[0] ? chipHtml(holders()[0]) : ''\"></span>\n\
+        <button type=\"button\" class=\"min-w-0 flex-1 cursor-pointer truncate text-left text-base\" x-text=\"nextPlain()\"></button>\n\
+        <i class=\"ph ph-arrow-down flex-none text-base-content/60\" aria-hidden=\"true\"></i>\n\
+      </div>\n\
+    </template>\n\
+    <section x-show=\"done() ? rec.log.length : rec.next\" data-part=\"next\"\n\
+             class=\"relative z-20 flex flex-none flex-col gap-1 border-t border-l-4 px-3 py-1.5 @5xl:px-5\"\n\
+             :class=\"(done() ? 'border-base-300 bg-base-200/50' : nextTone()) + (opened() ? ' @max-3xl:hidden' : '')\">\n\
+      <div class=\"flex flex-wrap items-center gap-1.5\" data-part=\"next-who\">\n\
+        <span x-show=\"done()\" class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"status().label\"></span>\n\
+        <button x-show=\"!done()\" type=\"button\" @click.stop=\"openNext()\" class=\"mr-1 cursor-pointer text-sm font-semibold uppercase tracking-wide text-base-content/60 hover:text-primary\" aria-label=\"Next: open its Progress log entry\" data-part=\"next-entry\">Next<span x-show=\"nextOld()\" class=\"ml-1 font-mono text-xs font-normal normal-case\" x-text=\"nextOld()\"></span></button>\n\
+        <template x-for=\"(a, i) in done() ? [] : holders()\" :key=\"i\">\n\
+          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" :class=\"hotCls(a)\" x-html=\"chipHtml(a)\"></span></span>\n\
+        </template>\n\
+      <div x-show=\"openCalls().length || (ownerNext() && keeper()?.claude)\" class=\"flex min-w-0 flex-wrap items-center gap-1.5\" data-part=\"answer\">\n\
+        <template x-for=\"c in openCalls()\" :key=\"c.id\">\n\
+          <span class=\"contents\" x-html=\"callHtml(c, true)\"></span>\n\
+        </template>\n\
+        <span x-show=\"!openCalls().length\" class=\"contents\" x-html=\"talkHtml('Reply')\"></span>\n\
+      </div>\n\
+      <button type=\"button\" x-show=\"done() && !wide && pane !== 'timeline'\" @click.stop=\"wholeNote()\" class=\"ml-auto inline-flex h-8 cursor-pointer items-center gap-1 px-1 text-sm hover:text-primary\" data-part=\"whole-note\"><i class=\"ph ph-clock-counter-clockwise text-lg\"></i>Whole note</button>\n\
+      </div>\n\
+      <div class=\"min-w-0 text-base leading-6 [scrollbar-width:thin] [&_a]:link\" :class=\"done() && !wide ? 'line-clamp-2' : 'max-h-60 overflow-y-auto'\" :data-title-tip=\"nextWhen()\" x-html=\"done() ? inl(lastWords()) : nextHtml()\"></div>\n\
+    </section>\n\
+\n\
+\n\
+      <template x-if=\"part && !solo()\">\n\
+        <aside class=\"absolute z-40 flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-lg\" :style=\"partBox\" x-init=\"wirePart($el)\" x-effect=\"placePart()\" :aria-label=\"cardTitle(part)\" data-part=\"part-panel\">\n\
+          <div class=\"flex flex-none items-center gap-2 border-b border-base-300 bg-base-200 px-3 py-1.5\" data-part=\"part-title\"><i class=\"ph flex-none text-lg text-base-content/70\" :class=\"partOf(part)?.icon\"></i><span class=\"font-semibold\" x-text=\"cardTitle(part)\"></span><span x-show=\"partOf(part)?.n\" class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"partOf(part)?.n\"></span></div>\n\
+          <template x-for=\"k in [part].filter(Boolean)\" :key=\"k\"><div class=\"min-h-0 overflow-auto [scrollbar-width:thin]\" x-html=\"cardHtml(k)\"></div></template>\n\
         </aside>\n\
       </template>\n\
   </div>\n\
@@ -25471,8 +25503,7 @@ document.addEventListener('alpine:init', function () {\n\
       off.push(() => { sized.disconnect(); styled.disconnect(); cancelAnimationFrame(frame); clearTimeout(seenTimer); });\n\
       on('resize', again);\n\
       this.$watch('rec', () => this.$nextTick(measure));\n\
-      this.$watch('pane', (p) => { if (p === 'questions') { tip?.detach(); tip = null; } });\n\
-      this.$watch('part', (p) => { if (p === 'research') this.loadWriteups(); });\n\
+      this.$watch('part', (p) => { if (!p) { tip?.detach(); tip = null; } if (p === 'research') this.loadWriteups(); });\n\
  \n\
       on('popstate', () => { if (!deck && !this.wide && (this.q !== null || this.part)) this.shut(); });\n\
       on('keydown', (e) => {\n\
@@ -25988,6 +26019,17 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
+    settled(qu) { return ['decided', 'landed'].includes(window.InquiryRecords.questionState(this.rec, qu.n, (p) => this.merged(p))); },\n\
+ \n\
+ \n\
+    wordsOf(qu) { return this.plain(qu.stem || '').trim(); },\n\
+    needOf(qu) {\n\
+      if (this.waits(qu)) return { icon: 'ph-user', text: 'Needs you', cls: 'font-medium text-amber-700', waits: true };\n\
+      const st = this.qstate(qu.n), word = window.InquiryRecords.stateWord(st);\n\
+      if (word) return { icon: { landed: 'ph-check-circle', decided: 'ph-gavel', building: 'ph-hammer' }[word] || 'ph-circle', text: word[0].toUpperCase() + word.slice(1), cls: '' };\n\
+      return { evidence: { icon: 'ph-binoculars', text: 'Needs evidence' }, step: { icon: 'ph-footprints', text: 'Needs a step' } }[this.done() ? '' : qu.route?.kind] || null;\n\
+    },\n\
+    answered(n) { return [...new Set(this.answersFor(n).map((a) => a.chip.label.replace(/ standing$/, '')))].join(', '); },\n\
     waits(qu) {\n\
       if (this.done()) return false;\n\
       if (this.openCalls().some((c) => c.qs.includes(qu.n))) return true;\n\
@@ -26126,9 +26168,10 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
 \n\
  \n\
- \n\
+\n\
     flairs() {\n\
       return [\n\
+        this.solo() ? { key: 'questions', label: 'Overview', icon: 'ph-article', n: '' } : { key: 'questions', label: 'Questions', icon: 'ph-seal-question', n: this.rec.questions.length },\n\
         ...(this.wide && this.table().authors.length > 1 ? [{ key: 'compare', label: 'Compare answers', icon: 'ph-table', n: '' }] : []),\n\
         { key: 'timeline', label: 'Timeline', icon: 'ph-clock-counter-clockwise', n: this.events().length || '', fresh: !!this.seen && this.moved().items.length > 0 },\n\
         { key: 'sessions', label: 'Sessions', icon: 'ph-users-three', n: this.people().length || '' },\n\
@@ -26138,6 +26181,7 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
     setPane(p) {\n\
       this.pane = p;\n\
+      if (!this.solo()) this.part = '';\n\
       if (p === 'record') this.$nextTick(() => this.renderRecord());\n\
       this.opts.onState?.({ pane: p === 'questions' ? '' : p });\n\
     },\n\
@@ -26145,21 +26189,25 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
- \n\
-    placePane() {\n\
-      const { pane, wide, fit, across } = this;\n\
+    openPart(key, el) { from = el; this.pane = 'questions'; this.part = key; },\n\
+    closePart() { this.part = ''; },\n\
+    placePart() {\n\
+      const { part, fit, across } = this;\n\
       this.$nextTick(() => {\n\
-        const frame = host.querySelector('[data-part=frame]'), btn = frame?.querySelector('[data-flair=\"' + pane + '\"]');\n\
-        if (!btn || !across) return;\n\
-        const f = frame.getBoundingClientRect(), broad = pane === 'compare' || pane === 'record';\n\
-        const at = window.PanelTip.place(btn, null, { gutter: 8, width: Math.min(!wide ? Infinity : broad ? 1100 : 544, f.width - 16),\n\
-          maxHeight: f.top + fit - btn.getBoundingClientRect().bottom - 12 });\n\
-        this.paneBox = `left:${at.left - f.left}px;top:${at.top - f.top + frame.scrollTop}px;width:${at.width}px;max-height:${at.maxHeight}px`;\n\
+        const frame = host.querySelector('[data-part=frame]');\n\
+        const el = from?.isConnected && frame?.contains(from) ? from : frame?.querySelector('[data-row=\"' + part + '\"], [data-part=parts]');\n\
+        if (!el || !across) return;\n\
+        const f = frame.getBoundingClientRect(), a = el.getBoundingClientRect(), under = f.top + fit - a.bottom - 12;\n\
+ \n\
+        const over = under < PART_LOW && a.top - f.top > under;\n\
+        const high = Math.min(PART_HIGH, over ? a.top - f.top - 12 : under);\n\
+        const at = window.PanelTip.place(el, null, { gutter: 8, width: Math.min(PART_WIDE, f.width - 16), maxHeight: high });\n\
+        this.partBox = `left:${at.left - f.left}px;width:${at.width}px;max-height:${high}px;` + (over ? `bottom:${f.bottom - a.top + 4}px` : `top:${a.bottom - f.top + frame.scrollTop + 4}px`);\n\
       });\n\
     },\n\
-    wirePane(el) {\n\
+    wirePart(el) {\n\
       tip?.detach();\n\
-      tip = window.PanelTip.wire(el, { onClose: () => this.setPane('questions'), except: ['[data-flair]'], stale: false, label: 'inquiry panel' });\n\
+      tip = window.PanelTip.wire(el, { onClose: () => this.closePart(), except: ['[data-part=parts] [data-row]', '[data-part=goal-line]'], stale: false, label: 'inquiry part' });\n\
     },\n\
 \n\
  \n\
@@ -26196,11 +26244,15 @@ document.addEventListener('alpine:init', function () {\n\
         { key: 'backlinks', label: 'Linked from', icon: 'ph-arrow-elbow-down-left', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
       ].filter((p) => p.on);\n\
     },\n\
+    partOf(key) { return this.parts().find((p) => p.key === key); },\n\
+\n\
+ \n\
+    iconParts() { return this.parts().filter((p) => p.key !== 'goal' && p.key !== 'positions'); },\n\
 \n\
  \n\
  \n\
     at() {\n\
-      if (this.part) return { key: this.part, qu: null };\n\
+      if (this.part && this.solo()) return { key: this.part, qu: null };\n\
       const qs = this.rec?.questions || [], hit = qs.find((x) => x.n === this.q);\n\
       if (hit) return { key: 'q' + hit.n, qu: hit };\n\
       if (this.solo()) {\n\
@@ -26208,8 +26260,7 @@ document.addEventListener('alpine:init', function () {\n\
         return { key: ['positions', 'prior', 'goal'].find((k) => has.includes(k)) || has[0] || '', qu: null };\n\
       }\n\
       if (!this.wide) return { key: '', qu: null };\n\
-      const settled = (x) => ['decided', 'landed'].includes(window.InquiryRecords.questionState(this.rec, x.n, (p) => this.merged(p)));\n\
-      const qu = qs.find((x) => this.waits(x)) || qs.find((x) => !settled(x)) || qs[0];\n\
+      const qu = qs.find((x) => this.waits(x)) || qs.find((x) => !this.settled(x)) || qs[0];\n\
       return qu ? { key: 'q' + qu.n, qu } : { key: '', qu: null };\n\
     },\n\
 \n\
@@ -26225,13 +26276,13 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
     fills() { return this.opened() && this.short && !this.wide; },\n\
-    rows() { return [...this.rec.questions.map((x) => ({ key: 'q' + x.n, n: x.n })), ...this.parts().map((p) => ({ key: p.key }))]; },\n\
+    rows() { return this.solo() ? this.parts().map((p) => ({ key: p.key })) : this.rec.questions.map((x) => ({ key: 'q' + x.n, n: x.n })); },\n\
     step(d) { const r = this.rows(), to = r[r.findIndex((x) => x.key === this.at().key) + d]; if (to) this.open(to); },\n\
 \n\
 \n\
 \n\
     open({ n = null, key = '' }) {\n\
-      const first = !this.wide && !this.solo() && this.q === null && !this.part;\n\
+      const first = !this.wide && !this.solo() && this.q === null;\n\
       if (first) this.stepTo({ inquiryRow: true });\n\
       this.q = n; this.part = n !== null ? '' : key; this.pane = 'questions';\n\
       this.opts.onState?.({ q: String(n ?? ''), pane: '' });\n\
@@ -26276,7 +26327,7 @@ document.addEventListener('alpine:init', function () {\n\
       });\n\
       follow = window.Alpine.effect(() => {\n\
         const key = this.at().key, keys = this.keys();\n\
-        if (!this.rec || this.solo()) return;\n\
+        if (!strip || !this.rec || this.solo()) return;\n\
         if (keys.join() !== built) { built = keys.join(); shown = key; strip.mount(); }\n\
         else if (key && key !== shown) { shown = key; strip.show(key); }\n\
         else strip.paint();\n\
@@ -26315,7 +26366,7 @@ document.addEventListener('alpine:init', function () {\n\
       const name = (i) => { const m = mark(i); deck.setTitle(m.title); deck.setSubtitle([m.subtitle, this.rec.title].filter(Boolean).join(' · ')); deck.setIcon(m.icon); };\n\
       deck = window.swipeDeck.open({\n\
         count: keys.length, start, ...mark(start), subtitle: '', slideScroll: false, innerClass: 'w-full',\n\
-        index: (i) => ({ ...mark(i), group: this.cardOf(keys[i]).qu ? 'questions' : 'parts' }),\n\
+        index: (i) => ({ ...mark(i), }),\n\
         render: (i, slide) => { this.drawCard(keys[i], slide, true); },\n\
         onSlide: (i) => { if (!deck) return; name(i); if (this.at().key !== keys[i]) this.openKey(keys[i]); },\n\
 \n\
@@ -26326,10 +26377,11 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
     pick(n) { this.open({ n }); },\n\
     whole(i) {\n\
-      this.open({ key: 'positions' });\n\
+      if (this.solo()) this.open({ key: 'positions' });\n\
+      else { const el = deck ? null : document.activeElement; deck?.deck && deck.close(); this.openPart('positions', el); }\n\
       let tries = 20;\n\
       const find = () => {\n\
-        const el = (deck?.el || host).querySelector('[data-position=\"' + i + '\"]');\n\
+        const el = host.querySelector('[data-position=\"' + i + '\"]');\n\
         if (el) el.scrollIntoView({ block: 'start' }); else if (tries--) setTimeout(find, 30);\n\
       };\n\
       this.$nextTick(find);\n\

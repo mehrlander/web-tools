@@ -4499,6 +4499,9 @@
   .z-\[2\] {
     z-index: 2;
   }
+  .z-\[5\] {
+    z-index: 5;
+  }
   .z-\[35\] {
     z-index: 35;
   }
@@ -6980,9 +6983,6 @@
   .snap-always {
     scroll-snap-stop: always;
   }
-  .scroll-my-3 {
-    scroll-margin-block: calc(var(--spacing) * 3);
-  }
   .scroll-my-20 {
     scroll-margin-block: calc(var(--spacing) * 20);
   }
@@ -6995,6 +6995,9 @@
   .scroll-mt-8 {
     scroll-margin-top: calc(var(--spacing) * 8);
   }
+  .scroll-mt-14 {
+    scroll-margin-top: calc(var(--spacing) * 14);
+  }
   .scroll-mt-16 {
     scroll-margin-top: calc(var(--spacing) * 16);
   }
@@ -7006,6 +7009,9 @@
   }
   .scroll-mt-\[calc\(var\(--chrome-h\,0px\)\+2rem\)\] {
     scroll-margin-top: calc(var(--chrome-h,0px) + 2rem);
+  }
+  .scroll-mb-3 {
+    scroll-margin-bottom: calc(var(--spacing) * 3);
   }
   .scroll-mb-4 {
     scroll-margin-bottom: calc(var(--spacing) * 4);
@@ -15020,6 +15026,9 @@
     .\@max-3xl\:-order-1 {
       order: calc(1 * -1);
     }
+    .\@max-3xl\:-mx-1\.5 {
+      margin-inline: calc(var(--spacing) * -1.5);
+    }
     .\@max-3xl\:grid {
       display: grid;
     }
@@ -15060,9 +15069,6 @@
     .\@max-3xl\:flex-nowrap {
       flex-wrap: nowrap;
     }
-    .\@max-3xl\:gap-x-1 {
-      column-gap: var(--spacing);
-    }
     .\@max-3xl\:overflow-x-auto {
       overflow-x: auto;
     }
@@ -15085,11 +15091,11 @@
     .\@max-3xl\:p-1 {
       padding: var(--spacing);
     }
-    .\@max-3xl\:px-1 {
-      padding-inline: var(--spacing);
-    }
     .\@max-3xl\:px-2 {
       padding-inline: calc(var(--spacing) * 2);
+    }
+    .\@max-3xl\:px-2\.5 {
+      padding-inline: calc(var(--spacing) * 2.5);
     }
     .\@max-3xl\:shadow-lg {
       --tw-shadow: 0 10px 15px -3px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
@@ -15963,6 +15969,9 @@
     }
     .\@3xl\:gap-12 {
       gap: calc(var(--spacing) * 12);
+    }
+    .\@3xl\:gap-x-1 {
+      column-gap: var(--spacing);
     }
     .\@3xl\:gap-y-0\.5 {
       row-gap: calc(var(--spacing) * 0.5);

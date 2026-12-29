@@ -282,7 +282,8 @@ test('the frame has a measured height, and the list and the open question each s
   assert.ok(brief.fit > 0);
   assert.equal(part('frame').style.height, brief.fit + 'px');
   assert.ok(part('questions').classList.contains('overflow-y-auto'), 'the list scrolls by itself');
-  const title = [...$('[data-row="q1"]').children].find((el) => words(el) === 'First');
+  const title = $('[data-row="q1"] [data-part="question-title"]');
+  assert.equal(words(title), 'First');
   // own way: jsdom lays nothing out, so the class is what says how many lines
   assert.ok(title.classList.contains('line-clamp-2'), 'a question takes two lines at most in the list');
   const after = (a, b) => Boolean(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
@@ -294,15 +295,18 @@ test('the frame has a measured height, and the list and the open question each s
 
 // Owner, 2026-12-27, of the panels: "I want the placement of drop downs not to
 // do that kind of thing where it's thrown off into some other part of the page."
-test('a panel is placed from the button that opens it', async () => {
+test('a part\'s panel is placed from the icon that opens it, and starts with the part\'s name', async () => {
   const brief = window.Alpine.$data(document.getElementById('mount'));
-  const place = window.PanelTip.place, from = [];
-  window.PanelTip.place = (el, ...rest) => { from.push(el.dataset.flair); return place(el, ...rest); };
-  for (const name of ['sessions', 'record', 'timeline']) {
-    if (brief.pane === name) $(`[data-flair="${name}"]`).click();
-    $(`[data-flair="${name}"]`).click();
-    await until(() => from.at(-1) === name && /top:\s*\d/.test(part('panel').style.cssText), name + ' placed');
+  const place = window.PanelTip.place, from = [], width = [];
+  window.PanelTip.place = (el, tip, opts) => { from.push(el.dataset.row); width.push(opts.width); return place(el, tip, opts); };
+  brief.pane = 'questions';
+  for (const name of ['landing', 'related']) {
+    $(`[data-part="parts"] [data-row="${name}"]`).click();
+    await until(() => from.at(-1) === name && /top:\s*\d/.test(part('part-panel')?.style.cssText || ''), name + ' placed');
+    assert.match(words(part('part-title')).toLowerCase(), new RegExp('^' + name));
+    assert.equal(brief.at().key, 'q1', 'the question open keeps its place');
   }
+  assert.ok(width.every((w) => w <= 360));
   const root = document.getElementById('mount'), before = from.length;
   Object.defineProperty(root, 'clientWidth', { configurable: true, value: 900 });
   window.dispatchEvent(new window.Event('resize'));
@@ -310,7 +314,35 @@ test('a panel is placed from the button that opens it', async () => {
   delete root.clientWidth;
   window.dispatchEvent(new window.Event('resize'));
   await until(() => brief.across === 1024, 'the width put back');
+  $('[data-part="parts"] [data-row="related"]').click();
+  await until(() => !part('part-panel'), 'a second tap closes it');
   window.PanelTip.place = place;
+});
+
+test('the tabs show one thing at a time in the list\'s place', async () => {
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  for (const name of ['sessions', 'timeline']) {
+    $(`[data-flair="${name}"]`).click();
+    await until(() => part('panel') && part(name).style.display !== 'none', name);
+    assert.deepEqual([...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map((t) => t.dataset.flair), [name]);
+    assert.ok(part('list-detail').parentElement.contains(part('panel')), 'over the list, clear of the head and Next');
+  }
+  $('[data-flair="questions"]').click();
+  await until(() => !part('panel'), 'back to the questions');
+  assert.equal(brief.at().key, 'q1', 'on the question left open');
+});
+
+// Owner, 2026-12-29: "Possibly we should give some more information along with
+// the question ... do we have a position on these questions and that sort of thing?"
+test('a question\'s row gives its words, what it waits on and who has answered', () => {
+  const row = (n) => words($(`[data-row="q${n}"]`)), brief = window.Alpine.$data(document.getElementById('mount'));
+  for (const n of [1, 2]) {
+    assert.ok(row(n).includes(brief.answered(n)) && /Search/.test(brief.answered(n)), 'the sessions that answered question ' + n);
+    assert.ok(row(n).includes(brief.wordsOf(brief.rec.questions.find((q) => q.n === n))));
+  }
+  assert.match(row(3), /No position yet/);
+  assert.match(row(2), /Landed/);
+  assert.equal($('[data-row="q2"] [data-part="waits"]'), null);
 });
 
 // Owner, 2026-12-25: "If it's a list detail concept it shouldn't need to use the
@@ -332,11 +364,10 @@ test('on a phone an open row\'s card stands under the list, opens full screen in
   $('#q2').click();
   await is('q2', true, true, false);
   await until(() => head().includes('2/' + brief.rows().length), 'the card counted among all of them, as full screen counts');
-  $('[data-row="positions"]').click();
-  await is('positions', true, true, false);
-  await until(() => /^Positions/.test(head()), 'the part named over its card');
-  $('#q2').click();
+  $('[data-row="landing"]').click();
+  await until(() => part('part-panel'), 'a part over it');
   await is('q2', true, true, false);
+  brief.closePart();
   $('[data-part="detail"] [data-swipe-cards]').click();
   await is('q2', true, true, true);
   window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
