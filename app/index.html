@@ -2253,6 +2253,9 @@ function app(){
             order: Number.isFinite(pg.order) ? pg.order : 0,
             // Its name, where the manifest declares one: ?app=<slug>.
             slug: typeof pg.slug === 'string' ? pg.slug.trim() : '',
+            // Names it had before: an old ?app= link still opens it, and the
+            // address is then stamped with the slug above.
+            formerSlugs: (Array.isArray(pg.formerSlugs) ? pg.formerSlugs : []).filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean),
             // What the page is to show: home and web-tools promote one page and
             // differ in the payload it reads.
             query: t.query,
@@ -4898,7 +4901,7 @@ function app(){
   // Alpine's first render.
   fullAppPending: namesFullApp(Object.fromEntries(new URLSearchParams(location.search))),
   saveFullAppHint(views){
-    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path, ...(v.slug ? [v.slug] : [])]);
+    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path, ...(v.slug ? [v.slug] : []), ...(v.formerSlugs || [])]);
     try { localStorage.setItem(FULL_APPS, JSON.stringify(names)); } catch {}
   },
   // The app views the crawl last resolved, kept in this browser so that the boot can
@@ -4906,7 +4909,7 @@ function app(){
   // resolves it to the same frame, which is kept. A stale one costs one frame.
   APP_VIEW_HINT: 'wt:appViews',
   saveAppViewHint(views){
-    const keep = ['repo', 'ref', 'path', 'declaredBy', 'label', 'baseLabel', 'icon', 'order', 'slug', 'query', 'key', 'fullApp'];
+    const keep = ['repo', 'ref', 'path', 'declaredBy', 'label', 'baseLabel', 'icon', 'order', 'slug', 'formerSlugs', 'query', 'key', 'fullApp'];
     const slim = views.map(v => Object.fromEntries(keep.filter(k => v[k] !== undefined).map(k => [k, v[k]])));
     try { localStorage.setItem(this.APP_VIEW_HINT, JSON.stringify(slim)); } catch {}
   },
@@ -5019,7 +5022,9 @@ function app(){
         // and the caller opens the dashboard. It may carry a ref, `<slug>@<ref>` or
         // `<slug>@<branch>@<commit>`, read by splitPin.
         const at = url.app.indexOf('@');
-        const v = views.find(v => v.slug === (at < 0 ? url.app : url.app.slice(0, at))) || null;
+        const name = at < 0 ? url.app : url.app.slice(0, at);
+        // A current name wins over another page's former one.
+        const v = views.find(v => v.slug === name) || views.find(v => (v.formerSlugs || []).includes(name)) || null;
         if (!v || at < 0) return v;
         const rest = url.app.slice(at + 1);
         const pin = window.RepoAddress ? window.RepoAddress.splitPin(rest) : { ref: rest };
