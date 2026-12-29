@@ -63698,6 +63698,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   const kit = async () => { if (!window.SessionRecord) await window.gh.load('kits/session-record.js'); return window.SessionRecord; };\n\
   const readRecord = async (repo, path, o) => (await kit()).read(repo, path, o);\n\
+ \n\
+  const headOf = (e) => { if (e?.large) return e.head; throw e; };\n\
   const locate = async (repo, idOrPath, o) => (await kit()).locate(idOrPath, { repo, ...o });\n\
 \n\
  \n\
@@ -63878,6 +63880,8 @@ document.addEventListener('alpine:init', function() {\n\
       loading: false,\n\
 \n\
       archiving: '',\n\
+\n\
+      large: null,\n\
       err: '',\n\
 \n\
 \n\
@@ -63974,6 +63978,14 @@ document.addEventListener('alpine:init', function() {\n\
              :style=\"framed ? null : { height: boxHeight }\">\n\
 \n\
           <div x-show=\"err\" class=\"alert alert-warning shrink-0\" x-text=\"err\"></div>\n\
+          <div x-show=\"large\" class=\"flex shrink-0 flex-wrap items-center gap-2\" data-shown=\"empty\" data-at=\"large\">\n\
+            <span class=\"text-base\">This session's record is <span x-text=\"large ? window.Traffic.fmtBytes(large.bytes) : ''\"></span>. Read all of it?</span>\n\
+            <button type=\"button\" @click=\"readAll()\" class=\"btn btn-sm\">Read it</button>\n\
+          </div>\n\
+          <div x-show=\"record?._left\" class=\"flex shrink-0 flex-wrap items-center gap-2 text-sm text-base-content/70\" data-at=\"left\">\n\
+            <span>Subagents' own work is not read: <span x-text=\"record?._left ? window.Traffic.fmtBytes(record._left) : ''\"></span></span>\n\
+            <button type=\"button\" @click=\"readAll()\" :disabled=\"loading\" class=\"btn btn-xs\">Read it</button>\n\
+          </div>\n\
 \n\
 \n\
           <div x-show=\"unopened\" class=\"flex shrink-0 flex-wrap items-center gap-2\" data-at=\"reopen\">\n\
@@ -65051,7 +65063,7 @@ document.addEventListener('alpine:init', function() {\n\
           _title: f.title || '',\n\
         };\n\
       },\n\
-      get rec() { return this.record || this.factsRecord || {}; },\n\
+      get rec() { return this.record || this.large?.head || this.factsRecord || {}; },\n\
 \n\
       get unopened() { return !!this.err && !this.loading && !this.record && !this.factsRecord; },\n\
       enter() {\n\
@@ -65784,7 +65796,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       async load() {\n\
         if (this.framed || window.__app) window.__loadAsk?.('session');\n\
-        this.loading = true; this.err = ''; this.archiving = '';\n\
+        this.loading = true; this.err = ''; this.archiving = ''; this.large = null;\n\
         try {\n\
 \n\
  \n\
@@ -65805,20 +65817,26 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
           if (path) {\n\
-            this.record = await window.GH.found(readRecord(this.repo, path));\n\
+            this.record = await window.GH.found(readRecord(this.repo, path).catch((e) => { if (e?.large) this.path = path; throw e; }));\n\
             if (this.record) this.path = path;\n\
           }\n\
           if (!this.record) {\n\
             path = await this.resolvePath();\n\
             if (!path) throw new Error(`No record for ${this.id || this.path} in ${this.repo}${this.repo === STORE ? ' or its archive' : ''}. An id is the eight hex characters after the date, like 2bf8fcae; the whole stem (2026-08-05-2bf8fcae) works too.`);\n\
-            this.record = await readRecord(this.repo, path);\n\
             this.path = path;\n\
+            this.record = await readRecord(this.repo, path);\n\
           }\n\
           this.settle();\n\
         } catch (e) {\n\
+          if (e?.large) { this.large = { bytes: e.large, head: e.head, path: this.path }; return; }\n\
           this.err = 'Could not open ' + (this.id || this.branch || this.path) + ': ' + window.GH.why(e);\n\
           window.__note?.(e, { where: WHERE, why: 'The session ' + (this.id || this.branch || this.path) + ' is not shown' });\n\
-        } finally { this.loading = false; this.archiving = ''; this._timed(this.err ? 'failed' : 'content'); }\n\
+        } finally { this.loading = false; this.archiving = ''; this._timed(this.err ? 'failed' : this.large ? 'empty' : 'content'); }\n\
+      },\n\
+      readAll() {\n\
+        window.SessionRecord.allow(this.repo, this.large?.path || this.path);\n\
+        this.record = null;\n\
+        return this.load();\n\
       },\n\
 \n\
  \n\
@@ -65895,7 +65913,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           if (best && day(path) < bestDay) break;\n\
           let rec;\n\
-          try { rec = await readRecord(this.repo, path, { evidence: false }); }\n\
+          try { rec = await readRecord(this.repo, path, { evidence: false }).catch(headOf); }\n\
           catch (e) { unread.push({ id: path, error: window.GH.why(e) }); continue; }\n\
           if (!sessionBranches(rec).some(r => r.branch === want)) continue;\n\
 \n\
@@ -65908,8 +65926,8 @@ document.addEventListener('alpine:init', function() {\n\
             + ' A record is published when the session it describes stops, so a live one may not be here yet.'\n\
             + (unread.length ? ' ' + window.GH.leftOut(unread, 'record').text + ' (' + unread[0].error + ').' : ''));\n\
         }\n\
-        this.record = await (await kit()).whole(best, this.repo);\n\
         this.id = best.short || this.id;\n\
+        this.record = await readRecord(this.repo, this.path);\n\
         return this.path;\n\
       },\n\
 \n\
@@ -67446,7 +67464,7 @@ document.addEventListener('alpine:init', function() {\n\
       if (!/^[0-9a-f]{4,}$/i.test(short)) return '';\n\
       const guess = /^\\d{4}-\\d{2}-\\d{2}$/.test(day)\n\
         ? 'sessions/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + short + '.json' : '';\n\
-      if (guess && await window.GH.found(readRecord(repo, guess))) return guess;\n\
+      if (guess && await window.GH.found(readRecord(repo, guess).catch(headOf))) return guess;\n\
       return (await locate(repo, (day ? day + '-' : '') + short, { archive }))?.path || '';\n\
     },\n\
 \n\
@@ -67459,6 +67477,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
     archiveLine: (path, repo = STORE) => window.SessionRecord?.archiveLineAt(repo, path) || '',\n\
+\n\
+    allow: (path, repo = STORE) => window.SessionRecord.allow(repo, path),\n\
   };\n\
 \n\
  \n\
@@ -87011,7 +87031,10 @@ return (async () => {\n\
       for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
  \n\
-      const waited = () => looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen);\n\
+\n\
+ \n\
+      const framing = () => inSight(document, 'iframe').some((f) => { try { return seen(f) && f.contentDocument?.readyState !== 'loading'; } catch (e) { return true; } });\n\
+      const waited = () => !framing() && (looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen));\n\
       const left = leaving && !cold.some((r) => r.kind === 'content') && !!(cold.length ? looking.get('view')?.opening : waited());\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
@@ -174718,11 +174741,20 @@ window.ProgramTalk = {\n\
  \n\
 \n\
 \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
 \n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;\n\
   const TTL_MS = 60000;\n\
+  const AGENTS_BYTES = 8e6, MOST_BYTES = 60e6;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
@@ -174796,9 +174828,11 @@ window.ProgramTalk = {\n\
     return rec;\n\
   }\n\
 \n\
-  async function assemble(head, read, { pool = POOL } = {}) {\n\
+ \n\
+\n\
+  async function assemble(head, read, { pool = POOL, agents = true } = {}) {\n\
     if (!isSharded(head)) return head;\n\
-    const entries = head.shards;\n\
+    const entries = agents ? head.shards : head.shards.filter((e) => !agentsAlone(e));\n\
     const raws = new Array(entries.length);\n\
     let i = 0;\n\
     const worker = async () => {\n\
@@ -174819,10 +174853,25 @@ window.ProgramTalk = {\n\
     await Promise.all(Array.from({ length: Math.min(Math.max(1, pool), entries.length) }, worker));\n\
     const state = {};\n\
     for (let n = 0; n < raws.length; n++) {\n\
-      applyOps(state, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n])).ops);\n\
+      const { ops } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n]));\n\
+      if (!agents) delete ops.agents;\n\
+      applyOps(state, ops);\n\
       raws[n] = null;\n\
     }\n\
     return fullRecord(head, state);\n\
+  }\n\
+\n\
+  const bytesOf = (entries) => entries.reduce((n, e) => n + (e.bytes || 0), 0);\n\
+  const agentsAlone = (e) => Array.isArray(e.fields) && e.fields.length === 1 && e.fields[0] === 'agents';\n\
+ \n\
+  async function rowsOf(head, client, key) {\n\
+    if (!isSharded(head) || ALLOWED.has(key)) return assemble(head, fromClient(client));\n\
+    const all = bytesOf(head.shards), agents = bytesOf(head.shards.filter(agentsAlone));\n\
+    if (all - agents > MOST_BYTES) {\n\
+      throw Object.assign(new Error(`This session's record is ${window.Traffic.fmtBytes(all)}, too much to read without asking.`), { large: all, head: mark(ownerText(head), '__v_skip', true) });\n\
+    }\n\
+    if (agents <= AGENTS_BYTES) return assemble(head, fromClient(client));\n\
+    return mark(await assemble(head, fromClient(client), { agents: false }), '_left', agents);\n\
   }\n\
 \n\
   const REQUEST = /^\\s*<USER_REQUEST>([\\s\\S]*?)<\\/USER_REQUEST>/;\n\
@@ -174892,6 +174941,15 @@ window.ProgramTalk = {\n\
   const listing = (repo = STORE) => window.GH.once(LISTS, repo, async () => (await filesOf(repo))\n\
     .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path), { ttl: TTL_MS });\n\
 \n\
+\n\
+  const inMonth = (repo, month) => window.GH.once(LISTS, repo + ' ' + month, async () => {\n\
+    const dir = 'sessions/' + month, tree = await window.GH.found(asJob('files of ' + dir, () => clientOf(repo).req('git/trees/main:' + dir)));\n\
+    return tree?.truncated ? [] : (tree?.tree || []).filter((n) => n.type === 'blob').map((n) => dir + '/' + n.path);\n\
+  }, { ttl: TTL_MS });\n\
+\n\
+  const monthsOf = (day) => day ? [day.slice(0, 7).replace('-', '/')]\n\
+    : [0, 1].map((back) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7).replace('-', '/'); });\n\
+\n\
  \n\
  \n\
   const HELD = /^[^/]+\\/(\\d{4}\\/\\d{2}\\/\\d{4}-\\d{2}-\\d{2}-[0-9a-f]+\\.json)(\\.gz)?$/;\n\
@@ -174922,15 +174980,22 @@ window.ProgramTalk = {\n\
   async function locate(idOrPath, { repo = STORE, archive = true } = {}) {\n\
     const name = nameOf(idOrPath);\n\
     if (!name.short) return null;\n\
-    const hit = match(await listing(repo), name);\n\
-    if (hit.path) return { repo, path: hit.path, source: hit.path, archived: false };\n\
-    if (hit.many || !archive || repo !== STORE || !/^[0-9a-f]{6,}$/i.test(name.short)) return null;\n\
-    let map;\n\
-    try { map = await archived(); }\n\
-    catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
-    const place = map.get(match([...map.keys()], name).path) || null;\n\
-    if (place) ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place });\n\
-    return place;\n\
+\n\
+ \n\
+ \n\
+    const files = (await Promise.all(monthsOf(name.day).map((m) => inMonth(repo, m)))).flat();\n\
+    const everywhere = async () => match(await listing(repo), name);\n\
+    let hit = match(name.day ? files : files.filter((p) => p.endsWith(`-${name.short}.json`)), name);\n\
+    if (!hit.path && !name.day) hit = await everywhere();\n\
+    if (!hit.path && !hit.many && archive && repo === STORE && /^[0-9a-f]{6,}$/i.test(name.short)) {\n\
+      let map;\n\
+      try { map = await archived(); }\n\
+      catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
+      const place = map.get(match([...map.keys()], name).path);\n\
+      if (place) { ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place }); return place; }\n\
+    }\n\
+    if (!hit.path && !hit.many && name.day) hit = await everywhere();\n\
+    return hit.path ? { repo, path: hit.path, source: hit.path, archived: false } : null;\n\
   }\n\
 \n\
 \n\
@@ -174945,7 +175010,7 @@ window.ProgramTalk = {\n\
       if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');\n\
       bytes = await window.GzPayload.gunzipBytes(bytes);\n\
     }\n\
-    const rec = await assemble(JSON.parse(new TextDecoder().decode(bytes)), fromClient(g));\n\
+    const rec = await rowsOf(JSON.parse(new TextDecoder().decode(bytes)), g, keyOf(STORE, place.path));\n\
     mark(rec, '_archive', place);\n\
     if (!place.gzip) mark(rec, '_blob', place.sha);\n\
     if (place.size) mark(rec, '_size', place.size);\n\
@@ -174962,7 +175027,7 @@ window.ProgramTalk = {\n\
  \n\
 \n\
  \n\
-  const RECORDS = new Map(), ARCHIVED = new Map();\n\
+  const RECORDS = new Map(), ARCHIVED = new Map(), ALLOWED = new Set();\n\
   const keyOf = (repo, path) => JSON.stringify([repo, path]);\n\
   const mark = (rec, k, value) => { if (rec && typeof rec === 'object' && !Object.hasOwn(rec, k) && Object.isExtensible(rec)) Object.defineProperty(rec, k, { value }); return rec; };\n\
   const kept = (repo, path) => { const a = ARCHIVED.get(keyOf(repo, path)); return a && Date.now() - a.at < TTL_MS ? a.place : null; };\n\
@@ -174977,7 +175042,7 @@ window.ProgramTalk = {\n\
       if (!at) throw e;\n\
       return readStored(repo, at.path, false);\n\
     }\n\
-    const head = JSON.parse(file.text), rec = await assemble(head, fromClient(g));\n\
+    const head = JSON.parse(file.text), rec = await rowsOf(head, g, keyOf(repo, path));\n\
  \n\
  \n\
     if (file.sha) mark(rec, '_blob', file.sha);\n\
@@ -175002,6 +175067,8 @@ window.ProgramTalk = {\n\
     catch (e) { RECORDS.delete(key); throw e; }\n\
   }\n\
 \n\
+  const allow = (repo, path) => { ALLOWED.add(keyOf(repo, path)); RECORDS.delete(keyOf(repo, path)); };\n\
+\n\
 \n\
   const archiveLine = (place) => 'Reading from the archive'\n\
     + (place?.size ? ', ' + window.Traffic.fmtBytes(place.size) : '');\n\
@@ -175010,7 +175077,7 @@ window.ProgramTalk = {\n\
 \n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
-                           whole, read };\n\
+                           whole, read, allow };\n\
 })();\n\
 ",
   "lib/kits/session-render.js": "\n\

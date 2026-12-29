@@ -246,7 +246,10 @@ test('a cold mount with no day resolves the id against the store listing', () =>
   assert.equal(COLD.data.path, PATH);
   // Once for the whole store, however many mounts need it: this fixture has
   // two (the cold one, and the one whose derived path 404s and falls through).
-  assert.equal(recordReads(STORE).filter(p => p.startsWith('git/trees/')).length, 1, 'exactly one listing read');
+  // Asked for only when no folder of a likely month has it, each of those read once too.
+  const lists = recordReads(STORE).filter(p => p.startsWith('git/trees/'));
+  assert.equal(lists.filter(p => p === 'git/trees/main').length, 1, 'the whole list once');
+  assert.deepEqual(lists, [...new Set(lists)]);
 });
 
 test('the dated stem resolves to the same record as the bare id', () => {

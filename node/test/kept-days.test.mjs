@@ -252,6 +252,20 @@ test('a page that marks nothing is not taken for one the reader gave up on', asy
   assert.equal(p.today().loads[0].longest, 'left');
 });
 
+test('a renderer that shows a page in a frame was not left waiting: the framed page keeps its own load', async (t) => {
+  const b = browser(t, 2);
+  for (const [i, paint] of [[0, 0], [1, 240]]) {
+    b.kept = {};
+    // pages/toss-render.html inside a view of the app: it starts no Alpine there.
+    const p = await b.boot(i, { at: '/web-tools/pages/toss-render.html', app: false });
+    if (paint) p.window.__loadTiming.paint['largest-contentful-paint'] = paint;
+    p.window.document.body.innerHTML = '<div x-data="tossRender"></div><iframe></iframe>';
+    await b.time.advance(90000);
+    p.leave();
+    assert.deepEqual((p.today()?.loads || []).filter((l) => l.ms > 1000), []);
+  }
+});
+
 test('a page on no screen is no time anybody waited, though the browser never called it hidden', async (t) => {
   const b = browser(t, 5), here = (w) => () => w.document.body;
   // What a page says of its opening view, `ms` after it was asked for.
