@@ -6818,6 +6818,9 @@
   .w-\[15px\] {
     width: 15px;
   }
+  .w-\[22\.5rem\] {
+    width: 22.5rem;
+  }
   .w-\[22rem\] {
     width: 22rem;
   }
@@ -6838,6 +6841,9 @@
   }
   .w-\[34px\] {
     width: 34px;
+  }
+  .w-\[34rem\] {
+    width: 34rem;
   }
   .w-\[38\%\] {
     width: 38%;
@@ -16239,23 +16245,8 @@
     .max-sm\:top-\[14px\] {
       top: 14px;
     }
-    .max-sm\:top-full {
-      top: 100%;
-    }
-    .max-sm\:right-1 {
-      right: var(--spacing);
-    }
-    .max-sm\:right-2 {
-      right: calc(var(--spacing) * 2);
-    }
     .max-sm\:left-0 {
       left: 0px;
-    }
-    .max-sm\:left-2 {
-      left: calc(var(--spacing) * 2);
-    }
-    .max-sm\:left-auto {
-      left: auto;
     }
     .max-sm\:z-\[1\] {
       z-index: 1;
@@ -16767,9 +16758,6 @@
     .sm\:top-full {
       top: 100%;
     }
-    .sm\:right-0 {
-      right: 0px;
-    }
     .sm\:right-auto {
       right: auto;
     }
@@ -16778,9 +16766,6 @@
     }
     .sm\:bottom-auto {
       bottom: auto;
-    }
-    .sm\:left-auto {
-      left: auto;
     }
     .sm\:order-2 {
       order: 2;
@@ -17318,6 +17303,9 @@
     .md\:w-80 {
       width: calc(var(--spacing) * 80);
     }
+    .md\:w-\[30rem\] {
+      width: 30rem;
+    }
     .md\:min-w-0 {
       min-width: 0px;
     }
@@ -17363,12 +17351,6 @@
     }
     .lg\:top-\[var\(--deck-top\,0px\)\] {
       top: var(--deck-top,0px);
-    }
-    .lg\:right-auto {
-      right: auto;
-    }
-    .lg\:left-4 {
-      left: calc(var(--spacing) * 4);
     }
     .lg\:left-\[var\(--deck-left\,0px\)\] {
       left: var(--deck-left,0px);
@@ -17435,9 +17417,6 @@
     }
     .lg\:w-\[32rem\] {
       width: 32rem;
-    }
-    .lg\:w-\[34rem\] {
-      width: 34rem;
     }
     .lg\:w-auto {
       width: auto;

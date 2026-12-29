@@ -5531,6 +5531,7 @@ window.copy.text = (text) => {\n\
   }\n\
 \n\
   function place(el) {\n\
+    if (window.PanelTip?.put) { window.PanelTip.put(el, card, { gap: 6 }); return; }\n\
     const r = el.getBoundingClientRect();\n\
     const c = card.getBoundingClientRect();\n\
     const pad = 6;\n\
@@ -8925,17 +8926,28 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
+  const holdAt = (el, btn, opts) => {\n\
+    let held = null, gone = false;\n\
+    const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
+    if (window.PanelTip?.hold) { go(); return { detach() { gone = true; held?.detach(); } }; }\n\
+    const r = btn.getBoundingClientRect();\n\
+    el.style.top = r.bottom + 4 + 'px';\n\
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';\n\
+    if (window.gh?.load) window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    return { detach() { gone = true; held?.detach(); } };\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
  \n\
  \n\
 \n\
 \n\
-\n\
- \n\
  \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -8950,12 +8962,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
  \n\
  \n\
-\n\
-    const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
+    const box = h('ul', { class: 'sd-hdr-menu menu fixed z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
     const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
     const close = () => {\n\
+      held?.detach();\n\
       box.remove();\n\
       document.removeEventListener('click', away, true);\n\
       if (openMenu?.box === box) openMenu = null;\n\
@@ -8979,66 +8991,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-    let host = btn.parentElement, dx = 0;\n\
-    if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {\n\
-      host = host.parentElement;\n\
-      dx = btn.getBoundingClientRect().left - host.getBoundingClientRect().left;\n\
-    }\n\
-    if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';\n\
-    (host || btn).append(box);\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-    const place = () => {\n\
-      if (!box.isConnected) return;\n\
-      const anchor = (host || btn).getBoundingClientRect();\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';\n\
-      box.style.left = dx + 'px';\n\
-      const r = box.getBoundingClientRect();\n\
-      const over = r.right - (window.innerWidth - 8);\n\
-      if (over > 0) {\n\
- \n\
-\n\
-\n\
-        box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';\n\
-      }\n\
-    };\n\
-    place();\n\
-    requestAnimationFrame(place);\n\
+    under.append(box);\n\
+    const held = holdAt(box, btn);\n\
     setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
@@ -9768,7 +9725,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
-    const sheet = h('div', { class: 'sd-index absolute z-20 w-80 max-w-[calc(100%-1rem)] '\n\
+    const sheet = h('div', { class: 'sd-index fixed z-20 w-80 max-w-[calc(100%-1rem)] '\n\
       + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '\n\
       + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });\n\
 \n\
@@ -9833,19 +9790,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;\n\
       closeIndex();\n\
     };\n\
+    let indexHeld = null;\n\
     const openIndex = () => {\n\
       if (indexOpen || !indexOf) return;\n\
       indexOpen = true;\n\
       const cur = buildIndex();\n\
       panel.append(sheet);\n\
- \n\
-\n\
-\n\
- \n\
-      const box = overlay.getBoundingClientRect();\n\
-      const r = mark.getBoundingClientRect();\n\
-      sheet.style.top = (r.bottom - box.top + 6) + 'px';\n\
-      sheet.style.left = Math.max(8, r.left - box.left) + 'px';\n\
+      indexHeld = holdAt(sheet, mark, { gap: 6 });\n\
 \n\
  \n\
       try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}\n\
@@ -9858,6 +9809,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       if (!indexOpen) return;\n\
       indexOpen = false;\n\
       document.removeEventListener('pointerdown', awayFromIndex, true);\n\
+      indexHeld?.detach();\n\
       sheet.remove();\n\
       paintMark();\n\
       if (!pop) return;\n\
@@ -11408,6 +11360,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -11723,7 +11677,114 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
   }\n\
 \n\
-  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none', transitionProperty: 'opacity' };\n\
+  function put(anchor, el, { match = false, ...opts } = {}) {\n\
+    if (!anchor || !el) return null;\n\
+    const s = el.style;\n\
+    Object.assign(s, STILL, { left: '0px', top: '0px', maxHeight: '' });\n\
+    if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
+\n\
+\n\
+    const own = window.getComputedStyle(el), cap = own.maxHeight;\n\
+    if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
+    s.maxHeight = 'none';\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(cap) ? { maxHeight: parseFloat(cap) } : {}), ...opts, apply: true });\n\
+    if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
+    const r = el.getBoundingClientRect();\n\
+    if (r.width) {\n\
+      if (Math.abs(r.left - at.left) > 0.5) s.left = 2 * at.left - r.left + 'px';\n\
+      if (Math.abs(r.top - at.top) > 0.5) s.top = 2 * at.top - r.top + 'px';\n\
+    }\n\
+    return at;\n\
+  }\n\
+  const holds = new WeakMap();\n\
+  function hold(el, anchor, opts = {}) {\n\
+    if (!el) return { place() {}, detach() {} };\n\
+    holds.get(el)?.detach();\n\
+    const find = () => { const a = typeof anchor === 'function' ? anchor() : anchor; return a?.nodeType && !a.isConnected ? null : a; };\n\
+    const showing = () => el.isConnected && el.getClientRects().length > 0;\n\
+    let size = '', above = false;\n\
+    const placeNow = () => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      const a = find();\n\
+      if (!a) return;\n\
+\n\
+\n\
+      const scrolled = [el, ...el.querySelectorAll('*')].filter((n) => n.scrollTop).map((n) => [n, n.scrollTop]);\n\
+      const o = typeof opts === 'function' ? opts() : opts;\n\
+      above = !!put(a, el, above ? { ...o, prefer: 'above' } : o)?.above;\n\
+      for (const [n, top] of scrolled) if (n.scrollTop !== top) n.scrollTop = top;\n\
+      size = el.offsetWidth + ' ' + el.offsetHeight;\n\
+    };\n\
+\n\
+ \n\
+    const sizes = window.ResizeObserver ? new window.ResizeObserver(() => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      if (size === el.offsetWidth + ' ' + el.offsetHeight) return;\n\
+      sizes.disconnect();\n\
+      placeNow();\n\
+      requestAnimationFrame(() => { if (holds.get(el) === held) sizes.observe(el); });\n\
+    }) : null;\n\
+    sizes?.observe(el);\n\
+    const onScroll = (e) => {\n\
+      if (!showing()) return;\n\
+      const a = find();\n\
+      if (!a?.nodeType || (e.target.contains?.(a) && !el.contains(e.target))) placeNow();\n\
+    };\n\
+    document.addEventListener('scroll', onScroll, true);\n\
+    window.addEventListener('resize', placeNow);\n\
+    const held = {\n\
+      place: placeNow,\n\
+      detach() {\n\
+        sizes?.disconnect();\n\
+        document.removeEventListener('scroll', onScroll, true);\n\
+        window.removeEventListener('resize', placeNow);\n\
+        if (holds.get(el) === held) holds.delete(el);\n\
+      },\n\
+    };\n\
+    holds.set(el, held);\n\
+    placeNow();\n\
+    return held;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  let openDrop = null;\n\
+  const drop = (box) => {\n\
+    const menu = box?.querySelector('.dropdown-content');\n\
+    if (!menu || menu.closest('.dropdown') !== box) return;\n\
+    if (openDrop && openDrop.menu !== menu) { openDrop.held.detach(); openDrop = null; }\n\
+    const has = (c) => box.classList.contains('dropdown-' + c);\n\
+    openDrop ||= { menu, held: hold(menu, () => box.querySelector(':scope > summary') || box.firstElementChild,\n\
+      () => ({ align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('top') ? 'above' : '' })) };\n\
+    openDrop.held.place();\n\
+  };\n\
+  document.addEventListener('toggle', (e) => { if (e.target.open && e.target.matches?.('details.dropdown')) drop(e.target); }, true);\n\
+  document.addEventListener('focusin', (e) => {\n\
+    const box = e.target.closest?.('.dropdown');\n\
+    if (box && !box.matches('details')) drop(box);\n\
+  });\n\
+\n\
+  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom, put, hold };\n\
 })();\n\
 ",
   "lib/kits/list-facets.js": "\n\
@@ -12153,7 +12214,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
-  const MENU = 'menu menu-sm absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';\n\
+  const MENU = 'menu menu-sm fixed z-30 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';\n\
   const crumbs = (o = {}) => `\n\
         <div class=\"flex min-w-0 flex-none flex-wrap items-center gap-x-1 gap-y-0.5 rounded ${o.label ? '' : 'px-1'} text-sm text-base-content/60 data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\"\n\
              data-slot=\"frame:group\" ${o.slot || ''} ${o.at ? `data-at=\"${o.at}\"` : ''} data-pill-zone=\"group\" data-pill-slots :data-pill-scope=\"dragScope\">\n\
@@ -12178,7 +12239,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
                   <i class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n\
                   <span class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span></button>\n\
               </span>\n\
-              <ul x-show=\"open\" x-cloak class=\"${MENU}\" :data-crumb-menu=\"k\">\n\
+              <ul x-show=\"open\" x-cloak x-menu class=\"${MENU}\" :data-crumb-menu=\"k\">\n\
                 <template x-for=\"o in groupable.filter((o) => o !== k)\" :key=\"'swap-' + o\">\n\
                   <li><button type=\"button\" :data-crumb-swap=\"o\" @click=\"open = false; swapGroup(i, o)\">\n\
                     <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n\
@@ -12194,7 +12255,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
             <button type=\"button\" class=\"btn btn-ghost btn-xs btn-circle\" data-crumb-add aria-label=\"Add a grouping level\"\n\
                     data-title-tip=\"Add a grouping level\" @click=\"open = !open\">\n\
               <i class=\"ph ph-plus\" aria-hidden=\"true\"></i></button>\n\
-            <ul x-show=\"open\" x-cloak class=\"${MENU}\">\n\
+            <ul x-show=\"open\" x-cloak x-menu class=\"${MENU}\">\n\
               <template x-for=\"o in groupable.filter((o) => !by.includes(o))\" :key=\"'add-' + o\">\n\
                 <li><button type=\"button\" :data-crumb-add-key=\"o\" @click=\"open = false; toggleGroup(o)\">\n\
                   <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n\
@@ -12699,8 +12760,8 @@ document.addEventListener('alpine:init', function () {\n\
                   :aria-label=\"(selfRow.name || 'This app') + ': switch app'\" data-title-tip=\"Switch app\">\n\
             <img :src=\"selfMark\" alt=\"\" width=\"24\" height=\"24\" class=\"size-6 shrink-0\">\n\
           </button>\n\
-          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms role=\"menu\" aria-label=\"Apps\" data-app-switch-menu\n\
-               class=\"absolute left-0 top-full z-50 mt-1 w-60 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl\">\n\
+          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms x-menu role=\"menu\" aria-label=\"Apps\" data-app-switch-menu\n\
+               class=\"fixed z-50 w-60 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl\">\n\
             <template x-for=\"a in apps\" :key=\"a.app\">\n\
               <button type=\"button\" role=\"menuitem\" @click=\"go(a)\" :data-app=\"a.app\"\n\
                       class=\"flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 text-left text-base transition-colors hover:bg-base-200 active:bg-base-300\"\n\
@@ -13018,6 +13079,37 @@ document.addEventListener('alpine:init', function () {\n\
         Alpine.interceptInit?.(el => el.classList?.contains('scroll-strip') && scrollStrip.watch(el))\n\
 \n\
 \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+        Alpine.directive('menu', (el, { expression, modifiers }, { evaluateLater, effect, cleanup }) => {\n\
+            const before = () => {\n\
+                for (let n = el.previousElementSibling; n; n = n.previousElementSibling) {\n\
+                    const b = n.matches('button') ? n : n.querySelector('button')\n\
+                    if (b) return b\n\
+                }\n\
+                return null\n\
+            }\n\
+            const has = (m) => modifiers.includes(m)\n\
+            const opts = { align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('above') ? 'above' : '', match: has('match') }\n\
+            let anchor = null, held = null, gone = false\n\
+            const place = () => {\n\
+                if (gone) return\n\
+                if (!held) held = window.PanelTip?.hold?.(el, () => (expression ? anchor : before()), opts)\n\
+                else held.place()\n\
+            }\n\
+            if (expression) {\n\
+                const read = evaluateLater(expression)\n\
+                effect(() => read(v => { anchor = v; place() }))\n\
+            }\n\
+            Promise.resolve(window.PanelTip?.hold || !window.gh?.load || window.gh.load('kits/panel-tip.js')).then(place, () => {})\n\
+            cleanup(() => { gone = true; held?.detach() })\n\
+        })\n\
+\n\
+\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
             el.classList.add('flex', 'flex-col')\n\
             el.classList.add(modifiers.find(m => /^gap-\\d$/.test(m)) || 'gap-0')\n\
@@ -13215,6 +13307,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
     if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')\n\
+ \n\
+    if (!window.PanelTip && window.gh?.load) window.gh.load('kits/panel-tip.js')\n\
 \n\
 \n\
 \n\

@@ -137,6 +137,8 @@
   // First of the loads: app() reads the address, and a floor search it cannot read is
   // dropped.
   await gh.load('kits/search-groups.js');
+  // Places each menu at the control that opens it.
+  await gh.load('kits/panel-tip.js');
   // gh-store rides in the pre-build cached but unexecuted; this load runs it
   // from the inlined cache (no network) so GH.prototype.save exists as before.
   await gh.load('gh-store.js');
@@ -531,8 +533,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <button @click="sidebarOpen=false" class="btn btn-square btn-ghost shrink-0" data-title-tip="Hide the sidebar"><i class="ph ph-x text-lg"></i></button>
 
       <!-- The repo switcher the crumb opens. -->
-      <div x-show="crumbMenu" x-cloak x-transition.opacity.duration.120ms
-           class="absolute inset-x-2 top-full z-40 mt-1 max-h-[60vh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-xl">
+      <div x-show="crumbMenu" x-cloak x-transition.opacity.duration.120ms x-menu="crumbMenu && document.querySelector('#sidebarCrumbs button')"
+           class="fixed z-40 max-h-[60vh] w-64 max-w-[calc(100%-1rem)] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-xl">
         <!-- Its rows are drawn from the first opening. -->
         <template x-if="crumbMenuSeen">
         <div class="flex flex-col py-1">
@@ -2902,22 +2904,24 @@ function app(){
   anchorMenu(ev, rows, opts = {}){
     const b = triggerOf(ev)?.getBoundingClientRect?.();
     if (!b) return null;
-    const w = opts.width || this.MENU_W;
+    const w = opts.width || this.MENU_W, cap = Math.round(innerHeight * 0.6);
     // How tall the panel will be, which decides the flip. A caller whose panel is not a
     // list of rows passes its own height.
     const h = opts.height
-      ? Math.min(opts.height, Math.round(innerHeight * 0.6))
-      : Math.min(rows * this.MENU_ROW + 8, Math.round(innerHeight * 0.6));
+      ? Math.min(opts.height, cap)
+      : Math.min(rows * this.MENU_ROW + 8, cap);
     if (opts.side === 'right' && b.right + 2 + w <= innerWidth - 8)
       return { x: b.right + 2, y: Math.max(8, Math.min(b.top, innerHeight - h - 8)) };
-    const below = innerHeight - b.bottom > h + 8;
-    const x = opts.align === 'left' ? b.left : b.right - w;
-    return {
-      x: Math.max(8, Math.min(x, innerWidth - w - 8)),
-      y: below ? b.bottom + 2 : Math.max(8, b.top - h - 2),
-    };
+    // Over the trigger it is held by its bottom edge, so a menu shorter than `h` still
+    // meets the trigger.
+    const p = window.PanelTip?.place(b, null, { width: w, height: h, maxHeight: cap, gutter: 8, gap: 2, align: opts.align === 'left' ? 'start' : 'end' })
+      || { left: b.left, top: b.bottom + 2 };
+    return { x: p.left, y: p.top, mh: p.maxHeight, ...(p.above ? { up: Math.round(innerHeight - b.top + 2) } : {}) };
   },
-  menuStyle(at){ return at ? 'left:' + at.x + 'px;top:' + at.y + 'px' : 'left:-9999px;top:-9999px'; },
+  menuStyle(at){
+    if (!at) return 'left:-9999px;top:-9999px';
+    return 'left:' + at.x + 'px;' + (at.up != null ? 'bottom:' + at.up + 'px' : 'top:' + at.y + 'px') + (at.mh ? ';max-height:' + at.mh + 'px' : '');
+  },
   closeRepoMenu(){ this.repoMenuAt = null; this.cancelMenuClose(); },
   // A click on a trigger whose menu is already showing puts it away, so the
   // same control both opens and dismisses. Matters most on desktop, where the

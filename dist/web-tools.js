@@ -1275,6 +1275,37 @@ const __CACHE = {
         Alpine.interceptInit?.(el => el.classList?.contains('scroll-strip') && scrollStrip.watch(el))\n\
 \n\
 \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+        Alpine.directive('menu', (el, { expression, modifiers }, { evaluateLater, effect, cleanup }) => {\n\
+            const before = () => {\n\
+                for (let n = el.previousElementSibling; n; n = n.previousElementSibling) {\n\
+                    const b = n.matches('button') ? n : n.querySelector('button')\n\
+                    if (b) return b\n\
+                }\n\
+                return null\n\
+            }\n\
+            const has = (m) => modifiers.includes(m)\n\
+            const opts = { align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('above') ? 'above' : '', match: has('match') }\n\
+            let anchor = null, held = null, gone = false\n\
+            const place = () => {\n\
+                if (gone) return\n\
+                if (!held) held = window.PanelTip?.hold?.(el, () => (expression ? anchor : before()), opts)\n\
+                else held.place()\n\
+            }\n\
+            if (expression) {\n\
+                const read = evaluateLater(expression)\n\
+                effect(() => read(v => { anchor = v; place() }))\n\
+            }\n\
+            Promise.resolve(window.PanelTip?.hold || !window.gh?.load || window.gh.load('kits/panel-tip.js')).then(place, () => {})\n\
+            cleanup(() => { gone = true; held?.detach() })\n\
+        })\n\
+\n\
+\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
             el.classList.add('flex', 'flex-col')\n\
             el.classList.add(modifiers.find(m => /^gap-\\d$/.test(m)) || 'gap-0')\n\
@@ -1472,6 +1503,8 @@ const __CACHE = {
  \n\
 \n\
     if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')\n\
+ \n\
+    if (!window.PanelTip && window.gh?.load) window.gh.load('kits/panel-tip.js')\n\
 \n\
 \n\
 \n\
@@ -1601,8 +1634,8 @@ document.addEventListener('alpine:init', function () {\n\
                   :aria-label=\"(selfRow.name || 'This app') + ': switch app'\" data-title-tip=\"Switch app\">\n\
             <img :src=\"selfMark\" alt=\"\" width=\"24\" height=\"24\" class=\"size-6 shrink-0\">\n\
           </button>\n\
-          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms role=\"menu\" aria-label=\"Apps\" data-app-switch-menu\n\
-               class=\"absolute left-0 top-full z-50 mt-1 w-60 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl\">\n\
+          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms x-menu role=\"menu\" aria-label=\"Apps\" data-app-switch-menu\n\
+               class=\"fixed z-50 w-60 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-xl\">\n\
             <template x-for=\"a in apps\" :key=\"a.app\">\n\
               <button type=\"button\" role=\"menuitem\" @click=\"go(a)\" :data-app=\"a.app\"\n\
                       class=\"flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 text-left text-base transition-colors hover:bg-base-200 active:bg-base-300\"\n\
@@ -2195,18 +2228,14 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                 <details x-show=\"!!card?.read && !['image', 'pdf', 'binary'].includes(card?.kind)\"\n\
                          @toggle=\"$el.open && card?.loadVersions()\"\n\
-                         data-compare-menu class=\"dropdown dropdown-end shrink-0 max-sm:static\" x-ref=\"slideCmp\">\n\
+                         data-compare-menu class=\"dropdown dropdown-end shrink-0\" x-ref=\"slideCmp\">\n\
                   <summary class=\"btn btn-ghost btn-sm gap-1 px-1.5 max-sm:px-1 cursor-pointer\" data-title-tip=\"Compare against\">\n\
                     <i class=\"ph text-lg\" :class=\"card?.compareOff ? 'ph-git-diff opacity-40' : 'ph-git-diff'\"></i>\n\
                     <span class=\"max-sm:hidden text-xs font-normal\"\n\
                           x-text=\"card?.stepLabel || [...(card?.compareChoices || []), ...(card?.versionChoices || [])].find(c => c.on)?.label || ''\"></span>\n\
                     <i class=\"ph ph-caret-down text-[10px] opacity-50 max-sm:hidden\"></i>\n\
                   </summary>\n\
-\n\
-\n\
-\n\
-                  <ul class=\"dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\n\
-                             max-sm:right-1 max-sm:top-full\">\n\
+                  <ul class=\"dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\">\n\
                     <template x-for=\"c in (card?.compareChoices || [])\" :key=\"c.key\">\n\
                       <li><button type=\"button\" :class=\"c.on && 'menu-active'\"\n\
                                   @click=\"$refs.slideCmp.open = false; card.pickCompare(c)\"\n\
@@ -10226,7 +10255,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
               <button type=\"button\" @click=\"open = !open\" data-docs-sort :data-sort=\"sort\"\n\
                       class=\"flex cursor-pointer items-center gap-1 rounded px-1 text-sm text-base-content/60 hover:bg-base-200\" aria-label=\"Order the rows\">\n\
                 <span x-text=\"sort === 'new' ? 'Newest' : 'Smallest'\"></span><i class=\"ph ph-caret-down text-xs text-base-content/40\" aria-hidden=\"true\"></i></button>\n\
-              <ul x-show=\"open\" x-cloak class=\"menu menu-sm absolute right-0 top-full z-30 mt-1 w-max rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\" data-docs-sort-menu>\n\
+              <ul x-show=\"open\" x-cloak x-menu.end class=\"menu menu-sm fixed z-30 w-max rounded-box border border-base-300 bg-base-100 p-1 shadow-lg\" data-docs-sort-menu>\n\
                 <li><button type=\"button\" data-docs-sort-pick=\"new\" @click=\"open = false; sort = 'new'\" :class=\"sort === 'new' && 'menu-active'\">\n\
                   <i class=\"ph ph-calendar-dots\" aria-hidden=\"true\"></i>Newest first</button></li>\n\
                 <li><button type=\"button\" data-docs-sort-pick=\"small\" @click=\"open = false; sort = 'small'\" :class=\"sort === 'small' && 'menu-active'\">\n\
@@ -27871,13 +27900,12 @@ document.addEventListener('alpine:init', function() {\n\
     const menuItem = (label, icon, click, cls = '') => `\n\
                                 <li><button type=\"button\" role=\"menuitem\" aria-label=\"${label}\"${cls ? ` class=\"${cls}\"` : ''} @click=\"menu = false; ${click}\"><i class=\"ph ${icon}\"></i>${label}</button></li>`;\n\
     const rowMenu = (items, show = 'true') => `\n\
-                          <div class=\"relative flex-none\" x-show=\"${show}\" x-data=\"{ menu: false, up: false }\" @click.outside=\"menu = false\" data-part=\"actions\">\n\
-                            <button type=\"button\" @click=\"up = $el.getBoundingClientRect().bottom + 260 > window.innerHeight; menu = !menu\"\n\
+                          <div class=\"relative flex-none\" x-show=\"${show}\" x-data=\"{ menu: false }\" @click.outside=\"menu = false\" data-part=\"actions\">\n\
+                            <button type=\"button\" @click=\"menu = !menu\"\n\
                                     class=\"${iconButton} -my-2 text-base-content hover:text-primary\"\n\
                                     data-title-tip=\"More\" aria-label=\"More\" :aria-expanded=\"menu\"><i class=\"ph-bold ph-dots-three-vertical\"></i></button>\n\
                             <template x-if=\"menu\">\n\
-                              <ul role=\"menu\" class=\"menu absolute right-0 z-30 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\"\n\
-                                  :class=\"up ? 'bottom-full mb-1' : 'top-full mt-1'\">${items}\n\
+                              <ul role=\"menu\" x-menu.end class=\"menu fixed z-30 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">${items}\n\
                               </ul>\n\
                             </template>\n\
                           </div>`;\n\
@@ -28021,7 +28049,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <button type=\"button\" @click=\"menu = !menu\" class=\"${iconButton} -my-2.5 text-base-content hover:text-primary\"\n\
                           data-title-tip=\"More\" aria-label=\"More\" :aria-expanded=\"menu\"><i class=\"ph-bold ph-dots-three-vertical\"></i></button>\n\
                   <template x-if=\"menu\">\n\
-                    <ul role=\"menu\" class=\"menu absolute right-0 top-full z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">${items}\n\
+                    <ul role=\"menu\" x-menu.end class=\"menu fixed z-30 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">${items}\n\
                     </ul>\n\
                   </template>\n\
                 </div>\n\
@@ -28625,7 +28653,7 @@ document.addEventListener('alpine:init', function() {\n\
                               :aria-expanded=\"menu\">\n\
                         <span class=\"inline-flex\" x-html=\"repoMarkHtml(snagPickRepo, { cls: 'text-lg' })\"></span><i class=\"ph ph-caret-down text-xs\"></i></button>\n\
                       <template x-if=\"menu\">\n\
-                        <ul role=\"menu\" class=\"menu absolute right-0 top-full z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
+                        <ul role=\"menu\" x-menu.end class=\"menu fixed z-30 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
                           <template x-for=\"r in snagRepos\" :key=\"r\">\n\
                             <li><button type=\"button\" role=\"menuitemradio\" :aria-checked=\"String(r === snagPickRepo)\"\n\
                                         :class=\"r === snagPickRepo && 'font-semibold'\" @click=\"snagRepo = r; menu = false\">\n\
@@ -51804,7 +51832,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
         <div class=\"relative z-20\" @keydown.escape.window=\"pane = ''\">\n\
           <template x-if=\"pane && panel\">\n\
-            <aside class=\"absolute inset-x-2 top-1 flex max-h-[60dvh] flex-col rounded-box border border-base-300 bg-base-100 shadow-lg lg:right-auto lg:left-4 lg:w-[34rem]\" data-part=\"panel\"\n\
+            <aside x-menu=\"$root.querySelector('[data-flair=&quot;' + pane + '&quot;]')\" class=\"fixed z-20 flex max-h-[60dvh] w-[34rem] max-w-[calc(100vw-1rem)] flex-col rounded-box border border-base-300 bg-base-100 shadow-lg\" data-part=\"panel\"\n\
                    @click.outside=\"if ($event.target.isConnected && !$event.target.closest('[data-flair], [data-part=standing]')) pane = ''\">\n\
               <div class=\"shrink-0 border-b border-base-200 px-4 py-2 font-semibold\" x-text=\"panel.label\"></div>\n\
               <div class=\"min-h-0 overflow-y-auto overscroll-contain\" data-part=\"panel-body\" x-html=\"panelHtml(panel)\"></div>\n\
@@ -52462,7 +52490,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
               :placeholder=\"phText\"></textarea>\n\
 \n\
             <section\n\
-              x-cloak x-show=\"open\"\n\
+              x-cloak x-show=\"open\" x-menu.match=\"wide && $refs.box\" data-mention-picker\n\
               x-transition:enter=\"transition duration-150 ease-out\"\n\
               x-transition:enter-start=\"translate-y-2 opacity-0 sm:-translate-y-1\"\n\
               x-transition:enter-end=\"translate-y-0 opacity-100\"\n\
@@ -52549,6 +52577,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
       text: '',\n\
       open: false,\n\
+      wide: false,\n\
       start: 0,\n\
       caret: 0,\n\
       query: '',\n\
@@ -52563,6 +52592,16 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       init() {\n\
         this.$root.__mention = this;\n\
         window.mountTemplate(this);\n\
+\n\
+\n\
+        const mq = window.matchMedia?.('(min-width: 640px)');\n\
+        const fit = () => {\n\
+          this.wide = !!mq?.matches;\n\
+          const s = this.$root.querySelector('[data-mention-picker]')?.style;\n\
+          if (s && !this.wide) for (const k of ['position', 'left', 'top', 'right', 'bottom', 'width', 'margin', 'translate', 'scale', 'max-height', 'overflow-y']) s.removeProperty(k);\n\
+        };\n\
+        fit();\n\
+        mq?.addEventListener?.('change', fit);\n\
         if (this.roots) {\n\
 \n\
  \n\
@@ -52991,9 +53030,9 @@ const registerPathPicker = function() {\n\
             <i x-show=\"open\" class=\"ph ph-caret-up ml-auto shrink-0 opacity-40\"></i>\n\
           </button>\n\
 \n\
-          <section x-cloak x-show=\"open\"\n\
+          <section x-cloak x-show=\"open\" x-menu.match=\"!inline && $root.querySelector('button')\"\n\
                    class=\"flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100\"\n\
-                   :class=\"inline ? 'h-full' : 'absolute inset-x-0 top-full z-40 mt-1 max-h-[50vh] shadow-xl'\">\n\
+                   :class=\"inline ? 'h-full' : 'fixed z-40 max-h-[50vh] shadow-xl'\">\n\
 \n\
 \n\
 \n\
@@ -54017,7 +54056,7 @@ document.addEventListener('alpine:init', function () {\n\
       'differs-changed': { ...STAGE.differs, label: 'Differs, and GitHub changed since' },\n\
       'repo-only': { ...STAGE.repo, label: 'Repository only, not installed' },\n\
     };\n\
-\n\
+ \n\
 \n\
  \n\
     const statusMenu = (path, side, part = '') => `\n\
@@ -54025,8 +54064,8 @@ document.addEventListener('alpine:init', function () {\n\
         <button @click.stop=\"toggleMenu(${path})\" class=\"p-1.5 leading-none rounded-full cursor-pointer transition-opacity hover:opacity-60\" data-status\n\
                 :data-title-tip=\"statusOf(${path}).short\" :aria-label=\"statusOf(${path}).label + ', actions'\" :aria-expanded=\"menuFor === ${path}\">\n\
           <i class=\"text-xl\" :class=\"statusOf(${path}).cls\"></i></button>\n\
-        <template x-if=\"menuFor === ${path}\"><ul data-status-menu\n\
-            class=\"menu absolute ${side}-0 top-full z-30 mt-1 w-64 rounded-box bg-base-100 border border-base-300 shadow-lg p-1 text-base\">\n\
+        <template x-if=\"menuFor === ${path}\"><ul data-status-menu x-menu${side === 'right' ? '.end' : ''}\n\
+            class=\"menu fixed z-30 w-64 rounded-box bg-base-100 border border-base-300 shadow-lg p-1 text-base\">\n\
           <li class=\"menu-title\" x-text=\"statusOf(${path}).label\"></li>\n\
           <template x-for=\"a in actionsFor(${path})\" :key=\"a.key\">\n\
             <li><button @click.stop=\"runAction(${path}, a.key)\"><i class=\"ph text-lg\" :class=\"a.icon\"></i><span x-text=\"a.label\"></span></button></li>\n\
@@ -60272,8 +60311,8 @@ document.addEventListener('alpine:init', function () {\n\
             <i class=\"ph shrink-0 text-base opacity-40\" :class=\"open ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
           </button>\n\
 \n\
-          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms\n\
-               class=\"absolute left-0 top-full z-40 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-xl\">\n\
+          <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms x-menu\n\
+               class=\"fixed z-40 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-xl\">\n\
             <div class=\"px-3 pt-2.5 pb-1.5 border-b border-base-300\">\n\
               <div class=\"text-sm font-mono uppercase tracking-widest text-base-content/40\">Read files from</div>\n\
               <div class=\"truncate font-mono text-sm text-base-content/70\" x-text=\"repo\"></div>\n\
@@ -60586,7 +60625,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-            <button type=\"button\" @click=\"toggle()\" @pointerenter=\"load()\"\n\
+            <button type=\"button\" data-ref-opener @click=\"toggle()\" @pointerenter=\"load()\"\n\
                     :data-title-tip=\"openerTitle\"\n\
                     class=\"sm:hidden relative shrink-0 p-1.5 rounded-lg transition-colors\"\n\
                     :class=\"riding ? 'text-warning hover:bg-warning/10'\n\
@@ -60610,7 +60649,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-            <label :data-title-tip=\"openerTitle\"\n\
+            <label data-ref-opener :data-title-tip=\"openerTitle\"\n\
                    class=\"hidden sm:flex input input-sm input-bordered items-center gap-1.5 w-64 shrink-0 font-mono text-sm transition-colors\"\n\
                    :class=\"riding ? 'border-warning text-warning bg-warning/10' : ''\">\n\
               <i class=\"ph ph-git-branch shrink-0 opacity-60\"></i>\n\
@@ -60640,15 +60679,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms\n\
-                 :style=\"panelMax ? 'max-width:' + panelMax : ''\"\n\
-                 class=\"absolute right-0 top-full z-40 mt-1 w-96 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 shadow-xl\">\n\
+            <div x-show=\"open\" x-cloak x-transition.opacity.duration.120ms x-menu.end=\"open && opener()\"\n\
+                 class=\"fixed z-40 w-96 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 shadow-xl\">\n\
 \n\
 \n\
 \n\
@@ -60861,23 +60893,11 @@ document.addEventListener('alpine:init', function () {\n\
         },\n\
 \n\
 \n\
- \n\
+        opener() { return [...this.$root.querySelectorAll('[data-ref-opener]')].find(b => b.offsetWidth) || this.$root; },\n\
 \n\
  \n\
-\n\
- \n\
- \n\
-        panelMax: '',\n\
-        measurePanel() {\n\
-          const r = this.$el?.getBoundingClientRect?.();\n\
-          this.panelMax = r ? Math.max(240, Math.round(r.right - 8)) + 'px' : '';\n\
-        },\n\
- \n\
- \n\
-\n\
         show() {\n\
           this.open = true;\n\
-          this.measurePanel();\n\
           this.load();\n\
         },\n\
         toggle() {\n\
@@ -79251,10 +79271,9 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
-          <div x-show=\"vOpen\" role=\"menu\" aria-label=\"Answer\"\n\
+          <div x-show=\"vOpen\" x-menu.end=\"_vEl\" role=\"menu\" aria-label=\"Answer\"\n\
                @click.outside=\"if (!$event.target.closest('[data-verdict]')) vOpen = false\" @keydown.escape.window=\"vOpen = false\"\n\
-               class=\"fixed z-[1000] w-64 rounded-xl border border-base-300 bg-base-100 shadow-lg py-1\"\n\
-               :style=\"vAt ? 'left:' + vAt.x + 'px;top:' + vAt.y + 'px' : ''\">\n\
+               class=\"fixed z-[1000] w-64 rounded-xl border border-base-300 bg-base-100 shadow-lg py-1\">\n\
             <template x-for=\"v in verdicts\" :key=\"v.o\">\n\
               <button type=\"button\" role=\"menuitem\" @click=\"choose(v)\"\n\
                       class=\"flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-base-200\">\n\
@@ -79268,9 +79287,8 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
-          <div x-ref=\"prTip\" x-show=\"prOpen\" role=\"dialog\" aria-label=\"Pull request\"\n\
-               class=\"fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6\"\n\
-               :style=\"prAt ? 'left:' + prAt.x + 'px;top:' + prAt.y + 'px;width:' + prAt.w + 'px' : ''\">\n\
+          <div x-ref=\"prTip\" x-show=\"prOpen\" x-menu=\"prEl\" role=\"dialog\" aria-label=\"Pull request\"\n\
+               class=\"fixed z-[1000] w-[22.5rem] max-w-[calc(100vw-1rem)] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 md:w-[30rem]\">\n\
             <div class=\"grid gap-1.5\">\n\
               <div class=\"flex items-center gap-2 min-w-0 -my-1\">\n\
                 <i class=\"ph ph-git-branch text-lg shrink-0\"></i>\n\
@@ -79442,8 +79460,8 @@ window.__trafficViewRegistered = true;\n\
         pick: '', note: '', answersErr: '', answering: false, comment: false, view: 0, vw: null, asideAt: 0, asidesOff: false, busy: false, sendErr: '', chainHTML: '', chainErr: '', deckReady: !!window.swipeDeck,\n\
         gloss: [], kinds: [], act: null, pin: null, _glossRead: null,\n\
         doc: { base: null, raw: '', at: '', filed: false, status: [], dec: [], notes: [], amend: [], wording: {}, was: null, note: '', sent: '', sentKey: '', err: '', ready: false }, docView: 'changes', docActive: -1, docSel: -1, docCopied: false, docListH: listH(), criticBy: 'edit',\n\
-        prOpen: false, prAt: null, _prWired: false,\n\
-        kit: !!window.CallAnswer, hosted: !!o.hosted, embedded: !!o.embedded, viewsHosted: !!o.strip, _onKey: null, _vEl: null, vOpen: false, vAt: null, KIND_TONE, facts: null, factsErr: '', answers: [], board: '', at: 0, listOpen: false, seen: {}, hovered: false, inCard: false, _onBlur: null, _lastFocus: null, _afterGo: null, _offKeys: null,\n\
+        prOpen: false, prEl: null, _prWired: false,\n\
+        kit: !!window.CallAnswer, hosted: !!o.hosted, embedded: !!o.embedded, viewsHosted: !!o.strip, _onKey: null, _vEl: null, vOpen: false, KIND_TONE, facts: null, factsErr: '', answers: [], board: '', at: 0, listOpen: false, seen: {}, hovered: false, inCard: false, _onBlur: null, _lastFocus: null, _afterGo: null, _offKeys: null,\n\
 \n\
  \n\
 \n\
@@ -80040,8 +80058,6 @@ window.__trafficViewRegistered = true;\n\
             if (this.c?.kind === 'documentation') { this.sendDoc(); return; }\n\
             if (this.done || this.c?.closed || this.busy) return;\n\
             if (this.vOpen) { this.vOpen = false; return; }\n\
-            const r = b.getBoundingClientRect();\n\
-            this.vAt = { x: Math.max(8, Math.min(r.right - 256, innerWidth - 264)), y: r.bottom + 6 };\n\
             this.vOpen = true;\n\
           };\n\
           this.paintVerdict();\n\
@@ -80130,9 +80146,7 @@ window.__trafficViewRegistered = true;\n\
               window.PanelTip.wire(this.$refs.prTip, { onClose: () => { this.prOpen = false; }, except: ['[data-pr-chip]'] });\n\
             }\n\
           }\n\
-          const r = el.getBoundingClientRect();\n\
-          const w = Math.min(innerWidth >= 768 ? 480 : 360, innerWidth - 16);\n\
-          this.prAt = { w, x: Math.max(8, Math.min(r.left, innerWidth - w - 8)), y: r.bottom + 6 };\n\
+          this.prEl = el;\n\
           this.prOpen = true;\n\
         },\n\
         shortBranch() { return window.AssistantMark.shortBranch(this.facts?.branch); },\n\
@@ -80969,12 +80983,13 @@ window.__trafficViewRegistered = true;\n\
           if (window.gh?.load && !window.PanelTip) await window.gh.load('kits/panel-tip.js').catch(() => {});\n\
           const p = document.createElement('div');\n\
           p.dataset.docTipPanel = 'background';\n\
-          p.className = 'absolute left-1 top-3 z-30 w-72 max-w-[calc(100%-0.5rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md';\n\
+          p.className = 'fixed z-30 w-72 max-w-[calc(100vw-1rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md';\n\
           p.innerHTML = '<p>' + tipText(e.background) + '</p>';\n\
           p._hover = hover;\n\
           box.append(p);\n\
+          const at = window.PanelTip?.hold(p, box.querySelector('[data-doc-tip]'));\n\
           let w = null;\n\
-          p._close = () => { clearTimeout(p._fade); w?.detach?.(); p.remove(); };\n\
+          p._close = () => { clearTimeout(p._fade); w?.detach?.(); at?.detach(); p.remove(); };\n\
           p.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') this.docTipLeave(box); });\n\
           p.addEventListener('click', (ev) => { ev.stopPropagation(); p._close(); });\n\
           if (window.PanelTip) w = window.PanelTip.wire(p, { onClose: p._close, except: ['[data-doc-tip]'], stale: 'geometry' });\n\
@@ -107869,7 +107884,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-          <div x-show=\"branchMenuAt\" x-cloak @click.outside=\"branchMenuAt = null\" data-branch-menu\n\
+          <div x-show=\"branchMenuAt\" x-cloak @click.outside=\"branchMenuAt = null\" @resize.window=\"branchMenuAt = null\" data-branch-menu\n\
                @mouseenter=\"cancelBranchClose()\" @mouseleave=\"hoverLeaveBranchMenu()\"\n\
                class=\"fixed z-[55] w-56 max-h-[60vh] overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
                :style=\"branchMenuStyle\">\n\
@@ -108899,7 +108914,7 @@ window.EstateCard = {\n\
         const at = window.__app?.menuStyle?.(this.rowCardAt) || 'left:-9999px;top:-9999px';\n\
         const fit = this.rowCard?.kind === 'prose' || this.rowCard?.kind === 'headlines';\n\
         const w = fit ? this.REPLY_CARD_W : this.ROW_CARD_W;\n\
-        return at + ';max-height:' + this.rowCardMaxH() + 'px'\n\
+        return at + ';max-height:' + Math.min(this.rowCardMaxH(), this.rowCardAt?.mh || Infinity) + 'px'\n\
           + ';max-width:min(' + w + 'px, calc(100vw - 1rem))'\n\
 \n\
  \n\
@@ -113951,7 +113966,7 @@ window.EstateSessions = {\n\
                         x-text=\"scopeCount(sessionScopeMeta.count)\"></span>\n\
                 </button>\n\
                 <template x-if=\"timeMenu\">\n\
-                  <ul role=\"menu\" class=\"menu absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
+                  <ul role=\"menu\" x-menu class=\"menu fixed z-30 w-44 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
                     <template x-for=\"s in sessionScopes\" :key=\"s.key\">\n\
 \n\
 \n\
@@ -124179,7 +124194,7 @@ window.FabRefs = {\n\
                     <i x-show=\"!subjectLocal\" class=\"ph shrink-0 text-xs opacity-40\"\n\
                        :class=\"repoPickerOpen ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
                   </button>\n\
-                    <button x-show=\"repo\" @click=\"toggleGhMenu()\"\n\
+                    <button x-show=\"repo\" x-ref=\"ghMenuBtn\" @click=\"toggleGhMenu()\"\n\
                             :data-title-tip=\"'GitHub links for ' + repo + ' at ' + viewingRef\"\n\
                             aria-label=\"GitHub links\"\n\
                             class=\"mt-0.5 shrink-0 flex items-center gap-0.5 opacity-40 hover:opacity-90 transition-opacity\">\n\
@@ -124195,8 +124210,8 @@ window.FabRefs = {\n\
                     <div x-data=\"pathPicker({ trigger: false, dense: true, gh: () => self.pickerGh(), roots: () => self.pickerRoots(), startRepo: () => self.repo })\"></div>\n\
                   </template>\n\
                 </div>\n\
-                  <div x-show=\"ghMenu\" x-cloak\n\
-                       class=\"absolute right-2 top-full z-30 mt-0.5 w-60 max-h-[60vh] overflow-y-auto overscroll-contain rounded-box border border-base-300 bg-base-100 shadow-xl py-1\">\n\
+                  <div x-show=\"ghMenu\" x-cloak x-menu.end=\"$refs.ghMenuBtn\"\n\
+                       class=\"fixed z-30 w-60 max-h-[60vh] overflow-y-auto overscroll-contain rounded-box border border-base-300 bg-base-100 shadow-xl py-1\">\n\
                     <div class=\"px-3 pb-1 text-[11px] font-mono uppercase tracking-wider text-base-content/40 truncate\"\n\
                          x-text=\"'at ' + viewingRef\"></div>\n\
                     <template x-for=\"r in ghRows\" :key=\"r.key\">\n\
@@ -136747,7 +136762,7 @@ window.FabTuck = {\n\
  \n\
  \n\
  \n\
-    const menu = make('div', 'fixed z-30 mt-1 w-[min(24rem,calc(100vw-1rem))] rounded-lg border border-base-300 bg-base-100 py-1 shadow-lg');\n\
+    const menu = make('div', 'fixed z-30 w-[min(24rem,calc(100vw-1rem))] rounded-lg border border-base-300 bg-base-100 py-1 shadow-lg');\n\
     menu.setAttribute('role', 'menu');\n\
     menu.hidden = true;\n\
     const rows = options.map((o, j) => {\n\
@@ -136764,12 +136779,13 @@ window.FabTuck = {\n\
       return r;\n\
     });\n\
     const open = on => {\n\
-      if (on) {\n\
-        const box = strip.getBoundingClientRect();\n\
-        menu.style.top = box.bottom + 'px';\n\
-        menu.style.left = Math.max(8, box.left + 8) + 'px';\n\
-      }\n\
       menu.hidden = !on;\n\
+      if (on && window.PanelTip?.put) window.PanelTip.put(markBtn, menu);\n\
+      else if (on) {\n\
+        const box = markBtn.getBoundingClientRect();\n\
+        menu.style.top = box.bottom + 4 + 'px';\n\
+        menu.style.left = Math.max(8, box.left) + 'px';\n\
+      }\n\
       markBtn.setAttribute('aria-expanded', String(on));\n\
     };\n\
     markBtn.addEventListener('click', e => { e.stopPropagation(); open(menu.hidden); });\n\
@@ -138825,7 +138841,7 @@ window.FabTuck = {\n\
 \n\
  \n\
 \n\
-  const MENU = 'menu menu-sm absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';\n\
+  const MENU = 'menu menu-sm fixed z-30 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';\n\
   const crumbs = (o = {}) => `\n\
         <div class=\"flex min-w-0 flex-none flex-wrap items-center gap-x-1 gap-y-0.5 rounded ${o.label ? '' : 'px-1'} text-sm text-base-content/60 data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:-outline-offset-1 data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10\"\n\
              data-slot=\"frame:group\" ${o.slot || ''} ${o.at ? `data-at=\"${o.at}\"` : ''} data-pill-zone=\"group\" data-pill-slots :data-pill-scope=\"dragScope\">\n\
@@ -138850,7 +138866,7 @@ window.FabTuck = {\n\
                   <i class=\"ph-fill ph-funnel text-[10px] text-amber-600\" aria-hidden=\"true\"></i>\n\
                   <span class=\"font-mono tabular-nums\" x-text=\"${BADGE_EXPR}\"></span></button>\n\
               </span>\n\
-              <ul x-show=\"open\" x-cloak class=\"${MENU}\" :data-crumb-menu=\"k\">\n\
+              <ul x-show=\"open\" x-cloak x-menu class=\"${MENU}\" :data-crumb-menu=\"k\">\n\
                 <template x-for=\"o in groupable.filter((o) => o !== k)\" :key=\"'swap-' + o\">\n\
                   <li><button type=\"button\" :data-crumb-swap=\"o\" @click=\"open = false; swapGroup(i, o)\">\n\
                     <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n\
@@ -138866,7 +138882,7 @@ window.FabTuck = {\n\
             <button type=\"button\" class=\"btn btn-ghost btn-xs btn-circle\" data-crumb-add aria-label=\"Add a grouping level\"\n\
                     data-title-tip=\"Add a grouping level\" @click=\"open = !open\">\n\
               <i class=\"ph ph-plus\" aria-hidden=\"true\"></i></button>\n\
-            <ul x-show=\"open\" x-cloak class=\"${MENU}\">\n\
+            <ul x-show=\"open\" x-cloak x-menu class=\"${MENU}\">\n\
               <template x-for=\"o in groupable.filter((o) => !by.includes(o))\" :key=\"'add-' + o\">\n\
                 <li><button type=\"button\" :data-crumb-add-key=\"o\" @click=\"open = false; toggleGroup(o)\">\n\
                   <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n\
@@ -143382,18 +143398,8 @@ window.FabTuck = {\n\
               run: () => { this._deck?.close(); this.openHubFile(path); } },\n\
           ];\n\
           const menu = document.createElement('div');\n\
-          menu.className = 'absolute z-30 w-64 max-w-[calc(100%-1rem)] overflow-hidden rounded-xl '\n\
+          menu.className = 'fixed z-30 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl '\n\
             + 'border border-base-300 bg-base-100 shadow-xl';\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-          const box = host.getBoundingClientRect();\n\
-          const r = btn?.getBoundingClientRect?.();\n\
-          menu.style.top = ((r ? r.bottom - box.top : (host.querySelector('.sd-header')?.offsetHeight || 56)) + 4) + 'px';\n\
-          menu.style.right = Math.max(8, r ? box.right - r.right : 8) + 'px';\n\
           for (const r of rows) {\n\
             const b = document.createElement('button');\n\
             b.type = 'button';\n\
@@ -143419,10 +143425,13 @@ window.FabTuck = {\n\
             destroy(){\n\
               document.removeEventListener('pointerdown', away, true);\n\
               document.removeEventListener('keydown', key, true);\n\
+              held?.detach();\n\
               menu.remove();\n\
             },\n\
           };\n\
           host.append(menu);\n\
+\n\
+          const held = window.PanelTip?.hold(menu, btn?.isConnected ? btn : host.querySelector('.sd-header'), { align: 'end' });\n\
 \n\
           requestAnimationFrame(() => {\n\
             document.addEventListener('pointerdown', away, true);\n\
@@ -146141,7 +146150,7 @@ window.FabTuck = {\n\
         await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
       }\n\
       const r = more.getBoundingClientRect();\n\
-      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
+      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, anchor: more, align: 'end', items });\n\
       else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
@@ -148659,13 +148668,15 @@ window.FabTuck = {\n\
         update();\n\
       }, ms);\n\
     };\n\
+    let atChip;\n\
     const openChecks = () => {\n\
       checksOpen = true;\n\
       sheet.className = wide\n\
-        ? 'absolute right-2 top-full z-30 mt-1 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
+        ? 'fixed z-30 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
         : 'absolute inset-x-0 bottom-0 z-40 max-h-[70%] overflow-y-auto rounded-t-box border-t border-base-300 bg-base-100 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl';\n\
       (wide ? head : root).append(sheet);\n\
       sheet.hidden = false;\n\
+      if (wide) atChip = window.PanelTip?.hold(sheet, chip, { align: 'end' });\n\
       scrim.hidden = wide;\n\
       chip.setAttribute('aria-expanded', 'true');\n\
       paintChecks();\n\
@@ -148675,6 +148686,9 @@ window.FabTuck = {\n\
     const closeChecks = () => {\n\
       if (!checksOpen) return;\n\
       checksOpen = false;\n\
+      atChip?.detach();\n\
+      atChip = null;\n\
+      sheet.removeAttribute('style');\n\
       sheet.hidden = scrim.hidden = true;\n\
       chip.setAttribute('aria-expanded', 'false');\n\
       clearTimeout(asyncT);\n\
@@ -152306,7 +152320,7 @@ window.FabTuck = {\n\
         st.sel = { a: at, b: at };\n\
         place(at);\n\
       });\n\
-      const menu = el('ul', 'menu menu-sm absolute bottom-full left-0 sm:left-auto sm:right-0 mb-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 shadow-lg hidden');\n\
+      const menu = el('ul', 'menu menu-sm fixed w-72 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 shadow-lg hidden');\n\
       const path = menuItem('ph-map-pin', 'Copy address', 'The file and the lines the edit touches', async () => {\n\
         const [o, n] = full(file, base, st.text);\n\
         copy(where(file, o, n), 'address');\n\
@@ -152341,16 +152355,17 @@ window.FabTuck = {\n\
       bar.append(btn('ph-caret-left', 'Previous change', nav(-1)), count, btn('ph-caret-right', 'Next change', nav(1)), sep(), bar.__ticket,\n\
                  bar.__undo, send, out, sep(), bar.__mode, menu, bar.__sheet);\n\
       (box.parentElement || box).append(bar);\n\
+      bar.__held = [menu, bar.__sheet].map((m) => win.PanelTip?.hold(m, send, { align: 'end', prefer: 'above' }));\n\
       st.bar = bar;\n\
     };\n\
-    const removeBar = () => { if (st.bar) st.bar.remove(); st.bar = null; };\n\
+    const removeBar = () => { for (const h of st.bar?.__held || []) h?.detach(); st.bar?.remove(); st.bar = null; };\n\
 \n\
 \n\
 \n\
  \n\
 \n\
     const buildSheet = () => {\n\
-      const sheet = el('div', 'absolute bottom-full left-0 sm:left-auto sm:right-0 mb-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg hidden flex flex-col gap-2');\n\
+      const sheet = el('div', 'fixed w-80 max-w-[calc(100vw-1.5rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg hidden flex flex-col gap-2');\n\
       sheet.dataset.mdTrackSheet = '';\n\
       sheet.append(el('div', 'font-medium', 'Submit ticket'));\n\
       const note = el('textarea', 'textarea textarea-sm w-full min-h-16 text-sm');\n\
@@ -153976,6 +153991,8 @@ window.PageStorage = {\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -154291,7 +154308,114 @@ window.PageStorage = {\n\
     return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
   }\n\
 \n\
-  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none', transitionProperty: 'opacity' };\n\
+  function put(anchor, el, { match = false, ...opts } = {}) {\n\
+    if (!anchor || !el) return null;\n\
+    const s = el.style;\n\
+    Object.assign(s, STILL, { left: '0px', top: '0px', maxHeight: '' });\n\
+    if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
+\n\
+\n\
+    const own = window.getComputedStyle(el), cap = own.maxHeight;\n\
+    if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
+    s.maxHeight = 'none';\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(cap) ? { maxHeight: parseFloat(cap) } : {}), ...opts, apply: true });\n\
+    if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
+    const r = el.getBoundingClientRect();\n\
+    if (r.width) {\n\
+      if (Math.abs(r.left - at.left) > 0.5) s.left = 2 * at.left - r.left + 'px';\n\
+      if (Math.abs(r.top - at.top) > 0.5) s.top = 2 * at.top - r.top + 'px';\n\
+    }\n\
+    return at;\n\
+  }\n\
+  const holds = new WeakMap();\n\
+  function hold(el, anchor, opts = {}) {\n\
+    if (!el) return { place() {}, detach() {} };\n\
+    holds.get(el)?.detach();\n\
+    const find = () => { const a = typeof anchor === 'function' ? anchor() : anchor; return a?.nodeType && !a.isConnected ? null : a; };\n\
+    const showing = () => el.isConnected && el.getClientRects().length > 0;\n\
+    let size = '', above = false;\n\
+    const placeNow = () => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      const a = find();\n\
+      if (!a) return;\n\
+\n\
+\n\
+      const scrolled = [el, ...el.querySelectorAll('*')].filter((n) => n.scrollTop).map((n) => [n, n.scrollTop]);\n\
+      const o = typeof opts === 'function' ? opts() : opts;\n\
+      above = !!put(a, el, above ? { ...o, prefer: 'above' } : o)?.above;\n\
+      for (const [n, top] of scrolled) if (n.scrollTop !== top) n.scrollTop = top;\n\
+      size = el.offsetWidth + ' ' + el.offsetHeight;\n\
+    };\n\
+\n\
+ \n\
+    const sizes = window.ResizeObserver ? new window.ResizeObserver(() => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      if (size === el.offsetWidth + ' ' + el.offsetHeight) return;\n\
+      sizes.disconnect();\n\
+      placeNow();\n\
+      requestAnimationFrame(() => { if (holds.get(el) === held) sizes.observe(el); });\n\
+    }) : null;\n\
+    sizes?.observe(el);\n\
+    const onScroll = (e) => {\n\
+      if (!showing()) return;\n\
+      const a = find();\n\
+      if (!a?.nodeType || (e.target.contains?.(a) && !el.contains(e.target))) placeNow();\n\
+    };\n\
+    document.addEventListener('scroll', onScroll, true);\n\
+    window.addEventListener('resize', placeNow);\n\
+    const held = {\n\
+      place: placeNow,\n\
+      detach() {\n\
+        sizes?.disconnect();\n\
+        document.removeEventListener('scroll', onScroll, true);\n\
+        window.removeEventListener('resize', placeNow);\n\
+        if (holds.get(el) === held) holds.delete(el);\n\
+      },\n\
+    };\n\
+    holds.set(el, held);\n\
+    placeNow();\n\
+    return held;\n\
+  }\n\
+\n\
+ \n\
+ \n\
+  let openDrop = null;\n\
+  const drop = (box) => {\n\
+    const menu = box?.querySelector('.dropdown-content');\n\
+    if (!menu || menu.closest('.dropdown') !== box) return;\n\
+    if (openDrop && openDrop.menu !== menu) { openDrop.held.detach(); openDrop = null; }\n\
+    const has = (c) => box.classList.contains('dropdown-' + c);\n\
+    openDrop ||= { menu, held: hold(menu, () => box.querySelector(':scope > summary') || box.firstElementChild,\n\
+      () => ({ align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('top') ? 'above' : '' })) };\n\
+    openDrop.held.place();\n\
+  };\n\
+  document.addEventListener('toggle', (e) => { if (e.target.open && e.target.matches?.('details.dropdown')) drop(e.target); }, true);\n\
+  document.addEventListener('focusin', (e) => {\n\
+    const box = e.target.closest?.('.dropdown');\n\
+    if (box && !box.matches('details')) drop(box);\n\
+  });\n\
+\n\
+  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom, put, hold };\n\
 })();\n\
 ",
   "lib/kits/pdf-tables.js": "\n\
@@ -171823,12 +171947,20 @@ window.ProgramTalk = {\n\
  \n\
  \n\
 \n\
-  function place(el, x, y) {\n\
+ \n\
+\n\
+  function place(el, x, y, anchor, align) {\n\
     el.style.visibility = 'hidden';\n\
     el.style.left = '0px';\n\
     el.style.top = '0px';\n\
     document.body.append(el);\n\
+    if (window.PanelTip?.put) {\n\
+      window.PanelTip.put(anchor || { x, y }, el, { gap: anchor ? 4 : 0, align });\n\
+      el.style.visibility = '';\n\
+      return;\n\
+    }\n\
     const r = el.getBoundingClientRect();\n\
+    if (anchor) { const a = anchor.getBoundingClientRect(); x = align === 'end' ? a.right - r.width : a.left; y = a.bottom + 4; }\n\
     const w = window.innerWidth, hgt = window.innerHeight;\n\
     el.style.left = Math.round(Math.min(Math.max(8, x), Math.max(8, w - r.width - 8))) + 'px';\n\
     el.style.top = Math.round(Math.min(Math.max(8, y), Math.max(8, hgt - r.height - 8))) + 'px';\n\
@@ -171844,7 +171976,7 @@ window.ProgramTalk = {\n\
 \n\
  \n\
  \n\
-  function open({ x = 0, y = 0, items = [], mark = null, square = false, dense = false } = {}) {\n\
+  function open({ x = 0, y = 0, anchor = null, align = 'start', items = [], mark = null, square = false, dense = false } = {}) {\n\
     close();\n\
     if (!items.length) return () => {};\n\
     const el = h('div', {\n\
@@ -171898,7 +172030,7 @@ window.ProgramTalk = {\n\
     const onDoc = (e) => { if (!el.contains(e.target)) close(); };\n\
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };\n\
     const onMove = () => close();\n\
-    place(el, x, y);\n\
+    place(el, x, y, anchor, align);\n\
  \n\
  \n\
  \n\
@@ -178215,7 +178347,7 @@ window.ShellMenu = {\n\
 \n\
 \n\
 \n\
-      <div x-show=\"repoMenuAt\" x-cloak @click.outside=\"repoMenuAt = null\" data-at-open=\"repo-menu-open\"\n\
+      <div x-show=\"repoMenuAt\" x-cloak @click.outside=\"repoMenuAt = null\" @resize.window=\"repoMenuAt = null\" data-at-open=\"repo-menu-open\"\n\
            @mouseenter=\"cancelMenuClose()\" @mouseleave=\"hoverLeaveMenu()\"\n\
            class=\"fixed z-[55] max-h-[60vh] overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
            :style=\"repoMenuStyle\">\n\
@@ -179385,6 +179517,7 @@ window.ShellSwipe = {\n\
   }\n\
 \n\
   function place(el) {\n\
+    if (window.PanelTip?.put) { window.PanelTip.put(el, card, { gap: 6 }); return; }\n\
     const r = el.getBoundingClientRect();\n\
     const c = card.getBoundingClientRect();\n\
     const pad = 6;\n\
@@ -186063,17 +186196,28 @@ window.StageTransform = {\n\
 \n\
  \n\
 \n\
+  const holdAt = (el, btn, opts) => {\n\
+    let held = null, gone = false;\n\
+    const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
+    if (window.PanelTip?.hold) { go(); return { detach() { gone = true; held?.detach(); } }; }\n\
+    const r = btn.getBoundingClientRect();\n\
+    el.style.top = r.bottom + 4 + 'px';\n\
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';\n\
+    if (window.gh?.load) window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    return { detach() { gone = true; held?.detach(); } };\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
  \n\
  \n\
 \n\
 \n\
-\n\
- \n\
  \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -186088,12 +186232,12 @@ window.StageTransform = {\n\
     if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
  \n\
  \n\
-\n\
-    const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
+    const box = h('ul', { class: 'sd-hdr-menu menu fixed z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
     const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
     const close = () => {\n\
+      held?.detach();\n\
       box.remove();\n\
       document.removeEventListener('click', away, true);\n\
       if (openMenu?.box === box) openMenu = null;\n\
@@ -186117,66 +186261,11 @@ window.StageTransform = {\n\
       a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-    let host = btn.parentElement, dx = 0;\n\
-    if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {\n\
-      host = host.parentElement;\n\
-      dx = btn.getBoundingClientRect().left - host.getBoundingClientRect().left;\n\
-    }\n\
-    if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';\n\
-    (host || btn).append(box);\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-    const place = () => {\n\
-      if (!box.isConnected) return;\n\
-      const anchor = (host || btn).getBoundingClientRect();\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';\n\
-      box.style.left = dx + 'px';\n\
-      const r = box.getBoundingClientRect();\n\
-      const over = r.right - (window.innerWidth - 8);\n\
-      if (over > 0) {\n\
- \n\
-\n\
-\n\
-        box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';\n\
-      }\n\
-    };\n\
-    place();\n\
-    requestAnimationFrame(place);\n\
+    under.append(box);\n\
+    const held = holdAt(box, btn);\n\
     setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
@@ -186906,7 +186995,7 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
-    const sheet = h('div', { class: 'sd-index absolute z-20 w-80 max-w-[calc(100%-1rem)] '\n\
+    const sheet = h('div', { class: 'sd-index fixed z-20 w-80 max-w-[calc(100%-1rem)] '\n\
       + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '\n\
       + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });\n\
 \n\
@@ -186971,19 +187060,13 @@ window.StageTransform = {\n\
       if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;\n\
       closeIndex();\n\
     };\n\
+    let indexHeld = null;\n\
     const openIndex = () => {\n\
       if (indexOpen || !indexOf) return;\n\
       indexOpen = true;\n\
       const cur = buildIndex();\n\
       panel.append(sheet);\n\
- \n\
-\n\
-\n\
- \n\
-      const box = overlay.getBoundingClientRect();\n\
-      const r = mark.getBoundingClientRect();\n\
-      sheet.style.top = (r.bottom - box.top + 6) + 'px';\n\
-      sheet.style.left = Math.max(8, r.left - box.left) + 'px';\n\
+      indexHeld = holdAt(sheet, mark, { gap: 6 });\n\
 \n\
  \n\
       try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}\n\
@@ -186996,6 +187079,7 @@ window.StageTransform = {\n\
       if (!indexOpen) return;\n\
       indexOpen = false;\n\
       document.removeEventListener('pointerdown', awayFromIndex, true);\n\
+      indexHeld?.detach();\n\
       sheet.remove();\n\
       paintMark();\n\
       if (!pop) return;\n\
@@ -195367,7 +195451,7 @@ window.StageTransform = {\n\
     const wrap = h('div', { class: 'fixed top-3 right-4 z-50 pointer-events-auto' });\n\
     const btn = h('button', { class: 'btn btn-sm btn-ghost gap-1.5 font-mono text-[10px] tracking-widest uppercase bg-base-100/80 backdrop-blur-md border border-base-300 shadow-sm' },\n\
       h('i', { class: 'ph ph-text-aa text-[13px]' }), h('span', {}, 'Display'));\n\
-    const pop = h('div', { class: 'absolute right-0 top-full mt-1 z-50 w-52 rounded-box bg-base-100 border border-base-300 shadow-lg p-3 hidden' });\n\
+    const pop = h('div', { class: 'fixed z-50 w-52 rounded-box bg-base-100 border border-base-300 shadow-lg p-3 hidden' });\n\
 \n\
     pop.append(h('p', { class: 'font-mono text-[9px] tracking-widest uppercase opacity-40 mb-2' }, 'All editors'));\n\
     const row = (label, ctrl) => h('div', { class: 'flex items-center justify-between gap-3 py-1' },\n\
@@ -195399,6 +195483,7 @@ window.StageTransform = {\n\
     );\n\
 \n\
     btn.addEventListener('click', e => { e.stopPropagation(); pop.classList.toggle('hidden'); });\n\
+    window.gh?.load?.('kits/panel-tip.js').then(() => window.PanelTip.hold(pop, btn, { align: 'end' }), () => {});\n\
     document.addEventListener('click', e => { if (!wrap.contains(e.target)) pop.classList.add('hidden'); });\n\
 \n\
     wrap.append(btn, pop);\n\
