@@ -10307,6 +10307,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
 \n\
@@ -10432,7 +10434,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     detail.replaceChildren(headEl, bodyEl);\n\
     cls(detail, C.card, true);\n\
     if (list) cls(list, C.list, true);\n\
-    if (!store) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
+    if (!store && o.frame !== false) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
 \n\
 \n\
     let core = null, cards = [], at = 0, w = 0, stacked = null, tight = false, splitEl = null, split = null;\n\
