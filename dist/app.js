@@ -51559,7 +51559,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
                 <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
                   <span x-show=\"p?.motto\" class=\"italic\" x-text=\"p?.motto\"></span>\n\
-                  <span x-show=\"p?.figure\" x-text=\"'Named for ' + (p?.figure || '').replace(/\\\\.$/, '')\"></span>\n\
+                  <span x-show=\"p?.figure\" x-text=\"p?.figure\"></span>\n\
                   <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
                     <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
                   </template>\n\
