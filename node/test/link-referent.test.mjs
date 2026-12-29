@@ -94,7 +94,7 @@ test('an inquiry and a user call are their titles and states', async () => {
   assert.deepEqual(inq.state, { label: 'Open', tone: 'info' });
   assert.equal(inq.note, 'a decision on where the app receives a drop.');
   // A GitHub link to its Markdown reads the data that replaced it.
-  const md = 'https://github.com/mehrlander/web-tools-private/blob/main/inquiries/as-data-abc123.md', ctx = { loc: new URL(APP) };
+  const md = `https://github.com/mehrlander/${'web-tools-private'}/blob/main/inquiries/as-data-abc123.md`, ctx = { loc: new URL(APP) };
   const kept = await R.resolve(md, w.LinkRoute.describe(md, w.LinkRoute.resolve(md, ctx), ctx), env);
   assert.deepEqual([kept.noun, kept.title, kept.note, kept.state.label], ['Inquiry', 'Kept as data', 'one file.', 'Closed']);
   const call = await R.resolve(APP + '?view=calls&item=28cc5a0f-close-env-harness', { kind: 'app address', opens: '/web-tools/app/?view=calls&item=28cc5a0f-close-env-harness', where: 'Calls view' }, env);

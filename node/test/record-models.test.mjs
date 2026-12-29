@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { runLib } from './bootstrap.mjs';
 
 const window = {};
-runLib(window, 'lib/kits/inquiry-records.js', 'lib/kits/record-models.js');
+runLib(window, 'lib/kits/repo-address.js', 'lib/kits/inquiry-records.js', 'lib/kits/record-models.js');
 const rec = window.InquiryRecords.read(`---
 id: sample-abc123
 title: A sample

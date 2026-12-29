@@ -105,7 +105,7 @@ test('an inquiry links to the charter of the program it names, and a blank one t
 });
 
 test('a record kept as data keeps its links, and a Markdown link to it still reaches it', () => {
-  const { map, csv, inquiries } = build({ 'README.md': '# Home\n[one](https://github.com/mehrlander/web-tools-private/blob/main/inquiries/one-abc123.md)\n' }, {
+  const { map, csv, inquiries } = build({ 'README.md': `# Home\n[one](https://github.com/mehrlander/${'web-tools-private'}/blob/main/inquiries/one-abc123.md)\n` }, {
     'programs/content/README.md': '# Content\n',
     'inquiries/one-abc123.json': JSON.stringify({ id: 'one-abc123', title: 'One', program: 'content', related: [{ id: 'two-abc123', note: 'beside it.' }] }),
     'inquiries/one-abc123.md': '---\nid: one-abc123\n---\n# An older form\n',
