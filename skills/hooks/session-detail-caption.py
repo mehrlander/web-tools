@@ -694,10 +694,14 @@ def fetch_bound(git):
     gigabytes, cut off by the 90 s limit at each try, each try leaving its part
     in .git/objects/pack. The depth is the commits the checkout is behind its
     last fetched main and a margin for those since, so its own commits keep their
-    place on main. --shallow-since does not serve: it cuts at that merge itself."""
+    place on main. --shallow-since does not serve: it cuts at that merge itself.
+    Where the checkout's history and main's no longer meet, its commits have no
+    place to keep, and the count would be the whole of main's history: the margin
+    alone is the depth."""
     if git("rev-parse", "--is-shallow-repository").strip() != b"true":
         return []
-    behind = git("rev-list", "--count", "HEAD..origin/main").decode().strip()
+    met = git("merge-base", "HEAD", "origin/main").strip()
+    behind = git("rev-list", "--count", "HEAD..origin/main").decode().strip() if met else ""
     return [f"--depth={(int(behind) if behind.isdigit() else 0) + FETCH_MARGIN}"]
 
 
