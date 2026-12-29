@@ -13,7 +13,7 @@ const name = p => K.of(p)?.name ?? null;
 
 test('each kind the open documentation calls hold is told from its path', () => {
   const cases = [
-    ['skills/look-markers/SKILL.md', 'skills', 'look-markers'],
+    ['skills/showing/SKILL.md', 'skills', 'showing'],
     ['plugins/h/skills/tasks/SKILL.md', 'skills', 'tasks'],
     ['skills/agents/owner-proxy.md', 'agents', 'owner-proxy'],
     ['.claude/agents/naming.md', 'agents', 'naming'],

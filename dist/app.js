@@ -10310,7 +10310,7 @@ ${ROWS('h')}\n\
                           : (c.edits || []).length + ((c.edits || []).length === 1 ? ' edit: ' : ' edits: ') + del + ' words out, ' + add + ' in'\n\
                             + (mainWords != null ? ', of ' + mainWords + ' on main' : '') };\n\
  \n\
- \n\
+\n\
  \n\
         const base = f.path.split('/').pop(), dk = window.DocKinds?.of(f.path), dir = dirOf(f.path);\n\
         const name = dk ? dk.name : base;\n\
@@ -128576,7 +128576,7 @@ window.FabTuck = {\n\
   const sessionEmoji = (key) => (key ? '⛺' : '');\n\
 \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
