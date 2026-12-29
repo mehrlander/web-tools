@@ -134,3 +134,24 @@ test('inquiry.py fills in the time and author, and refuses an incomplete entry',
   assert.match(last.date + ' ' + last.time, /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
   assert.deepEqual([last.by, last.next, last.actors[0].kind, last.qs, last.sessions], ['Content', 'the owner picks', 'owner', [1], ['session_Content1']]);
 });
+
+test('inquiry.py opens a record, links two both ways, and keeps one landing entry a pull request', () => {
+  const root = scratch('inquiry-new-'), dir = path.join(root, 'inquiries');
+  mkdirSync(dir);
+  writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'content', label: 'Content', session: 'session_Content1' }] }));
+  const run = (...a) => spawnSync('python3', [path.join(repoRoot, 'skills/inquiries/inquiry.py'), '--root', root, ...a],
+    { encoding: 'utf8', input: '', env: { ...process.env, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_Content1' } });
+  const open = (slug, program = 'content') => run('new', slug, '--title', 'A question', '--goal', 'one answer.', '--program', program, '--text', 'Where it arose.',
+    '--next', 'the owner picks', '--next-by', 'owner');
+  assert.match(open('new-one', 'nobody').stderr, /not a program/);
+  assert.match(open('New One').stderr, /slug/);
+  assert.deepEqual(readdirSync(dir), []);
+  const [a, b] = ['new-one', 'new-two'].map((s) => { const r = open(s); assert.equal(r.status, 0, r.stderr); return path.basename(r.stdout.trim(), '.json'); });
+  const at = (id) => R.read(readFileSync(path.join(dir, id + '.json'), 'utf8'));
+  assert.match(a, /^new-one-[a-z0-9]{6}$/);
+  assert.deepEqual([at(a).front.status, at(a).front.program, at(a).goal, at(a).log[0].next], ['draft', 'content', 'one answer.', 'the owner picks']);
+  assert.equal(run('related', a, b, '--text', 'it asks the wider question.', '--back', 'it asks the narrower one.').status, 0);
+  assert.deepEqual([at(a).related[0].id, at(b).related[0].id, at(b).related[0].note], [b, a, 'it asks the narrower one.']);
+  for (const s of ['web-tools#12: Open draft', 'web-tools#123: Open draft', 'web-tools#12: Merged 2026-12-29']) assert.equal(run('landing', a, '--text', s).status, 0);
+  assert.deepEqual(at(a).landing.map((l) => [l.text, l.merged]), [['web-tools#123: Open draft', false], ['web-tools#12: Merged 2026-12-29', true]]);
+});
