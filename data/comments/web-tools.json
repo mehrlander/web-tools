@@ -31989,6 +31989,8 @@
 
 ["comment","The records' one reader (kits/session-record.js), loaded on first use.",[],[]],
 
+["comment","One too large to read unasked answers with its head, which names its checkouts' branches.",[],[]],
+
 ["comment",[
 "The client for a read the page can do without. It is quiet: a refusal is",
 "said where its part goes, and does not bring gh-auth.js's token form over",
@@ -32115,6 +32117,8 @@
 ["comment","The facts panel-tip: the breakdown behind a strip glyph.",[],[]],
 
 ["comment","While an archived record is being read: that it is, and its size.",[],[]],
+
+["comment","A record too large to read unasked (kits/session-record.js): { bytes, head, path }.",[],[]],
 
 ["comment",[
 "The tab the reader or the address asked for, or ''",
@@ -33714,6 +33718,8 @@
 "What to show while `read` fetches a path pathOf found in the archive,",
 "or '' for one on main."
 ],[],[]],
+
+["comment","Has `read` read everything of a record it left part of (session-record.js, WHAT IS NOT READ).",[],[]],
 
 ["comment",[
 "Registration is defensive rather than a bare `alpine:init` listener: this",
@@ -42391,7 +42397,11 @@
 "was hidden before it ended is not one anybody waited for, and is left out."
 ],[],[]],
 
-["comment","A page that marks nothing was left waiting only where it had drawn nothing, or still loads.",[],[]],
+["comment",[
+"A page that marks nothing was left waiting only where it had drawn nothing, or still",
+"loads. One that shows another page in a frame has drawn that, and the framed page",
+"keeps a load of its own."
+],[],[]],
 
 ["comment",[
 "for the Traffic pane (kits/traffic-openings.js)",
@@ -86518,6 +86528,14 @@
 "READING ONE. `read(repo, path)` is the record whole, by whichever of the",
 "above it needs, with its packed evidence decoded (kits/session-evidence.js).",
 "",
+"WHAT IS NOT READ UNASKED. A long session's shards can pass 2 GB, which a phone",
+"cannot hold, and nearly all of it is its subagents' own work. A shard that holds",
+"`agents` rows alone says so in the head (`fields`). Where those pass AGENTS_BYTES",
+"they are left out: `agents` is empty and the record has `_left`, their bytes. A",
+"record whose other shards pass MOST_BYTES is refused, with an error that has",
+"`large`, the bytes of all of them, and `head`, which a page can draw. Once the",
+"reader asks, `allow(repo, path)` has `read` read everything.",
+"",
 "Attaches to window.SessionRecord, loaded via gh.load('kits/session-record.js')."
 ],[],[]],
 
@@ -86542,6 +86560,13 @@
 "The record in the head's `keys` order: a key the head holds comes from the",
 "head, any other is an assembled row list."
 ],[],[]],
+
+["comment",[
+"`agents: false` leaves the subagents' rows out: a shard of theirs alone is not",
+"read, and one that holds both, from an older writer, gives the rest."
+],[],[]],
+
+["comment","The record of a head as `read` gives it: whole once allowed, else as WHAT IS NOT READ says.",[],[]],
 
 ["comment",[
 "The record with each prompt's `text`, and `opening_ask`, as the owner typed",
@@ -86582,6 +86607,10 @@
 "each ask by id."
 ],[],[]],
 
+["comment","The same for one month's folder, 0.2 MB where the list above is 5 MB.",[],[]],
+
+["comment","Where a session most likely is: the month its address names, else this month and the last.",[],[]],
+
 ["comment",[
 "The archive's records by identity path. One read per page: the tree is",
 "about 0.9 MB of JSON. Its compactions/ and evidence/ files do not match."
@@ -86599,6 +86628,12 @@
 "archived one, the blob's { sha, size, gzip }; null when neither place has",
 "it. `archive: false` asks about main alone. An archived answer is kept, so",
 "`read` reads its path from the archive."
+],[],[]],
+
+["comment",[
+"A whole short id on file is the answer; a prefix is weighed against every record.",
+"An address that names its day has had its month read, so the archive comes next, and",
+"every record last, for a session filed under another month than its address says."
 ],[],[]],
 
 ["comment",[
@@ -138086,6 +138121,8 @@
 
 ["comment","Blank until Alpine starts, whatever was painted before.",[],[]],
 
+["comment","pages/toss-render.html inside a view of the app: it starts no Alpine there.",[],[]],
+
 ["comment","What a page says of its opening view, `ms` after it was asked for.",[],[]],
 
 ["comment","Behind a locked screen no frame is drawn, and timers run on time.",[],[]],
@@ -149413,7 +149450,11 @@
 "over both repositories, under the real client, so each request is counted."
 ],[],[]],
 
+["comment","one folder, its names alone",[],[]],
+
 ["comment","long enough to see the loading line",[],[]],
+
+["comment","Two minutes on, so that nothing kept for one is still held.",[],[]],
 
 ["comment","A page that has read the archive keeps its listing, so the failure is the record's.",[],[]],
 
@@ -149425,7 +149466,14 @@
 
 ["comment","In the words of whatever language the machine is set to.",[],[]],
 
-["comment","The archive holds this session, and the page has its listing already.",[],[]]
+["comment","The archive holds this session, and the page has its listing already.",[],[]],
+
+["comment",[
+"A sharded record on main. Each part: { fields?, bytes, ops }; `bytes` is what the",
+"head says, which need not be what the test's shard weighs."
+],[],[]],
+
+["comment","both kinds, as an older writer leaves them",[],[]]
 ]],
 ["node/test/session-board-cli.test.mjs",[
 ["header",[
@@ -149669,7 +149717,8 @@
 
 ["comment",[
 "Once for the whole store, however many mounts need it: this fixture has",
-"two (the cold one, and the one whose derived path 404s and falls through)."
+"two (the cold one, and the one whose derived path 404s and falls through).",
+"Asked for only when no folder of a likely month has it, each of those read once too."
 ],[],[]],
 
 ["comment",[
