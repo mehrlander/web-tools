@@ -43,7 +43,7 @@ hold,argument,--proposition-why,,Why the new proposition is needed.
 hold,argument,--replaces,,"The held document this takes the place of, by id."
 hold,argument,--about,,"What the hold is about, in one line."
 hold,argument,--role,,"The standing role a new proposition belongs to, where it is not the session's own."
-hold,argument,--pairs,,"What the change does, as pairs of kinds."
+hold,argument,--pairs,,"What the change does: prescriptive or descriptive, joined to new, correct or clarify, as in descriptive-correct. Commas between several."
 hold,refuses,,,"A draft with no critic run, a failed last run with no note, several edits with no line each, or an edit to text another hold edits."
 decisions,does,,,Prints what the owner decided on a held document.
 decisions,argument,id,yes,"The held document, such as 113-1."
