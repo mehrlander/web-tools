@@ -149,10 +149,12 @@ test('a matter head shows its net words over the edits it covers, a new document
     // Owner, 2026-12-29: the copy button sits at the far right, after the net pill.
     const copyBtn = head.querySelector('[data-docs-matter-copy]');
     assert.ok(pill.compareDocumentPosition(copyBtn) & 4, 'copy button follows the net pill');
+    // own way: right-edge flex alignment is expressed only through ml-auto
     assert.ok(!copyBtn.classList.contains('ml-auto'), 'net pill pushes the pair right when shown');
     data.matterNet = () => null;
     data.matters = [...MATTERS]; await tick();
     const copyAlone = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"] [data-docs-matter-copy]');
+    // own way: right-edge flex alignment is expressed only through ml-auto
     assert.ok(copyAlone.classList.contains('ml-auto'), 'copy button aligns right when no net pill shows');
   } finally { data.matterNet = origMatterNet; [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
 });
