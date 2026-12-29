@@ -1,6 +1,6 @@
 """Read and save files on the main branch of a store repository.
 
-note.py, board.py and skills/find-session/finds.py keep their files on main of a
+note.py, board.py and skills/find/finds.py keep their files on main of a
 repository that many sessions write to at once. Each works here, in a clone of
 its own at main's tip, made in a temporary folder and without file contents.
 The checkout it is given is asked only for its remote and its committer. A fetch

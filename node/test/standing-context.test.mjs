@@ -84,6 +84,16 @@ test('after a compaction the parts carry the page and the skill whole, in order,
   assert.deepEqual(body, (PAGE + '\n' + STYLE).split('\n').filter(l => l.trim()), 'every non-blank line, and nothing else');
 });
 
+test('a memory is named by the command that prints it, and printed as lines, not as JSON', () => {
+  const at = 'mehrlander/web-tools-private/personas/bach/memory.json';
+  const p = project(config({ page: 'cast/bach.md', context: [at.replace('private/', 'private:')] }), { ...served,
+    [at]: JSON.stringify({ insights: [], owner: [{ id: 'aa', text: 'Likes short rows.', seen: ['2026-12-24'] }], mistakes: [] }) });
+  assert.match(p.start(holder.bach)[2], /its memory \(run python3 \S+\/memory\.py show\)\.$/);
+  const text = p.parts(holder.bach).join('');
+  assert.match(text, /## The owner\n\n- Likes short rows\. \(2026-12-24\) \[aa\]/);
+  assert.doesNotMatch(text, /"seen"/);
+});
+
 test('a standing context past the parts, or a document that cannot be read, gives the instruction once', () => {
   const long = Array.from({ length: 4 }, (_, i) => `## Part ${i}\n${'word '.repeat(1700)}\n`).join('');
   for (const p of [project(config({ page: 'cast/bach.md' }), { 'mehrlander/web-tools-private/cast/bach.md': long }),

@@ -10,9 +10,9 @@
 
 ## Showing: which link shows what
 
-The mechanisms, what each reaches and misses, and the rule for picking one are **not restated here**. They live as data in [`docs/showing-mechanisms.csv`](docs/showing-mechanisms.csv) and render in the app's **Map view, Showing tab**; the frame and the record are in [`docs/showing.md`](docs/showing.md).
+The [`showing`](skills/showing/SKILL.md) skill says how to choose, make and test a link. Each way of showing is a row in [`docs/showing-mechanisms.csv`](docs/showing-mechanisms.csv), rendered in the app's **Map view, Showing tab**, and [`docs/showing.md`](docs/showing.md) explains how a toss picks its versions.
 
-**So do not decide it by reading. Run it:** `npm run session-render-links`. It runs [`python/showing.py`](python/showing.py) in each repository checkout it discovers in the workspace whose branch is ahead of main. It prints a render link for each page those branches changed. Where no link reaches a change, it prints a `No render link:` line with the reason. For that change, also send a headless screenshot. The script is [`python/session-render-links.py`](python/session-render-links.py).
+For the links to this session's changes, run `npm run session-render-links`. It runs [`python/showing.py`](python/showing.py) in each checkout in the workspace whose branch is ahead of main and prints a render link for each page the branch changed. Where it prints `No render link:`, say so and send a headless screenshot.
 
 ## Per-session refresh: thumbnails
 

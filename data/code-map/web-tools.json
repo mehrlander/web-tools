@@ -1092,16 +1092,16 @@
    "layer": "component",
    "family": "alpineComponents/docs-held",
    "lines": 1864,
-   "bytes": 131527,
+   "bytes": 131517,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 93462,
-     "gz": 24617
+     "raw": 93461,
+     "gz": 24618
     },
     "lib": {
-     "raw": 93462,
-     "gz": 24617
+     "raw": 93461,
+     "gz": 24618
     }
    },
    "reads": [
@@ -2434,17 +2434,17 @@
    "path": "lib/alpineComponents/personas.js",
    "layer": "component",
    "family": "alpineComponents/personas",
-   "lines": 242,
-   "bytes": 17890,
+   "lines": 263,
+   "bytes": 19760,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 16329,
-     "gz": 4760
+     "raw": 18210,
+     "gz": 5227
     },
     "lib": {
-     "raw": 16329,
-     "gz": 4760
+     "raw": 18210,
+     "gz": 5227
     }
    }
   },
@@ -2946,7 +2946,7 @@
    "family": "alpineComponents/tools",
    "lines": 422,
    "bytes": 27676,
-   "tests": 132,
+   "tests": 133,
    "bundle": {
     "app": {
      "raw": 22512,
@@ -5344,16 +5344,16 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 445,
-   "bytes": 25443,
+   "bytes": 25435,
    "tests": 35,
    "bundle": {
     "app": {
-     "raw": 15852,
-     "gz": 4986
+     "raw": 15853,
+     "gz": 4987
     },
     "lib": {
-     "raw": 15852,
-     "gz": 4986
+     "raw": 15853,
+     "gz": 4987
     }
    },
    "reads": [
@@ -5968,15 +5968,15 @@
    "layer": "kit",
    "family": "alpineComponents/personas",
    "lines": 116,
-   "bytes": 8892,
+   "bytes": 8902,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 7469,
+     "raw": 7475,
      "gz": 2596
     },
     "lib": {
-     "raw": 7469,
+     "raw": 7475,
      "gz": 2596
     }
    },
@@ -9321,7 +9321,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 297,
+   "tests": 298,
    "invocation": "imported"
   },
   {
@@ -10261,6 +10261,15 @@
    "invocation": "hook:PostToolUseFailure"
   },
   {
+   "path": "skills/hooks/memory.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 124,
+   "bytes": 5473,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "skills/hooks/merge-gate.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
@@ -10408,8 +10417,8 @@
    "path": "skills/hooks/standing-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 180,
-   "bytes": 7768,
+   "lines": 187,
+   "bytes": 8002,
    "tests": 2,
    "invocation": "hook:SessionStart"
   },
@@ -10426,8 +10435,8 @@
    "path": "skills/hooks/standing-sessions.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 418,
-   "bytes": 18622,
+   "lines": 419,
+   "bytes": 18797,
    "tests": 5,
    "invocation": "hook:SessionStart"
   },
@@ -12643,6 +12652,7 @@
     "skills/hooks/invoke-session-logging.sh",
     "skills/hooks/machine-paths.py",
     "skills/hooks/mcp-fail-hint.sh",
+    "skills/hooks/memory.py",
     "skills/hooks/merge-gate.py",
     "skills/hooks/merge-method-guard.sh",
     "skills/hooks/partial-fetches.py",
@@ -20280,6 +20290,11 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/memory.py",
+   "to": "skills/hooks/strings_file.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/merge-gate.py",
    "to": "skills/hooks/doc-route.py",
    "kind": "calls"
@@ -20341,6 +20356,11 @@
   },
   {
    "from": "skills/hooks/standing-context.py",
+   "to": "skills/hooks/memory.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-context.py",
    "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
@@ -20362,6 +20382,11 @@
   {
    "from": "skills/hooks/standing-sessions.py",
    "to": "skills/hooks/hook_log.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/standing-sessions.py",
+   "to": "skills/hooks/memory.py",
    "kind": "calls"
   },
   {

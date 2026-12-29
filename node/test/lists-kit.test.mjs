@@ -418,7 +418,7 @@ test('the asking session is named by its seat when it is a standing one, else by
   assert.deepEqual(['5b1e176c', 'session_01Ug8CXADM9gNAysPyjTAzMs', ''].map(L.sessionEmoji), ['⛺', '⛺', ''], 'one mark for every session that is not standing');
 });
 
-// The Finds rows (hits) are drawn as skills/find-session/finds.py prints them
+// The Finds rows (hits) are drawn as skills/find/finds.py prints them
 // for the reply: each kit row, written back as markdown, must equal finds.py's
 // row() for the same hit, so the two can only drift by failing here.
 test("a find's hit rows match finds.py's block, glyph by kind, five then +N more", () => {
@@ -435,7 +435,7 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     { kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' },
   ];
   const md = (r) => (r.glyph ? r.glyph + ' ' : '') + '[' + (r.code ? '`' + r.label + '`' : r.label) + '](' + r.href + ')' + (r.after ? ' ' + r.after : '');
-  const [printed, block] = py('skills/find-session/finds.py', '[[m.row(h) for h in args], m.block({"text": "t", "hits": args})]', { args: hits });
+  const [printed, block] = py('skills/find/finds.py', '[[m.row(h) for h in args], m.block({"text": "t", "hits": args})]', { args: hits });
   const all = L.hitRows({ hits }, true);
   // The one row that may differ: a session with no glyph of its own is ⛺ in
   // the app, and finds.py prints 💬 until web-tools#2310 merges.

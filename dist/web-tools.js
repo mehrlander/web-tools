@@ -10967,7 +10967,7 @@ ${ROWS('h')}\n\
                           : (c.edits || []).length + ((c.edits || []).length === 1 ? ' edit: ' : ' edits: ') + del + ' words out, ' + add + ' in'\n\
                             + (mainWords != null ? ', of ' + mainWords + ' on main' : '') };\n\
  \n\
- \n\
+\n\
  \n\
         const base = f.path.split('/').pop(), dk = window.DocKinds?.of(f.path), dir = dirOf(f.path);\n\
         const name = dk ? dk.name : base;\n\
@@ -53654,7 +53654,28 @@ document.addEventListener('alpine:init', function() {\n\
         const box = this.$refs.doc;\n\
         if (!box || this.shown === at && box.firstChild) return;\n\
         this.shown = at; box.replaceChildren();\n\
-        if (at) window.Alpine.nextTick(() => { if (this.shown === at) this.mountFile(at, box); });\n\
+        if (at) window.Alpine.nextTick(() => { if (this.shown === at) this.tab === 'memory' ? this.mountMemory(at, box) : this.mountFile(at, box); });\n\
+      },\n\
+\n\
+      mountMemory(at, box) {\n\
+        const [repo, path] = at.split(/:(.*)/s), el = document.createElement('div');\n\
+        el.className = 'h-full overflow-y-auto px-4 sm:px-6 pb-8 pt-1';\n\
+        el.dataset.personaMemory = at;\n\
+        box.append(el);\n\
+        return window.__job('Personas: a memory', { cause: 'tap' }, async () => {\n\
+          try {\n\
+            const { text } = await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path);\n\
+            const memory = JSON.parse(text), day = (d) => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
+            el.innerHTML = [['insights', 'Insights', 'ph-sparkle'], ['owner', 'The owner', 'ph-user'], ['mistakes', 'Mistakes to avoid', 'ph-warning']]\n\
+              .filter(([k]) => memory[k]?.length).map(([k, title, icon]) => `<section class=\"pt-3\" data-memory-list=\"${k}\">\n\
+                <h2 class=\"flex items-center gap-2 pb-1 text-sm font-medium text-base-content/60\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i>${title}</h2>\n\
+                <ul class=\"divide-y divide-base-200\" data-pattern=\"list\">${memory[k].map(e => `<li class=\"py-2.5 text-base\" data-part=\"item\" data-memory-entry=\"${esc(e.id)}\">${window.markdownHtml.line(e.text)}\n\
+                  <span class=\"whitespace-nowrap text-sm text-base-content/50\" data-title-tip=\"${esc((e.seen || []).join(', '))}\">${esc((e.seen || []).map(day).join(', '))}</span></li>`).join('')}</ul></section>`).join('')\n\
+              || '<p class=\"pt-3 text-base text-base-content/60\">No entries yet.</p>';\n\
+          } catch (e) {\n\
+            el.innerHTML = `<p class=\"pt-3 text-base text-error\">${esc('Could not load it: ' + window.GH.why(e))}</p>`;\n\
+          }\n\
+        });\n\
       },\n\
       mountFile(at, box) {\n\
         const [repo, path] = at.split(/:(.*)/s), el = document.createElement('div');\n\
@@ -139454,7 +139475,7 @@ window.FabTuck = {\n\
   const sessionEmoji = (key) => (key ? '⛺' : '');\n\
 \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -158097,7 +158118,7 @@ ${body.outerHTML}\n\
         tabs: [\n\
           has('role.md') && { k: 'role', n: 'Role', i: 'ph-identification-card', at: HOME + ':' + dir + 'role.md' },\n\
           resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
-          has('memory.md') && { k: 'memory', n: 'Memory', i: 'ph-brain', at: HOME + ':' + dir + 'memory.md' },\n\
+          has('memory.json') && { k: 'memory', n: 'Memory', i: 'ph-brain', at: HOME + ':' + dir + 'memory.json' },\n\
           m.sheet && { k: 'sheet', n: 'Sheet', i: 'ph-quotes', at: m.sheet },\n\
           m.agent && { k: 'agent', n: 'Subagent', i: 'ph-robot', at: HUB + ':skills/agents/' + m.agent.split(':').pop() + '.md' },\n\
         ].filter(Boolean) };\n\
@@ -158106,7 +158127,7 @@ ${body.outerHTML}\n\
 \n\
     const folk = new Set(members.map(m => m.name)), charter = (p) => HOME + ':programs/' + p + '/README.md';\n\
     const seat = (s, at, more) => {\n\
-      const reads = (s.context || []).map(addressOf), memory = reads.find(a => /\\/memory\\.md$/.test(a));\n\
+      const reads = (s.context || []).map(addressOf), memory = reads.find(a => /\\/memory\\.json$/.test(a));\n\
       const resources = reads.filter(a => a !== memory).map(a => ({ at: a, for: '', label: labelOf(a), icon: iconOf(a), reloads: true }));\n\
       return { name: s.name, member: true, label: s.label || s.name, emoji: s.emoji || '', icon: '', motto: '', figure: '', line: '', under: '', session: s.session || '', resources, ...more,\n\
         tabs: [\n\

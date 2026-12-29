@@ -758,6 +758,7 @@ alpineComponents/personas/read-again,lib/alpineComponents/personas.js,32,title-t
 alpineComponents/personas/open-as-a-page,lib/alpineComponents/personas.js,136,title-tip,literal,Open as a page,,4,
 alpineComponents/personas/all-personas,lib/alpineComponents/personas.js,152,title-tip,literal,All personas,,2,
 alpineComponents/personas/read-again-by-the-session-at-start-and-after-eac,lib/alpineComponents/personas.js,184,title-tip,literal,Read again by the session at start and after each compaction,,11,
+alpineComponents/personas/esc-e-seen-join,lib/alpineComponents/personas.js,221,title-tip,expression,,"${esc((e.seen || []).join(', '))}",,
 alpineComponents/powershell-file/a-title,lib/alpineComponents/powershell-file.js,64,title-tip,expression,,a.title,,
 alpineComponents/powershell-file/file-actions,lib/alpineComponents/powershell-file.js,67,title-tip,literal,File actions,,2,
 alpineComponents/powershell-outpost-view/statusof-path-short,lib/alpineComponents/powershell-outpost-view.js,82,title-tip,expression,,statusOf(${path}).short,,
