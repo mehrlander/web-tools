@@ -16,7 +16,7 @@ const readme = ['## Roster', '| Group | First | Second |', '| --- | --- | --- |'
   '### Data display', '| Persona | Sheet | Best for |', '| --- | --- | --- |', '| Darrell Huff | [huff.md](huff.md) | Misleading charts |'].join('\n');
 const agents = 'id,kind,team,path,icon,role\nportable:critic,definition,critic,skills/agents/critic.md,,Criticizes\n'
   + 'portable:closer,definition,panel,skills/agents/closer.md,i.svg,Closes\nx:reader,inline,,skills/x/SKILL.md,,Reads\n';
-const config = { programs: [{ name: 'words', label: 'Words', emoji: '🖋️', session: 'session_01Words', scope: 'the words', context: ['facets', HOME + ':programs/words/memory.md'] },
+const config = { programs: [{ name: 'words', label: 'Words', emoji: '🖋️', session: 'session_01Words', scope: 'the words', context: ['facets', HOME + ':programs/words/memory.json'] },
     { name: 'idle', label: 'Idle' }],
   standing: [{ name: 'hand', label: 'Hand', emoji: '📜', session: 'session_01Cast', page: 'personas/hand/role.md', context: [HUB + ':docs/house-policies.md'] }] };
 const tree = ['hand/persona.json', 'hand/role.md', 'diderot/persona.json', 'README.md', 'sparks.md', 'sagan.md'];
@@ -24,7 +24,8 @@ const gh = fakeGH({
   files: { [HOME + ':personas/hand/persona.json']: JSON.stringify(hand), [HOME + ':personas/README.md']: readme,
     [HOME + ':personas/diderot/persona.json']: JSON.stringify({ name: 'diderot', label: 'Diderot', emoji: '🗄️', figure: 'An editor.' }),
     [HOME + ':personas/sparks.md']: '# Sparks\n\n## Sagan\n\n*Wonder, then the evidence.*\n\nSheet: [sagan.md](sagan.md)\n', [HUB + ':docs/agents.csv']: agents,
-    ...Object.fromEntries(['personas/hand/role.md', 'personas/sagan.md', 'programs/words/README.md', 'programs/words/memory.md'].map(p => [HOME + ':' + p, '# A document'])) },
+    ...Object.fromEntries(['personas/hand/role.md', 'personas/sagan.md', 'programs/words/README.md'].map(p => [HOME + ':' + p, '# A document'])),
+    [HOME + ':programs/words/memory.json']: JSON.stringify({ insights: [], owner: [{ id: 'a1', text: 'Likes `short` rows.', seen: ['2026-12-24'] }], mistakes: [] }) },
   answers: { 'GET git/trees/main:personas': { tree: tree.map(path => ({ type: 'blob', path })) } },
 });
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/' });
@@ -59,7 +60,9 @@ test('a pick shows the persona under the list, and its card opens it as a page',
   const shown = card().querySelector('[data-persona="words"]');
   assert.deepEqual([...shown.querySelectorAll('[data-persona-tab]')].map(b => b.dataset.personaTab), ['role', 'resources', 'memory']);
   shown.querySelector('[data-persona-tab="memory"]').click();
-  await until(() => shown.querySelector(`[data-persona-file="${HOME}:programs/words/memory.md"]`), 'the memory');
+  await until(() => shown.querySelector('[data-memory-entry="a1"]'), 'the memory');
+  assert.match(shown.querySelector('[data-memory-list="owner"]').textContent, /The owner\s+Likes short rows\.\s+Dec 24/);
+  assert.equal(shown.querySelectorAll('[data-memory-list]').length, 1, 'an empty list is left out');
   assert.equal(app.personaTab, '', 'a card\'s tab stays out of the address');
   assert.match(el.querySelector('[data-persona-open]').getAttribute('href'), /view=personas&persona=words$/);
   el.querySelector('[data-persona-open]').click();
