@@ -411,12 +411,12 @@ function laidOut(html, shift = 0) {
   root.innerHTML = html;
   window.document.body.append(root);
   const control = root.querySelector('[data-control]'), menu = root.querySelector('[data-menu]');
-  const at = { left: 300, top: 100 };
+  const at = { left: 300, top: 100, height: 90 };
   let open = true;
   control.getBoundingClientRect = () => ({ left: at.left, right: at.left + 40, width: 40, top: at.top, bottom: at.top + 20 });
   menu.getBoundingClientRect = () => ({ left: parseFloat(menu.style.left) + shift, width: 200, top: parseFloat(menu.style.top) + shift });
   menu.getClientRects = () => (open ? [{}] : []);
-  for (const [k, v] of [['offsetWidth', 200], ['offsetHeight', 90], ['scrollHeight', 90]]) Object.defineProperty(menu, k, { value: v });
+  for (const [k, get] of [['offsetWidth', () => 200], ['offsetHeight', () => at.height], ['scrollHeight', () => at.height]]) Object.defineProperty(menu, k, { get });
   return { root, control, menu, at, show: (on) => { open = on; }, where: () => [menu.style.left, menu.style.top] };
 }
 const PAIR = '<button data-control>Menu</button><ul data-menu><li>One</li></ul>';
@@ -438,6 +438,19 @@ test('a held menu stands at its control, and follows it through a scroll and a r
   window.dispatchEvent(new window.Event('resize'));
   assert.deepEqual(m.where(), ['8px', '84px']);
   m.root.remove();
+});
+
+test('a menu that opened above stays above as filtering shortens it', () => {
+  const m = laidOut(PAIR);
+  m.at.top = 500; m.at.height = 300;
+  const held = PanelTip.hold(m.menu, m.control);
+  assert.equal(m.where()[1], '196px', 'no room below, so its bottom edge is 4px over the control');
+  m.at.height = 90;
+  held.place();
+  assert.equal(m.where()[1], '406px');
+  m.show(false); held.place(); m.show(true); held.place();
+  assert.equal(m.where()[1], '524px', 'opened again, it takes the side with room');
+  held.detach(); m.root.remove();
 });
 
 test('under an ancestor that fixed is measured from, the menu still stands at its control', () => {

@@ -154342,20 +154342,23 @@ window.PageStorage = {\n\
     holds.get(el)?.detach();\n\
     const find = () => { const a = typeof anchor === 'function' ? anchor() : anchor; return a?.nodeType && !a.isConnected ? null : a; };\n\
     const showing = () => el.isConnected && el.getClientRects().length > 0;\n\
-    let size = '';\n\
+    let size = '', above = false;\n\
     const placeNow = () => {\n\
-      if (!showing()) { size = ''; return; }\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
       const a = find();\n\
       if (!a) return;\n\
-      const inner = el.scrollTop;\n\
-      put(a, el, typeof opts === 'function' ? opts() : opts);\n\
-      if (el.scrollTop !== inner) el.scrollTop = inner;\n\
+\n\
+\n\
+      const scrolled = [el, ...el.querySelectorAll('*')].filter((n) => n.scrollTop).map((n) => [n, n.scrollTop]);\n\
+      const o = typeof opts === 'function' ? opts() : opts;\n\
+      above = !!put(a, el, above ? { ...o, prefer: 'above' } : o)?.above;\n\
+      for (const [n, top] of scrolled) if (n.scrollTop !== top) n.scrollTop = top;\n\
       size = el.offsetWidth + ' ' + el.offsetHeight;\n\
     };\n\
 \n\
  \n\
     const sizes = window.ResizeObserver ? new window.ResizeObserver(() => {\n\
-      if (!showing()) { size = ''; return; }\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
       if (size === el.offsetWidth + ' ' + el.offsetHeight) return;\n\
       sizes.disconnect();\n\
       placeNow();\n\
@@ -171946,6 +171949,7 @@ window.ProgramTalk = {\n\
       return;\n\
     }\n\
     const r = el.getBoundingClientRect();\n\
+    if (anchor) { const a = anchor.getBoundingClientRect(); x = align === 'end' ? a.right - r.width : a.left; y = a.bottom + 4; }\n\
     const w = window.innerWidth, hgt = window.innerHeight;\n\
     el.style.left = Math.round(Math.min(Math.max(8, x), Math.max(8, w - r.width - 8))) + 'px';\n\
     el.style.top = Math.round(Math.min(Math.max(8, y), Math.max(8, hgt - r.height - 8))) + 'px';\n\
