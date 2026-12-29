@@ -10995,6 +10995,10 @@
     --tw-leading: var(--leading-tight);
     line-height: var(--leading-tight);
   }
+  .\!font-normal {
+    --tw-font-weight: var(--font-weight-normal) !important;
+    font-weight: var(--font-weight-normal) !important;
+  }
   .font-black {
     --tw-font-weight: var(--font-weight-black);
     font-weight: var(--font-weight-black);
@@ -11113,6 +11117,9 @@
   }
   .\!text-base-content {
     color: var(--color-base-content) !important;
+  }
+  .\!text-inherit {
+    color: inherit !important;
   }
   .\!text-primary {
     color: var(--color-primary) !important;
@@ -11670,6 +11677,9 @@
         text-decoration-line: underline;
       }
     }
+  }
+  .\!no-underline {
+    text-decoration-line: none !important;
   }
   .line-through {
     text-decoration-line: line-through;
@@ -13434,6 +13444,9 @@
     }
     .hover\:stroke-current:hover {
       stroke: currentcolor;
+    }
+    .hover\:\!text-primary:hover {
+      color: var(--color-primary) !important;
     }
     .hover\:text-base-content:hover {
       color: var(--color-base-content);
@@ -16878,6 +16891,10 @@
     }
     .pointer-coarse\:py-2\.5 {
       padding-block: calc(var(--spacing) * 2.5);
+    }
+    .pointer-coarse\:text-base {
+      font-size: var(--text-base);
+      line-height: var(--tw-leading, var(--text-base--line-height));
     }
     @layer daisyui.l1.l2 {
       .pointer-coarse\:tabs-sm {

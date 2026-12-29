@@ -134191,6 +134191,7 @@ window.FabTuck = {\n\
  \n\
 \n\
 \n\
+\n\
  \n\
  \n\
  \n\
@@ -134491,34 +134492,57 @@ window.FabTuck = {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
   const KINDS = { correct: ['ph-flag', 'text-orange-600', 'Correct'], clarify: ['ph-wrench', 'text-sky-700', 'Clarify'] };\n\
-  function reasons(e) {\n\
-    const ns = Array.isArray(e?.notes) ? e.notes.filter((n) => String(n?.text || '').trim())\n\
-      : String(e?.why || '').trim() ? [{ text: e.why }] : [];\n\
-    return ns.map((n) => { const k = KINDS[n.kind] || ['ph-dot-outline', 'text-base-content/50', ''];\n\
-      return '<div class=\"flex gap-2\"><i class=\"ph-bold ' + k[0] + ' ' + k[1] + ' mt-0.5 shrink-0\"></i><span>'\n\
-        + (k[2] ? '<b class=\"font-medium\">' + k[2] + ':</b> ' : '') + esc(String(n.text).trim()) + '</span></div>'; }).join('');\n\
+  const said = (x) => String(x || '').trim();\n\
+  function reasons(c, i) {\n\
+    const e = c.edits?.[i] || {}, n = (c.edits || []).length;\n\
+    const ns = Array.isArray(e.notes) ? e.notes.filter((x) => said(x?.text)) : [];\n\
+    const lines = ns.length ? ns : said(e.why) ? [{ text: e.why }] : n === 1 && said(c.question) ? [{ text: c.question }] : [];\n\
+    if (!lines.length) return '<div class=\"text-base-content/50\">No line written about edit ' + (i + 1) + ' of ' + n + '.</div>';\n\
+    return lines.map((x) => { const k = KINDS[x.kind];\n\
+      return '<div class=\"flex gap-2\">' + (k ? '<i class=\"ph-bold ' + k[0] + ' ' + k[1] + ' mt-0.5 shrink-0\"></i>' : '') + '<span class=\"min-w-0\">'\n\
+        + (k ? '<b class=\"font-medium\">' + k[2] + ':</b> ' : '') + esc(said(x.text)) + '</span></div>'; }).join('');\n\
   }\n\
-  function togglePanel(box, sec, c, i) {\n\
-    const had = sec.querySelector('[data-held-edit-panel]');\n\
-    if (had) { had.remove(); return; }\n\
-    const s = state(c), why = reasons(c.edits?.[i]);\n\
-    const p = document.createElement('div');\n\
-    p.dataset.heldEditPanel = c.id + ':' + i;\n\
-    p.className = 'not-prose mx-2 mb-2 mt-1 flex flex-col gap-2 rounded-box border border-orange-500/30 bg-base-100 p-3 text-sm shadow-sm';\n\
-    p.innerHTML = (c.question ? '<div class=\"font-medium\">' + esc(c.question) + '</div>' : '')\n\
-      + (why ? '<div class=\"flex flex-col gap-1 text-base-content/80\">' + why + '</div>'\n\
-        : '<div class=\"text-base-content/50\">The call gives no reason for this edit.</div>')\n\
-      + '<textarea rows=\"2\" data-act-note class=\"textarea textarea-bordered textarea-sm w-full\" placeholder=\"Your note on edit '\n\
-      + (i + 1) + '\"></textarea>'\n\
-      + '<div class=\"flex items-center justify-end\">'\n\
-      + '<button type=\"button\" data-act-close class=\"btn btn-xs btn-ghost btn-square\" aria-label=\"Close\"><i class=\"ph ph-x\"></i></button></div>';\n\
+  function backstory(c) {\n\
+    const P = c.proposition, many = (c.edits || []).length > 1;\n\
+    const lines = [...new Set([many ? said(c.question) : '', said(c.why)])].filter(Boolean);\n\
+    const page = (path) => (window.SITE_ROOT || 'https://mehrlander.github.io/web-tools/') + path;\n\
+    const link = (href, inner, tip) => '<a target=\"_blank\" rel=\"noopener\" class=\"inline-flex min-w-0 cursor-pointer items-center gap-1 !font-normal !text-inherit !no-underline hover:!text-primary\" href=\"' + esc(href) + '\" aria-label=\"' + esc(tip) + '\">' + inner + '</a>';\n\
+    const at = c.created ? new Date(c.created) : null;\n\
+    const from = [\n\
+      P ? link(page('pages/matter.html#id=' + P.n), '<span class=\"shrink-0\">' + esc((P.animal || 'Proposition') + ' ' + P.n) + '</span><span class=\"truncate\">' + esc(P.title || '') + '</span>', 'Open proposition ' + P.n) : '',\n\
+      c.session ? link(window.RepoAddress?.session?.(c.session) || '#', '<i class=\"ph ph-chat-circle text-base\"></i>' + (at && !isNaN(at) ? esc(at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : 'Session'), 'Open the session that wrote it') : '',\n\
+    ].filter(Boolean);\n\
+    if (!lines.length && !from.length) return '';\n\
+    return '<div class=\"flex flex-col gap-1 border-t border-base-200 pt-2\" data-held-edit-backstory>'\n\
+      + '<div class=\"flex items-center gap-1 text-xs text-base-content/50\"><i class=\"ph ph-clock-counter-clockwise text-sm\"></i>Backstory</div>'\n\
+      + lines.map((t) => '<div class=\"text-base-content/80\">' + esc(t) + '</div>').join('')\n\
+      + (from.length ? '<div class=\"flex items-center justify-between gap-3 text-xs text-base-content/60\">' + from.join('') + '</div>' : '') + '</div>';\n\
+  }\n\
+  let shut = null;\n\
+  function togglePanel(sec, chip, c, i) {\n\
+    const id = c.id + ':' + i, had = sec.querySelector('[data-held-edit-panel]');\n\
+    shut?.();\n\
+    if (had) return;\n\
+    const s = state(c), p = document.createElement('div');\n\
+    p.dataset.heldEditPanel = id;\n\
+    p.className = 'not-prose z-50 flex w-[22rem] max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-box border border-orange-500/30 bg-base-100 p-3 text-sm shadow-lg';\n\
+    p.innerHTML = '<div class=\"flex flex-col gap-1 font-medium\">' + reasons(c, i) + '</div>' + backstory(c)\n\
+      + '<textarea rows=\"2\" data-act-note class=\"textarea textarea-bordered textarea-sm w-full shrink-0 pointer-coarse:text-base\" placeholder=\"Your note on edit '\n\
+      + (i + 1) + '\"></textarea>';\n\
     const ta = p.querySelector('textarea');\n\
     ta.value = s.notes?.[i] || '';\n\
     ta.addEventListener('input', () => { const t = state(c); (t.notes ||= [])[i] = ta.value; save(c, t); });\n\
-    p.addEventListener('click', (ev) => { if (ev.target.closest('[data-act-close]')) p.remove(); });\n\
     sec.append(p);\n\
+ \n\
+\n\
+    const held = window.PanelTip?.hold(p, () => chip.querySelector('[data-act=\"call\"]'));\n\
+    held?.place();\n\
+    const way = window.PanelTip?.wire(p, { onClose: () => shut?.(), stale: false, label: 'held edit',\n\
+      except: ['[data-held-edit=\"' + id + '\"] [data-act=\"call\"]'] });\n\
+    const mine = shut = () => { held?.detach(); way?.detach(); p.remove(); if (shut === mine) shut = null; };\n\
   }\n\
 \n\
   async function open(D, box, el, e, c, i, repaint) {\n\
@@ -134546,7 +134570,7 @@ window.FabTuck = {\n\
       const b = ev.target.closest('[data-act]');\n\
       if (!b) return;\n\
       ev.stopPropagation();\n\
-      if (b.dataset.act === 'call') { togglePanel(box, sec, c, i); return; }\n\
+      if (b.dataset.act === 'call') { togglePanel(sec, chip, c, i); return; }\n\
       const s = state(c);\n\
       s.decisions[i] = s.decisions[i] === b.dataset.act ? 'open' : b.dataset.act;\n\
       save(c, s);\n\
@@ -134575,6 +134599,8 @@ window.FabTuck = {\n\
       if (!window.DocReleases) await load('kits/doc-releases.js');\n\
       if (!window.mdDiff) await load('kits/md-diff.js');\n\
       if (!window.CallAnswer) await load('kits/call-answer.js');\n\
+      if (!window.PanelTip) await load('kits/panel-tip.js');\n\
+      if (!window.RepoAddress) await load('kits/repo-address.js');\n\
       calls = opts.record ? [opts.record] : await window.DocReleases.list({ token });\n\
       lost = window.GH.leftOut?.(calls.unread, 'held record') || null;\n\
     } catch (e) {\n\
@@ -143397,7 +143423,26 @@ window.FabTuck = {\n\
 \n\
       const doc = el.ownerDocument;\n\
       doc.addEventListener('click', onTap, true);\n\
-      r.unbind = () => doc.removeEventListener('click', onTap, true);\n\
+ \n\
+\n\
+      let press = null;\n\
+      const onTouch = (e) => {\n\
+        const t = e.changedTouches?.[0];\n\
+        press = t && e.touches.length < 2 ? { e, at: e.timeStamp, detail: 1, target: e.target, clientX: t.clientX, clientY: t.clientY } : null;\n\
+      };\n\
+      const onLift = (e) => {\n\
+        const t = e.changedTouches?.[0], p = press;\n\
+        press = null;\n\
+        if (p && t && p.e.defaultPrevented && e.timeStamp - p.at < 700\n\
+          && Math.hypot(t.clientX - p.clientX, t.clientY - p.clientY) < 10) onTap(p);\n\
+      };\n\
+      doc.addEventListener('touchstart', onTouch, { capture: true, passive: true });\n\
+      doc.addEventListener('touchend', onLift, { capture: true, passive: true });\n\
+      r.unbind = () => {\n\
+        doc.removeEventListener('click', onTap, true);\n\
+        doc.removeEventListener('touchstart', onTouch, true);\n\
+        doc.removeEventListener('touchend', onLift, true);\n\
+      };\n\
     } else {\n\
  \n\
 \n\
