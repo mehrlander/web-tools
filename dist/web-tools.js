@@ -53188,112 +53188,76 @@ else document.addEventListener('alpine:init', registerPathPicker);\n\
 ",
   "lib/alpineComponents/personas.js": "\n\
 \n\
-\n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
 document.addEventListener('alpine:init', function() {\n\
-  const WHERE = 'alpineComponents/personas.js';\n\
+  const WHERE = 'alpineComponents/personas.js', esc = (s) => window.esc(s);\n\
   Alpine.data('personas', function() {\n\
+    let swiper = null;\n\
     return {\n\
-      description: 'Personas view: the cabinet, the writing voices, the analysis lenses and the subagents, and a page for each with its role, resources, memory or sheet',\n\
-      groups: [], loading: false, err: '', left: '', shown: '',\n\
+      description: 'Personas view: the cabinet, the program sessions, the writing voices, the analysis lenses and the subagents as a list with a detail, and a page for each with its role, resources, memory or sheet',\n\
+      groups: [], loading: false, err: '', left: '',\n\
 \n\
       template: `\n\
         <div class=\"h-full\" data-shown=\"list\">\n\
           <template x-if=\"!hasToken()\"><p class=\"p-6 text-base text-base-content/60\">Save a GitHub token to read the personas: they are in a private repository.</p></template>\n\
           <template x-if=\"hasToken() && !name\">\n\
-            <section class=\"h-full overflow-y-auto px-4 sm:px-6 pb-8\" data-at=\"personas-list\">\n\
-              <header class=\"flex items-center gap-3 py-3\" data-part=\"title\">\n\
+            <section class=\"flex h-full min-h-0 flex-col\" data-at=\"personas-list\">\n\
+              <header class=\"flex shrink-0 items-center gap-3 px-4 py-2\" data-part=\"title\">\n\
                 <h1 class=\"text-xl font-bold\">Personas</h1>\n\
-                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"groups.reduce((n, g) => n + g.rows.length, 0)\"></span>\n\
+                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"rows.length\"></span>\n\
                 <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-lg\"></i></button>\n\
               </header>\n\
-              <p x-show=\"err\" class=\"text-base text-error break-words\" x-text=\"err\"></p>\n\
-              <p x-show=\"left\" class=\"text-base text-error break-words\" x-text=\"left\"></p>\n\
-              <p x-show=\"loading && !groups.length\" class=\"text-base text-base-content/60\">Loading…</p>\n\
-              <div class=\"flex flex-col gap-6\">\n\
-                <template x-for=\"g in groups\" :key=\"g.key\">\n\
-                  <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
-                    <h2 class=\"flex items-center gap-2 pb-2 text-base font-semibold\"><i class=\"ph text-lg text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
-                    <div class=\"grid gap-2 sm:grid-cols-2 xl:grid-cols-3\">\n\
+              <p x-show=\"err\" class=\"px-4 text-base text-error break-words\" x-text=\"err\"></p>\n\
+              <p x-show=\"left\" class=\"px-4 text-base text-error break-words\" x-text=\"left\"></p>\n\
+              <p x-show=\"loading && !groups.length\" class=\"px-4 text-base text-base-content/60\">Loading…</p>\n\
+              <div x-ref=\"root\" x-init=\"$nextTick(() => attach())\" x-show=\"groups.length\" data-pattern=\"linked-swiper\">\n\
+                <div x-ref=\"list\" role=\"listbox\" aria-label=\"Personas\" data-part=\"list\">\n\
+                  <template x-for=\"g in groups\" :key=\"g.key\">\n\
+                    <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
+                      <h2 class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
                       <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
-                        <button type=\"button\" @click=\"open(p)\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
-                                class=\"flex min-w-0 items-start gap-3 rounded-lg p-3 text-left hover:bg-base-200\" :class=\"p.member ? 'bg-base-200/60' : ''\">\n\
-                          <span x-show=\"p.emoji\" class=\"shrink-0 text-2xl leading-7\" x-text=\"p.emoji\"></span>\n\
-                          <img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-7 shrink-0\">\n\
+                        <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
+                             class=\"flex cursor-pointer items-start gap-3 border-b border-base-200 px-4 py-2 hover:bg-base-200/60 aria-selected:bg-primary/10\">\n\
+                          <span x-show=\"p.emoji\" class=\"w-7 shrink-0 text-center text-xl leading-6\" x-text=\"p.emoji\"></span>\n\
+                          <img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-6 shrink-0\">\n\
                           <span class=\"min-w-0 flex-1\">\n\
-                            <span class=\"flex flex-wrap items-baseline gap-x-2\"><span class=\"text-base font-semibold\" x-text=\"p.label\"></span><span class=\"text-sm text-base-content/60\" x-text=\"p.under\"></span></span>\n\
-                            <span class=\"block break-words text-sm text-base-content/70\" x-text=\"p.line\"></span>\n\
+                            <span class=\"flex items-baseline gap-x-2\"><span class=\"shrink-0 text-base font-medium\" x-text=\"p.label\"></span><span class=\"truncate text-sm text-base-content/60\" x-text=\"p.under\"></span></span>\n\
+                            <span class=\"block truncate text-sm text-base-content/70\" x-text=\"p.line\"></span>\n\
                           </span>\n\
-                        </button>\n\
+                        </div>\n\
                       </template>\n\
-                    </div>\n\
-                  </section>\n\
-                </template>\n\
+                    </section>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-ref=\"card\" data-part=\"detail\" @click=\"onOpen($event)\"></div>\n\
               </div>\n\
             </section>\n\
           </template>\n\
           <template x-if=\"hasToken() && name\">\n\
-            <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\">\n\
-              <header class=\"shrink-0 px-4 sm:px-6 pt-3\">\n\
-                <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2\">\n\
-                  <div class=\"flex min-w-0 items-center gap-2.5\" data-part=\"title\">\n\
-                    <button type=\"button\" @click=\"open(null)\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"All personas\" data-title-tip=\"All personas\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
-                    <span x-show=\"p?.emoji\" class=\"text-2xl\" x-text=\"p?.emoji\"></span>\n\
-                    <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\">\n\
-                    <h1 class=\"truncate text-xl font-bold\" x-text=\"p?.label || name\"></h1>\n\
-                  </div>\n\
-                  <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-slot=\"frame:tabs\">\n\
-                    <template x-for=\"t in tabs\" :key=\"t.k\">\n\
-                      <button type=\"button\" role=\"tab\" @click=\"setTab(t.k)\" :aria-selected=\"tab === t.k\" :data-persona-tab=\"t.k\"\n\
-                              class=\"flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium\"\n\
-                              :class=\"tab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"><i class=\"ph hidden text-base sm:inline\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
-                    </template>\n\
-                  </div>\n\
-                </div>\n\
-                <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
-                  <span x-show=\"p?.motto\" class=\"italic\" x-text=\"p?.motto\"></span>\n\
-                  <span x-show=\"p?.figure\" x-text=\"p?.figure\"></span>\n\
-                  <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
-                    <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
-                  </template>\n\
-                  <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
-                </div>\n\
-              </header>\n\
-              <p x-show=\"err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err\"></p>\n\
-              <p x-show=\"loading && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">Loading…</p>\n\
-              <p x-show=\"!loading && !err && groups.length && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No persona has this name.</p>\n\
-              <p x-show=\"p?.member && !tabs.length\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No role page or resources yet.</p>\n\
-              <ul x-show=\"tab === 'resources'\" class=\"min-h-0 grow divide-y divide-base-200 overflow-y-auto px-4 sm:px-6 pb-8 pt-3\" data-at=\"persona-resources\" data-pattern=\"list\">\n\
-                <template x-for=\"r in p?.resources || []\" :key=\"r.at\">\n\
-                  <li><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
-                    <i class=\"ph mt-0.5 text-xl text-base-content/60\" :class=\"r.icon\"></i>\n\
-                    <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" x-text=\"r.label\"></span>\n\
-                      <span class=\"block break-words text-sm text-base-content/70\" x-text=\"r.for\"></span></span>\n\
-                    <span x-show=\"r.reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
-                  </button></li>\n\
-                </template>\n\
-              </ul>\n\
-              <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc></div>\n\
-            </section>\n\
+            <div class=\"h-full\" x-data=\"personaPage($data)\"></div>\n\
           </template>\n\
         </div>`,\n\
 \n\
       init() {\n\
         window.mountTemplate(this);\n\
         window.ViewDeclarations?.declare?.('personas', { model: {}\n\
- \n\
-\n\
-\n\
 \n\
  \n\
+\n\
+\n\
+\n\
 \n\
  \n\
  \n\
@@ -53308,15 +53272,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       hasToken() { return !!window.__app?.hasToken?.(); },\n\
       get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
+      get rows() { return this.groups.flatMap(g => g.rows); },\n\
+      rowOf(name) { return this.rows.find(p => p.name === name) || null; },\n\
+      get item() { return this.rowOf(window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
       get name() { return window.__app?.personaName || ''; },\n\
-      get p() { return this.groups.flatMap(g => g.rows).find(p => p.name === this.name) || null; },\n\
-      get tabs() { return this.p?.tabs || []; },\n\
-      get tab() { const asked = window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
-      get doc() { return this.tabs.find(t => t.k === this.tab)?.at || ''; },\n\
-      open(p) { window.__app?.goPersona?.(p?.name || ''); },\n\
-      setTab(k) { window.__app?.goPersona?.(this.name, k); },\n\
-      openProgram(name) { window.__app?.goProgram?.(name); },\n\
-\n\
       load(cause = 'arrival') { if (this.hasToken()) return window.__job('Personas', { cause }, () => this.read()); },\n\
       async read() {\n\
         this.loading = true; this.err = ''; this.left = '';\n\
@@ -53324,12 +53283,107 @@ document.addEventListener('alpine:init', function() {\n\
           if (!window.Personas) await window.gh.load('kits/personas.js', { retry: true });\n\
           const { groups, unread } = await window.Personas.read({ token: window.TOKEN, config: this.config });\n\
           this.groups = groups;\n\
+          this.$nextTick(() => swiper?.mount());\n\
           this.left = unread.length ? 'Not read: ' + unread.map(u => u.id).join(', ') : '';\n\
         } catch (e) {\n\
           this.err = 'The personas could not be read: ' + window.GH.why(e);\n\
           window.__note?.(e, { where: WHERE, why: 'The personas are shown as last read' });\n\
         } finally { this.loading = false; }\n\
       },\n\
+\n\
+\n\
+      async attach() {\n\
+        const { root, list, card } = this.$refs;\n\
+        for (const [has, k] of [['swipeDeck', 'swipe-deck'], ['dragSplitter', 'drag-splitter'], ['linkedSwiper', 'linked-swiper']])\n\
+          if (!window[has]) await window.gh.load('kits/' + k + '.js', { retry: true });\n\
+        if (!root?.isConnected) return;\n\
+        swiper = window.linkedSwiper.attach({\n\
+          root, list, detail: card, key: 'persona-row', noun: 'persona', dragSplitter: 'personas-list', slim: true,\n\
+          listMax: 'max-h-[min(42dvh,26rem)]', innerClass: 'h-full w-full min-w-0', slidePad: '', slideScroll: false, preload: 0,\n\
+          ids: () => this.rows.map(p => p.name), sel: () => this.item,\n\
+          head: ({ i, n, tight }) => this.headHtml(this.rows[i], i, n, tight),\n\
+          body: (name, el) => {\n\
+            const box = document.createElement('div');\n\
+            box.className = 'h-full w-full min-w-0'; box.__view = this;\n\
+            box.setAttribute('x-data', 'personaPage($el.__view, ' + JSON.stringify(name) + ')');\n\
+            el.replaceChildren(box); window.Alpine.initTree(box);\n\
+          },\n\
+          release: (i, el) => { el.replaceChildren(); },\n\
+          onPick: (name) => window.__app?.setPersonaItem?.(name),\n\
+        });\n\
+      },\n\
+\n\
+      onOpen(ev) {\n\
+        const a = ev.target.closest('[data-persona-open]');\n\
+        if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;\n\
+        ev.preventDefault(); window.__app?.goPersona?.(a.dataset.personaOpen);\n\
+      },\n\
+      headHtml(p, i, n, tight) {\n\
+        if (!p) return '';\n\
+        const mark = p.emoji ? `<span class=\"mr-2 flex-none text-lg\">${esc(p.emoji)}</span>` : p.icon ? `<img src=\"${esc(p.icon)}\" alt=\"\" class=\"mr-2 size-5 flex-none\">` : '';\n\
+        const open = `<a href=\"${esc(window.RepoAddress.app({ view: 'personas', persona: p.name }))}\" data-persona-open=\"${esc(p.name)}\" class=\"btn btn-ghost btn-sm btn-square -my-1 flex-none\" aria-label=\"Open as a page\" data-title-tip=\"Open as a page\"><i class=\"ph ph-arrows-out-simple text-lg\"></i></a>`;\n\
+        return mark + window.linkedSwiper.head({ title: p.label }, i, n, 'persona', { tight, slim: true, beside: open });\n\
+      },\n\
+    };\n\
+  });\n\
+\n\
+ \n\
+\n\
+  Alpine.data('personaPage', function(view, fixed = '') {\n\
+    return {\n\
+      view, fixed, at: '', err: '', shown: '',\n\
+      template: `\n\
+        <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\">\n\
+          <header class=\"shrink-0 px-4\" :class=\"fixed ? 'pt-1' : 'sm:px-6 pt-3'\">\n\
+            <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2\">\n\
+              <div x-show=\"!fixed\" class=\"flex min-w-0 items-center gap-2.5\" data-part=\"title\">\n\
+                <button type=\"button\" @click=\"back()\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"All personas\" data-title-tip=\"All personas\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
+                <span x-show=\"p?.emoji\" class=\"text-2xl\" x-text=\"p?.emoji\"></span>\n\
+                <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\">\n\
+                <h1 class=\"truncate text-xl font-bold\" x-text=\"p?.label || name\"></h1>\n\
+              </div>\n\
+              <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-slot=\"frame:tabs\">\n\
+                <template x-for=\"t in tabs\" :key=\"t.k\">\n\
+                  <button type=\"button\" role=\"tab\" @click=\"setTab(t.k)\" :aria-selected=\"tab === t.k\" :data-persona-tab=\"t.k\"\n\
+                          class=\"flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium\"\n\
+                          :class=\"tab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"><i class=\"ph hidden text-base sm:inline\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+            </div>\n\
+            <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
+              <span x-show=\"p?.motto\" class=\"italic\" x-text=\"p?.motto\"></span>\n\
+              <span x-show=\"p?.figure\" x-text=\"p?.figure\"></span>\n\
+              <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
+                <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
+              </template>\n\
+              <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
+            </div>\n\
+          </header>\n\
+          <p x-show=\"err || view.err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err || view.err\"></p>\n\
+          <p x-show=\"view.loading && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">Loading…</p>\n\
+          <p x-show=\"!view.loading && !view.err && view.groups.length && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No persona has this name.</p>\n\
+          <p x-show=\"p?.member && !tabs.length\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No role page or resources yet.</p>\n\
+          <ul x-show=\"tab === 'resources'\" class=\"min-h-0 grow divide-y divide-base-200 overflow-y-auto px-4 sm:px-6 pb-8 pt-3\" data-at=\"persona-resources\" data-pattern=\"list\">\n\
+            <template x-for=\"r in p?.resources || []\" :key=\"r.at\">\n\
+              <li><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
+                <i class=\"ph mt-0.5 text-xl text-base-content/60\" :class=\"r.icon\"></i>\n\
+                <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" x-text=\"r.label\"></span>\n\
+                  <span class=\"block break-words text-sm text-base-content/70\" x-show=\"r.for\" x-text=\"r.for\"></span></span>\n\
+                <span x-show=\"r.reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
+              </button></li>\n\
+            </template>\n\
+          </ul>\n\
+          <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc></div>\n\
+        </section>`,\n\
+      init() { window.mountTemplate(this); },\n\
+      get name() { return this.fixed || this.view.name; },\n\
+      get p() { return this.view.rowOf(this.name); },\n\
+      get tabs() { return this.p?.tabs || []; },\n\
+      get tab() { const asked = this.fixed ? this.at : window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
+      get doc() { return this.tabs.find(t => t.k === this.tab)?.at || ''; },\n\
+      setTab(k) { if (this.fixed) this.at = k; else window.__app?.goPersona?.(this.name, k); },\n\
+      back() { window.__app?.goPersonas?.(this.name); },\n\
+      openProgram(name) { window.__app?.goProgram?.(name); },\n\
 \n\
  \n\
       mountDoc(at) {\n\
@@ -157130,6 +157184,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -157186,6 +157241,23 @@ ${body.outerHTML}\n\
           m.agent && { k: 'agent', n: 'Subagent', i: 'ph-robot', at: HUB + ':skills/agents/' + m.agent.split(':').pop() + '.md' },\n\
         ].filter(Boolean) };\n\
     }).sort((a, b) => a.label.localeCompare(b.label));\n\
+\n\
+\n\
+    const folk = new Set(members.map(m => m.name)), charter = (p) => HOME + ':programs/' + p + '/README.md';\n\
+    const seat = (s, at, more) => {\n\
+      const reads = (s.context || []).map(addressOf), memory = reads.find(a => /\\/memory\\.md$/.test(a));\n\
+      const resources = reads.filter(a => a !== memory).map(a => ({ at: a, for: '', label: labelOf(a), icon: iconOf(a), reloads: true }));\n\
+      return { name: s.name, member: true, label: s.label || s.name, emoji: s.emoji || '', icon: '', motto: '', figure: '', line: '', under: '', session: s.session || '', resources, ...more,\n\
+        tabs: [\n\
+          { k: 'role', n: 'Charter', i: 'ph-scroll', at },\n\
+          resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
+          memory && { k: 'memory', n: 'Memory', i: 'ph-brain', at: memory },\n\
+        ].filter(Boolean) };\n\
+    };\n\
+    const seats = [\n\
+      ...(config?.programs || []).filter(p => p.session).map(p => seat(p, charter(p.name), { line: p.scope || p.note || '', programs: [programs[p.name]] })),\n\
+      ...(config?.standing || []).filter(s => !folk.has(s.name) && s.page).map(s => seat(s, addressOf(s.page.includes(':') ? s.page : HOME + ':' + s.page), { under: 'Domain', programs: programs.domain ? [programs.domain] : [] })),\n\
+    ];\n\
     const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks);\n\
 \n\
     const one = (row, at) => ({ emoji: '', icon: '', resources: [], programs: [], ...row, tabs: [{ k: 'doc', n: 'Document', i: 'ph-file-text', at }] });\n\
@@ -157194,6 +157266,7 @@ ${body.outerHTML}\n\
     const subs = agents.filter(a => a.kind === 'definition' && !shown.has(HUB + ':' + a.path));\n\
     return [\n\
       { key: 'cabinet', label: 'Cabinet', icon: 'ph-users-three', rows: cabinet },\n\
+      { key: 'programs', label: 'Program sessions', icon: 'ph-chat-circle', rows: seats },\n\
       { key: 'voices', label: 'Writing voices', icon: 'ph-quotes', rows: sheets.filter(s => !s.lens).map(sheet) },\n\
       { key: 'lenses', label: 'Analysis lenses', icon: 'ph-eyeglasses', rows: sheets.filter(s => s.lens).map(sheet) },\n\
       { key: 'agents', label: 'Subagents', icon: 'ph-robot', rows: subs.map(a => {\n\
@@ -210740,7 +210813,7 @@ const __DEFER = {
   "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief"]],
   "lib/alpineComponents/mention.js": [[],["mention"]],
   "lib/alpineComponents/path-picker.js": [[],["pathPicker"]],
-  "lib/alpineComponents/personas.js": [[],["personas"]],
+  "lib/alpineComponents/personas.js": [[],["personaPage","personas"]],
   "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],
   "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
   "lib/alpineComponents/probe-record.js": [["ProbeRecord"],["probeRecord"]],
