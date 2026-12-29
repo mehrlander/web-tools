@@ -5989,6 +5989,8 @@ return (async () => {\n\
 //\n\
 //   PanelTip.wire(el, { onClose, except, stale, label })  -> { detach() }\n\
 //   PanelTip.place(anchor, tip, opts)   // -> { left, top, width, maxHeight, above, style }\n\
+//   PanelTip.put(anchor, menu, opts)  // a drop-down menu, placed once by `place`\n\
+//   PanelTip.hold(menu, anchor, opts) // and kept placed while it shows\n\
 //   PanelTip.coarse()                   // no hover available on this screen\n\
 //   PanelTip.closeHTML(pinned)          // '' always; kept so existing callers still run\n\
 //\n\
@@ -6306,7 +6308,111 @@ return (async () => {\n\
     return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
   }\n\
 \n\
-  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
+  // ── A MENU, PLACED AT THE CONTROL THAT OPENS IT ─────────────────────────\n\
+  //\n\
+  // `put` places a drop-down menu once, by `place`, and settles what a menu\n\
+  // brings with it: it is `fixed`, so no row or pane clips it; offsets, margins\n\
+  // and scaling its own classes set are cleared; a menu taller than the room\n\
+  // scrolls inside; and under an ancestor that `fixed` is measured from (a\n\
+  // transform, a filter, a size container) the difference is taken off.\n\
+  //\n\
+  // `hold` keeps a menu so placed while it shows, for a menu that shows and\n\
+  // hides itself: Alpine's x-show or x-if, a `hidden` class. It places the menu\n\
+  // when it appears, when its content changes size, when the window does, and\n\
+  // when its control scrolls. `anchor` is the control, or a function that finds\n\
+  // it. A daisyUI `.dropdown` needs no call: the listeners below place each one\n\
+  // that opens at its own control. In Alpine markup, write x-menu\n\
+  // (alpine-bundle.js).\n\
+  //\n\
+  //   PanelTip.put(anchor, el, opts)    opts as for `place`, gutter 8 by default;\n\
+  //   PanelTip.hold(el, anchor, opts)   `match: true` gives the anchor's width.\n\
+  //                                     hold returns { place, detach }\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none' };\n\
+  function put(anchor, el, { match = false, ...opts } = {}) {\n\
+    if (!anchor || !el) return null;\n\
+    const s = el.style;\n\
+    Object.assign(s, STILL, { left: '0px', top: '0px', maxHeight: '' });\n\
+    if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
+    // Its own classes may cap the height; the cap is read, then lifted to\n\
+    // measure the whole menu.\n\
+    const own = window.getComputedStyle(el), cap = parseFloat(own.maxHeight);\n\
+    if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
+    s.maxHeight = 'none';\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(own.maxHeight) ? { maxHeight: cap } : {}), ...opts, apply: true });\n\
+    if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
+    const r = el.getBoundingClientRect();\n\
+    if (r.width) {\n\
+      if (Math.abs(r.left - at.left) > 0.5) s.left = 2 * at.left - r.left + 'px';\n\
+      if (Math.abs(r.top - at.top) > 0.5) s.top = 2 * at.top - r.top + 'px';\n\
+    }\n\
+    return at;\n\
+  }\n\
+  const holds = new WeakMap();\n\
+  function hold(el, anchor, opts = {}) {\n\
+    if (!el) return { place() {}, detach() {} };\n\
+    holds.get(el)?.detach();\n\
+    const find = () => { const a = typeof anchor === 'function' ? anchor() : anchor; return a?.nodeType && !a.isConnected ? null : a; };\n\
+    const showing = () => el.isConnected && el.getClientRects().length > 0;\n\
+    let size = '';\n\
+    const placeNow = () => {\n\
+      if (!showing()) { size = ''; return; }\n\
+      const a = find();\n\
+      if (!a) return;\n\
+      const inner = el.scrollTop;\n\
+      put(a, el, typeof opts === 'function' ? opts() : opts);\n\
+      if (el.scrollTop !== inner) el.scrollTop = inner;\n\
+      size = el.offsetWidth + ' ' + el.offsetHeight;\n\
+    };\n\
+    // Placing can change the menu's height, and an observer told of its own\n\
+    // change reports an error, so it stops watching for the frame.\n\
+    const sizes = window.ResizeObserver ? new window.ResizeObserver(() => {\n\
+      if (!showing()) { size = ''; return; }\n\
+      if (size === el.offsetWidth + ' ' + el.offsetHeight) return;\n\
+      sizes.disconnect();\n\
+      placeNow();\n\
+      requestAnimationFrame(() => { if (holds.get(el) === held) sizes.observe(el); });\n\
+    }) : null;\n\
+    sizes?.observe(el);\n\
+    const onScroll = (e) => {\n\
+      if (!showing()) return;\n\
+      const a = find();\n\
+      if (!a?.nodeType || (e.target.contains?.(a) && !el.contains(e.target))) placeNow();\n\
+    };\n\
+    document.addEventListener('scroll', onScroll, true);\n\
+    window.addEventListener('resize', placeNow);\n\
+    const held = {\n\
+      place: placeNow,\n\
+      detach() {\n\
+        sizes?.disconnect();\n\
+        document.removeEventListener('scroll', onScroll, true);\n\
+        window.removeEventListener('resize', placeNow);\n\
+        if (holds.get(el) === held) holds.delete(el);\n\
+      },\n\
+    };\n\
+    holds.set(el, held);\n\
+    placeNow();\n\
+    return held;\n\
+  }\n\
+\n\
+  // daisyUI's dropdown: <details> opens by its summary, the other form by\n\
+  // focus. dropdown-end, -center and -top keep their meaning.\n\
+  let openDrop = null;\n\
+  const drop = (box) => {\n\
+    const menu = box?.querySelector('.dropdown-content');\n\
+    if (!menu || menu.closest('.dropdown') !== box) return;\n\
+    if (openDrop && openDrop.menu !== menu) { openDrop.held.detach(); openDrop = null; }\n\
+    const has = (c) => box.classList.contains('dropdown-' + c);\n\
+    openDrop ||= { menu, held: hold(menu, () => box.querySelector(':scope > summary') || box.firstElementChild,\n\
+      () => ({ align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('top') ? 'above' : '' })) };\n\
+    openDrop.held.place();\n\
+  };\n\
+  document.addEventListener('toggle', (e) => { if (e.target.open && e.target.matches?.('details.dropdown')) drop(e.target); }, true);\n\
+  document.addEventListener('focusin', (e) => {\n\
+    const box = e.target.closest?.('.dropdown');\n\
+    if (box && !box.matches('details')) drop(box);\n\
+  });\n\
+\n\
+  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom, put, hold };\n\
 })();\n\
 ",
   "lib/kits/title-tip.js": "// title-tip.js — the TITLE-TIP of the house popup rule: `data-title-tip=\"…\"` in place of\n\
@@ -6813,7 +6919,7 @@ return (async () => {\n\
 //   rowMenu.grid(el, config, opts) -> Tabulator    a new grid with a header menu\n\
 //                                                  on every column and the row menu\n\
 //   rowMenu.headerDefaults(opts)  -> columnDefaults  the header menu alone\n\
-//   rowMenu.open({ x, y, items, square }) -> close()   the menu alone, for any host\n\
+//   rowMenu.open({ x, y, items, square, anchor, align }) -> close()   the menu alone, for any host\n\
 //   rowMenu.tsv(columns, rows)    -> string        the copy format, exported\n\
 //\n\
 // THE GESTURE THE OTHER TWO KITS DECLINED TO IMPOSE. record-deck's header says\n\
@@ -6913,11 +7019,18 @@ return (async () => {\n\
   // Placed after it is in the document, because its size is not known until it\n\
   // has been laid out and the clamp needs the size. Hidden for that one frame\n\
   // so the reader never sees it at the origin first.\n\
-  function place(el, x, y) {\n\
+  // At the pointer, or at the control named by `anchor`, by kits/panel-tip.js\n\
+  // where the page has it.\n\
+  function place(el, x, y, anchor, align) {\n\
     el.style.visibility = 'hidden';\n\
     el.style.left = '0px';\n\
     el.style.top = '0px';\n\
     document.body.append(el);\n\
+    if (window.PanelTip?.put) {\n\
+      window.PanelTip.put(anchor || { x, y }, el, { gap: anchor ? 4 : 0, align });\n\
+      el.style.visibility = '';\n\
+      return;\n\
+    }\n\
     const r = el.getBoundingClientRect();\n\
     const w = window.innerWidth, hgt = window.innerHeight;\n\
     el.style.left = Math.round(Math.min(Math.max(8, x), Math.max(8, w - r.width - 8))) + 'px';\n\
@@ -6934,7 +7047,7 @@ return (async () => {\n\
   // The phone hit target stays, since a mis-tap there costs an action.\n\
   // `dense`: rows a third shorter, for a long list of short choices (a\n\
   // filter's values); the phone target drops to 32px, about a fingertip.\n\
-  function open({ x = 0, y = 0, items = [], mark = null, square = false, dense = false } = {}) {\n\
+  function open({ x = 0, y = 0, anchor = null, align = 'start', items = [], mark = null, square = false, dense = false } = {}) {\n\
     close();\n\
     if (!items.length) return () => {};\n\
     const el = h('div', {\n\
@@ -6988,7 +7101,7 @@ return (async () => {\n\
     const onDoc = (e) => { if (!el.contains(e.target)) close(); };\n\
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };\n\
     const onMove = () => close();\n\
-    place(el, x, y);\n\
+    place(el, x, y, anchor, align);\n\
     // THE ROW IS TINTED while its menu is up, so the reader can see what\n\
     // \"this row\" is. The cells carry the tint, not the row: Tabulator's\n\
     // stylesheet paints the row outside Tailwind's layers, so a utility on\n\
@@ -8537,7 +8650,7 @@ return (async () => {\n\
         await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
       }\n\
       const r = more.getBoundingClientRect();\n\
-      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
+      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, anchor: more, align: 'end', items });\n\
       else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
@@ -13781,6 +13894,37 @@ return (async () => {\n\
 \n\
         Alpine.interceptInit?.(el => el.classList?.contains('scroll-strip') && scrollStrip.watch(el))\n\
 \n\
+        // x-menu[.end|.center|.above|.match]=\"[control]\"  — a drop-down menu,\n\
+        // placed at the control that opens it while it shows\n\
+        // (kits/panel-tip.js, `hold`). The control is the nearest button\n\
+        // before the menu; an expression names another, and an empty one\n\
+        // leaves the menu where its classes put it. `.end` and `.center`\n\
+        // align the edges, `.above` prefers over, `.match` takes the\n\
+        // control's width.\n\
+        Alpine.directive('menu', (el, { expression, modifiers }, { evaluateLater, effect, cleanup }) => {\n\
+            const before = () => {\n\
+                for (let n = el.previousElementSibling; n; n = n.previousElementSibling) {\n\
+                    const b = n.matches('button') ? n : n.querySelector('button')\n\
+                    if (b) return b\n\
+                }\n\
+                return null\n\
+            }\n\
+            const has = (m) => modifiers.includes(m)\n\
+            const opts = { align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('above') ? 'above' : '', match: has('match') }\n\
+            let anchor = null, held = null, gone = false\n\
+            const place = () => {\n\
+                if (gone) return\n\
+                if (!held) held = window.PanelTip?.hold?.(el, () => (expression ? anchor : before()), opts)\n\
+                else held.place()\n\
+            }\n\
+            if (expression) {\n\
+                const read = evaluateLater(expression)\n\
+                effect(() => read(v => { anchor = v; place() }))\n\
+            }\n\
+            Promise.resolve(window.PanelTip?.hold || !window.gh?.load || window.gh.load('kits/panel-tip.js')).then(place, () => {})\n\
+            cleanup(() => { gone = true; held?.detach() })\n\
+        })\n\
+\n\
         // x-lines.<gap-N>  — flex column container; default gap-0.\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
             el.classList.add('flex', 'flex-col')\n\
@@ -13979,6 +14123,8 @@ return (async () => {\n\
     // data-title-tip where they once wrote title. Delegated and guarded against\n\
     // a second copy, so a late or duplicate load costs nothing.\n\
     if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')\n\
+    // And the panel-tip kit, which places every drop-down menu at its control.\n\
+    if (!window.PanelTip && window.gh?.load) window.gh.load('kits/panel-tip.js')\n\
 \n\
     // Pinned, so each address is one cacheable answer rather than a redirect\n\
     // to revalidate, and inserted together with async off, so both download at\n\
@@ -16807,6 +16953,7 @@ window.copy.text = (text) => {\n\
   }\n\
 \n\
   function place(el) {\n\
+    if (window.PanelTip?.put) { window.PanelTip.put(el, card, { gap: 6 }); return; }\n\
     const r = el.getBoundingClientRect();\n\
     const c = card.getBoundingClientRect();\n\
     const pad = 6;\n\
@@ -24366,19 +24513,27 @@ if (boot) {\n\
     else delete root.dataset.deckOpen;\n\
   };\n\
 \n\
+  // A menu kept at its control by kits/panel-tip.js, loaded where a page has the\n\
+  // deck without it.\n\
+  const holdAt = (el, btn, opts) => {\n\
+    let held = null, gone = false;\n\
+    const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
+    if (window.PanelTip?.hold || !window.gh?.load) go();\n\
+    else window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    return { detach() { gone = true; held?.detach(); } };\n\
+  };\n\
+\n\
   // ── A MENU UNDER A HEADER ACTION ─────────────────────────────────────\n\
   //\n\
-  // The kit's, not the caller's, because placing it is the one part only the\n\
-  // kit can answer: the popover hangs from the action cluster, inside the\n\
-  // header's own stacking context and above the track. A caller that built\n\
-  // its own would be guessing at both.\n\
+  // The kit's, not the caller's: the menu stands in the header, whose stacking\n\
+  // context is above the track, and opens at the button that raised it.\n\
   //\n\
   // Rows are { label, icon, href | onClick, active }. An href opens in a new\n\
   // tab and closes the menu; an onClick closes it first, so a row that\n\
   // rebuilds the header is not removing the element it is running inside.\n\
   // The outside click is captured rather than bubbled and armed a tick late,\n\
   // or the same tap that opened the menu closes it again.\n\
-  // `under` is the header the menu hangs below: the takeover's own, or a\n\
+  // `under` is the header the menu stands in: the takeover's own, or a\n\
   // linked-swiper head row (kits/linked-swiper.js) that shows a slide's chrome.\n\
   //\n\
   // One is open at a time: its own button closes it, and so does Escape, before\n\
@@ -24393,12 +24548,12 @@ if (boot) {\n\
     if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
     // The width is the caller's: a menu of view modes wants less than one of\n\
     // file destinations, and neither is the kit's business beyond placing it.\n\
-    // Which SIDE it opens from is the kit's, and is measured below.\n\
-    const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
+    const box = h('ul', { class: 'sd-hdr-menu menu fixed z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
     const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
     const close = () => {\n\
+      held?.detach();\n\
       box.remove();\n\
       document.removeEventListener('click', away, true);\n\
       if (openMenu?.box === box) openMenu = null;\n\
@@ -24422,66 +24577,11 @@ if (boot) {\n\
       a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
-    // A header ACTION sits in a `display: contents` wrapper (actionWrap), which\n\
-    // has no box: measured, it reads as the viewport's left edge, and the\n\
-    // menu opened there rather than under its button (seen 2026-09-24 on the\n\
-    // PowerShell file deck at desktop width). Hang it from the row that\n\
-    // wrapper's children lay out in, offset to the button's own left edge.\n\
-    let host = btn.parentElement, dx = 0;\n\
-    if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {\n\
-      host = host.parentElement;\n\
-      dx = btn.getBoundingClientRect().left - host.getBoundingClientRect().left;\n\
-    }\n\
-    if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';\n\
-    (host || btn).append(box);\n\
-    // ── WHERE IT OPENS, MEASURED ─────────────────────────────────────────\n\
-    //\n\
-    // A hardcoded right-0 is correct for an anchor in the header's right-hand\n\
-    // cluster and wrong for one anywhere else: a mark beside the title opens\n\
-    // its menu leftward across the whole header, away from the thing it\n\
-    // belongs to. The caller cannot declare the side either, since the anchor\n\
-    // moves with the title's length and the room depends on the viewport and\n\
-    // on whether the deck is docked.\n\
-    //\n\
-    // SO IT SLIDES RATHER THAN FLIPS. Opening from the anchor's own left edge\n\
-    // is the intent; where that runs off the right, shift back by exactly the\n\
-    // overflow, which keeps the menu under its mark instead of throwing it to\n\
-    // the far side. Flipping is no better than a hardcoded side: at phone\n\
-    // widths a menu is usually WIDER than the room beside its mark (measured:\n\
-    // a 224px menu on a mark at x=180 has 202px), so it flips every time and\n\
-    // still opens well to the LEFT of its mark.\n\
-    //\n\
-    // Appended before measuring because the width is a class, not a number\n\
-    // this can compute.\n\
-    //\n\
-    // AND MEASURED AGAIN ON THE NEXT FRAME. A page on the Tailwind browser\n\
-    // build writes a class's CSS only after the class first appears in the\n\
-    // DOM, so the first menu a session opens can be measured before `absolute`\n\
-    // and its width exist. Measured 2026-09-24 on the budget-drs request\n\
-    // viewer at 1320px: the first open read an overflow of about 8px against\n\
-    // a real 82px and hung 74px off the right edge; the second open, with the\n\
-    // CSS in place, was correct. The second read settles on the real box.\n\
-    const place = () => {\n\
-      if (!box.isConnected) return;\n\
-      const anchor = (host || btn).getBoundingClientRect();\n\
-      // BELOW THE HEADER, not below the anchor. top-full hangs the box off\n\
-      // whatever it is nested in, which for a mark inside the h1 is the title\n\
-      // TEXT: the menu then started mid-header and covered the crumb under it.\n\
-      // The header is the thing a header menu belongs under, and only the kit\n\
-      // knows where that ends.\n\
-      box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';\n\
-      box.style.left = dx + 'px';\n\
-      const r = box.getBoundingClientRect();\n\
-      const over = r.right - (window.innerWidth - 8);\n\
-      if (over > 0) {\n\
-        // Never past the viewport's left edge: a menu wider than the room\n\
-        // beside its anchor is pinned rather than hung off the side, since\n\
-        // half a menu on screen is worse than one that is not aligned.\n\
-        box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';\n\
-      }\n\
-    };\n\
-    place();\n\
-    requestAnimationFrame(place);\n\
+    // In the header, for its stacking context, and at the button: under it,\n\
+    // from its left edge, slid back where that runs off the right\n\
+    // (kits/panel-tip.js, `hold`, which also places it again on a resize).\n\
+    under.append(box);\n\
+    const held = holdAt(box, btn);\n\
     setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
@@ -25211,7 +25311,7 @@ if (boot) {\n\
     // itself, and leaves the page it belongs to visible behind it, which is\n\
     // also what makes tapping away an obvious way out. Height is capped rather\n\
     // than fitted: 47 rows and 3 both want a panel that ends before the footer.\n\
-    const sheet = h('div', { class: 'sd-index absolute z-20 w-80 max-w-[calc(100%-1rem)] '\n\
+    const sheet = h('div', { class: 'sd-index fixed z-20 w-80 max-w-[calc(100%-1rem)] '\n\
       + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '\n\
       + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });\n\
     // `section` is a heading for a run of rows: printed once, above the first\n\
@@ -25276,19 +25376,13 @@ if (boot) {\n\
       if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;\n\
       closeIndex();\n\
     };\n\
+    let indexHeld = null;\n\
     const openIndex = () => {\n\
       if (indexOpen || !indexOf) return;\n\
       indexOpen = true;\n\
       const cur = buildIndex();\n\
       panel.append(sheet);\n\
-      // Hung off the mark, measured on every open: the header is one line at\n\
-      // every width today, but a number written down here would be a second\n\
-      // copy of a padding class nobody would think to look at, and the mark\n\
-      // moves with the ✕ beside it.\n\
-      const box = overlay.getBoundingClientRect();\n\
-      const r = mark.getBoundingClientRect();\n\
-      sheet.style.top = (r.bottom - box.top + 6) + 'px';\n\
-      sheet.style.left = Math.max(8, r.left - box.left) + 'px';\n\
+      indexHeld = holdAt(sheet, mark, { gap: 6 });\n\
       // Open ON the reader, not at the top. In a long set the row they are\n\
       // standing on is the one row they are certain to want.\n\
       try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}\n\
@@ -25301,6 +25395,7 @@ if (boot) {\n\
       if (!indexOpen) return;\n\
       indexOpen = false;\n\
       document.removeEventListener('pointerdown', awayFromIndex, true);\n\
+      indexHeld?.detach();\n\
       sheet.remove();\n\
       paintMark();\n\
       if (!pop) return;\n\
@@ -28667,13 +28762,15 @@ if (boot) {\n\
         update();\n\
       }, ms);\n\
     };\n\
+    let atChip;\n\
     const openChecks = () => {\n\
       checksOpen = true;\n\
       sheet.className = wide\n\
-        ? 'absolute right-2 top-full z-30 mt-1 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
+        ? 'fixed z-30 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
         : 'absolute inset-x-0 bottom-0 z-40 max-h-[70%] overflow-y-auto rounded-t-box border-t border-base-300 bg-base-100 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl';\n\
       (wide ? head : root).append(sheet);\n\
       sheet.hidden = false;\n\
+      if (wide) atChip = window.PanelTip?.hold(sheet, chip, { align: 'end' });\n\
       scrim.hidden = wide;\n\
       chip.setAttribute('aria-expanded', 'true');\n\
       paintChecks();\n\
@@ -28683,6 +28780,9 @@ if (boot) {\n\
     const closeChecks = () => {\n\
       if (!checksOpen) return;\n\
       checksOpen = false;\n\
+      atChip?.detach();\n\
+      atChip = null;\n\
+      sheet.removeAttribute('style');\n\
       sheet.hidden = scrim.hidden = true;\n\
       chip.setAttribute('aria-expanded', 'false');\n\
       clearTimeout(asyncT);\n\

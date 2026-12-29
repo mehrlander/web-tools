@@ -422,7 +422,7 @@
 
   // ── menus ───────────────────────────────────────────────────────────────────
   // The estate's own (kits/row-menu.js), so a pill's menu looks like a grid's.
-  const at = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4 }; };
+  const at = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4, anchor: el }; };
   // A filter's values to tick, and the way out. Dense, since the list is long
   // and every row is one short value.
   // A FILTER'S CONTROLS live in its card. A text field: its values to tick,

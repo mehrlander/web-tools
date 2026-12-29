@@ -4366,9 +4366,6 @@
   .bottom-\[calc\(1\.625rem\+env\(safe-area-inset-bottom\)\)\] {
     bottom: calc(1.625rem + env(safe-area-inset-bottom));
   }
-  .bottom-\[max\(\.75rem\,env\(safe-area-inset-bottom\)\)\] {
-    bottom: max(.75rem, env(safe-area-inset-bottom));
-  }
   .bottom-\[var\(--deck-bottom\,0px\)\] {
     bottom: var(--deck-bottom,0px);
   }
@@ -6818,6 +6815,9 @@
   .w-\[15px\] {
     width: 15px;
   }
+  .w-\[22\.5rem\] {
+    width: 22.5rem;
+  }
   .w-\[22rem\] {
     width: 22rem;
   }
@@ -6838,6 +6838,9 @@
   }
   .w-\[34px\] {
     width: 34px;
+  }
+  .w-\[34rem\] {
+    width: 34rem;
   }
   .w-\[38\%\] {
     width: 38%;
@@ -16239,23 +16242,8 @@
     .max-sm\:top-\[14px\] {
       top: 14px;
     }
-    .max-sm\:top-full {
-      top: 100%;
-    }
-    .max-sm\:right-1 {
-      right: var(--spacing);
-    }
-    .max-sm\:right-2 {
-      right: calc(var(--spacing) * 2);
-    }
     .max-sm\:left-0 {
       left: 0px;
-    }
-    .max-sm\:left-2 {
-      left: calc(var(--spacing) * 2);
-    }
-    .max-sm\:left-auto {
-      left: auto;
     }
     .max-sm\:z-\[1\] {
       z-index: 1;
@@ -16758,29 +16746,11 @@
     }
   }
   @media (width >= 40rem) {
-    .sm\:absolute {
-      position: absolute;
-    }
-    .sm\:inset-x-0 {
-      inset-inline: 0px;
-    }
-    .sm\:top-full {
-      top: 100%;
-    }
-    .sm\:right-0 {
-      right: 0px;
-    }
     .sm\:right-auto {
       right: auto;
     }
     .sm\:bottom-\[var\(--fab-floor\)\] {
       bottom: var(--fab-floor);
-    }
-    .sm\:bottom-auto {
-      bottom: auto;
-    }
-    .sm\:left-auto {
-      left: auto;
     }
     .sm\:order-2 {
       order: 2;
@@ -16814,9 +16784,6 @@
     }
     .sm\:mx-auto {
       margin-inline: auto;
-    }
-    .sm\:mt-2 {
-      margin-top: calc(var(--spacing) * 2);
     }
     .sm\:-mb-8 {
       margin-bottom: calc(var(--spacing) * -8);
@@ -16902,9 +16869,6 @@
     }
     .sm\:max-h-80 {
       max-height: calc(var(--spacing) * 80);
-    }
-    .sm\:max-h-none {
-      max-height: none;
     }
     .sm\:w-1\/4 {
       width: calc(1 / 4 * 100%);
@@ -17288,10 +17252,6 @@
     .sm\:whitespace-nowrap {
       white-space: nowrap;
     }
-    .sm\:shadow-xl {
-      --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
-      box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-    }
     @layer daisyui.l1.l2 {
       .sm\:btn-sm {
         --fontsize: 0.75rem;
@@ -17317,6 +17277,9 @@
     }
     .md\:w-80 {
       width: calc(var(--spacing) * 80);
+    }
+    .md\:w-\[30rem\] {
+      width: 30rem;
     }
     .md\:min-w-0 {
       min-width: 0px;
@@ -17363,12 +17326,6 @@
     }
     .lg\:top-\[var\(--deck-top\,0px\)\] {
       top: var(--deck-top,0px);
-    }
-    .lg\:right-auto {
-      right: auto;
-    }
-    .lg\:left-4 {
-      left: calc(var(--spacing) * 4);
     }
     .lg\:left-\[var\(--deck-left\,0px\)\] {
       left: var(--deck-left,0px);
@@ -17435,9 +17392,6 @@
     }
     .lg\:w-\[32rem\] {
       width: 32rem;
-    }
-    .lg\:w-\[34rem\] {
-      width: 34rem;
     }
     .lg\:w-auto {
       width: auto;
@@ -17794,14 +17748,8 @@
     }
   }
   @container (width < 48rem) {
-    .\@max-3xl\:absolute {
-      position: absolute;
-    }
-    .\@max-3xl\:top-full {
-      top: 100%;
-    }
-    .\@max-3xl\:right-0 {
-      right: 0px;
+    .\@max-3xl\:fixed {
+      position: fixed;
     }
     .\@max-3xl\:z-30 {
       z-index: 30;

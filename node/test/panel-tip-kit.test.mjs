@@ -402,3 +402,60 @@ test('place: a point anchor, such as the pointer over a chart, is a zero-size re
   assert.equal(p.above, false);
 });
 
+
+// ── A drop-down menu at its control ────────────────────────────────────────
+// A box laid out by hand: a control, and a menu 200 by 90 that stands where its
+// own style puts it, less `shift` for an ancestor `fixed` is measured from.
+function laidOut(html, shift = 0) {
+  const root = window.document.createElement('div');
+  root.innerHTML = html;
+  window.document.body.append(root);
+  const control = root.querySelector('[data-control]'), menu = root.querySelector('[data-menu]');
+  const at = { left: 300, top: 100 };
+  let open = true;
+  control.getBoundingClientRect = () => ({ left: at.left, right: at.left + 40, width: 40, top: at.top, bottom: at.top + 20 });
+  menu.getBoundingClientRect = () => ({ left: parseFloat(menu.style.left) + shift, width: 200, top: parseFloat(menu.style.top) + shift });
+  menu.getClientRects = () => (open ? [{}] : []);
+  for (const [k, v] of [['offsetWidth', 200], ['offsetHeight', 90], ['scrollHeight', 90]]) Object.defineProperty(menu, k, { value: v });
+  return { root, control, menu, at, show: (on) => { open = on; }, where: () => [menu.style.left, menu.style.top] };
+}
+const PAIR = '<button data-control>Menu</button><ul data-menu><li>One</li></ul>';
+
+test('a held menu stands at its control, and follows it through a scroll and a resize', () => {
+  const m = laidOut(PAIR), held = PanelTip.hold(m.menu, m.control, { align: 'end' });
+  assert.equal(m.menu.style.position, 'fixed');
+  assert.deepEqual(m.where(), ['140px', '124px'], 'its right edge on the control\'s, 4px under it');
+  m.at.top = 60;
+  window.document.dispatchEvent(new window.Event('scroll'));
+  assert.deepEqual(m.where(), ['140px', '84px']);
+  m.at.left = 20;
+  window.dispatchEvent(new window.Event('resize'));
+  assert.deepEqual(m.where(), ['8px', '84px'], 'inside the screen');
+  m.show(false); m.at.top = 200;
+  window.dispatchEvent(new window.Event('resize'));
+  assert.deepEqual(m.where(), ['8px', '84px'], 'a menu that is away is left alone');
+  m.show(true); held.detach();
+  window.dispatchEvent(new window.Event('resize'));
+  assert.deepEqual(m.where(), ['8px', '84px']);
+  m.root.remove();
+});
+
+test('under an ancestor that fixed is measured from, the menu still stands at its control', () => {
+  const m = laidOut(PAIR, 50);
+  PanelTip.put(m.control, m.menu);
+  const r = m.menu.getBoundingClientRect();
+  assert.deepEqual([r.left, r.top], [300, 124]);
+  m.root.remove();
+});
+
+test('a daisyUI dropdown opens at its own control, with no call from the page', () => {
+  const d = laidOut('<details class="dropdown dropdown-end"><summary data-control>More</summary><ul class="dropdown-content" data-menu></ul></details>');
+  const box = d.root.querySelector('details');
+  box.open = true;
+  box.dispatchEvent(new window.Event('toggle'));
+  assert.deepEqual(d.where(), ['140px', '124px']);
+  const f = laidOut('<div class="dropdown"><button data-control tabindex="0">More</button><ul class="dropdown-content" data-menu></ul></div>');
+  f.control.dispatchEvent(new window.Event('focusin', { bubbles: true }));
+  assert.deepEqual(f.where(), ['300px', '124px']);
+  d.root.remove(); f.root.remove();
+});
