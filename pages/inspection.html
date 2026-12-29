@@ -312,7 +312,7 @@
   let CALL = null;
   try {
     await window.GH.job('Inspection: read the payload', 'arrival', async () => {
-      const kits = async () => { await window.gh.load('kits/idea-board-model.js'); await window.IdeaBoardModel.load(); };
+      const kits = async () => { for (const k of ['kits/call-marks.js', 'kits/idea-board-model.js']) await window.gh.load(k); await window.IdeaBoardModel.load(); };
       if (callSpec) { await kits(); CALL = await window.IdeaBoardModel.openCall(callSpec); S.p = await window.IdeaBoardModel.readAt(CALL.board); }
       else if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
       else if (src) S.p = JSON.parse((await client(src).get(src.path)).text);
