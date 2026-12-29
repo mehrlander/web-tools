@@ -28059,6 +28059,11 @@
 
 ["comment","The cards follow the group, set by a pill or by the address.",[],[]],
 
+["comment",[
+"The persona on screen, for the Data tab's drawing: its kind, the values its",
+"sources' placeholders take, and whether its record has a motto."
+],[],[]],
+
 ["comment","The group the pills hold the list to; '' and a key no group has show every one.",[],[]],
 
 ["comment","The list and its cards, attached each time the list is drawn.",[],[]],
@@ -50378,6 +50383,91 @@
 "stamped from `opts.defaultContext` only when absent. Coercion runs",
 "before validation in the importer so loosely-shaped legacy rows still",
 "count as recognized when the essentials are there."
+],[],[]]
+]],
+["lib/kits/data-wireframe.js",[
+["header",[
+"kits/data-wireframe.js: the page on screen drawn with the name of each property in",
+"place of its value (window.DataWireframe). The FAB sidebar's Data tab",
+"(kits/fab-data.js) shows it above the files a view reads.",
+"",
+"A view says where each value stands and where it comes from:",
+"  data-props=\"row|detail\"   on the element that holds one item's values: the list's",
+"                            row, and the card or page of the item picked",
+"  data-prop=\"<key>\"         on each element that shows one value",
+"  data-prop-each            on each item of a repeated set, drawn once with its count",
+"and its model (kits/view-declarations.js) gives `slots`, one per key: { key, name?, from },",
+"a slot with no name taking its field's, and `from` holding, for each kind of item, the list of [{ in, field, note?, or?, needs? }]:",
+"`in` a declared source's path, `field` the property inside it, `or` a second choice",
+"used where the first is empty, `needs` a value of the item without which the entry",
+"is passed over. The view's `item()` returns { kind, fill, has } for the item on screen.",
+"",
+"The drawing is read off the page: elements that stand on one line there share a line",
+"here, a wide one is wider, and a gap stays a gap. A box is never narrower than its",
+"name, so on a wide page the short values are drawn wider than they are. A tap on a",
+"box opens a panel-tip naming its file and field, and rings the value on the page.",
+"",
+"  mount(host, { win, model, item, color, show, back }) -> { draw, destroy, mark }",
+"  measure(win), lines(set), slotsFor(model, item)      the parts, no drawing"
+],[],[]],
+
+["comment",[
+"Where a value stands: its element's box, held to the text in it where that is",
+"narrower, since a heading or a paragraph often runs the width of its row."
+],[],[]],
+
+["comment","One color for each source of the model, in the model's order.",[],[]],
+
+["comment",[
+"── WHAT IS ON THE PAGE ──",
+"Each region on screen with the values in it: { key, n, el, each, x, y, w, h, bold, italic },",
+"measured from the region's corner. A value of a repeated set is placed as in the",
+"set's first item, whichever item it was found in."
+],[],[]],
+
+["comment","The margin the region keeps on its left is no gap between values.",[],[]],
+
+["comment",[
+"A region's values as lines: two stand on one line where the middle of one falls",
+"within the height of the other. A tall block takes a line of its own."
+],[],[]],
+
+["comment",[
+"── WHERE EACH VALUE COMES FROM ──",
+"The model's slots for one item: { key: { name, from: [{ source, path, file, repo, field, note, or, color }] } }."
+],[],[]],
+
+["comment",[
+"── THE RING ON THE PAGE ──",
+"Drawn over the page by this window, so a frame's page is ringed too, and moved with",
+"the value as the page scrolls. `chip` names the property beside it and leads back."
+],[],[]],
+
+["comment","Low on the left, clear of the launcher, or at the top where the value is there.",[],[]],
+
+["comment",[
+"── THE DRAWING ──",
+"the box to reopen when the reader comes back from the page"
+],[],[]],
+
+["comment",[
+"A key and its counterparts: the same field of the same file in the other region,",
+"such as a row's line and the detail's motto."
+],[],[]],
+
+["comment","Marks: the open box's, else the one under the pointer.",[],[]],
+
+["comment","A gap is drawn where the page leaves more than a word's width of space.",[],[]],
+
+["comment","Back from the page: the tip opens once the sidebar has slid in.",[],[]],
+
+["comment","One property: what it shows now, then each file and field it is read from.",[],[]],
+
+["comment","The pointer on the page marks the box of the value under it.",[],[]],
+
+["comment",[
+"The page changes under an open tab: a card swiped to, a tab picked, a file drawn.",
+"Drawn once as the change lands and once when a card has slid into place."
 ],[],[]]
 ]],
 ["lib/kits/dated-store.js",[
@@ -78399,7 +78489,7 @@
 "",
 "  Personas.read({ token, config })   -> { groups: [{ key, label, icon, rows }], unread }",
 "  Personas.groupsOf(raw)             the same from the texts already read, no network",
-"A row: { name, label, line, under, emoji, icon, member, motto, figure, programs,",
+"A row: { kind (member, program, subject, voice, lens or agent), name, label, line, under, emoji, icon, member, motto, figure, programs,",
 "session, resources: [{ at, for, label, icon, reloads }], tabs: [{ k, n, i, at }] }.",
 "`at` is an address, owner/repo:path. personas/README.md, Cabinet",
 "members, says what persona.json holds."
@@ -96944,8 +97034,9 @@
 "    search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,",
 "               title, icon, sub, go(S) },",
 "    refresh: [{ label, kind, run, last?, default?, remounts? }],",
-"    model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }",
-"             or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },",
+"    model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }], slots? }",
+"             or { default?, tabs: [{ tab, label?, shape, row, key, sources, slots? }] },",
+"    item:    () => ({ kind, fill, has }),   the item on screen, for a model with slots",
 "  })",
 "",
 "A second declare for the same id MERGES: a `search` or a `model` given",
@@ -96971,6 +97062,10 @@
 "default with no entry is a tab that shows no rows). A tab written '{name}'",
 "stands for every tab the model does not name; without one, a tab the model",
 "does not name has no model.",
+"",
+"`slots` says which property fills each place on the page, so the Data tab can",
+"draw the page with the properties' names in place of their values",
+"(kits/data-wireframe.js, which gives a slot's form and the page's marks).",
 "",
 "A view whose tabs live in files of their own declares its model in parts:",
 "each file declares the same id with `part: true` and its own `tabs`, and a",
@@ -97106,6 +97201,8 @@
 "where the model has no entry for it, else the first entry. A model",
 "declared in parts has no first entry, so it answers null."
 ],[],[]],
+
+["comment","The item on screen, as the view's own `item` gives it; null where none is.",[],[]],
 
 ["comment","What the page put in its sources' placeholders (THE MODEL, above).",[],[]],
 
@@ -124980,6 +125077,16 @@
 "The other half of the ref rule: fetching sends no ref at all, so the API",
 "resolves the repo's default branch instead of being handed an empty one."
 ],[],[]]
+]],
+["node/test/data-wireframe.test.mjs",[
+["header",[
+"The Data tab's drawing of the page (lib/kits/data-wireframe.js): the page's marks",
+"and the view's declared slots name each other, a slot reads only declared sources,",
+"and the drawing keeps the page's lines, counts a repeated set once, and takes each",
+"kind of item's own files."
+],[],[]],
+
+["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]]
 ]],
 ["node/test/dead-family.test.mjs",[
 ["header",[
