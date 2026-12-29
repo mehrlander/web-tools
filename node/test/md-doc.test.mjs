@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, runLib, until } from './bootstrap.mjs';
+import { repoRoot, makeWindow, runLib, until, fakeLayout } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
@@ -763,4 +763,37 @@ test('a file list that did not read, or was cut short, is noted and leaves links
     assert.deepEqual(notes, ['GitHub answered 502', 'GitHub cut the list of files short']);
     assert.equal(box.firstChild.getAttribute('href'), 'other.md');
   } finally { [window.GH, window.__note, window.__job] = held; box.remove(); }
+});
+
+// ── Footnotes ───────────────────────────────────────────────────────────────
+test('footnotes: numbered where they are cited, listed at the end, and code left alone', () => {
+  const host = window.document.createElement('div');
+  const src = 'One.[^b] Two.[^a] Again.[^b] `[^a]` and [^none].\n\n## Sources\n\nRead directly.\n\n'
+    + '[^a]: The *first*, [linked](https://x.test/a).\n[^b]: The second.\n[^c]: Cited nowhere.\n[^d]: https://x.test/d\n';
+  const { box, sections } = mdDoc.render(host, src);
+  assert.equal(box.querySelector('p').textContent, 'One.[1] Two.[2] Again.[1] [^a] and [^none].');
+  const rows = [...box.querySelectorAll('[data-md-notes] > li')];
+  assert.deepEqual(rows.map((r) => r.textContent.replace('↩', '')),
+    ['The second.', 'The first, linked.', 'Cited nowhere.', 'https://x.test/d'], 'in the order cited, the uncited last');
+  assert.equal(rows[1].querySelector('a').getAttribute('href'), 'https://x.test/a');
+  assert.equal(box.textContent.split('The second.').length, 2, 'the raw notes are gone');
+  assert.equal(sections[0].raw, src.slice(src.indexOf('## Sources')).trim(), 'a copied section is still its source');
+  mdDoc.enhance(box, src);
+  assert.equal(box.querySelectorAll('[data-md-notes]').length, 1, 'enhanced twice, listed once');
+
+  fakeLayout(window);
+  window.document.body.append(host);
+  const again = box.querySelectorAll('[data-md-note-ref="1"]')[1];
+  again.click();
+  assert.equal(window.document.activeElement, rows[0], 'to the note');
+  rows[0].querySelector('button').click();
+  assert.equal(window.document.activeElement, again, 'and back to the citation it was opened from');
+  host.remove();
+});
+
+test('footnotes: a note shown inside a fence is code, and stays there', () => {
+  const host = window.document.createElement('div');
+  const { box } = mdDoc.render(host, 'A.[^1]\n\n```\n[^1]: sample\n```\n');
+  assert.equal(box.querySelector('[data-md-notes]'), null);
+  assert.match(box.querySelector('pre').textContent, /\[\^1\]: sample/);
 });
