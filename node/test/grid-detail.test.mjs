@@ -47,6 +47,8 @@ test('a tapped row and an arrow key move the card, and a step on the card moves 
   table.element.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
   assert.equal(table.selected, 'k2');
   assert.match(head(), /k2.*3\/5/s);
+  // The strip settles on the picked card a frame after the pick.
+  await new Promise(r => setTimeout(r, 50));
   pane.querySelector('[data-swipe-step="1"]').click();
   await until(() => table.selected === 'k3', 'the next row');
 });
