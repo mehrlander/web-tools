@@ -191810,15 +191810,25 @@
 ]],
 ["skills/inquiries/inquiry.py",[
 ["header",[
-"inquiry.py: add an entry to an inquiry record kept as data, inquiries/<id>.json in web-tools-private.",
+"inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private, and add entries to one.",
 "",
+"    inquiry.py new <slug> --title \"<question>\" --goal \"<capability or decision>\" --program <name>",
+"                          --next \"<step>\" --next-by <actor>... [--origin <session>] [--initiative <key>]",
+"                          [--branch <branch>] [--subject view:<name>|page:<path>]",
 "    inquiry.py log <id> --next \"<step>\" --next-by <actor>... [--questions 1,2]",
 "    inquiry.py position <id> (--question N | --whole) [--note \"<note>\"]",
 "    inquiry.py decision <id> (--questions 1,2 | --whole) [--pending]",
 "    inquiry.py question <id> --title \"<title>\" --route owner|step|evidence --how \"<how it is answered>\" [--option \"A: text\"]...",
+"    inquiry.py landing <id> [--questions 1,2]",
+"    inquiry.py related <id> <other id> --back \"<how this record bears on the other>\"",
 "    inquiry.py status <id> closed|dropped|open|draft|seed",
 "",
-"The entry's text is --text, or standard input. The script supplies the date, the",
+"The entry's text is --text, or standard input. For `new` it is the introduction:",
+"the question and where it arose. `new` mints the id, sets `draft` and opens the",
+"log. For `landing` it is the pull request or task and its state; a landing entry",
+"that names the same pull request as an earlier one takes its place. For",
+"`related` it is how the other record bears on this one, and `related` writes",
+"both records. The script supplies the date, the",
 "time (UTC), the session and, where the session keeps a program or a role in",
 ".web-tools.json, its name as the author; --author names another. An actor is",
 "`owner`, a program's or role's name, or a session id. The script refuses an",
@@ -191827,7 +191837,9 @@
 "session."
 ],[],[]],
 
-["docstring","Each program and role that a standing session keeps: [(name, label, session)].",[],[]]
+["docstring","Each program and role that a standing session keeps: [(name, label, session)].",[],[]],
+
+["docstring","The next step, opened with who takes it, as inquiry_check.py's queue reads it.",[],[]]
 ]],
 ["skills/inquiries/inquiry_check.py",[
 ["header",[
