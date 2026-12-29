@@ -6327,7 +6327,7 @@ return (async () => {\n\
   //   PanelTip.put(anchor, el, opts)    opts as for `place`, gutter 8 by default;\n\
   //   PanelTip.hold(el, anchor, opts)   `match: true` gives the anchor's width.\n\
   //                                     hold returns { place, detach }\n\
-  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none' };\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none', transitionProperty: 'opacity' };\n\
   function put(anchor, el, { match = false, ...opts } = {}) {\n\
     if (!anchor || !el) return null;\n\
     const s = el.style;\n\
@@ -6335,10 +6335,10 @@ return (async () => {\n\
     if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
     // Its own classes may cap the height; the cap is read, then lifted to\n\
     // measure the whole menu.\n\
-    const own = window.getComputedStyle(el), cap = parseFloat(own.maxHeight);\n\
+    const own = window.getComputedStyle(el), cap = own.maxHeight;\n\
     if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
     s.maxHeight = 'none';\n\
-    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(own.maxHeight) ? { maxHeight: cap } : {}), ...opts, apply: true });\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(cap) ? { maxHeight: parseFloat(cap) } : {}), ...opts, apply: true });\n\
     if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
     const r = el.getBoundingClientRect();\n\
     if (r.width) {\n\
@@ -24514,12 +24514,15 @@ if (boot) {\n\
   };\n\
 \n\
   // A menu kept at its control by kits/panel-tip.js, loaded where a page has the\n\
-  // deck without it.\n\
+  // deck without it. Until that kit is there the menu stands under its control.\n\
   const holdAt = (el, btn, opts) => {\n\
     let held = null, gone = false;\n\
     const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
-    if (window.PanelTip?.hold || !window.gh?.load) go();\n\
-    else window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    if (window.PanelTip?.hold) { go(); return { detach() { gone = true; held?.detach(); } }; }\n\
+    const r = btn.getBoundingClientRect();\n\
+    el.style.top = r.bottom + 4 + 'px';\n\
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';\n\
+    if (window.gh?.load) window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
     return { detach() { gone = true; held?.detach(); } };\n\
   };\n\
 \n\

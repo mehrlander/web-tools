@@ -58682,7 +58682,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-            <button type=\"button\" @click=\"toggle()\" @pointerenter=\"load()\"\n\
+            <button type=\"button\" data-ref-opener @click=\"toggle()\" @pointerenter=\"load()\"\n\
                     :data-title-tip=\"openerTitle\"\n\
                     class=\"sm:hidden relative shrink-0 p-1.5 rounded-lg transition-colors\"\n\
                     :class=\"riding ? 'text-warning hover:bg-warning/10'\n\
@@ -58706,7 +58706,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-            <label :data-title-tip=\"openerTitle\"\n\
+            <label data-ref-opener :data-title-tip=\"openerTitle\"\n\
                    class=\"hidden sm:flex input input-sm input-bordered items-center gap-1.5 w-64 shrink-0 font-mono text-sm transition-colors\"\n\
                    :class=\"riding ? 'border-warning text-warning bg-warning/10' : ''\">\n\
               <i class=\"ph ph-git-branch shrink-0 opacity-60\"></i>\n\
@@ -58950,7 +58950,7 @@ document.addEventListener('alpine:init', () => {\n\
         },\n\
 \n\
 \n\
-        opener() { return [...this.$root.querySelectorAll('label, button')].find(b => b.offsetWidth) || this.$root; },\n\
+        opener() { return [...this.$root.querySelectorAll('[data-ref-opener]')].find(b => b.offsetWidth) || this.$root; },\n\
 \n\
  \n\
         show() {\n\
@@ -142755,7 +142755,7 @@ window.PageStorage = {\n\
  \n\
 \n\
 \n\
-  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none' };\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none', transitionProperty: 'opacity' };\n\
   function put(anchor, el, { match = false, ...opts } = {}) {\n\
     if (!anchor || !el) return null;\n\
     const s = el.style;\n\
@@ -142763,10 +142763,10 @@ window.PageStorage = {\n\
     if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
 \n\
 \n\
-    const own = window.getComputedStyle(el), cap = parseFloat(own.maxHeight);\n\
+    const own = window.getComputedStyle(el), cap = own.maxHeight;\n\
     if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
     s.maxHeight = 'none';\n\
-    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(own.maxHeight) ? { maxHeight: cap } : {}), ...opts, apply: true });\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(cap) ? { maxHeight: parseFloat(cap) } : {}), ...opts, apply: true });\n\
     if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
     const r = el.getBoundingClientRect();\n\
     if (r.width) {\n\
@@ -170371,8 +170371,11 @@ window.StageTransform = {\n\
   const holdAt = (el, btn, opts) => {\n\
     let held = null, gone = false;\n\
     const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
-    if (window.PanelTip?.hold || !window.gh?.load) go();\n\
-    else window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    if (window.PanelTip?.hold) { go(); return { detach() { gone = true; held?.detach(); } }; }\n\
+    const r = btn.getBoundingClientRect();\n\
+    el.style.top = r.bottom + 4 + 'px';\n\
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';\n\
+    if (window.gh?.load) window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
     return { detach() { gone = true; held?.detach(); } };\n\
   };\n\
 \n\

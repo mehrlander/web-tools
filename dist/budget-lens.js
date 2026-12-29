@@ -8929,8 +8929,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const holdAt = (el, btn, opts) => {\n\
     let held = null, gone = false;\n\
     const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
-    if (window.PanelTip?.hold || !window.gh?.load) go();\n\
-    else window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    if (window.PanelTip?.hold) { go(); return { detach() { gone = true; held?.detach(); } }; }\n\
+    const r = btn.getBoundingClientRect();\n\
+    el.style.top = r.bottom + 4 + 'px';\n\
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';\n\
+    if (window.gh?.load) window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
     return { detach() { gone = true; held?.detach(); } };\n\
   };\n\
 \n\
@@ -11693,7 +11696,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
 \n\
-  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none' };\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none', transitionProperty: 'opacity' };\n\
   function put(anchor, el, { match = false, ...opts } = {}) {\n\
     if (!anchor || !el) return null;\n\
     const s = el.style;\n\
@@ -11701,10 +11704,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
 \n\
 \n\
-    const own = window.getComputedStyle(el), cap = parseFloat(own.maxHeight);\n\
+    const own = window.getComputedStyle(el), cap = own.maxHeight;\n\
     if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
     s.maxHeight = 'none';\n\
-    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(own.maxHeight) ? { maxHeight: cap } : {}), ...opts, apply: true });\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(cap) ? { maxHeight: parseFloat(cap) } : {}), ...opts, apply: true });\n\
     if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
     const r = el.getBoundingClientRect();\n\
     if (r.width) {\n\
