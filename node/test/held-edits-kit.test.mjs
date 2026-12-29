@@ -35,6 +35,7 @@ window.mdDiff = {
   blocks: (md) => String(md).split('\n\n').map((text) => ({ text })),
   render: async (host, a, b) => { host.innerHTML = '<div class="md-diff-change"><span class="md-diff-idx"></span>' + b + '</div>'; },
 };
+window.eval(readFileSync(new URL('../../lib/kits/panel-tip.js', import.meta.url), 'utf8'));
 window.eval(readFileSync(new URL('../../lib/kits/held-edits.js', import.meta.url), 'utf8'));
 const H = window.HeldEdits;
 const render = () => {
@@ -137,7 +138,7 @@ test('each number\'s tip is its own edit\'s line, and says so where none is writ
   box.remove();
 });
 
-test('the number drops a panel under the edit, with its reasons, and a note kept in the draft', async () => {
+test('the number drops a panel at the number, with its reasons, and a note kept in the draft', async () => {
   CALLS[0].edits[0].why = 'Names the file.';
   const box = render();
   await H.mark(box, DOC, { file, call: 'c1-a', head: false });
@@ -150,7 +151,7 @@ test('the number drops a panel under the edit, with its reasons, and a note kept
   ta.value = 'Keep it.';
   ta.dispatchEvent(new window.Event('input'));
   assert.equal(H.draft(CALLS[0]).notes[0], 'Keep it.');
-  assert.deepEqual([...panel.querySelectorAll('a, button, textarea')].map((x) => x.getAttribute('aria-label') || x.placeholder), ['Your note on edit 1', 'Close'],
+  assert.deepEqual([...panel.querySelectorAll('a, button, textarea')].map((x) => x.getAttribute('aria-label') || x.placeholder), ['Your note on edit 1'],
     'the panel offers a note and no full form');
   chip.querySelector('[data-act="call"]').click();
   assert.equal(box.querySelector('[data-held-edit-panel]'), null, 'a second tap closes it');
@@ -158,6 +159,21 @@ test('the number drops a panel under the edit, with its reasons, and a note kept
   assert.equal(box.querySelector('[data-held-edit-panel] textarea').value, 'Keep it.', 'and a third shows the kept note');
   H.forget(CALLS[0]);
   delete CALLS[0].edits[0].why;
+  box.remove();
+});
+
+test('a hold of one edit speaks for it, and the panel gives the backstory', async () => {
+  const rel = { id: '9-1', kind: 'documentation', _source: 'doc-release', question: 'Names the file', why: 'The owner asked where it lives', session: 'abcd1234', created: '2026-12-27T22:08:52+00:00',
+    file: CALLS[0].file, open: true, edits: [{ from: CALLS[0].edits[0].from, to: CALLS[0].edits[0].to }], proposition: { n: 9, title: 'Where files live', animal: '🐰' } };
+  const box = render();
+  await H.mark(box, DOC, { file, record: rel, head: false, always: true });
+  box.querySelector('[data-held-edit="9-1:0"] [data-act="call"]').click();
+  const panel = box.querySelector('[data-held-edit-panel]');
+  assert.match(panel.textContent, /^Names the file/);
+  assert.match(panel.querySelector('[data-held-edit-backstory]').textContent, /The owner asked where it lives.*🐰 9.*Where files live.*Dec 27/s);
+  assert.deepEqual([...panel.querySelectorAll('a')].map((x) => x.getAttribute('href').split('/pages/')[1]), ['matter.html#id=9', 'session.html#id=abcd1234']);
+  window.document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  assert.equal(box.querySelector('[data-held-edit-panel]'), null, 'a press outside closes it');
   box.remove();
 });
 
