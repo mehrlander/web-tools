@@ -52490,7 +52490,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
               :placeholder=\"phText\"></textarea>\n\
 \n\
             <section\n\
-              x-cloak x-show=\"open\" x-menu.match=\"wide && $refs.box\" x-ref=\"picker\"\n\
+              x-cloak x-show=\"open\" x-menu.match=\"wide && $refs.box\" data-mention-picker\n\
               x-transition:enter=\"transition duration-150 ease-out\"\n\
               x-transition:enter-start=\"translate-y-2 opacity-0 sm:-translate-y-1\"\n\
               x-transition:enter-end=\"translate-y-0 opacity-100\"\n\
@@ -52597,7 +52597,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const mq = window.matchMedia?.('(min-width: 640px)');\n\
         const fit = () => {\n\
           this.wide = !!mq?.matches;\n\
-          const s = this.$refs.picker?.style;\n\
+          const s = this.$root.querySelector('[data-mention-picker]')?.style;\n\
           if (s && !this.wide) for (const k of ['position', 'left', 'top', 'right', 'bottom', 'width', 'margin', 'translate', 'scale', 'max-height', 'overflow-y']) s.removeProperty(k);\n\
         };\n\
         fit();\n\
