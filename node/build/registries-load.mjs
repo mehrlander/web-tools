@@ -81,4 +81,4 @@ export function writeCsv(rows, cols) {
 // hook rewrote the file from a stale list, and nothing re-ran. Change this list
 // in the same commit as any column change to docs/registries.csv.
 export const REGISTRY_COLS = ['id','path','key','identity','membership','inherits','target','scope',
-                              'span','fields','gate','key_primitive','title','gloss','renders_in'];
+                              'span','fields','gate','key_primitive','title','gloss','layer','renders_in'];

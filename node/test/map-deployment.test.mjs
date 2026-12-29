@@ -2,7 +2,7 @@
 // readers in one mounted Map so a late reply cannot restore private state.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { until, tick } from './bootstrap.mjs';
+import { until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const { window, gh, open, problems } = await mapPage();
@@ -59,10 +59,11 @@ test('signing out during a read drops the old response including secondary table
   const m = await open('set', { host: '', token: true, files: { ...files,
     [key('machines')]: () => new Promise(resolve => { finish = resolve; }) } });
   await until(() => finish, 'waiting for private data');
+  const originalRead = m.part.loadWriters();
   signIn(false);
   await until(() => m.part.writersReg?.[0]?.name === 'Public role', 'public answer');
   finish(files[key('machines')]);
-  await tick(10);
+  await originalRead;
   assert.equal(m.part.writersMachines[0].label, 'Local');
   assert.equal(m.part.writersCredentials.length, 0);
   m.done();

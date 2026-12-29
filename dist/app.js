@@ -47833,6 +47833,50 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 \n\
 \n\
 function registerMapWatch() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
       esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff, mapStickGroup, memo,\n\
@@ -189209,6 +189253,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/map-tests.js");
   await window.gh.load("alpineComponents/map-tools.js");
   await window.gh.load("alpineComponents/map-views.js");
+  await window.gh.load("alpineComponents/map-watch.js");
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/path-picker.js");
