@@ -60545,6 +60545,8 @@
 "falls back to the key, which is what a test sees."
 ],[],[]],
 
+["comment","The collector can keep a previous window alongside a sign-in notice.",[],[]],
+
 ["comment",[
 "THE PICKER IS THE FAB'S OWN DEPENDENCY, so the fab loads it rather than",
 "trusting each host to. gh-boot pairs them in FAB_BOOT and every page",
@@ -194139,6 +194141,8 @@
 "Prefer a current weekly allowance, then the shortest active window.",
 "Within that period prefer an account total, otherwise the fullest model."
 ],[],[]],
+
+["comment","The collector can keep a previous window alongside a sign-in notice.",[],[]],
 
 ["comment","A login page or an incomplete snapshot has no readings.",[],[]],
 

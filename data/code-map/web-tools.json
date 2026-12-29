@@ -4437,17 +4437,17 @@
    "path": "lib/kits/fab-drawer.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 677,
-   "bytes": 43213,
+   "lines": 668,
+   "bytes": 43112,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 32481,
-     "gz": 8638
+     "raw": 32278,
+     "gz": 8741
     },
     "lib": {
-     "raw": 32481,
-     "gz": 8638
+     "raw": 32278,
+     "gz": 8741
     }
    },
    "reads": [
