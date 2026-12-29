@@ -17,7 +17,16 @@
     ?src=owner/repo[@ref]:path   a committed inspection/1 payload, read and saved
                                  through the viewer's token (also #src=)
     #gz=<base64url>              a gzipped payload carried in the link
+    #user-call=owner/repo[@ref]:path
+                                 a pick call, whose saved idea board opens here
     (neither)                    the embedded sample
+
+  Either address may name a saved idea board (docs/idea-board.md) in place of a
+  payload. It is read as runs, an idea to each, and drawn by the section "idea
+  boards" below: every idea a thumbnail in the list, its sketch on the card, its
+  commentary and the board's brief behind a button each, and the board's own
+  selection as the last card. Its stars and notes are the idea board's own
+  (lib/kits/idea-board-model.js).
 
   A list beside, or over, a strip of cards (html-style rule 11, linked-swiper),
   whose door opens the same cards as a deck. What a run's outputs are to each
@@ -154,7 +163,8 @@
   const HOT = ['ring-1', 'ring-primary'];
 
   // ── the payload ─────────────────────────────────────────────────────────
-  const srcSpec = window.UrlParams.get('src') || '';
+  const callSpec = window.UrlParams.get('user-call') || '';
+  const srcSpec = callSpec ? '' : window.UrlParams.get('src') || window.UrlParams.get('gh') || '';
   const gz = window.UrlParams.get('gz') || '';
   const src = srcSpec ? window.RepoAddress.parse(srcSpec) : null;
   const S = { p: null, err: '', saving: false, saveErr: '', readErr: '', keepErr: '', savedAt: 0, savedN: 0, target: null };
@@ -238,6 +248,11 @@
     return p;
   }
 
+  // An idea board as runs, one to an idea: its sketch is the run's one output,
+  // its kind the run's meta. The rest of the board stays with it.
+  const boardRuns = B => ({ title: B.title, question: B.subject, board: B, runs: B.ideas.map(d => ({ id: String(d.n), idea: d, title: d.title, meta: d.kind,
+    outputs: [{ id: 'sketch', title: 'Sketch ' + d.n, text: window.IdeaBoardModel.commentary(d), sketch: d.sketch }] })) });
+
   function targetOf(p) {
     const a = p.answers && window.RepoAddress.parse(p.answers);
     if (a) return a;
@@ -293,24 +308,37 @@
   const same = (a, b) => (a?.verdict || '') === (b?.verdict || '') && (a?.note || '').trim() === (b?.note || '').trim();
   const dirtyKeys = () => [...cur.keys()].filter(k => !same(cur.get(k), saved.get(k)));
 
+  // The pick call a board was opened on, or null.
+  let CALL = null;
   try {
     await window.GH.job('Inspection: read the payload', 'arrival', async () => {
-      if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
+      const kits = async () => { await window.gh.load('kits/idea-board-model.js'); await window.IdeaBoardModel.load(); };
+      if (callSpec) { await kits(); CALL = await window.IdeaBoardModel.openCall(callSpec); S.p = await window.IdeaBoardModel.readAt(CALL.board); }
+      else if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
       else if (src) S.p = JSON.parse((await client(src).get(src.path)).text);
       else if (srcSpec) throw new Error('the link names no file: ' + srcSpec);
       else S.p = SAMPLE;
+      if (Array.isArray(S.p?.ideas) && S.p.selection) {
+        await kits();
+        // The splitter is loaded before the list is attached, which draws one only then.
+        await window.gh.load('kits/drag-splitter.js');
+        S.p = boardRuns(window.IdeaBoardModel.read(S.p));
+        return;
+      }
       // Its producer, in mehrlander/home, still writes `kind`.
       if ((S.p?.schema ?? S.p?.kind) !== 'inspection/1') throw new Error('not an inspection/1 payload');
     });
     if (S.p.runs.some(r => r.outputs.some(o => typeof o.sketch === 'string' && o.sketch.trim() && !isSvg(o.sketch))))
       await window.markdownHtml.load().catch(e => window.__note?.(e, { where: WHERE, why: 'An HTML picture is left out' }));
     adopt(S.p);
-    S.target = targetOf(S.p);
-    await window.GH.job('Inspection: read the answers', 'arrival', readAnswers);
-    for (const [k, v] of Object.entries(draft())) cur.set(k, v);
+    if (!S.p.board) {
+      S.target = targetOf(S.p);
+      await window.GH.job('Inspection: read the answers', 'arrival', readAnswers);
+      for (const [k, v] of Object.entries(draft())) cur.set(k, v);
+    }
   } catch (e) {
     S.p = null;
-    S.err = src ? 'Could not read ' + srcSpec + ': ' + whyNot(e) : 'Could not read the payload: ' + window.GH.why(e);
+    S.err = callSpec ? e.message : src ? 'Could not read ' + srcSpec + ': ' + whyNot(e) : 'Could not read the payload: ' + window.GH.why(e);
     window.__note?.(e, { where: WHERE, why: 'The payload is not shown' });
   }
 
@@ -323,7 +351,9 @@
   // The groups the filter holds open; none open shows every run.
   const GROUPS = new Set();
   const shown = () => runs().filter(r => !GROUPS.size || GROUPS.has(r.group));
-  const ids = () => [...(shared ? [SHARED] : []), ...shown().map(r => r.id)];
+  // An idea board's own selection, its last row and card.
+  const BOARD = P?.board || null, PROPOSED = '#proposed';
+  const ids = () => [...(shared ? [SHARED] : []), ...shown().map(r => r.id), ...(BOARD ? [PROPOSED] : [])];
   // A group's colour: the payload names a daisyUI one, drawn in a Tailwind
   // shade that reads on white and stands apart from the others, which the
   // theme's own pale info and success do not. The icon's tip is its label.
@@ -331,7 +361,7 @@
   const groupIcon = (g, cls = '') => `<i class="ph-fill ${esc(g.icon || 'ph-circle')} ${HUES[g.color] || 'text-base-content/60'} ${cls}"
     data-title-tip="${esc(g.label || g.id)}" aria-label="${esc(g.label || g.id)}"></i>`;
   const runOf = id => P.runs.find(r => r.id === id);
-  const sharedName = () => ORIG ? ORIG.label || 'Original' : 'Shared input';
+  const sharedName = () => BOARD ? 'Proposed' : ORIG ? ORIG.label || 'Original' : 'Shared input';
   // The open one of the shared assignments, from #asg= or the first.
   const ASSIGNED = P?.assignments || null;
   let A = ASSIGNED && (ASSIGNED.find(a => a.id === window.UrlParams.get('asg')) || ASSIGNED[0]);
@@ -360,6 +390,7 @@
   // title (its meta in the tip) and its outputs' tabs (the kit draws them in
   // data-ls-tabs).
   function rowHTML(r) {
+    if (BOARD) return ideaRowHTML(r);
     if (r === SHARED) return `<div role="option" tabindex="-1" data-run="${SHARED}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
       <i class="ph ph-file-text shrink-0 text-base-content/60"></i><span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(ORIG ? 'The text every version starts from' : P.source.blocks.map(b => b.label || b.id).join(' · '))}">${esc(sharedName())}</span>${TEXTS && P.baseline ? pinHTML('') : ''}</div>`;
@@ -668,6 +699,134 @@
       const sc = card.querySelector('[data-scope]');
       if (sc) sc.scrollTop = 0;
     }
+  }
+
+  // ── idea boards ─────────────────────────────────────────────────────────
+  // What the reader makes of a board: { picks, notes }, kept in this browser as
+  // they change, under the key the board's own page uses.
+  const IB = window.IdeaBoardModel, BADDR = CALL?.board || srcSpec, BKEY = BOARD ? IB.key(BADDR, BOARD) : '';
+  const mine = BOARD ? IB.start(BOARD, CALL?.sent, IB.kept(BKEY)) : null;
+  const keepMine = () => { S.keepErr = IB.keep(BKEY, mine); paintHead(); };
+  const notebook = BOARD ? IB.noteKeeper({ get: k => mine.notes[k], set: (k, v) => { mine.notes[k] = v; keepMine(); } }) : null;
+  // Whether the cards show their commentary, one choice for every card, and
+  // the button in each card's head that says so.
+  let WHY = false;
+  const whyButtons = new Set();
+  function whyButton() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.why = '';
+    b.className = 'btn btn-sm btn-ghost btn-square flex-none text-base-content/70 aria-expanded:btn-active aria-expanded:text-primary';
+    b.dataset.titleTip = 'Commentary';
+    b.setAttribute('aria-label', 'Commentary');
+    b.setAttribute('aria-expanded', WHY);
+    b.innerHTML = window.CallMarks.svg('commentary', { size: 20 });
+    whyButtons.add(b);
+    return b;
+  }
+  function setWhy(on) {
+    WHY = on;
+    for (const b of whyButtons) b.setAttribute('aria-expanded', on);
+    for (const x of document.querySelectorAll('[data-commentary]')) x.classList.toggle('hidden', !on);
+  }
+  const starIcon = n => `<i class="ph ${mine.picks.includes(n) ? 'ph-fill ph-star text-amber-500' : 'ph-star'}"></i>`;
+  const starHTML = (d, cls) => `<button type="button" data-star="${d.n}" aria-pressed="${mine.picks.includes(d.n)}" aria-label="Pick ${esc(d.title)}" class="btn btn-ghost btn-square ${cls}">${starIcon(d.n)}</button>`;
+  function toggleStar(n) {
+    mine.picks = IB.toggled(mine.picks, n);
+    for (const b of document.querySelectorAll(`[data-star="${n}"]`)) { b.innerHTML = starIcon(n); b.setAttribute('aria-pressed', mine.picks.includes(n)); }
+    keepMine();
+  }
+  // What the board's own selection made of an idea: the one it builds on, or one it takes from.
+  const roleHTML = (n, words) => {
+    const role = IB.role(BOARD, n), base = role === 'base';
+    return !role ? '' : `<span class="flex flex-none items-center gap-0.5 text-sm text-emerald-700" ${base ? 'data-title-tip="Chosen as the starting point of what is proposed"' : `data-title-tip-lead="Borrowed from this idea" data-title-tip="${esc(role)}"`}><i class="ph ${base ? 'ph-anchor-simple' : 'ph-plus'}"></i>${words ? `<span class="in-data-ls-stacked:hidden">${base ? 'base' : 'graft'}</span>` : ''}</span>`;
+  };
+  // A row: the sketch small, then the number, the board's mark and the star over
+  // the title and the kind. An HTML sketch is drawn at a fifth of its size.
+  const ROW = 'cursor-pointer border-b border-base-200 px-2 py-1 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10 aria-selected:shadow-[inset_3px_0_0_var(--color-primary)]';
+  function ideaRowHTML(r) {
+    if (!r) {
+      const S = BOARD.selection, chip = n => IB.chipHTML(BOARD, n, { small: true });
+      return `<div role="option" tabindex="-1" data-run="${PROPOSED}" aria-selected="false" class="${ROW.replace('aria-selected:bg-primary/10', 'aria-selected:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-base-100))]')} sticky bottom-0 z-10 col-span-full flex min-h-11 items-center gap-2 border-t bg-base-100 pl-3">
+        <span class="flex-none text-emerald-700">${window.CallMarks.svg('conclusion', { size: 22 })}</span><span class="font-semibold">Proposed</span>
+        <span class="flex min-w-0 items-center gap-1 text-xs">${S.pick.concat(S.grafts.map(([n]) => n)).map(chip).join('<i class="ph ph-plus"></i>')}</span></div>`;
+    }
+    const d = r.idea;
+    return `<div role="option" tabindex="-1" data-run="${r.id}" aria-selected="false" class="${ROW} grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 in-data-ls-stacked:gap-x-2">
+        <span class="relative block h-18 w-24 self-center overflow-hidden rounded-sm border border-base-200 bg-white in-data-ls-stacked:w-14 in-data-ls-stacked:@2xl:w-24">${d.src
+          ? `<img src="${d.src}" alt="" class="absolute inset-0 size-full object-contain">` : `<span inert aria-hidden="true" class="block h-90 w-120 [zoom:0.2] in-data-ls-stacked:[zoom:0.117] in-data-ls-stacked:@2xl:[zoom:0.2]">${d.html}</span>`}</span>
+        <span class="flex min-w-0 flex-col">
+          <span class="flex items-center gap-1.5">${IB.chipHTML(BOARD, d.n)}${roleHTML(d.n, true)}<span class="flex-1"></span>${starHTML(d, 'btn-sm -my-1 text-lg')}</span>
+          <span class="line-clamp-2 text-base leading-tight font-semibold in-data-ls-stacked:text-sm in-data-ls-stacked:leading-tight">${esc(d.title)}</span>
+          <span class="truncate text-xs leading-4 ${IB.tone(d.kind)[1]}" data-title-tip="${esc(d.kind)}">${esc(d.kind)}</span>
+        </span></div>`;
+  }
+  // The number of the idea in view is ringed in the Proposed row (rule 16),
+  // which stays at the list's foot, so the picked row is brought clear of it.
+  function markProposed(id) {
+    requestAnimationFrame(() => {
+      const list = $('list'), row = id !== PROPOSED && list?.querySelector(`[data-run="${CSS.escape(id)}"]`), foot = list?.querySelector(`[data-run="${PROPOSED}"]`);
+      if (row && foot) list.scrollTop += Math.max(0, row.getBoundingClientRect().bottom - foot.getBoundingClientRect().top);
+    });
+    for (const c of $('list').querySelectorAll(`[data-run="${PROPOSED}"] .tabular-nums`)) for (const k of ['ring-2', 'ring-primary']) c.classList.toggle(k, c.textContent === id);
+  }
+  // An idea's card: its commentary, once opened, over its sketch, drawn whole in
+  // the rest of the room, over the reader's star and note. The Proposed card is the
+  // ideas it uses, why, and what it rests on, over a note of its own.
+  function ideaCardHTML(r, big) {
+    const d = r?.idea, type = big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8';
+    const note = IB.noteBox(d ? 'Note' : 'Note on what is proposed', d ? starHTML(d, 'text-xl') : '', { rows: 1, cls: 'min-h-10 max-h-32 resize-none field-sizing-content py-1.5 leading-6' });
+    const top = !d ? '' : `<section data-commentary aria-label="Commentary" class="${WHY ? '' : 'hidden '}max-h-[45%] flex-none overflow-y-auto overscroll-contain border-b border-base-300 bg-base-200 px-3.5 py-2.5 ${type}">
+        <div class="flex flex-col gap-3">${IB.prose(IB.commentary(d))}</div></section>`;
+    const body = !d ? `<div class="@container p-3.5 ${type}"><div class="grid gap-5">${IB.proposedHTML(BOARD)}</div></div>`
+      : d.src ? `<button type="button" data-picture="${esc(keyOf(r.id, 'sketch'))}" aria-label="Open sketch ${d.n} full size" class="block h-full min-h-52 w-full cursor-pointer bg-white p-2"><img src="${d.src}" alt="Sketch ${d.n}: ${esc(d.title)}" class="block h-full w-full object-contain"></button>`
+      : `<div class="p-3">${d.html}</div>`;
+    return `<div data-idea="${d ? d.n : 'selection'}" class="@container/idea flex h-full min-h-0 flex-col">${top}
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">${body}</div>
+        <footer class="flex-none border-t border-base-200 px-2 py-1.5">${note}</footer></div>`;
+  }
+  // A card's head: the idea's number, title and kind, and what the board made of it.
+  function ideaHead({ i, n, tight, id }) {
+    const d = runOf(id)?.idea;
+    const lead = d ? IB.chipHTML(BOARD, d.n, { cls: 'flex-none' }) + roleHTML(d.n) : `<span class="flex-none text-emerald-700">${window.CallMarks.svg('conclusion', { size: 20 })}</span>`;
+    return linkedSwiper.head({ title: d ? d.title : sharedName(), ...(d ? { count: { i, n: n - 1 } } : {}) }, i, n, d ? 'idea' : 'card',
+      { deck: true, tight, wrap: true, after: ' ' }).replace('<h2', () => lead + '<h2');
+  }
+  async function sendAnswer() {
+    if (S.saving || !IB.sendState(CALL, BOARD, mine, S.saving).can) return;
+    S.saving = true; S.saveErr = ''; paintHead();
+    try { CALL.sent = await IB.send(CALL, BOARD, mine); CALL.answers = [...CALL.answers, CALL.sent]; }
+    catch (e) { S.saveErr = 'Not sent: ' + (e?.message || e); window.__note?.(e, { where: WHERE, why: 'The answer is not sent' }); }
+    S.saving = false; paintHead();
+  }
+  async function copyMine() {
+    S.copied = await window.copy.text(IB.text(BOARD, BADDR, mine));
+    paintHead();
+    setTimeout(() => { S.copied = false; paintHead(); }, 1500);
+  }
+  function paintBoardHead(head) {
+    const to = IB.sendState(CALL, BOARD, mine, S.saving), errs = [S.absent, CALL?.err, S.saveErr, S.keepErr].filter(Boolean);
+    head.innerHTML = `
+      <div class="flex min-w-0 flex-1 items-center gap-2">
+        <i class="ph ph-squares-four shrink-0 text-xl text-primary"></i>
+        <div class="min-w-0"><h1 class="truncate text-lg leading-snug font-semibold lg:text-xl" data-title-tip="${esc(P.title)}">${esc(P.title)}</h1>
+          <p class="truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(P.question || '')}">${esc(P.question || '')}</p></div>
+      </div>
+      <div class="flex flex-none items-center gap-1.5 max-sm:gap-0.5">
+        <button type="button" data-brief aria-label="Brief" data-title-tip="Background and method" aria-expanded="${HOW}" aria-controls="method" class="btn btn-sm gap-1 max-sm:btn-square ${HOW ? 'btn-active' : 'btn-ghost'}"><span class="text-sky-700">${window.CallMarks.svg('background', { size: 18 })}</span><span class="max-sm:hidden">Brief</span></button>
+        <button type="button" id="copy-mine" ${IB.has(mine) ? '' : 'disabled'} aria-label="Copy picks and notes" data-title-tip="Copy picks and notes" class="btn btn-sm btn-ghost gap-1 tabular-nums max-sm:px-2 sm:min-w-30 sm:justify-start"><i class="ph text-lg ${S.copied ? 'ph-check' : 'ph-copy'}"></i><span class="max-sm:hidden">${IB.copyLabel(mine, S.copied)}</span>${mine.picks.length ? `<span class="sm:hidden">${mine.picks.length}</span>` : ''}</button>
+        ${CALL ? `<button type="button" id="send" ${to.can ? '' : 'disabled'} aria-label="${esc(to.tip)}" data-title-tip="${esc(to.tip)}" class="btn btn-sm btn-primary gap-1 max-sm:px-2 sm:min-w-28 sm:justify-start"><i class="ph text-lg ${S.saving ? 'ph-spinner animate-spin' : to.sent ? 'ph-check' : 'ph-paper-plane-tilt'}"></i>${to.label}</button>` : ''}
+      </div>
+      ${errs.length ? `<p role="alert" class="w-full text-sm text-error">${errs.map(esc).join('<br>')}</p>` : ''}`;
+  }
+  function setBrief(on) {
+    HOW = on;
+    const el = $('method');
+    el.setAttribute('aria-label', 'Brief');
+    el.innerHTML ||= `<div class="grid max-w-none gap-3 text-base leading-7 lg:col-span-2 lg:text-lg lg:leading-8">${IB.briefHTML(BOARD)}</div>`;
+    el.classList.toggle('hidden', !on);
+    el.classList.toggle('grid', on);
+    paintHead();
   }
 
   // ── shared assignments ──────────────────────────────────────────────────
@@ -1055,7 +1214,8 @@
       index: i => ({ ...named(all[i]), group: all[i].r.id }),
       render: (i, slide) => {
         const { r, o } = all[i];
-        slide.innerHTML = A ? pictureHTML(r, o, true)
+        slide.innerHTML = BOARD ? `<div class="flex flex-col gap-3 text-xl leading-8">${pictureHTML(r, o, true)}${IB.prose(o.text)}</div>`
+          : A ? pictureHTML(r, o, true)
           : `<div class="flex flex-col gap-3 text-xl leading-8">${pictureHTML(r, o, true)}<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(o.text)}</p></div>`;
       },
     };
@@ -1063,6 +1223,12 @@
   }
 
   function fill(el, r, o, big, setChrome) {
+    if (BOARD) {
+      el.innerHTML = ideaCardHTML(r, big);
+      if (r) setChrome?.({ actions: [whyButton()] });
+      notebook.bind(el, r ? r.idea.n : 'selection');
+      return;
+    }
     if (ASSIGNED) { el.innerHTML = TEXTS && r ? textCardHTML(r, o?.id, big) : assignedHTML(r, big); hydrate(el); return; }
     if (P.versions) { el.innerHTML = r ? versionsHTML(r, big) : scrollHTML(SHARED, big, blocksHTML(P.source.blocks)); return; }
     el.innerHTML = cardHTML(r, o, big);
@@ -1190,6 +1356,7 @@
   function paintHead() {
     const head = $('head');
     if (!P) { head.innerHTML = `<h1 class="text-lg font-semibold">Inspection</h1>`; return; }
+    if (BOARD) return paintBoardHead(head);
     const n = dirtyKeys().length;
     const status = S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>`
       : !S.target && n && !S.keepErr ? '<span class="text-sm text-base-content/60">Kept in this browser</span>'
@@ -1228,16 +1395,20 @@
     $('root').querySelector('button').onclick = () => location.reload();
   } else {
     // The list and the card, side by side or stacked.
-    $('root').innerHTML = `<div id="panes"><div id="list" role="listbox" aria-label="Runs" class="[scrollbar-gutter:stable]"></div><div id="card"></div></div>`;
+    $('root').innerHTML = `<div id="panes"><div id="list" role="listbox" aria-label="${BOARD ? 'Ideas' : 'Runs'}" class="[scrollbar-gutter:stable]${BOARD ? ' @container' : ''}"></div><div id="card"></div></div>`;
     const list = $('list');
     list.innerHTML = ids().map(id => rowHTML(id === SHARED ? id : runOf(id))).join('');
-    let sel = runOf(asked) ? asked : ids()[0];
+    // Eight ideas in view at once: two to a line over the card, one beside it,
+    // more as the list is drawn wider.
+    if (BOARD) list.innerHTML = `<div role="presentation" class="grid grid-cols-1 in-data-ls-stacked:grid-cols-2 @lg:grid-cols-2 @4xl:grid-cols-4">${list.innerHTML}</div>`;
+    let sel = runOf(asked) ? asked : BOARD && runOf(String(BOARD.selection.pick[0])) ? String(BOARD.selection.pick[0]) : ids()[0];
     let selOut = null, deck = null, sheet = null;
 
     // The deck holds the strip's cards, in the strip's order.
     const named = c => {
       const r = runOf(c.id);
       if (!r) return { title: sharedName(), subtitle: '' };
+      if (BOARD) return { title: r.idea.n + ' ' + r.title, subtitle: r.meta };
       return { title: r.title, subtitle: [c.n > 1 ? (TEXTS && outOf(c.id, c.sub)?.title) || `output ${c.j + 1} of ${c.n}` : '', P.groupOf[r.group]?.label, r.meta, r.model].filter(Boolean).join(' · ') };
     };
     const openDeck = () => {
@@ -1333,7 +1504,8 @@
       },
       // The card keeps the room: its two parts, or its outputs, share it.
       wide: !TEXTS ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
-      listMax: P.fields ? 'max-h-[24dvh]' : 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
+      ...(BOARD ? { dragSplitter: 'inspection:ideas', head: ideaHead } : {}),
+      listMax: BOARD ? 'max-h-[min(46dvh,24.5rem)]' : P.fields ? 'max-h-[24dvh]' : 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
       // A peer is counted within its run, as its tabs are.
       name: (id, out) => {
         const r = runOf(id), title = r?.title || sharedName(), o = r && !P.versions && !P.fields && outOf(id, out);
@@ -1348,9 +1520,15 @@
         return r ? h.replace('<h2', (g ? groupIcon(g, 'shrink-0 text-lg') : '') + '<h2').replace('</h2>', '</h2>' + (TEXTS ? '' : tabJoin(r))) : h;
       } } : {}),
       body: (id, el, out, { setChrome }) => fill(el, runOf(id), outOf(id, out), false, setChrome),
-      onPick: (id, via, out) => { sel = id; selOut = out ?? null; },
+      onPick: (id, via, out) => { sel = id; selOut = out ?? null; if (BOARD) markProposed(id); },
       deck: openDeck,
     });
+    if (BOARD) markProposed(sel);
+    // A star, in a row or on a card, leaves the selection where it is, as a pin does.
+    document.addEventListener('click', e => {
+      const star = e.target.closest('[data-star]');
+      if (star) { e.preventDefault(); toggleStar(+star.dataset.star); }
+    }, true);
 
     // A row's pin sets the baseline and leaves the row unpicked: it runs
     // before the list's own click, which a handled event skips.
@@ -1371,6 +1549,15 @@
     });
     document.addEventListener('click', e => {
       if (e.target.closest('#save')) return save();
+      if (BOARD) {
+        if (e.target.closest('[data-star]')) return;
+        if (e.target.closest('#copy-mine')) return copyMine();
+        if (e.target.closest('#send')) return sendAnswer();
+        if (e.target.closest('[data-brief]')) return setBrief(!HOW);
+        if (e.target.closest('[data-why]')) return setWhy(!WHY);
+        const to = e.target.closest('[data-go]');
+        if (to) return deck ? deck.deck.go(ids().indexOf(to.dataset.go), 'instant') : swiper.pick(to.dataset.go);
+      }
       if (e.target.closest('#copy-answers')) return copyAnswers();
       // Every card is drawn again with what was read: what is typed here stays over it.
       if (e.target.closest('#read-again')) return readAnswers().then(() => { paintHead(); swiper.mount(); swiper.pick(sel, 'api', selOut); });

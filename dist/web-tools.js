@@ -24387,6 +24387,9 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -24487,61 +24490,24 @@ document.addEventListener('alpine:init', function () {\n\
   </template>\n\
 </div>`;\n\
 \n\
-  const img = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(/xmlns=/.test(s) ? s : String(s).replace('<svg', '<svg xmlns=\"http://www.w3.org/2000/svg\"'));\n\
-\n\
-\n\
-  const clean = html => window.DOMPurify.sanitize(html, { FORBID_TAGS: ['form', 'style'] });\n\
- \n\
-\n\
-  const board = B => {\n\
-    const num = n => { if (!Number.isInteger(+n) || n === '') throw new Error('An idea of this board is numbered ' + JSON.stringify(n)); return +n; };\n\
-    return { ...B, ideas: B.ideas.map(d => ({ ...d, n: num(d.n) })),\n\
-      selection: { ...B.selection, pick: B.selection.pick.map(num), grafts: B.selection.grafts.map(([n, w]) => [num(n), w]) } };\n\
-  };\n\
-\n\
-\n\
-  const prose = t => String(t || '').trim().split(/\\n\\s*\\n/).map(p => '<p>' + window.markdownHtml.line(p, { code: 'rounded bg-base-200 px-1 font-mono text-[0.9em]' })\n\
-    .replace(/\\n/g, '<br>') + '</p>').join('');\n\
-  const tokenNow = () => window.GH.token();\n\
+  const M = () => window.IdeaBoardModel;\n\
 \n\
   const locParam = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);\n\
- \n\
-\n\
-\n\
-  const KIND_TONE = {\n\
-    'information structure': ['bg-sky-100', 'text-sky-800'],\n\
-    'explanatory mechanism': ['bg-violet-100', 'text-violet-800'],\n\
-    'metaphor': ['bg-rose-100', 'text-rose-800'],\n\
-    'borrowed form': ['bg-orange-100', 'text-orange-800'],\n\
-  };\n\
-  const tone = kind => KIND_TONE[String(kind || '').toLowerCase()] || ['bg-base-200', 'text-base-content'];\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-  const NO_SR = 'This browser has no speech recognizer. On a phone, the keyboard\\'s microphone dictates into the box.';\n\
-  const noteBox = (ph, lead = '') => `<div class=\"grid ${lead ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'} gap-x-2 items-start\">\n\
-      ${lead ? `<div class=\"flex flex-col\">${lead}</div>` : ''}\n\
-      <textarea data-note class=\"textarea w-full text-base\" rows=\"3\" placeholder=\"${ph}\"></textarea>\n\
-      <button type=\"button\" data-mic class=\"btn btn-ghost btn-square text-xl\"></button>\n\
-      <p data-heard class=\"hidden ${lead ? 'col-start-2' : 'col-start-1'} mt-1 text-sm text-sky-700 italic\" aria-live=\"polite\"></p>\n\
-    </div>`;\n\
 \n\
   const register = () => Alpine.data('ideaBoard', (cfg = null) => ({\n\
     template: TEMPLATE,\n\
     framed: !!cfg?.framed,\n\
     B: null, addr: '', err: '', cur: 0, copied: false, picks: [], notes: {}, strip: null, deck: null,\n\
-    call: null, callAt: null, answers: [], sent: null, sending: false,\n\
+    call: null, sending: false, notebook: null,\n\
 \n\
     get count() { return this.B.ideas.length + 2; },\n\
     get last() { return this.B.ideas.length + 1; },\n\
     at(i) { return this.B.ideas[i - 1]; },\n\
  \n\
     get thumbs() { return this.B.ideas.every(d => d.src); },\n\
+    get key() { return M().key(this.addr, this.B); },\n\
 \n\
-\n\
-    get key() { return 'idea-board:' + (this.addr.replace(/@[^:]*/, '') || this.B.title); },\n\
+    get mine() { return { picks: this.picks, notes: this.notes }; },\n\
 \n\
     param(k) { return cfg?.param ? (cfg.param(k) || '') : locParam(k); },\n\
  \n\
@@ -24549,33 +24515,18 @@ document.addEventListener('alpine:init', function () {\n\
       const g = window.gh;\n\
       if (!window.GzPayload) await g.load('kits/gz-payload.js');\n\
       if (!window.swipeDeck) await g.load('kits/swipe-deck.js');\n\
-      if (!window.GuideRender) await g.load('kits/guide-render.js');\n\
-      await window.GuideRender.needMarked();\n\
-      if (!window.UserCalls) await g.load('kits/user-calls.js');\n\
-      if (!window.CallMarks) await g.load('kits/call-marks.js');\n\
-      if (!window.Dictate) await g.load('kits/dictate.js');\n\
-      if (!window.CallAnswer) await g.load('kits/call-answer.js');\n\
+      if (!window.IdeaBoardModel) await g.load('kits/idea-board-model.js');\n\
+      await M().load();\n\
     },\n\
 \n\
     async init() {\n\
       window.mountTemplate(this);\n\
-      try { await window.__job('Idea board', { cause: 'arrival' }, async () => { await this.deps(); this.B = board(await this.read()); }); }\n\
+      try { await window.__job('Idea board', { cause: 'arrival' }, async () => { await this.deps(); this.B = M().read(await this.read()); }); }\n\
       catch (e) { this.err = e.message; return; }\n\
       cfg?.loaded?.(this.B);\n\
-      for (const d of this.B.ideas) {\n\
-        const svg = /^\\s*<svg/i.test(d.sketch);\n\
-        d.src = svg ? img(d.sketch) : '';\n\
-        d.html = svg ? '' : clean(d.sketch);\n\
-      }\n\
- \n\
- \n\
-      let kept = null;\n\
-      try { kept = JSON.parse(localStorage.getItem(this.key) || 'null'); } catch (e) {   }\n\
-      if (this.sent && !(kept?.at > this.sent.at)) {\n\
-        this.picks = (this.sent.picks || []).map(x => x.n);\n\
-        this.notes = Object.fromEntries((this.sent.notes || []).map(x => [x.n ?? 'selection', x.note]));\n\
-      } else if (kept) { this.picks = kept.picks || []; this.notes = kept.notes || {}; }\n\
-      this.picks = this.picks.filter(n => this.idea(n));\n\
+      const { picks, notes } = M().start(this.B, this.call?.sent, M().kept(this.key));\n\
+      this.picks = picks; this.notes = notes;\n\
+      this.notebook = M().noteKeeper({ get: k => this.notes[k], set: (k, v) => { this.notes = { ...this.notes, [k]: v }; } });\n\
       this.$watch('picks', () => this.save()); this.$watch('notes', () => this.save());\n\
       this.$nextTick(() => {\n\
         this.strip = swipeDeck.core(this.count, (i, el) => this.render(i, el), {\n\
@@ -24585,33 +24536,20 @@ document.addEventListener('alpine:init', function () {\n\
         this.strip.onSlide(i => this.sync(i, 'strip'));\n\
       });\n\
     },\n\
-    destroy() { this.dict?.h.stop(); this.strip?.destroy?.(); },\n\
+    destroy() { this.notebook?.stop(); this.strip?.destroy?.(); },\n\
     async read() {\n\
       const gz = this.param('gz'), callSpec = this.param('user-call');\n\
       let spec = this.param('src') || this.param('gh');\n\
       if (callSpec) {\n\
-        const c = window.RepoAddress.parse(callSpec);\n\
-        if (!c) throw new Error('#user-call= reads owner/repo[@ref]:path, and this is not one: ' + callSpec);\n\
-        const g = new GH({ token: tokenNow(), repo: c.repo, ...(c.ref ? { ref: c.ref } : {}) });\n\
- \n\
-        let path = c.path;\n\
-        try { const f = await window.UserCalls.readAt(g, c.path, GH.FRESH); this.call = JSON.parse(f.text); path = f.path; }\n\
-        catch (e) { throw new Error(`Could not read the call ${callSpec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }\n\
-        this.callAt = { ...c, path, answers: window.CallAnswer.logPath(this.call, path) };\n\
-        spec = this.call.board?.ideas;\n\
-        if (!spec) throw new Error('The call ' + callSpec + ' names no idea board (board.ideas)');\n\
-        try { this.answers = await window.UserCalls.answersAt(g, path, GH.FRESH); this.sent = this.answers.at(-1) || null; }\n\
-        catch (e) { this.err = 'Could not read the answers: ' + window.GH.why(e); }\n\
+        this.call = await M().openCall(callSpec);\n\
+        spec = this.call.board; this.err = this.call.err;\n\
       }\n\
       if (gz) {\n\
         return window.GzPayload.decodeJson(gz);\n\
       }\n\
       if (spec) {\n\
-        const a = window.RepoAddress.parse(spec);\n\
-        if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);\n\
         this.addr = spec;\n\
-        try { return JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }\n\
-        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }\n\
+        return M().readAt(spec);\n\
       }\n\
       const demo = cfg ? cfg.demo : 'demos/idea-board.json';\n\
       const r = demo ? await fetch(demo) : { ok: false };\n\
@@ -24619,43 +24557,21 @@ document.addEventListener('alpine:init', function () {\n\
       return r.json();\n\
     },\n\
 \n\
-    save() {\n\
-      try { localStorage.setItem(this.key, JSON.stringify({ picks: this.picks, notes: this.notes, at: new Date().toISOString() })); }\n\
-      catch (e) { this.err = 'Your picks and notes are not kept in this browser: copy or send them before you leave.'; }\n\
-    },\n\
-    idea(n) { return this.B.ideas.find(d => d.n === n); },\n\
+    save() { this.err = M().keep(this.key, this.mine) || this.err; },\n\
+    idea(n) { return M().idea(this.B, n); },\n\
     label(i) { return i === 0 ? 'Brief' : i === this.last ? 'Proposed' : this.at(i).title; },\n\
     picked(n) { return this.picks.includes(n); },\n\
-    toggle(n) { this.picks = this.picked(n) ? this.picks.filter(x => x !== n) : [...this.picks, n].sort((a, b) => a - b); },\n\
- \n\
-    role(n) {\n\
-      const S = this.B.selection;\n\
-      if (S.pick.includes(n)) return 'base';\n\
-      return (S.grafts.find(([g]) => g === n) || [])[1] || '';\n\
-    },\n\
-\n\
-\n\
-\n\
-\n\
-    commentary(d) { return d.commentary != null ? d.commentary : [d.encounter, d.helps].filter(Boolean).join('\\n\\n'); },\n\
- \n\
-\n\
-\n\
-    get briefParts() {\n\
-      const b = this.B.brief || {};\n\
-      if (b.background || b.methodology) return [['Background', b.background], ['Methodology', b.methodology]].filter(([, t]) => t);\n\
-      const musts = (b.musts || []).map(m => /^.[a-z]/.test(m) ? m.charAt(0).toLowerCase() + m.slice(1) : m);\n\
-      return [[null, [b.result, musts.length ? 'A concept must show ' + musts.join('; ') + '.' : ''].filter(Boolean).join(' ')]];\n\
-    },\n\
+    toggle(n) { this.picks = M().toggled(this.picks, n); },\n\
+    role(n) { return M().role(this.B, n); },\n\
     mark(kind, size = 16) { return window.CallMarks ? window.CallMarks.svg(kind, { size }) : ''; },\n\
 \n\
-    kindText(kind) { return tone(kind)[1]; },\n\
+    kindText(kind) { return M().tone(kind)[1]; },\n\
 \n\
 \n\
 \n\
     chip(n, small = false) {\n\
-      const ring = small && this.cur > 0 && this.cur < this.last && this.at(this.cur).n === n ? ' ring-2 ring-[var(--color-primary)]' : '';\n\
-      return `<span class=\"inline-grid place-items-center ${small ? 'min-w-5 h-5' : 'min-w-6 h-6'} px-1 rounded-md text-xs font-semibold tabular-nums ${tone(this.idea(n)?.kind).join(' ')}${ring}\">${n}</span>`;\n\
+      const ring = small && this.cur > 0 && this.cur < this.last && this.at(this.cur).n === n ? 'ring-2 ring-[var(--color-primary)]' : '';\n\
+      return M().chipHTML(this.B, n, { small, cls: ring });\n\
     },\n\
 \n\
 \n\
@@ -24706,76 +24622,12 @@ document.addEventListener('alpine:init', function () {\n\
       };\n\
       this.deck = parent ? swipeDeck.drill(parent, o) : swipeDeck.open(o);\n\
     },\n\
-    sketch(d, cls) {\n\
-      return d.src ? `<img src=\"${d.src}\" alt=\"Sketch ${d.n}: ${esc(d.title)}\" class=\"block mx-auto w-auto max-w-full max-h-[55dvh] bg-white ${cls}\">` : `<div class=\"${cls}\">${d.html}</div>`;\n\
-    },\n\
 \n\
     paint(n) {\n\
       const on = this.picked(n);\n\
       document.querySelectorAll(`[data-pick=\"${n}\"]`).forEach(b => {\n\
         b.innerHTML = `<i class=\"ph ${on ? 'ph-fill ph-star text-amber-500' : 'ph-star'}\"></i>`;\n\
         b.setAttribute('aria-pressed', on);\n\
-      });\n\
-    },\n\
-\n\
- \n\
- \n\
-    note(el, k) {\n\
-      const box = el.querySelector('[data-note]'), mic = el.querySelector('[data-mic]');\n\
-      box.value = this.notes[k] || '';\n\
-      box.dataset.note = k;\n\
-      box.oninput = () => this.setNote(k, box.value, box);\n\
-      mic.dataset.mic = k;\n\
-      el.querySelector('[data-heard]').dataset.heard = k;\n\
-      mic.onclick = () => this.dictate(k);\n\
-      this.paintMic(k);\n\
-    },\n\
-    setNote(k, v, from) {\n\
-      this.notes = { ...this.notes, [k]: v };\n\
-      document.querySelectorAll(`[data-note=\"${k}\"]`).forEach(b => { if (b !== from) { b.value = v; b.scrollTop = b.scrollHeight; } });\n\
-    },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-    dict: null,\n\
-    dictate(k) {\n\
-      if (!window.Dictate?.available()) return this.paintMic(k, '', NO_SR);\n\
-      const was = this.dict;\n\
-      if (was) { this.setNote(was.k, was.base + was.h.flush()); was.h.stop(); this.dict = null; this.paintMic(was.k); }\n\
-      if (was?.k === k) return;\n\
-      const base = (this.notes[k] || '').replace(/\\s*$/, s => (this.notes[k] || '').trim() ? ' ' : '');\n\
-      const h = window.Dictate.create({\n\
-        onText: t => { this.setNote(k, base + t); if (/[.!?]$/.test(t)) h.armCapital(true); },\n\
-        onInterim: t => this.paintMic(k, t),\n\
-        onState: () => { if (!h.listening && this.dict?.h === h) this.dict = null; this.paintMic(k); },\n\
-        onError: m => this.paintMic(k, '', 'Dictation stopped: ' + m),\n\
-      });\n\
-      this.dict = { k, h, base };\n\
-      if (!base.trim() || /[.!?]\\s*$/.test(base)) h.armCapital(true);\n\
-      h.start();\n\
-      this.paintMic(k);\n\
-    },\n\
-    paintMic(k, heard = '', err = '') {\n\
-      const on = this.dict?.k === k, can = !!window.Dictate?.available();\n\
-      document.querySelectorAll(`[data-mic=\"${k}\"]`).forEach(b => {\n\
-        b.innerHTML = `<i class=\"ph ${on ? 'ph-fill ph-microphone text-error animate-pulse' : can ? 'ph-microphone' : 'ph-microphone-slash text-base-content/40'}\"></i>`;\n\
-        b.setAttribute('aria-pressed', on);\n\
-        b.setAttribute('aria-label', on ? 'Stop dictating' : can ? 'Dictate' : NO_SR);\n\
-        b.dataset.titleTip = on ? 'Stop dictating' : can ? 'Dictate' : 'No dictation in this browser';\n\
-      });\n\
-      document.querySelectorAll(`[data-note=\"${k}\"]`).forEach(b => { b.readOnly = on; });\n\
-      document.querySelectorAll(`[data-heard=\"${k}\"]`).forEach(p => {\n\
-        p.textContent = err || heard || (on ? 'Listening…' : '');\n\
-        p.classList.toggle('hidden', !p.textContent);\n\
-        p.classList.toggle('text-error', !!err);\n\
       });\n\
     },\n\
 \n\
@@ -24788,99 +24640,51 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
       el.innerHTML = `<div class=\"@container\"><div class=\"grid gap-4 @4xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @4xl:grid-rows-[auto_minmax(0,1fr)] @4xl:items-start\">\n\
-        <div class=\"grid gap-3\">${prose(this.commentary(d))}</div>\n\
-        <div class=\"@4xl:col-start-2 @4xl:row-start-1 @4xl:row-span-2\">${this.sketch(d, 'border border-base-300 rounded-box p-2')}</div>\n\
-        ${noteBox('Note', `<button data-pick=\"${d.n}\" class=\"btn btn-ghost btn-square text-xl\" aria-label=\"Pick\"></button>`)}\n\
+        <div class=\"grid gap-3\">${M().prose(M().commentary(d))}</div>\n\
+        <div class=\"@4xl:col-start-2 @4xl:row-start-1 @4xl:row-span-2\">${M().sketchHTML(d, 'border border-base-300 rounded-box p-2')}</div>\n\
+        ${M().noteBox('Note', `<button data-pick=\"${d.n}\" class=\"btn btn-ghost btn-square text-xl\" aria-label=\"Pick\"></button>`)}\n\
       </div></div>`;\n\
       el.querySelector('[data-pick]').onclick = () => { this.toggle(d.n); this.paint(d.n); };\n\
       this.paint(d.n);\n\
-      this.note(el, d.n);\n\
+      this.notebook.bind(el, d.n);\n\
     },\n\
 \n\
-\n\
  \n\
-\n\
     renderBrief(el) {\n\
       el.innerHTML = `<div class=\"rounded-box border border-base-300 bg-base-200 px-5 py-4 grid gap-4\">\n\
-        ${this.briefParts.map(([label, text]) => `<section class=\"grid gap-1\">${label ? `<h3 class=\"text-sm font-semibold text-sky-700\">${label}</h3>` : ''}<div class=\"grid gap-3\">${prose(text)}</div></section>`).join('')}\n\
-        <p class=\"text-sm flex items-center gap-1\"><i class=\"ph ph-calendar-blank\"></i>${esc(this.B.made)}</p>\n\
+        ${M().briefHTML(this.B)}\n\
       </div>`;\n\
     },\n\
 \n\
- \n\
- \n\
- \n\
- \n\
     renderSelection(el) {\n\
-      const S = this.B.selection;\n\
-      const item = (n, icon, lends) => `<button data-go=\"${n}\" class=\"group grid grid-cols-[7rem_minmax(0,1fr)] @lg:grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-2 content-start text-left\">\n\
-          ${this.sketch(this.idea(n), 'border border-base-300 rounded-box p-1 overflow-hidden max-h-48')}\n\
-          <span class=\"grid gap-1 content-start\">\n\
-            <span class=\"font-semibold group-hover:underline flex items-center gap-2\"><i class=\"ph ${icon} text-emerald-600\"></i>${this.chip(n)}<span>${esc(this.idea(n).title)}</span></span>\n\
-            ${lends ? `<span>${esc(lends)}</span>` : ''}\n\
-          </span>\n\
-        </button>`;\n\
       el.innerHTML = `<div class=\"@container\"><div class=\"grid gap-5\">\n\
-        <div class=\"grid gap-4 @lg:grid-cols-3\">${S.pick.map(n => item(n, 'ph-anchor-simple')).join('')}${S.grafts.map(([n, w]) => item(n, 'ph-plus', w)).join('')}</div>\n\
-        <div class=\"grid gap-3\">${prose(S.rationale)}</div>\n\
-        <ul class=\"grid gap-2\">${S.assumptions.map(a => `<li class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-2\"><i class=\"ph ph-question text-sky-700 mt-1\"></i><span>${esc(a)}</span></li>`).join('')}</ul>\n\
-        ${noteBox('Note on what is proposed')}\n\
+        ${M().proposedHTML(this.B)}\n\
+        ${M().noteBox('Note on what is proposed')}\n\
       </div></div>`;\n\
       el.querySelectorAll('[data-go]').forEach(b => {\n\
         b.onclick = () => {\n\
           this.sync(this.B.ideas.findIndex(d => d.n === +b.dataset.go) + 1, 'list');\n\
         };\n\
       });\n\
-      this.note(el, 'selection');\n\
+      this.notebook.bind(el, 'selection');\n\
     },\n\
 \n\
-    text() {\n\
-      const L = ['Idea board: ' + this.B.title, 'Board: ' + (this.addr || 'the sample (pages/demos/idea-board.json)')];\n\
-      L.push('Picked: ' + (this.picks.length ? this.picks.map(n => n + ' ' + this.idea(n).title).join(', ') : 'none'));\n\
-      for (const d of this.B.ideas) if ((this.notes[d.n] || '').trim()) L.push(d.n + ' ' + d.title + ': ' + this.notes[d.n].trim());\n\
-      if ((this.notes.selection || '').trim()) L.push('Proposed: ' + this.notes.selection.trim());\n\
-      return L.join('\\n');\n\
-    },\n\
-    async copy() { this.copied = await window.copy.text(this.text()); if (this.copied) setTimeout(() => this.copied = false, 1500); },\n\
+    async copy() { this.copied = await window.copy.text(M().text(this.B, this.addr, this.mine)); if (this.copied) setTimeout(() => this.copied = false, 1500); },\n\
 \n\
  \n\
-\n\
-\n\
-    answerOf() {\n\
-      const id = n => 'idea ' + n + ' ' + this.idea(n).title;\n\
-      const notes = this.B.ideas.filter(d => (this.notes[d.n] || '').trim()).map(d => ({ on: id(d.n), n: d.n, note: this.notes[d.n].trim() }));\n\
-      if ((this.notes.selection || '').trim()) notes.push({ on: 'selection', note: this.notes.selection.trim() });\n\
-      return { answer: 'Picked', picks: this.picks.map(n => ({ id: id(n), href: '', n })), ...(notes.length ? { notes } : {}) };\n\
-    },\n\
-    get hasAnswer() { return this.picks.length > 0 || Object.values(this.notes).some(v => (v || '').trim()); },\n\
-    get copyLabel() { return this.copied ? 'Copied' : this.picks.length ? 'Copy ' + this.picks.length + ' picked' : this.hasAnswer ? 'Copy notes' : 'Copy'; },\n\
-    get closed() { return !!this.call && (this.call.status === 'closed' || !!this.call.closed); },\n\
-    get sentNow() {\n\
-      if (!this.sent) return false;\n\
-      const a = this.answerOf(), same = (x, y) => JSON.stringify(x || []) === JSON.stringify(y || []);\n\
-      return same(this.sent.picks?.map(x => x.n), a.picks.map(x => x.n)) && same(this.sent.notes?.map(x => x.note), a.notes?.map(x => x.note));\n\
-    },\n\
-    get canSend() { return !!this.call && !!tokenNow() && !this.sending && !this.sentNow && !this.closed && (this.picks.length || this.answerOf().notes); },\n\
-    get sendLabel() { return this.closed ? 'Closed' : this.sending ? 'Sending' : this.sentNow ? 'Sent' : !tokenNow() ? 'No token' : this.sent ? 'Send again' : 'Send'; },\n\
-    get sendTip() {\n\
-      const pr = window.CallAnswer.prOf(this.call?.pr);\n\
-      return this.closed ? 'This call is closed'\n\
-        : !tokenNow() ? 'Sending needs a stored GitHub token' : 'Send to the call' + (pr ? ' and ' + pr.label : '');\n\
-    },\n\
+    get hasAnswer() { return M().has(this.mine); },\n\
+    get copyLabel() { return M().copyLabel(this.mine, this.copied); },\n\
+    get toCall() { return M().sendState(this.call, this.B, this.mine, this.sending); },\n\
+    get sentNow() { return this.toCall.sent; },\n\
+    get canSend() { return this.toCall.can; },\n\
+    get sendLabel() { return this.toCall.label; },\n\
+    get sendTip() { return this.toCall.tip; },\n\
     async send() {\n\
       if (!this.canSend) return;\n\
       this.sending = true; this.err = '';\n\
       try {\n\
-        const entry = { ...this.answerOf(), board: this.call.board.ideas, at: new Date().toISOString() };\n\
-        const pr = window.CallAnswer.prOf(this.call.pr);\n\
-        const id = this.call.id || this.callAt.path.split('/').pop().replace(/\\.json$/, '');\n\
-        const comment = pr ? `**User call: ${this.call.question}**\\n\\nAnswer: **Picked**, ${entry.picks.length}\\n\\n`\n\
-          + entry.picks.map(x => '- ' + x.id).join('\\n')\n\
-          + (entry.notes ? '\\n\\n' + entry.notes.map(x => '> **' + (x.n ? 'Idea ' + x.n : 'Proposed') + ':** ' + x.note).join('\\n>\\n') : '')\n\
-          + `\\n\\n_${id}, sent from the idea board._` : '';\n\
-        this.sent = await window.CallAnswer.postAnswer({ repo: this.callAt.repo, ref: this.callAt.ref || 'main',\n\
-          path: this.callAt.answers, entry, seen: this.answers.length, pr, comment, token: tokenNow() });\n\
-        this.answers = [...this.answers, this.sent];\n\
+        this.call.sent = await M().send(this.call, this.B, this.mine);\n\
+        this.call.answers = [...this.call.answers, this.call.sent];\n\
       } catch (e) { this.err = 'Not sent: ' + (e?.message || e); }\n\
       this.sending = false;\n\
     },\n\
@@ -132853,6 +132657,284 @@ window.FabTuck = {\n\
   }\n\
 \n\
   window.HeldEdits = { mark, unmark, on, setOn, draft: state, forget };\n\
+})();\n\
+",
+  "lib/kits/idea-board-model.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  if (window.IdeaBoardModel) return;\n\
+\n\
+  const esc = s => window.esc(s);\n\
+  const token = () => window.GH.token();\n\
+  async function load() {\n\
+    const g = window.gh;\n\
+    if (!window.GuideRender) await g.load('kits/guide-render.js');\n\
+    await window.GuideRender.needMarked();\n\
+    if (!window.UserCalls) await g.load('kits/user-calls.js');\n\
+    if (!window.CallMarks) await g.load('kits/call-marks.js');\n\
+    if (!window.Dictate) await g.load('kits/dictate.js');\n\
+    if (!window.CallAnswer) await g.load('kits/call-answer.js');\n\
+  }\n\
+\n\
+\n\
+  const img = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(/xmlns=/.test(s) ? s : String(s).replace('<svg', '<svg xmlns=\"http://www.w3.org/2000/svg\"'));\n\
+\n\
+\n\
+  const clean = html => window.DOMPurify.sanitize(html, { FORBID_TAGS: ['form', 'style'] });\n\
+ \n\
+\n\
+  function read(B) {\n\
+    const num = n => { if (!Number.isInteger(+n) || n === '') throw new Error('An idea of this board is numbered ' + JSON.stringify(n)); return +n; };\n\
+    const drawn = d => /^\\s*<svg/i.test(d.sketch) ? { src: img(d.sketch), html: '' } : { src: '', html: clean(d.sketch) };\n\
+    return { ...B, ideas: B.ideas.map(d => ({ ...d, n: num(d.n), ...drawn(d) })),\n\
+      selection: { ...B.selection, pick: B.selection.pick.map(num), grafts: B.selection.grafts.map(([n, w]) => [num(n), w]) } };\n\
+  }\n\
+  async function readAt(spec) {\n\
+    const a = window.RepoAddress.parse(spec);\n\
+    if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);\n\
+    try { return JSON.parse((await new GH({ token: token(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }\n\
+    catch (e) { throw new Error(`Could not read ${spec}${token() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }\n\
+  }\n\
+  async function openCall(spec) {\n\
+    const c = window.RepoAddress.parse(spec);\n\
+    if (!c) throw new Error('#user-call= reads owner/repo[@ref]:path, and this is not one: ' + spec);\n\
+    const g = new GH({ token: token(), repo: c.repo, ...(c.ref ? { ref: c.ref } : {}) });\n\
+ \n\
+    let call, path = c.path;\n\
+    try { const f = await window.UserCalls.readAt(g, c.path, GH.FRESH); call = JSON.parse(f.text); path = f.path; }\n\
+    catch (e) { throw new Error(`Could not read the call ${spec}${token() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }\n\
+    const board = call.board?.ideas;\n\
+    if (!board) throw new Error('The call ' + spec + ' names no idea board (board.ideas)');\n\
+    const out = { call, board, at: { ...c, path, answers: window.CallAnswer.logPath(call, path) }, answers: [], sent: null, err: '' };\n\
+    try { out.answers = await window.UserCalls.answersAt(g, path, GH.FRESH); out.sent = out.answers.at(-1) || null; }\n\
+    catch (e) { out.err = 'Could not read the answers: ' + window.GH.why(e); }\n\
+    return out;\n\
+  }\n\
+  const idea = (B, n) => B.ideas.find(d => d.n === n);\n\
+ \n\
+  const role = (B, n) => B.selection.pick.includes(n) ? 'base' : (B.selection.grafts.find(([g]) => g === n) || [])[1] || '';\n\
+\n\
+\n\
+\n\
+\n\
+  const prose = t => String(t || '').trim().split(/\\n\\s*\\n/).map(p => '<p>' + window.markdownHtml.line(p, { code: 'rounded bg-base-200 px-1 font-mono text-[0.9em]' })\n\
+    .replace(/\\n/g, '<br>') + '</p>').join('');\n\
+\n\
+\n\
+\n\
+  const commentary = d => d.commentary != null ? d.commentary : [d.encounter, d.helps].filter(Boolean).join('\\n\\n');\n\
+ \n\
+\n\
+\n\
+  function briefParts(B) {\n\
+    const b = B.brief || {};\n\
+    if (b.background || b.methodology) return [['Background', b.background], ['Methodology', b.methodology]].filter(([, t]) => t);\n\
+    const musts = (b.musts || []).map(m => /^.[a-z]/.test(m) ? m.charAt(0).toLowerCase() + m.slice(1) : m);\n\
+    return [[null, [b.result, musts.length ? 'A concept must show ' + musts.join('; ') + '.' : ''].filter(Boolean).join(' ')]];\n\
+  }\n\
+ \n\
+\n\
+\n\
+  const KIND_TONE = {\n\
+    'information structure': ['bg-sky-100', 'text-sky-800'],\n\
+    'explanatory mechanism': ['bg-violet-100', 'text-violet-800'],\n\
+    'metaphor': ['bg-rose-100', 'text-rose-800'],\n\
+    'borrowed form': ['bg-orange-100', 'text-orange-800'],\n\
+  };\n\
+  const tone = kind => KIND_TONE[String(kind || '').toLowerCase()] || ['bg-base-200', 'text-base-content'];\n\
+\n\
+ \n\
+  const sketchHTML = (d, cls) => d.src ? `<img src=\"${d.src}\" alt=\"Sketch ${d.n}: ${esc(d.title)}\" class=\"block mx-auto w-auto max-w-full max-h-[55dvh] bg-white ${cls}\">` : `<div class=\"${cls}\">${d.html}</div>`;\n\
+\n\
+  const chipHTML = (B, n, { small = false, cls = '' } = {}) => `<span class=\"inline-grid place-items-center ${small ? 'min-w-5 h-5' : 'min-w-6 h-6'} px-1 rounded-md text-xs font-semibold tabular-nums ${tone(idea(B, n)?.kind).join(' ')}${cls && ' ' + cls}\">${n}</span>`;\n\
+\n\
+ \n\
+  const briefHTML = B => `${briefParts(B).map(([label, text]) => `<section class=\"grid gap-1\">${label ? `<h3 class=\"text-sm font-semibold text-sky-700\">${label}</h3>` : ''}<div class=\"grid gap-3\">${prose(text)}</div></section>`).join('')}\n\
+        <p class=\"text-sm flex items-center gap-1\"><i class=\"ph ph-calendar-blank\"></i>${esc(B.made)}</p>`;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  function proposedHTML(B) {\n\
+    const S = B.selection;\n\
+    const item = (n, icon, lends) => `<button data-go=\"${n}\" class=\"group grid grid-cols-[7rem_minmax(0,1fr)] @lg:grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-2 content-start text-left\">\n\
+          ${sketchHTML(idea(B, n), 'border border-base-300 rounded-box p-1 overflow-hidden max-h-48')}\n\
+          <span class=\"grid gap-1 content-start\">\n\
+            <span class=\"font-semibold group-hover:underline flex items-center gap-2\"><i class=\"ph ${icon} text-emerald-600\"></i>${chipHTML(B, n)}<span>${esc(idea(B, n).title)}</span></span>\n\
+            ${lends ? `<span>${esc(lends)}</span>` : ''}\n\
+          </span>\n\
+        </button>`;\n\
+    return `<div class=\"grid gap-4 @lg:grid-cols-3\">${S.pick.map(n => item(n, 'ph-anchor-simple')).join('')}${S.grafts.map(([n, w]) => item(n, 'ph-plus', w)).join('')}</div>\n\
+        <div class=\"grid gap-3\">${prose(S.rationale)}</div>\n\
+        <ul class=\"grid gap-2\">${S.assumptions.map(a => `<li class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-2\"><i class=\"ph ph-question text-sky-700 mt-1\"></i><span>${esc(a)}</span></li>`).join('')}</ul>`;\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+  const key = (addr, B) => 'idea-board:' + (addr.replace(/@[^:]*/, '') || B.title);\n\
+  const kept = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };\n\
+\n\
+  function keep(k, { picks, notes }) {\n\
+    try { localStorage.setItem(k, JSON.stringify({ picks, notes, at: new Date().toISOString() })); return ''; }\n\
+    catch (e) { return 'Your picks and notes are not kept in this browser: copy or send them before you leave.'; }\n\
+  }\n\
+ \n\
+ \n\
+  function start(B, sent, was) {\n\
+    const a = sent && !(was?.at > sent.at)\n\
+      ? { picks: (sent.picks || []).map(x => x.n), notes: Object.fromEntries((sent.notes || []).map(x => [x.n ?? 'selection', x.note])) }\n\
+      : { picks: was?.picks || [], notes: was?.notes || {} };\n\
+    return { ...a, picks: a.picks.filter(n => idea(B, n)) };\n\
+  }\n\
+  const toggled = (picks, n) => picks.includes(n) ? picks.filter(x => x !== n) : [...picks, n].sort((a, b) => a - b);\n\
+  const said = (a, k) => (a.notes[k] || '').trim();\n\
+  const has = a => a.picks.length > 0 || Object.values(a.notes).some(v => (v || '').trim());\n\
+  function text(B, addr, a) {\n\
+    const L = ['Idea board: ' + B.title, 'Board: ' + (addr || 'the sample (pages/demos/idea-board.json)')];\n\
+    L.push('Picked: ' + (a.picks.length ? a.picks.map(n => n + ' ' + idea(B, n).title).join(', ') : 'none'));\n\
+    for (const d of B.ideas) if (said(a, d.n)) L.push(d.n + ' ' + d.title + ': ' + said(a, d.n));\n\
+    if (said(a, 'selection')) L.push('Proposed: ' + said(a, 'selection'));\n\
+    return L.join('\\n');\n\
+  }\n\
+  const copyLabel = (a, copied) => copied ? 'Copied' : a.picks.length ? 'Copy ' + a.picks.length + ' picked' : has(a) ? 'Copy notes' : 'Copy';\n\
+\n\
+\n\
+\n\
+\n\
+  function answer(B, a) {\n\
+    const id = n => 'idea ' + n + ' ' + idea(B, n).title;\n\
+    const notes = B.ideas.filter(d => said(a, d.n)).map(d => ({ on: id(d.n), n: d.n, note: said(a, d.n) }));\n\
+    if (said(a, 'selection')) notes.push({ on: 'selection', note: said(a, 'selection') });\n\
+    return { answer: 'Picked', picks: a.picks.map(n => ({ id: id(n), href: '', n })), ...(notes.length ? { notes } : {}) };\n\
+  }\n\
+\n\
+  function sendState(c, B, a, sending) {\n\
+    const now = answer(B, a), same = (x, y) => JSON.stringify(x || []) === JSON.stringify(y || []);\n\
+    const sent = !!c?.sent && same(c.sent.picks?.map(x => x.n), now.picks.map(x => x.n)) && same(c.sent.notes?.map(x => x.note), now.notes?.map(x => x.note));\n\
+    const closed = !!c && (c.call.status === 'closed' || !!c.call.closed), pr = window.CallAnswer.prOf(c?.call.pr);\n\
+    return { closed, sent, can: !!c && !!token() && !sending && !sent && !closed && !!(now.picks.length || now.notes),\n\
+      label: closed ? 'Closed' : sending ? 'Sending' : sent ? 'Sent' : !token() ? 'No token' : c?.sent ? 'Send again' : 'Send',\n\
+      tip: closed ? 'This call is closed' : !token() ? 'Sending needs a stored GitHub token' : 'Send to the call' + (pr ? ' and ' + pr.label : '') };\n\
+  }\n\
+  async function send(c, B, a) {\n\
+    const { call, at } = c;\n\
+    const entry = { ...answer(B, a), board: call.board.ideas, at: new Date().toISOString() };\n\
+    const pr = window.CallAnswer.prOf(call.pr);\n\
+    const id = call.id || at.path.split('/').pop().replace(/\\.json$/, '');\n\
+    const comment = pr ? `**User call: ${call.question}**\\n\\nAnswer: **Picked**, ${entry.picks.length}\\n\\n`\n\
+      + entry.picks.map(x => '- ' + x.id).join('\\n')\n\
+      + (entry.notes ? '\\n\\n' + entry.notes.map(x => '> **' + (x.n ? 'Idea ' + x.n : 'Proposed') + ':** ' + x.note).join('\\n>\\n') : '')\n\
+      + `\\n\\n_${id}, sent from the idea board._` : '';\n\
+    return window.CallAnswer.postAnswer({ repo: at.repo, ref: at.ref || 'main',\n\
+      path: at.answers, entry, seen: c.answers.length, pr, comment, token: token() });\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+  const NO_SR = 'This browser has no speech recognizer. On a phone, the keyboard\\'s microphone dictates into the box.';\n\
+  const noteBox = (ph, lead = '', { rows = 3, cls = '' } = {}) => `<div class=\"grid ${lead ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'} gap-x-2 items-start\">\n\
+      ${lead ? `<div class=\"flex flex-col\">${lead}</div>` : ''}\n\
+      <textarea data-note class=\"textarea w-full text-base${cls && ' ' + cls}\" rows=\"${rows}\" placeholder=\"${ph}\"></textarea>\n\
+      <button type=\"button\" data-mic class=\"btn btn-ghost btn-square text-xl\"></button>\n\
+      <p data-heard class=\"hidden ${lead ? 'col-start-2' : 'col-start-1'} mt-1 text-sm text-sky-700 italic\" aria-live=\"polite\"></p>\n\
+    </div>`;\n\
+ \n\
+\n\
+  function noteKeeper({ get, set }) {\n\
+    let dict = null;\n\
+    function put(k, v, from) {\n\
+      set(k, v);\n\
+      document.querySelectorAll(`[data-note=\"${k}\"]`).forEach(b => { if (b !== from) { b.value = v; b.scrollTop = b.scrollHeight; } });\n\
+    }\n\
+    function bind(el, k) {\n\
+      const box = el.querySelector('[data-note]'), mic = el.querySelector('[data-mic]');\n\
+      box.value = get(k) || '';\n\
+      box.dataset.note = k;\n\
+      box.oninput = () => put(k, box.value, box);\n\
+      mic.dataset.mic = k;\n\
+      el.querySelector('[data-heard]').dataset.heard = k;\n\
+      mic.onclick = () => dictate(k);\n\
+      paint(k);\n\
+    }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    function dictate(k) {\n\
+      if (!window.Dictate?.available()) return paint(k, '', NO_SR);\n\
+      const was = dict;\n\
+      if (was) { put(was.k, was.base + was.h.flush()); was.h.stop(); dict = null; paint(was.k); }\n\
+      if (was?.k === k) return;\n\
+      const base = (get(k) || '').replace(/\\s*$/, s => (get(k) || '').trim() ? ' ' : '');\n\
+      const h = window.Dictate.create({\n\
+        onText: t => { put(k, base + t); if (/[.!?]$/.test(t)) h.armCapital(true); },\n\
+        onInterim: t => paint(k, t),\n\
+        onState: () => { if (!h.listening && dict?.h === h) dict = null; paint(k); },\n\
+        onError: m => paint(k, '', 'Dictation stopped: ' + m),\n\
+      });\n\
+      dict = { k, h, base };\n\
+      if (!base.trim() || /[.!?]\\s*$/.test(base)) h.armCapital(true);\n\
+      h.start();\n\
+      paint(k);\n\
+    }\n\
+    function paint(k, heard = '', err = '') {\n\
+      const on = dict?.k === k, can = !!window.Dictate?.available();\n\
+      document.querySelectorAll(`[data-mic=\"${k}\"]`).forEach(b => {\n\
+        b.innerHTML = `<i class=\"ph ${on ? 'ph-fill ph-microphone text-error animate-pulse' : can ? 'ph-microphone' : 'ph-microphone-slash text-base-content/40'}\"></i>`;\n\
+        b.setAttribute('aria-pressed', on);\n\
+        b.setAttribute('aria-label', on ? 'Stop dictating' : can ? 'Dictate' : NO_SR);\n\
+        b.dataset.titleTip = on ? 'Stop dictating' : can ? 'Dictate' : 'No dictation in this browser';\n\
+      });\n\
+      document.querySelectorAll(`[data-note=\"${k}\"]`).forEach(b => { b.readOnly = on; });\n\
+      document.querySelectorAll(`[data-heard=\"${k}\"]`).forEach(p => {\n\
+        p.textContent = err || heard || (on ? 'Listening…' : '');\n\
+        p.classList.toggle('hidden', !p.textContent);\n\
+        p.classList.toggle('text-error', !!err);\n\
+      });\n\
+    }\n\
+    return { bind, dictate, stop: () => dict?.h.stop() };\n\
+  }\n\
+\n\
+  window.IdeaBoardModel = { load, read, readAt, openCall, idea, role, commentary, prose, tone, sketchHTML, chipHTML, briefHTML, proposedHTML, noteBox,\n\
+    key, kept, keep, start, toggled, has, text, copyLabel, answer, sendState, send, noteKeeper };\n\
 })();\n\
 ",
   "lib/kits/inquiry-records.js": "\n\

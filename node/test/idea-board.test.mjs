@@ -18,7 +18,7 @@ const gh = fakeGH({ files: { 'me/store:board.json': BOARD, [LIVE]: CALL }, answe
 const { window } = makeWindow();
 Object.assign(window, { GH: gh.GH, TOKEN: 't', gh: { load: async () => {} }, marked: { parse: (t) => t }, DOMPurify: createDOMPurify(window), io: { copy: async () => true }, Dictate: { available: () => false },
   swipeDeck: { core: () => ({ track: window.document.createElement('div'), onSlide() {}, active: () => 0, go() {}, destroy() {} }) } });
-await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/guide-render.js', 'lib/kits/call-answer.js', 'lib/kits/user-calls.js', 'lib/kits/call-marks.js', 'lib/alpineComponents/idea-board.js']);
+await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/guide-render.js', 'lib/kits/call-answer.js', 'lib/kits/user-calls.js', 'lib/kits/call-marks.js', 'lib/kits/idea-board-model.js', 'lib/alpineComponents/idea-board.js']);
 const open = async (param) => {
   const m = await mount(window, 'ideaBoard', { props: { param: (k) => param[k] || '' } });
   await until(() => m.data.B || m.data.err, 'the board');
@@ -40,7 +40,7 @@ test('a board whose numbers are not numbers is refused, and a sketch loses whate
 });
 
 test('a board opens on a page that loaded none of its kits', async () => {
-  const KITS = { 'kits/gz-payload.js': 'GzPayload', 'kits/swipe-deck.js': 'swipeDeck', 'kits/user-calls.js': 'UserCalls', 'kits/call-marks.js': 'CallMarks', 'kits/dictate.js': 'Dictate', 'kits/call-answer.js': 'CallAnswer' };
+  const KITS = { 'kits/gz-payload.js': 'GzPayload', 'kits/swipe-deck.js': 'swipeDeck', 'kits/user-calls.js': 'UserCalls', 'kits/call-marks.js': 'CallMarks', 'kits/dictate.js': 'Dictate', 'kits/idea-board-model.js': 'IdeaBoardModel', 'kits/call-answer.js': 'CallAnswer' };
   const load = window.gh.load, had = Object.fromEntries(Object.entries(KITS).map(([p, n]) => [p, window[n]]));
   for (const n of Object.values(KITS)) delete window[n];
   window.gh.load = async (p) => { window[KITS[p]] = had[p]; delete KITS[p]; };
