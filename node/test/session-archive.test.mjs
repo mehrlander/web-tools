@@ -264,7 +264,8 @@ function sharded(short, parts) {
 const ROWS = { prompts: [{ at: 0, del: 0, rows: [{ at: '2026-12-04T10:00:00Z', text: 'Ask' }] }] }, AGENTS = { agents: [{ at: 0, del: 0, rows: [{ id: 'a1', calls: [] }] }] };
 
 test('the subagents\' own work is left out where it is large, and read when the reader asks', async (t) => {
-  const dir = sharded('dddd0001', [{ bytes: 4e6, ops: ROWS }, { bytes: 2e9, fields: ['agents'], ops: AGENTS }, { bytes: 1e6, ops: { prompts: [{ at: 1, del: 0, rows: [{ text: 'Next' }] }] } }]);
+  const dir = sharded('dddd0001', [{ bytes: 4e6, ops: ROWS }, { bytes: 2e9, fields: ['agents'], ops: AGENTS }, { bytes: 1e6, ops: { prompts: [{ at: 1, del: 0, rows: [{ text: 'Next' }] }],
+    agents: [{ at: 1, del: 0, rows: [{ id: 'a2', calls: [] }] }] } }]);   // both kinds, as an older writer leaves them
   fresh();
   const { d, box } = await panel({ id: 'dddd0001' }, { stay: t });
   assert.deepEqual([d.err, d.record.prompts.length, d.record.agents.length, asked(/0002\.json/)], ['', 2, 0, 0]);
@@ -272,7 +273,7 @@ test('the subagents\' own work is left out where it is large, and read when the 
   assert.match(line.textContent, /not read: 1\.9 GB/);
   line.querySelector('button').click();
   for (let i = 0; i < 100 && !d.record?.agents.length; i++) await new Promise((r) => setTimeout(r, 5));
-  assert.deepEqual([d.record.agents[0].id, d.record._left, asked(new RegExp(dir + '0002'))], ['a1', undefined, 1]);
+  assert.deepEqual([d.record.agents.map((a) => a.id).join(), d.record._left, asked(new RegExp(dir + '0002'))], ['a1,a2', undefined, 1]);
 
   fresh();
   sharded('dddd0002', [{ bytes: 4e6, ops: ROWS }, { bytes: 7e6, fields: ['agents'], ops: AGENTS }, { bytes: 9e6, ops: {} }]);
