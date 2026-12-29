@@ -51805,7 +51805,7 @@ else document.addEventListener('alpine:init', registerPathPicker);\n\
 ",
   "lib/alpineComponents/personas.js": "\n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -51819,7 +51819,7 @@ else document.addEventListener('alpine:init', registerPathPicker);\n\
  \n\
  \n\
 document.addEventListener('alpine:init', function() {\n\
-  const WHERE = 'alpineComponents/personas.js', esc = (s) => window.esc(s);\n\
+  const WHERE = 'alpineComponents/personas.js', esc = (s) => window.esc(s), { mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
   Alpine.data('personas', function() {\n\
     let swiper = null;\n\
     return {\n\
@@ -51833,17 +51833,22 @@ document.addEventListener('alpine:init', function() {\n\
             <section class=\"flex h-full min-h-0 flex-col\" data-at=\"personas-list\">\n\
               <header class=\"flex shrink-0 items-center gap-3 px-4 py-2\" data-part=\"title\">\n\
                 <h1 class=\"text-xl font-bold\">Personas</h1>\n\
-                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"rows.length\"></span>\n\
+                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"all.length\"></span>\n\
                 <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-lg\"></i></button>\n\
               </header>\n\
               <p x-show=\"err\" class=\"px-4 text-base text-error break-words\" x-text=\"err\"></p>\n\
               <p x-show=\"left\" class=\"px-4 text-base text-error break-words\" x-text=\"left\"></p>\n\
               <p x-show=\"loading && !groups.length\" class=\"px-4 text-base text-base-content/60\">Loading…</p>\n\
+              <div x-show=\"groups.length\" class=\"${mapPillStrip} shrink-0 items-center gap-1.5 px-4 pb-2\" role=\"group\" aria-label=\"Kind of persona\" data-at=\"personas-groups\" data-slot=\"frame:count-chips\">\n\
+                <template x-for=\"g in [{ key: '', label: 'All', rows: all }, ...groups]\" :key=\"g.key\">\n\
+                  <button type=\"button\" @click=\"setGroup(g.key)\" class=\"${mapChip}\" :class=\"group === g.key ? '${mapChipOn}' : '${mapChipOff}'\" :aria-pressed=\"String(group === g.key)\" :data-persona-filter=\"g.key\"><i x-show=\"g.icon\" class=\"ph text-base\" :class=\"g.icon\" aria-hidden=\"true\"></i><span x-text=\"g.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"g.rows.length\"></span></button>\n\
+                </template>\n\
+              </div>\n\
               <div x-ref=\"root\" x-init=\"$nextTick(() => attach())\" x-show=\"groups.length\" data-pattern=\"linked-swiper\">\n\
                 <div x-ref=\"list\" role=\"listbox\" aria-label=\"Personas\" data-part=\"list\">\n\
-                  <template x-for=\"g in groups\" :key=\"g.key\">\n\
+                  <template x-for=\"g in shown\" :key=\"g.key\">\n\
                     <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
-                      <h2 class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
+                      <h2 x-show=\"!group\" class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
                       <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
                         <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
                              class=\"flex cursor-pointer items-start gap-3 border-b border-base-200 px-4 py-2 hover:bg-base-200/60 aria-selected:bg-primary/10\">\n\
@@ -51884,14 +51889,21 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
         this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
         if (this.config) this.load();\n\
+\n\
+        this.$watch('group', () => this.$nextTick(() => swiper?.mount()));\n\
       },\n\
       destroy() { window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
 \n\
       hasToken() { return !!window.__app?.hasToken?.(); },\n\
       get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
-      get rows() { return this.groups.flatMap(g => g.rows); },\n\
-      rowOf(name) { return this.rows.find(p => p.name === name) || null; },\n\
-      get item() { return this.rowOf(window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
+      get all() { return this.groups.flatMap(g => g.rows); },\n\
+      rowOf(name) { return this.all.find(p => p.name === name) || null; },\n\
+\n\
+      get group() { const k = window.__app?.personaGroup || ''; return this.groups.some(g => g.key === k) ? k : ''; },\n\
+      get shown() { return this.group ? this.groups.filter(g => g.key === this.group) : this.groups; },\n\
+      get rows() { return this.shown.flatMap(g => g.rows); },\n\
+      setGroup(key) { window.__app?.setPersonaGroup?.(key); },\n\
+      get item() { return this.rows.find(p => p.name === window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
       get name() { return window.__app?.personaName || ''; },\n\
       load(cause = 'arrival') { if (this.hasToken()) return window.__job('Personas', { cause }, () => this.read()); },\n\
       async read() {\n\
@@ -51999,7 +52011,10 @@ document.addEventListener('alpine:init', function() {\n\
       get tab() { const asked = this.fixed ? this.at : window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
       get doc() { return this.tabs.find(t => t.k === this.tab)?.at || ''; },\n\
       setTab(k) { if (this.fixed) this.at = k; else window.__app?.goPersona?.(this.name, k); },\n\
-      back() { window.__app?.goPersonas?.(this.name); },\n\
+      back() {\n\
+        if (!this.view.rows.some(r => r.name === this.name)) window.__app?.setPersonaGroup?.('');\n\
+        window.__app?.goPersonas?.(this.name);\n\
+      },\n\
       openProgram(name) { window.__app?.goProgram?.(name); },\n\
 \n\
  \n\

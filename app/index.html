@@ -1710,6 +1710,7 @@ function app(){
   personasSeen: false,
   personaName: '',   // the one open as a page
   personaItem: '',   // the one picked in the list
+  personaGroup: '',  // the group the list is held to; '' shows every one
   personaTab: '',   // '' is the persona's first tab
   programSeen: false,
   programName: '',
@@ -3154,8 +3155,8 @@ function app(){
       } },
     // Personas: one persona by its name, and its tab where that is not its first.
     { key: 'personas',
-      open(u){ if (u.persona) this.goPersona(u.persona, u.tab); else this.goPersonas(u.item); },
-      stamp(p){ put(p, this.personaName ? { persona: this.personaName, tab: this.personaTab } : { item: this.personaItem }); } },
+      open(u){ if (u.persona) this.goPersona(u.persona, u.tab); else { this.personaGroup = u.group || ''; this.goPersonas(u.item); } },
+      stamp(p){ put(p, this.personaName ? { persona: this.personaName, tab: this.personaTab } : { group: this.personaGroup, item: this.personaItem }); } },
     // The repo's Files view (alpineComponents/file-browser.js): `path` is the folder
     // the tree opens on, and `file` the open file, which routeFromUrl hands to
     // openFile.
@@ -4352,6 +4353,7 @@ function app(){
     if (item) this.personaItem = String(item);
     this.goPersona('');
   },
+  setPersonaGroup(key){ this.pickIn('personas', 'personaGroup', key || ''); },
   setPersonaItem(name){ if (name) this.pickIn('personas', 'personaItem', name); },
   sidebarPersonaGo(name){
     this.goPersona(name);
