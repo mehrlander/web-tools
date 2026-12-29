@@ -23,7 +23,7 @@ exploration,research,,Exploration,"An open question about a subject, with what w
 case-study,research,,Case study,One finished episode and the lesson it left.,file,lesson;situation;turn,body,docs/case-studies.md,
 evaluation,research,,Evaluation,"A labeled sample or a set of graded cases, with its scores.",folder,,,skills/gold-set/SKILL.md,
 session-record,records,,Session record,"What one session did, as recorded at the time.",file,,,,
-report,records,,Report,"What one run, survey, search or stretch of work produced.",file,,,,
+report,records,,Report,"What one run, survey, search or stretch of work produced.",folder,,,,
 submission,records,,Submission,A document as it was sent to an outside reader.,file,,,,
 chron-entry,papers,,Chron entry,A dated piece kept in the running log.,file,,,,
 note,papers,,Note,A dated working paper kept beside what it concerns.,file,date;purpose,front-matter,,
