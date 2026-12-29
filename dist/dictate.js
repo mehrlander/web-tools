@@ -15716,7 +15716,7 @@ window.copy.text = (text) => {\n\
 // Until 2026-12-03 each had its own recognizer in app/index.html, and they\n\
 // disagreed: the drop took this app's address and pages/*.html, the paste took\n\
 // addresses, toss links, session ids and branches but not pages. This kit is\n\
-// the one rule list both call (inquiries/app-link-drop-jur75f.md in\n\
+// the one rule list both call (inquiries/app-link-drop-jur75f.json in\n\
 // web-tools-private, question 7). docs/routes-paste.csv records each rule as a\n\
 // row, and node/test/link-route.test.mjs holds the two in step.\n\
 //\n\
@@ -15751,7 +15751,7 @@ window.copy.text = (text) => {\n\
 // it (PLACES, below). place(path) names that tab for any path, and the Map's\n\
 // distOwner reads it; mapSearch(repo, path, hub) gives the Map address of the\n\
 // entry, or '' where the Map holds none, for a document page to link to\n\
-// (inquiries/record-addresses-j78nq4.md in web-tools-private,\n\
+// (inquiries/record-addresses-j78nq4.json in web-tools-private,\n\
 // question 6).\n\
 //\n\
 // Attaches to window.LinkRoute, loaded via gh.load('kits/link-route.js').\n\
@@ -16227,7 +16227,7 @@ window.copy.text = (text) => {\n\
 \n\
   // ── describe ─────────────────────────────────────────────────────────────\n\
   // WHAT THE ADDRESS ALONE SAYS, for the reception card a drop on the FAB's\n\
-  // disc opens in the floor panel (inquiries/drop-reception-ty6mwn.md\n\
+  // disc opens in the floor panel (inquiries/drop-reception-ty6mwn.json\n\
   // in web-tools-private, question 2 (A)). It reads the route resolve() gave\n\
   // for the same text, so the card and the drop cannot disagree about where\n\
   // the link goes, and reads the link's own shape only for what the route\n\
@@ -17991,7 +17991,7 @@ window.copy.text = (text) => {\n\
 // again: the branch takeover (alpineComponents/branch-brief.js, both its own\n\
 // header and the deck header it moves into) and the Activity list's branch\n\
 // row (alpineComponents/estate.js). Settled in the inquiry\n\
-// inquiries/branch-sessions-kwcu6s.md.\n\
+// inquiries/branch-sessions-kwcu6s.json.\n\
 //\n\
 // The session list is the branch's own, newest first, as BranchStatus.sessionsIn\n\
 // returns it: claude.ai URLs and nothing more. What names an entry comes from the\n\
