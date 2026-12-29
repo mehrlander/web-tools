@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5562,
-   "bytes": 323452,
+   "lines": 5564,
+   "bytes": 323670,
    "tests": 138,
    "reads": [
     "state/activity.json",
@@ -2434,17 +2434,17 @@
    "path": "lib/alpineComponents/personas.js",
    "layer": "component",
    "family": "alpineComponents/personas",
-   "lines": 263,
-   "bytes": 19760,
+   "lines": 278,
+   "bytes": 21338,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18210,
-     "gz": 5227
+     "raw": 19689,
+     "gz": 5562
     },
     "lib": {
-     "raw": 18210,
-     "gz": 5227
+     "raw": 19689,
+     "gz": 5562
     }
    }
   },
@@ -5471,7 +5471,7 @@
    "family": "kits/map-*",
    "lines": 704,
    "bytes": 49422,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 33572,

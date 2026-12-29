@@ -1124,6 +1124,7 @@
 ["comment",[
 "the one open as a page",
 "the one picked in the list",
+"the group the list is held to; '' shows every one",
 "'' is the persona's first tab"
 ],[],[]],
 
@@ -28039,7 +28040,7 @@
 ["header",[
 "alpineComponents/personas.js: every persona and every program's standing session, as",
 "a list over or beside a strip of cards (kits/linked-swiper.js), at",
-"?view=personas&item=<name>, and one of them alone as a page, at",
+"?view=personas[&group=<key>]&item=<name>, and one of them alone as a page, at",
 "?view=personas&persona=<name>.",
 "",
 "A persona is a named character a session or a subagent takes on, or whose voice or",
@@ -28049,12 +28050,16 @@
 "shows its one document.",
 "",
 "The records are read in kits/personas.js (window.Personas). The shell owns the",
-"address (personaItem, personaName, personaTab and goPersona in app/index.html): a",
+"address (personaItem, personaGroup, personaName, personaTab and goPersona in app/index.html): a",
 "page or a page's tab opened is a history entry, and a pick in the list replaces the",
 "entry it stands on. personaPage draws one of them, as a card and as the page."
 ],[],[]],
 
 ["comment","The list waits for the shell's token and declarations.",[],[]],
+
+["comment","The cards follow the group, set by a pill or by the address.",[],[]],
+
+["comment","The group the pills hold the list to; '' and a key no group has show every one.",[],[]],
 
 ["comment","The list and its cards, attached each time the list is drawn.",[],[]],
 
