@@ -143,31 +143,27 @@ test('the slug is what gets written back, when there is one', () => {
   assert.deepEqual(stamped({ ...DRS, pinned: true, ref: '6167b67b', branch: 'claude/x' }), { app: 'drs@claude/x@6167b67b' });
 });
 
-test('a former slug opens the page, and the address is then the current one', async () => {
-  // Links to a renamed app sit in session records nobody can rewrite.
+test('the promoting repo is where a slug is declared, and the names it had before', async () => {
   const { shell: app, win } = at();
   win.TOKEN = 'test-token';
-  const pages = [{ path: 'new.html', appView: true, slug: 'fresh', formerSlugs: ['old', ' older ', 3] }, { path: 'c.html', appView: true, slug: 'older' }];
-  const cache = { repos: { 'me/home': { config: { pages } } } };
-  win.GH = class { async get(p) { if (p === 'state/configs.json') return { text: JSON.stringify(cache) }; throw Object.assign(new Error('404'), { status: 404 }); } async repos() { return []; } };
-  await app.loadEstateSidebar();
-  const view = app.appViewIn({ app: 'old' }, app.appViews);
-  assert.equal(view?.path, 'new.html');
-  app.appView = view;
-  const p = new URLSearchParams();
-  row(app).stamp.call(app, p);
-  assert.equal(p.get('app'), 'fresh');
-  assert.equal(app.appViewIn({ app: 'old@6167b67b' }, app.appViews)?.path, 'new.html', 'a pinned link too');
-  assert.equal(app.appViewIn({ app: 'older' }, app.appViews)?.path, 'c.html', 'a current name wins over a former one');
-});
-
-test('the promoting repo is where a slug is declared', async () => {
-  const { shell: app, win } = at();
-  win.TOKEN = 'test-token';
-  const cache = { repos: { 'me/home': { config: { pages: [{ path: 'drs.html', appView: true, slug: ' drs ' }, { path: 'b.html', appView: true }] } } } };
+  const cache = { repos: { 'me/home': { config: { pages: [{ path: 'drs.html', appView: true, slug: ' drs ', formerSlugs: ['old', ' older ', 3] }, { path: 'b.html', appView: true }] } } } };
   win.GH = class { async get(p) { if (p === 'state/configs.json') return { text: JSON.stringify(cache) }; throw Object.assign(new Error('404'), { status: 404 }); } async repos() { return []; } };
   await app.loadEstateSidebar();
   assert.deepEqual(app.appViews.map(v => [v.path, v.slug]).sort(), [['b.html', ''], ['drs.html', 'drs']]);
+  assert.deepEqual([...app.appViews.find(v => v.slug === 'drs').formerSlugs], ['old', 'older']);
+});
+
+test('a former slug opens the page, and the address is then the current one', () => {
+  // Links to a renamed app sit in session records nobody rewrites.
+  const { shell: app } = at();
+  const views = [{ ...DRS, formerSlugs: ['old', 'news'] }, { ...DRS, slug: 'news', path: 'news.html', key: 'me/home:news.html' }];
+  const opened = (name) => app.appViewIn({ app: name }, views);
+  app.appView = opened('old');
+  const p = new URLSearchParams();
+  row(app).stamp.call(app, p);
+  assert.equal(p.get('app'), 'drs');
+  assert.equal(opened('old@6167b67b').path, 'drs.html', 'a pinned link too');
+  assert.equal(opened('news').path, 'news.html', 'a current name wins over a former one');
 });
 
 test('the subject query rides the toss address, captured not read live', async () => {
