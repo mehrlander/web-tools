@@ -23,6 +23,7 @@ import path from 'node:path';
 import { makeWindow, startAlpine, tick, until, mount, runLib } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { fabSource } from './fab-source.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -419,6 +420,54 @@ test('the opened drawer shows the bottom quick-links dock with Tools, Bridge, An
     assert.equal(spans[spans.length - 1]?.textContent, label, `dock link ${url} displays ${label} label`);
   }
   assert.ok(dock.querySelector('a[href="https://antigravity.google.com/"] clipPath#fab-ag-clip'), 'Antigravity dock mark uses rainbow arch SVG');
+});
+
+test('the opened drawer reserves a header embed slot with full-width dock and renders native account-usage allowances', async () => {
+  clearPages();
+  const prevToken = window.TOKEN;
+  const prevGH = window.GH;
+  const now = new Date().toISOString();
+  const reset = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
+  window.TOKEN = 'ghp_fixturetokenvalue000000000000000000';
+  const gh = fakeGH({
+    files: {
+      'mehrlander/web-tools-private@background:state/account-usage.json': {
+        schema: 1,
+        observedAt: now,
+        providers: [
+          { provider: 'claude', status: 'available', observedAt: now, windows: [{ id: 'five_hour', label: 'All models', usedPercent: 34, resetsAt: reset, durationMinutes: 300 }] },
+          { provider: 'codex', status: 'available', observedAt: now, windows: [{ id: 'codex:primary', label: 'Codex', usedPercent: 18, resetsAt: reset, durationMinutes: 300 }] },
+          { provider: 'gemini', status: 'available', observedAt: now, windows: [{ id: 'gemini-weekly', label: 'Gemini', usedPercent: 52, resetsAt: reset, durationMinutes: 10080 }] },
+        ],
+      },
+    },
+    answers: {
+      '/repos/mehrlander/web-tools': { default_branch: 'main' },
+      '/repos/mehrlander/web-tools/commits': [],
+      '/repos/mehrlander/web-tools/pulls': [],
+    },
+  });
+  window.GH = gh.GH;
+  try {
+    const d = await mountFab();
+    d.toggle();
+    await until(() => d.$root.querySelector('[data-fab-allowances]')?.hidden === false, 'native allowances to load');
+    const slot = d.$root.querySelector('[data-fab-drawer-slot]');
+    assert.ok(slot, 'drawer header provides an embedded FAB slot');
+    const dock = d.$root.querySelector('[data-fab-dock]');
+    assert.ok(!dock.className.includes('pr-14!'), 'dock fills full drawer width without a corner gutter');
+    const strip = d.$root.querySelector('[data-fab-allowances]');
+    assert.equal(strip.getAttribute('data-native'), '1');
+    assert.equal(strip.hidden, false, 'native strip shows once account-usage.json loads');
+    assert.ok(gh.reads.includes('mehrlander/web-tools-private@background:state/account-usage.json'));
+    const text = strip.querySelector('[data-fab-allowance-meters]')?.textContent || '';
+    assert.match(text, /Claude[\s\S]*34%/);
+    assert.match(text, /Codex[\s\S]*18%/);
+    assert.match(text, /Gemini[\s\S]*52%/);
+  } finally {
+    window.TOKEN = prevToken;
+    window.GH = prevGH;
+  }
 });
 
 test('a token and old app addresses do not opt an unregistered browser into Bridge', async () => {

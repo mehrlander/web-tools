@@ -6287,6 +6287,9 @@
   .w-96 {
     width: calc(var(--spacing) * 96);
   }
+  .w-\[1\.5px\] {
+    width: 1.5px;
+  }
   .w-\[2px\] {
     width: 2px;
   }
@@ -6928,6 +6931,9 @@
       outline-offset: 2px;
     }
   }
+  .\!cursor-pointer {
+    cursor: pointer !important;
+  }
   .cursor-auto {
     cursor: auto;
   }
@@ -7394,9 +7400,6 @@
   .gap-0 {
     gap: 0px;
   }
-  .gap-0\! {
-    gap: 0px !important;
-  }
   .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
   }
@@ -7699,6 +7702,9 @@
       padding-block: 0.25rem;
     }
   }
+  .\!rounded-xl {
+    border-radius: var(--radius-xl) !important;
+  }
   .rounded {
     border-radius: 0.25rem;
   }
@@ -7793,6 +7799,10 @@
   .rounded-r-\[3px\] {
     border-top-right-radius: 3px;
     border-bottom-right-radius: 3px;
+  }
+  .rounded-r-full {
+    border-top-right-radius: calc(infinity * 1px);
+    border-bottom-right-radius: calc(infinity * 1px);
   }
   .rounded-r-md {
     border-top-right-radius: var(--radius-md);
@@ -10492,9 +10502,6 @@
   .pr-9 {
     padding-right: calc(var(--spacing) * 9);
   }
-  .pr-14\! {
-    padding-right: calc(var(--spacing) * 14) !important;
-  }
   .pr-16 {
     padding-right: calc(var(--spacing) * 16);
   }
@@ -10557,9 +10564,6 @@
   }
   .pl-1 {
     padding-left: var(--spacing);
-  }
-  .pl-1\! {
-    padding-left: var(--spacing) !important;
   }
   .pl-1\.5 {
     padding-left: calc(var(--spacing) * 1.5);
@@ -13110,6 +13114,14 @@
     }
     .hover\:border-warning:hover {
       border-color: var(--color-warning);
+    }
+    .hover\:\!bg-base-200\/80:hover {
+      background-color: var(--color-base-200) !important;
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:\!bg-base-200\/80:hover {
+        background-color: color-mix(in oklab, var(--color-base-200) 80%, transparent) !important;
+      }
     }
     .hover\:bg-\[color-mix\(in_oklab\,var\(--color-primary\)_20\%\,var\(--color-base-100\)\)\]:hover {
       background-color: var(--color-primary);
@@ -17003,9 +17015,6 @@
       columns: 2;
     }
   }
-  .\[\&_a\]\:grow a {
-    flex-grow: 1;
-  }
   @layer daisyui.l1.l2.l3 {
     .\[\&_a\]\:link a {
       cursor: pointer;
@@ -17023,9 +17032,6 @@
       outline: 2px solid currentColor;
       outline-offset: 2px;
     }
-  }
-  .\[\&_a\]\:px-0\! a {
-    padding-inline: 0px !important;
   }
   @layer daisyui.l1.l2 {
     .\[\&_a\]\:link-primary a {
@@ -17056,9 +17062,6 @@
   .\[\&_code\]\:text-xs code {
     font-size: var(--text-xs);
     line-height: var(--tw-leading, var(--text-xs--line-height));
-  }
-  .\[\&_div\]\:grow div {
-    flex-grow: 1;
   }
   .\[\&_h1\]\:text-lg h1 {
     font-size: var(--text-lg);
