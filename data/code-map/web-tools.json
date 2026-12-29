@@ -369,7 +369,7 @@
    "family": "pages:prebuild",
    "lines": 116,
    "bytes": 8428,
-   "tests": 6,
+   "tests": 7,
    "boot": "prebuild"
   },
   {
@@ -1183,17 +1183,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 2735,
-   "bytes": 162134,
+   "lines": 2799,
+   "bytes": 165343,
    "tests": 76,
    "bundle": {
     "app": {
-     "raw": 102099,
-     "gz": 26933
+     "raw": 105579,
+     "gz": 27598
     },
     "lib": {
-     "raw": 102099,
-     "gz": 26933
+     "raw": 105579,
+     "gz": 27598
     }
    },
    "hears": [
@@ -4419,19 +4419,22 @@
    "path": "lib/kits/fab-drawer.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 478,
-   "bytes": 31342,
+   "lines": 677,
+   "bytes": 43213,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 19857,
-     "gz": 5609
+     "raw": 32481,
+     "gz": 8638
     },
     "lib": {
-     "raw": 19857,
-     "gz": 5609
+     "raw": 32481,
+     "gz": 8638
     }
-   }
+   },
+   "reads": [
+    "state/account-usage.json"
+   ]
   },
   {
    "path": "lib/kits/fab-drop.js",

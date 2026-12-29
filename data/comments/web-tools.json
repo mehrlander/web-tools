@@ -14918,8 +14918,6 @@
 "than 48px from the slot ends it and leaves the launcher where it was dropped."
 ],[],[]],
 
-["comment","Keep the parked disc in the link gutter, below the allowance buttons.",[],[]],
-
 ["comment","The page's own --fab-bottom is inherited, and a lift set here would hide it.",[],[]],
 
 ["comment",[
@@ -193892,6 +193890,8 @@
 
 ["comment","A login page or an incomplete snapshot has no readings.",[],[]],
 
+["comment","Fall back to the published web-tools-private snapshot when Bridge is unreachable.",[],[]],
+
 ["comment",[
 "Never fetch an app-provided address, a bookmarklet preference or an",
 "arbitrary link entered for the Bridge shortcut."
@@ -194091,6 +194091,8 @@
 "Closed, so that the page cannot read what is in it: the Bridge address, and",
 "whatever was pasted into the Sandbox."
 ],[],[]],
+
+["comment","Slide -1: GitHub Propositions",[],[]],
 
 ["comment","Slide 0: Markdown (Local / Text / Jina)",[],[]],
 
@@ -194304,6 +194306,8 @@
 ],[],[]],
 
 ["comment","and fall through to the link",[],[]],
+
+["comment","---- GitHub Document Propositions (badge + 4-way slide) ----------------",[],[]],
 
 ["comment",[
 "The second half of the yield rule. A web-tools page boots its loader and",
