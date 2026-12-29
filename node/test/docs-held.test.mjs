@@ -128,7 +128,7 @@ test('a matter\'s copy button copies its title, page and each held document, a n
 // Owner, 2026-12-22: "whether it's a net add or a net removal of content.
 // As a pill?"
 test('a matter head shows its net words over the edits it covers, a new document counted as added', async () => {
-  const c1 = CALLS.find((c) => c.id === 'c1'), c2 = CALLS.find((c) => c.id === 'c2'), was = [c1.edits, c2.edits];
+  const c1 = CALLS.find((c) => c.id === 'c1'), c2 = CALLS.find((c) => c.id === 'c2'), was = [c1.edits, c2.edits], origMatterNet = data.matterNet;
   c1.edits = [{ from: 'one two three four five', to: 'one two' }, { from: 'a', to: 'a b c d e f g h' }];
   c2.edits = [{ from: 'x', to: 'x y' }];
   try {
@@ -146,7 +146,17 @@ test('a matter head shows its net words over the edits it covers, a new document
     // Owner, 2026-12-22: the rows below show how many there are.
     const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
     assert.ok(![...head.querySelectorAll('span')].some((s) => /^\d+$/.test(s.textContent.trim())), 'no count on the head');
-  } finally { [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
+    // Owner, 2026-12-29: the copy button sits at the far right, after the net pill.
+    const copyBtn = head.querySelector('[data-docs-matter-copy]');
+    assert.ok(pill.compareDocumentPosition(copyBtn) & 4, 'copy button follows the net pill');
+    // own way: right-edge flex alignment is expressed only through ml-auto
+    assert.ok(!copyBtn.classList.contains('ml-auto'), 'net pill pushes the pair right when shown');
+    data.matterNet = () => null;
+    data.matters = [...MATTERS]; await tick();
+    const copyAlone = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"] [data-docs-matter-copy]');
+    // own way: right-edge flex alignment is expressed only through ml-auto
+    assert.ok(copyAlone.classList.contains('ml-auto'), 'copy button aligns right when no net pill shows');
+  } finally { data.matterNet = origMatterNet; [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
 });
 
 test('a tap anywhere on a row selects it; its controls keep their own tap, and a modified click on the name is left to the link', async () => {
