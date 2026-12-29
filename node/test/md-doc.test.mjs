@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, makeWindow, until } from './bootstrap.mjs';
+import { repoRoot, makeWindow, runLib, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
@@ -30,7 +30,7 @@ const { window } = makeWindow();
 window.marked = marked;
 // kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
 window.DOMPurify = createDOMPurify(window);
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(window);
+runLib(window, 'lib/kits/repo-address.js');
 // src-doc first: md-doc declares THROUGH kits/src-doc.js, which owns the
 // attribute, the property and the announcement for every kind that declares.
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/src-doc.js'), 'utf8'))(window, window.document);
