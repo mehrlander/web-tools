@@ -463,6 +463,8 @@
 "are already in the sidebar config, so no charter fetch is needed."
 ],[],[]],
 
+["comment","The cabinet, a glyph a member; the icon on the right opens every persona.",[],[]],
+
 ["comment",[
 "Repos: the estate's members (estate:true in their own config), grouped and",
 "ordered as the Repos grid is. The icon on the right opens that grid."
@@ -636,6 +638,11 @@
 ],[],[]],
 
 ["comment",[
+"The Personas view: every persona, or one as a page",
+"(lib/alpineComponents/personas.js)."
+],[],[]],
+
+["comment",[
 "The Docs view, headed Context: one row of tabs over Documents, the Calls view's",
 "component in its docs mode; Default, the portable default skill's parts",
 "(defaultBundle); two lists (contextList); and the Map's sections that belong",
@@ -769,6 +776,8 @@
 "The Talk tab was the Notes tab until 2026-11-30; an older address still",
 "names it so, and opens Talk."
 ],[],[]],
+
+["comment","A persona's tabs, the first where the address names none (kits/personas.js, tabs).",[],[]],
 
 ["comment",[
 "The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,",
@@ -1105,8 +1114,12 @@
 "The Program view (lib/alpineComponents/program.js): one declared program,",
 "named by &program=, with its tab as &tab= and the plot its Plots tab's",
 "side panel is narrowed to as &area=. Held here because the URL is the",
-"shell's to own, as the Project view's path and tab are."
+"shell's to own, as the Project view's path and tab are.",
+"The Personas view (lib/alpineComponents/personas.js): one persona and its tab,",
+"or every persona."
 ],[],[]],
+
+["comment","'' is the persona's first tab",[],[]],
 
 ["comment",[
 "'' is the program's first tab (Plots where it has a charter)",
@@ -2056,6 +2069,8 @@
 "its side panel is narrowed to."
 ],[],[]],
 
+["comment","Personas: one persona by its name, and its tab where that is not its first.",[],[]],
+
 ["comment",[
 "The repo's Files view (alpineComponents/file-browser.js): `path` is the folder",
 "the tree opens on, and `file` the open file, which routeFromUrl hands to",
@@ -2521,7 +2536,7 @@
 
 ["comment","One stop, named Stage, over the two things a surface is for, switched",[],[]],
 
-["comment","The Program view stays in the Map navigation group.",[],[]],
+["comment","The Program and Personas views stay in the Map navigation group.",[],[]],
 
 ["comment",[
 "State: what the estate keeps derived, and how old each piece is. A",
@@ -2831,6 +2846,11 @@
 ],[],[]],
 
 ["comment","Kept with no program too, so the one picked from the list opens on it.",[],[]],
+
+["comment",[
+"The Personas view, on one persona or, with no name, on all of them. A tab the",
+"persona lacks is drawn as its first (personas.js, tab)."
+],[],[]],
 
 ["comment",[
 "The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while",
@@ -3396,6 +3416,8 @@
 "the same way, for the Sessions list's Other standing sessions group. Each is",
 "worked out once for a config, since a redraw of that list asks many times."
 ],[],[]],
+
+["comment","The cabinet members that have a session, for the sidebar's row of glyphs.",[],[]],
 
 ["comment","A program's own icon, an SVG drawn in its own colour like a project's.",[],[]],
 
@@ -27891,6 +27913,28 @@
 "active row reset with it. Otherwise a query typed three folders down",
 "silently keeps filtering the level you just returned to."
 ],[],[]]
+]],
+["lib/alpineComponents/personas.js",[
+["header",[
+"alpineComponents/personas.js: every persona, and one persona as a page, at",
+"?view=personas&persona=<name>.",
+"",
+"A persona is a named character a session or a subagent takes on, or whose voice or",
+"method it borrows. The list has four groups: the cabinet, the writing voices, the",
+"analysis lenses and the subagents. A cabinet member has a folder of its own in",
+"web-tools-private, personas/<name>/, and opens as a page with a tab for each file",
+"there and one for its resources. Any other persona opens on its one document.",
+"",
+"The records are read in kits/personas.js (window.Personas), and the shell owns the",
+"address (personaName, personaTab and goPersona in app/index.html), so a persona or",
+"a tab opened is a history entry."
+],[],[]],
+
+["comment","The list waits for the shell's token and declarations.",[],[]],
+
+["comment","The document of the open tab, in the shared reader (viewer.js).",[],[]],
+
+["comment","A resource, in the house deck over the page.",[],[]]
 ]],
 ["lib/alpineComponents/powershell-file.js",[
 ["header",[
@@ -78063,6 +78107,40 @@
 "Roll back the clear and earlier writes before rejecting."
 ],[],[]]
 ]],
+["lib/kits/personas.js",[
+["header",[
+"kits/personas.js: every persona, joined from the records that hold them",
+"(window.Personas).",
+"",
+"A cabinet member's folder is personas/<name>/ in web-tools-private: persona.json,",
+"role.md and, where the member keeps one, memory.md. Its session, glyph and reloaded",
+"documents are its `standing` entry in that repository's .web-tools.json. The writing",
+"voices and the lenses are the sheets personas/README.md lists by group, a voice's",
+"line coming from personas/sparks.md. The subagents are docs/agents.csv's definitions",
+"in web-tools. A sheet or a subagent that a member's persona.json names is shown on",
+"that member's page and left out of its own group, so a persona is listed once.",
+"",
+"  Personas.read({ token, config })   -> { groups: [{ key, label, icon, rows }], unread }",
+"  Personas.groupsOf(raw)             the same from the texts already read, no network",
+"A row: { name, label, line, under, emoji, icon, member, motto, figure, programs,",
+"session, resources: [{ at, for, label, icon, reloads }], tabs: [{ k, n, i, at }] }.",
+"`at` is an address, owner/repo:path. personas/README.md, Cabinet",
+"members, says what persona.json holds."
+],["docs/agents.csv"],["role.md","memory.md","personas/README.md","personas/sparks.md"]],
+
+["comment","A file's name for a reader: its folder's where the file is a folder's index.",[],[]],
+
+["comment","A standing entry's `context` names a skill bare, or a file as owner/repo:path.",[],[]],
+
+["comment",[
+"The sheets README.md links in its tables, each under the heading or the first cell",
+"that groups it: { file, label, group, line }."
+],["lib/kits/README.md"],[]],
+
+["comment","sparks.md: each voice's attitude in a line, by its sheet's file name.",[],["sparks.md"]],
+
+["comment","One document, so one tab, which the page draws without a tab row.",[],[]]
+]],
 ["lib/kits/pill-drag.js",[
 ["header",[
 "kits/pill-drag.js: drag a pill onto a drop zone by mouse or by finger,",
@@ -80043,7 +80121,9 @@
 "                                claude.ai id), emoji",
 "  Programs.standing(sources)    the standing sessions HOME declares outside",
 "                                any program (`standing`): key, repo, name,",
-"                                label, emoji, session, scope",
+"                                label, emoji, session, scope, persona (its",
+"                                folder's name under personas/, where `page` is",
+"                                the role page there, else '')",
 "  Programs.detailOf(r, nodes, edges, owners, bands)",
 "                                a jobs diagram's row as its card, { title,",
 "                                rows }: what alpineComponents/diagram-map.js",
@@ -144181,6 +144261,13 @@
 
 ["comment","another tab, which does not let go",[],[]]
 ]],
+["node/test/personas-view.test.mjs",[
+["header",[
+"The Personas view (lib/alpineComponents/personas.js, lib/kits/personas.js) mounted",
+"against a stub registry: a persona is listed once, a cabinet member's page has a tab",
+"for each file its folder holds, and a file that cannot be read is named."
+],[],[]]
+]],
 ["node/test/picture-scripts.test.mjs",[
 ["header",[
 "The scripts that keep pictures of the app (node/build/*-shots.mjs) and the",
@@ -149795,8 +149882,6 @@
 ["comment","A transcript shorter than what was read is a different file: start over.",[],[]],
 
 ["comment","A folder that is a number, which main() cannot read past.",[],[]],
-
-["comment","The role page is in the registry; public-github-links keeps its address out of this file.",[],[]],
 
 ["comment","The session's first call, and its first wording in a proposition with old decisions.",[],[]],
 
@@ -190212,8 +190297,8 @@
 "program declaration in the archive's .web-tools.json names as its `session`,",
 "closes on that program's emoji, linking that program's page rather than the",
 "Sessions program's; the line carries no program name. A session that holds a role of the owner's cast,",
-"an entry of `standing` with a `page`, closes on the role's emoji, linking that",
-"page in web-tools-private. The cloud id is",
+"an entry of `standing` with a `page`, closes on the role's emoji, linking the",
+"persona's page in the app, or the program whose folder holds that `page`. The cloud id is",
 "CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared",
 "`session_<id>` by the part after the first underscore; it is the id a claude.ai",
 "link carries, which a /clear does not change. The declarations are read from",
@@ -190332,12 +190417,16 @@
 "with `group` \"standing\", the role of the owner's cast."
 ],[],[]],
 
-["comment","The repository a standing role's `page` is a path in.",[],[]],
+["comment",[
+"A standing role's `page` with a page in the Web Tools app: a cabinet member's",
+"role page, or a document in a program's folder."
+],[],[]],
 
 ["docstring",[
 "The closing link: the emoji of the program it links, else `‹⋯›`. A",
 "session holding a role of the owner's cast closes on the role's emoji,",
-"linking the role's page."
+"linking the persona's page, or the program whose folder holds the role",
+"page."
 ],[],[]],
 
 ["comment","── The checkouts, and what moved in them ───────────────────────────────────",[],[]],

@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5494,
-   "bytes": 318835,
+   "lines": 5543,
+   "bytes": 321828,
    "tests": 138,
    "reads": [
     "state/activity.json",
@@ -743,7 +743,7 @@
    "family": "loader",
    "lines": 478,
    "bytes": 25763,
-   "tests": 140,
+   "tests": 141,
    "bundle": {
     "app": {
      "raw": 16792,
@@ -2431,6 +2431,24 @@
    ]
   },
   {
+   "path": "lib/alpineComponents/personas.js",
+   "layer": "component",
+   "family": "alpineComponents/personas",
+   "lines": 188,
+   "bytes": 14229,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 13104,
+     "gz": 3748
+    },
+    "lib": {
+     "raw": 13104,
+     "gz": 3748
+    }
+   }
+  },
+  {
    "path": "lib/alpineComponents/powershell-file.js",
    "layer": "component",
    "family": "alpineComponents/powershell-file",
@@ -3711,7 +3729,7 @@
    "family": "shared:both",
    "lines": 83,
    "bytes": 3706,
-   "tests": 103,
+   "tests": 104,
    "bundle": {
     "app": {
      "raw": 2287,
@@ -5914,6 +5932,27 @@
    }
   },
   {
+   "path": "lib/kits/personas.js",
+   "layer": "kit",
+   "family": "alpineComponents/personas",
+   "lines": 97,
+   "bytes": 7275,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 6050,
+     "gz": 2258
+    },
+    "lib": {
+     "raw": 6050,
+     "gz": 2258
+    }
+   },
+   "reads": [
+    "docs/agents.csv"
+   ]
+  },
+  {
    "path": "lib/kits/pill-drag.js",
    "layer": "kit",
    "family": "shared:app",
@@ -6232,17 +6271,17 @@
    "path": "lib/kits/programs.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 588,
-   "bytes": 38615,
-   "tests": 10,
+   "lines": 591,
+   "bytes": 38869,
+   "tests": 11,
    "bundle": {
     "app": {
-     "raw": 24673,
-     "gz": 7606
+     "raw": 24782,
+     "gz": 7650
     },
     "lib": {
-     "raw": 24673,
-     "gz": 7606
+     "raw": 24782,
+     "gz": 7650
     }
    }
   },
@@ -6459,7 +6498,7 @@
    "family": "kits/repo-*",
    "lines": 309,
    "bytes": 17944,
-   "tests": 101,
+   "tests": 102,
    "bundle": {
     "app": {
      "raw": 7879,
@@ -10292,8 +10331,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 929,
-   "bytes": 44203,
+   "lines": 932,
+   "bytes": 44489,
    "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -11261,6 +11300,17 @@
     "lib/alpineComponents/path-picker.js"
    ],
    "head": "lib/alpineComponents/path-picker.js"
+  },
+  {
+   "key": "alpineComponents/personas",
+   "title": "personas",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/personas.js",
+    "lib/kits/personas.js"
+   ],
+   "head": "lib/alpineComponents/personas.js"
   },
   {
    "key": "alpineComponents/powershell-file",
@@ -12634,6 +12684,11 @@
   {
    "from": "app/index.html",
    "to": "lib/alpineComponents/map.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/alpineComponents/personas.js",
    "kind": "mounts"
   },
   {
@@ -14669,6 +14724,21 @@
   {
    "from": "lib/alpineComponents/matter-brief.js",
    "to": "lib/kits/word-counts.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/personas.js",
+   "to": "lib/alpineComponents/viewer.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/personas.js",
+   "to": "lib/kits/personas.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/personas.js",
+   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
@@ -20632,6 +20702,14 @@
     "lib/kits/program-search.js",
     "lib/kits/program-talk.js",
     "lib/alpineComponents/idea-board.js"
+   ]
+  },
+  {
+   "key": "personas",
+   "files": [
+    "lib/alpineComponents/personas.js",
+    "lib/kits/personas.js",
+    "lib/kits/programs.js"
    ]
   },
   {
