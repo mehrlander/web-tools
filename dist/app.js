@@ -51563,7 +51563,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
                     <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
                   </template>\n\
-                  <a x-show=\"p?.session\" :href=\"p?.session ? 'https://claude.ai/code/' + p.session : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
+                  <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
                 </div>\n\
               </header>\n\
               <p x-show=\"err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err\"></p>\n\
