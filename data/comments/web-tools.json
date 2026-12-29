@@ -1513,6 +1513,11 @@
 ["comment","Its name, where the manifest declares one: ?app=<slug>.",[],[]],
 
 ["comment",[
+"Names it had before: an old ?app= link still opens it, and the",
+"address is then stamped with the slug above."
+],[],[]],
+
+["comment",[
 "What the page is to show: home and web-tools promote one page and",
 "differ in the payload it reads."
 ],[],[]],
@@ -3308,6 +3313,8 @@
 "and the caller opens the dashboard. It may carry a ref, `<slug>@<ref>` or",
 "`<slug>@<branch>@<commit>`, read by splitPin."
 ],[],[]],
+
+["comment","A current name wins over another page's former one.",[],[]],
 
 ["comment",[
 "A pinned address of a page that has a slug becomes that slug pinned, so",
@@ -120546,6 +120553,8 @@
 "A short link that is only ever READ becomes the long one the moment the",
 "reader touches anything, which is not an address anybody can keep."
 ],[],[]],
+
+["comment","Links to a renamed app sit in session records nobody rewrites.",[],[]],
 
 ["comment",[
 "v.query holds what was captured when the address arrived. A live read",

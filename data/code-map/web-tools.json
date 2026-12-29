@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5557,
-   "bytes": 322978,
+   "lines": 5562,
+   "bytes": 323452,
    "tests": 138,
    "reads": [
     "state/activity.json",
