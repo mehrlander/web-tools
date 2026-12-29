@@ -4951,7 +4951,7 @@ window.copy.text = (text) => {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
  \n\
  \n\
  \n\
