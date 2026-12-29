@@ -28036,6 +28036,8 @@
 
 ["comment","The document of the open tab, in the shared reader (viewer.js).",[],[]],
 
+["comment","A memory is data, three short lists (skills/hooks/memory.py writes it).",[],[]],
+
 ["comment","A resource, in the house deck over the page.",[],[]]
 ]],
 ["lib/alpineComponents/powershell-file.js",[
@@ -78341,7 +78343,7 @@
 "(window.Personas).",
 "",
 "A cabinet member's folder is personas/<name>/ in web-tools-private: persona.json,",
-"role.md and, where the member keeps one, memory.md. Its session, glyph and reloaded",
+"role.md and, where the member keeps one, memory.json. Its session, glyph and reloaded",
 "documents are its `standing` entry in that repository's .web-tools.json. The writing",
 "voices and the lenses are the sheets personas/README.md lists by group, a voice's",
 "line coming from personas/sparks.md. The subagents are docs/agents.csv's definitions",
@@ -78355,7 +78357,7 @@
 "session, resources: [{ at, for, label, icon, reloads }], tabs: [{ k, n, i, at }] }.",
 "`at` is an address, owner/repo:path. personas/README.md, Cabinet",
 "members, says what persona.json holds."
-],["docs/agents.csv"],["role.md","memory.md","personas/README.md","personas/sparks.md"]],
+],["docs/agents.csv"],["role.md","personas/README.md","personas/sparks.md"]],
 
 ["comment","A file's name for a reader: its folder's where the file is a folder's index.",[],[]],
 
@@ -78370,8 +78372,8 @@
 
 ["comment",[
 "The sessions of the programs and, after them, of the subjects under Domain: each",
-"standing entry that is no member's. A program's memory is the memory.md it reloads."
-],[],["memory.md"]],
+"standing entry that is no member's. A program's memory is the memory.json it reloads."
+],[],[]],
 
 ["comment","One document, so one tab, which the page draws without a tab row.",[],[]]
 ]],
@@ -156126,6 +156128,12 @@
 "serves the files under `served`, by owner/repo/path, and logs what it is asked."
 ],[],[]]
 ]],
+["node/test/standing-memory.test.mjs",[
+["header",[
+"A standing session's memory (skills/hooks/memory.py): data in web-tools-private,",
+"edited by the session through the script and printed to it as plain lines."
+],[],[]]
+]],
 ["node/test/standing-page.test.mjs",[
 ["header",[
 "pages/standing.html, a row for each standing session: a refusal does not read",
@@ -190292,6 +190300,30 @@
 
 ["docstring","Every tracked text file's lines. git grep -I skips binary files.",[],[]]
 ]],
+["skills/hooks/memory.py",[
+["header",[
+"A standing session's memory: memory.json in web-tools-private, beside the",
+"role page or the charter. It holds three short lists, insights, owner and",
+"mistakes, whose items have the fields the estate's lists use: id, text, seen (the",
+"dates it came up).",
+"",
+"    memory.py show [--role <name>]                       print it as plain lines",
+"    memory.py add <list> \"<text>\" [--seen <date>...]     add an entry; today is the default date",
+"    memory.py change <id> [--text \"<text>\"] [--seen <date>...]   reword it, or add a date",
+"    memory.py drop <id>                                  remove an entry",
+"",
+"--role is another role's name; without it, the role this session holds. The",
+"script edits the web-tools-private checkout and leaves the commit to the session.",
+"It refuses an entry that would take the memory past LIMIT characters as printed.",
+"standing-context.py prints the same lines after a compaction."
+],[],[]],
+
+["docstring","The lists as plain lines.",[],[]],
+
+["docstring","What a session is shown of a memory.json: how it is kept, then the lists.",[],[]],
+
+["docstring","The memory.json that a role's entry in .web-tools.json lists.",[],[]]
+]],
 ["skills/hooks/merge-gate.py",[
 ["header",[
 "merge-gate.py: a PreToolUse hook that refuses a pull request's merge while a",
@@ -191049,7 +191081,10 @@
 
 ["comment","seconds GitHub gets for one document; hooks.json stops the hook at 10",[],[]],
 
-["docstring","One document's text, or \"\" where it cannot be read.",[],[]],
+["docstring",[
+"One document's text, or \"\" where it cannot be read. A session's memory is",
+"data, printed as memory.py's plain lines."
+],[],[]],
 
 ["docstring",[
 "A document cut before each `## ` heading outside a code fence, and a",
