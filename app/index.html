@@ -137,6 +137,8 @@
   // First of the loads: app() reads the address, and a floor search it cannot read is
   // dropped.
   await gh.load('kits/search-groups.js');
+  // Places each menu at the control that opens it.
+  await gh.load('kits/panel-tip.js');
   // gh-store rides in the pre-build cached but unexecuted; this load runs it
   // from the inlined cache (no network) so GH.prototype.save exists as before.
   await gh.load('gh-store.js');
