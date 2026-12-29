@@ -5362,8 +5362,11 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+  const RECORDS = 'kits/inquiry-records.js';\n\
   async function inquiry(gh, path) {\n\
-    if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
+    if (!window.InquiryRecords) await window.gh.load(RECORDS);\n\
     const { text } = await window.InquiryRecords.get(gh, path), r = window.InquiryRecords.read(text);\n\
     if (!r.isData) return text;\n\
     const next = r.next?.next;\n\
@@ -10342,6 +10345,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
 \n\
  \n\
 \n\
@@ -10467,7 +10472,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     detail.replaceChildren(headEl, bodyEl);\n\
     cls(detail, C.card, true);\n\
     if (list) cls(list, C.list, true);\n\
-    if (!store) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
+    if (!store && o.frame !== false) { cls(detail, C.box, true); if (list) cls(list, C.box, true); }\n\
 \n\
 \n\
     let core = null, cards = [], at = 0, w = 0, stacked = null, tight = false, splitEl = null, split = null;\n\

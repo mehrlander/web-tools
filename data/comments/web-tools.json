@@ -1119,7 +1119,11 @@
 "or every persona."
 ],[],[]],
 
-["comment","'' is the persona's first tab",[],[]],
+["comment",[
+"the one open as a page",
+"the one picked in the list",
+"'' is the persona's first tab"
+],[],[]],
 
 ["comment",[
 "'' is the program's first tab (Plots where it has a charter)",
@@ -2851,6 +2855,8 @@
 "The Personas view, on one persona or, with no name, on all of them. A tab the",
 "persona lacks is drawn as its first (personas.js, tab)."
 ],[],[]],
+
+["comment","Every persona, with the one named picked.",[],[]],
 
 ["comment",[
 "The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while",
@@ -27916,21 +27922,33 @@
 ]],
 ["lib/alpineComponents/personas.js",[
 ["header",[
-"alpineComponents/personas.js: every persona, and one persona as a page, at",
+"alpineComponents/personas.js: every persona and every program's standing session, as",
+"a list over or beside a strip of cards (kits/linked-swiper.js), at",
+"?view=personas&item=<name>, and one of them alone as a page, at",
 "?view=personas&persona=<name>.",
 "",
 "A persona is a named character a session or a subagent takes on, or whose voice or",
-"method it borrows. The list has four groups: the cabinet, the writing voices, the",
-"analysis lenses and the subagents. A cabinet member has a folder of its own in",
-"web-tools-private, personas/<name>/, and opens as a page with a tab for each file",
-"there and one for its resources. Any other persona opens on its one document.",
+"method it borrows. A cabinet member has a folder of its own in web-tools-private,",
+"personas/<name>/, and shows a tab for each file there and one for its resources. A",
+"program's session shows its charter, what it reloads and its memory. Any other row",
+"shows its one document.",
 "",
-"The records are read in kits/personas.js (window.Personas), and the shell owns the",
-"address (personaName, personaTab and goPersona in app/index.html), so a persona or",
-"a tab opened is a history entry."
+"The records are read in kits/personas.js (window.Personas). The shell owns the",
+"address (personaItem, personaName, personaTab and goPersona in app/index.html): a",
+"page or a page's tab opened is a history entry, and a pick in the list replaces the",
+"entry it stands on. personaPage draws one of them, as a card and as the page."
 ],[],[]],
 
 ["comment","The list waits for the shell's token and declarations.",[],[]],
+
+["comment","The list and its cards, attached each time the list is drawn.",[],[]],
+
+["comment","The head's link to the page stays in the app; a modified click is the browser's.",[],[]],
+
+["comment",[
+"One persona: a card in the list's strip where `fixed` names it, else the page the",
+"address names. `view` is the list's component, which holds the rows."
+],[],[]],
 
 ["comment","The document of the open tab, in the shared reader (viewer.js).",[],[]],
 
@@ -66900,6 +66918,42 @@
 "                 caller with none simply omits it)."
 ],[],[]]
 ]],
+["lib/kits/grid-detail.js",[
+["header",[
+"grid-detail.js: a Tabulator table with a detail pane, which shows the",
+"selected row's record. The list is the table, and the cards are",
+"kits/linked-swiper.js's strip, one per row the filters leave, in the order",
+"the sort gives. A tap or an arrow key in the table moves the strip, and a",
+"swipe or a step in the strip moves the selection in the table.",
+"",
+"Loaded via gh.load after kits/swipe-deck.js, kits/record-deck.js (the card)",
+"and kits/linked-swiper.js (the strip).",
+"",
+"  gridDetail.attach(table, pane, { title, noun, at, titleField, describe })",
+"    -> { go(i), at(), count(), refresh(), destroy() }",
+"    table   the Tabulator table; it may still be building",
+"    pane    the element the head row and the cards fill; the host gives it",
+"            a height",
+"    title   the heading of the full-screen deck the head row's button opens",
+"    noun    one row, singular ('row')",
+"    at      { col, row }: open on the first row whose `col` equals `row`",
+"",
+"The strip holds SPAN rows either side of the selection, not the whole table:",
+"kits/swipe-deck.js adds an element per card when it builds a strip, whatever",
+"the row count. A move that comes near the end of the span builds the next."
+],[],[]],
+
+["comment","`quiet` leaves the table's scroll where it is.",[],[]],
+
+["comment","a table destroyed under the pane",[],[]],
+
+["comment","Once the strip is at rest: building it under a swipe would stop the swipe.",[],[]],
+
+["comment",[
+"The rows as the table now shows them. The row that was open stays open",
+"while the filters leave it; otherwise the first one opens."
+],[],[]]
+]],
 ["lib/kits/guide-render.js",[
 ["header",[
 "kits/guide-render.js — a guide PR body, rendered as something you can walk.",
@@ -69013,6 +69067,8 @@
 "              (j + 1 by default), its name for a screen reader, and classes",
 "              for a state such as judged",
 "  subNoun     one sub-item, singular ('flag'); names the tabs",
+"  frame       false: no border or rounding on the list and the detail, for a",
+"              host that draws its own divider",
 "  slim        the head row is as tall as its title: the door reaches past",
 "              the row, over the card's top padding, and keeps its size. A",
 "              host that draws its own head row passes `slim` to head() too"
@@ -78118,7 +78174,8 @@
 "voices and the lenses are the sheets personas/README.md lists by group, a voice's",
 "line coming from personas/sparks.md. The subagents are docs/agents.csv's definitions",
 "in web-tools. A sheet or a subagent that a member's persona.json names is shown on",
-"that member's page and left out of its own group, so a persona is listed once.",
+"that member's page and left out of its own group, so a persona is listed once. A",
+"program's standing session is listed too, from its entry in .web-tools.json.",
 "",
 "  Personas.read({ token, config })   -> { groups: [{ key, label, icon, rows }], unread }",
 "  Personas.groupsOf(raw)             the same from the texts already read, no network",
@@ -78138,6 +78195,11 @@
 ],["lib/kits/README.md"],[]],
 
 ["comment","sparks.md: each voice's attitude in a line, by its sheet's file name.",[],["sparks.md"]],
+
+["comment",[
+"The sessions of the programs and, after them, of the subjects under Domain: each",
+"standing entry that is no member's. A program's memory is the memory.md it reloads."
+],[],["memory.md"]],
 
 ["comment","One document, so one tab, which the page draws without a tab row.",[],[]]
 ]],
@@ -81519,10 +81581,17 @@
 "format that was supposed to make a wide record readable into ninety lines",
 "of nothing. Hiding them silently is the other failure: the reader cannot",
 "tell a field that is empty from a field the format dropped. So their names",
-"close the slide in one run of text."
+"close the slide in one run of text.",
+"`headline: false` is for a host whose own head row names the record: the",
+"naming field is then a row among the others, since that head may cut it short."
 ],[],[]],
 
 ["comment","The field in the headline is not said again: its name and note stand by it.",[],[]],
+
+["comment",[
+"What every card of one table shares: its columns, the fields that name a",
+"record, and name(row, i), the name itself."
+],[],[]],
 
 ["comment",[
 "Copy the record the reader is ON, which is the one thing the deck's own",
@@ -81564,7 +81633,12 @@
 
 ["comment","where the reader is as the deck closes",[],[]],
 
-["comment","a grid destroyed while the deck was open",[],[]]
+["comment","a grid destroyed while the deck was open",[],[]],
+
+["comment",[
+"plan, gridRecords and card(el, row, i, plan, { headline }) draw one record",
+"outside the deck: kits/grid-detail.js does."
+],[],[]]
 ]],
 ["lib/kits/record-models.js",[
 ["header",[
@@ -93646,6 +93720,8 @@
 "           * Aggregates (Sum, Mean, Count, Min, Max) on numeric measures",
 "           * Proportional horizontal data bars in cells",
 "           * Grand total, Copy",
+"  - Row detail: the selected row's record, open under the table by default",
+"           (kits/grid-detail.js). A swipe there moves the selection.",
 "  - Docked panes (from 640px of the explorer's width): Columns docks at the",
 "           table's left edge as a list with a short card; columns dragged",
 "           from it build a pivot in a pane under the table. See",
@@ -93686,6 +93762,11 @@
 ],[],[]],
 
 ["comment",[
+"The row detail opens under the table unless the reader turned it off, or",
+"the explorer is shorter than this."
+],[],[]],
+
+["comment",[
 "The pivot pane's fields, as pure state: what each drop does. A field",
 "holds one of rows, across and value at a time; a filter rides beside any",
 "of them, as in pivot-concepts.html. A value that is not a number counts",
@@ -93720,6 +93801,8 @@
 
 ["comment","drag-splitter.js styles its handle unlayered, so a wrapper hides it.",[],[]],
 
+["comment","The selected row's record under the table (kits/grid-detail.js).",[],[]],
+
 ["comment",[
 "`filtersFrom`: a table with fewer rows opens without the filter boxes,",
 "which Show header filters in Options brings back."
@@ -93753,7 +93836,10 @@
 "a hidden one would narrow the grid with nothing saying why."
 ],[],[]],
 
-["comment","1. Card button for browsing records as cards, with its row count",[],[]],
+["comment",[
+"1. Card button for browsing records as cards, with its row count. The",
+"row detail's head row has the same button, so one shows at a time."
+],[],[]],
 
 ["comment","2. Three-dot dropdown menu for secondary options",[],[]],
 
@@ -93844,6 +93930,8 @@
 "it twice."
 ],[],[]],
 
+["comment","The pivot pane takes the same place, so it is open instead of this one.",[],[]],
+
 ["comment","Show what the state says. The tab and the pane never show at once.",[],[]],
 
 ["comment",[
@@ -93881,6 +93969,8 @@
 "load them, so the explorer asks; a host without gh.load gets the",
 "buttons alone."
 ],[],[]],
+
+["comment","In this order: grid-detail draws with the three before it.",[],[]],
 
 ["comment",[
 "The explorer's own width decides, not the window's: the viewer sits",
@@ -136510,6 +136600,20 @@
 "are each refused."
 ],[],[]]
 ]],
+["node/test/grid-detail.test.mjs",[
+["header",[
+"kits/grid-detail.js: a table's selected row, and the card that shows it.",
+"What the cases hold is that the two move together and that the strip draws",
+"a span of a long table, not all of it."
+],[],[]],
+
+["comment","The part of Tabulator the kit reads: rows, a selection, and events.",[],[]],
+
+["comment",[
+"A step taken in the frame the strip is still settling is undone, so it is",
+"taken until it holds."
+],[],[]]
+]],
 ["node/test/guide-render.test.mjs",[
 ["header",[
 "kits/guide-render.js — a guide PR body rendered as something walkable.",
@@ -144264,9 +144368,12 @@
 ["node/test/personas-view.test.mjs",[
 ["header",[
 "The Personas view (lib/alpineComponents/personas.js, lib/kits/personas.js) mounted",
-"against a stub registry: a persona is listed once, a cabinet member's page has a tab",
+"against a stub registry: a persona is listed once, a pick shows its card without",
+"leaving the list, a program's session has its charter, resources and memory, a cabinet member's page has a tab",
 "for each file its folder holds, and a file that cannot be read is named."
-],[],[]]
+],[],[]],
+
+["comment","No strip: the kit then draws the picked card alone, which jsdom can lay out.",[],[]]
 ]],
 ["node/test/picture-scripts.test.mjs",[
 ["header",[
