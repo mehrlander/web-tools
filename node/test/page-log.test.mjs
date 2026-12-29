@@ -86,3 +86,19 @@ test('a sidebar carried over from the last page reads its Render tab, as a tap o
   assert.equal(d.open, true);
   assert.equal(guide, 1);
 });
+
+test('the sidebar says what the page is for under its name, on every tab, and the Render tab says nothing of the saved file on screen', async () => {
+  const { data: d } = await launcher();
+  window.GH = fakeGH({ files: { 'pages/logs/inspection.json': read('inspection') } }).GH;
+  d.detect = () => {}; d.open = true;
+  await d.loadPageLog(true);
+  await d.openData();
+  d.fillingNow = { title: 'Nine passages', name: 'nine.json', added: '2026-12-27' };
+  const { document } = window;
+  const drawn = q => { const e = document.querySelector(q); return e && e.textContent.trim(); };
+  await until(() => drawn('[data-page-log-job]') && drawn('[data-fab-filling-now]'));
+  assert.equal(drawn('[data-page-log-job]'), read('inspection').job);
+  assert.equal(document.querySelector('[data-fab-pane] [data-page-log-job]'), null, 'it is in no tab');
+  assert.match(drawn('[data-fab-pane="data"] [data-fab-filling-now]'), /Nine passages/);
+  assert.doesNotMatch(drawn('[data-fab-pane="render"]'), /Nine passages|Showing|Other examples|Branch view/);
+});

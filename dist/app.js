@@ -14732,7 +14732,7 @@ const FAB_KITS = {\n\
     rests: ['_scanForget'] },\n\
   guide: { path: 'kits/fab-guide.js', ns: 'FabGuide', needs: ['inspect', 'refs', 'take'],\n\
     doors: [\n\
-      'openRender', 'openAbout', 'loadVersion', 'loadGuide',\n\
+      'openRender', 'openAbout', 'loadVersion', 'loadGuide', 'loadPageLog',\n\
     ],\n\
     rests: ['renderPrBody', 'loadBranchPrs'] },\n\
   take: { path: 'kits/fab-take.js', ns: 'FabTake', needs: ['guide'],\n\
@@ -16338,6 +16338,7 @@ const registerFab = function() {\n\
 \n\
         this._crumb('loadGuide');\n\
         if (this.activeTab === 'render') settles('loadGuide', this.loadGuide());\n\
+        else this.loadPageLog();\n\
 \n\
  \n\
 \n\
@@ -17087,7 +17088,12 @@ const registerFab = function() {\n\
         if (this.TABS.some(t => t.key === s.tab)) this.activeTab = s.tab;\n\
         this.consoleOpen = !!s.console;\n\
  \n\
-        if (this.activeTab === 'render') this.$nextTick(() => { this.detect(); this.loadVersion(); this.loadGuide(); });\n\
+        this.$nextTick(() => {\n\
+          this.detect(); this.loadVersion();\n\
+          if (this.activeTab === 'render') return this.loadGuide();\n\
+          this.loadPageLog();\n\
+          if (this.activeTab === 'data') this.openData();\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -105523,6 +105529,7 @@ window.FabCrash = {\n\
 \n\
 \n\
 window.FabData = {\n\
+  subjectChanged() { if (this.open && this.activeTab === 'data') this.loadFillings(); },\n\
   seats: () => ({ data: `\n\
 \n\
 \n\
@@ -105543,6 +105550,42 @@ window.FabData = {\n\
 \n\
               <div x-show=\"activeTab === 'data'\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-data-pane data-fab-pane=\"data\"\n\
                    x-data=\"{ tick: 0 }\" x-init=\"document.addEventListener('web-tools:views-declared', () => { if (open && activeTab === 'data') tick++; })\" @pointerenter=\"tick++\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-if=\"fillingNow || fillings.length || fillingsNote\">\n\
+                  <div class=\"flex flex-col gap-3 border-b border-base-300 p-3\" data-fab-fillings>\n\
+                    <div x-show=\"fillingNow\" data-fab-filling-now>\n\
+                      <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Showing</h3>\n\
+                      <p class=\"text-[14px] font-semibold leading-snug break-words\" x-text=\"fillingNow?.title\"></p>\n\
+                      <p class=\"flex min-w-0 gap-2 text-[12px] text-base-content/55\">\n\
+                        <span class=\"min-w-0 truncate font-mono\" x-text=\"fillingNow?.name\" :data-title-tip=\"fillingNow?.id\"></span>\n\
+                        <span class=\"ml-auto shrink-0\" x-text=\"fillingNow?.added\"></span>\n\
+                      </p>\n\
+                    </div>\n\
+                    <p x-show=\"fillingsNote\" data-shown=\"failed\" class=\"text-[12px] text-error/70\" x-text=\"fillingsNote\"></p>\n\
+                    <div x-show=\"fillings.length\">\n\
+                      <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold mb-1\">Other examples</h3>\n\
+                      <ul class=\"flex flex-col rounded border border-base-300/70 bg-base-200/40 divide-y divide-base-300/60 min-w-0\">\n\
+                        <template x-for=\"f in fillingsShown\" :key=\"f.id\">\n\
+                          <li class=\"min-w-0\">\n\
+                            <a :href=\"f.href\" data-fab-filling class=\"flex min-w-0 flex-col gap-0.5 px-2 py-1.5 hover:bg-base-content/10\">\n\
+                              <span class=\"text-[13px] leading-snug break-words\" x-text=\"f.title\"></span>\n\
+                              <span class=\"flex min-w-0 gap-2 text-[12px] text-base-content/55\">\n\
+                                <span class=\"min-w-0 truncate font-mono\" x-text=\"f.name\" :data-title-tip=\"f.id\"></span>\n\
+                                <span class=\"ml-auto shrink-0\" x-text=\"f.added\"></span>\n\
+                              </span>\n\
+                            </a>\n\
+                          </li>\n\
+                        </template>\n\
+                      </ul>\n\
+                      <button x-show=\"fillings.length > fillingsShown.length\" type=\"button\" @click=\"fillingsAll = true\" data-fab-fillings-all\n\
+                              class=\"btn btn-ghost btn-xs max-sm:h-11 mt-1\" x-text=\"'Show all ' + fillings.length\"></button>\n\
+                    </div>\n\
+                  </div>\n\
+                </template>\n\
                 <template x-if=\"open && activeTab === 'data'\">\n\
                   <div data-fab-data data-at=\"fab-data\" class=\"p-3\" x-data=\"{ id: null, at: '', tabs: [], pick: null, m: null, f: null, wait: false, fresh: true, failed: false,\n\
                       bare: false, load() { if (typeof location === 'undefined') return; const { D, id, own: mine, live } = this.dataSubject();\n\
@@ -105581,10 +105624,10 @@ window.FabData = {\n\
                       got() { return this.f ? this.f.sources.filter(s => s.state === 'fetched').length : 0; },\n\
                       asked() { return this.f ? this.f.sources.filter(s => ['fetched', 'some', 'none'].includes(s.state)).length : 0; } }\"\n\
                       x-effect=\"(tick, pick, seen(window.__app), viaToss, $nextTick(() => load()))\">\n\
-                    <div class=\"flex items-baseline gap-2 mb-1\">\n\
+                    <div x-show=\"m || !fillingNow\" class=\"flex items-baseline gap-2 mb-1\">\n\
                       <span class=\"font-mono text-[12px] text-base-content/70 break-all\" data-fab-data-view x-text=\"name\"></span>\n\
                     </div>\n\
-                    <p x-show=\"!m\" :data-shown=\"failed ? 'failed' : bare ? 'empty' : null\" class=\"text-[12px] text-base-content/55 py-1 flex items-center gap-2\" data-fab-data-none>\n\
+                    <p x-show=\"!m && (failed || !fillingNow)\" :data-shown=\"failed ? 'failed' : bare ? 'empty' : null\" class=\"text-[12px] text-base-content/55 py-1 flex items-center gap-2\" data-fab-data-none>\n\
                       <span x-text=\"none()\"></span>\n\
                       <button x-show=\"failed && !wait\" type=\"button\" class=\"btn btn-xs max-sm:h-11 font-normal\" data-fab-data-retry @click=\"read(true)\">Try again</button>\n\
                     </p>\n\
@@ -105685,7 +105728,36 @@ window.FabData = {\n\
     return {\n\
  \n\
 \n\
-      openData() {},\n\
+      fillingNow: null, fillings: [], fillingsAll: false, fillingsNote: '', _fillingsFor: '',\n\
+ \n\
+      openData() { return this.loadFillings(); },\n\
+ \n\
+\n\
+      async loadFillings() {\n\
+        const page = (this.repo || this.HUB) === this.HUB && !this.subjectLocal && /^pages\\/.+\\.html$/.test(this.path) ? this.path : '';\n\
+        let here = '';\n\
+        try { const { search, hash } = this._subjectWin().location; here = decodeURIComponent(search + '&' + hash); } catch (e) {}\n\
+        const key = page + ' ' + here;\n\
+        if (this._fillingsFor === key) return;\n\
+        this._fillingsFor = key; this.fillings = []; this.fillingNow = null; this.fillingsAll = false; this.fillingsNote = '';\n\
+        if (!page || !this.hasToken || !window.GH) return;\n\
+        try {\n\
+          const S = await this._need('kits/state-files.js', 'StateFiles');\n\
+          const { doc } = await S.read(new window.GH({ token: this._savedToken(), repo: this.noteRegistry(), ref: 'main' }), 'state/form-fillings.json');\n\
+          if (this._fillingsFor !== key) return;\n\
+\n\
+          const shown = (f) => here.split(/[?#&]/).includes(decodeURIComponent(f.open.split(/[?#]/)[1]));\n\
+          const row = (f) => ({ id: f.repo + ':' + f.path, title: f.title, name: f.path.split('/').pop(), added: f.added, href: this.SITE + f.open });\n\
+          const all = doc?.pages?.[page] || [], now = all.find(shown);\n\
+          this.fillingNow = now ? row(now) : null;\n\
+          this.fillings = all.filter(f => !shown(f)).map(row);\n\
+        } catch (e) {\n\
+          if (this._fillingsFor !== key) return;\n\
+          this._fillingsFor = '';\n\
+          if (e?.status !== 404) this.fillingsNote = 'The other examples could not be read: ' + (e?.why || window.GH.why(e));\n\
+        }\n\
+      },\n\
+      get fillingsShown() { return this.fillingsAll ? this.fillings : this.fillings.slice(0, 5); },\n\
  \n\
       srcRepo(s) { const i = s.source.indexOf(':'); return s.kind === 'file' && i > 0 ? s.source.slice(0, i) : ''; },\n\
       srcPath(s) { const i = s.source.indexOf(':'); return s.kind === 'file' && i > 0 ? s.source.slice(i + 1) : s.source; },\n\
@@ -106128,6 +106200,9 @@ window.FabDrawer = {\n\
                         x-text=\"layerCaption(layers[0])\"></span>\n\
                 </div>\n\
               </template>\n\
+\n\
+\n\
+              <p x-show=\"logged && pageLog\" data-page-log-job class=\"px-1 pb-0.5 text-[13px] leading-snug\" x-text=\"pageLog?.job\"></p>\n\
             </div>\n\
 \n\
             <header class=\"px-2 py-1.5 border-b border-base-300 flex items-center justify-between gap-2 shrink-0\">\n\
@@ -108385,8 +108460,8 @@ window.FabGuide = {\n\
  \n\
     if (this.activeTab === 'render') {\n\
       if (ref) this.loadGuide();\n\
-      else if (path) { this.loadPageLog(); this.loadPageLast(); this.loadPageChanges(); this.loadFillings(); }\n\
-    }\n\
+      else if (path) { this.loadPageLog(); this.loadPageLast(); this.loadPageChanges(); }\n\
+    } else this.loadPageLog();\n\
   },\n\
   seats: () => ({ guide: `\n\
               <div x-init=\"_crumbD('d:render-body')\" x-show=\"activeTab === 'render'\" class=\"min-h-0 flex-1 flex flex-col\" data-fab-pane=\"render\">\n\
@@ -108412,19 +108487,8 @@ window.FabGuide = {\n\
                     <div x-init=\"_crumbD('d:rb-guide')\" class=\"min-h-0 flex-1 flex flex-col\">\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <div class=\"flex items-center justify-between gap-2 mb-1 shrink-0\" data-branch-view-head>\n\
-                        <div x-show=\"branchViewLabel\" class=\"flex items-center gap-1.5 min-w-0\" data-branch-view-label>\n\
-                          <span aria-hidden=\"true\" class=\"text-lg leading-none\">🥏</span>\n\
-                          <span class=\"text-[12px] font-bold uppercase tracking-widest text-base-content/70\">Branch view</span>\n\
-                          <i x-show=\"branchNote\" class=\"ph ph-key text-warning/80\" :data-title-tip=\"branchNote\"></i>\n\
-                        </div>\n\
-                        <i x-show=\"!branchViewLabel && branchNote\" class=\"ph ph-key text-warning/80\" :data-title-tip=\"branchNote\"></i>\n\
+                      <div x-show=\"!logged && (branchNote || guideCount > 1)\" class=\"flex items-center justify-between gap-2 mb-1 shrink-0\">\n\
+                        <i x-show=\"branchNote\" class=\"ph ph-key text-warning/80\" :data-title-tip=\"branchNote\"></i>\n\
 \n\
 \n\
 \n\
@@ -108449,11 +108513,12 @@ window.FabGuide = {\n\
                         </template>\n\
                       </div>\n\
 \n\
-                      <div x-show=\"guideBusy\" class=\"flex justify-center py-3 shrink-0\">\n\
+                      <div x-show=\"guideBusy && !logged\" class=\"flex justify-center py-3 shrink-0\">\n\
                         <span class=\"loading loading-dots loading-md opacity-50\"></span>\n\
                       </div>\n\
 \n\
-                      <div x-show=\"!guideBusy\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
+                      <div x-show=\"!guideBusy || logged\" class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\">\n\
+\n\
 \n\
 \n\
 \n\
@@ -108466,11 +108531,6 @@ window.FabGuide = {\n\
                         <template x-if=\"logged\">\n\
                           <section data-page-log class=\"flex flex-col gap-3 text-[14px]\">\n\
                             <span x-show=\"!pageLog\" class=\"loading loading-dots loading-sm text-base-content/40\"></span>\n\
-                            <p x-show=\"pageLog\" data-page-log-job class=\"font-semibold leading-snug\" x-text=\"pageLog?.job\"></p>\n\
-                            <div x-show=\"pageLog && fillingNow\" data-page-log-showing class=\"flex flex-col gap-0.5\">\n\
-                              <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Showing</h3>\n\
-                              <p class=\"leading-snug\" x-text=\"fillingNow\"></p>\n\
-                            </div>\n\
                             <div x-show=\"pageLog\" class=\"flex flex-col gap-0.5\">\n\
                               <h3 class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold\">Lately</h3>\n\
                               <p data-page-log-lately class=\"leading-snug\" x-text=\"pageLog?.lately\"></p>\n\
@@ -108662,32 +108722,7 @@ window.FabGuide = {\n\
 \n\
 \n\
                         <div class=\"mt-3 border-t border-base-300/60 pt-2 space-y-3\" data-fab-about data-fab-about-content>\n\
-                          <div class=\"text-[12px] uppercase tracking-wider opacity-50 font-semibold\">About this page</div>\n\
-\n\
-\n\
-\n\
-\n\
-                        <template x-if=\"fillings.length || fillingsNote\">\n\
-                          <section data-fab-fillings>\n\
-                            <div class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold mb-1\">Other examples</div>\n\
-                            <p x-show=\"fillingsNote\" data-shown=\"failed\" class=\"text-[12px] text-error/70\" x-text=\"fillingsNote\"></p>\n\
-                            <ul x-show=\"fillings.length\" class=\"flex flex-col rounded border border-base-300/70 bg-base-200/40 divide-y divide-base-300/60 min-w-0\">\n\
-                              <template x-for=\"f in fillingsShown\" :key=\"f.id\">\n\
-                                <li class=\"min-w-0\">\n\
-                                  <a :href=\"f.href\" data-fab-filling class=\"flex min-w-0 flex-col gap-0.5 px-2 py-1.5 hover:bg-base-content/10\">\n\
-                                    <span class=\"text-[13px] leading-snug break-words\" x-text=\"f.title\"></span>\n\
-                                    <span class=\"flex min-w-0 gap-2 text-[12px] text-base-content/55\">\n\
-                                      <span class=\"min-w-0 truncate font-mono\" x-text=\"f.name\" :data-title-tip=\"f.id\"></span>\n\
-                                      <span class=\"ml-auto shrink-0\" x-text=\"f.added\"></span>\n\
-                                    </span>\n\
-                                  </a>\n\
-                                </li>\n\
-                              </template>\n\
-                            </ul>\n\
-                            <button x-show=\"fillings.length > fillingsShown.length\" type=\"button\" @click=\"fillingsAll = true\" data-fab-fillings-all\n\
-                                    class=\"btn btn-ghost btn-xs max-sm:h-11 mt-1\" x-text=\"'Show all ' + fillings.length\"></button>\n\
-                          </section>\n\
-                        </template>\n\
+                          <div x-show=\"!logged || pageAbout\" class=\"text-[12px] uppercase tracking-wider opacity-50 font-semibold\">About this page</div>\n\
 \n\
 \n\
 \n\
@@ -108895,9 +108930,6 @@ window.FabGuide = {\n\
 \n\
       pageLog: null, logNote: '', _logFor: '',\n\
 \n\
-\n\
-      fillings: [], fillingNow: '', fillingsAll: false, fillingsNote: '', _fillingsFor: '',\n\
-\n\
  \n\
  \n\
 \n\
@@ -109058,11 +109090,6 @@ window.FabGuide = {\n\
         if (p.draft) return { label: 'Draft', cls: 'badge-neutral' };\n\
         return { label: 'Open', cls: 'badge-success' };\n\
       },\n\
- \n\
-      get branchViewLabel() {\n\
-        const r = this.refLine || this.viewingRef;\n\
-        return !!r && r !== (this.defaultBranch || 'main');\n\
-      },\n\
       stepGuide(n) {\n\
         const next = this.guideIdx + n;\n\
         if (next < 0 || next >= this.guideCount) return;\n\
@@ -109219,35 +109246,6 @@ window.FabGuide = {\n\
           if (this._changesFor === key || !this._changesFor) this.pageChangesBusy = false;\n\
         }\n\
       },\n\
- \n\
- \n\
- \n\
-      async loadFillings() {\n\
-        const page = (this.repo || this.HUB) === this.HUB && !this.subjectLocal && /^pages\\/.+\\.html$/.test(this.path) ? this.path : '';\n\
-        let here = '';\n\
-        try { const { search, hash } = this._subjectWin().location; here = decodeURIComponent(search + '&' + hash); } catch (e) {}\n\
-        const key = page + ' ' + here;\n\
-        if (this._fillingsFor === key) return;\n\
-        this._fillingsFor = key; this.fillings = []; this.fillingNow = ''; this.fillingsAll = false; this.fillingsNote = '';\n\
-        if (!page || !this.hasToken || !window.GH) return;\n\
-        try {\n\
-          const S = await this._need('kits/state-files.js', 'StateFiles');\n\
-          const { doc } = await S.read(new window.GH({ token: this._savedToken(), repo: this.noteRegistry(), ref: 'main' }), 'state/form-fillings.json');\n\
-          if (this._fillingsFor !== key) return;\n\
-\n\
-          const shown = (open) => here.split(/[?#&]/).includes(decodeURIComponent(open.split(/[?#]/)[1]));\n\
-          const all = doc?.pages?.[page] || [];\n\
-          this.fillingNow = all.find(f => shown(f.open))?.title || '';\n\
-          this.fillings = all.filter(f => !shown(f.open)).map(f => ({\n\
-            id: f.repo + ':' + f.path, title: f.title, name: f.path.split('/').pop(), added: f.added, href: this.SITE + f.open,\n\
-          }));\n\
-        } catch (e) {\n\
-          if (this._fillingsFor !== key) return;\n\
-          this._fillingsFor = '';\n\
-          if (e?.status !== 404) this.fillingsNote = 'The other examples could not be read: ' + (e?.why || window.GH.why(e));\n\
-        }\n\
-      },\n\
-      get fillingsShown() { return this.fillingsAll ? this.fillings : this.fillings.slice(0, 5); },\n\
 \n\
  \n\
 \n\
@@ -109377,7 +109375,6 @@ window.FabGuide = {\n\
         this.loadCompIndex();\n\
         this.noteSync();\n\
         this.loadNoteItems();\n\
-        this.loadFillings();\n\
       },\n\
     };\n\
   },\n\
