@@ -1217,7 +1217,7 @@ alpineComponents/waiting/the-answer-cannot-be-cheaply-undone,lib/alpineComponent
 alpineComponents/waiting/this-depstip-c-first-tap-to-open-it,lib/alpineComponents/waiting.js,1734,tip-prop,expression,,this.depsTip(c) + (first ? ' Tap to open it.' : ''),,
 alpineComponents/waiting/this-depstip-c,lib/alpineComponents/waiting.js,1736,tip-prop,expression,,this.depsTip(c),,
 alpineComponents/waiting/recommended-2,lib/alpineComponents/waiting.js,2070,title-tip,literal,Recommended,,1,
-lib/gh-api/why-map-id-error-id-error-join-n,lib/gh-api.js,877,tip-prop,expression,,"[...why].map(([id, error]) => id + ': ' + error).join('\n')",,
+lib/gh-api/why-map-id-error-id-error-join-n,lib/gh-api.js,878,tip-prop,expression,,"[...why].map(([id, error]) => id + ': ' + error).join('\n')",,
 kits/annotate/bare-s-foldable-s-inplace-open-the-notes-card-fo,lib/kits/annotate.js,897,title-tip,expression,,"bare && S.foldable ? (S.inPlace ? 'Open the notes card' : 'Fold the notes card') : S.inPlace ? 'Back to the list: take the notes off the page' : 'Show every note on the page, beside what it is pinned to'",,
 kits/annotate/dictation,lib/kits/annotate.js,1170,title,literal,Dictation,,1,
 kits/annotate/copy-this-s-reading-json-json-markdown-exactly-a,lib/kits/annotate.js,1431,title-tip,expression,,"'Copy this ' + (S.reading === 'json' ? 'JSON' : 'markdown') + ', exactly as shown'",,

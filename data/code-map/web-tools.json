@@ -3121,8 +3121,8 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1025,
-   "bytes": 53371,
+   "lines": 1026,
+   "bytes": 53529,
    "tests": 54
   },
   {
@@ -6886,17 +6886,17 @@
    "path": "lib/kits/session-record.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 378,
-   "bytes": 21209,
+   "lines": 379,
+   "bytes": 21350,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 14927,
-     "gz": 4818
+     "raw": 15005,
+     "gz": 4850
     },
     "lib": {
-     "raw": 14927,
-     "gz": 4818
+     "raw": 15005,
+     "gz": 4850
     }
    }
   },
@@ -8980,8 +8980,8 @@
    "path": "node/git-gh.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 654,
-   "bytes": 24769,
+   "lines": 655,
+   "bytes": 24871,
    "tests": 1,
    "invocation": "imported"
   },
