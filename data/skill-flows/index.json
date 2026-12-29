@@ -57,17 +57,6 @@
       ]
     },
     {
-      "skill": "find-session",
-      "title": "find-session",
-      "path": "data/skill-flows/find-session.json",
-      "steps": [
-        "Reach the archive",
-        "Search",
-        "Answer",
-        "Log the find"
-      ]
-    },
-    {
       "skill": "naming",
       "title": "naming",
       "path": "data/skill-flows/naming.json",

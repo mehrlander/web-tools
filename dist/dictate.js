@@ -3398,7 +3398,7 @@ return (async () => {\n\
   const sessionEmoji = (key) => (key ? '⛺' : '');\n\
 \n\
   // WHAT AN ASK TURNED UP, ONE ROW PER THING (`hits`, which\n\
-  // skills/find-session/finds.py writes and prints as the block a reply\n\
+  // skills/find/finds.py writes and prints as the block a reply\n\
   // carries). Each hit is { kind, url, title, glyph? }, and a row is drawn by\n\
   // kind exactly as finds.py's row() draws it, so the list and the reply\n\
   // cannot disagree: a session takes its `glyph` (a standing session's seat\n\
