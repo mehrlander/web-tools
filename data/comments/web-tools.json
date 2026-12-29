@@ -99,6 +99,8 @@
 "dropped."
 ],[],[]],
 
+["comment","Places each menu at the control that opens it.",[],[]],
+
 ["comment",[
 "gh-store rides in the pre-build cached but unexecuted; this load runs it",
 "from the inlined cache (no network) so GH.prototype.save exists as before."
@@ -1916,6 +1918,11 @@
 ["comment",[
 "How tall the panel will be, which decides the flip. A caller whose panel is not a",
 "list of rows passes its own height."
+],[],[]],
+
+["comment",[
+"Over the trigger it is held by its bottom edge, so a menu shorter than `h` still",
+"meets the trigger."
 ],[],[]],
 
 ["comment",[
@@ -7006,6 +7013,16 @@
 "(x-btn.xs.shadow-md)."
 ],[],[]],
 
+["comment",[
+"x-menu[.end|.center|.above|.match]=\"[control]\"  — a drop-down menu,",
+"placed at the control that opens it while it shows",
+"(kits/panel-tip.js, `hold`). The control is the nearest button",
+"before the menu; an expression names another, and an empty one",
+"leaves the menu where its classes put it. `.end` and `.center`",
+"align the edges, `.above` prefers over, `.match` takes the",
+"control's width."
+],[],[]],
+
 ["comment","x-lines.<gap-N>  — flex column container; default gap-0.",[],[]],
 
 ["comment",[
@@ -7090,6 +7107,8 @@
 "data-title-tip where they once wrote title. Delegated and guarded against",
 "a second copy, so a late or duplicate load costs nothing."
 ],[],[]],
+
+["comment","And the panel-tip kit, which places every drop-down menu at its control.",[],[]],
 
 ["comment",[
 "Pinned, so each address is one cacheable answer rather than a redirect",
@@ -7494,12 +7513,6 @@
 "a file identical to the base (an edit reverted, a squash",
 "read against main today) is when an earlier version or",
 "another base is the thing to reach for."
-],[],[]],
-
-["comment",[
-"On a phone the summary sits mid-row, and a panel hung from",
-"it runs off the left edge; static above makes the header",
-"the anchor, so the panel ends at the header's right edge."
 ],[],[]],
 
 ["comment",[
@@ -27702,6 +27715,11 @@
 ],[],[]],
 
 ["comment",[
+"Wide, the picker stands at the message box (x-menu). On a phone it is",
+"a sheet along the bottom, so what the placing set on it is cleared."
+],[],[]],
+
+["comment",[
 "Repo-first: the root set is an explicit, mount-time argument, so the",
 "picker does not follow the shared browser store."
 ],[],[]],
@@ -28157,8 +28175,8 @@
 ],[],[]],
 
 ["comment",[
-"The status icon and its menu: tap or right-click. `side` anchors the",
-"menu so it opens into the pane rather than off its edge. `part` is a",
+"The status icon and its menu: tap or right-click. `side` is the edge",
+"the menu shares with the icon. `part` is a",
 "data-part for a list row's copy, which declares the menu its actions."
 ],[],[]],
 
@@ -30753,14 +30771,8 @@
 ],[],[]],
 
 ["comment",[
-"The panel hangs from the BOX's right edge, so what bounds its",
-"width is the room to its left, and in a phone header that is",
-"less than the panel wants: 24 rem hung off a box that ends",
-"~40 px from the right edge of a 390 px viewport starts at",
-"-26 px, off screen, with no scrollbar to reveal it. Clamped on",
-"open by measuring, not by a media query, because a query cannot",
-"know where this mount sits and the mount moves with whatever",
-"else the header is carrying."
+"The panel hangs from the control on screen, its right edge on",
+"the control's: the box, or the branch icon below sm."
 ],[],[]],
 
 ["comment",[
@@ -30880,20 +30892,11 @@
 "remember."
 ],[],[]],
 
-["comment",[
-"How wide the panel may be, in px, measured at the moment it opens:",
-"everything from the viewport's left gutter to this control's right",
-"edge, which is the edge the panel hangs from. Empty until the first",
-"open, so the CSS width stands on a desktop where nothing needs",
-"clamping. The floor keeps a pathologically narrow mount from",
-"producing a panel too thin to read; it would overflow left, which is",
-"the lesser failure of the two."
-],[],[]],
+["comment","The control on screen: the box, or the branch icon below sm.",[],[]],
 
 ["comment",[
-"One door for every way the panel opens (the caret, and typing into",
-"the box), so the measurement cannot be attached to one of them and",
-"forgotten on the other."
+"One door for every way the panel opens: the caret, and typing into",
+"the box."
 ],[],[]],
 
 ["comment",[
@@ -68671,8 +68674,8 @@
 
 ["comment",[
 "── The menu: every option with its letter and description ──",
-"Fixed to the viewport under the strip, so the strip's horizontal scroll",
-"on a narrow phone does not clip it."
+"Fixed, so the strip's sideways scroll on a phone does not clip it, and",
+"placed at the mark, by kits/panel-tip.js where the page has it."
 ],[],[]],
 
 ["comment","── Drawing the choice ──",[],[]],
@@ -71451,15 +71454,6 @@
 ["comment","the button toggles",[],[]],
 
 ["comment",[
-"IT HANGS OFF ITS OWN BUTTON. Pinned to the panel's right edge it",
-"dropped from under the counter pill, two controls away from the thing",
-"that opened it, which reads as a panel that arrived on its own. The",
-"kit hands an action its button for exactly this. Falling back to the",
-"header's measured height keeps it sane if a caller ever fires the",
-"action from somewhere other than the header."
-],[],[]],
-
-["comment",[
 "The elided hint in full, for a reader with a pointer. A phone gets",
 "nothing from this and loses nothing by it."
 ],[],[]],
@@ -71470,6 +71464,8 @@
 "listener here the key would take the whole takeover down while a menu",
 "was the only thing the reader meant to shut."
 ],[],[]],
+
+["comment","Under the button that opened it (kits/panel-tip.js).",[],[]],
 
 ["comment","Next frame, so the click that opened this does not immediately close it.",[],[]]
 ]],
@@ -76413,6 +76409,8 @@
 "",
 "  PanelTip.wire(el, { onClose, except, stale, label })  -> { detach() }",
 "  PanelTip.place(anchor, tip, opts)   // -> { left, top, width, maxHeight, above, style }",
+"  PanelTip.put(anchor, menu, opts)  // a drop-down menu, placed once by `place`",
+"  PanelTip.hold(menu, anchor, opts) // and kept placed while it shows",
 "  PanelTip.coarse()                   // no hover available on this screen",
 "  PanelTip.closeHTML(pinned)          // '' always; kept so existing callers still run",
 "",
@@ -76631,6 +76629,48 @@
 "",
 "Returns { left, top, width, maxHeight, above, style }, `style` being the",
 "same four as an inline style string."
+],[],[]],
+
+["comment",[
+"── A MENU, PLACED AT THE CONTROL THAT OPENS IT ─────────────────────────",
+"",
+"`put` places a drop-down menu once, by `place`, and settles what a menu",
+"brings with it: it is `fixed`, so no row or pane clips it; offsets, margins",
+"and scaling its own classes set are cleared; a menu taller than the room",
+"scrolls inside; and under an ancestor that `fixed` is measured from (a",
+"transform, a filter, a size container) the difference is taken off.",
+"",
+"`hold` keeps a menu so placed while it shows, for a menu that shows and",
+"hides itself: Alpine's x-show or x-if, a `hidden` class. It places the menu",
+"when it appears, when its content changes size, when the window does, and",
+"when its control scrolls. `anchor` is the control, or a function that finds",
+"it. A daisyUI `.dropdown` needs no call: the listeners below place each one",
+"that opens at its own control. In Alpine markup, write x-menu",
+"(alpine-bundle.js).",
+"",
+"  PanelTip.put(anchor, el, opts)    opts as for `place`, gutter 8 by default;",
+"  PanelTip.hold(el, anchor, opts)   `match: true` gives the anchor's width.",
+"                                    hold returns { place, detach }"
+],[],[]],
+
+["comment",[
+"Its own classes may cap the height; the cap is read, then lifted to",
+"measure the whole menu."
+],[],[]],
+
+["comment",[
+"Measuring lifts the height, which would scroll the menu and any list in",
+"it back to the top. A menu that opened above stays there as it shortens."
+],[],[]],
+
+["comment",[
+"Placing can change the menu's height, and an observer told of its own",
+"change reports an error, so it stops watching for the frame."
+],[],[]],
+
+["comment",[
+"daisyUI's dropdown: <details> opens by its summary, the other form by",
+"focus. dropdown-end, -center and -top keep their meaning."
 ],[],[]]
 ]],
 ["lib/kits/pdf-tables.js",[
@@ -85130,7 +85170,7 @@
 "  rowMenu.grid(el, config, opts) -> Tabulator    a new grid with a header menu",
 "                                                 on every column and the row menu",
 "  rowMenu.headerDefaults(opts)  -> columnDefaults  the header menu alone",
-"  rowMenu.open({ x, y, items, square }) -> close()   the menu alone, for any host",
+"  rowMenu.open({ x, y, items, square, anchor, align }) -> close()   the menu alone, for any host",
 "  rowMenu.tsv(columns, rows)    -> string        the copy format, exported",
 "",
 "THE GESTURE THE OTHER TWO KITS DECLINED TO IMPOSE. record-deck's header says",
@@ -85208,7 +85248,9 @@
 ["comment",[
 "Placed after it is in the document, because its size is not known until it",
 "has been laid out and the clamp needs the size. Hidden for that one frame",
-"so the reader never sees it at the origin first."
+"so the reader never sees it at the origin first.",
+"At the pointer, or at the control named by `anchor`, by kits/panel-tip.js",
+"where the page has it."
 ],[],[]],
 
 ["comment",[
@@ -92710,19 +92752,22 @@
 ],[],[]],
 
 ["comment",[
+"A menu kept at its control by kits/panel-tip.js, loaded where a page has the",
+"deck without it. Until that kit is there the menu stands under its control."
+],[],[]],
+
+["comment",[
 "── A MENU UNDER A HEADER ACTION ─────────────────────────────────────",
 "",
-"The kit's, not the caller's, because placing it is the one part only the",
-"kit can answer: the popover hangs from the action cluster, inside the",
-"header's own stacking context and above the track. A caller that built",
-"its own would be guessing at both.",
+"The kit's, not the caller's: the menu stands in the header, whose stacking",
+"context is above the track, and opens at the button that raised it.",
 "",
 "Rows are { label, icon, href | onClick, active }. An href opens in a new",
 "tab and closes the menu; an onClick closes it first, so a row that",
 "rebuilds the header is not removing the element it is running inside.",
 "The outside click is captured rather than bubbled and armed a tick late,",
 "or the same tap that opened the menu closes it again.",
-"`under` is the header the menu hangs below: the takeover's own, or a",
+"`under` is the header the menu stands in: the takeover's own, or a",
 "linked-swiper head row (kits/linked-swiper.js) that shows a slide's chrome.",
 "",
 "One is open at a time: its own button closes it, and so does Escape, before",
@@ -92731,60 +92776,13 @@
 
 ["comment",[
 "The width is the caller's: a menu of view modes wants less than one of",
-"file destinations, and neither is the kit's business beyond placing it.",
-"Which SIDE it opens from is the kit's, and is measured below."
+"file destinations, and neither is the kit's business beyond placing it."
 ],[],[]],
 
 ["comment",[
-"A header ACTION sits in a `display: contents` wrapper (actionWrap), which",
-"has no box: measured, it reads as the viewport's left edge, and the",
-"menu opened there rather than under its button (seen 2026-09-24 on the",
-"PowerShell file deck at desktop width). Hang it from the row that",
-"wrapper's children lay out in, offset to the button's own left edge."
-],[],[]],
-
-["comment",[
-"── WHERE IT OPENS, MEASURED ─────────────────────────────────────────",
-"",
-"A hardcoded right-0 is correct for an anchor in the header's right-hand",
-"cluster and wrong for one anywhere else: a mark beside the title opens",
-"its menu leftward across the whole header, away from the thing it",
-"belongs to. The caller cannot declare the side either, since the anchor",
-"moves with the title's length and the room depends on the viewport and",
-"on whether the deck is docked.",
-"",
-"SO IT SLIDES RATHER THAN FLIPS. Opening from the anchor's own left edge",
-"is the intent; where that runs off the right, shift back by exactly the",
-"overflow, which keeps the menu under its mark instead of throwing it to",
-"the far side. Flipping is no better than a hardcoded side: at phone",
-"widths a menu is usually WIDER than the room beside its mark (measured:",
-"a 224px menu on a mark at x=180 has 202px), so it flips every time and",
-"still opens well to the LEFT of its mark.",
-"",
-"Appended before measuring because the width is a class, not a number",
-"this can compute.",
-"",
-"AND MEASURED AGAIN ON THE NEXT FRAME. A page on the Tailwind browser",
-"build writes a class's CSS only after the class first appears in the",
-"DOM, so the first menu a session opens can be measured before `absolute`",
-"and its width exist. Measured 2026-09-24 on the budget-drs request",
-"viewer at 1320px: the first open read an overflow of about 8px against",
-"a real 82px and hung 74px off the right edge; the second open, with the",
-"CSS in place, was correct. The second read settles on the real box."
-],[],[]],
-
-["comment",[
-"BELOW THE HEADER, not below the anchor. top-full hangs the box off",
-"whatever it is nested in, which for a mark inside the h1 is the title",
-"TEXT: the menu then started mid-header and covered the crumb under it.",
-"The header is the thing a header menu belongs under, and only the kit",
-"knows where that ends."
-],[],[]],
-
-["comment",[
-"Never past the viewport's left edge: a menu wider than the room",
-"beside its anchor is pinned rather than hung off the side, since",
-"half a menu on screen is worse than one that is not aligned."
+"In the header, for its stacking context, and at the button: under it,",
+"from its left edge, slid back where that runs off the right",
+"(kits/panel-tip.js, `hold`, which also places it again on a resize)."
 ],[],[]],
 
 ["comment",[
@@ -93371,13 +93369,6 @@
 ["comment",[
 "Tapping the page behind a dropdown closes it, which is the affordance a",
 "takeover did not have and did not need."
-],[],[]],
-
-["comment",[
-"Hung off the mark, measured on every open: the header is one line at",
-"every width today, but a number written down here would be a second",
-"copy of a padding class nobody would think to look at, and the mark",
-"moves with the ✕ beside it."
 ],[],[]],
 
 ["comment",[
@@ -134984,21 +134975,11 @@
 ],[],[]],
 
 ["comment",[
-"The menu is the KIT's, because placing it is the half only the kit can",
-"answer: it hangs inside the header's stacking context, above the track."
+"The menu stands in the header, whose stacking context is above the track, and",
+"opens at the button that raised it, by kits/panel-tip.js."
 ],[],[]],
 
-["comment","A mark at `at`, a header ending at 56, and a menu 224 wide wherever it is put.",[],[]],
-
-["comment",[
-"PLACED BY MEASUREMENT, not by a fixed side. right-0 and top-full were",
-"hardcoded, which is right for an anchor in the header's right-hand cluster",
-"and wrong for a mark beside the title: the menu opened 156px to the LEFT",
-"of what it hangs from, and started mid-header over the crumb. jsdom",
-"computes no layout, so what is holdable here is that the decision is",
-"inline and the classes no longer name a side; where it actually lands is",
-"measured in node/render/scenarios/deck-chrome.mjs."
-],[],[]],
+["comment","A button at `at`, a header ending at 56, and a menu 224 wide wherever it is put.",[],[]],
 
 ["comment",[
 "A CARET IS WHAT SAYS IT IS SAFE TO TAP. Without it the mark reads as a link,",
@@ -143285,7 +143266,13 @@
 "inside rather than covering the anchor."
 ],[],[]],
 
-["comment","More room under than over: it stays under, capped.",[],[]]
+["comment","More room under than over: it stays under, capped.",[],[]],
+
+["comment",[
+"── A drop-down menu at its control ────────────────────────────────────────",
+"A box laid out by hand: a control, and a menu 200 by 90 that stands where its",
+"own style puts it, less `shift` for an ancestor `fixed` is measured from."
+],[],[]]
 ]],
 ["node/test/part-facts.mjs",[
 ["header",[
@@ -167823,15 +167810,7 @@
 "fall out of step."
 ],[],[]],
 
-["comment",[
-"Coordinates in the pane's scrolled content space, since the panel is",
-"absolutely positioned inside it. Clamped so it never hangs off an edge."
-],[],[]],
-
-["comment",[
-"Flip above the node when the panel would run past the bottom of the",
-"pane. Its height is only knowable once rendered, so measure and adjust."
-],[],[]],
+["comment","Under its node, or over it, while it shows (kits/panel-tip.js).",[],[]],
 
 ["comment",[
 "No snapshot is current after the injector was retired. Open on the",
