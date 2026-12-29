@@ -53204,6 +53204,7 @@ else document.addEventListener('alpine:init', registerPathPicker);\n\
 document.addEventListener('alpine:init', function() {\n\
   const WHERE = 'alpineComponents/personas.js', esc = (s) => window.esc(s);\n\
   Alpine.data('personas', function() {\n\
+    let swiper = null;\n\
     return {\n\
       description: 'Personas view: the cabinet, the program sessions, the writing voices, the analysis lenses and the subagents as a list with a detail, and a page for each with its role, resources, memory or sheet',\n\
       groups: [], loading: false, err: '', left: '',\n\
@@ -53282,7 +53283,7 @@ document.addEventListener('alpine:init', function() {\n\
           if (!window.Personas) await window.gh.load('kits/personas.js', { retry: true });\n\
           const { groups, unread } = await window.Personas.read({ token: window.TOKEN, config: this.config });\n\
           this.groups = groups;\n\
-          this.$nextTick(() => this._swiper?.mount());\n\
+          this.$nextTick(() => swiper?.mount());\n\
           this.left = unread.length ? 'Not read: ' + unread.map(u => u.id).join(', ') : '';\n\
         } catch (e) {\n\
           this.err = 'The personas could not be read: ' + window.GH.why(e);\n\
@@ -53296,7 +53297,7 @@ document.addEventListener('alpine:init', function() {\n\
         for (const [has, k] of [['swipeDeck', 'swipe-deck'], ['dragSplitter', 'drag-splitter'], ['linkedSwiper', 'linked-swiper']])\n\
           if (!window[has]) await window.gh.load('kits/' + k + '.js', { retry: true });\n\
         if (!root?.isConnected) return;\n\
-        this._swiper = window.linkedSwiper.attach({\n\
+        swiper = window.linkedSwiper.attach({\n\
           root, list, detail: card, key: 'persona-row', noun: 'persona', dragSplitter: 'personas-list', slim: true,\n\
           listMax: 'max-h-[min(42dvh,26rem)]', innerClass: 'h-full w-full min-w-0', slidePad: '', slideScroll: false, preload: 0,\n\
           ids: () => this.rows.map(p => p.name), sel: () => this.item,\n\
