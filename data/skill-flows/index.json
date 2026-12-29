@@ -57,6 +57,16 @@
       ]
     },
     {
+      "skill": "find",
+      "title": "Find",
+      "path": "data/skill-flows/find.json",
+      "steps": [
+        "Gather",
+        "Link each item",
+        "Log the find"
+      ]
+    },
+    {
       "skill": "naming",
       "title": "naming",
       "path": "data/skill-flows/naming.json",
@@ -123,6 +133,18 @@
         "Collect leads",
         "Promote",
         "Repeat"
+      ]
+    },
+    {
+      "skill": "showing",
+      "title": "Showing",
+      "path": "data/skill-flows/showing.json",
+      "steps": [
+        "Choose the items",
+        "Link each item",
+        "Point at the part that matters",
+        "When no link reaches a change,",
+        "Log a dish"
       ]
     },
     {
