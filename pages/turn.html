@@ -72,6 +72,12 @@
 
   <div x-show="err" class="px-4 pt-3"><div class="alert alert-warning" x-text="err"></div></div>
 
+  <div x-show="large" class="flex flex-wrap items-center gap-2 px-4 py-4" data-at="large">
+    <span class="text-base">This session's record is <span x-text="large ? window.Traffic.fmtBytes(large) : ''"></span>. Read all of it?</span>
+    <button type="button" class="btn btn-sm" @click="readAll()">Read it</button>
+    <a class="btn btn-sm btn-ghost gap-1" :href="sessionUrl"><i class="ph ph-chat-circle-text"></i>Session</a>
+  </div>
+
   <div x-show="(!want || err) && listed.length" class="flex min-h-0 grow flex-col overflow-y-auto py-2" data-at="recent">
     <span class="px-4 pb-1 text-sm font-semibold">Last turn of the newest sessions</span>
     <template x-for="s in listed" :key="s.id">
@@ -132,6 +138,11 @@
       </div>
     </header>
 
+    <div x-show="record?._left" class="flex flex-wrap items-center gap-2 px-4 pt-2 text-sm text-base-content/70" data-at="left">
+      <span>Files changed by subagents are not listed: their work is <span x-text="record?._left ? window.Traffic.fmtBytes(record._left) : ''"></span></span>
+      <button type="button" class="btn btn-xs" @click="readAll()">Read it</button>
+    </div>
+
     <!-- THE FILES: kits/turn-view.js in its full form, the same view the
          session page's Turns tab draws compact under each card. -->
     <div x-ref="view" class="flex min-h-0 grow flex-col"></div>
@@ -144,7 +155,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
-      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', err: '', noToken: false, askOpen: false, askLong: false,
+      input: '', typed: false, recent: [], want: null, busy: false, archiving: '', large: 0, err: '', noToken: false, askOpen: false, askLong: false,
       record: null, turn: null, pending: false, path: '', card: 0, turnAt: 0,
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
@@ -232,7 +243,7 @@
       // is asked of main alone: the archive holds settled sessions, and a
       // reader who tapped too soon should not wait on its listing.
       async open() {
-        this.busy = true; this.err = ''; this.pending = false; this.archiving = '';
+        this.busy = true; this.err = ''; this.pending = false; this.archiving = ''; this.large = 0;
         try {
           const SR = window.SessionRecords;
           if (!SR) throw new Error('session-brief did not load, so no record reader is here');
@@ -259,11 +270,13 @@
           document.title = 'Turn ' + t.n + ' · ' + this.short;
           this.$nextTick(() => { this.measureAsk(); this.mountView(); });
         } catch (e) {
+          if (e?.large) { this.large = e.large; this.record = e.head; return; }
           if (e?.status != null) window.__note?.(e, { where: 'pages/turn.html', why: 'A turn is not shown' });
           this.err = e?.status != null ? 'Could not open ' + this.want.id + ': ' + window.GH.why(e) : e?.message || String(e);
         } finally { this.busy = false; this.archiving = ''; }
       },
 
+      readAll() { window.SessionRecords.allow(this.path); this.turn = null; return this.open(); },
       // Whole: a Codex or Antigravity short is sixteen characters, and a cut
       // one names no record.
       get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, ''); },

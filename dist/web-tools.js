@@ -789,18 +789,18 @@ class GH {
     return bytes;
   }
 
- 
-
- 
- 
- 
-
-
 
 
  
+ 
 
-  async rawText(path, opts = {}) {
+
+
+
+
+ 
+
+  async rawBytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
@@ -808,9 +808,10 @@ class GH {
       res = await this._send(url, `contents/${path}`, 'GET',
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);
     } catch { res = null; }
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;
-    return res.text();
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;
+    return new Uint8Array(await res.arrayBuffer());
   }
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }
 
 
 
@@ -10187,6 +10188,14 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
 \n\
    const memo = { q: null, k: [] };\n\
+ \n\
+ \n\
+ \n\
+   const shownFrom = { from: [] }, treeFrom = { from: [] }, orderFrom = { from: [] }, countFrom = { from: [] };\n\
+   const once = (kept, from, work) => {\n\
+     if (!kept.v || !from.every((x, i) => x === kept.from[i])) { kept.v = Object.freeze(work()); kept.from = from; }\n\
+     return kept.v;\n\
+   };\n\
 \n\
 \n\
    let drawnGroups = new Map();\n\
@@ -10386,7 +10395,7 @@ ${ROWS('h')}\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
 \n\
@@ -10521,8 +10530,9 @@ ${ROWS('h')}\n\
       });\n\
       let mattersIn;\n\
       if (PROPS) this.mattersIn = new Promise((r) => { mattersIn = r; });\n\
-      const indexed = this.readDocIndex(fresh), programs = this.readPrograms(fresh), holds = this.readHolds(fresh);\n\
+      const holds = this.readHolds(fresh);\n\
       if (PROPS) {\n\
+        const indexed = this.readDocIndex(fresh), programs = this.readPrograms(fresh);\n\
         const rest = [this.readMatters(fresh, mattersIn), this.readActivity(fresh), programs, kits];\n\
         await holds;\n\
         this.loading = false;\n\
@@ -10530,8 +10540,15 @@ ${ROWS('h')}\n\
         await Promise.all([this.readLanded(fresh), ...rest]);\n\
         return;\n\
       }\n\
-      await Promise.all([indexed, programs, kits, this.readHubDocs(fresh)]);\n\
-      this.buildDocRows();\n\
+\n\
+ \n\
+      const parts = new Set(), got = (part) => () => {\n\
+        if (parts.add(part).size < 4) return;\n\
+        this.buildDocRows();\n\
+        this.loading = false;\n\
+      };\n\
+      await Promise.all([this.readDocIndex(fresh, got('index')), this.readPrograms(fresh, got('programs')), this.readHubDocs(fresh, got('hub')), kits.then(got('kits'))]);\n\
+      if (parts.size < 4) this.buildDocRows();\n\
       this.loading = false;\n\
       await holds;\n\
     },\n\
@@ -10545,10 +10562,14 @@ ${ROWS('h')}\n\
       }\n\
     },\n\
 \n\
-    async registryJson(path, fresh) {\n\
-      const g = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
-      const got = await window.GH.found(g.get(path, fresh ? window.GH.FRESH : {}));\n\
-      return got ? JSON.parse(got.text) : {};\n\
+ \n\
+\n\
+    async stored(path, fresh, draw) {\n\
+      if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+      const reg = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
+      let was;\n\
+      const take = (doc) => { if (doc !== was) draw(was = doc); };\n\
+      take((await window.GH.found(window.StateFiles.read(reg, path, { fresh: !!fresh, draw: take })))?.doc || {});\n\
     },\n\
     async readHolds(fresh) {\n\
       const from = Date.now();\n\
@@ -10745,20 +10766,26 @@ ${ROWS('h')}\n\
  \n\
 \n\
  \n\
-    readHubDocs(fresh) {\n\
+    readHubDocs(fresh, got) {\n\
       return this.reading(\"the hub's documents\", async () => {\n\
-        const g = new window.GH({ token: this.token, repo: HUB, ref: 'main' });\n\
-        const got = await window.GH.found(g.get('docs/docs.csv', fresh ? window.GH.FRESH : {}));\n\
-        this.hubDocs = got && window.Csv.rows(got.text).filter((r) => r.path).map((r) => ({ path: r.path, words: r.words ? Number(r.words) : null }));\n\
+        if (!window.KeptFiles) await window.gh.load('kits/kept-files.js');\n\
+        const path = 'docs/docs.csv';\n\
+        await window.KeptFiles.feed([path], (files) => {\n\
+          if (!files.has(path)) return;\n\
+          const text = files.get(path);\n\
+          this.hubDocs = text && window.Csv.rows(text).filter((r) => r.path).map((r) => ({ path: r.path, words: r.words ? Number(r.words) : null }));\n\
+          got();\n\
+        }, { job: 'Read docs.csv' }).read(new window.GH({ token: this.token, repo: HUB, ref: 'main' }), { cause: fresh ? 'tap' : 'draw' });\n\
       });\n\
     },\n\
  \n\
 \n\
+\n\
     buildDocRows() {\n\
-      const out = [], idx = this.docIndex || {};\n\
+      const out = [], idx = this.docIndex || {}, was = new Map(this.docRows.map((r) => [r.id, r]));\n\
       const add = (repo, path, words) => {\n\
         const base = path.split('/').pop(), dk = window.DocKinds?.of(path), dir = dirOf(path);\n\
-        out.push(Object.freeze({\n\
+        const row = {\n\
           id: 'doc:' + repo + ':' + path, held: false, repo, ref: '', path, dir, off: false, base,\n\
           name: dk ? dk.name : base, byDir: !!(dk?.kind.byDir && dir.split('/').pop() === dk.name),\n\
           mark: dk ? Object.freeze({ id: dk.kind.id, icon: dk.kind.icon, ...window.DocKinds.cls(dk.kind.tone),\n\
@@ -10768,7 +10795,8 @@ ${ROWS('h')}\n\
           landed: null, sessions: NO_SESSIONS, sessTip: '', ...this.contributorsOf(repo, path),\n\
           question: '',\n\
           href: window.RepoAddress?.github?.blob?.(repo, 'main', path) || '',\n\
-        }));\n\
+        }, w = was.get(row.id);\n\
+        out.push(w && same(w, row) ? w : Object.freeze(row));\n\
       };\n\
  \n\
       const listed = new Set((this.hubDocs || []).map((d) => d.path));\n\
@@ -10784,12 +10812,7 @@ ${ROWS('h')}\n\
       return watchers[repo]?.find((p) => window.RepoAddress.watching(p.watches, repo, path))?.name || '';\n\
     },\n\
     readActivity(fresh) {\n\
-      return this.reading('pull request states', async () => {\n\
-        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
-        const reg = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
-        const take = (doc) => { this.activity = doc?.repos || null; };\n\
-        take((await window.GH.found(window.StateFiles.read(reg, 'state/activity.json', { fresh: !!fresh, draw: take })))?.doc);\n\
-      });\n\
+      return this.reading('pull request states', () => this.stored('state/activity.json', fresh, (doc) => { this.activity = doc.repos || null; }));\n\
     },\n\
 \n\
 \n\
@@ -10808,9 +10831,8 @@ ${ROWS('h')}\n\
       }\n\
       return added && added.includes(path);\n\
     },\n\
-    readDocIndex(fresh) {\n\
-      return this.reading('the document index', async () => {\n\
-        const j = await this.registryJson('state/docs.json', fresh);\n\
+    readDocIndex(fresh, got) {\n\
+      return this.reading('the document index', () => this.stored('state/docs.json', fresh, (j) => {\n\
         const idx = {};\n\
         for (const [repo, e] of Object.entries(j.repos || {})) {\n\
           const m = new Map();\n\
@@ -10826,7 +10848,8 @@ ${ROWS('h')}\n\
         }\n\
         this.authorsIndex = Object.freeze(j);\n\
         this.docIndex = j.repos ? idx : null;\n\
-      });\n\
+        got?.();\n\
+      }));\n\
     },\n\
  \n\
  \n\
@@ -10879,9 +10902,9 @@ ${ROWS('h')}\n\
     },\n\
     get sessionIndex() { return this.cfg.sessions?.() || NONE; },\n\
     sessionOf(short) { return this.sessionIndex[short] || {}; },\n\
-    readPrograms(fresh) {\n\
-      return this.reading('the programs', async () => {\n\
-        const repo = this.cfg.registry(), config = await this.registryJson('.web-tools.json', fresh), next = {};\n\
+    readPrograms(fresh, got) {\n\
+      return this.reading('the programs', () => this.stored('.web-tools.json', fresh, (config) => {\n\
+        const repo = this.cfg.registry(), next = {};\n\
         for (const p of (config.programs || []).filter((x) => x && x.name)) {\n\
           for (const w of window.RepoAddress.watches(p, repo)) {\n\
             const ps = next[w.repo] ||= [], mine = ps.find((x) => x.name === p.name);\n\
@@ -10892,7 +10915,8 @@ ${ROWS('h')}\n\
  \n\
         if (window.Programs) this.progs = Object.fromEntries(window.Programs.rows([{ repo, ref: 'main', config }]).map((x) => [x.name, x]));\n\
         this.programsAt++;\n\
-      });\n\
+        got?.();\n\
+      }));\n\
     },\n\
  \n\
     async readChecks({ repo, head }) {\n\
@@ -10967,7 +10991,7 @@ ${ROWS('h')}\n\
                           : (c.edits || []).length + ((c.edits || []).length === 1 ? ' edit: ' : ' edits: ') + del + ' words out, ' + add + ' in'\n\
                             + (mainWords != null ? ', of ' + mainWords + ' on main' : '') };\n\
  \n\
- \n\
+\n\
  \n\
         const base = f.path.split('/').pop(), dk = window.DocKinds?.of(f.path), dir = dirOf(f.path);\n\
         const name = dk ? dk.name : base;\n\
@@ -11121,7 +11145,9 @@ ${ROWS('h')}\n\
       const keep = PROPS && this.cfg.keep && kept ? this.cfg.keep : null;\n\
       const rows = this.rows.filter((r) => !window.__app?.isRepoHidden?.(r.repo) && (!keep || (r.held && keep(r.call))));\n\
       const was = new Map(rows.length && memo.q ? memo.q.filter((r) => r.held).map((r) => [r.id, r]) : []);\n\
-      memo.k = k; memo.q = rows.map((r) => { const w = was.get(r.id); return w && same(w, r) ? w : r; });\n\
+      const next = rows.map((r) => { const w = was.get(r.id); return w && same(w, r) ? w : r; });\n\
+      memo.k = k;\n\
+      if (next.length !== memo.q?.length || next.some((r, i) => r !== memo.q[i])) memo.q = Object.freeze(next);\n\
       return memo.q;\n\
     },\n\
  \n\
@@ -11129,19 +11155,21 @@ ${ROWS('h')}\n\
     get filterRows() {\n\
       const L = window.ListFacets;\n\
       if (!this.facetsReady || !L) return [];\n\
-      const counted = L.counts(this.queried, FACETS, this.picks);\n\
-      return FACETS.filter((f) => f.filter).map((f) => {\n\
-        const vals = counted[f.key] || [];\n\
-        const options = vals.sort((a, b) => (f.rank ? f.rank(a[0]) - f.rank(b[0]) : 0) || (a[0] === L.NONE) - (b[0] === L.NONE) || b[1] - a[1] || a[0].localeCompare(b[0]))\n\
-          .map(([value, n]) => this.optionOf(f.key, value, n));\n\
+      const rows = this.queried, picks = this.picks;\n\
+      const counted = once(countFrom, [rows, picks], () => {\n\
+        const by = L.counts(rows, FACETS, picks);\n\
+        return FACETS.filter((f) => f.filter).map((f) => ({ f,\n\
+          values: (by[f.key] || []).sort((a, b) => (f.rank ? f.rank(a[0]) - f.rank(b[0]) : 0) || (a[0] === L.NONE) - (b[0] === L.NONE) || b[1] - a[1] || a[0].localeCompare(b[0])),\n\
  \n\
-        const total = L.filter(this.queried, FACETS.filter((o) => o.key !== f.key), this.picks).length;\n\
-        return { key: f.key, label: f.label, icon: f.icon, options, total };\n\
-      }).filter((f) => f.key === 'author' || f.options.length > 1 || this.picks[f.key]);\n\
+          total: L.filter(rows, FACETS.filter((o) => o.key !== f.key), picks).length,\n\
+          data: f.key === 'repo' ? rows.filter((r) => r.repo === HUB && !r.held && !/\\.(md|markdown)$/i.test(r.path)).length : 0 }));\n\
+      });\n\
+      return counted.map(({ f, values, total, data }) => ({ key: f.key, label: f.label, icon: f.icon, total, options: values.map(([value, n]) => this.optionOf(f.key, value, n, data)) }))\n\
+        .filter((f) => f.key === 'author' || f.options.length > 1 || picks[f.key]);\n\
     },\n\
-    optionOf(key, value, n) {\n\
+    optionOf(key, value, n, data) {\n\
       const L = window.ListFacets;\n\
-      if (key === 'repo') return { value, n, data: value === HUB ? this.queried.filter((r) => r.repo === HUB && !r.held && !/\\.(md|markdown)$/i.test(r.path)).length : 0, label: value.split('/')[1] || value, mark: this.markOf(value), tip: value };\n\
+      if (key === 'repo') return { value, n, data: value === HUB ? data : 0, label: value.split('/')[1] || value, mark: this.markOf(value), tip: value };\n\
       if (key === 'author') return { value, n, label: this.authorLabel(value), mark: this.authorMark(value),\n\
                                     tip: value === 'unknown' ? 'Files with no recorded author' : 'Files with recorded contributions by ' + this.authorLabel(value) };\n\
       return { value, n, label: value === L.NONE ? 'No program' : value, tip: value === L.NONE ? 'Watched by no program' : 'Watched by ' + value };\n\
@@ -11192,34 +11220,35 @@ ${ROWS('h')}\n\
     sizeOf(r) { return !r.held || r.delta.isNew ? Infinity : r.delta.del + r.delta.add; },\n\
     get shown() {\n\
       if (!this.facetsReady) return [];\n\
-      return window.ListFacets.filter(this.queried, FACETS, this.picks);\n\
+      return once(shownFrom, [this.queried, this.picks], () => window.ListFacets.filter(this.queried, FACETS, this.picks));\n\
     },\n\
  \n\
+\n\
+    get tree() {\n\
+      const sized = (g) => ({ ...g, rows: g.groups ? g.rows : this.sortRows(g.rows), groups: g.groups && g.groups.map(sized),\n\
+                              size: g.rows.reduce((n, r) => n + this.sizeOf(r), 0) });\n\
+      return once(treeFrom, [this.shown, this.by, this.sort], () => this.by.length ? window.ListFacets.group(this.shown, FACETS, this.by).map(sized)\n\
+        : [{ key: '', facet: '', level: 0, rows: this.sortRows([...this.shown]), groups: null }]);\n\
+    },\n\
  \n\
-    paged(gs) {\n\
+\n\
+\n\
+    get page() {\n\
       const id = this.cfg.selected?.() || '';\n\
       let left = this.limit, sel = !id;\n\
       const cut = (g) => {\n\
-        if (g.groups) return { ...g, n: g.rows.length, groups: g.groups.map(cut).filter((h) => h.rows.length) };\n\
+        if (g.groups) return { ...g, n: g.rows.length, all: g.rows, groups: g.groups.map(cut).filter((h) => h.rows.length) };\n\
         const rows = g.rows.slice(0, left);\n\
         left -= rows.length;\n\
         if (!sel && g.rows.some((r) => r.id === id)) { sel = true; if (!rows.some((r) => r.id === id)) rows.push(g.rows.find((r) => r.id === id)); }\n\
-        return { ...g, n: g.rows.length, rows };\n\
+        return { ...g, n: g.rows.length, all: g.rows, rows };\n\
       };\n\
-      const drawn = new Map(), keep = (g) => {\n\
-        if (g.groups) g.groups = g.groups.map(keep);\n\
-        const w = drawnGroups.get(g.key), out = w && same(w, g) ? w : g;\n\
-        drawn.set(g.key, out);\n\
-        return out;\n\
-      };\n\
-      const out = gs.map(cut).filter((g) => (g.groups || g.rows).length).map(keep);\n\
-      drawnGroups = drawn;\n\
-      return out;\n\
+      return this.arranged.map(cut).filter((g) => (g.groups || g.rows).length);\n\
     },\n\
     get more() { return this.shown.length - this.order.length; },\n\
 \n\
 \n\
-    get order() { return [...new Set(this.groups.flatMap((g) => (g.groups || [g]).flatMap((h) => h.rows.map((r) => r.id))))]; },\n\
+    get order() { return [...new Set(this.page.flatMap((g) => (g.groups || [g]).flatMap((h) => h.rows.map((r) => r.id))))]; },\n\
     isPicked(r) { return !!this.cfg.selected && this.cfg.selected() === r.id; },\n\
  \n\
  \n\
@@ -11411,30 +11440,16 @@ ${ROWS('h')}\n\
         : ck === 'error' ? { icon: 'ph-warning', tone: 'text-warning', text: '', tip: 'Checks could not be read; tap to try again' }\n\
         : { icon: 'ph-seal-question', tone: 'text-base-content/40', text: '', tip: 'Tap to read this pull request\\'s checks' };\n\
     },\n\
+    headOf(g, rows = g.rows) { return g.key === 'branch' ? this.branchHead(rows) : g.key === 'folder' ? this.folderHead(rows) : this.plainHead(g.key, g.value, rows); },\n\
+\n\
 \n\
  \n\
- \n\
- \n\
- \n\
- \n\
-    get groups() {\n\
-      const L = window.ListFacets;\n\
-      if (!this.facetsReady || !L) return [];\n\
-      const rows = this.shown;\n\
-      if (!this.by.length) return this.paged([{ key: '', facet: '', level: 0, rows: this.sortRows([...rows]), groups: null }]);\n\
-      const dress = (gs, level, parent, outer = '', inMatter = '') => {\n\
-        const out = gs.map((g) => {\n\
-          const key = (parent ? parent + ' > ' : '') + g.value;\n\
-          let head = g.key === 'branch' ? this.branchHead(g.rows) : g.key === 'folder' ? this.folderHead(g.rows) : this.plainHead(g.key, g.value, g.rows);\n\
- \n\
 \n\
-          if (outer === 'repo' && g.key === 'folder') head = { ...head, repoShort: '' };\n\
-          if (outer === 'branch' && g.key === 'folder') head = { label: head.label, repoShort: head.repoShort, tip: head.tip, sortAt: head.sortAt };\n\
-          const within = head.matter || inMatter;\n\
-          return { icon: facetOf(g.key).icon, ...head, key, value: g.value, facet: g.key, level, inMatter: within,\n\
-                   rows: g.groups ? g.rows : this.sortRows(g.rows), groups: g.groups ? dress(g.groups, level + 1, key, g.key, within) : null,\n\
-                   size: g.rows.reduce((n, r) => n + this.sizeOf(r), 0) };\n\
-        });\n\
+\n\
+    get arranged() {\n\
+      if (!this.facetsReady) return [];\n\
+      const arrange = (gs) => {\n\
+        const out = gs.map((g) => { const { label, sortAt, matter } = this.headOf(g); return { ...g, label, sortAt, matter, groups: g.groups && arrange(g.groups) }; });\n\
         if (DERIVED_HEAD[gs[0]?.key]) return out;\n\
  \n\
  \n\
@@ -11450,7 +11465,31 @@ ${ROWS('h')}\n\
         if (this.sort === 'small') return out.sort((a, b) => tie(a, b) || a.size - b.size || a.label.localeCompare(b.label));\n\
         return out.sort((a, b) => tie(a, b) || String(b.sortAt).localeCompare(String(a.sortAt)) || a.label.localeCompare(b.label));\n\
       };\n\
-      return this.paged(dress(L.group(rows, FACETS, this.by), 0, ''));\n\
+      return once(orderFrom, [this.tree, this.activity, this.matters, this.authorsAt], () => this.by.length ? arrange(this.tree) : this.tree);\n\
+    },\n\
+\n\
+ \n\
+    get groups() {\n\
+      const dress = (gs, level, parent, outer = '', inMatter = '') => gs.map((g) => {\n\
+        const key = (parent ? parent + ' > ' : '') + g.value;\n\
+        let head = this.headOf(g, g.all);\n\
+ \n\
+\n\
+        if (outer === 'repo' && g.key === 'folder') head = { ...head, repoShort: '' };\n\
+        if (outer === 'branch' && g.key === 'folder') head = { label: head.label, repoShort: head.repoShort, tip: head.tip, sortAt: head.sortAt };\n\
+        const within = head.matter || inMatter;\n\
+        return { icon: facetOf(g.key).icon, ...head, key, value: g.value, facet: g.key, level, inMatter: within,\n\
+                 rows: g.rows, n: g.n, groups: g.groups ? dress(g.groups, level + 1, key, g.key, within) : null, size: g.size };\n\
+      });\n\
+      const drawn = new Map(), keep = (g) => {\n\
+        if (g.groups) g.groups = g.groups.map(keep);\n\
+        const w = drawnGroups.get(g.key), out = w && same(w, g) ? w : g;\n\
+        drawn.set(g.key, out);\n\
+        return out;\n\
+      };\n\
+      const out = (this.by.length ? dress(this.page, 0, '') : this.page.map(({ all, ...g }) => g)).map(keep);\n\
+      drawnGroups = drawn;\n\
+      return out;\n\
     },\n\
    };\n\
   }));\n\
@@ -15565,7 +15604,7 @@ const FLOOR_ROWS = {\n\
 \n\
 const FAB_KITS = {\n\
   drawer: { path: 'kits/fab-drawer.js', ns: 'FabDrawer', needs: ['refs', 'guide'],\n\
-    doors: ['ensurePicker'],\n\
+    doors: ['ensurePicker', 'loadAllowances'],\n\
     rests: ['_typeLayers'] },\n\
   newer: { path: 'kits/fab-newer.js', ns: 'FabNewer' },\n\
   refs: { path: 'kits/fab-refs.js', ns: 'FabRefs', needs: ['inspect', 'newer'],\n\
@@ -15752,7 +15791,7 @@ const registerFab = function() {\n\
 \n\
 \n\
         <div :style=\"wrapStyle\"\n\
-             :class=\"(docked ? '!z-[2147483100] ' : '')\n\
+             :class=\"(embedded ? '!z-[2147483100] ' : '')\n\
                      + (padNudge ? 'transition-transform duration-200 ease-out motion-reduce:transition-none ' : '')\n\
                      + (flipGo || dropGlide || dropShift ? 'transition-transform duration-300 ease-out motion-reduce:transition-none ' : '')\n\
                      + (stow === 'out' ? 'transition-[transform,opacity] duration-200 ease-in opacity-0 motion-reduce:transition-none'\n\
@@ -15817,7 +15856,7 @@ const registerFab = function() {\n\
                    : selOffer ? (offRef ? ' ring-2 ring-offset-2 ring-offset-[var(--color-base-100)] ring-[var(--color-warning)]'\n\
                                        : ' ring-2 ring-offset-2 ring-offset-[var(--color-base-100)] ring-[var(--color-primary)]') : '')\n\
                  + (tuckNow && !stow ? ' !hidden' : '')\n\
-                 + (docked ? ' !size-10 !border-transparent !bg-transparent' : '')\">\n\
+                 + (embedded ? ' !size-10 !rounded-xl !border-transparent !bg-transparent hover:!bg-base-200/80 !cursor-pointer' : '')\">\n\
 \n\
 \n\
 \n\
@@ -15833,7 +15872,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-            <button type=\"button\" x-show=\"!hasToken &amp;&amp; !docked\" x-cloak data-fab-token-badge\n\
+            <button type=\"button\" x-show=\"!hasToken &amp;&amp; !embedded\" x-cloak data-fab-token-badge\n\
                     @pointerdown.stop @pointerup.stop @click.stop=\"openTokenCard()\"\n\
                     class=\"absolute -top-1 -right-1 size-5 rounded-full bg-error text-error-content flex items-center justify-center shadow ring-2 ring-[var(--color-base-100)] before:absolute before:-inset-2 before:content-['']\"\n\
                     aria-label=\"No GitHub token in this browser: paste one\"\n\
@@ -15847,7 +15886,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-          <button type=\"button\" x-show=\"pageWalks.length &amp;&amp; !docked &amp;&amp; !tuckNow &amp;&amp; !padOn\" x-cloak data-fab-walk-badge\n\
+          <button type=\"button\" x-show=\"pageWalks.length &amp;&amp; !embedded &amp;&amp; !tuckNow &amp;&amp; !padOn\" x-cloak data-fab-walk-badge\n\
                   @pointerdown.stop @pointerup.stop @click.stop=\"startWalk(pageWalks[0])\"\n\
                   class=\"absolute -top-1.5 -left-1.5 size-6 rounded-full bg-accent text-accent-content flex items-center justify-center shadow ring-2 ring-[var(--color-base-100)] before:absolute before:-inset-2 before:content-['']\"\n\
                   :aria-label=\"pageWalks.length ? 'Start the walkthrough: ' + pageWalks[0] : ''\"\n\
@@ -16020,7 +16059,7 @@ const registerFab = function() {\n\
       get dropCentred() { return !!this.dropShift && this.linkDrop && (!this.linkQuiet || this.linkOver); },\n\
       _readDropShift() {\n\
         this.dropShift = null;\n\
-        if (this.docked || this.tuckNow || this.stow) return;\n\
+        if (this.docked || this.drawerDocked || this.tuckNow || this.stow) return;\n\
         const r = this._wrapRect();\n\
         if (!r || !r.width) return;\n\
         this.dropShift = { dx: window.innerWidth / 2 - (r.left + r.width / 2), dy: window.innerHeight / 2 - (r.top + r.height / 2) };\n\
@@ -16262,15 +16301,20 @@ const registerFab = function() {\n\
             this.openPart('drawer');\n\
             this.ensurePicker();\n\
             this._requestBridgeRegistration();\n\
+            this._syncDrawerSlot(true);\n\
+            if (typeof this.loadAllowances === 'function') this.loadAllowances();\n\
             if (this.activeTab === 'render') this.openAbout();\n\
             else {\n\
               if (this.activeTab === 'inspect') this.openInspect();\n\
 \n\
               if (!this.noteLoaded) this.loadNoteItems();\n\
             }\n\
+          } else {\n\
+            this._clearDrawerSlot(true);\n\
           }\n\
         });\n\
-        this.$watch('bottom', (now, was) => { if (now) { this.floorRelease(); this.bottomLast = now; } this._bottomChanged(now, was); if (!now !== !was) this._liftDocks(!!now || this.footerOn); });\n\
+        this.$watch('partIn.drawer', (ok) => { if (ok && this.open) this._syncDrawerSlot(true); });\n\
+        this.$watch('bottom', (now, was) => { if (now) { this.floorRelease(); this.bottomLast = now; } this._bottomChanged(now, was); if (!now !== !was) this._liftDocks(!!now || this.footerOn); if (this.open) this._syncDrawerSlot(false); });\n\
 \n\
  \n\
 \n\
@@ -16284,7 +16328,7 @@ const registerFab = function() {\n\
           if (window.__ghFiles?.['lib/alpineComponents/fab.js']?.inlined === false) this.openPart('floor');\n\
         });\n\
         on(window, 'web-tools:foot', () => { this.footTick++; });\n\
-        on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
+        on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); if (this.open) this._syncDrawerSlot(false); });\n\
  \n\
 \n\
         on(window, 'look:start', () => { if (this.partIn.dock) this._liftDocks(true); else this.openPart('dock'); });\n\
@@ -16485,6 +16529,8 @@ const registerFab = function() {\n\
         this.joinPart = () => false;\n\
         off.abort();\n\
         this._offConsole?.();\n\
+        cancelAnimationFrame(this._drawerSlotRaf);\n\
+        clearTimeout(this._drawerSlotTimer);\n\
         clearTimeout(this._pageIdentT);\n\
         this.$root?.removeAttribute('data-web-tools-fab');\n\
       },\n\
@@ -16942,7 +16988,9 @@ const registerFab = function() {\n\
       },\n\
       _pageIdentWatch() {\n\
         const again = () => {\n\
-          clearTimeout(this._pageIdentT);\n\
+          cancelAnimationFrame(this._drawerSlotRaf);\n\
+        clearTimeout(this._drawerSlotTimer);\n\
+        clearTimeout(this._pageIdentT);\n\
           this._pageIdentT = setTimeout(() => this._pageIdentRead(), 120);\n\
         };\n\
         for (const type of ['click', 'keyup']) on(document, type, again, { capture: true });\n\
@@ -17029,6 +17077,7 @@ const registerFab = function() {\n\
  \n\
         if (this.down && this.lpFired) return this._ringDrag(e);\n\
         if (!this.down) return;\n\
+        if (this.drawerDocked) return;\n\
         this._pressY = e.clientY;\n\
         const nx = e.clientX - this.sx;\n\
         const ny = e.clientY - this.sy;\n\
@@ -17299,6 +17348,9 @@ const registerFab = function() {\n\
  \n\
  \n\
       lookSlot: null,\n\
+      drawerSlot: null,\n\
+      _drawerSlotRaf: 0,\n\
+      _drawerSlotTimer: 0,\n\
       dockDrag: false,\n\
       flip: null,\n\
       flipGo: false,\n\
@@ -17308,8 +17360,59 @@ const registerFab = function() {\n\
       _lookRaf: 0,\n\
       _preDock: null,\n\
       get docked() { return !!this.lookSlot && !this.dockDrag; },\n\
+      get drawerDocked() { return !!this.open && !!this.drawerSlot && !this.docked && !this.dockDrag; },\n\
+      get embedded() { return this.docked || this.drawerDocked; },\n\
+      _glideFrom(old) {\n\
+        if (!old || this._still()) return;\n\
+        this.flip = null;\n\
+        this.flipGo = false;\n\
+        this.$nextTick(() => {\n\
+          const now = this._wrapRect();\n\
+          if (!now || (!now.width && !now.height)) return;\n\
+          const dx = old.left - now.left;\n\
+          const dy = old.top - now.top;\n\
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;\n\
+          this.flip = { dx, dy };\n\
+          requestAnimationFrame(() => requestAnimationFrame(() => {\n\
+            this.flipGo = true;\n\
+            this.flip = { dx: 0, dy: 0 };\n\
+            clearTimeout(this._drawerSlotTimer);\n\
+            this._drawerSlotTimer = setTimeout(() => { this.flipGo = false; this.flip = null; }, 320);\n\
+          }));\n\
+        });\n\
+      },\n\
+      _syncDrawerSlot(animate = false) {\n\
+        cancelAnimationFrame(this._drawerSlotRaf);\n\
+        if (!this.open || this.docked || this.dockDrag || this.tuckNow) return;\n\
+        const old = animate ? this._wrapRect() : null;\n\
+        const measure = (framesLeft) => {\n\
+          if (!this.open || this.docked || this.dockDrag || this.tuckNow) return;\n\
+          const slot = this.$root?.querySelector?.('[data-fab-drawer-slot]');\n\
+          const r = slot?.getBoundingClientRect?.();\n\
+          if (r && (r.width > 0 || r.height > 0)) {\n\
+            const next = { left: Math.round(r.left + r.width / 2 - 20), top: Math.round(r.top + r.height / 2 - 20) };\n\
+            const changed = !this.drawerSlot || this.drawerSlot.left !== next.left || this.drawerSlot.top !== next.top;\n\
+            if (changed) {\n\
+              const first = !this.drawerSlot;\n\
+              this.drawerSlot = next;\n\
+              if (first && animate && old) this._glideFrom(old);\n\
+            }\n\
+            if (framesLeft > 0) this._drawerSlotRaf = requestAnimationFrame(() => measure(framesLeft - 1));\n\
+          } else if (framesLeft > 0) {\n\
+            this._drawerSlotRaf = requestAnimationFrame(() => measure(framesLeft - 1));\n\
+          }\n\
+        };\n\
+        this.$nextTick(() => measure(animate ? 24 : 2));\n\
+      },\n\
+      _clearDrawerSlot(animate = false) {\n\
+        cancelAnimationFrame(this._drawerSlotRaf);\n\
+        if (!this.drawerSlot) return;\n\
+        const old = animate ? this._wrapRect() : null;\n\
+        this.drawerSlot = null;\n\
+        if (animate && old) this._glideFrom(old);\n\
+      },\n\
       get menuLeft() {\n\
-        const cx = this.docked ? this.lookSlot.left + 28 : windowWidth() - this.HOME - 28 + this.x;\n\
+        const cx = this.docked ? this.lookSlot.left + 28 : this.drawerDocked ? this.drawerSlot.left + 20 : windowWidth() - this.HOME - 28 + this.x;\n\
         return cx < windowWidth() / 2;\n\
       },\n\
       get wrapStyle() {\n\
@@ -17318,12 +17421,12 @@ const registerFab = function() {\n\
           return `left:${this.lookSlot.left}px;top:${this.lookSlot.top}px;right:auto;bottom:auto;transform:`\n\
             + (f ? `translate(${f.dx}px,${f.dy}px)` : 'none');\n\
         }\n\
+        if (this.drawerDocked) {\n\
+          return `left:${this.drawerSlot.left}px;top:${this.drawerSlot.top}px;right:auto;bottom:auto;transform:`\n\
+            + (f ? `translate(${f.dx}px,${f.dy}px)` : 'none');\n\
+        }\n\
         if (this.stow === 'out' || this.stow === 'at') return 'transform:' + this.STOWED;\n\
         if (this.tuckNow) return 'transform:none';\n\
- \n\
-        if (this.open && this.dockBridgeUrl && !this.x && !this.yShown && !this.dropCentred && !f) {\n\
-          return 'right:4px;bottom:' + (this.bottom ? this.launchLift + 'px' : 'var(--deck-bottom, 0px)') + ';transform:scale(.76)';\n\
-        }\n\
         const c = this.dropCentred ? this.dropShift : null;\n\
 \n\
         const lift = this.launchLift, foot = this.footTick >= 0 && !this.bottom && (this.subjectFoot || (lift && getComputedStyle(document.body).getPropertyValue('--fab-bottom').trim()));\n\
@@ -53422,7 +53525,7 @@ else document.addEventListener('alpine:init', registerPathPicker);\n\
 ",
   "lib/alpineComponents/personas.js": "\n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -53436,7 +53539,7 @@ else document.addEventListener('alpine:init', registerPathPicker);\n\
  \n\
  \n\
 document.addEventListener('alpine:init', function() {\n\
-  const WHERE = 'alpineComponents/personas.js', esc = (s) => window.esc(s);\n\
+  const WHERE = 'alpineComponents/personas.js', esc = (s) => window.esc(s), { mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
   Alpine.data('personas', function() {\n\
     let swiper = null;\n\
     return {\n\
@@ -53450,32 +53553,37 @@ document.addEventListener('alpine:init', function() {\n\
             <section class=\"flex h-full min-h-0 flex-col\" data-at=\"personas-list\">\n\
               <header class=\"flex shrink-0 items-center gap-3 px-4 py-2\" data-part=\"title\">\n\
                 <h1 class=\"text-xl font-bold\">Personas</h1>\n\
-                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"rows.length\"></span>\n\
+                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"all.length\"></span>\n\
                 <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-lg\"></i></button>\n\
               </header>\n\
               <p x-show=\"err\" class=\"px-4 text-base text-error break-words\" x-text=\"err\"></p>\n\
               <p x-show=\"left\" class=\"px-4 text-base text-error break-words\" x-text=\"left\"></p>\n\
               <p x-show=\"loading && !groups.length\" class=\"px-4 text-base text-base-content/60\">Loading…</p>\n\
+              <div x-show=\"groups.length\" class=\"${mapPillStrip} shrink-0 items-center gap-1.5 px-4 pb-2\" role=\"group\" aria-label=\"Kind of persona\" data-at=\"personas-groups\" data-slot=\"frame:count-chips\">\n\
+                <template x-for=\"g in [{ key: '', label: 'All', rows: all }, ...groups]\" :key=\"g.key\">\n\
+                  <button type=\"button\" @click=\"setGroup(g.key)\" class=\"${mapChip}\" :class=\"group === g.key ? '${mapChipOn}' : '${mapChipOff}'\" :aria-pressed=\"String(group === g.key)\" :data-persona-filter=\"g.key\"><i x-show=\"g.icon\" class=\"ph text-base\" :class=\"g.icon\" aria-hidden=\"true\"></i><span x-text=\"g.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"g.rows.length\"></span></button>\n\
+                </template>\n\
+              </div>\n\
               <div x-ref=\"root\" x-init=\"$nextTick(() => attach())\" x-show=\"groups.length\" data-pattern=\"linked-swiper\">\n\
                 <div x-ref=\"list\" role=\"listbox\" aria-label=\"Personas\" data-part=\"list\">\n\
-                  <template x-for=\"g in groups\" :key=\"g.key\">\n\
+                  <template x-for=\"g in shown\" :key=\"g.key\">\n\
                     <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
-                      <h2 class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
+                      <h2 x-show=\"!group\" class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
                       <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
-                        <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
+                        <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\" data-props=\"row\"\n\
                              class=\"flex cursor-pointer items-start gap-3 border-b border-base-200 px-4 py-2 hover:bg-base-200/60 aria-selected:bg-primary/10\">\n\
-                          <span x-show=\"p.emoji\" class=\"w-7 shrink-0 text-center text-xl leading-6\" x-text=\"p.emoji\"></span>\n\
-                          <img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-6 shrink-0\">\n\
+                          <span x-show=\"p.emoji\" data-prop=\"glyph\" class=\"w-7 shrink-0 text-center text-xl leading-6\" x-text=\"p.emoji\"></span>\n\
+                          <img x-show=\"p.icon\" data-prop=\"glyph\" :src=\"p.icon\" alt=\"\" class=\"size-6 shrink-0\">\n\
                           <span class=\"min-w-0 flex-1\">\n\
-                            <span class=\"flex items-baseline gap-x-2\"><span class=\"shrink-0 text-base font-medium\" x-text=\"p.label\"></span><span class=\"truncate text-sm text-base-content/60\" x-text=\"p.under\"></span></span>\n\
-                            <span class=\"block truncate text-sm text-base-content/70\" x-text=\"p.line\"></span>\n\
+                            <span class=\"flex items-baseline gap-x-2\"><span class=\"shrink-0 text-base font-medium\" data-prop=\"label\" x-text=\"p.label\"></span><span class=\"truncate text-sm text-base-content/60\" data-prop=\"group\" x-text=\"p.under\"></span></span>\n\
+                            <span class=\"block truncate text-sm text-base-content/70\" data-prop=\"line\" x-text=\"p.line\"></span>\n\
                           </span>\n\
                         </div>\n\
                       </template>\n\
                     </section>\n\
                   </template>\n\
                 </div>\n\
-                <div x-ref=\"card\" data-part=\"detail\" @click=\"onOpen($event)\"></div>\n\
+                <div x-ref=\"card\" data-part=\"detail\" data-props=\"detail\" @click=\"onOpen($event)\"></div>\n\
               </div>\n\
             </section>\n\
           </template>\n\
@@ -53496,19 +53604,74 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
  });\n\
-        window.ViewDeclarations?.declare?.('personas', { refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
+        window.ViewDeclarations?.declare?.('personas', { item: () => this.onScreen(), refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
  \n\
         this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
         if (this.config) this.load();\n\
+\n\
+        this.$watch('group', () => this.$nextTick(() => swiper?.mount()));\n\
       },\n\
       destroy() { window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
 \n\
       hasToken() { return !!window.__app?.hasToken?.(); },\n\
       get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
-      get rows() { return this.groups.flatMap(g => g.rows); },\n\
-      rowOf(name) { return this.rows.find(p => p.name === name) || null; },\n\
-      get item() { return this.rowOf(window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
+      get all() { return this.groups.flatMap(g => g.rows); },\n\
+\n\
+ \n\
+      onScreen() {\n\
+        const p = this.rowOf(this.name || this.item), at = this.$root.querySelector(`[data-persona=\"${p?.name}\"] [data-persona-at]`)?.dataset.personaAt;\n\
+        return p && { kind: p.kind, fill: { name: p.name, ...(at ? { path: at } : {}) }, has: { motto: !!p.motto } };\n\
+      },\n\
+      rowOf(name) { return this.all.find(p => p.name === name) || null; },\n\
+\n\
+      get group() { const k = window.__app?.personaGroup || ''; return this.groups.some(g => g.key === k) ? k : ''; },\n\
+      get shown() { return this.group ? this.groups.filter(g => g.key === this.group) : this.groups; },\n\
+      get rows() { return this.shown.flatMap(g => g.rows); },\n\
+      setGroup(key) { window.__app?.setPersonaGroup?.(key); },\n\
+      get item() { return this.rows.find(p => p.name === window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
       get name() { return window.__app?.personaName || ''; },\n\
       load(cause = 'arrival') { if (this.hasToken()) return window.__job('Personas', { cause }, () => this.read()); },\n\
       async read() {\n\
@@ -53554,9 +53717,9 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       headHtml(p, i, n, tight) {\n\
         if (!p) return '';\n\
-        const mark = p.emoji ? `<span class=\"mr-2 flex-none text-lg\">${esc(p.emoji)}</span>` : p.icon ? `<img src=\"${esc(p.icon)}\" alt=\"\" class=\"mr-2 size-5 flex-none\">` : '';\n\
+        const mark = p.emoji ? `<span class=\"mr-2 flex-none text-lg\" data-prop=\"glyph\">${esc(p.emoji)}</span>` : p.icon ? `<img src=\"${esc(p.icon)}\" alt=\"\" class=\"mr-2 size-5 flex-none\" data-prop=\"glyph\">` : '';\n\
         const open = `<a href=\"${esc(window.RepoAddress.app({ view: 'personas', persona: p.name }))}\" data-persona-open=\"${esc(p.name)}\" class=\"btn btn-ghost btn-sm btn-square -my-1 flex-none\" aria-label=\"Open as a page\" data-title-tip=\"Open as a page\"><i class=\"ph ph-arrows-out-simple text-lg\"></i></a>`;\n\
-        return mark + window.linkedSwiper.head({ title: p.label }, i, n, 'persona', { tight, slim: true, beside: open });\n\
+        return mark + window.linkedSwiper.head({ title: p.label }, i, n, 'persona', { tight, slim: true, beside: open, prop: 'label' });\n\
       },\n\
     };\n\
   });\n\
@@ -53567,16 +53730,16 @@ document.addEventListener('alpine:init', function() {\n\
     return {\n\
       view, fixed, at: '', err: '', shown: '',\n\
       template: `\n\
-        <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\">\n\
+        <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\" :data-props=\"fixed ? null : 'detail'\">\n\
           <header class=\"shrink-0 px-4\" :class=\"fixed ? 'pt-1' : 'sm:px-6 pt-3'\">\n\
             <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2\">\n\
               <div x-show=\"!fixed\" class=\"flex min-w-0 items-center gap-2.5\" data-part=\"title\">\n\
                 <button type=\"button\" @click=\"back()\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"All personas\" data-title-tip=\"All personas\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
-                <span x-show=\"p?.emoji\" class=\"text-2xl\" x-text=\"p?.emoji\"></span>\n\
-                <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\">\n\
-                <h1 class=\"truncate text-xl font-bold\" x-text=\"p?.label || name\"></h1>\n\
+                <span x-show=\"p?.emoji\" class=\"text-2xl\" data-prop=\"glyph\" x-text=\"p?.emoji\"></span>\n\
+                <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\" data-prop=\"glyph\">\n\
+                <h1 class=\"truncate text-xl font-bold\" data-prop=\"label\" x-text=\"p?.label || name\"></h1>\n\
               </div>\n\
-              <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-slot=\"frame:tabs\">\n\
+              <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-prop=\"tabs\" data-slot=\"frame:tabs\">\n\
                 <template x-for=\"t in tabs\" :key=\"t.k\">\n\
                   <button type=\"button\" role=\"tab\" @click=\"setTab(t.k)\" :aria-selected=\"tab === t.k\" :data-persona-tab=\"t.k\"\n\
                           class=\"flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium\"\n\
@@ -53585,12 +53748,12 @@ document.addEventListener('alpine:init', function() {\n\
               </div>\n\
             </div>\n\
             <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
-              <span x-show=\"p?.motto\" class=\"italic\" x-text=\"p?.motto\"></span>\n\
-              <span x-show=\"p?.figure\" x-text=\"p?.figure\"></span>\n\
+              <span x-show=\"p?.motto\" class=\"italic\" data-prop=\"motto\" x-text=\"p?.motto\"></span>\n\
+              <span x-show=\"p?.figure\" data-prop=\"figure\" x-text=\"p?.figure\"></span>\n\
               <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
-                <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
+                <button type=\"button\" @click=\"openProgram(g.name)\" class=\"inline-flex items-center gap-1 py-1 hover:text-primary\" :data-persona-program=\"g.name\" data-prop=\"program\"><span x-text=\"g.emoji\"></span><span x-text=\"g.label\"></span></button>\n\
               </template>\n\
-              <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
+              <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session data-prop=\"session\"><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
             </div>\n\
           </header>\n\
           <p x-show=\"err || view.err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err || view.err\"></p>\n\
@@ -53599,15 +53762,15 @@ document.addEventListener('alpine:init', function() {\n\
           <p x-show=\"p?.member && !tabs.length\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">No role page or resources yet.</p>\n\
           <ul x-show=\"tab === 'resources'\" class=\"min-h-0 grow divide-y divide-base-200 overflow-y-auto px-4 sm:px-6 pb-8 pt-3\" data-at=\"persona-resources\" data-pattern=\"list\">\n\
             <template x-for=\"r in p?.resources || []\" :key=\"r.at\">\n\
-              <li><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
+              <li data-prop-each=\"resources\"><button type=\"button\" @click=\"openFile(r)\" class=\"group flex w-full items-start gap-3 py-3 text-left\" data-part=\"item\" :data-persona-resource=\"r.at\">\n\
                 <i class=\"ph mt-0.5 text-xl text-base-content/60\" :class=\"r.icon\"></i>\n\
-                <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" x-text=\"r.label\"></span>\n\
-                  <span class=\"block break-words text-sm text-base-content/70\" x-show=\"r.for\" x-text=\"r.for\"></span></span>\n\
-                <span x-show=\"r.reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
+                <span class=\"min-w-0 flex-1\"><span class=\"block text-base font-medium group-hover:text-primary\" data-prop=\"resource\" x-text=\"r.label\"></span>\n\
+                  <span class=\"block break-words text-sm text-base-content/70\" x-show=\"r.for\" data-prop=\"resource-for\" x-text=\"r.for\"></span></span>\n\
+                <span x-show=\"r.reloads\" data-prop=\"reloads\" class=\"inline-flex shrink-0 items-center gap-1 text-sm text-base-content/60\" data-title-tip=\"Read again by the session at start and after each compaction\"><i class=\"ph ph-arrow-counter-clockwise\"></i>Reloads</span>\n\
               </button></li>\n\
             </template>\n\
           </ul>\n\
-          <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc></div>\n\
+          <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc data-prop=\"document\" :data-persona-at=\"doc\"></div>\n\
         </section>`,\n\
       init() { window.mountTemplate(this); },\n\
       get name() { return this.fixed || this.view.name; },\n\
@@ -53616,7 +53779,10 @@ document.addEventListener('alpine:init', function() {\n\
       get tab() { const asked = this.fixed ? this.at : window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
       get doc() { return this.tabs.find(t => t.k === this.tab)?.at || ''; },\n\
       setTab(k) { if (this.fixed) this.at = k; else window.__app?.goPersona?.(this.name, k); },\n\
-      back() { window.__app?.goPersonas?.(this.name); },\n\
+      back() {\n\
+        if (!this.view.rows.some(r => r.name === this.name)) window.__app?.setPersonaGroup?.('');\n\
+        window.__app?.goPersonas?.(this.name);\n\
+      },\n\
       openProgram(name) { window.__app?.goProgram?.(name); },\n\
 \n\
  \n\
@@ -53624,7 +53790,28 @@ document.addEventListener('alpine:init', function() {\n\
         const box = this.$refs.doc;\n\
         if (!box || this.shown === at && box.firstChild) return;\n\
         this.shown = at; box.replaceChildren();\n\
-        if (at) window.Alpine.nextTick(() => { if (this.shown === at) this.mountFile(at, box); });\n\
+        if (at) window.Alpine.nextTick(() => { if (this.shown === at) this.tab === 'memory' ? this.mountMemory(at, box) : this.mountFile(at, box); });\n\
+      },\n\
+\n\
+      mountMemory(at, box) {\n\
+        const [repo, path] = at.split(/:(.*)/s), el = document.createElement('div');\n\
+        el.className = 'h-full overflow-y-auto px-4 sm:px-6 pb-8 pt-1';\n\
+        el.dataset.personaMemory = at;\n\
+        box.append(el);\n\
+        return window.__job('Personas: a memory', { cause: 'tap' }, async () => {\n\
+          try {\n\
+            const { text } = await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path);\n\
+            const memory = JSON.parse(text), day = (d) => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
+            el.innerHTML = [['insights', 'Insights', 'ph-sparkle'], ['owner', 'The owner', 'ph-user'], ['mistakes', 'Mistakes to avoid', 'ph-warning']]\n\
+              .filter(([k]) => memory[k]?.length).map(([k, title, icon]) => `<section class=\"pt-3\" data-memory-list=\"${k}\">\n\
+                <h2 class=\"flex items-center gap-2 pb-1 text-sm font-medium text-base-content/60\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i>${title}</h2>\n\
+                <ul class=\"divide-y divide-base-200\" data-pattern=\"list\">${memory[k].map(e => `<li class=\"py-2.5 text-base\" data-part=\"item\" data-memory-entry=\"${esc(e.id)}\" data-prop-each=\"memory\"><span data-prop=\"memory-text\">${window.markdownHtml.line(e.text)}</span>\n\
+                  <span class=\"whitespace-nowrap text-sm text-base-content/50\" data-prop=\"memory-seen\" data-title-tip=\"${esc((e.seen || []).join(', '))}\">${esc((e.seen || []).map(day).join(', '))}</span></li>`).join('')}</ul></section>`).join('')\n\
+              || '<p class=\"pt-3 text-base text-base-content/60\">No entries yet.</p>';\n\
+          } catch (e) {\n\
+            el.innerHTML = `<p class=\"pt-3 text-base text-error\">${esc('Could not load it: ' + window.GH.why(e))}</p>`;\n\
+          }\n\
+        });\n\
       },\n\
       mountFile(at, box) {\n\
         const [repo, path] = at.split(/:(.*)/s), el = document.createElement('div');\n\
@@ -63621,6 +63808,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   const kit = async () => { if (!window.SessionRecord) await window.gh.load('kits/session-record.js'); return window.SessionRecord; };\n\
   const readRecord = async (repo, path, o) => (await kit()).read(repo, path, o);\n\
+ \n\
+  const headOf = (e) => { if (e?.large) return e.head; throw e; };\n\
   const locate = async (repo, idOrPath, o) => (await kit()).locate(idOrPath, { repo, ...o });\n\
 \n\
  \n\
@@ -63801,6 +63990,8 @@ document.addEventListener('alpine:init', function() {\n\
       loading: false,\n\
 \n\
       archiving: '',\n\
+\n\
+      large: null,\n\
       err: '',\n\
 \n\
 \n\
@@ -63897,6 +64088,14 @@ document.addEventListener('alpine:init', function() {\n\
              :style=\"framed ? null : { height: boxHeight }\">\n\
 \n\
           <div x-show=\"err\" class=\"alert alert-warning shrink-0\" x-text=\"err\"></div>\n\
+          <div x-show=\"large\" class=\"flex shrink-0 flex-wrap items-center gap-2\" data-shown=\"empty\" data-at=\"large\">\n\
+            <span class=\"text-base\">This session's record is <span x-text=\"large ? window.Traffic.fmtBytes(large.bytes) : ''\"></span>. Read all of it?</span>\n\
+            <button type=\"button\" @click=\"readAll()\" class=\"btn btn-sm\">Read it</button>\n\
+          </div>\n\
+          <div x-show=\"record?._left\" class=\"flex shrink-0 flex-wrap items-center gap-2 text-sm text-base-content/70\" data-at=\"left\">\n\
+            <span>Subagents' own work is not read: <span x-text=\"record?._left ? window.Traffic.fmtBytes(record._left) : ''\"></span></span>\n\
+            <button type=\"button\" @click=\"readAll()\" :disabled=\"loading\" class=\"btn btn-xs\">Read it</button>\n\
+          </div>\n\
 \n\
 \n\
           <div x-show=\"unopened\" class=\"flex shrink-0 flex-wrap items-center gap-2\" data-at=\"reopen\">\n\
@@ -64974,7 +65173,7 @@ document.addEventListener('alpine:init', function() {\n\
           _title: f.title || '',\n\
         };\n\
       },\n\
-      get rec() { return this.record || this.factsRecord || {}; },\n\
+      get rec() { return this.record || this.large?.head || this.factsRecord || {}; },\n\
 \n\
       get unopened() { return !!this.err && !this.loading && !this.record && !this.factsRecord; },\n\
       enter() {\n\
@@ -65707,7 +65906,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       async load() {\n\
         if (this.framed || window.__app) window.__loadAsk?.('session');\n\
-        this.loading = true; this.err = ''; this.archiving = '';\n\
+        this.loading = true; this.err = ''; this.archiving = ''; this.large = null;\n\
         try {\n\
 \n\
  \n\
@@ -65728,20 +65927,26 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
           if (path) {\n\
-            this.record = await window.GH.found(readRecord(this.repo, path));\n\
+            this.record = await window.GH.found(readRecord(this.repo, path).catch((e) => { if (e?.large) this.path = path; throw e; }));\n\
             if (this.record) this.path = path;\n\
           }\n\
           if (!this.record) {\n\
             path = await this.resolvePath();\n\
             if (!path) throw new Error(`No record for ${this.id || this.path} in ${this.repo}${this.repo === STORE ? ' or its archive' : ''}. An id is the eight hex characters after the date, like 2bf8fcae; the whole stem (2026-08-05-2bf8fcae) works too.`);\n\
-            this.record = await readRecord(this.repo, path);\n\
             this.path = path;\n\
+            this.record = await readRecord(this.repo, path);\n\
           }\n\
           this.settle();\n\
         } catch (e) {\n\
+          if (e?.large) { this.large = { bytes: e.large, head: e.head, path: this.path }; return; }\n\
           this.err = 'Could not open ' + (this.id || this.branch || this.path) + ': ' + window.GH.why(e);\n\
           window.__note?.(e, { where: WHERE, why: 'The session ' + (this.id || this.branch || this.path) + ' is not shown' });\n\
-        } finally { this.loading = false; this.archiving = ''; this._timed(this.err ? 'failed' : 'content'); }\n\
+        } finally { this.loading = false; this.archiving = ''; this._timed(this.err ? 'failed' : this.large ? 'empty' : 'content'); }\n\
+      },\n\
+      readAll() {\n\
+        window.SessionRecord.allow(this.repo, this.large?.path || this.path);\n\
+        this.record = null;\n\
+        return this.load();\n\
       },\n\
 \n\
  \n\
@@ -65818,7 +66023,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           if (best && day(path) < bestDay) break;\n\
           let rec;\n\
-          try { rec = await readRecord(this.repo, path, { evidence: false }); }\n\
+          try { rec = await readRecord(this.repo, path, { evidence: false }).catch(headOf); }\n\
           catch (e) { unread.push({ id: path, error: window.GH.why(e) }); continue; }\n\
           if (!sessionBranches(rec).some(r => r.branch === want)) continue;\n\
 \n\
@@ -65831,8 +66036,8 @@ document.addEventListener('alpine:init', function() {\n\
             + ' A record is published when the session it describes stops, so a live one may not be here yet.'\n\
             + (unread.length ? ' ' + window.GH.leftOut(unread, 'record').text + ' (' + unread[0].error + ').' : ''));\n\
         }\n\
-        this.record = await (await kit()).whole(best, this.repo);\n\
         this.id = best.short || this.id;\n\
+        this.record = await readRecord(this.repo, this.path);\n\
         return this.path;\n\
       },\n\
 \n\
@@ -67369,7 +67574,7 @@ document.addEventListener('alpine:init', function() {\n\
       if (!/^[0-9a-f]{4,}$/i.test(short)) return '';\n\
       const guess = /^\\d{4}-\\d{2}-\\d{2}$/.test(day)\n\
         ? 'sessions/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + short + '.json' : '';\n\
-      if (guess && await window.GH.found(readRecord(repo, guess))) return guess;\n\
+      if (guess && await window.GH.found(readRecord(repo, guess).catch(headOf))) return guess;\n\
       return (await locate(repo, (day ? day + '-' : '') + short, { archive }))?.path || '';\n\
     },\n\
 \n\
@@ -67382,6 +67587,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
     archiveLine: (path, repo = STORE) => window.SessionRecord?.archiveLineAt(repo, path) || '',\n\
+\n\
+    allow: (path, repo = STORE) => window.SessionRecord.allow(repo, path),\n\
   };\n\
 \n\
  \n\
@@ -86934,7 +87141,10 @@ return (async () => {\n\
       for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
  \n\
-      const waited = () => looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen);\n\
+\n\
+ \n\
+      const framing = () => inSight(document, 'iframe').some((f) => { try { return seen(f) && f.contentDocument?.readyState !== 'loading'; } catch (e) { return true; } });\n\
+      const waited = () => !framing() && (looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen));\n\
       const left = leaving && !cold.some((r) => r.kind === 'content') && !!(cold.length ? looking.get('view')?.opening : waited());\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
@@ -100714,6 +100924,294 @@ return (async () => {\n\
     describeRejection,\n\
     coerceShelfRecord\n\
   };\n\
+})();\n\
+",
+  "lib/kits/data-wireframe.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+(() => {\n\
+  if (window.DataWireframe) return;\n\
+  const esc = (s) => window.esc(s);\n\
+  const shown = (r) => r.width > 1 && r.height > 1;\n\
+ \n\
+\n\
+  const placeOf = (el) => {\n\
+    const r = el.getBoundingClientRect();\n\
+    if (r.height > 90 || !el.textContent.trim()) return r;\n\
+    const g = el.ownerDocument.createRange();\n\
+    if (!g.getBoundingClientRect) return r;\n\
+    g.selectNodeContents(el);\n\
+    const t = g.getBoundingClientRect(), left = Math.max(r.left, t.left), right = Math.min(r.right, t.right);\n\
+    return t.width > 1 && right > left ? { left, right, top: r.top, bottom: r.bottom, width: right - left, height: r.height } : r;\n\
+  };\n\
+  const pathOf = (s) => s.replace(/^[^:/\\s]+\\/[^:/\\s]+:/, '');\n\
+\n\
+  const COLORS = ['text-sky-600', 'text-amber-600', 'text-emerald-600', 'text-fuchsia-600', 'text-indigo-600', 'text-rose-600', 'text-stone-500'];\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const measure = (win) => {\n\
+    const doc = win.document, out = [];\n\
+    for (const region of ['row', 'detail']) {\n\
+      const all = [...doc.querySelectorAll(`[data-props=\"${region}\"]`)].filter(e => shown(e.getBoundingClientRect()));\n\
+      const root = all.find(e => e.getAttribute('aria-selected') === 'true') || (region === 'detail' ? all[0] : null);\n\
+      if (!root) continue;\n\
+      const R = root.getBoundingClientRect(), found = new Map();\n\
+      const first = new Map();\n\
+      for (const el of root.querySelectorAll('[data-prop]')) {\n\
+        const r = placeOf(el), mid = r.left + r.width / 2;\n\
+        if (!shown(r) || mid < R.left || mid > R.right || el.querySelector('[data-prop]')) continue;\n\
+        const key = el.dataset.prop, item = el.closest('[data-prop-each]'), set = item?.dataset.propEach || '';\n\
+        let up = 0;\n\
+        if (item) {\n\
+          const t = item.getBoundingClientRect().top;\n\
+          if (!first.has(set)) first.set(set, { top: t, items: new Set() });\n\
+          first.get(set).items.add(item);\n\
+          up = t - first.get(set).top;\n\
+        }\n\
+        const held = found.get(key);\n\
+        if (held) { held.n++; held.els.push(el); continue; }\n\
+        const css = win.getComputedStyle(el);\n\
+        found.set(key, { key, n: 1, els: [el], each: set, x: r.left - R.left, y: r.top - R.top - up, w: Math.min(r.width, R.right - r.left), h: r.height,\n\
+          bold: +css.fontWeight >= 500, italic: css.fontStyle === 'italic' });\n\
+      }\n\
+ \n\
+      const slots = [...found.values()], edge = Math.min(...slots.map(s => s.x));\n\
+      for (const s of slots) s.x -= edge;\n\
+      if (slots.length) out.push({ region, w: Math.max(1, R.width - 2 * edge), slots, sets: Object.fromEntries([...first].map(([k, v]) => [k, v.items.size])) });\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+ \n\
+  const lines = (set) => {\n\
+    const out = [];\n\
+    for (const s of [...set.slots].sort((a, b) => a.y - b.y || a.x - b.x)) {\n\
+      const mid = s.y + s.h / 2, at = out.find(l => l.each === s.each && mid > l.top && mid < l.bottom && s.h < 120 && l.bottom - l.top < 120);\n\
+      if (at) at.slots.push(s); else out.push({ top: s.y, bottom: s.y + s.h, each: s.each, slots: [s] });\n\
+    }\n\
+    return out.map(l => ({ ...l, slots: l.slots.sort((a, b) => a.x - b.x) }));\n\
+  };\n\
+\n\
+ \n\
+\n\
+  const slotsFor = (model, item, filled) => {\n\
+    const fill = item?.fill || {}, has = item?.has || {}, src = model?.sources || [], out = {};\n\
+    const words = (s) => String(s || '').replace(/\\{(\\w+)\\}/g, (m, k) => (fill[k] == null ? m : fill[k]));\n\
+    for (const s of model?.slots || []) {\n\
+      const from = (s.from[item?.kind] || s.from.all || []).filter(f => !f.needs || has[f.needs]).map(f => {\n\
+        const at = src.findIndex(x => pathOf(x.source) === f.in), whole = at < 0 ? '' : src[at].source;\n\
+        const real = whole ? (filled?.(whole, fill) || [whole])[0] : '', cut = real.indexOf(':');\n\
+        return { source: whole, repo: cut > 0 ? real.slice(0, cut) : '', file: cut > 0 ? real.slice(cut + 1) : real, field: words(f.field), note: words(f.note), or: !!f.or, color: at < 0 ? '' : COLORS[at % COLORS.length] };\n\
+      });\n\
+      const last = /(?:^|[.\\]])([A-Za-z_]\\w*)(?:\\[\\])?$/.exec(from[0]?.field || '');\n\
+      out[s.key] = { key: s.key, name: s.name || (last && !/\\s/.test(from[0].field) ? last[1] : s.key), says: s.name || s.key, from };\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+  let ring = null;\n\
+  const unring = () => { if (!ring) return; cancelAnimationFrame(ring.raf); ring.box.remove(); ring.chip?.remove(); ring.off?.(); ring = null; };\n\
+  const frameAt = (win) => { if (win === window) return { left: 0, top: 0 }; try { return win.frameElement.getBoundingClientRect(); } catch { return { left: 0, top: 0 }; } };\n\
+  const drawRing = (win, els, { chip, color = '' } = {}) => {\n\
+    unring();\n\
+    const box = document.createElement('div');\n\
+    box.dataset.wireRing = ''; box.className = 'pointer-events-none fixed inset-0 z-[74] overflow-hidden';\n\
+    const on = els.filter(e => e.isConnected && shown(e.getBoundingClientRect())).slice(0, 40);\n\
+    box.innerHTML = on.map(() => '<div class=\"absolute rounded-md bg-primary/10 ring-3 ring-primary\"></div>').join('');\n\
+    document.body.append(box);\n\
+    ring = { box, els: on };\n\
+    if (chip && on.length) {\n\
+      const b = ring.chip = document.createElement('button');\n\
+      b.type = 'button'; b.dataset.wireChip = '';\n\
+      b.className = 'fixed z-[76] flex max-w-[calc(100vw-7rem)] cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-left text-sm text-primary-content shadow-lg';\n\
+      b.innerHTML = chip.html; b.addEventListener('click', (ev) => { ev.stopPropagation(); unring(); chip.back(); });\n\
+      document.body.append(b);\n\
+      const away = (ev) => { if (!b.contains(ev.target)) unring(); };\n\
+      setTimeout(() => { if (ring?.chip === b) { document.addEventListener('click', away, true); ring.off = () => document.removeEventListener('click', away, true); } }, 50);\n\
+    }\n\
+    const follow = () => {\n\
+      if (!ring || ring.box !== box) return;\n\
+      if (!on.some(e => e.isConnected)) return unring();\n\
+      const o = frameAt(win);\n\
+      on.forEach((e, i) => {\n\
+        const r = placeOf(e), d = box.children[i], p = 2;\n\
+        const l = Math.max(p, r.left - p), t = Math.max(p, r.top - p), w = Math.min(win.innerWidth - p, r.right + p) - l, h = Math.min(win.innerHeight - p, r.bottom + p) - t;\n\
+        d.style.cssText = `left:${o.left + l}px;top:${o.top + t}px;width:${Math.max(0, w)}px;height:${Math.max(0, h)}px`;\n\
+        d.hidden = !shown(r) || w <= 0 || h <= 0;\n\
+      });\n\
+      const c = ring.chip;\n\
+      if (c) {\n\
+ \n\
+        const h = c.offsetHeight, low = window.innerHeight - h - 48, last = placeOf(chip.of || on[0]);\n\
+        c.style.left = '12px';\n\
+        c.style.top = (last.height < 90 && o.top + last.bottom > low - 8 && o.top + last.top < low + h ? 12 : low) + 'px';\n\
+      }\n\
+      ring.raf = requestAnimationFrame(follow);\n\
+    };\n\
+    follow();\n\
+  };\n\
+\n\
+\n\
+  let again = '';\n\
+  const mount = (host, { win = window, model, item, filled, source, aside, show, back }) => {\n\
+    let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false;\n\
+    const boxes = (key) => [...host.querySelectorAll(`[data-wire=\"${key}\"]`)];\n\
+\n\
+\n\
+    const fieldOf = (k) => { const f = slots[k]?.from[0]; return f?.field ? f.source + ' ' + f.field : ''; };\n\
+    const kin = (key) => {\n\
+      const home = regions.filter(r => r.slots.some(s => s.key === key)), f = fieldOf(key);\n\
+      return [key, ...regions.filter(r => !home.includes(r)).flatMap(r => r.slots.map(s => s.key)).filter(k => f && fieldOf(k) === f)];\n\
+    };\n\
+    const elsOf = (key) => { const ks = kin(key); return regions.flatMap(r => r.slots.filter(s => ks.includes(s.key)).flatMap(s => s.els)); };\n\
+\n\
+    const mark = (key, file) => {\n\
+      const ks = key ? kin(key) : [];\n\
+      host.querySelectorAll('[data-wire]').forEach(b => {\n\
+        const on = key ? ks.includes(b.dataset.wire) : !!file && slots[b.dataset.wire]?.from.some(f => f.source === file);\n\
+        b.toggleAttribute('data-on', on);\n\
+      });\n\
+      source?.(key ? (slots[key]?.from || []).map(f => f.source) : []);\n\
+    };\n\
+    const hover = (key) => { if (open || lit === key) return; lit = key; mark(key); key ? drawRing(win, elsOf(key)) : unring(); };\n\
+    const closeTip = () => { held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
+\n\
+    const box = (s, w) => {\n\
+      const d = slots[s.key] || { name: s.key, from: [] }, tall = s.h > 90;\n\
+      const files = [...new Map(d.from.filter(f => !f.or && f.color).map(f => [f.source, f])).values()];\n\
+      return `<button type=\"button\" data-wire=\"${esc(s.key)}\" aria-label=\"${esc(d.name + ', ' + d.says)}\" style=\"flex:${Math.max(1, Math.round(100 * s.w / w))} 1 auto${tall ? ';min-height:' + Math.round(Math.min(150, 64 + s.h / 8)) + 'px' : ''}\"\n\
+        class=\"inline-flex min-w-0 max-w-full cursor-pointer ${tall ? 'items-start pt-1.5' : 'items-center'} gap-1 rounded border border-base-300 bg-base-100 px-1.5 py-0.5 text-left text-[13px] leading-5 pointer-coarse:min-h-9 hover:border-primary data-on:border-primary data-on:bg-primary/10 data-on:ring-1 data-on:ring-primary\">\n\
+        ${files.map(f => `<i class=\"ph-fill ph-circle text-[8px] ${tall ? 'mt-1.5' : ''} ${f.color}\" aria-hidden=\"true\"></i>`).join('')}<span class=\"truncate ${s.bold ? 'font-semibold' : ''} ${s.italic ? 'italic' : ''}\">${esc(d.name)}</span>${s.n > 1 && !s.each ? `<span class=\"text-xs tabular-nums text-base-content/60\">×${s.n}</span>` : ''}</button>`;\n\
+    };\n\
+\n\
+    const line = (l, w) => {\n\
+      let x = 0, h = '';\n\
+      for (const s of l.slots) {\n\
+        const gap = Math.round(100 * (s.x - x) / w);\n\
+        if (gap > 3 && s.x - x > 20) h += `<span aria-hidden=\"true\" style=\"flex:${gap} 1 0\"></span>`;\n\
+        h += box(s, w); x = s.x + s.w;\n\
+      }\n\
+      const rest = Math.round(100 * (w - x) / w);\n\
+      return `<div class=\"flex flex-wrap items-center gap-1\">${h}${rest > 3 ? `<span aria-hidden=\"true\" style=\"flex:${rest} 1 0\"></span>` : ''}</div>`;\n\
+    };\n\
+    const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'] };\n\
+    const draw = () => {\n\
+      if (dead) return;\n\
+      regions = measure(win);\n\
+      const it = item?.() || null;\n\
+      slots = slotsFor(model(), it, filled);\n\
+      const next = JSON.stringify([it?.kind, it?.fill, slots, regions.map(r => [r.region, Math.round(r.w), r.sets, r.slots.map(s => [s.key, s.n, Math.round(s.x / 8), Math.round(s.y / 8), Math.round(s.w / 8), Math.round(s.h / 8)])])]);\n\
+      if (next === sig) return;\n\
+      sig = next;\n\
+      const was = open; closeTip();\n\
+      host.hidden = !regions.length;\n\
+      host.innerHTML = regions.map(r => {\n\
+        const [icon, name] = REGION[r.region];\n\
+        let html = '', set = '';\n\
+        for (const l of lines(r)) {\n\
+          if (l.each !== set) { if (set) html += '</div></div>'; set = l.each;\n\
+            if (set) html += `<div class=\"flex items-start gap-1.5\">${r.sets[set] > 1 ? `<span class=\"order-last w-7 pt-1 text-xs tabular-nums text-base-content/60\">×${r.sets[set]}</span>` : ''}<div class=\"min-w-0 grow space-y-1 border-l-2 border-base-300 pl-1.5\">`; }\n\
+          html += line(l, r.w);\n\
+        }\n\
+        if (set) html += '</div></div>';\n\
+        return `<div data-wire-region=\"${r.region}\"><div class=\"flex items-center gap-1.5 pb-1 text-[13px] font-medium\"><i class=\"ph ${icon} text-base text-base-content/60\" aria-hidden=\"true\"></i>${name}</div>\n\
+          <div class=\"space-y-1 rounded-lg border border-base-300 bg-base-200/50 p-1.5\">${html}</div></div>`;\n\
+      }).join('');\n\
+      if (was && boxes(was)[0]) pick(was, boxes(was)[0], false);\n\
+\n\
+      const to = again; again = '';\n\
+      if (to) setTimeout(() => { const b = !dead && !open && boxes(to)[0]; if (b) pick(to, b, false); }, 400);\n\
+    };\n\
+\n\
+\n\
+    const tipHtml = (d, now, hidden) => `\n\
+      <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
+        ${hidden ? `<button type=\"button\" data-wire-show class=\"btn btn-primary btn-sm shrink-0 font-normal pointer-coarse:h-11\"><i class=\"ph ph-crosshair text-base\" aria-hidden=\"true\"></i>Show on the page</button>` : ''}</div>\n\
+      <div class=\"space-y-2.5 px-3 py-2.5 text-[13px]\">\n\
+        ${now ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
+        ${d.from.map(f => `<div data-wire-from>\n\
+          ${f.or ? '<div class=\"text-base-content/60\">where that is empty</div>' : ''}\n\
+          ${f.file ? `<a class=\"flex items-start gap-1.5 hover:text-primary\" target=\"_blank\" rel=\"noopener\" ${f.repo && !/[{]/.test(f.repo + f.file) ? `href=\"${esc(window.RepoAddress?.github?.blob?.(f.repo, 'main', f.file) || '')}\"` : ''}>\n\
+            <i class=\"ph-fill ph-circle mt-1.5 shrink-0 text-[10px] ${f.color}\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block break-all font-mono\">${esc(f.file)}</span><span class=\"block text-base-content/60\">${esc(f.repo)}</span></span></a>` : ''}\n\
+          ${f.field ? `<div class=\"flex items-start gap-1.5 pt-0.5\"><i class=\"ph ph-brackets-curly mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Property\"></i><span class=\"min-w-0 break-words font-medium ${/\\s/.test(f.field) ? '' : 'font-mono'}\">${esc(f.field)}</span></div>` : ''}\n\
+          ${f.note ? `<div class=\"pt-0.5 text-base-content/70 ${f.file ? 'pl-[22px]' : ''}\">${esc(f.note)}</div>` : ''}</div>`).join('') || '<p>No source is declared for this value.</p>'}\n\
+      </div>`;\n\
+    const pick = (key, from, scroll = true) => {\n\
+      const same = open === key;\n\
+      closeTip();\n\
+      if (same) return;\n\
+      open = key; lit = '';\n\
+      const d = slots[key] || { name: key, says: key, from: [] }, els = elsOf(key), el = regions.findLast(r => r.slots.some(s => s.key === key))?.slots.find(s => s.key === key).els[0];\n\
+      if (scroll) el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });\n\
+      mark(key); drawRing(win, els);\n\
+      const cover = aside?.()?.getBoundingClientRect?.(), o = frameAt(win);\n\
+      const hid = !!cover && els.every(e => { const r = e.getBoundingClientRect(); return o.left + r.left + Math.min(r.width / 2, 60) > cover.left; });\n\
+      tip = document.createElement('div');\n\
+      tip.dataset.wireTip = key;\n\
+      tip.className = 'fixed z-[90] overflow-y-auto rounded-xl border border-base-300 bg-base-100 text-base-content shadow-xl';\n\
+      tip.innerHTML = tipHtml(d, (el?.innerText ?? el?.textContent ?? '').replace(/\\s+/g, ' ').trim(), hid);\n\
+      document.body.append(tip);\n\
+      window.PanelTip?.place(from, tip, { width: 328, gutter: 10, apply: true });\n\
+      held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], label: 'data property' });\n\
+      tip.querySelector('[data-wire-show]')?.addEventListener('click', () => {\n\
+        const file = d.from[0]?.file || '';\n\
+        closeTip(); show?.();\n\
+        el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });\n\
+        drawRing(win, els, { chip: { of: el, html: `<i class=\"ph ph-arrow-u-up-left text-lg\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block font-semibold\">${esc(d.name)}</span>${file ? `<span class=\"block truncate opacity-90\">${esc(file)}</span>` : ''}</span>`, back: () => { again = key; back?.(); } } });\n\
+      });\n\
+    };\n\
+\n\
+    const onClick = (ev) => { const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b); };\n\
+    const over = (ev) => { if (ev.pointerType !== 'touch') hover(ev.target.closest('[data-wire]')?.dataset.wire || ''); };\n\
+    const leave = () => hover('');\n\
+\n\
+    const onPage = (ev) => {\n\
+      if (open || ev.pointerType === 'touch' || host.contains(ev.target)) return;\n\
+      const el = ev.target.closest?.('[data-props] [data-prop]'), key = el && elsOf(el.dataset.prop).includes(el) ? el.dataset.prop : '';\n\
+      if (key !== lit) { lit = key; mark(key); unring(); }\n\
+    };\n\
+    host.addEventListener('click', onClick); host.addEventListener('pointerover', over); host.addEventListener('pointerleave', leave);\n\
+    win.document.addEventListener('pointerover', onPage);\n\
+\n\
+ \n\
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => { draw(); timer = setTimeout(draw, 500); }, 120); };\n\
+    const MO = win.MutationObserver;\n\
+    if (MO) {\n\
+      seen = new MO(ms => { if (ms.some(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && !t.closest('[data-fab-viewport],[data-wire-ring],[data-wire-tip],[data-wire-chip]') && t !== document.body; })) later(); });\n\
+      seen.observe(win.document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'data-props'] });\n\
+    }\n\
+    win.addEventListener('resize', later);\n\
+    draw();\n\
+    return { draw, mark, get open() { return open; },\n\
+      destroy() { dead = true; clearTimeout(timer); seen?.disconnect(); win.removeEventListener('resize', later); win.document.removeEventListener('pointerover', onPage); if (tip || lit) { closeTip(); unring(); } host.replaceChildren(); } };\n\
+  };\n\
+\n\
+  window.DataWireframe = { mount, measure, lines, slotsFor, COLORS, unring };\n\
 })();\n\
 ",
   "lib/kits/dated-store.js": "\n\
@@ -116752,7 +117250,15 @@ window.FabData = {\n\
                         this.failed = !!D && !this.tabs.length && D.modelsFailed(); this.bare = !D || !this.tabs.length && D.modelsLoaded();\n\
                         const m = D ? D.modelFor(id, this.pick ?? at) : null;\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
-                        this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; },\n\
+                        this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; this.wired(D, id, mine); },\n\
+                      // The drawing of the item on screen, for a model with slots (kits/data-wireframe.js).\n\
+                      wire: null, drawn: '', lit: [], dead: false, wired(D, id, mine) {\n\
+                        const key = mine && this.m?.slots?.length && !this.pick ? id + ' ' + this.m.tab : '';\n\
+                        if (key === this.drawn) { this.wire?.draw(); return; }\n\
+                        this.wire?.destroy(); this.wire = null; this.drawn = key;\n\
+                        if (key) this.drawWire(this.$refs.wire, D, () => this.m, (at) => { this.lit = at; }).then(w => { if (this.dead || this.drawn !== key) w?.destroy(); else this.wire = w; }); },\n\
+                      destroy() { this.dead = true; this.wire?.destroy(); },\n\
+                      dot(s) { return this.wire && this.m ? window.DataWireframe.COLORS[this.m.sources.findIndex(x => x.source === s.source) % window.DataWireframe.COLORS.length] : ''; },\n\
                       name: '', page: false, file: '', own: null, files: false,\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
@@ -116790,6 +117296,7 @@ window.FabData = {\n\
                                 @click=\"pick = t.tab\" x-text=\"label(t)\"></button>\n\
                       </template>\n\
                     </div>\n\
+                    <div x-ref=\"wire\" x-show=\"drawn\" class=\"space-y-3 pt-1 pb-3\" data-fab-data-wire></div>\n\
                     <template x-if=\"own\">\n\
                       <div class=\"space-y-2 pb-2\" data-fab-data-record>\n\
                         <div>\n\
@@ -116844,8 +117351,9 @@ window.FabData = {\n\
                           <div data-fab-data-sources :data-group=\"g.k\">\n\
                             <div class=\"text-[13px] font-medium border-t border-base-200 pt-2\" x-text=\"g.label\"></div>\n\
                             <template x-for=\"s in g.items\" :key=\"s.source\">\n\
-                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\" data-fab-data-source :data-role=\"s.role\" :data-state=\"s.state\">\n\
-                                <i class=\"ph text-base shrink-0 mt-0.5 text-base-content/50\" :class=\"icon(s)\" :data-title-tip=\"kind(s)\" :aria-label=\"kind(s)\"></i>\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\" data-fab-data-source :data-role=\"s.role\" :data-state=\"s.state\"\n\
+                                   :class=\"lit.includes(s.source) && 'rounded bg-primary/10'\" @pointerenter=\"wire?.mark('', s.source)\" @pointerleave=\"wire?.mark(wire.open)\">\n\
+                                <i class=\"ph shrink-0\" :class=\"dot(s) ? 'ph-fill ph-circle mt-1.5 mx-0.5 text-[12px] ' + dot(s) : 'text-base mt-0.5 text-base-content/50 ' + icon(s)\" :data-title-tip=\"kind(s)\" :aria-label=\"kind(s)\"></i>\n\
                                 <div class=\"grow min-w-0\">\n\
                                   <template x-for=\"n in names(s)\" :key=\"n\"><div class=\"font-mono text-[13px] break-all\" x-text=\"n\"></div></template>\n\
                                   <div class=\"text-[12px] text-base-content/55 flex flex-wrap gap-x-2\">\n\
@@ -116911,6 +117419,15 @@ window.FabData = {\n\
         }\n\
       },\n\
       get fillingsShown() { return this.fillingsAll ? this.fillings : this.fillings.slice(0, 5); },\n\
+      async drawWire(host, D, model, source) {\n\
+        try {\n\
+          const W = await this._need('kits/data-wireframe.js', 'DataWireframe');\n\
+          await this._need('kits/panel-tip.js', 'PanelTip');\n\
+          if (!host?.isConnected) return null;\n\
+          return W.mount(host, { model, source, item: () => D.itemOf(), filled: D.filled, aside: () => host.closest('[data-fab-data-pane]'),\n\
+            show: () => this.close(), back: () => { this.activeTab = 'data'; this.open = true; } });\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-data.js', why: 'The drawing of the page is left out of the Data tab' }); return null; }\n\
+      },\n\
  \n\
       srcRepo(s) { const i = s.source.indexOf(':'); return s.kind === 'file' && i > 0 ? s.source.slice(0, i) : ''; },\n\
       srcPath(s) { const i = s.source.indexOf(':'); return s.kind === 'file' && i > 0 ? s.source.slice(i + 1) : s.source; },\n\
@@ -117269,7 +117786,7 @@ window.FabDrawer = {\n\
 \n\
 \n\
           <div x-init=\"_crumbD('d:body')\"\n\
-               class=\"flex-1 min-h-0 bg-base-100 border-l border-base-300 shadow-2xl flex flex-col pointer-events-auto overscroll-contain\">\n\
+               class=\"flex-1 min-h-0 bg-base-100 border-l border-primary/35 shadow-2xl flex flex-col pointer-events-auto overscroll-contain\">\n\
 \n\
 \n\
 \n\
@@ -117388,6 +117905,7 @@ window.FabDrawer = {\n\
                 <button x-show=\"activeTab === 'traffic'\" @click=\"refreshTraffic()\" class=\"btn btn-ghost btn-xs btn-square\" data-title-tip=\"Re-read the meters\" aria-label=\"Re-read\">\n\
                   <i class=\"ph ph-arrows-clockwise\"></i>\n\
                 </button>\n\
+                <span data-fab-drawer-slot class=\"size-9 shrink-0 rounded-xl pointer-events-none\" aria-hidden=\"true\"></span>\n\
               </div>\n\
             </header>\n\
 \n\
@@ -117429,11 +117947,74 @@ window.FabDrawer = {\n\
 \n\
 \n\
 \n\
-            <div data-fab-allowances hidden class=\"shrink-0\"\n\
-                 x-effect=\"$el.toggleAttribute('data-active', open); $dispatch('wt:allowance-drawer')\"></div>\n\
+            <div data-fab-allowances data-native=\"1\" :hidden=\"!allowanceVisible\" class=\"shrink-0 border-t border-base-300 bg-base-100\"\n\
+                 x-effect=\"$el.toggleAttribute('data-active', open); $dispatch('wt:allowance-drawer')\">\n\
+              <div x-show=\"allowanceOpen &amp;&amp; allowanceState === 'ready'\" x-cloak\n\
+                   class=\"max-h-[35dvh] overflow-auto overscroll-contain px-3 py-2.5 border-b border-base-300 text-xs leading-snug\"\n\
+                   role=\"region\" aria-label=\"Allowance details\" data-fab-allowance-panel>\n\
+                <div class=\"flex items-center justify-between gap-2 mb-1.5\">\n\
+                  <span class=\"font-semibold text-[13px]\" x-text=\"allowanceTitle(allowanceOpen) + ' allowance'\"></span>\n\
+                  <button type=\"button\" @click=\"allowanceOpen = ''\" class=\"btn btn-ghost btn-xs btn-square\" aria-label=\"Close allowance details\">\n\
+                    <i class=\"ph ph-x\"></i>\n\
+                  </button>\n\
+                </div>\n\
+                <template x-for=\"row in allowanceRows(allowanceOpen)\" :key=\"row.id\">\n\
+                  <div class=\"mb-2 last:mb-0\">\n\
+                    <div class=\"flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5\">\n\
+                      <span class=\"font-semibold\" x-text=\"row.labelText\"></span>\n\
+                      <span x-text=\"row.expired ? 'Reset passed' : row.usedText\"></span>\n\
+                      <span class=\"ml-auto text-[11px] text-base-content/55\" x-text=\"row.resetText\"></span>\n\
+                    </div>\n\
+                    <div class=\"relative h-1.5 rounded-full bg-base-200 mt-1 overflow-visible\">\n\
+                      <span x-show=\"!row.expired\" class=\"block h-1.5 rounded-full\"\n\
+                            :style=\"row.barStyle\"></span>\n\
+                      <span x-show=\"row.tick !== null &amp;&amp; !row.expired &amp;&amp; row.used > row.tick &amp;&amp; row.used < 90\"\n\
+                            class=\"absolute top-0 h-1.5 rounded-r-full bg-warning\"\n\
+                            :style=\"row.extraStyle\"></span>\n\
+                      <span x-show=\"row.tick !== null\" class=\"absolute -top-0.5 h-2.5 w-[1.5px] rounded-full bg-base-content\"\n\
+                            :style=\"row.tickStyle\"></span>\n\
+                    </div>\n\
+                    <div x-show=\"row.tick !== null\" class=\"text-[11px] text-base-content/55 mt-0.5\"\n\
+                         x-text=\"Math.round(row.tick) + '% of the period has elapsed.'\"></div>\n\
+                  </div>\n\
+                </template>\n\
+                <div x-show=\"!allowanceRows(allowanceOpen).length\" class=\"text-[11px] text-base-content/60\"\n\
+                     x-text=\"allowanceNotice(allowanceOpen) || 'No usage reading available.'\"></div>\n\
+                <div x-show=\"allowanceAge(allowanceOpen)\" class=\"text-[11px] text-base-content/55 mt-1.5\"\n\
+                     x-text=\"allowanceAge(allowanceOpen)\"></div>\n\
+              </div>\n\
+              <div x-show=\"allowanceState === 'ready'\" class=\"grid grid-cols-3 divide-x divide-base-300\"\n\
+                   role=\"group\" aria-label=\"Subscription allowances used\" data-fab-allowance-meters>\n\
+                <template x-for=\"p in allowanceSummaries\" :key=\"p.key\">\n\
+                  <button type=\"button\" @click=\"allowanceOpen = allowanceOpen === p.key ? '' : p.key\"\n\
+                          :aria-expanded=\"allowanceOpen === p.key\"\n\
+                          :aria-label=\"p.ariaLabel\"\n\
+                          class=\"min-w-0 flex flex-col justify-center gap-1 h-8 px-2 text-left transition-colors hover:bg-base-200/70\"\n\
+                          :class=\"allowanceOpen === p.key ? 'bg-base-200' : ''\">\n\
+                    <span class=\"flex items-baseline gap-1 text-[11px] leading-none whitespace-nowrap\">\n\
+                      <b class=\"font-semibold\" x-text=\"p.title\"></b>\n\
+                      <small class=\"text-[9.5px] text-base-content/55\" x-text=\"p.period\"></small>\n\
+                      <strong class=\"ml-auto font-bold tabular-nums\" x-text=\"p.value\"></strong>\n\
+                    </span>\n\
+                    <span class=\"relative block h-1 rounded-full bg-base-200 w-full\" aria-hidden=\"true\">\n\
+                      <span x-show=\"!p.empty &amp;&amp; !p.expired\" class=\"block h-1 rounded-full\"\n\
+                            :style=\"p.barStyle\"></span>\n\
+                      <span x-show=\"p.tick !== null &amp;&amp; !p.expired &amp;&amp; p.used > p.tick &amp;&amp; p.used < 90\"\n\
+                            class=\"absolute top-0 h-1 rounded-r-full bg-warning\"\n\
+                            :style=\"p.extraStyle\"></span>\n\
+                      <span x-show=\"p.tick !== null\" class=\"absolute -top-0.5 h-2 w-[1.5px] rounded-full bg-base-content\"\n\
+                            :style=\"p.tickStyle\"></span>\n\
+                    </span>\n\
+                  </button>\n\
+                </template>\n\
+              </div>\n\
+              <button type=\"button\" x-show=\"allowanceState === 'error' || allowanceState === 'missing'\"\n\
+                      @click=\"loadAllowances(true)\"\n\
+                      class=\"w-full h-8 text-[11px] text-base-content/60 hover:bg-base-200/70 text-center\"\n\
+                      x-text=\"allowanceState === 'missing' ? 'Account usage not published yet · Retry' : 'Usage unavailable · Retry'\"></button>\n\
+            </div>\n\
             <nav data-fab-dock aria-label=\"Favorite links\"\n\
-                 :class=\"dockBridgeUrl ? 'pr-14! pl-1! gap-0! [&_a]:px-0! [&_a]:grow [&_div]:grow' : ''\"\n\
-                 class=\"shrink-0 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-t border-base-300 bg-base-100 pl-2 pr-2 pt-1 pb-[max(0.32rem,env(safe-area-inset-bottom,0px))]\">\n\
+                 class=\"shrink-0 flex items-center justify-between gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-t border-base-300 bg-base-100 px-2 pt-1 pb-[max(0.32rem,env(safe-area-inset-bottom,0px))]\">\n\
               <div class=\"inline-flex items-center gap-0.5 shrink-0\">\n\
                 <a :href=\"homeUrl\" @click.prevent=\"goHome()\" aria-label=\"Web Tools\" data-title-tip=\"Open Web Tools\" data-fab-dock-home\n\
                    class=\"${DOCK_CLS}\">\n\
@@ -117466,7 +118047,18 @@ window.FabDrawer = {\n\
             <div x-init=\"_crumbD('d:end')\" class=\"hidden\"></div>\n\
             </div>` };\n\
   },\n\
-  joined() { this._typeLayers(this.layers, window); },\n\
+  joined() {\n\
+    this._typeLayers(this.layers, window);\n\
+    if (this.open) {\n\
+      this._syncDrawerSlot?.(true);\n\
+      this.loadAllowances?.();\n\
+    }\n\
+  },\n\
+  tokenChanged() {\n\
+    this._allowanceAt = 0;\n\
+    if (window.TOKEN) { if (this.open) this.loadAllowances?.(true); }\n\
+    else { this.allowanceState = 'signed-out'; this.allowanceProviders = []; this.allowanceOpen = ''; }\n\
+  },\n\
   members() {\n\
  \n\
 \n\
@@ -117552,6 +118144,130 @@ window.FabDrawer = {\n\
         try { nav = (shell?.estateNav || []).find(n => n.view === view || (n.views || []).includes(view)) || null; } catch (e) {}\n\
         if (!nav) return pretty(view);\n\
         return nav.view === view ? nav.label : nav.label + ' › ' + pretty(view);\n\
+      },\n\
+      allowanceOpen: '',\n\
+      allowanceState: 'idle',\n\
+      allowanceProviders: [],\n\
+      allowanceObservedAt: '',\n\
+      _allowanceAt: 0,\n\
+      _allowanceBusy: false,\n\
+      get allowanceVisible() {\n\
+        return !!(window.TOKEN && (this.allowanceState === 'ready' || this.allowanceState === 'error' || this.allowanceState === 'missing'));\n\
+      },\n\
+      allowanceTitle(key) {\n\
+        return { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }[key] || key;\n\
+      },\n\
+      _allowanceColor(key) {\n\
+        return { claude: '#e57944', codex: '#079b78', gemini: '#4184ed' }[key] || '#64748b';\n\
+      },\n\
+      _allowancePeriod(m) {\n\
+        if (m === 10080) return 'Week';\n\
+        if (!m) return 'Quota';\n\
+        const DAY = 1440, HOUR = 60;\n\
+        if (m % DAY === 0) return (m / DAY) + 'd';\n\
+        if (m % HOUR === 0) return (m / HOUR) + 'h';\n\
+        return m + 'm';\n\
+      },\n\
+      _allowanceClock(t) {\n\
+        try { return new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }\n\
+        catch { return ''; }\n\
+      },\n\
+      _allowanceReading(key) {\n\
+        const now = Date.now();\n\
+        const p = (this.allowanceProviders || []).find(x => x?.provider === key) || null;\n\
+        const at = Date.parse(p?.observedAt || this.allowanceObservedAt || '');\n\
+        const old = !p || p.status !== 'available' || !Number.isFinite(at) || now - at > 35 * 60000 || at > now + 60000;\n\
+        const rows = [];\n\
+        for (const w of Array.isArray(p?.windows) ? p.windows.slice(0, 20) : []) {\n\
+          const used = w?.usedPercent;\n\
+          const reset = Date.parse(w?.resetsAt);\n\
+          if (!Number.isFinite(used) || used < 0 || used > 100 || !Number.isFinite(reset)) continue;\n\
+          const m = Number.isFinite(w.durationMinutes) && w.durationMinutes > 0 ? w.durationMinutes : null;\n\
+          const expired = reset <= now;\n\
+          const start = m ? reset - m * 60000 : NaN;\n\
+          const tick = old || expired || !m || !Number.isFinite(at) || at < start ? null : Math.max(0, Math.min(100, (now - start) * 100 / (reset - start)));\n\
+          const label = typeof w.label === 'string' ? w.label.slice(0, 100) : '';\n\
+          const account = !label || [key, 'all models'].includes(label.toLowerCase());\n\
+          const per = this._allowancePeriod(m);\n\
+          const barColor = old ? '#a2aec0' : used >= 90 ? '#dc4658' : this._allowanceColor(key);\n\
+          rows.push({\n\
+            id: w.id || (key + '-' + rows.length),\n\
+            m, used, reset, expired, account, tick, old, label,\n\
+            period: per,\n\
+            labelText: per + (account ? '' : ' · ' + label),\n\
+            usedText: +used.toFixed(1) + '% used',\n\
+            resetText: expired ? 'Awaiting reading' : 'Resets ' + this._allowanceClock(reset),\n\
+            barColor,\n\
+            barStyle: `width:${used}%;background:${barColor}`,\n\
+            extraStyle: tick !== null ? `left:${tick}%;width:${Math.max(0, used - tick)}%` : '',\n\
+            tickStyle: tick !== null ? `left:calc(${tick}% - 0.75px)` : '',\n\
+          });\n\
+        }\n\
+        rows.sort((a, b) => a.expired - b.expired || (b.m === 10080) - (a.m === 10080)\n\
+          || (a.m || Infinity) - (b.m || Infinity) || b.account - a.account || b.used - a.used);\n\
+        return { rows, at, old, notice: typeof p?.notice === 'string' ? p.notice : '' };\n\
+      },\n\
+      get allowanceSummaries() {\n\
+        return ['claude', 'codex', 'gemini'].map(key => {\n\
+          const title = this.allowanceTitle(key);\n\
+          const { rows, old } = this._allowanceReading(key);\n\
+          const first = rows[0] || null;\n\
+          const value = !first || first.expired ? '–' : Math.round(first.used) + '%' + (old ? '*' : '');\n\
+          const period = first?.expired ? 'Reset' : (first?.period === 'Week' ? '7d' : first?.period || 'N/A');\n\
+          const used = first?.used || 0;\n\
+          const tick = first?.tick ?? null;\n\
+          const barColor = first?.barColor || '#a2aec0';\n\
+          return {\n\
+            key, title, period, value,\n\
+            empty: !first,\n\
+            expired: !!first?.expired,\n\
+            used,\n\
+            tick,\n\
+            barColor,\n\
+            barStyle: `width:${used}%;background:${barColor}`,\n\
+            extraStyle: tick !== null ? `left:${tick}%;width:${Math.max(0, used - tick)}%` : '',\n\
+            tickStyle: tick !== null ? `left:calc(${tick}% - 0.75px)` : '',\n\
+            ariaLabel: title + ', ' + (!first ? 'Usage unavailable' : first.expired\n\
+              ? 'Waiting for a new reading' : first.period + ', ' + value + ' used' + (old ? ', last reading' : '')),\n\
+          };\n\
+        });\n\
+      },\n\
+      allowanceRows(key) { return this._allowanceReading(key).rows; },\n\
+      allowanceNotice(key) { return this._allowanceReading(key).notice; },\n\
+      allowanceAge(key) {\n\
+        const { rows, at, old } = this._allowanceReading(key);\n\
+        if (!old || !rows.length) return '';\n\
+        return Number.isFinite(at) ? '* Last reading · ' + this._allowanceClock(at) : '* Reading time unknown';\n\
+      },\n\
+      async loadAllowances(force = false) {\n\
+        if (!window.TOKEN || !window.GH) {\n\
+          this.allowanceState = 'signed-out';\n\
+          return;\n\
+        }\n\
+        const now = Date.now();\n\
+        if (this._allowanceBusy) return;\n\
+        if (!force && this.allowanceState === 'ready' && now - this._allowanceAt < 60000) return;\n\
+        this._allowanceBusy = true;\n\
+        if (this.allowanceState === 'idle') this.allowanceState = 'loading';\n\
+        try {\n\
+          const read = () => new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools-private', ref: 'background' })\n\
+            .get('state/account-usage.json', window.GH.FRESH);\n\
+          const res = window.GH.job\n\
+            ? await window.GH.job('Account usage: latest snapshot', force ? 'tap' : 'drawer', read)\n\
+            : await read();\n\
+          const data = JSON.parse(res.text);\n\
+          if (!data || !Array.isArray(data.providers)) throw new Error('unexpected account-usage shape');\n\
+          this.allowanceProviders = data.providers;\n\
+          this.allowanceObservedAt = data.observedAt || '';\n\
+          this.allowanceState = 'ready';\n\
+          this._allowanceAt = Date.now();\n\
+        } catch (e) {\n\
+          if (e?.status === 404 && !this.allowanceProviders.length) this.allowanceState = 'missing';\n\
+          else if (!this.allowanceProviders.length) this.allowanceState = 'error';\n\
+          this._allowanceAt = Date.now();\n\
+        } finally {\n\
+          this._allowanceBusy = false;\n\
+        }\n\
       },\n\
       dockMark(key) {\n\
         if (key === 'bridge') {\n\
@@ -121538,10 +122254,10 @@ window.FabLinks = {\n\
           const text = (await new window.GH({ repo: HUB, token, ref: 'main' }).get('docs/docs.csv')).text;\n\
           for (const r of window.Csv.rows(text)) if (r.path) listed.add(HUB + ':' + r.path);\n\
           hubRead = true;\n\
-        } catch (e) {}\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-links.js', why: 'The document index stands in for docs/docs.csv' }); }\n\
         try {\n\
           const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          const j = JSON.parse((await reg.get('state/docs.json')).text);\n\
+          const S = await this._need('kits/state-files.js', 'StateFiles'), { doc: j } = await S.read(reg, 'state/docs.json');\n\
           for (const [repo, e] of Object.entries(j.repos || {})) {\n\
             if (repo === HUB && hubRead) continue;\n\
             for (const [dir, files] of Object.entries((e && e.dirs) || {})) {\n\
@@ -121549,7 +122265,7 @@ window.FabLinks = {\n\
               for (const name of Object.keys(files)) listed.add(repo + ':' + (dir ? dir + '/' + name : name));\n\
             }\n\
           }\n\
-        } catch (e) {}\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-links.js', why: \"Another repository's document opens in the file view, not in Docs\" }); }\n\
         this._docsIdx = { held, listed };\n\
         this._docsIdxAt = Date.now();\n\
         return this._docsIdx;\n\
@@ -136205,7 +136921,7 @@ window.FabTuck = {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -138029,7 +138745,7 @@ window.FabTuck = {\n\
 \n\
 \n\
     const pill = name.pill != null && name.pill !== '';\n\
-    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : !o.wrap ? 'truncate' : o.tight ? 'line-clamp-2' : ''}\" data-title-tip=\"${esc(full)}\">`\n\
+    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : !o.wrap ? 'truncate' : o.tight ? 'line-clamp-2' : ''}\" data-title-tip=\"${esc(full)}\"${o.prop ? ` data-prop=\"${esc(o.prop)}\"` : ''}>`\n\
       + lead\n\
       + (pill\n\
         ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\
@@ -139527,7 +140243,7 @@ window.FabTuck = {\n\
   const sessionEmoji = (key) => (key ? '⛺' : '');\n\
 \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -158123,7 +158839,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -158165,12 +158881,12 @@ ${body.outerHTML}\n\
       const s = standing[m.name] || {}, dir = DIR + m.name + '/', reload = new Set((s.context || []).map(addressOf));\n\
       const resources = (m.resources || []).map(r => ({ ...r, label: labelOf(r.at), icon: iconOf(r.at), reloads: reload.has(r.at) }));\n\
       const has = (f) => files.includes(dir + f), own = (m.programs || []).map(n => programs[n] || { name: n, label: n, emoji: '' });\n\
-      return { name: m.name, member: true, label: s.label || m.label || m.name, emoji: s.emoji || m.emoji || '', icon: '', motto: m.motto || '', figure: m.figure || '',\n\
+      return { kind: 'member', name: m.name, member: true, label: s.label || m.label || m.name, emoji: s.emoji || m.emoji || '', icon: '', motto: m.motto || '', figure: m.figure || '',\n\
         line: m.motto || m.figure || '', under: own.map(p => p.label).join(', '), programs: own, session: s.session || '', resources,\n\
         tabs: [\n\
           has('role.md') && { k: 'role', n: 'Role', i: 'ph-identification-card', at: HOME + ':' + dir + 'role.md' },\n\
           resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
-          has('memory.md') && { k: 'memory', n: 'Memory', i: 'ph-brain', at: HOME + ':' + dir + 'memory.md' },\n\
+          has('memory.json') && { k: 'memory', n: 'Memory', i: 'ph-brain', at: HOME + ':' + dir + 'memory.json' },\n\
           m.sheet && { k: 'sheet', n: 'Sheet', i: 'ph-quotes', at: m.sheet },\n\
           m.agent && { k: 'agent', n: 'Subagent', i: 'ph-robot', at: HUB + ':skills/agents/' + m.agent.split(':').pop() + '.md' },\n\
         ].filter(Boolean) };\n\
@@ -158179,9 +158895,9 @@ ${body.outerHTML}\n\
 \n\
     const folk = new Set(members.map(m => m.name)), charter = (p) => HOME + ':programs/' + p + '/README.md';\n\
     const seat = (s, at, more) => {\n\
-      const reads = (s.context || []).map(addressOf), memory = reads.find(a => /\\/memory\\.md$/.test(a));\n\
+      const reads = (s.context || []).map(addressOf), memory = reads.find(a => /\\/memory\\.json$/.test(a));\n\
       const resources = reads.filter(a => a !== memory).map(a => ({ at: a, for: '', label: labelOf(a), icon: iconOf(a), reloads: true }));\n\
-      return { name: s.name, member: true, label: s.label || s.name, emoji: s.emoji || '', icon: '', motto: '', figure: '', line: '', under: '', session: s.session || '', resources, ...more,\n\
+      return { kind: 'program', name: s.name, member: true, label: s.label || s.name, emoji: s.emoji || '', icon: '', motto: '', figure: '', line: '', under: '', session: s.session || '', resources, ...more,\n\
         tabs: [\n\
           { k: 'role', n: 'Charter', i: 'ph-scroll', at },\n\
           resources.length && { k: 'resources', n: 'Resources', i: 'ph-books' },\n\
@@ -158190,13 +158906,13 @@ ${body.outerHTML}\n\
     };\n\
     const seats = [\n\
       ...(config?.programs || []).filter(p => p.session).map(p => seat(p, charter(p.name), { line: p.scope || p.note || '', programs: [programs[p.name]] })),\n\
-      ...(config?.standing || []).filter(s => !folk.has(s.name) && s.page).map(s => seat(s, addressOf(s.page.includes(':') ? s.page : HOME + ':' + s.page), { under: 'Domain', programs: programs.domain ? [programs.domain] : [] })),\n\
+      ...(config?.standing || []).filter(s => !folk.has(s.name) && s.page).map(s => seat(s, addressOf(s.page.includes(':') ? s.page : HOME + ':' + s.page), { kind: 'subject', under: 'Domain', programs: programs.domain ? [programs.domain] : [] })),\n\
     ];\n\
     const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks);\n\
 \n\
     const one = (row, at) => ({ emoji: '', icon: '', resources: [], programs: [], ...row, tabs: [{ k: 'doc', n: 'Document', i: 'ph-file-text', at }] });\n\
     const sheets = sheetsOf(readme).filter(s => !shown.has(HOME + ':' + DIR + s.file + '.md'));\n\
-    const sheet = (s) => one({ name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
+    const sheet = (s) => one({ kind: s.lens ? 'lens' : 'voice', name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
     const subs = agents.filter(a => a.kind === 'definition' && !shown.has(HUB + ':' + a.path));\n\
     return [\n\
       { key: 'cabinet', label: 'Cabinet', icon: 'ph-users-three', rows: cabinet },\n\
@@ -158205,7 +158921,7 @@ ${body.outerHTML}\n\
       { key: 'lenses', label: 'Analysis lenses', icon: 'ph-eyeglasses', rows: sheets.filter(s => s.lens).map(sheet) },\n\
       { key: 'agents', label: 'Subagents', icon: 'ph-robot', rows: subs.map(a => {\n\
         const name = a.id.split(':').pop();\n\
-        return one({ name, label: (name[0].toUpperCase() + name.slice(1)).replace(/-/g, ' '), line: a.role, under: a.team, icon: a.icon ? ICONS + a.icon : '' }, HUB + ':' + a.path);\n\
+        return one({ kind: 'agent', name, label: (name[0].toUpperCase() + name.slice(1)).replace(/-/g, ' '), line: a.role, under: a.team, icon: a.icon ? ICONS + a.icon : '' }, HUB + ':' + a.path);\n\
       }) },\n\
     ].filter(g => g.rows.length);\n\
   };\n\
@@ -174545,11 +175261,20 @@ window.ProgramTalk = {\n\
  \n\
 \n\
 \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
 \n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
-  const POOL = 4;\n\
+  const POOL = 8;\n\
   const TTL_MS = 60000;\n\
+  const AGENTS_BYTES = 8e6, MOST_BYTES = 60e6;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
@@ -174623,16 +175348,18 @@ window.ProgramTalk = {\n\
     return rec;\n\
   }\n\
 \n\
-  async function assemble(head, read, { pool = POOL } = {}) {\n\
+ \n\
+\n\
+  async function assemble(head, read, { pool = POOL, agents = true } = {}) {\n\
     if (!isSharded(head)) return head;\n\
-    const entries = head.shards;\n\
+    const entries = agents ? head.shards : head.shards.filter((e) => !agentsAlone(e));\n\
     const raws = new Array(entries.length);\n\
     let i = 0;\n\
     const worker = async () => {\n\
       while (i < entries.length) {\n\
         const n = i++, e = entries[n];\n\
         let got;\n\
-        try { got = await read(e.path); }\n\
+        try { got = await read(e.path, e); }\n\
         catch (err) {\n\
           if (err?.status === 404) got = null;\n\
           else throw new Error('Session shard ' + e.path + ' could not be read: ' + (err?.message || err));\n\
@@ -174646,10 +175373,25 @@ window.ProgramTalk = {\n\
     await Promise.all(Array.from({ length: Math.min(Math.max(1, pool), entries.length) }, worker));\n\
     const state = {};\n\
     for (let n = 0; n < raws.length; n++) {\n\
-      applyOps(state, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n])).ops);\n\
+      const { ops } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n]));\n\
+      if (!agents) delete ops.agents;\n\
+      applyOps(state, ops);\n\
       raws[n] = null;\n\
     }\n\
     return fullRecord(head, state);\n\
+  }\n\
+\n\
+  const bytesOf = (entries) => entries.reduce((n, e) => n + (e.bytes || 0), 0);\n\
+  const agentsAlone = (e) => Array.isArray(e.fields) && e.fields.length === 1 && e.fields[0] === 'agents';\n\
+ \n\
+  async function rowsOf(head, client, key) {\n\
+    if (!isSharded(head) || ALLOWED.has(key)) return assemble(head, fromClient(client));\n\
+    const all = bytesOf(head.shards), agents = bytesOf(head.shards.filter(agentsAlone));\n\
+    if (all - agents > MOST_BYTES) {\n\
+      throw Object.assign(new Error(`This session's record is ${window.Traffic.fmtBytes(all)}, too much to read without asking.`), { large: all, head: mark(ownerText(head), '__v_skip', true) });\n\
+    }\n\
+    if (agents <= AGENTS_BYTES) return assemble(head, fromClient(client));\n\
+    return mark(await assemble(head, fromClient(client), { agents: false }), '_left', agents);\n\
   }\n\
 \n\
   const REQUEST = /^\\s*<USER_REQUEST>([\\s\\S]*?)<\\/USER_REQUEST>/;\n\
@@ -174675,7 +175417,8 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
-  const fromClient = (client) => async (path) => (await client.bytes(path)).bytes;\n\
+\n\
+  const fromClient = (client) => async (path, entry) => entry?.bytes > 1e6 && client.rawBytes ? client.rawBytes(path) : (await client.bytes(path)).bytes;\n\
 \n\
 \n\
  \n\
@@ -174719,6 +175462,15 @@ window.ProgramTalk = {\n\
   const listing = (repo = STORE) => window.GH.once(LISTS, repo, async () => (await filesOf(repo))\n\
     .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path), { ttl: TTL_MS });\n\
 \n\
+\n\
+  const inMonth = (repo, month) => window.GH.once(LISTS, repo + ' ' + month, async () => {\n\
+    const dir = 'sessions/' + month, tree = await window.GH.found(asJob('files of ' + dir, () => clientOf(repo).req('git/trees/main:' + dir)));\n\
+    return tree?.truncated ? [] : (tree?.tree || []).filter((n) => n.type === 'blob').map((n) => dir + '/' + n.path);\n\
+  }, { ttl: TTL_MS });\n\
+\n\
+  const monthsOf = (day) => day ? [day.slice(0, 7).replace('-', '/')]\n\
+    : [0, 1].map((back) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7).replace('-', '/'); });\n\
+\n\
  \n\
  \n\
   const HELD = /^[^/]+\\/(\\d{4}\\/\\d{2}\\/\\d{4}-\\d{2}-\\d{2}-[0-9a-f]+\\.json)(\\.gz)?$/;\n\
@@ -174749,15 +175501,22 @@ window.ProgramTalk = {\n\
   async function locate(idOrPath, { repo = STORE, archive = true } = {}) {\n\
     const name = nameOf(idOrPath);\n\
     if (!name.short) return null;\n\
-    const hit = match(await listing(repo), name);\n\
-    if (hit.path) return { repo, path: hit.path, source: hit.path, archived: false };\n\
-    if (hit.many || !archive || repo !== STORE || !/^[0-9a-f]{6,}$/i.test(name.short)) return null;\n\
-    let map;\n\
-    try { map = await archived(); }\n\
-    catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
-    const place = map.get(match([...map.keys()], name).path) || null;\n\
-    if (place) ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place });\n\
-    return place;\n\
+\n\
+ \n\
+ \n\
+    const files = (await Promise.all(monthsOf(name.day).map((m) => inMonth(repo, m)))).flat();\n\
+    const everywhere = async () => match(await listing(repo), name);\n\
+    let hit = match(name.day ? files : files.filter((p) => p.endsWith(`-${name.short}.json`)), name);\n\
+    if (!hit.path && !name.day) hit = await everywhere();\n\
+    if (!hit.path && !hit.many && archive && repo === STORE && /^[0-9a-f]{6,}$/i.test(name.short)) {\n\
+      let map;\n\
+      try { map = await archived(); }\n\
+      catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
+      const place = map.get(match([...map.keys()], name).path);\n\
+      if (place) { ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place }); return place; }\n\
+    }\n\
+    if (!hit.path && !hit.many && name.day) hit = await everywhere();\n\
+    return hit.path ? { repo, path: hit.path, source: hit.path, archived: false } : null;\n\
   }\n\
 \n\
 \n\
@@ -174772,7 +175531,7 @@ window.ProgramTalk = {\n\
       if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');\n\
       bytes = await window.GzPayload.gunzipBytes(bytes);\n\
     }\n\
-    const rec = await assemble(JSON.parse(new TextDecoder().decode(bytes)), fromClient(g));\n\
+    const rec = await rowsOf(JSON.parse(new TextDecoder().decode(bytes)), g, keyOf(STORE, place.path));\n\
     mark(rec, '_archive', place);\n\
     if (!place.gzip) mark(rec, '_blob', place.sha);\n\
     if (place.size) mark(rec, '_size', place.size);\n\
@@ -174789,7 +175548,7 @@ window.ProgramTalk = {\n\
  \n\
 \n\
  \n\
-  const RECORDS = new Map(), ARCHIVED = new Map();\n\
+  const RECORDS = new Map(), ARCHIVED = new Map(), ALLOWED = new Set();\n\
   const keyOf = (repo, path) => JSON.stringify([repo, path]);\n\
   const mark = (rec, k, value) => { if (rec && typeof rec === 'object' && !Object.hasOwn(rec, k) && Object.isExtensible(rec)) Object.defineProperty(rec, k, { value }); return rec; };\n\
   const kept = (repo, path) => { const a = ARCHIVED.get(keyOf(repo, path)); return a && Date.now() - a.at < TTL_MS ? a.place : null; };\n\
@@ -174804,7 +175563,7 @@ window.ProgramTalk = {\n\
       if (!at) throw e;\n\
       return readStored(repo, at.path, false);\n\
     }\n\
-    const head = JSON.parse(file.text), rec = await assemble(head, fromClient(g));\n\
+    const head = JSON.parse(file.text), rec = await rowsOf(head, g, keyOf(repo, path));\n\
  \n\
  \n\
     if (file.sha) mark(rec, '_blob', file.sha);\n\
@@ -174829,6 +175588,8 @@ window.ProgramTalk = {\n\
     catch (e) { RECORDS.delete(key); throw e; }\n\
   }\n\
 \n\
+  const allow = (repo, path) => { ALLOWED.add(keyOf(repo, path)); RECORDS.delete(keyOf(repo, path)); };\n\
+\n\
 \n\
   const archiveLine = (place) => 'Reading from the archive'\n\
     + (place?.size ? ', ' + window.Traffic.fmtBytes(place.size) : '');\n\
@@ -174837,7 +175598,7 @@ window.ProgramTalk = {\n\
 \n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
-                           whole, read };\n\
+                           whole, read, allow };\n\
 })();\n\
 ",
   "lib/kits/session-render.js": "\n\
@@ -185021,7 +185782,7 @@ window.StageTransform = {\n\
   "lib/kits/state-files.js": "\n\
 \n\
  \n\
- \n\
+\n\
  \n\
 \n\
 \n\
@@ -196028,17 +196789,12 @@ window.StageTransform = {\n\
 \n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -196047,11 +196803,21 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
 \n\
  \n\
  \n\
  \n\
 \n\
+\n\
+\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -196134,6 +196900,7 @@ window.StageTransform = {\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
+      slots: [].concat(t?.slots || []).filter(s => s && s.key && s.from),\n\
     })).filter(t => t.row && t.sources.length);\n\
     return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
@@ -196271,6 +197038,7 @@ window.StageTransform = {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
+      if (entry.item !== undefined) held.item = entry.item;\n\
       if (entry.model !== undefined) {\n\
         const m = normModel(entry.model);\n\
         held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
@@ -196347,6 +197115,9 @@ window.StageTransform = {\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
       return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
+\n\
+    itemOf(id = api.modelId()) { try { return views.get(String(id))?.item?.() || null; } catch { return null; } },\n\
+    filled: filledIn,\n\
 \n\
     fill(id, values) {\n\
       const at = fills.get(String(id)) || {};\n\

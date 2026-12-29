@@ -639,6 +639,7 @@ export function createGitClient(realGH, gitDir, { batch: sharedBatch } = {}) {
     req: reqLocal,
     get: getLocal,
     rawText: rawTextLocal,
+    rawBytes: async (filePath, opts) => new TextEncoder().encode(await rawTextLocal(filePath, opts)),
     _blobBytes: readBlobBytes,
     branches: branchesLocal,
     branchesDatedSessions: branchesDatedSessionsLocal,

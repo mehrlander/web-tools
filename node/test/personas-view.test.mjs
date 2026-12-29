@@ -16,7 +16,7 @@ const readme = ['## Roster', '| Group | First | Second |', '| --- | --- | --- |'
   '### Data display', '| Persona | Sheet | Best for |', '| --- | --- | --- |', '| Darrell Huff | [huff.md](huff.md) | Misleading charts |'].join('\n');
 const agents = 'id,kind,team,path,icon,role\nportable:critic,definition,critic,skills/agents/critic.md,,Criticizes\n'
   + 'portable:closer,definition,panel,skills/agents/closer.md,i.svg,Closes\nx:reader,inline,,skills/x/SKILL.md,,Reads\n';
-const config = { programs: [{ name: 'words', label: 'Words', emoji: '🖋️', session: 'session_01Words', scope: 'the words', context: ['facets', HOME + ':programs/words/memory.md'] },
+const config = { programs: [{ name: 'words', label: 'Words', emoji: '🖋️', session: 'session_01Words', scope: 'the words', context: ['facets', HOME + ':programs/words/memory.json'] },
     { name: 'idle', label: 'Idle' }],
   standing: [{ name: 'hand', label: 'Hand', emoji: '📜', session: 'session_01Cast', page: 'personas/hand/role.md', context: [HUB + ':docs/house-policies.md'] }] };
 const tree = ['hand/persona.json', 'hand/role.md', 'diderot/persona.json', 'README.md', 'sparks.md', 'sagan.md'];
@@ -24,17 +24,18 @@ const gh = fakeGH({
   files: { [HOME + ':personas/hand/persona.json']: JSON.stringify(hand), [HOME + ':personas/README.md']: readme,
     [HOME + ':personas/diderot/persona.json']: JSON.stringify({ name: 'diderot', label: 'Diderot', emoji: '🗄️', figure: 'An editor.' }),
     [HOME + ':personas/sparks.md']: '# Sparks\n\n## Sagan\n\n*Wonder, then the evidence.*\n\nSheet: [sagan.md](sagan.md)\n', [HUB + ':docs/agents.csv']: agents,
-    ...Object.fromEntries(['personas/hand/role.md', 'personas/sagan.md', 'programs/words/README.md', 'programs/words/memory.md'].map(p => [HOME + ':' + p, '# A document'])) },
+    ...Object.fromEntries(['personas/hand/role.md', 'personas/sagan.md', 'programs/words/README.md'].map(p => [HOME + ':' + p, '# A document'])),
+    [HOME + ':programs/words/memory.json']: JSON.stringify({ insights: [], owner: [{ id: 'a1', text: 'Likes `short` rows.', seen: ['2026-12-24'] }], mistakes: [] }) },
   answers: { 'GET git/trees/main:personas': { tree: tree.map(path => ({ type: 'blob', path })) } },
 });
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/' });
 Object.assign(window, { TOKEN: 't', GH: gh.GH, // No strip: the kit then draws the picked card alone, which jsdom can lay out.
   gh: { load: async (p) => p === 'kits/swipe-deck.js' || runLib(window, 'lib/' + p) } });
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/alpineComponents/personas.js']);
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/kits/map-ui.js', 'lib/alpineComponents/personas.js']);
 Alpine.data('viewer', () => ({}));
-const app = window.__app = Alpine.reactive({ personaName: '', personaItem: '', personaTab: '', hasToken: () => true, estateConfigs: { [HOME]: config },
+const app = window.__app = Alpine.reactive({ personaName: '', personaItem: '', personaGroup: '', personaTab: '', hasToken: () => true, estateConfigs: { [HOME]: config },
   goPersona(name, tab = '') { this.personaName = name; this.personaTab = tab; },
-  goPersonas(item) { if (item) this.personaItem = item; this.personaName = ''; }, setPersonaItem(name) { this.personaItem = name; } });
+  goPersonas(item) { if (item) this.personaItem = item; this.personaName = ''; }, setPersonaItem(name) { this.personaItem = name; }, setPersonaGroup(key) { this.personaGroup = key; } });
 const { el, data: view } = await mount(window, 'personas()');
 await view.load();
 await until(() => el.querySelector('[data-persona-row]'), 'the list');
@@ -48,6 +49,19 @@ test('a persona is listed once, in the group its record puts it in', () => {
   assert.match(el.querySelector('[data-persona-row="sagan"]').textContent, /Wonder, then the evidence\./);
 });
 
+test('a pill holds the list to one group, and an unknown group shows every one', async () => {
+  const listed = () => [...el.querySelectorAll('[data-persona-row]')].map(b => b.dataset.personaRow);
+  const every = listed();
+  assert.deepEqual([...el.querySelectorAll('[data-persona-filter]')].map(b => b.dataset.personaFilter), ['', 'cabinet', 'programs', 'voices', 'lenses', 'agents']);
+  el.querySelector('[data-persona-filter="cabinet"]').click();
+  await until(() => listed().length === 2, 'the cabinet alone');
+  assert.deepEqual([listed(), app.personaGroup, view.item], [['diderot', 'hand'], 'cabinet', 'diderot']);
+  assert.equal(view.rowOf('sagan').name, 'sagan', 'a page outside the group still opens');
+  app.personaGroup = 'nope';
+  await until(() => listed().length === every.length, 'every group');
+  app.setPersonaGroup('');
+});
+
 const card = () => el.querySelector('[data-ls="body"]');
 test('a pick shows the persona under the list, and its card opens it as a page', async () => {
   await until(() => card()?.querySelector('[data-persona="diderot"]'), 'the first card');
@@ -59,7 +73,9 @@ test('a pick shows the persona under the list, and its card opens it as a page',
   const shown = card().querySelector('[data-persona="words"]');
   assert.deepEqual([...shown.querySelectorAll('[data-persona-tab]')].map(b => b.dataset.personaTab), ['role', 'resources', 'memory']);
   shown.querySelector('[data-persona-tab="memory"]').click();
-  await until(() => shown.querySelector(`[data-persona-file="${HOME}:programs/words/memory.md"]`), 'the memory');
+  await until(() => shown.querySelector('[data-memory-entry="a1"]'), 'the memory');
+  assert.match(shown.querySelector('[data-memory-list="owner"]').textContent, /The owner\s+Likes short rows\.\s+Dec 24/);
+  assert.equal(shown.querySelectorAll('[data-memory-list]').length, 1, 'an empty list is left out');
   assert.equal(app.personaTab, '', 'a card\'s tab stays out of the address');
   assert.match(el.querySelector('[data-persona-open]').getAttribute('href'), /view=personas&persona=words$/);
   el.querySelector('[data-persona-open]').click();

@@ -184,6 +184,7 @@ def context_docs(entry):
 def context_names(docs):
     """The documents as a session is told to read them."""
     return "; ".join(wording("context_skill").format(skill=d["skill"]) if d["skill"]
+                     else wording("context_memory").format(script=os.path.join(os.path.dirname(os.path.abspath(__file__)), "memory.py")) if d["path"].endswith("/memory.json")
                      else wording("context_document").format(label=d["label"]) for d in docs)
 
 

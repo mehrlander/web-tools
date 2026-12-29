@@ -1,7 +1,7 @@
 kind,command,path,title,role,use
 skill,/portable:default,skills/default/SKILL.md,default,,plugin
 skill,/portable:session-logging,skills/session-logging/SKILL.md,session-logging,,plugin
-skill,/portable:find-session,skills/find-session/SKILL.md,find-session,,plugin
+skill,/portable:find,skills/find/SKILL.md,find,,plugin
 skill,/portable:load-skill,skills/load-skill/SKILL.md,load-skill,,plugin
 skill,/portable:web-tools-app,skills/web-tools-app/SKILL.md,web-tools-app,,plugin
 skill,/portable:tree,skills/tree/SKILL.md,tree,,plugin
@@ -14,7 +14,7 @@ skill,/portable:sandbox-traps,skills/sandbox-traps/SKILL.md,sandbox-traps,,plugi
 skill,/portable:content-registry,skills/content-registry/SKILL.md,content-registry,,plugin
 skill,/portable:concept-index,skills/concept-index/SKILL.md,concept-index,,plugin
 skill,/portable:drop-link,skills/drop-link/SKILL.md,drop-link,,plugin
-skill,/portable:look-markers,skills/look-markers/SKILL.md,look-markers,,plugin
+skill,/portable:showing,skills/showing/SKILL.md,showing,,plugin
 skill,/portable:docent,skills/docent/SKILL.md,docent,,plugin
 skill,/portable:file-retrieval,skills/file-retrieval/SKILL.md,file-retrieval,,plugin
 skill,/portable:scour,skills/scour/SKILL.md,scour,,plugin

@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const call = (id, file, extra = {}) => ({ id, kind: 'documentation', open: true, file, base: 'main',
   question: 'Apply edits to ' + file + '?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }], ...extra });
@@ -29,7 +30,8 @@ window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 const released = [], answered = [];
 window.cfgAnswer = (id) => answered.push(id);
-window.GH = class { static FRESH = {}; static ago = () => '25d ago'; async get(path) { if (path === 'state/activity.json') return { text: JSON.stringify({ repos: ACTIVITY }) }; throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
+const gh = fakeGH({ files: { 'me/store:.web-tools.json': {}, 'me/store:state/activity.json': { repos: ACTIVITY } }, answers: { 'compare/**': 404 } });
+window.GH = gh.GH;
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
 // Two matters: one covers c1 whole and c2's one edit, the other c4; the
 // rest name none.
@@ -502,21 +504,21 @@ test('Newest first is the order a reader sees: a marked row leads, then the late
 });
 
 test('a file the row\'s own branch adds is not called ahead of main, nor is one whose branch could not be read, until a refresh asks again', async () => {
-  const c4 = CALLS.find((c) => c.id === 'c4'), was = c4.edits, get = window.GH.prototype.get, req = window.GH.prototype.req;
+  const c4 = CALLS.find((c) => c.id === 'c4'), was = c4.edits;
   c4.edits = [{ from: 'a', to: 'see [the new page](../new.md)' }];
-  let asked = 0, answer = async () => { throw Object.assign(new Error('500'), { status: 500 }); };
-  window.GH.prototype.get = async function (path) { return path === 'state/docs.json' ? { text: JSON.stringify({ repos: { 'mehrlander/web-tools': { dirs: { 'skills/x': { 'SKILL.md': [5, 's'] } } } } }) } : get.call(this, path); };
-  window.GH.prototype.req = async function (path) { if (!path.startsWith('compare/')) throw new Error('no'); asked++; return answer(); };
+  let asked = 0, answer = 500;
+  gh.files['me/store:state/docs.json'] = { repos: { 'mehrlander/web-tools': { dirs: { 'skills/x': { 'SKILL.md': [5, 's'] } } } } };
+  gh.answers['compare/**'] = () => { asked++; return answer; };
   const flags = () => data.heldRows.find((x) => x.id === 'c4').flags.length;
   try {
     await data.load(true);
     await until(() => /which files a branch adds/.test(data.leftOut), 'the failure to be said');
     assert.deepEqual([flags(), asked], [0, 1]);
-    answer = async () => ({ files: [] });
+    answer = { files: [] };
     await data.load(true);
     await until(() => flags() === 1, 'the flag, once the branch is known to lack it');
     assert.equal(asked, 2);
-  } finally { c4.edits = was; Object.assign(window.GH.prototype, { get, req }); await data.load(true); }
+  } finally { c4.edits = was; delete gh.files['me/store:state/docs.json']; gh.answers['compare/**'] = 404; await data.load(true); }
 });
 
 test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
@@ -578,24 +580,14 @@ test('readLanded() flushes landed in batches while keeping results and cache int
     edits: [{ from: `old-${i}`, to: `new-${i}` }],
   }));
   const origCalls = data.calls;
-  const origGH = window.GH;
-  const texts = Object.fromEntries(extra.map((_, i) => [`docs/batch-${i}.md`, `before old-${i} after`]));
-  window.GH = class {
-    static FRESH = {};
-    static ago = () => '25d ago';
-    async get(p) {
-      if (p === 'state/docs.json') return { text: JSON.stringify(INDEX) };
-      if (Object.prototype.hasOwnProperty.call(texts, p)) return { text: texts[p] };
-      throw Object.assign(new Error('no'), { status: 404 });
-    }
-    async req() { throw new Error('no'); }
-  };
-  let INDEX, landedUpdates = 0;
+  const text = (i, t) => { gh.files[`mehrlander/web-tools:docs/batch-${i}.md`] = `before ${t}-${i} after`; };
+  extra.forEach((_, i) => text(i, 'old'));
+  let landedUpdates = 0;
   const stopLanded = Alpine.watch(() => data.landed, () => { landedUpdates++; });
   try {
     data.calls = extra;
     data.landed = {};
-    INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
+    gh.files['me/store:state/docs.json'] = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
     await data.readDocIndex(true);
     window.localStorage.removeItem('web-tools:docs-held:landed');
     // Reset update counters after clearing.
@@ -608,7 +600,7 @@ test('readLanded() flushes landed in batches while keeping results and cache int
     assert.equal(landedUpdates, 0, 'unlanded edits left landed untouched');
 
     // Now simulate all 6 edits already landed on main.
-    for (let i = 0; i < 6; i++) texts[`docs/batch-${i}.md`] = `before new-${i} after`;
+    for (let i = 0; i < 6; i++) text(i, 'new');
     landedUpdates = 0;
     await data.readLanded(true);
     await tick(1);
@@ -623,7 +615,7 @@ test('readLanded() flushes landed in batches while keeping results and cache int
   } finally {
     stopLanded();
     data.calls = origCalls;
-    window.GH = origGH;
+    for (const k of Object.keys(gh.files)) if (/docs\/batch-|docs\.json/.test(k)) delete gh.files[k];
     await data.load(true);
   }
 });
