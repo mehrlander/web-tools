@@ -6662,7 +6662,7 @@
 ["docs/prototypes/session-companion-options.html",[
 ["header",[
 "A lineup (skills/design-sprint, \"Comparing working options\"), built",
-"2026-11-30 for the inquiry inquiries/session-companion-k7rm2q.md:",
+"2026-11-30 for the inquiry inquiries/session-companion-k7rm2q.json:",
 "three forms of a page that sits in a 420px Chrome split-screen column beside",
 "one Claude Code session. Each column is a static sketch populated by hand",
 "from the Sessions standing session (28cc5a0f) as its records stood at",
@@ -6670,7 +6670,7 @@
 "session record, the Gemini topics file, and user-calls/. Times are Pacific.",
 "The \"cleaned\" prompt line is written for the sketch, not produced by Gemini.",
 "Not app code; nothing here reads or writes."
-],[],["inquiries/session-companion-k7rm2q.md"]]
+],[],[]]
 ]],
 ["docs/prototypes/session-timeline.html",[
 ["comment",[
@@ -6771,14 +6771,14 @@
 ["docs/prototypes/talk-page-options.html",[
 ["header",[
 "An option page (skills/design-sprint, \"Comparing working options\"), built",
-"2026-11-30 for the inquiry inquiries/talk-pages-v7nh3z.md: three",
+"2026-11-30 for the inquiry inquiries/talk-pages-v7nh3z.json: three",
 "sketches of a Talk tab on the program view, populated with the real notes",
 "addressed to programs/sessions/README.md and programs/testing/README.md in",
 "web-tools-private notes/notes.jsonl as of that date. Notes marked \"sample\"",
 "were written for this page and exist in no store. The talk/run split and",
 "the section placings are made by hand here; no note carries them today.",
 "#v=a|b|c and &p=sessions|testing address one view, for screenshots."
-],[],["inquiries/talk-pages-v7nh3z.md","programs/sessions/README.md","programs/testing/README.md"]],
+],[],["programs/sessions/README.md","programs/testing/README.md"]],
 
 ["comment","The program view's head and tabs, as a frame for the sketch.",[],[]]
 ]],
@@ -11253,8 +11253,8 @@
 ["comment",[
 "The zone answers file drags only (data-own-drop=\"files\"). A link or",
 "dragged text passes through to the page, or to the app, whose cue",
-"then shows in place of this one (inquiries/app-link-drop-jur75f.md)."
-],[],["inquiries/app-link-drop-jur75f.md"]],
+"then shows in place of this one (inquiries/app-link-drop-jur75f.json)."
+],[],[]],
 
 ["comment","A FileList from a drop, browse, or file-paste. Honor `multiple`.",[],[]],
 
@@ -13650,7 +13650,7 @@
 "── A PAGE'S OWN DROP BUTTONS ─────────────────────────────────────────────",
 "The shape a page declares to add a button beside the launcher's two drop",
 "ears (Go and Open) while a link drag is in flight in the app",
-"(inquiries/drop-reception-ty6mwn.md in web-tools-private,",
+"(inquiries/drop-reception-ty6mwn.json in web-tools-private,",
 "question 4 (C)). One declaration is a plain object:",
 "",
 "  { id: 'pin', label: 'Pin to the board', icon: 'ph-push-pin' }",
@@ -13675,7 +13675,7 @@
 "A drop on a page's button reaches that page as the window event",
 "'web-tools:drop-button', detail { id, uri, text }: the link and the drag's",
 "plain text. The page receives it the same way framed or alone."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment","The declarations a window's own page makes, by both routes.",[],[]],
 
@@ -34060,8 +34060,8 @@
 ["comment",[
 "The Stage takes every file and text drag (data-own-drop), so the",
 "app's cue and dock zones stand down over it and the bench's",
-"own cue is the one lit (inquiries/app-link-drop-jur75f.md)."
-],[],["inquiries/app-link-drop-jur75f.md"]],
+"own cue is the one lit (inquiries/app-link-drop-jur75f.json)."
+],[],[]],
 
 ["comment",[
 "The Stage split is keyed to this view's CONTAINER, not the",
@@ -35873,13 +35873,13 @@
 "testing should make the owner wait before a commit, push, or merge.",
 "",
 "Grounded in the December 17-28, 2026 audit of web-tools pull requests",
-"(inquiries/testing-time-limits-a2lgga.md): 422 merged PRs, 101 deduped",
+"(inquiries/testing-time-limits-a2lgga.json): 422 merged PRs, 101 deduped",
 "change-caused failure episodes (44 gate-only, 23 static/convention, and",
 "34 runtime behavior), and 827 test files totaling 2,074.4 s of CPU time.",
 "",
 "Exports pure math and SVG rendering on window.TestWaitModel and registers",
 "Alpine.data('testWaitModel', ...) for the Map view's Tests tab."
-],[],["inquiries/testing-time-limits-a2lgga.md"]],
+],[],[]],
 
 ["comment",[
 "Piecewise-linear empirical catch-rate curve anchored to Testing's replay:",
@@ -47136,7 +47136,7 @@
 "A session title, a topic name or a turn headline on screen is somebody's",
 "writing, often a model's, and reads like a fact unless the view says so.",
 "The owner settled the rule on 2026-12-13 (web-tools-private",
-"inquiries/authored-categories-om9y7j.md, the call",
+"inquiries/authored-categories-om9y7j.json, the call",
 "071df7ff-authored-categories-plan): a title-tip on each authored label,",
 "its lead the kind and its text the author, the source and the time. Where",
 "the record does not settle the author, the tip says \"author not recorded\"",
@@ -47155,7 +47155,7 @@
 "     :data-title-tip-lead=\"s.tip.lead\" :data-title-tip-lead-icon=\"s.tip.icon\">",
 "",
 "Pure: no fetch, no DOM, no Alpine. Attaches to window.AuthoredTip."
-],["docs/subjects.csv"],["inquiries/authored-categories-om9y7j.md"]],
+],["docs/subjects.csv"],[]],
 
 ["comment",[
 "An ISO time as the tip shows it: day and minute, UTC, no seconds. A time",
@@ -60531,7 +60531,7 @@
 "FAB\"). The",
 "disc itself opens the reception card in the floor panel, which",
 "says what the link is before anything is done with it",
-"(inquiries/drop-reception-ty6mwn.md, a trial of its",
+"(inquiries/drop-reception-ty6mwn.json, a trial of its",
 "questions 1 (B), 2 (A), 3 (A) and 4 (C)). The app reads which",
 "from data-fab-drop at the drop (app/index.html, fabDropChoice).",
 "An invisible disc behind the ears keeps the pointer inside the",
@@ -60542,7 +60542,7 @@
 "No text hint stands beside the launcher while a link drag is in",
 "flight; the lit disc is the cue (the owner, 2026-12-08: remove",
 "\"Drop on the button\", keep the ears labelled)."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "THE DRAG WASH: while a link drag is in flight the page under the",
@@ -60557,7 +60557,7 @@
 "open or shut, and it is Stage: a link let go on it stages, even a",
 "Web Tools link (data-fab-drop 'stage'; the app's fabDropChoice,",
 "and _recvChoice off the app). The disc keeps 'info', the",
-"reception card (inquiries/drop-reception-ty6mwn.md in",
+"reception card (inquiries/drop-reception-ty6mwn.json in",
 "web-tools-private, question 6 (B)).",
 "",
 "OPEN, the whole panel is the target, and its drop face says so:",
@@ -60581,7 +60581,7 @@
 "after the pointer leaves it (floorSink), or as the drag ends",
 "anywhere else; a drop in it holds it up until the Stage page",
 "opens on what staged (floorRelease)."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "Read after the tree's other components have run their init, so the app's",
@@ -60725,7 +60725,7 @@
 ["comment","A web address, which Open can leave the app for.",[],[]],
 
 ["comment",[
-"THE CARD'S ACTIONS, BY KIND (inquiries/drop-reception-ty6mwn.md,",
+"THE CARD'S ACTIONS, BY KIND (inquiries/drop-reception-ty6mwn.json,",
 "questions 6 (B) and the owner's 2026-12-15 22:07Z review): the first",
 "is the card itself, so a tap on the referent opens it; the rest are",
 "icons on the card's provenance line. Each is { how, label, icon, tip,",
@@ -60740,7 +60740,7 @@
 "                        itself on GitHub",
 "  unplaced web address  the page, in a new tab; Stage",
 "  anything else         Stage"
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "Where a session or branch lives outside the app: the lookup's link",
@@ -60814,7 +60814,7 @@
 ["comment",[
 "── Reception off the app ────────────────────────────────────────────",
 "A LINK DRAGGED ONTO A PAGE OUTSIDE THE APP gets the reception it gets",
-"inside (inquiries/drop-reception-ty6mwn.md in web-tools-private,",
+"inside (inquiries/drop-reception-ty6mwn.json in web-tools-private,",
 "question 5 (A)): the launcher lights, the ears open, and a drop does",
 "what the target names. Inside the app the shell announces and takes",
 "the drop (app/index.html, wireAppDrop; kits/shell-intake.js, noteLinkDrag) and this stands",
@@ -60835,7 +60835,7 @@
 "ears. Off them, this page and its frames keep what they did before:",
 "a page's own drop handler, or the browser's navigation to the link.",
 "Unlike the app, nothing here prevents that or answers with a toast."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment","the parent is cross-origin: this is the top this script can reach",[],[]],
 
@@ -64800,9 +64800,9 @@
 "any page's own buttons, and ✕, which puts the card away",
 "and stages nothing. One line",
 "appears only when the lookup could not answer. Built for",
-"inquiries/drop-reception-ty6mwn.md, questions 1 (B),",
+"inquiries/drop-reception-ty6mwn.json, questions 1 (B),",
 "2 (A) and 6 (B)."
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "ONE PREVIEW, beside the list from 48rem and under it",
@@ -68689,7 +68689,7 @@
 "name the link's kind (\"Web Tools app link\") and print its address. The",
 "owner, 2026-12-15: \"We care about the thing referenced not about the",
 "reference\". This kit turns a link and LinkRoute.describe's reading of it",
-"into a REFERENT, the card's subject (inquiries/drop-reception-ty6mwn.md in",
+"into a REFERENT, the card's subject (inquiries/drop-reception-ty6mwn.json in",
 "web-tools-private):",
 "",
 "  { noun     what the thing is, in a word or two ('Walkthrough', 'Pull",
@@ -68723,7 +68723,7 @@
 "Pure apart from env: it reads no location and opens nothing.",
 "",
 "Attaches to window.LinkReferent, loaded via gh.load('kits/link-referent.js')."
-],["docs/app-routes.csv"],["inquiries/drop-reception-ty6mwn.md"]],
+],["docs/app-routes.csv"],[]],
 
 ["comment",[
 "The first sentence or clause of a gloss: the part before the first",
@@ -68782,7 +68782,7 @@
 "Until 2026-12-03 each had its own recognizer in app/index.html, and they",
 "disagreed: the drop took this app's address and pages/*.html, the paste took",
 "addresses, toss links, session ids and branches but not pages. This kit is",
-"the one rule list both call (inquiries/app-link-drop-jur75f.md in",
+"the one rule list both call (inquiries/app-link-drop-jur75f.json in",
 "web-tools-private, question 7). docs/routes-paste.csv records each rule as a",
 "row, and node/test/link-route.test.mjs holds the two in step.",
 "",
@@ -68817,11 +68817,11 @@
 "it (PLACES, below). place(path) names that tab for any path, and the Map's",
 "distOwner reads it; mapSearch(repo, path, hub) gives the Map address of the",
 "entry, or '' where the Map holds none, for a document page to link to",
-"(inquiries/record-addresses-j78nq4.md in web-tools-private,",
+"(inquiries/record-addresses-j78nq4.json in web-tools-private,",
 "question 6).",
 "",
 "Attaches to window.LinkRoute, loaded via gh.load('kits/link-route.js')."
-],["docs/routes-paste.csv"],["inquiries/app-link-drop-jur75f.md","inquiries/record-addresses-j78nq4.md"]],
+],["docs/routes-paste.csv"],[]],
 
 ["comment",[
 "THE RULES, IN ORDER. The first that answers wins, so a shape two rules",
@@ -69021,7 +69021,7 @@
 ["comment",[
 "── describe ─────────────────────────────────────────────────────────────",
 "WHAT THE ADDRESS ALONE SAYS, for the reception card a drop on the FAB's",
-"disc opens in the floor panel (inquiries/drop-reception-ty6mwn.md",
+"disc opens in the floor panel (inquiries/drop-reception-ty6mwn.json",
 "in web-tools-private, question 2 (A)). It reads the route resolve() gave",
 "for the same text, so the card and the drop cannot disagree about where",
 "the link goes, and reads the link's own shape only for what the route",
@@ -69036,7 +69036,7 @@
 "         view, Content\"), or '' where none can be named",
 "  view   the short name of the destination ('Repos', 'Sessions',",
 "         'Branch page'), for a button that opens it, or ''"
-],[],["inquiries/drop-reception-ty6mwn.md"]],
+],[],[]],
 
 ["comment",[
 "An app view's name by its ?view= key: its label in docs/app-routes.csv,",
@@ -86393,7 +86393,7 @@
 "again: the branch takeover (alpineComponents/branch-brief.js, both its own",
 "header and the deck header it moves into) and the Activity list's branch",
 "row (alpineComponents/estate.js). Settled in the inquiry",
-"inquiries/branch-sessions-kwcu6s.md.",
+"inquiries/branch-sessions-kwcu6s.json.",
 "",
 "The session list is the branch's own, newest first, as BranchStatus.sessionsIn",
 "returns it: claude.ai URLs and nothing more. What names an entry comes from the",
@@ -86419,7 +86419,7 @@
 "beside it in the takeover; a click outside closes any open one.",
 "",
 "Read at render time, like claude-mark.js, so a BOOT entry is sufficient."
-],[],["inquiries/branch-sessions-kwcu6s.md"]],
+],[],[]],
 
 ["comment","lib/vanilla-bundle.js, loaded earlier in BOOT",[],[]],
 
@@ -110115,7 +110115,7 @@
 "The route audit: every route of the Web Tools app (docs/app-routes.csv),",
 "rendered headless at desktop and phone width, with the four budget",
 "categories the perf-budgets inquiry names (web-tools-private",
-"inquiries/perf-budgets-fchj94.md, question 4) recorded per route and width:",
+"inquiries/perf-budgets-fchj94.json, question 4) recorded per route and width:",
 "",
 "  Traffic     requests, bytes, and api.github.com calls by how each was",
 "              answered (local, live, blocked)",
@@ -110168,7 +110168,7 @@
 "",
 "Drives a browser, so it is named without `.test.` and stays out of npm test;",
 "the arithmetic below is pure and checked by node/test/route-audit.test.mjs."
-],["docs/app-routes.csv"],["inquiries/perf-budgets-fchj94.md"]],
+],["docs/app-routes.csv"],[]],
 
 ["comment",[
 "Network quiet (ms) that counts as settled, the longest wait for it after the",
@@ -177731,7 +177731,7 @@
 "360 to 600 px Chrome split-screen column beside it. Form \"Prompt pin\", picked",
 "on the user call 28cc5a0f-companion-form (2026-12-03) from the lineup in",
 "docs/prototypes/session-companion-options.html; inquiry",
-"web-tools-private inquiries/session-companion-k7rm2q.md.",
+"web-tools-private inquiries/session-companion-k7rm2q.json.",
 "",
 "Read through the viewer's stored token, all from web-tools-private:",
 "  sessions/activity/<day>/<short>.json (background)  the live turn signal:",
@@ -177753,7 +177753,7 @@
 "column this narrow the FAB covers the draft box.",
 "",
 "  #id=<short>   the session in focus"
-],[],["inquiries/session-companion-k7rm2q.md"]],
+],[],[]],
 
 ["comment",[
 "owner prompts shown: the latest, then earlier ones",
@@ -182727,7 +182727,7 @@
 "    python3 python/connected-web.py --write         # and write <private>/state/connected-web/",
 "    python3 python/connected-web.py --repo home=/elsewhere/home --write",
 "",
-"The record is web-tools-private inquiries/connected-web-0o5clv.md. Its survey",
+"The record is web-tools-private inquiries/connected-web-0o5clv.json. Its survey",
 "(materials/connected-web-0o5clv/survey.py) counted every reference field in web-tools,",
 "web-tools-private, home and budget-drs; this script indexes the two tiers the record's",
 "Content position names, and nothing else:",
@@ -182767,7 +182767,7 @@
 "The output depends only on the checkouts' tracked files, so a rerun at the same commits",
 "writes the same bytes. A repository whose checkout is absent is skipped and named in",
 "summary.json."
-],["docs/registries.csv"],["inquiries/connected-web-0o5clv.md"]],
+],["docs/registries.csv"],[]],
 
 ["comment","noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)",[],[]],
 
@@ -186256,7 +186256,7 @@
 ],[],[]],
 
 ["comment",[
-"THE APP ADDRESS FOR A DECLARED PAGE (inquiries/full-app-address-q2zvuy.md,",
+"THE APP ADDRESS FOR A DECLARED PAGE (inquiries/full-app-address-q2zvuy.json,",
 "question 4). A page this repo's `.web-tools.json` declares as an app view",
 "(`appView`) or a full app (`fullApp`) opens in the Web Tools app at",
 "`app/?app=<repo>@<ref>:<path>`, its own query in the fragment, and that address",
@@ -186267,7 +186267,7 @@
 "the page is never the tab), a --refs selection (it rides the renderer's own",
 "query) and an --at fragment (the app reads its fragment as the page's query,",
 "so a look link or a page's own hash would land on the app)."
-],[],["inquiries/full-app-address-q2zvuy.md"]],
+],[],[]],
 
 ["docstring",[
 "{path: slug} for the pages this repo's manifest declares as an app view or",
@@ -190129,7 +190129,7 @@
 "whose `.web-tools.json` declaration names this session. Each line carries the record's Goal and the",
 "Next text, so the session receives the aim and its latitude along with the",
 "step. Standing sessions run for days and rarely start or resume, so the hook",
-"also runs after a compaction (inquiries/inquiry-throughput-gxwl5k.md,",
+"also runs after a compaction (inquiries/inquiry-throughput-gxwl5k.json,",
 "question 1). At most MAX lines print, then a \"+N more\" line.",
 "",
 "The session id comes from CLAUDE_CODE_REMOTE_SESSION_ID (`cse_<id>`), the",
@@ -190148,7 +190148,7 @@
 "",
 "Never fails into the session: every path exits 0, and it prints nothing when",
 "there is nothing to name."
-],["skills/inquiries/SKILL.md"],["inquiries/inquiry-throughput-gxwl5k.md"]],
+],["skills/inquiries/SKILL.md"],[]],
 
 ["docstring",[
 "The record's inquiry page, which shows where it stands and who holds its",
@@ -192919,7 +192919,7 @@
 "    call_buster.py [--store D] [--json] [--only ID[,ID]] [--calls-only | --errands-only]",
 "",
 "The patterns and their order come from web-tools-private",
-"inquiries/call-buster-zy5egy.md. Each check returns findings; an item",
+"inquiries/call-buster-zy5egy.json. Each check returns findings; an item",
 "gets the first finding with the strongest verdict, and every other finding is",
 "printed under it. A verdict is one of:",
 "",
@@ -192937,7 +192937,7 @@
 "parent call from its closed/ subfolder when a call depends on one. Errands are requests on the store repo's `background`",
 "branch, errands/requests/<id>.json, with no errands/results/<id>.json. Remote",
 "reads (pull requests) go through `gh api`."
-],[],["inquiries/call-buster-zy5egy.md"]],
+],[],[]],
 
 ["comment","What happens if the owner never answers, per pattern.",[],[]],
 
