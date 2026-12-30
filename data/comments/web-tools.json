@@ -104350,8 +104350,8 @@
 
 ["comment",[
 "pages/inspection.html fillOf: a passage's fill and its line, in each tone",
-"a passage can take (TONE's hues, neutral drawn as base-content), for the",
-"own output and another's, as a first or only passage and as a later one."
+"a passage can take (TONE's hues, neutral drawn as base-content), as a",
+"first or only passage and as a later one."
 ],[],[]]
 ]],
 ["node/build/build.mjs",[
@@ -138070,6 +138070,13 @@
 
 ["comment","The data where a record has both forms, by its id or by either path.",[],[]]
 ]],
+["node/test/inspection-cards.test.mjs",[
+["header",[
+"pages/inspection.html: a payload that declares `fields` is drawn as records, and",
+"a passage is quoted with what stands around it.",
+"Each function is the page's own, lifted out and run on a small payload."
+],[],[]]
+]],
 ["node/test/inspection-notes.test.mjs",[
 ["header",[
 "pages/inspection.html: a note is saved, kept in the browser, or said not to be.",
@@ -139026,10 +139033,8 @@
 ],[],[]],
 
 ["comment",[
-"Places: with `places`, a sub-item is a place in its item's card. The",
-"inspection form's outputs are places in their run's card, since a step",
-"between them leaves the input text where it is (owner, 2026-11-19: no",
-"slide-out when the move stays in the same run)."
+"Places: with `places`, a sub-item is a place in its item's card, for cards",
+"a step between sub-items leaves mostly as they are."
 ],[],[]],
 
 ["comment",[
@@ -173344,18 +173349,31 @@
 "  #gz=<base64url>              a gzipped payload carried in the link",
 "  (neither)                    the embedded sample",
 "",
-"A list of runs beside, or over, a strip of their cards, a run's outputs its",
-"row's tabs and places in its card (html-style rule 11, linked-swiper's",
-"sub-items as places), and under both the selected output with its note. The",
-"card's door opens the same cards as a deck, each holding its output. A card",
-"is the run's input, scrolled to the passage its output rests on; each turn's",
-"label is a badge at the start of its words, and runs of quiet turns, which",
-"no output rests on, fold into one row as a diff folds unchanged lines. A",
-"move to another output of the run stays on the card: the input glides to",
-"that output's passage. Every passage carries its output's number, as on the",
-"output's tab, in a disc on its top-left corner that takes no room in the",
-"line; the card's own are tinted primary, the others quieter, and a tap on",
-"one goes to it. A passage and its tab light together (rule 16).",
+"A list beside, or over, a strip of cards (html-style rule 11, linked-swiper),",
+"whose door opens the same cards as a deck. What a run's outputs are to each",
+"other decides the card:",
+"",
+"  records  the payload declares `fields`. A run is one record and its outputs",
+"           fill its fields, so the list is a row a run and the card holds",
+"           every field, in the declared order, one with nothing in it saying",
+"           so. `variants` sets readings of the same record side by side, or",
+"           under one another where the card is narrow. The input is the",
+"           record's context: its blocks in order, in one scroll that opens at",
+"           the block `source.input` names. The payload's `method` and its",
+"           shared `source`, the instruction word for word, open from a button",
+"           under the page's header.",
+"  peers    any other payload whose outputs rest on passages. Each output is",
+"           an item of its own under its run in the list, and the card holds",
+"           that one: its words, its passages with a little of what stands",
+"           around them, its verdict and its note.",
+"",
+"Either way the run's input opens from the button in the card's head: in a",
+"column beside the outputs where the card is wide, else as a deck of its own.",
+"In it every passage is marked, a peer's with its letter in a disc on the",
+"top-left corner that takes no room in the line, and runs of quiet turns,",
+"which no output rests on, fold into one row as a diff folds unchanged lines.",
+"An output and its passages light together (rule 16); a tap on an output goes",
+"to its passage, and one on a passage to its output.",
 "",
 "As versions, a run's card is a row of tabs over one pane: an output to a",
 "tab, first and open, its picture (a sketch or an image) over its words, and",
@@ -173380,32 +173398,23 @@
 
 ["comment",[
 "A passage's fill, in its output's tag's tone (hueOf), by its place in its",
-"output (adopt) and whose it is: the card's own output's deeper, another's",
-"lighter; the own output's number disc is primary (badgeTone). An output's",
-"only passage and the first of several are filled; the first of several and",
-"each later one carry a line at the foot, so a later one is the line alone.",
-"A passage under the pointer, and its counterparts, deepen (data-hot)."
+"output (adopt). An output's only passage and the first of several are",
+"filled; the first of several and each later one carry a line at the foot,",
+"so a later one is the line alone. The picked output's passages (data-cur),",
+"and those under the pointer with their counterparts (data-hot), deepen."
 ],[],[]],
 
 ["comment",[
-"A passage's number: a 14px disc on its top-left corner, out of the line,",
-"between the caps under it and the line over it. The input pane's leading",
-"(INPUT) and the gap between turns (TURN.gap) leave it that room, in the",
-"strip and in the deck.",
+"An output's letter. On a passage it is a 14px disc on the top-left corner,",
+"out of the line, between the caps under it and the line over it: the input's",
+"leading (INPUT) and the gap between turns (TURN.gap) leave it that room.",
 "Its tap area reaches past it, over the words it stands by."
 ],[],[]],
 
 ["comment",[
-"A turn: its label's number, bold in the folds' grey at three quarters of",
-"the words' size, raised to sit centred on their capitals, 6px before",
-"them, the whole label in its tip; a disc of a passage that starts the",
-"words sits close over the number's corner. Turns are parted by a gap; a",
-"run of quiet ones is a fold, an outlined tag and a dashed rule, that opens",
-"in place.",
-"A turn's tag: the number its label ends with, else the whole label."
-],[],[]],
-
-["comment",[
+"A turn: its label, on a line of its own over long turns and starting the",
+"words of short ones. Turns are parted by a gap; a run of quiet ones is a",
+"fold, an outlined tag and a dashed rule, that opens in place.",
 "An output resting on passages is lettered, since its passages' turns are",
 "numbered; a version keeps its number."
 ],[],[]],
@@ -173433,7 +173442,8 @@
 
 ["comment",[
 "A run's own input is optional. As versions the shared one stands",
-"alone; with passages, a run without its own rests on the shared one."
+"alone; with passages, a run without its own rests on the shared one.",
+"A record never does: there the shared one is the instruction."
 ],[],[]],
 
 ["comment",[
@@ -173444,18 +173454,27 @@
 ["comment","A passage's place in its output: alone, first of several, or later.",[],[]],
 
 ["comment",[
+"The whole blocks an output points at. One resting on more than half of",
+"the input, or on part of an input of two blocks, points at none, and",
+"the block that is a context's input says nothing by itself."
+],[],[]],
+
+["comment","Labels stand over the turns where there are few, or they run long.",[],[]],
+
+["comment",[
 "The blocks some output rests on, with a span or as a whole; the",
 "rest are quiet."
+],[],[]],
+
+["comment",[
+"Records: an output fills the field it names, or the one its tag does. A",
+"field in use that is not declared stands after those that are."
 ],[],[]],
 
 ["comment",[
 "Shared assignments: as versions, every run holds the same outputs by id,",
 "each an assignment every run took. Named by its id, asked by its title."
 ],[],[]],
-
-["comment","The tags' one width, so every output's text starts at one edge (rule 15).",[],[]],
-
-["comment","Whether any output has flair, which then shares the note's row.",[],[]],
 
 ["comment",[
 "Groups: a run's badge in its group's colour and icon, and a filter over",
@@ -173486,9 +173505,8 @@
 ["comment","The open one of the shared assignments, from #asg= or the first.",[],[]],
 
 ["comment",[
-"A badge's colours: primary on the card's own output, as its tab and the",
-"head's pill are, else its verdict's, as the stance tag takes its stance's.",
-"A later passage's badge is the same colour in outline."
+"A badge's colours: primary on the picked output, as its tab is, else its",
+"verdict's. A later passage's badge is the same colour in outline."
 ],[],[]],
 
 ["comment",[
@@ -173507,38 +173525,43 @@
 "data-ls-tabs)."
 ],[],[]],
 
-["comment",[
-"The tag starts the statement's first line, so a narrow panel's wrapped",
-"lines return to its left edge; a wide one hangs the statement beside it."
-],[],[]],
-
-["comment","A tag with an icon is the icon alone, filled in its tone; its tip names it.",[],[]],
+["comment","An output's tag, in its tone.",[],[]],
 
 ["comment","A passage's tip: its outputs' numbers, stances and first words.",[],[]],
 
+["comment","The output's flair and, where the payload has verdicts, their buttons.",[],[]],
+
 ["comment",[
-"The output's flair, the verdict buttons where the payload has verdicts,",
-"and the note, on one row; the note drops to its own line when the row",
-"leaves it too little. Under both panes the row stands beside the words",
-"once there is room, as wide for every output (rule 15)."
+"Those and the note, on one row; the note drops to its own line when the row",
+"leaves it too little."
 ],[],[]],
 
 ["comment",[
 "A block's text with each anchored span marked; overlapping spans split",
 "into runs that carry every output resting on them. A passage's opening",
-"run carries its output's number. A run the card's own output rests on",
-"takes the deeper fill and that output's place and tone; any other run",
-"takes the most prominent place among the outputs on it, and the tone of",
-"the output that holds it. The own output's first",
-"passage's opening run is data-first, where place() scrolls."
+"run carries its output's letter. A run takes the most prominent place",
+"among the outputs on it, and the tone of the output that holds it."
+],[],[]],
+
+["comment","The button to an output's passage in the input, for a reader on the keys.",[],[]],
+
+["comment",[
+"── records ─────────────────────────────────────────────────────────────",
+"One entry of a field: its words, each passage it rests on in quotes, its",
+"flair and verdict. Words that only repeat its tag or its field give way to",
+"the passage. The note field opens from the pencil, and stands open once it",
+"holds something."
 ],[],[]],
 
 ["comment",[
-"An output: its number, as on its passages and its tab, its tag, its",
-"words, the producer's note from an icon after the words, and its flair",
-"with the owner's controls. The words fit, up to a few lines that then scroll,",
-"so the input gives up no more room than an output needs. Under the panes",
-"(under) the controls stand beside the words when there is room."
+"A record: its fields down, its variants across. Entries of no variant in",
+"a payload that has them stand over the variants of their field."
+],[],[]],
+
+["comment",[
+"── peers ───────────────────────────────────────────────────────────────",
+"An output's passages in one block, marked, each with up to AROUND",
+"characters of the block to either side; a gap between two is an ellipsis."
 ],[],[]],
 
 ["comment",[
@@ -173548,26 +173571,29 @@
 
 ["comment","The open folds, by run and first block, kept through redraws.",[],[]],
 
+["comment","The block a context is there for, among those around it.",[],[]],
+
 ["comment","A run's turns, each run of two or more quiet ones folded unless opened.",[],[]],
 
+["comment","A record's context is read as it ran, so none of it folds.",[],[]],
+
 ["comment",[
-"A card: the run's input, and in the deck the output under it on a panel",
-"of its own; in the strip the output stands under both panes (paintOut).",
-"place() scrolls the input to the output's passage."
+"The input's name, and whether its column is open: from the button in a",
+"card's head, and until that is used, where a record has one reading, whose",
+"words then stand beside what they came from."
 ],[],[]],
 
-["comment","The seam is the card head's (linked-swiper), on the panel's top edge.",[],[]],
+["comment","A card: a record, or one peer, and the input's column.",[],[]],
+
+["comment","A tap in the input goes to an output, so it opens no tip there; a hover does.",[],[]],
+
+["comment","The button that opens a run's input, for a card's head.",[],[]],
+
+["comment","The picked output of a card: it, its passages and their letters.",[],[]],
 
 ["comment",[
-"A tap in the input moves to an output, whose words the panel then",
-"shows, so it opens no tip there; a hover does."
-],[],[]],
-
-["comment","The selected output, under the list and the card.",[],[]],
-
-["comment",[
-"The output's passage a third of the way down the input, once the card",
-"has a height."
+"Brings an element into view in its pane once that has a height: a passage",
+"a third of the way down, anything tall just under the pane's name."
 ],[],[]],
 
 ["comment","An input's blocks, each its label over its words.",[],[]],
@@ -173614,6 +173640,8 @@
 ["comment","The block every version starts from: a row and a card like the others.",[],[]],
 
 ["comment","Whether the background shows: open where there is room for it, or on #how=1.",[],[]],
+
+["comment","A record's result comes first, so there it opens on a tap or on #how=1.",[],[]],
 
 ["comment",[
 "One reading for every change container, set over the list: md-diff's",
@@ -173737,21 +173765,22 @@
 "the open assignment's pictures alone."
 ],[],[]],
 
-["comment","A card already showing the run keeps its input where it was and glides.",[],[]],
-
-["comment","An output's words fade at their foot while more of them lies below.",[],[]],
-
 ["comment",[
 "── lighting counterparts (rule 16) ─────────────────────────────────────",
-"A passage, its output's other passages and its tab in the list light",
-"together: a passage's fill deepens, a tab is ringed."
+"A passage, its output, the output's other passages and its tab in the list",
+"light together: a passage's fill deepens, an entry shades, a tab is ringed."
 ],[],[]],
 
 ["comment","A card drawn again under a still pointer holds new passages to light.",[],[]],
 
 ["comment",[
-"Where a tap on a passage goes: its first output, or on the card's own",
+"Where a tap on a passage goes: its first output, or on the picked one's",
 "passage the next output that shares it."
+],[],[]],
+
+["comment",[
+"The pencil opens an output's note field, in every card that shows it; a",
+"field that holds a note stays."
 ],[],[]],
 
 ["comment","A fold opens in place, in every card of its run that shows it.",[],[]],
@@ -173769,18 +173798,23 @@
 "An assignment's texts are Markdown; without marked they show as written."
 ],[],[]],
 
-["comment",[
-"The list and the card, side by side or stacked, and under both the",
-"selected output, the width of the page.",
-"Versions carry their controls on their cards, so no strip under both."
-],[],[]],
+["comment","The list and the card, side by side or stacked.",[],[]],
 
 ["comment","The deck holds the strip's cards, in the strip's order.",[],[]],
 
-["comment","To an output: in the deck when the tap was in it, else in the strip.",[],[]],
+["comment","To an output's card: in the deck when the tap was in it, else in the strip.",[],[]],
+
+["comment","The card on show, and whether it has room for the input's column.",[],[]],
+
+["comment","A run's input as a deck of its own, at an output's passage where one is named.",[],[]],
+
+["comment","From an output to its passage, and from a passage to its output.",[],[]],
+
+["comment","The outputs' own pane is narrower once the column opens.",[],[]],
 
 ["comment",[
-"Versions show every output on the run's card: no tabs, no places.",
+"Versions and records show every output on the run's card, so their rows",
+"have no tabs. A peer is a card of its own, under its run.",
 "The versions of text assignments are tabs too, by version; by author, none."
 ],[],[]],
 
@@ -173792,13 +173826,9 @@
 
 ["comment","A version's tab names its length (\"20\" for \"20 words\").",[],[]],
 
-["comment",[
-"Room for a run's meta beside six tabs (rule 15). Versions have no",
-"tabs, so a row is its title, and the card keeps the room its",
-"outputs share."
-],[],[]],
+["comment","The card keeps the room: its two parts, or its outputs, share it.",[],[]],
 
-["comment","Counted within its run, as its tabs are.",[],[]],
+["comment","A peer is counted within its run, as its tabs are.",[],[]],
 
 ["comment",[
 "An assignment's card tabs sit in the head row, before the counter.",
@@ -173816,7 +173846,12 @@
 
 ["comment","A group's button shows only the groups held open; none open, all.",[],[]],
 
-["comment","A badge goes to its own output; the rest of a passage as nextOut says.",[],[]],
+["comment","Words being selected are not a tap.",[],[]],
+
+["comment",[
+"A letter goes to its own output, the rest of a passage as nextOut says,",
+"and an output to its passage."
+],[],[]],
 
 ["comment",[
 "A tab marks an output that carries a note, changed in place as the",
