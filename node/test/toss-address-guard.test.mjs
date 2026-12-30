@@ -64,6 +64,9 @@ test('showAddress refuses a traversal path before calling fetch', async () => {
     const TOP = false;
     function ghHeaders() { return {}; }
     function showEmpty(msg) { empties.push(msg); }
+    function say() {} function note() {}
+    ${/let turns = 0;\n.*\n/.exec(SRC)[0]}
+    ${lift(SRC, 'read')}
     ${lift(SRC, 'refForIn')}
     ${ADDRESS}
     ${lift(SRC, 'repoContentsUrl')}

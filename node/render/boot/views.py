@@ -51,15 +51,18 @@ def view(run):
         after = [f['t'] for f in fr if f['t'] > last]
         vc = after[0] if after else last
     keys = collections.Counter((r.get('method', 'GET'), r['url']) for r in R)
-    dups = {short(u): n for (m, u), n in keys.items() if n > 1}
+    dups, again = collections.Counter(), 0
+    for (_, u), n in keys.items():
+        # Different files can share one shortened address, so theirs are added up.
+        if n > 1: dups[short(u)] += n; again += n - 1
     depth, path = chain(R)
     gh = [r for r in R if r['url'].startswith('https://api.github.com/')]
     return dict(view=d.get('view'), first_change=first, visually_complete=vc, settled=d['settled'],
                 requests=len(R), gh=len(gh), net_MB=round(sum((r.get('bytes') or 0) for r in R) / 1e6, 2),
                 decoded_MB=round(sum((r.get('size') or 0) for r in R) / 1e6, 2),
                 revalidations=sum(1 for r in R if r.get('how') == '304'), from_cache=sum(1 for r in R if r.get('how') == 'cache'),
-                dup_reads=sum(n - 1 for n in dups.values()), dups=dups, chain_depth=depth, chain=path,
-                errors=sum(1 for l in d['logs'] if l[1] == 'pageerror'), capped=d['settled'] >= 39000)
+                dup_reads=again, dups=dict(dups), chain_depth=depth, chain=path,
+                errors=sum(1 for l in d['logs'] if l[1] == 'pageerror'), capped=d.get('capped', d['settled'] >= 39000))
 
 if __name__ == '__main__':
     root = sys.argv[1]

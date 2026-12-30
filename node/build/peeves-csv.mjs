@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { writeCsv } from './registries-load.mjs';
+import { behind } from './commit-rules.mjs';
 
 const SOURCE = 'lists/peeves.json';
 const TARGET = 'skills/peeves/peeves.csv';
@@ -49,7 +50,7 @@ try { current = readFileSync(file, 'utf8'); } catch { /* not written yet */ }
 
 if (process.argv.includes('--check')) {
   if (current !== text) {
-    console.error(`${TARGET} is behind ${SOURCE}\nrun 'npm run peeves-csv' and commit the result`);
+    console.error(behind(TARGET));
     process.exit(1);
   }
   process.exit(0);

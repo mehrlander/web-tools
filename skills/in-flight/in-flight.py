@@ -21,7 +21,8 @@
 # and the board quietly starts lying. Reconciling every claim against its branch
 # is what keeps the claim layer worth reading.
 #
-# Portable: python3, stdlib only, zero dependencies, no network.
+# Portable: python3, stdlib only, no network. What it tells a session to do is in
+# in-flight-strings.csv beside it, read through ../hooks/strings_file.py.
 # Canonical source: mehrlander/web-tools at skills/in-flight/in-flight.py
 # (ships inside the `portable` plugin, beside the `in-flight` skill that drives it)
 #
@@ -42,7 +43,9 @@
 #                     the base branch (the default; tracker state lives on base)
 #   --json            emit the finding as JSON instead of markdown
 #
-# Exit status is 0 whatever it finds; this is a report, not a gate.
+# Exit status is 0 whatever it finds; this is a report, not a gate. What it could
+# not read (a fetch that failed, branches the clone does not hold) is said in the
+# report, and 2 is for a run that scanned no repo, as with a base nobody has.
 
 import argparse
 import json
@@ -54,6 +57,30 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hooks'))
+try:
+    from strings_file import beside  # noqa: E402
+except ImportError:
+    # Fetched alone, by a session without the plugin.
+    def beside(_):
+        return lambda key, /, **_: f'{key}: its words are in in-flight-strings.csv, beside this script in mehrlander/web-tools.'
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'inquiries'))
+try:
+    import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
+except ImportError:
+    # Fetched alone: a Markdown record is still read, and a JSON one is reported as unread.
+    class inquiry_text:
+        chosen = staticmethod(sorted)
+
+        @staticmethod
+        def as_markdown(text):
+            if text.lstrip().startswith('{'):
+                raise ValueError('a JSON record needs inquiry_text.py, in mehrlander/web-tools skills/inquiries/')
+            return text
+
+wording = beside(__file__)
+
 CLAIM_STATUS = 'in-progress'
 # A claim's mark in the report: a tracker task's ticket, an inquiry's compass.
 MARK = {'task': '🎫', 'inquiry': '🧭'}
@@ -61,9 +88,27 @@ MARK = {'task': '🎫', 'inquiry': '🧭'}
 
 # ── git ─────────────────────────────────────────────────────────────────────
 
+class Unread(Exception):
+    """A git command whose answer the report rests on failed; why, in git's words."""
+
+
+def must(repo, *args, timeout=120):
+    """Run a git command, returning stdout, and raise Unread where it fails."""
+    try:
+        r = subprocess.run(['git', '-C', repo, *args],
+                           capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Unread(f'git {args[0]} took more than {timeout} seconds')
+    except OSError as e:
+        raise Unread(str(e))
+    if r.returncode:
+        raise Unread((r.stderr.strip().splitlines() or [f'git {args[0]} failed'])[-1])
+    return r.stdout
+
+
 def git(repo, *args):
-    """Run a git command, returning stdout. Failure yields '' rather than raising:
-    every call site here treats absence as a legitimate answer."""
+    """Run a git command, returning stdout. Failure yields '' rather than raising,
+    for the calls that treat absence as a legitimate answer; must() is the other."""
     try:
         r = subprocess.run(['git', '-C', repo, *args],
                            capture_output=True, text=True, timeout=120)
@@ -137,9 +182,18 @@ def fetch_age(repo):
         gitdir = os.path.join(repo, gitdir)
     fh = os.path.join(gitdir, 'FETCH_HEAD')
     try:
-        return time.time() - os.path.getmtime(fh)
+        # A fetch that failed leaves the file empty, with the time it failed.
+        return time.time() - os.path.getmtime(fh) if os.path.getsize(fh) else None
     except OSError:
         return None
+
+
+def fetched_only(repo):
+    """The branches this clone fetches where it does not fetch every one, else
+    []: in a clone of main alone, no other branch is there to be found."""
+    specs = git(repo, 'config', '--get-all', 'remote.origin.fetch').split()
+    names = [s.lstrip('+').split(':')[0].removeprefix('refs/heads/') for s in specs]
+    return [] if '*' in names else names
 
 
 # ── branch classification ───────────────────────────────────────────────────
@@ -160,34 +214,25 @@ def classify_branches(repo, base, shallow=False):
     forced the distinction. Reporting the ambiguous case as `unrelated` states
     a conclusion the object store cannot support.
 
-    Ordered so the expensive per-branch calls run over the smallest set that
-    still needs them. `--merged` settles the landed group in one invocation;
-    merge-base then runs only over the remainder, and the ahead-count only over
-    what survives that. The merge-base probes run on a thread pool because they
-    are independent and spend their time in a subprocess, not in Python.
-
-    The remainder is probed one branch at a time on purpose. Deciding it in bulk
-    with `for-each-ref --contains <roots>` is tempting and wrong: a base branch
-    with several root commits (this repo has three) makes that filter
-    misclassify, and it was measured dropping a genuinely related branch. An
-    exact answer over a few hundred refs is worth more than a fast wrong one.
+    One for-each-ref gives every branch's commits ahead of and behind the base.
+    A branch behind by every commit the base has shares none with it, which is
+    the case of no merge-base. Git before 2.41 has no such field, so there each
+    branch is asked by itself, for the same two numbers.
     """
-    fmt = '%(committerdate:unix)%09%(committerdate:short)%09%(refname:short)%09%(symref)%09%(subject)'
-    out = git(repo, 'for-each-ref', 'refs/remotes/origin', '--format', fmt)
+    fields = '%(committerdate:unix)%09%(committerdate:short)%09%(refname:short)%09%(symref)%09'
+    refs = lambda own: must(repo, 'for-each-ref', 'refs/remotes/origin', '--format', fields + own + '%09%(subject)')
+    try:
+        out = refs(f'%(ahead-behind:{base})')
+    except Unread:
+        out = refs('')
     base_short = base.split('/', 1)[-1]
-    merged = {r[len('origin/'):] if r.startswith('origin/') else r
-              for r in git(repo, 'for-each-ref', 'refs/remotes/origin', '--merged',
-                           base, '--format', '%(refname:short)').split('\n') if r}
+    total = int(must(repo, 'rev-list', '--count', base))
     now = time.time()
     landed, unrelated, unknown, live = [], [], [], []
     rest = []
 
     for line in out.splitlines():
-        parts = line.split('\t')
-        if len(parts) < 4:
-            continue
-        unix, iso, ref, symref = parts[:4]
-        subject = parts[4] if len(parts) > 4 else ''
+        unix, iso, ref, symref, own, subject = line.split('\t', 5)
         name = ref[len('origin/'):] if ref.startswith('origin/') else ref
         # origin/HEAD is an alias of another branch. Its short name is `origin`,
         # so it is told by where it points.
@@ -198,29 +243,19 @@ def classify_branches(repo, base, shallow=False):
         except ValueError:
             days = None
 
-        rec = {'branch': name, 'days': days, 'subject': subject, 'last': iso}
-        if name in merged:
-            rec['ahead'] = 0
-            landed.append(rec)
-        else:
-            rest.append(rec)
+        rest.append(({'branch': name, 'days': days, 'subject': subject, 'last': iso}, own))
 
+    apart = lambda r: ' '.join(must(repo, 'rev-list', '--left-right', '--count',
+                                    f"origin/{r[0]['branch']}...{base}").split())
     with ThreadPoolExecutor(max_workers=8) as pool:
-        related = list(pool.map(
-            lambda r: git_ok(repo, 'merge-base', base, 'origin/' + r['branch']), rest))
-        maybe = [r for r, ok in zip(rest, related) if ok]
-        no_base = [r for r, ok in zip(rest, related) if not ok]
-        if shallow:
-            unknown = no_base
-        else:
-            unrelated = no_base
-        counts = list(pool.map(
-            lambda r: git(repo, 'rev-list', '--count',
-                          'origin/' + r['branch'], '--not', base).strip(), maybe))
-
-    for rec, ahead in zip(maybe, counts):
-        rec['ahead'] = int(ahead) if ahead.isdigit() else None
-        (landed if rec['ahead'] == 0 else live).append(rec)
+        counts = [own for _, own in rest] if all(own for _, own in rest) else list(pool.map(apart, rest))
+    for (rec, _), own in zip(rest, counts):
+        ahead, behind = map(int, own.split())
+        if ahead and behind == total:
+            (unknown if shallow else unrelated).append(rec)
+            continue
+        rec['ahead'] = ahead
+        (live if ahead else landed).append(rec)
 
     live.sort(key=lambda r: (r['days'] is None, r['days']))
     return {'live': live, 'landed': landed, 'unrelated': unrelated,
@@ -233,11 +268,11 @@ def content_signal(repo, base, branch):
     reached base by another route (a squash), so the ahead-count alone would
     overstate it. Only ever run over the live set, which is small."""
     ref = f'origin/{branch}'
-    touched = {p for p in git(repo, 'log', '--no-merges', '--format=',
+    touched = {p for p in must(repo, 'log', '--no-merges', '--format=',
                               '--name-only', '-z', ref, '--not', base).split('\0') if p}
     if not touched:
         return {'touched': [], 'unlanded': []}
-    differ = {p for p in git(repo, 'diff', '--name-only', '-z', base, ref).split('\0') if p}
+    differ = {p for p in must(repo, 'diff', '--name-only', '-z', base, ref).split('\0') if p}
     return {'touched': sorted(touched), 'unlanded': sorted(touched & differ)}
 
 
@@ -342,7 +377,7 @@ def parse_frontmatter(text):
 
 TASK_PATH_RE = re.compile(r'(?:^|/)tracker/tasks/[^/]+\.md$')
 # An inquiry record sits at the repo's root folder, never under skills/.
-INQUIRY_PATH_RE = re.compile(r'^(?:tracker/)?inquiries/[^/]+\.md$')
+INQUIRY_PATH_RE = re.compile(r'^(?:tracker/)?inquiries/[^/]+\.(?:md|json)$')
 
 
 def base_task_files(repo, base):
@@ -357,7 +392,14 @@ def base_task_files(repo, base):
     branch until the source moved here.
     """
     out = git(repo, 'ls-tree', '-r', '-z', '--name-only', base)
-    return sorted(p for p in out.split('\0') if p and (TASK_PATH_RE.search(p) or INQUIRY_PATH_RE.match(p)))
+    return record_files(p for p in out.split('\0') if p)
+
+
+def record_files(paths):
+    """The task files and inquiry records among `paths`, one path a record."""
+    paths = list(paths)
+    return sorted([*(p for p in paths if TASK_PATH_RE.search(p)),
+                   *inquiry_text.chosen(p for p in paths if INQUIRY_PATH_RE.match(p))])
 
 
 def sibling_private_repo(repo):
@@ -375,6 +417,11 @@ def sibling_private_repo(repo):
         if is_repo(cand):
             return cand
     return None
+
+
+def local_files(repo, dirs):
+    """record_files() over the working tree's task and inquiry folders."""
+    return record_files(os.path.relpath(os.path.join(d, fn), repo).replace(os.sep, '/') for d in dirs for fn in os.listdir(d))
 
 
 def read_claims(repo, base, worktree=False):
@@ -397,9 +444,7 @@ def read_claims(repo, base, worktree=False):
         local_dirs = find_task_dirs(task_repo)
         if local_dirs:
             source = 'worktree'
-            files = [os.path.relpath(os.path.join(d, fn), task_repo)
-                     for d in local_dirs
-                     for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
+            files = local_files(task_repo, local_dirs)
         else:
             priv = sibling_private_repo(repo)
             if priv:
@@ -408,9 +453,7 @@ def read_claims(repo, base, worktree=False):
                 files = [] if worktree else base_task_files(task_repo, task_base)
                 if not files:
                     source = 'worktree'
-                    files = [os.path.relpath(os.path.join(d, fn), task_repo)
-                             for d in find_task_dirs(task_repo)
-                             for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
+                    files = local_files(task_repo, find_task_dirs(task_repo))
 
     for path in files:
         if source == 'base':
@@ -418,8 +461,14 @@ def read_claims(repo, base, worktree=False):
         else:
             try:
                 with open(os.path.join(task_repo, path), encoding='utf-8', errors='replace') as fh:
-                    text = fh.read(8192)
+                    text = fh.read()
             except OSError:
+                continue
+        if INQUIRY_PATH_RE.match(path):
+            try:
+                text = inquiry_text.as_markdown(text)
+            except (KeyError, TypeError, ValueError) as e:
+                print(f'in-flight: {path} is left out, as it could not be read: {e}', file=sys.stderr)
                 continue
         fm = parse_frontmatter(text[:8192])
         total += 1
@@ -465,7 +514,7 @@ def reconcile(claims, index, quiet_days):
             c['why'] = 'branch no longer exists'
         elif rec['state'] == 'landed':
             c['verdict'] = 'stale'
-            c['why'] = 'branch fully merged; close the ' + c.get('kind', 'task')
+            c['why'] = wording('claim_landed', kind=c.get('kind', 'task'))
         elif rec['state'] == 'unrelated':
             c['verdict'] = 'stale'
             c['why'] = 'branch shares no history with the base branch'
@@ -474,7 +523,7 @@ def reconcile(claims, index, quiet_days):
             # unrelated branch from one whose ancestor was simply not fetched,
             # and a claim must not be retired on an answer the clone cannot give.
             c['verdict'] = 'unverifiable'
-            c['why'] = 'no merge-base, but the clone is shallow; run `git fetch --unshallow`'
+            c['why'] = wording('claim_unplaced')
         elif rec.get('unlanded') == 0:
             c['verdict'] = 'stale'
             c['why'] = f"ahead {rec['ahead']} but no path differs from base; content landed"
@@ -489,19 +538,26 @@ def reconcile(claims, index, quiet_days):
 
 def scan(repo, args, all_prs):
     base = args.base or default_base(repo)
+    if not git_ok(repo, 'rev-parse', '--verify', '--quiet', base + '^{commit}'):
+        raise Unread(f'no such base branch {base}')
     slug = repo_slug(repo)
     shallow = is_shallow(repo)
     prs_by_head = prs_for(all_prs, slug)
     groups = classify_branches(repo, base, shallow)
 
-    for rec in groups['live']:
-        sig = content_signal(repo, base, rec['branch'])
-        rec['touched'] = len(sig['touched'])
-        rec['unlanded'] = len(sig['unlanded'])
-        rec['unlanded_paths'] = sig['unlanded'][:12]
+    def look(rec):
         rec['sessions'] = sessions_for(repo, base, rec['branch'])
-        if args.paths:
-            rec['hits'] = touches(sig['touched'], args.paths)
+        rec['hits'] = []
+        try:
+            sig = content_signal(repo, base, rec['branch'])
+        except Unread as e:
+            rec.update(touched=None, unlanded=None, unlanded_paths=[], unread=str(e))
+            return
+        rec.update(touched=len(sig['touched']), unlanded=len(sig['unlanded']), unlanded_paths=sig['unlanded'][:12])
+        # A file whose change is on base already is no longer worked on there.
+        rec['hits'] = touches(sig['unlanded'], args.paths)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(look, groups['live']))
 
     index = {}
     for state in ('live', 'landed', 'unrelated', 'unknown'):
@@ -529,11 +585,10 @@ def scan(repo, args, all_prs):
     # than a finding: on a shallow clone the branch may be ordinary work whose
     # merge-base was never fetched, which is exactly the reading that would
     # retire a live pull request.
-    why = {'unknown': 'undecidable: clone is shallow, run `git fetch --unshallow`'}
     orphan_prs = [
         {**pr, 'why': ('branch gone' if pr['head'] not in index
-                       else why.get(index[pr['head']]['state'],
-                                    'branch ' + index[pr['head']]['state'])),
+                       else wording('pull_unplaced') if index[pr['head']]['state'] == 'unknown'
+                       else 'branch ' + index[pr['head']]['state']),
          'undecided': index.get(pr['head'], {}).get('state') == 'unknown'}
         for head, pr in prs_by_head.items()
         if index.get(head, {}).get('state') != 'live'
@@ -544,8 +599,10 @@ def scan(repo, args, all_prs):
         'slug': slug,
         'base': base,
         'shallow': shallow,
+        'fetched_only': fetched_only(repo),
         'fetch_age': fetch_age(repo),
         'counts': {k: len(v) for k, v in groups.items()},
+        'unplaced': {'count': len(groups['unknown']), 'newest': max(x['last'] for x in groups['unknown'])} if groups['unknown'] else None,
         'total_branches': sum(len(v) for v in groups.values()),
         'total_tasks': total_tasks,
         'claims_source': claims_source,
@@ -591,6 +648,26 @@ def humanize(seconds):
     return f'{int(seconds // 86400)}d ago'
 
 
+def fetched(r):
+    return 'not fetched since it was cloned, or its last fetch failed' if r['fetch_age'] is None else f"fetched {humanize(r['fetch_age'])}"
+
+
+def unlooked(results):
+    """What the scan did not see, one line each: where there is any, that no
+    live branch was found does not say that none is there."""
+    out = []
+    for r in results:
+        name = r['slug'] or os.path.basename(r['repo'])
+        if r['fetched_only']:
+            out.append(f"{name}: this clone fetches only {', '.join(r['fetched_only'])}")
+        if r.get('fetch_error'):
+            out.append(f'{name}: the fetch failed, so a branch pushed since is not here')
+        unread = [x['branch'] for x in r['live'] if x.get('unread')]
+        if unread:
+            out.append(f"{name}: git could not read what {', '.join(unread[:5])}{' and others' if len(unread) > 5 else ''} changed")
+    return out
+
+
 def render(results, args):
     out = [f'# In flight: {date.today().isoformat()}', '']
     out.append('> Generated by `in-flight.py` (read-only). '
@@ -611,17 +688,17 @@ def render(results, args):
                 else f"{c.get('unknown', 0)} undecidable")
         out.append(f"{r['total_branches']} branches: **{c['live']} live**, "
                    f"{c['landed']} fully merged, {tail}. "
-                   f"Base `{r['base']}`, fetched {humanize(r['fetch_age'])}.")
+                   f"Base `{r['base']}`, {fetched(r)}.")
         out.append('')
+        if r.get('fetch_error'):
+            out.append(f"⚠ **The fetch failed** ({r['fetch_error']}), so the branches are as they were {fetched(r)}.")
+            out.append('')
+        if r['fetched_only']:
+            out.append(wording('clone_partial', branches=r['fetched_only']))
+            out.append('')
         if r.get('shallow'):
             n = c.get('unknown', 0)
-            out.append(f"⚠ **This clone is shallow, so {n} "
-                       f"branch{'' if n == 1 else 'es'} could not be classified.** "
-                       'A missing merge-base here means the '
-                       'common ancestor was not fetched, not that the branch is on a '
-                       'foreign history line. Do not retire a branch, a claim, or an '
-                       'open pull request on that reading. Run `git fetch --unshallow` '
-                       'and scan again for an answer that distinguishes the two.')
+            out.append(wording('clone_shallow', branches=f"{n} branch{'' if n == 1 else 'es'}"))
             out.append('')
 
         # Claims first: the declared answer, and the one that decays.
@@ -648,8 +725,7 @@ def render(results, args):
                                f"| {x['verdict']} | {nxt} |")
                 out.append('')
             if bad_claims:
-                out.append(f'**Stale claims ({len(bad_claims)}).** These say work is in '
-                           'progress; the branch says otherwise. Close or re-point them.')
+                out.append(wording('stale_claims', n=len(bad_claims)))
                 out.append('')
                 out.append('| Claim | Names branch | Reality |')
                 out.append('|---|---|---|')
@@ -674,7 +750,7 @@ def render(results, args):
                     blink(r['slug'], x['branch']),
                     str(x['ahead']),
                     x['last'],
-                    f"{unl}/{x['touched']}" + (' ⚠' if unl == 0 else ''),
+                    'not read' if unl is None else f"{unl}/{x['touched']}" + (' ⚠' if unl == 0 else ''),
                     plink(r['slug'], x['pr']) if x.get('pr') else '**none**',
                     slink(x.get('sessions') or [], x.get('session_from')),
                     ('🎫 ' + x['claim']) if x.get('claim') else '**none**',
@@ -684,8 +760,7 @@ def render(results, args):
                 out.append('| ' + ' | '.join(cells) + ' |')
             out.append('')
             if any(x['unlanded'] == 0 for x in r['live']):
-                out.append('⚠ Zero unlanded paths on a branch that is ahead: its content '
-                           'is already on base, reached by a squash. Treat as landed.')
+                out.append(wording('nothing_unlanded'))
                 out.append('')
         else:
             out.append('**Live branches:** none. Every branch is merged or on an '
@@ -710,6 +785,9 @@ def render(results, args):
     # The verdict. This is what a session reads before deciding to start.
     out.append('## Read')
     out.append('')
+    missed = unlooked(results)
+    far = '; '.join(f"{r['unplaced']['count']} of {r['total_branches']} in {r['slug'] or os.path.basename(r['repo'])} could not, "
+                    f"the newest from {r['unplaced']['newest']}" for r in results if r['unplaced'])
     if args.paths:
         scoped = [(r, x) for r in results for x in r['live'] if x.get('hits')]
         tgt = ', '.join(f'`{p}`' for p in args.paths)
@@ -721,32 +799,37 @@ def render(results, args):
                            f"({', '.join(x['hits'])}), {x['unlanded']} unlanded paths"
                            + (f", {plink(r['slug'], x['pr'])}" if x.get('pr') else ', no PR'))
             out.append('')
-            out.append('Read those branches before starting. Anything not listed above is '
-                       'merged or on a dead history line and cannot conflict.')
+            out.append(wording('collision') + ('' if missed or far else ' ' + wording('collision_others')))
+        elif missed:
+            out.append(f'**Not known for {tgt}.** No live branch that could be read touches them, and some could not be.')
+        elif far:
+            out.append(f'**No live branch touches {tgt}**, of the branches this shallow clone could place: {far}.')
         else:
-            out.append(f'**Clear on {tgt}.** No live branch touches them. '
-                       'Safe to start.')
+            out.append(wording('clear', paths=tgt))
+    elif not any_live and missed:
+        out.append('No live branch was found, and some could not be read.')
+    elif not any_live and far:
+        out.append(f'Nothing is live among the branches this shallow clone could place: {far}.')
     elif not any_live:
         out.append('Nothing is live in any scanned repo. Any branch you find is history.')
     else:
         out.append('Live work is listed above. Only those branches can conflict with '
                    'new work; everything else in the estate is merged or orphaned.')
     out.append('')
+    if missed:
+        out += ['Not seen by this scan:', '', *('- ' + x for x in missed), '']
     if any(r.get('shallow') for r in results):
-        out.append('One or more clones are shallow, so the reading above is partial. '
-                   'Re-run after `git fetch --unshallow` before acting on an absence.')
+        out.append(wording('scan_partial'))
         out.append('')
     if any_stale:
-        out.append('Stale claims are listed per repo. Each is a tracker task asserting '
-                   'work is underway when its branch has landed or vanished. Fixing them '
-                   'is a task-file edit committed to the base branch, not branch work.')
+        out.append(wording('stale_claims_fix'))
         out.append('')
-    stale_fetch = [r for r in results if r['fetch_age'] is None or r['fetch_age'] > 3600]
-    if stale_fetch and not args.fetch:
-        names = ', '.join(r['slug'] or os.path.basename(r['repo']) for r in stale_fetch)
-        out.append(f'Refs for {names} were last fetched over an hour ago. Rerun with '
-                   '`--fetch` for a current picture.')
-        out.append('')
+    for said, old in (('were last fetched over an hour ago', lambda age: age and age > 3600),
+                      ('carry no time of a fetch', lambda age: age is None)):
+        names = ', '.join(r['slug'] or os.path.basename(r['repo']) for r in results if old(r['fetch_age']))
+        if names and not args.fetch:
+            out.append(wording('refs_old', repos=names, age=said))
+            out.append('')
     return '\n'.join(out).rstrip() + '\n'
 
 
@@ -834,10 +917,20 @@ def main():
         if not is_repo(repo):
             print(f'in-flight: not a git repo, skipping: {repo}', file=sys.stderr)
             continue
-        if args.fetch:
-            subprocess.run(['git', '-C', repo, 'fetch', 'origin', '--prune'],
-                           capture_output=True, text=True, timeout=300)
-        results.append(scan(repo, args, prs_by_head))
+        failed, before = '', fetch_age(repo)
+        try:
+            if args.fetch:
+                try:
+                    must(repo, 'fetch', 'origin', '--prune', timeout=300)
+                except Unread as e:
+                    failed = str(e)
+            r = scan(repo, args, prs_by_head)
+        except Unread as e:
+            print(f'in-flight: {repo} was not scanned: {e}', file=sys.stderr)
+            continue
+        if failed:
+            r.update(fetch_error=failed, fetch_age=before)
+        results.append(r)
 
     if not results:
         print('in-flight: no repos scanned', file=sys.stderr)

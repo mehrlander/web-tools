@@ -321,8 +321,10 @@ const M_CODE = 'section Section1;\nshared Budget = let Source = Excel.CurrentWor
 // a <DataMashup> element, which is the shape Excel writes.
 async function makeMashupXml({ declaredLength = null, trailing = 0 } = {}) {
   const inner = new JSZip();
-  inner.file('Formulas/Section1.m', M_CODE);
-  inner.file('Config/Package.xml', '<Package/>');
+  // One date for all, or two of these made either side of a second differ in bytes.
+  const same = { date: new Date(Date.UTC(2026, 0, 1)), createFolders: false };
+  inner.file('Formulas/Section1.m', M_CODE, same);
+  inner.file('Config/Package.xml', '<Package/>', same);
   const zipBytes = await inner.generateAsync({ type: 'uint8array' });
   const out = new Uint8Array(8 + zipBytes.length + trailing);
   const view = new DataView(out.buffer);

@@ -6,7 +6,7 @@
 //   node node/render/page-measures.mjs <page...>       the named pages
 //   node node/render/page-measures.mjs --base <ref>    pages changed since <ref>
 //   node node/render/page-measures.mjs --all           every page pages-shots shoots
-//       [--jobs N] [--boot-runs N] [--summary <file>]
+//       [--jobs N] [--boot-runs N] [--summary <file>] [--limit SECONDS]
 //
 // With --base, a change to the pass itself (anything in node/render/, or the
 // workflow) widens the set to every page, so a PR that changes how pages are
@@ -15,7 +15,8 @@
 // Report only, by design: findings never set the exit code. Under this repo's
 // PR rules a red check on a session's own PR is work that session must come
 // back for, and the measures are signals, not verdicts. The exit code is
-// nonzero only when this script itself fails.
+// nonzero only when this script itself fails. A page whose shot runs past
+// --limit (default 120 seconds) is stopped and reported as failed.
 //
 // Each page is shot at 1000x625, the thumbnail size, with its declared
 // shot-query, so the pixel comparison is like for like. Output lands in
@@ -35,6 +36,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { forwardTally } from './api-tally.mjs';
+import { numberOf } from './net-harness.mjs';
 import { listPages } from '../build/pages-shots.mjs';
 
 const SHOT = path.join(repoRoot, 'node/render/screenshot.mjs');
@@ -44,8 +46,8 @@ const WIDENS = [/^node\/render\//, /^\.github\/workflows\/page-measures\.yml$/];
 const args = process.argv.slice(2);
 const opt = name => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
 const flag = name => { const i = args.indexOf(name); return i >= 0 && !!args.splice(i, 1); };
-const base = opt('--base'), summary = opt('--summary'), jobs = +(opt('--jobs') || 4), all = flag('--all');
-const bootRunsOpt = opt('--boot-runs'), bootRuns = bootRunsOpt === null ? 3 : +bootRunsOpt;
+const base = opt('--base'), summary = opt('--summary'), jobs = numberOf('--jobs', opt('--jobs') ?? 4, 1), limit = numberOf('--limit', opt('--limit') ?? 120, 1), all = flag('--all');
+const bootRuns = numberOf('--boot-runs', opt('--boot-runs') ?? 3);
 const BOOT_WIDE = 20;
 
 // The page set pages-shots shoots (pages/, the kit demos and the skill demos,
@@ -71,9 +73,10 @@ async function shoot(page) {
   const { code, out } = await new Promise(done => {
     let out = '';
     const c = spawn(process.execPath, [SHOT, page, '--measure', '--width', '1000', '--height', '625', '--out', png,
-      ...(q ? ['--query', q[1]] : [])], { cwd: repoRoot });
+      ...(q ? ['--query', q[1]] : [])], { cwd: repoRoot, timeout: limit * 1000, killSignal: 'SIGKILL' });
     c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d);
-    c.on('close', code => done({ code, out: forwardTally(out) }));
+    c.on('error', e => done({ code: 'none', out: `did not start: ${e.message}` }));
+    c.on('close', (code, signal) => done({ code: code ?? signal, out: forwardTally(out) + (signal ? `\nstopped after ${limit} s` : '') }));
   });
   const json = png.replace(/\.png$/, '.measures.json');
   const m = existsSync(json) ? JSON.parse(await readFile(json, 'utf8')) : null;

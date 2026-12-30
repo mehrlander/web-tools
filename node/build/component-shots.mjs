@@ -26,6 +26,10 @@
 //                 "desk":  { "file": "component-<file>.desk.jpg", "box": [x, y, w, h] },
 //                 "phone": { "file": "", "box": null, "refused": true } } }
 //
+// A render that failed, or met GitHub's rate limit, says nothing about the
+// component: the earlier picture and entry stay, with their date, and the run
+// ends 1 with the failures listed.
+//
 // `refused` marks an address the shot could not show because the component
 // needed a read the public-only render would not serve.
 //
@@ -34,17 +38,12 @@
 // once per session at most, with `--only <file>[,<file>]` for some.
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
-import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { launch } from '../render/chromium.mjs';
-import { HUB, rowsOf, head, evalFrom, toJpeg } from './ui-recipes.mjs';
-import { forwardTally } from '../render/api-tally.mjs';
+import { HUB, rowsOf, head, evalFrom, toJpeg, run, shotArgs, needHits, dayOf, whyNot } from './ui-recipes.mjs';
 import { STORE_ROOT, UNIT_SHOTS, requireStore } from './shot-store.mjs';
 
-const args = process.argv.slice(2);
-const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const ONLY = opt('--only', '').split(',').filter(Boolean);
-const JOBS = Math.max(1, +opt('--jobs', 3));
+const { only: ONLY, jobs: JOBS } = shotArgs('component-shots');
 
 // The unit shots' image sizes (ui-shots.mjs), with the desktop window opened
 // at 16:10 so that nothing is cut from it. A unit shot opens it 900 px tall
@@ -78,14 +77,6 @@ const evalJs = (name) => `(async () => {
   return JSON.stringify({ box: r && r.width * r.height > 1 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null,
     vw: innerWidth, vh: innerHeight, limited, refused }); })()`;
 
-const run = (argv, env) => new Promise((resolve) => {
-  const p = spawn('node', argv, { cwd: HUB, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = '', err = '';
-  p.stdout.on('data', (d) => { out += d; });
-  p.stderr.on('data', (d) => { err += d; });
-  p.on('close', (code) => resolve({ code, out: forwardTally(out), err }));
-});
-
 // The box as fractions of the kept image, cut to it; null where the kept
 // image holds none of it.
 function fit(read, size) {
@@ -102,18 +93,20 @@ function fit(read, size) {
 const work = rowsOf(path.join(HUB, 'docs/components.csv')).filter(c => c.seen_at)
   .map(c => ({ file: path.posix.basename(c.path, '.js'), name: c.names.split(';')[0], at: c.seen_at }))
   .filter(c => !ONLY.length || ONLY.includes(c.file));
+needHits('component-shots', ONLY, o => work.some(w => w.file === o), 'component with a seen_at');
 console.log(`${work.length} components to shoot, ${JOBS} at a time`);
 
 const browser = await launch({ args: ['--no-sandbox'] });
 const resize = await (await browser.newContext()).newPage();
 const store = path.join(OUT, 'component-shots.json');
 const all = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {};
-const today = new Date().toISOString().slice(0, 10);
+const today = dayOf(), failed = [];
 
 const worker = async () => {
   for (let w = work.shift(); w; w = work.shift()) {
     const [, page, query = '', frag = ''] = w.at.match(/^([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/);
-    const row = { page: w.at, shot_at: today };
+    const old = all[w.file], row = { page: w.at, shot_at: today };
+    let kept = 0;
     for (const [kind, size] of Object.entries(SIZES)) {
       const png = path.join(TMP, `${w.file}.${kind}.png`);
       rmSync(png, { force: true });
@@ -123,21 +116,33 @@ const worker = async () => {
       if (query) a.push('--query', query);
       if (size.touch) a.push('--touch');
       const env = { ...process.env, SHOT_LIVE_API: '' };
-      let res = await run(a, env);
-      if (!existsSync(png)) res = await run(a, env);
+      let res = await run('node', a, HUB, env);
+      if (!existsSync(png)) res = await run('node', a, HUB, env);
       const read = evalFrom(res.out);
-      const box = existsSync(png) && !read?.limited && !read?.refused ? fit(read, size) : null;
+      if (!existsSync(png) || !read || read.limited) {
+        failed.push(`${w.file} ${kind}: ${read?.limited ? "GitHub's rate limit" : whyNot(res)}`);
+        row[kind] = old?.[kind] || { file: '', box: null };
+        kept++;
+        continue;
+      }
+      const box = !read.refused ? fit(read, size) : null;
       const file = `component-${w.file}.${kind}.jpg`;
       // An image only where the component is in it.
       if (box) await toJpeg(resize, png, size, null, path.join(OUT, file));
       else rmSync(path.join(OUT, file), { force: true });
-      row[kind] = { file: box ? file : '', box, ...(read?.refused ? { refused: true } : {}) };
+      row[kind] = { file: box ? file : '', box, ...(read.refused ? { refused: true } : {}) };
     }
-    all[w.file] = row;
-    console.log(`${w.file}: desk ${row.desk.box ? 'shown' : 'not shown'}, phone ${row.phone.box ? 'shown' : 'not shown'}`);
+    // One date for both widths, so an earlier picture never carries today's.
+    if (kept && old) { row.page = old.page; row.shot_at = old.shot_at; }
+    if (old || kept < 2) all[w.file] = row;
+    console.log(`${w.file}: desk ${row.desk.box ? 'shown' : 'not shown'}, phone ${row.phone.box ? 'shown' : 'not shown'}${kept ? `; ${kept} did not render, and what was there is kept` : ''}`);
   }
 };
 await Promise.all(Array.from({ length: JOBS }, worker));
 await browser.close();
 writeFileSync(store, JSON.stringify(Object.fromEntries(Object.keys(all).sort().map(k => [k, all[k]])), null, 1) + '\n');
 console.log(`${Object.keys(all).length} in ${path.relative(HUB, store)}`);
+if (failed.length) {
+  console.log(`${failed.length} did not render:\n  ${failed.join('\n  ')}`);
+  process.exitCode = 1;
+}

@@ -70,6 +70,7 @@ test('an exact copy wins over a longer function of the same name that holds the 
 });
 
 test('prose, a price and a hyphenated word are not taken for PowerShell', () => {
-  for (const text of ['It costs $5 a month', 'the function returns nothing', 'the Wi-Fi is down', 'https://example.com/Get']) assert.equal(M.looksLike(text), false, text);
-  for (const text of ['$rows = 1', '${a b}', 'function Get-A {', 'function Show($x)', 'Get-ChildItem | Where-Object Length', 'ConvertTo-Json']) assert.equal(M.looksLike(text), true, text);
+  for (const text of ['It costs $5 a month', 'the function returns nothing', 'the Wi-Fi is down', 'A Step-By-Step Guide', 'https://example.com/Get']) assert.equal(M.looksLike(text), false, text);
+  for (const text of ['$rows = 1', '${a b}', 'function Get-A {', 'function Show($x)', 'Get-ChildItem | Where-Object Length', 'ConvertTo-Json',
+    'Expand-Archive -Path a.zip -DestinationPath b', 'Connect-MgGraph -Scopes User.Read', 'Initialize-Theme -Path Theme.xaml', 'Mount-DiskImage x.iso']) assert.equal(M.looksLike(text), true, text);
 });

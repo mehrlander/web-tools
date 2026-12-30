@@ -162,10 +162,11 @@ refresh() {
       rm -rf "${COPIES:?}/$tree"
       mv "$tmp" "$COPIES/$tree" && printf '%s\n' "$tree" > "$COPIES/current.new" &&
         mv "$COPIES/current.new" "$COPIES/current"
-      # A publish from the previous copy can still be running, so an older copy
-      # goes a day after it was made.
+      # The copy this Stop ran from can still be recording and publishing, and
+      # a Stop just before it can have used another, so a copy goes a day after
+      # it was made, and never while it is the one this Stop ran from.
       find "$COPIES" -mindepth 1 -maxdepth 1 -type d ! -name main.git ! -name lock \
-        ! -name "$tree" -mmin +1440 -exec rm -rf {} +
+        ! -name "$tree" ! -name "${CURRENT:-$tree}" -mmin +1440 -exec rm -rf {} +
     else
       rm -rf "$tmp"
     fi

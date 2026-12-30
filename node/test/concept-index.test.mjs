@@ -167,3 +167,23 @@ test('--known: a located grade (non-blank at) does not steer the check', () => {
   const res = check(root, 'Use the stage link to move it.', ['--known', k])
   assert.deepEqual(res.terms_unhandled.map(t => t.term), ['stage link'])
 })
+
+test('a file is found by its name alone, or under a folder that starts with a dot', () => {
+  const root = put(fixture(), { '.github/workflows/test.yml': 'on: push\n', 'docs/a/README.md': 'a\n', 'docs/b/README.md': 'b\n' })
+  index(root)
+  const named = (text) => check(root, text).paths_unlinked.map(p => p.path)
+  assert.deepEqual(named('I changed USE.md and the hub.'), ['docs/USE.md'])
+  assert.deepEqual(named('The run in .github/workflows/test.yml failed.'), ['.github/workflows/test.yml'])
+  assert.deepEqual(named('Read README.md, which two folders have, and the test of 3.14.'), [])
+  assert.deepEqual(named('See [USE.md](https://example.com/docs/USE.md).'), [])
+})
+
+test('only a parenthesis right after the mention explains a term', () => {
+  const root = fixture()
+  index(root)
+  const terms = (text) => check(root, text).terms_unhandled.map(t => t.term)
+  for (const text of ['Open the stage link, then wait.', 'Open the stage link: it works.', 'Open the stage link. A second stage link (a link that moves files) is explained.']) {
+    assert.deepEqual(terms(text), ['stage link'], text)
+  }
+  assert.deepEqual(terms('Open the stage\nlink (a link that moves files).'), [])
+})

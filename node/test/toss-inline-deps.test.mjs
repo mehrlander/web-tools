@@ -121,3 +121,21 @@ test('a non-main ref with no refOf is fetched at that ref, and a module script k
   assert.deepEqual(fetched, ['mehrlander/spend-wa@abc123:reductions/explorer/data.js']);
   assert.equal(parse(out).querySelector('script').getAttribute('type'), 'module');
 });
+
+test('a deferred script still waits for the page, in its place among the deferred ones', async () => {
+  const code = 'window.A = "</' + 'script> ü";';
+  const { run } = build({ 'reductions/explorer/dep.js': code });
+  const doc = parse(await run('<html><head><script defer src="./dep.js"></' + 'script></head><body><p>x</p></body></html>', ADDR));
+  const s = doc.querySelector('script');
+  // A browser ignores defer on a script with no src.
+  assert.ok(s.hasAttribute('defer') && s.src.startsWith('data:text/javascript'));
+  assert.equal(decodeURIComponent(s.getAttribute('src').split(',')[1]), code);
+  assert.equal(s.parentElement.tagName, 'HEAD');
+  assert.equal(s.dataset.from, 'reductions/explorer/dep.js');
+});
+
+test('what the page goes without is handed back by name', async () => {
+  const unread = [], { run } = build({});
+  await run('<html><head><link rel="stylesheet" href="./x.css"></head><body><script src="./missing.js"></' + 'script></body></html>', { ...ADDR, unread });
+  assert.deepEqual(unread.map(u => [u.path, u.error.message]), [['reductions/explorer/missing.js', 'HTTP 404'], ['reductions/explorer/x.css', 'HTTP 404']]);
+});

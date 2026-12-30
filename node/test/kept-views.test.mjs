@@ -19,18 +19,19 @@ window.CSS = globalThis.CSS = { escape: (x) => String(x).replace(/["\\]/g, '\\$&
 window.__app = { waitingCount: 0, hasToken: () => true };
 // GitHub: `gate`, what a listing waits on, and `down`, the status that refuses it.
 let gate = null, down = null, puts = [];
-const { GH, files } = fakeGH({ answers: { 'POST /graphql': 404, 'git/trees/main:*': async (r) => {
+const listing = async (r) => {
   await gate?.wait;
   if (down != null) return down;
   const dir = r.path.slice('git/trees/main:'.length) + '/', at = Object.keys(files).filter((f) => f.startsWith(dir));
   return at.length ? { tree: at.map((f) => ({ path: f.slice(dir.length), type: 'blob', sha: blobSha(files[f]) })) } : 404;
-} } });
+};
+const { GH, files } = fakeGH({ answers: { 'POST /graphql': 404, 'git/trees/main:*': listing, 'git/trees/main': async () => { await gate?.wait; } } });
 GH.ago = () => '2h ago';
 window.GH = GH;
 const holds = (now) => { for (const f in files) delete files[f]; Object.assign(files, now); };
 window.UserCallForm = { linkOf: (l) => ({ href: l.ref, label: l.ref, icon: 'ph-link' }) };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
-  'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/last-write.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/inquiry-records.js',
+  'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/last-write.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/state-files.js', 'lib/kits/csv.js', 'lib/kits/inquiry-records.js',
   'lib/kits/propositions.js', 'lib/kits/matters.js', 'lib/kits/doc-releases.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/inquiries.js']);
 Object.assign(window.CallAnswer, { prOf: () => null, logPath: (c, p) => p.replace(/\.json$/, '.answers.jsonl'),
   postAnswer: async ({ repo, path, entry }) => { puts.push(path); const text = JSON.stringify(entry) + '\n'; window.LastWrite.wrote(repo, path, { was: null, sha: blobSha(text), text }); } });
@@ -40,6 +41,7 @@ const KITS = ['UserCalls', 'DocReleases', 'Matters', 'Propositions'];
 // store of what the device keeps left as it is.
 const visit = async (data) => {
   for (const k of KITS) window[k].clear();
+  window.dispatchEvent(new window.Event('web-tools:token-changed'));   // state-files.js's copy, which is the page's
   const { el, data: d, done: end } = await mount(window, data);
   const q = (s) => [...el.querySelectorAll(s)], shown = (n) => !!n && n.style.display !== 'none';
   return { el, d, q, text: (s) => q(s).filter(shown).map((n) => n.textContent.trim()).join(), end };
@@ -110,6 +112,44 @@ test('Props draws its kept rows once, under the matters they are grouped by, and
     assert.deepEqual(v.q('[data-docs-row]'), rows, 'the same elements');
     assert.deepEqual([...over], [ids[3]]);
   } finally { v.end(); }
+});
+
+test('Documents draws the list once from what this device kept, then the one row that moved, and sorts it once however many rows it adds', async () => {
+  const docs = "docsHeld({ list: 'docs', registry: () => 'me/store', select() {}, selected: () => '' })";
+  const index = (words) => ({ repos: { 'me/home': { dirs: { notes: Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['n' + String(i).padStart(2, '0') + '.md', [i === 3 ? words : 10, 'x']])) } } } });
+  await first(docs, { 'state/docs.json': index(5), '.web-tools.json': { programs: [] }, 'docs/docs.csv': 'path,words\ndocs/APP.md,1694\n' });
+  const L = window.ListFacets, group = L.group;
+  let sorts = 0;
+  L.group = (rows, ...a) => { if (rows.length) sorts++; return group(rows, ...a); };
+  const v = await visit(docs);
+  try {
+    await until(() => v.q('[data-docs-row]').length === 61, 'the kept rows, all of them drawn');
+    assert.equal(sorts, 1, 'the rows after the first screenful sort nothing again');
+    const rows = Array.from(v.d.docRows);
+    files['state/docs.json'] = index(7);
+    gate.go();
+    await until(() => v.d.docRows.find((r) => r.path === 'notes/n03.md').words === 7, 'the refresh');
+    assert.deepEqual(rows.flatMap((r, i) => r === v.d.docRows[i] ? [] : [r.path]), ['notes/n03.md'], 'the other rows are the ones on screen');
+  } finally { L.group = group; v.end(); }
+});
+
+test('Documents waits for the grouping kit without a fault, then draws', async () => {
+  const L = window.ListFacets, load = window.gh, faults = [];
+  let come;
+  const heard = (e) => faults.push(e.message || e.error?.message);
+  await first("docsHeld({ list: 'docs', registry: () => 'me/store', select() {}, selected: () => '' })", { 'state/docs.json': { repos: { 'me/home': { dirs: { '': { 'a.md': [1, 'x'] } } } } }, '.web-tools.json': {}, 'docs/docs.csv': 'path,words\n' });
+  window.ListFacets = undefined;
+  window.gh = { load: async (k) => /list-facets/.test(k) && new Promise((r) => { come = () => { window.ListFacets = L; r(); }; }) };
+  window.addEventListener('error', heard);
+  gate = null;
+  const v = await visit("docsHeld({ list: 'docs', registry: () => 'me/store', select() {}, selected: () => '' })");
+  try {
+    await until(() => v.d.docRows.length, 'the documents');
+    assert.deepEqual([v.d.groups.length, v.d.order.length, v.d.more], [0, 0, 0]);
+    come();
+    await until(() => v.q('[data-docs-row]').length === 1, 'the row');
+    assert.deepEqual(faults, []);
+  } finally { window.ListFacets = L; window.gh = load; window.removeEventListener('error', heard); v.end(); }
 });
 
 test('a refresh that fails keeps the rows with their age and says why; with none kept it says only that', async () => {

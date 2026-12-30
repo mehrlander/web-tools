@@ -172,10 +172,10 @@ bench
   .def('drain',   'return bench.heap.items and clear it', () => {
         const v = bench.heap.items || []; bench.heap.items = []; return v });
 
-const loaded = ['marked', 'js-yaml', 'papaparse', 'turndown']
-  .filter((n, i) => [self.marked, self.jsyaml, self.Papa, self.TurndownService][i]);
+const LIBS = { marked: self.marked, 'js-yaml': self.jsyaml, papaparse: self.Papa, turndown: self.TurndownService };
+const loaded = Object.keys(LIBS).filter((n) => LIBS[n]), missing = Object.keys(LIBS).filter((n) => !LIBS[n]);
 
-const fmt = v => typeof v === 'string' ? v : JSON.stringify(v, null, 1);
+const fmt = v => typeof v === 'string' ? v : JSON.stringify(v, null, 1) ?? String(v);   // undefined has no JSON
 
 // Built as nodes rather than interpolated markup. A call's output is arbitrary
 // text, and `md` returns HTML by definition, so this is the one place on the
@@ -211,11 +211,12 @@ el('libs').innerHTML = loaded.map(n => `<span class="badge badge-success badge-s
 el('ops').innerHTML = bench.names().map(n =>
   `<tr><td class="font-mono font-bold w-32">${n}</td><td class="opacity-70">${bench.ops[n].note}</td></tr>`).join('');
 el('op').innerHTML = bench.names().map(n => `<option${n === 'md' ? ' selected' : ''}>${n}</option>`).join('');
-el('ready').className = 'badge badge-success';
-el('ready').textContent = 'ready · ' + loaded.length + ' libs';
+el('ready').className = 'badge ' + (missing.length ? 'badge-error' : 'badge-success');
+el('ready').textContent = missing.length ? 'not loaded: ' + missing.join(', ') : 'ready · ' + loaded.length + ' libs';
 
 el('go').onclick = () => {
-  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(el('in').value)));
+  // A letter at a time: a long input is more arguments than one call takes.
+  const b64 = btoa(Array.from(new TextEncoder().encode(el('in').value), (c) => String.fromCharCode(c)).join(''));
   el('out').textContent = fmt(bench.call(el('op').value, b64));
 };
 

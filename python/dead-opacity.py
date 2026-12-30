@@ -110,7 +110,7 @@ def nearest_ten(step):
 # itself, or it boots through gh-boot.js, which injects one. A file that is not
 # a standalone page (a component, a kit, a doc) renders inside whichever page
 # hosts it and answers for nothing on its own.
-REACHES = re.compile(r'@theme inline|lib/entry\.js|gh-api\.js|gh-boot|dist/web-tools\.js'
+REACHES = re.compile(r'@theme inline|lib/(?:entry|start)\.js|gh-api\.js|gh-boot|dist/web-tools\.js'
                      r'|dist/app\.js|dist/dictate\.js')
 LOADS_TAILWIND = re.compile(r'tailwindcss/browser')
 
@@ -175,9 +175,16 @@ def changed_paths(base='main'):
     def git(*a):
         r = subprocess.run(['git', *a], capture_output=True, text=True)
         return r.stdout.split('\0') if r.returncode == 0 else None
-    names = git('diff', '--name-only', '-z', '--merge-base', base)
-    if names is None:
-        names = git('diff', '--name-only', '-z', base) or []
+    # A clone of one branch has no main of its own, only origin's.
+    for ref in (base, 'origin/' + base):
+        names = git('diff', '--name-only', '-z', '--merge-base', ref)
+        if names is None:
+            names = git('diff', '--name-only', '-z', ref)
+        if names is not None:
+            break
+    else:
+        print(f'dead-opacity: cannot compare with {base}, so no changed file was read', file=sys.stderr)
+        sys.exit(2)
     names += git('ls-files', '-z', '--others', '--exclude-standard') or []
     return sorted({n for n in names if n and os.path.isfile(n)
                    and not set(n.split('/')) & SKIP_DIRS})
@@ -208,13 +215,14 @@ def main(argv):
     else:
         roots = args.roots or default_roots(['lib', 'pages', 'app'])
 
-    found = []
+    found, read = [], 0
     for path in walk(roots):
         try:
             with open(path, encoding='utf-8', errors='replace') as fh:
                 text = fh.read()
         except OSError:
             continue
+        read += path.endswith('.html')
         found.extend(scan_text(text, path))
 
     for path, line, cls, why in sorted(found):
@@ -222,9 +230,10 @@ def main(argv):
         print(f'{path}:{line}: {cls} generates nothing here ({note})')
 
     if not found:
-        print('dead-opacity: none; every page rendering a theme-colour opacity '
+        print(f'dead-opacity: none in {read} page(s); every page rendering a theme-colour opacity '
               'class reaches the @theme registration')
-        return 0
+        # A branch that changed no page is clean; a tree with no page was not read.
+        return 2 if args.check and not read and not args.changed else 0
 
     files = sorted({f for f, _, _, _ in found})
     print(f'\ndead-opacity: {len(found)} class(es) in {len(files)} page(s) that never '

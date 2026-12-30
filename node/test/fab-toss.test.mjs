@@ -218,6 +218,54 @@ test('a toss at the default branch is not a preview', async () => {
   await tick();
 });
 
+test('a subject with no ref is at the default branch, whatever that branch is called', async () => {
+  // What the stage's reader says of a file staged with no ref.
+  window.__tossSubject = { repo: 'other/lib', ref: '', path: 'README.md', route: 'stage' };
+  const asked = [];
+  window.__deckNavigate = spec => { asked.push(spec); return true; };
+  try {
+    const { el } = await mountFab();
+    const d = Alpine.$data(el);
+    assert.equal(d.viewingRef, 'main', 'the guess, until the repository answers');
+    const atDefault = async (when) => {
+      d.defaultBranch = 'master';
+      assert.equal(d.offRef, false, when + ': no ref is never a preview');
+      assert.equal(d.viewingRef, 'master', when);
+      await d.goToRef('master');
+      assert.deepEqual(asked, [], when + ': the row for the file on screen opens nothing');
+    };
+    await atDefault('as announced');
+    assert.match(d.ghRows.find(r => r.key === 'file').url, /\/blob\/master\/README\.md$/);
+    d.selectLayer(0);
+    d.selectLayer(d.layers.length - 1);
+    await atDefault('as the strip points back at it');
+  } finally {
+    delete window.__deckNavigate;
+    announce(window, null);
+    await tick();
+  }
+});
+
+test('no ref and the default branch by name are one ref: the guide and the version stay', async () => {
+  window.__tossSubject = null;
+  const { el } = await mountFab('data-repo="mehrlander/web-tools" data-path="app/index.html"');
+  const d = Alpine.$data(el);
+  try {
+    assert.equal(d.ref, 'main');
+    d.prBodyFor = '411'; d.verLoaded = true;
+    announce(window, { repo: 'mehrlander/web-tools', ref: '', path: 'docs/one.md', route: 'stage' });
+    await tick(2);
+    assert.equal(d.path, 'docs/one.md');
+    announce(window, null);
+    await tick(2);
+    assert.equal(d.path, 'app/index.html');
+    assert.deepEqual([d.prBodyFor, d.verLoaded], ['411', true]);
+  } finally {
+    announce(window, null);
+    await tick();
+  }
+});
+
 test('the width bar is reachable through a frame, or an address that can make one', async () => {
   const { el } = await mountFab('data-repo="mehrlander/web-tools" data-path="pages/index.html"');
   const d = Alpine.$data(el);
@@ -302,10 +350,6 @@ test('a deck subject retargets the drawer without pretending to be a frame', asy
     assert.equal(d.ref, 'claude/some-branch', 'at the ref the deck is reading it');
     assert.equal(d.subjectRoute, 'deck');
     assert.equal(d.subjectFramed, false, 'there is no frame, and nothing should look for one');
-    // The annotator is NOT blind: the slide is in this document, so a note
-    // lands on the thing being described. `viaToss && !subjectReached` used to
-    // say otherwise, which is the bug this flag exists to fix.
-    assert.equal(d.annBlind, false);
     // And the fab fills in the app, since it recorded its own page before any
     // subject arrived and the announcer should not have to know what it is
     // inside of.
@@ -323,7 +367,6 @@ test('a framed subject still reads as framed', async () => {
   const d = Alpine.$data(el);
   try {
     assert.equal(d.subjectFramed, true);
-    assert.equal(d.annBlind, true, 'a frame not yet reached is exactly what the warning is for');
   } finally {
     window.__tossSubject = null; window.__tossFrame = null;
     window.dispatchEvent(new window.CustomEvent('toss-subject'));

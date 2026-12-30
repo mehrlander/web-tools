@@ -357,7 +357,7 @@ test('rawText reads the raw media type in one call, at a URL of its own', async 
   const asked = [];
   const text = await withFetch(async (url, init) => {
     asked.push([url.replace('https://api.github.com/repos/o/r/', ''), init.headers.Accept]);
-    return typed('application/vnd.github.raw; charset=utf-8', BIG);
+    return rawBody('application/vnd.github.raw; charset=utf-8', BIG);
   }, () => gh.rawText('state/big.json'));
   assert.equal(text, BIG);
   assert.deepEqual(asked, [['contents/state/big.json?ref=main&media=raw', 'application/vnd.github.raw']],
@@ -680,6 +680,53 @@ test('a failed read is not remembered: asking again within the minute asks GitHu
     await assert.rejects(() => gh.req('contents/state.json'), /502/);
     up = true;
     assert.deepEqual(await gh.req('contents/state.json'), { v: 1 });
+  });
+});
+
+// The clock and the pause are the case's own, so a minute passes at once.
+const brake = (t, answer) => {
+  const now0 = Date.now, was = { ...GH.BRAKE }, tapped = GH._tapped, clock = { now: 1e12, asked: 0, tap: false, notes: [] };
+  Date.now = () => clock.now; GH.BRAKE.pause = 1; GH._tapped = () => clock.tap;
+  globalThis.window ??= { }; const own = globalThis.window, note = own.__note; own.__note = (e, o) => clock.notes.push(o.why);
+  t.after(() => { Date.now = now0; Object.assign(GH.BRAKE, was); GH._tapped = tapped; own.__note = note; GH.memoClear(); });
+  clock.refuse = { ok: false, status: 404, headers: { get: () => null }, text: async () => '{}', json: async () => ({ message: 'Not Found' }) };
+  clock.fetch = async (u, init) => { clock.asked++; return answer(clock, u, init); };
+  return clock;
+};
+
+test('an address that keeps failing is asked five times a minute at most, and says so', async (t) => {
+  const c = brake(t, (k) => k.refuse), gh = new GH({ repo: 'o/r' });
+  await withFetch(c.fetch, async () => {
+    let last;
+    for (let i = 0; i < 40; i++) { c.now += 100; last = await gh.req('pulls/7/files').catch((e) => e); }
+    assert.equal(c.asked, 5);
+    assert.equal(last.status, 404, 'what failed is still told');
+    assert.equal(last.again, true);
+    assert.equal(last.at, 1e12 + 500, 'and when it was last asked');
+    assert.match(last.message, /Not Found.*was not asked again/);
+    assert.deepEqual(c.notes, ['Not asked again for a minute, after 5 failures: o/r/pulls/7/files']);
+    await gh.req('pulls/8/files').catch(() => {});
+    assert.equal(c.asked, 6, 'another address is its own');
+    c.now += 61000;
+    await gh.req('pulls/7/files').catch(() => {});
+    assert.equal(c.asked, 7, 'a minute later it is asked again');
+  });
+});
+
+test('a tap, a success, a write and another token each let a failing address be asked at once', async (t) => {
+  let up = false;
+  const c = brake(t, (k, u, init) => (up || init?.method === 'PUT' ? ok({ v: 1 }) : k.refuse)), gh = new GH({ repo: 'o/r', token: 't' });
+  await withFetch(c.fetch, async () => {
+    const wear = async () => { for (let i = 0; i < 8; i++) await gh.req('contents/a.json').catch(() => {}); };
+    const asks = async (n, why) => { const was = c.asked; await gh.req('contents/a.json').catch(() => {}); assert.equal(c.asked - was, n, why); };
+    await wear(); await asks(0, 'held');
+    c.tap = true; await asks(0, 'not twice within the pause'); c.now += 1; await asks(1, 'a tap'); c.tap = false;
+    await asks(0, 'held again');
+    await gh.req('contents/b.json', { method: 'PUT', body: '{}' }); await asks(1, 'a write');
+    await wear(); await asks(0, 'held'); GH.memoClear(); await asks(1, 'another token');
+    GH.memoClear();
+    const fail4 = async (why) => { up = false; GH._memo.clear(); for (let i = 0; i < 4; i++) await asks(1, why); };
+    await fail4('four failures'); up = true; await asks(1, 'it answers'); await fail4('and the count starts over');
   });
 });
 

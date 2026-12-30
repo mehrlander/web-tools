@@ -48,12 +48,35 @@ def unique(q, text, where):
 
 for f in ("title", "made", "source", "gist", "entities", "sentences"):
     if f not in r: err(f"missing field {f!r}")
+for i, s in enumerate(r.get("sentences") or [], 1):
+    for f in ("n", "text"):
+        if f not in s: err(f"sentence {i} has no {f!r}")
 # `format` is the key readings used before 2026-12-14.
 if r.get("schema", r.get("format")) != "passage-reading/1":
     err("schema is not passage-reading/1")
 if errs:
     print("ERRORS:", *errs, sep="\n", file=sys.stderr)
     sys.exit(1)
+
+def whole(items, needs, what):
+    """The items that hold every field in `needs`. One that does not is an error
+    and is left out of the cards, so the rest can still be read back."""
+    keep = []
+    for x in items:
+        gone = [f for f in needs if not isinstance(x, dict) or x.get(f) is None]
+        if gone: err(f"{what} has no {' and no '.join(gone)}: {json.dumps(x, ensure_ascii=False)[:120]}")
+        else: keep.append(x)
+    return keep
+
+if isinstance(r.get("context"), list): r["context"] = whole(r["context"], ("id",), "a context document")
+for k, e in r["entities"].items():
+    if not e.get("label"):
+        err(f"entity {k} has no label")
+        e["label"] = k
+    if isinstance(e.get("ctx"), list): e["ctx"] = whole(e["ctx"], ("doc", "quote"), f"entity {k}: a ctx quote")
+for s in r["sentences"]:
+    if isinstance(s.get("mentions"), list): s["mentions"] = whole(s["mentions"], ("e", "quote"), f"s{s['n']}: a mention")
+    if isinstance(s.get("links"), list): s["links"] = whole(s["links"], ("kind", "to", "here", "there"), f"s{s['n']}: a link")
 
 def squash(t):
     """Runs of whitespace as one space, so a context quote may cross a hard line break."""
@@ -216,7 +239,7 @@ for s in S:
     out.append("- **Atoms:**")
     for a in atoms:
         flag = " _(implied)_" if a.get("implied") else ""
-        rel = f" {a['as']} {n}{a['for']}" if a.get("for") else ""
+        rel = f" {a.get('as')} {n}{a['for']}" if a.get("for") else ""
         on = f" [on {', '.join(ents[e]['label'] for e in a.get('on', []) if e in ents)}]" if a.get("on") else ""
         out.append(f"  - {n}{a.get('id')} {a.get('type')}{rel}{flag}: {a.get('claim')}{on}")
     out.append("")
@@ -228,4 +251,7 @@ if errs:
 print("CHECK: clean" + ("" if check_ctx else " (context quotes not checked)"), file=sys.stderr)
 if want_link:
     packed = gzip.compress(json.dumps(r, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), mtime=0)
+    src = r["source"] if isinstance(r["source"], dict) else {}
+    print(f"This link holds the whole passage from {src.get('repo', '')}:{src.get('path', '')}. "
+          "Anyone who has it can read it, with no sign-in.", file=sys.stderr)
     print(f"{PAGE}#gz={base64.urlsafe_b64encode(packed).decode().rstrip('=')}")

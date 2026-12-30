@@ -22,7 +22,7 @@ function withHome(fn) {
   const home = mkdtempSync(path.join(os.tmpdir(), 'env-report-'));
   try { return fn(home); } finally { rmSync(home, { recursive: true, force: true }); }
 }
-const homeEnv = (home, base = process.env) => ({ ...base, HOME: home, USERPROFILE: home });
+const homeEnv = (home, base = process.env) => ({ ...base, HOME: home, USERPROFILE: home, TMPDIR: home });
 const run = (home) => execFileSync('bash', [HOOK], { input: '{}', encoding: 'utf8', env: homeEnv(home) }).trim();
 const writeRan = (home, text) => {
   mkdirSync(path.join(home, '.claude'), { recursive: true });
@@ -101,4 +101,21 @@ test('the hook is registered once at session start, in its own entry', () => {
   assert.equal(e[0].hooks.length, 1);
   assert.equal(e[0].matcher, 'startup|resume');
   assert.match(e[0].hooks[0].command, /\$\{CLAUDE_PLUGIN_ROOT\}/);
+});
+
+test('a hook that failed leaves its name, kind and line, never its words, and the next start counts it', () => {
+  withHome(home => {
+    const hook = path.join(repoRoot, 'skills/hooks/invocation.py');
+    const list = path.join(home, 'web-tools-private/lists/invocations.json');
+    mkdirSync(path.dirname(list), { recursive: true });
+    writeFileSync(list, JSON.stringify({ items: ['a private word'] }));
+    const fail = () => execFileSync('python3', [hook], { input: JSON.stringify({ prompt: 'SPUR', cwd: home }), encoding: 'utf8', env: homeEnv(home) });
+    assert.equal(fail(), '');
+    fail();
+    const kept = readFileSync(path.join(home, 'web-tools-hook-failures.jsonl'), 'utf8');
+    // own way: the file is what the hook wrote about its own failure, not code.
+    assert.doesNotMatch(kept, /private word/);
+    assert.equal(kept.trim().split('\n').length, 2);
+    assert.match(run(home), /^2 hook failures in the last day, each of which went on without its output: invocation \(AttributeError at invocation\.py:\d+\)\. List: python3 \S+hook_log\.py$/);
+  });
 });

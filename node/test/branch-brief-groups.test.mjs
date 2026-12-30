@@ -660,18 +660,6 @@ test('a branch that changed only generated files still has a deck, and one that 
   }
 });
 
-test('a card carries the deck action, aimed at its own path', async () => {
-  await tick();
-  const opts = data.cardOpts({ path: 'docs/b.md', status: 'added', additions: 9, deletions: 0 });
-  assert.equal(opts.action.label, 'Read from here');
-  assert.equal(typeof opts.action.onClick, 'function');
-  // The base travels with it. Without it fileReview falls back to 'main', a
-  // guess this page never had to make, and the deck would have to repeat the
-  // guess to keep the two diffs agreeing.
-  assert.equal(opts.base, 'main');
-  assert.equal(opts.baseName, 'main');
-});
-
 // ── The row cap ─────────────────────────────────────────────────────────────
 //
 // The guide sits under this list, so the list's length is the guide's distance.

@@ -652,6 +652,10 @@ test('a token change clears private collection state before the next account rea
   assert.equal(d.textPriorError, '');
   assert.equal(d._textPriorEpoch, before + 1,
     'an old in-flight lookup can no longer repaint the drawer');
+  window.confirm = () => false;
+  await account.data.clearToken();
+  assert.equal(window.TOKEN, typed, 'the control asks first');
+  window.confirm = () => true;
   await account.data.clearToken();
   assert.equal(window.TOKEN, '');
   assert.equal(reloads(), 2, 'and signing out does the same');

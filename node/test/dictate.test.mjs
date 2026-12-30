@@ -1969,6 +1969,23 @@ test('words spoken after a flush, in the same result, are kept', () => {
   assert.equal(d.text, 'call the. garage today. and the bank.');
 });
 
+test('a phrase given in two parts loses nothing said after a flush', () => {
+  const d = engine();
+  const said = (...events) => {
+    d.text = ''; d.start();
+    FakeSR.last.say([{ t: 'one two', final: false }, { t: ' three', final: false }]);
+    assert.equal(d.flush(), 'one two three.');
+    for (const e of events) FakeSR.last.say(e);
+    d.stop();
+    return d.text;
+  };
+  const next = [{ t: ' four five', final: true }];
+  assert.equal(said([{ t: 'one two three', final: true }], next), 'one two three. four five.', 'the parts settle as one');
+  assert.equal(said([{ t: 'one two', final: true }, { t: ' three and', final: false }], [{ t: ' three and four', final: true }]),
+    'one two three. and four.', 'or one after the other');
+  assert.equal(said([{ t: 'one too', final: true }], next), 'one two three. four five.', 'or as fewer words');
+});
+
 test('an engine that ends without finalizing keeps the words on screen', () => {
   const d = engine();
   d.start();
