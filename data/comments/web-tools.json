@@ -73,6 +73,11 @@
 ],[],[]],
 
 ["comment",[
+"The app's second file (FIRST in node/build/build-app.mjs), once a view shows its",
+"content or five seconds have passed. A part asked for sooner fetches it itself."
+],[],[]],
+
+["comment",[
 "A Tailwind class dist/app.css lacks, logged, with the browser compiler",
 "loaded in its place (kits/app-css-probe.js)."
 ],[],[]],
@@ -31958,9 +31963,9 @@
 "            read lands (see `factsRecord`)",
 "  warm      neighbours worth reading ahead: [{ id, day, path }]",
 "  onMeta    called with what only a finished read knows",
-"  pane      a tab: 'calls' | 'overview' | 'turns' | 'views' | 'files' |",
-"            'record'. Older names still land where their content went:",
-"            'outline' on Turns, 'log' and 'raw' on Record's tree, 'schema' on",
+"  pane      a tab: 'overview' | 'turns' | 'views' | 'files' | 'record'.",
+"            Older names still land where their content went: 'calls' on the",
+"            Overview, 'outline' on Turns, 'log' and 'raw' on Record's tree, 'schema' on",
 "            its schema, 'cost' on the Overview with the cost panel open",
 "            (PANE_ALIAS)",
 "  chrome    a deck slide's setChrome (swipe-deck render's third argument):",
@@ -32169,11 +32174,9 @@
 ],[],[]],
 
 ["comment",[
-"The calls that no longer waited when their answers were read, by id:",
-"the list puts them after a topic's waiting calls (callOrder)."
+"The user calls this session filed. The card of the turn that filed one",
+"links to it (turnCallsHtml); a call is answered in the app's Calls view."
 ],[],[]],
-
-["comment","The Calls tab's selection, a call's id; '' lets the first row lead.",[],[]],
 
 ["comment",[
 "The standing role this session holds or held (loadSeat):",
@@ -32307,41 +32310,11 @@
 ],[],[]],
 
 ["comment",[
-"A TOPIC, from its heading in the Calls tab's list (owner,",
-"2026-11-21), told as the Sessions view's topic card tells it",
-"(kits/estate-card.js openSessionTopicCard): its status and what decided",
-"it, a correction included; its kind, area and the turns it",
-"spans in the agenda; Gemini's headline for a few of those",
-"turns, each opening its exchange in Turns, the first row its",
-"first turn; and a pill naming it a topic (topicPanel)."
-],[],[]],
-
-["comment",[
-"Only the head makes room for the close, so the rules",
-"below run to the panel's edge."
-],[],[]],
-
-["comment",[
-"Says what kind of thing the panel describes, which",
-"nothing else on it does (owner, 2026-11-30)."
-],[],[]],
-
-["comment",[
-"One line a turn, as the Sessions card draws them, a",
-"return to the topic after other work opening with a rule;",
-"past six, the first three and the last three. A tap is",
-"the panel's to act on (topicPanelGo)."
-],[],[]],
-
-["comment",[
 "── THE BODY: one tab row over one pane ───────────────────────",
-"Calls, Overview, Turns, Views, Files and Record in one",
-"row (owner, 2026-11-17), so one thing is selected at a time and",
-"the pane under it takes the whole height. Calls shows only for a",
-"session that filed some, and the row opens on it while one waits",
-"on the owner; Views and Files show once there are some. The",
-"tabs carry no counts (peeve P43) but Calls, whose count is",
-"tinted while one waits. (No backticks in this markup: it is a",
+"Overview, Turns, Views, Files and Record in one row (owner,",
+"2026-11-17), so one thing is selected at a time and the pane",
+"under it takes the whole height. Views and Files show once there",
+"are some. The tabs carry no counts (peeve P43). (No backticks in this markup: it is a",
 "JS template literal.)"
 ],[],[]],
 
@@ -32383,7 +32356,7 @@
 "asks from each branch's PR guide. The branches and what they",
 "changed are read here too (one compare and PR list per branch),",
 "and drawn elsewhere: the checkouts panel on the strip and the",
-"Views tab. User calls are the Calls tab's alone."
+"Views tab. A user call is linked from the turn that filed it."
 ],[],[]],
 
 ["comment",[
@@ -32426,7 +32399,7 @@
 "unfinished one reads as unfinished before anything is opened; a",
 "dot where it ended on nothing. Minor asides are left to Turns'",
 "headings. At the line's end, the calls filed in the topic, which",
-"open the Calls tab at the topic's first (topicCalls)."
+"open the turn that filed the topic's first (topicCalls)."
 ],[],[]],
 
 ["comment",[
@@ -32441,7 +32414,8 @@
 "A slot on every line once the session has calls, so the",
 "lines' ends stay in one column. A gavel counts the calls",
 "that wait on the owner; a check, the topic's calls when",
-"none does. It opens the Calls tab at the topic's first."
+"none does. It opens the turn that filed the topic's first,",
+"whose card links to the call."
 ],[],[]],
 
 ["comment",[
@@ -32537,22 +32511,6 @@
 "one (openViews). The rows are HTML drawn by viewRows, since the",
 "kit marks and steps them; a card is drawn, and its document",
 "read, only while it is in view or beside it."
-],[],[]],
-
-["comment",[
-"── CALLS: the decisions this session put to the owner ───────",
-"(owner, 2026-10-19: \"it would be helpful to see it with the",
-"session like that as opposed to in this independent",
-"placement\"), grouped by topic (callOrder), one line a call.",
-"The call picked is read in the strip under the list, or beside",
-"it in a wide pane, by the call page's own form",
-"(user-call-form.js), whose Answer button opens it in the Calls",
-"view, the one place a call is answered."
-],[],[]],
-
-["comment",[
-"A topic's heading opens its panel (topicPanel); the list",
-"scrolling from under it closes it."
 ],[],[]],
 
 ["comment",[
@@ -32669,10 +32627,9 @@
 ["comment","The tabs there are, in the row's order.",[],[]],
 
 ["comment",[
-"The tab on screen: the one asked for, once it exists, else Calls while",
-"a call waits on the owner, else the Overview. A tab asked for before",
-"its content arrives (Calls, Views, Turns are all read after the",
-"record) shows the row's own choice until it does. Setting it shows",
+"The tab on screen: the one asked for, once it exists, else the",
+"Overview. A tab asked for before its content arrives (Views, Files are",
+"read after the record) shows the Overview until it does. Setting it shows",
 "that tab, which is how `pane=` and the deck's links land."
 ],[],[]],
 
@@ -33121,8 +33078,6 @@
 "session without one reads exactly as it did before there were any."
 ],[],[]],
 
-["comment","The Calls tab groups by topic, so its rows wait on these too.",[],[]],
-
 ["comment",[
 "Silent on main, where most sessions have none; loud when the",
 "address asked for a ref, since then the reader expected one."
@@ -33141,14 +33096,9 @@
 ],[],[]],
 
 ["comment",[
-"Each call's state is its answers', which arrive after it; the calls",
-"they settle go after a topic's waiting ones from then on, and the",
-"Turns list marks each turn's open calls (turnFlair)."
-],[],[]],
-
-["comment",[
-"An address that asked for the Calls tab of a session with none",
-"leaves the row to choose instead of an empty pane."
+"Each call's state is its answers', which arrive after it: a turn's",
+"link then says so, and the Turns list marks each turn's open calls",
+"(turnFlair)."
 ],[],[]],
 
 ["comment",[
@@ -33169,7 +33119,7 @@
 "the view knows goes to Calls without a tab, and the view picks it."
 ],[],[]],
 
-["comment","A call as the Calls tab shows it: its kind, and where it stands.",[],[]],
+["comment","A call as its turn shows it: its kind, and where it stands.",[],[]],
 
 ["comment",[
 "Read first, spread after: a session's calls load at once, and a",
@@ -33216,7 +33166,7 @@
 ],[],[]],
 
 ["comment",[
-"Opaque, as the Calls list's headings are: a translucent one",
+"Opaque: a translucent one",
 "let the rows scrolling under it show through its words."
 ],[],[]],
 
@@ -33232,6 +33182,11 @@
 ["comment",[
 "Gemini's summary over the exchange as session-render draws it. Drawn",
 "with the search, so a matching passage is marked and unfolded."
+],[],[]],
+
+["comment",[
+"The calls head the discussion and scroll with it, so many of them",
+"do not press it into a strip."
 ],[],[]],
 
 ["comment",[
@@ -33302,21 +33257,6 @@
 ],[],[]],
 
 ["comment",[
-"── The Calls tab: a list, over a strip of cards ───────────",
-"GROUPED BY TOPIC (owner, 2026-11-21: the owner cycles through sessions",
-"and often does not remember what one was about, and the topics are at",
-"a level the owner can grasp): the topics in the order the session",
-"reached them, then the calls whose topic is not known yet. Within a",
-"topic, the calls that wait on the owner before the settled ones",
-"(callSettled), then the order the calls were read in."
-],[],[]],
-
-["comment",[
-"The launch and the time before the first prompt lead, the time",
-"after the record's end trails."
-],[],[]],
-
-["comment",[
 "── WHERE A CALL CAME FROM: its turn, and that turn's topic ───────────",
 "Derived, never authored. The turn is the last prompt sent at or",
 "before the call's `created`, and Gemini's agenda names the topic of",
@@ -33330,11 +33270,6 @@
 "before the first prompt belongs to the launch, where another",
 "session's message started this one (sessionRender.launchOf), and",
 "otherwise to no exchange the record names."
-],[],[]],
-
-["comment",[
-"Whether the calls can be placed at all: an agenda, and turn instants",
-"in its numbering. Without both the list keeps the two kinds apart."
 ],[],[]],
 
 ["comment",[
@@ -33354,64 +33289,26 @@
 ["comment","The Turns card that holds the launch: the work before the first ask.",[],[]],
 
 ["comment",[
-"Gemini's headline for a prompt (record.prompts[i]), as Turns titles",
-"the exchange that answers it."
-],[],[]],
-
-["comment",[
-"── A TOPIC'S PANEL, from its heading in the Calls tab's list ─────────",
-"The panel-tip the session page's facts use (factTip), opened by a tap",
-"on the heading, and where the pointer can hover, by hovering it. It",
-"opens under the heading by the kit's placement (PanelTip.place)."
-],[],[]],
-
-["comment",[
-"A tap in the topic panel, acted on from the panel's own element,",
-"which stays in the page: closing the panel removes the button that",
-"was tapped, and a magic read off a detached element ($root, $refs)",
-"finds nothing, so the tab it opens would mount against nothing."
-],[],[]],
-
-["comment",[
-"What decided a topic's status (RepoSessionsCache.topicStatuses): a",
-"correction says who made it and when, the model is Gemini's reading,",
-"and the record's own rows give their evidence, a closing line or the",
-"pull requests, as the record wrote it."
-],[],[]],
-
-["comment",[
-"The panel's content for the topic factTip names: the topic as the",
-"Overview lists it (gist.list), its status in the words the Sessions",
-"view uses, and a row per turn it spans, the first three and the last",
-"three past six, each with Gemini's headline."
-],[],[]],
-
-["comment",[
 "A topic's calls, for its line on the Overview: how many, how many",
-"still wait on the owner, and the one its pill opens in the Calls tab."
+"still wait on the owner, and the one whose turn its pill opens."
 ],[],[]],
 
-["comment","What a row names: the call's own name, else its question.",[],[]],
+["comment","What its link names: the call's own name, else its question.",[],[]],
 
-["comment","The Calls tab at one call: a topic's pill on the Overview.",[],[]],
+["comment","The Turns card a call was filed in; -1 where no turn holds it.",[],[]],
 
 ["comment",[
-"The rows may move as answers arrive; the cards are drawn again only",
-"when their order did, so a card being read is not reloaded."
+"A topic's pill on the Overview: the turn that filed the call, whose",
+"card links to it, or the call itself where no card holds that turn."
 ],[],[]],
 
 ["comment",[
-"A row is one line: the kind's glyph, the call's name, its kind, and",
-"in a slot every row keeps, a check for a call answered or closed,",
-"whose row is drawn pale (html-style rules 9 and 15), or a warning for",
-"one whose answers could not be read. The row picks the call, which",
-"the strip shows (mountCalls).",
-"A heading for each topic, a size under the rows and with no glyph so it",
-"does not read as a call, which opens the topic's panel (topicPanel); or, for a session Gemini has",
-"not read, one heading over them all."
+"THE CALLS A TURN FILED, over the turn's card: each a link to where the",
+"call is answered, with its kind's glyph and, for one answered or",
+"closed, a check at the line's end (html-style rule 9)."
 ],[],[]],
 
-["comment","The rows drawn again, as a call's state or the order moves.",[],[]],
+["comment","The cards on screen, as the calls or their answers arrive.",[],[]],
 
 ["comment",[
 "Whether a call waits on the owner: open, not a request for comment, and",
@@ -33459,8 +33356,6 @@
 "closes it on Escape and a press outside. Narrower than the",
 "branch panel, since what it holds is a list of names and counts."
 ],[],[]],
-
-["comment","`o.topic` names a topic for the topic panel.",[],[]],
 
 ["comment","The summaries are one line each, so their panel takes the width.",[],[]],
 
@@ -33553,8 +33448,8 @@
 ],[],[]],
 
 ["comment",[
-"The Calls tab is a lent slide's only way to a session's calls;",
-"otherwise loadWork reads them beside the action message."
+"A lent slide reads its calls here; otherwise loadWork reads them",
+"beside the action message."
 ],[],[]],
 
 ["comment",[
@@ -35149,6 +35044,67 @@
 ["comment",[
 "A dropped file goes as the bytes it came in: its text has lost",
 "any byte-order mark, which Windows PowerShell needs."
+],[],[]]
+]],
+["lib/alpineComponents/standing-role.js",[
+["header",[
+"alpineComponents/standing-role.js: one standing role (Bach, Content), held by one session",
+"after another, on a page of its own with three tabs:",
+"",
+"  Work       the work threads the role's sessions took part in, those where one of",
+"             them had the latest turn first, each with the inquiries it touched",
+"  Inquiries  the open inquiries whose next step names the role",
+"  Sessions   the sessions that have held the role, and the ones they started",
+"",
+"Each tab is a list beside, or over, a strip of cards (kits/linked-swiper.js).",
+"pages/standing.html mounts it over its own list and owns the address:",
+"",
+"  standingRole({ role, programs, rows, tab, item, onPlace, onBack })",
+"    role      a row of WatchFeed.standing: name, icon, program, holders, persona,",
+"              programPage",
+"    programs  every such row, for the marks of the other roles",
+"    rows      state/sessions.json's rows",
+"    tab, item what the address names; onPlace({ tab, item }) as the reader moves",
+"    onBack    the way back to the list",
+"",
+"It reads the work threads and Gemini's session summaries at the background branch and",
+"the inquiry records at main. No user call is listed: each is linked from the turn of",
+"the session that filed it (session-brief.js, turnCallsHtml)."
+],[],[]],
+
+["comment","A title's words, cut to their stems, so \"Diagram kit\" meets \"One SVG diagram kit\".",[],[]],
+
+["comment","What the role is: its persona's page, or its program's.",[],[]],
+
+["comment","The line in place of an empty list.",[],[]],
+
+["comment",[
+"── What each tab lists ──",
+"The role's sessions by short id, the one that holds it now first."
+],[],[]],
+
+["comment","The standing role a session holds, from either form of its id.",[],[]],
+
+["comment",[
+"The threads still open, as the Sessions view and the floor panel count them. The",
+"list names each thread's sessions, the one with the latest turn first."
+],[],[]],
+
+["comment",[
+"The inquiries a thread touched: those whose title shares most words with its own",
+"first, then the open ones, since the list names them in no order."
+],[],[]],
+
+["comment","Open inquiries whose next step names the role: first where it moves first.",[],[]],
+
+["comment",[
+"The way to an inquiry's or a session's own page, in its card's head. A narrow head",
+"cuts the title, so the card below it gives the whole one."
+],[],[]],
+
+["comment",[
+"What kind of thing a row or a card is: its tab's glyph, a standing role's own mark,",
+"or a hammer for a session started for one job."
 ],[],[]]
 ]],
 ["lib/alpineComponents/state-view.js",[
@@ -37660,8 +37616,7 @@
 "text the session changed before the next run, and the report as it came",
 "back (criticCard).",
 "",
-"Mounted in three places: on its own at pages/user-call.html, in the session",
-"page's Calls tab (session-brief.js), and by waiting.js",
+"Mounted in two places: on its own at pages/user-call.html, and by waiting.js",
 "for a held document, in its strip or its full-screen deck. A host passes:",
 "  call      the envelope, already read",
 "  src       owner/repo[@ref]:user-calls/<id>.json, read here when `call` is absent",
@@ -38047,8 +38002,7 @@
 
 ["comment",[
 "Only Changes draws the edits, so only Changes lists them.",
-"In a short host, such as a card in the session page's",
-"Calls tab, the list gives way to the document, down to",
+"In a short host the list gives way to the document, down to",
 "one row, and the document keeps 120px (min-h-30)."
 ],[],[]],
 
@@ -38247,8 +38201,8 @@
 ],[],[]],
 
 ["comment",[
-"EVERY FIELD THE FORM WRITES IS DECLARED, private ones included. The",
-"session page's Calls tab mounts a form inside its own scope, and",
+"EVERY FIELD THE FORM WRITES IS DECLARED, private ones included. A",
+"host may mount a form inside its own scope, and",
 "Alpine writes a field no scope declares to the outermost one: two",
 "forms there would share one _root, and _notes would overwrite the",
 "tab's own."
@@ -40229,7 +40183,7 @@
 ["comment",[
 "A documentation call's card is its form (userCallForm),",
 "the document with each edit drawn inline, recorded",
-"there, as on the session page's Calls tab."
+"there."
 ],[],[]],
 
 ["comment",[
@@ -40992,9 +40946,13 @@
 ["comment","The PR in one line: its state, CI on its head, and its size.",[],[]],
 
 ["comment",[
-"In the app, the session that filed the call opens in Sessions on its",
-"Calls tab, where the call sits with the session's other calls; from",
-"the deck, once the deck has closed."
+"The turn that filed the call, which links back to it: the session page",
+"opened at the instant the call was filed."
+],[],[]],
+
+["comment",[
+"In the app, the session that filed the call opens in Sessions at that",
+"turn; from the deck, once the deck has closed."
 ],[],[]],
 
 ["comment","owner/repo:path, said as the repo's name and the path.",[],[]],
@@ -41093,7 +41051,7 @@
 "libs are untouched — they stay on the page's CDN tags.",
 "",
 "window.buildKit:",
-"  emit({ ghApiSrc, cache, data?, repo, defaultRef, header?, extraBoot?, bare?, defer? }) -> string",
+"  emit({ ghApiSrc, cache, data?, repo, defaultRef, header?, extraBoot?, bare?, defer?, later? }) -> string",
 "      Assemble the build JS. `cache` is { 'lib/<path>': source }, keyed by what",
 "      GH.prototype.get receives. `ghApiSrc` is raw lib/gh-api.js (emit strips its",
 "      auto-bootstrap tail + `export default`). Optional `data` is",
@@ -41114,6 +41072,11 @@
 "      one then holds it back: the names answer as if it had run, and the first",
 "      that is asked for runs it, from the cache, before it answers. So a page",
 "      may load a file for everyone and pay for it only where it is used.",
+"      `later` is { file, paths }: the build is in two, and `file`, beside it, holds",
+"      those paths. load() of one waits for that file, and the page calls GH.rest()",
+"      to have it ahead of time, once what the reader came for is on screen.",
+"  emitLater({ cache, header? }) -> string",
+"      That second file, from the texts of those paths.",
 "  bake(pageHtml, buildJs) -> string",
 "      Carry the build in the page and point its entry.js import at it, so the",
 "      page boots from the inlined cache with no network. The build rides",
@@ -41149,6 +41112,8 @@
 "read (52 ms against 26 for the app's build)."
 ],[],[]],
 
+["comment","The second file of a build in two: the files `later` names, as a module.",[],[]],
+
 ["comment",[
 "Extra boot steps run after gh-boot.js, inside the same window block. The",
 "pre-build (node/build/build-lib.mjs) uses this to register every Alpine",
@@ -41164,6 +41129,8 @@
 ],[],[]],
 
 ["comment","A build with nothing to defer carries none of this.",[],[]],
+
+["comment","A build in one file carries none of this.",[],[]],
 
 ["comment",[
 "Rewrite the page's entry.js import to the carried build. The import's",
@@ -68189,10 +68156,10 @@
 "sessions/workthreads/current.json, which web-tools-private's",
 "sessions/tools/workthreads.py writes to the background branch. One row a",
 "workthread, most recent activity first:",
-"{ id, title, state, at, next, waitsOn, waiting, milestones, inquiry,",
+"{ id, title, goal, state, at, next, waitsOn, waiting, milestones, inquiry, inquiries,",
 "  prs: [{ ref, n, url, merged }], sessions, href }. `milestones` is a count,",
 "`sessions` the short session ids that took part, latest first,",
-"`inquiry` the first linked record's id or '', and `href` where a tap on",
+"`inquiry` the first linked record's id or '', `inquiries` every one's, and `href` where a tap on",
 "the title goes: the inquiry page when there is a record, else the newest",
 "pull request, else the page of the session most recently active on it",
 "(`sessions` lists the latest first), else ''. A malformed file gives []."
@@ -80841,6 +80808,11 @@
 "README.md of the program's folder and of each folder `formerly` names, in",
 "the declaring repository and the one it moved from; the current first."
 ],["lib/kits/README.md"],[]],
+
+["comment",[
+"Since when a role's present session has held it, and the sessions that held it",
+"before, latest first: [{ session, to }]."
+],[],[]],
 
 ["comment",[
 "A declaration outside HOME is ignored, and said so once per repository",
@@ -99712,12 +99684,16 @@
 ],[],[]],
 
 ["comment",[
-"The standing sessions in state/sessions.json's rows: every `spawned` entry",
-"tagged program-session, in the order they were started, for the floor",
-"panel's Standing tab and pages/standing.html. Each carries its own `row`",
-"with that row's closing-state key and last Stop, its workers (the sessions",
-"it started, each with its row), and the branches it and its workers worked",
-"on, which match open pull requests by head branch."
+"The standing sessions in state/sessions.json's rows, for the floor panel's",
+"Standing tab and pages/standing.html: with `declared`, the roles",
+"Programs.rows and Programs.standing list, one each; without it, every",
+"`spawned` entry tagged program-session, in the order they were started.",
+"Each carries its own `row` with that row's closing-state key and last Stop,",
+"its workers (the sessions it started, each with its row, and `label`, its",
+"title less the name of who started it), the branches it and its workers",
+"worked on, which match open pull requests by head branch, and `holders`:",
+"each session that has held the role, the present one first, as",
+"{ id, short, row, since, to, workers }."
 ],[],[]],
 
 ["comment","A closing line as plain text: its links, code marks and emphasis off.",[],[]],
@@ -104353,8 +104329,8 @@
 "build-app.mjs — emit the APP's pre-build: the part of lib/ the Web Tools app",
 "can reach, frozen into one self-booting artifact at dist/app.js.",
 "",
-"  node node/build/build-app.mjs            -> dist/app.js",
-"  node node/build/build-app.mjs --check    -> exit 1 if dist/app.js is stale",
+"  node node/build/build-app.mjs            -> dist/app.js and dist/app-later.js",
+"  node node/build/build-app.mjs --check    -> exit 1 if either is stale",
 "",
 "The whole-library pre-build (build-lib.mjs, dist/web-tools.js) inlines every",
 "lib/*.js and executes every component's registration at import. The app was",
@@ -104403,6 +104379,15 @@
 "first such act costs one contents-API read at the running ref instead of",
 "every app load paying their parse. The loader's cache miss is the ordinary",
 "path, not a special case."
+],[],[]],
+
+["comment",[
+"FIRST: loaded by load() and not at start, but asked for by some view before it",
+"shows its first content, so carried in dist/app.js beside what starts. The rest go",
+"in dist/app-later.js, which the app fetches once a view shows, or when one of them",
+"is asked for. A file missing here costs a wait for that second file and no more.",
+"Read on 2026-12-30 from the app's views, each on a later visit; the times each",
+"browser files (logs/load-timing) name app-later.js where a view waited for it."
 ],[],[]],
 
 ["comment",[
@@ -123036,7 +123021,16 @@
 
 ["comment","own way: which files the built bundle carries",[],[]],
 
-["comment","own way: the page's boot block runs only in a browser, and the wait it may not hold is one of its lines",[],[]]
+["comment","own way: the page's boot block runs only in a browser, and the wait it may not hold is one of its lines",[],[]],
+
+["comment",[
+"`later` puts those files in the build's second file; `dir`, where the two are",
+"written side by side, as GitHub Pages serves them."
+],[],[]],
+
+["comment","own way: which files the built bundle names, holds and starts, read off the build",[],[]],
+
+["comment","own way: which files the built bundle names, holds and starts, read off the build",[],[]]
 ]],
 ["node/test/bundle-selection.test.mjs",[
 ["header",[
@@ -136572,6 +136566,8 @@
 ["comment","The three-way text merge, as { text, conflicts }.",[],[]],
 
 ["comment","The text of each cached file, as the page that imports the build gets it.",[],[]],
+
+["comment","The app's second file is its texts alone, as the module's default.",[],[]],
 
 ["comment","Two blank lines of the source's top level, a quarter and three quarters down.",[],[]],
 
@@ -150262,8 +150258,8 @@
 ],[],[]],
 
 ["comment",[
-"One tab row (owner, 2026-11-17): it opens on Calls while a call waits on the",
-"owner, else on the Overview, and a tab shows only when it has something."
+"One tab row (owner, 2026-11-17): it opens on the Overview, and a tab shows",
+"only when it has something."
 ],[],[]],
 
 ["comment","The tabs, in one row, in that order, and the ones that went are gone.",[],[]],
@@ -150480,18 +150476,15 @@
 
 ["comment","jsdom says, once a redirect, that it does not navigate; nothing else is said.",[],[]]
 ]],
-["node/test/session-calls-tab.test.mjs",[
+["node/test/session-calls.test.mjs",[
 ["header",[
-"alpineComponents/session-brief.js — the Calls tab: the decisions a session put",
-"to the owner, beside its Outline, Files and Raw (owner, 2026-10-19: \"it would",
-"be helpful to see it with the session like that as opposed to in this",
-"independent placement\"). A framed slide in the app's Sessions pane read no",
-"calls at all before this; the tab is how it shows them.",
+"alpineComponents/session-brief.js: the user calls a session filed. The page",
+"lists none of them (owner, 2026-12-27: calls \"exist outside of their",
+"context\"); the card of the turn that filed one links to it in the app's Calls",
+"view, which is where every call is answered.",
 "",
-"Driven over a fake GH holding one session with two calls, one answered, and",
-"a second with two pick calls, one closed. The tab comes first, and",
-"it is a list of one line a call over a strip of cards, the call picked read",
-"in the call page's own form. Every call is answered in the app's Calls view."
+"Driven over a fake GH holding one session with two calls, one answered, a",
+"second with two pick calls, one closed, and a third that Gemini has read."
 ],[],[]],
 
 ["comment",[
@@ -150504,42 +150497,20 @@
 "five calls, one answered and the last filed after the record ends."
 ],[],[]],
 
-["comment","The call page's form, as a card that shows which call it was handed.",[],[]],
-
 ["comment",[
-"A slide of the app's Sessions pane, framed, opened on the Calls tab as a",
-"Waiting card's session link asks; and one whose session filed nothing."
+"Slides of the app's Sessions pane, framed, opened as an address from before",
+"the Calls tab went asks; one of them for a session that filed nothing."
 ],[],[]],
 
 ["comment","c0ffee02-x shares the session's prefix but not its id, and is not listed.",[],[]],
 
-["comment",[
-"What waits on the owner is the first thing to see (owner, 2026-10-19). Since",
-"the view split into two regions (2026-11-09), Calls leads the bottom row,",
-"and that region opens on it while a call waits."
-],[],[]],
-
-["comment",[
-"One row since 2026-11-17: Calls, Overview, Turns, Outline, Views, Files,",
-"Record, with Calls first and present only for a session that filed some."
-],[],[]],
-
-["comment",[
-"A ROW IS ONE LINE (2026-12-02): the kind's glyph, the call's name (else its",
-"question), its kind, and a check in",
-"a slot every row keeps for a call that no longer waits, its row drawn pale.",
-"The row picks its call, which opens in the strip under the list and leaves",
-"the reader on the page."
-],[],[]],
+["comment","Every call of a session at one turn, for the links alone.",[],[]],
 
 ["comment","'early' and 'done' were filed in the first turn, 'mid' in the second.",[],[]],
 
 ["comment",[
-"THE TOPICS (owner, 2026-11-21): a call is placed by the turn it was filed in",
-"and the topic Gemini's agenda gives that turn, never by words the session",
-"wrote; the list groups by topic, a heading opens its topic's panel, a card",
-"says which turn its call came from, and the Overview's topics lead to their",
-"calls and back."
+"A call is placed by the turn it was filed in and the topic Gemini's agenda",
+"gives that turn, never by words the session wrote (owner, 2026-11-21)."
 ],[],[]],
 
 ["comment",[
@@ -156669,12 +156640,15 @@
 ["header",[
 "pages/standing.html, a row for each standing session: a refusal does not read",
 "as \"nothing waits on you\", Read again asks GitHub again, and a call already",
-"answered is not one that waits."
+"answered is not one that waits. A row opens its role's page",
+"(alpineComponents/standing-role.js): Work, Inquiries and Sessions."
 ],[],[]],
 
 ["comment","forgets what the page before held",[],[]],
 
-["comment","the calls the first case read are held for the visit",[],[]]
+["comment","the calls the first case read are held for the visit",[],[]],
+
+["comment","The roles as web-tools-private declares them, and what a role's page reads.",[],[]]
 ]],
 ["node/test/standing-pass.test.mjs",[
 ["header",[
@@ -164065,7 +164039,7 @@
 ["comment","The real link builder, in a window of its own: this file stubs it above.",[],[]],
 
 ["comment",[
-"&session=<short> (2026-12-02): the session page's Calls tab links each call",
+"&session=<short> (2026-12-02): the session page links each call",
 "here, holding the session's calls alone; a chip names the session, opens its",
 "page in this tab, and drops the filter."
 ],[],[]],
@@ -177201,14 +177175,16 @@
 "  #branch=claude/some-branch-ab12  that branch's LATEST session",
 "  #gz=<base64url>                  a gzipped record, for a reader with no token",
 "",
-"Any of the four takes `pane=calls|overview|turns|outline|views|files|record`",
+"Any of the four takes `pane=overview|turns|outline|views|files|record`",
 "and `card=<n>`, which say where in the session to land: `card` opens the deck",
 "on one exchange, the session's answer to branch.html's `file=`. `turn=<n>`",
 "(1-based) selects that exchange's card in the Turns tab without the deck,",
 "which is where turn.html's ✕ returns; `file=<i>` with it opens that card on",
-"its i-th changed file rather than the discussion. The tabs that",
+"its i-th changed file rather than the discussion. `at=<instant>` selects the",
+"turn holding that instant, as a user call's link to its session does. The tabs that",
 "went on 2026-11-17 still land: `log`, `raw` and `schema` on the Record tab,",
-"`cost` on the Overview with the cost panel open. `find=<text>` opens the",
+"`cost` on the Overview with the cost panel open, and `calls` on the Overview.",
+"`find=<text>` opens the",
 "search in the header with that text.",
 "",
 "`#branch=` is the address a phone can produce. The Claude app copies the branch",
@@ -178948,17 +178924,19 @@
 ]],
 ["pages/standing.html",[
 ["header",[
-"standing.html — the owner's standing program sessions, one row each.",
+"standing.html: the owner's standing sessions, one row each, and a page for",
+"each one's role.",
 "",
-"A standing session is one long-lived session per program, started by another",
-"session with create_session and tagged `program-session` and",
-"`program:<name>`. A worker is a session a standing session started. Neither",
-"fact is in the child's own record: the PARENT's record names each child it",
-"started, and the sessions index carries that as `spawned` from ROW_V 28",
-"(kits/repo-sessions-cache.js, spawnedOf). So the five are found, not listed",
-"here: every `spawned` entry tagged `program-session` is a standing session.",
+"A standing role (Bach, Content) is held by one long-lived session after",
+"another. web-tools-private's .web-tools.json declares each with the session",
+"that holds it now, under `programs` or `standing`; where that file cannot be",
+"read, the rows are the sessions another session started with the tag",
+"`program-session`. A worker is a session a standing session started, which",
+"the sessions index carries on the PARENT's row as `spawned` from ROW_V 28",
+"(kits/repo-sessions-cache.js, spawnedOf).",
 "",
 "Read through the viewer's stored token, all from web-tools-private:",
+"  .web-tools.json (main)              the roles, and the session holding each",
 "  state/sessions.json (main)          rows: state, ended, branches, spawned",
 "  sessions/topics/<path> (background) Gemini's companion: agenda, topic_status",
 "  user-calls/<short>-*.json (main)    open user calls",
@@ -178967,15 +178945,18 @@
 "Live status (running, idle, needs_action) is the session API's and no page",
 "can reach it. \"Last activity\" is the record's `ended`, its last Stop.",
 "",
-"A tap on a row opens the five session briefs as a swipe deck at that row,",
-"the component session.html mounts (alpineComponents/session-brief.js), so",
-"stepping between them needs no navigation between pages.",
+"A tap on a row opens its role's page in place of the list",
+"(alpineComponents/standing-role.js), an address of its own, and Back returns",
+"to the row.",
 "",
-"  #open=<program>   opens the deck on that program's session"
+"  #role=<name>[&tab=work|inquiries|sessions][&item=<id>]",
+"  #open=<name>      the role's page, from before 2026-12-30"
 ],[],[]],
 
+["comment","One role, in place of the list.",[],[]],
+
 ["comment",[
-"One row per program. The columns line up from lg, so the five compare",
+"One row per role. The columns line up from lg, so the rows compare",
 "down the page; below lg each row stacks its cells in the same order."
 ],[],[]],
 
@@ -179000,7 +178981,13 @@
 "one of these past CHECKIN_MIN reads as a session that may have stalled."
 ],[],[]],
 
-["comment","the session the deck was closed on, marked in the list",[],[]],
+["comment","the role's page lists every worker",[],[]],
+
+["comment",[
+"the role whose page is open, by name",
+"the tab and item its address names",
+"the session whose page was closed, marked in the list"
+],[],[]],
 
 ["comment",[
 "One read and how its failure is told: null where GitHub has no such",
@@ -179034,12 +179021,15 @@
 "IDLE_MIN after it was started; otherwise idle with work unresolved."
 ],[],[]],
 
-["comment","Once the deck has given the page its scroll back.",[],[]],
-
 ["comment",[
-"The record's path from the index row, so the brief reads it without",
-"resolving the id; the id is the fallback for a row with no day."
+"── One role's page ──",
+"The address says which is open: a tap adds an entry, so Back closes it, and a",
+"tab or a pick replaces the entry it stands on."
 ],[],[]],
+
+["comment","one Back fires popstate and hashchange",[],[]],
+
+["comment","Once the list is drawn and the browser has put back its own scroll.",[],[]],
 
 ["comment","A closing line as written, its bold lead kept apart so it can stay bold.",[],[]]
 ]],

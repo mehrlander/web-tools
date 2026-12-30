@@ -50094,7 +50094,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -50232,7 +50232,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-  const PANES = ['calls', 'overview', 'turns', 'views', 'files', 'record'];\n\
+  const PANES = ['overview', 'turns', 'views', 'files', 'record'];\n\
 \n\
  \n\
 \n\
@@ -50242,7 +50242,7 @@ document.addEventListener('alpine:init', function() {\n\
     if (!t) TURN_TIMES.set(list, (t = list.map((p) => Date.parse(p?.at || ''))));\n\
     return t;\n\
   };\n\
-  const PANE_ALIAS = { log: 'record', raw: 'record', schema: 'record', cost: 'overview', outline: 'turns' };\n\
+  const PANE_ALIAS = { calls: 'overview', log: 'record', raw: 'record', schema: 'record', cost: 'overview', outline: 'turns' };\n\
 \n\
  \n\
 \n\
@@ -50355,12 +50355,9 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       now: null, nowErr: '', nowOpen: false, answers: [], answering: null,\n\
-      calls: [], callAnswers: {}, callUnread: {}, callsLoading: false,\n\
- \n\
- \n\
-      callSettled: {},\n\
 \n\
-      cSel: '', _callSwiper: null, _callKeys: '',\n\
+\n\
+      calls: [], callAnswers: {}, callUnread: {}, callsLoading: false,\n\
  \n\
  \n\
       seat: null,\n\
@@ -50476,8 +50473,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
           <div x-ref=\"factTip\" x-show=\"factTip\" role=\"dialog\" data-fact-tip\n\
-               :aria-label=\"factTip?.kind === 'topic' ? (topicPanel?.topic || 'Topic') : ({ gemini: 'Gemini summaries', scope: 'Checkouts', time: 'When it ran', cost: 'Cost' })[factTip?.kind] || 'Tool calls'\"\n\
-               @mouseenter=\"clearTimeout(_factTimer)\" @mouseleave=\"leaveFactTip()\" @click=\"topicPanelGo($event)\"\n\
+               :aria-label=\"({ gemini: 'Gemini summaries', scope: 'Checkouts', time: 'When it ran', cost: 'Cost' })[factTip?.kind] || 'Tool calls'\"\n\
+               @mouseenter=\"clearTimeout(_factTimer)\" @mouseleave=\"leaveFactTip()\"\n\
                class=\"fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg overflow-y-auto\"\n\
                :style=\"factTip ? 'left:' + factTip.x + 'px;top:' + factTip.y + 'px;width:' + factTip.w + 'px;max-height:' + factTip.mh + 'px' : ''\">\n\
             <div x-html=\"factTipClose\"></div>\n\
@@ -50648,59 +50645,8 @@ document.addEventListener('alpine:init', function() {\n\
                      @click=\"costTap($event)\" @pointerover=\"costHover($event)\"></div>\n\
               </div>\n\
             </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <template x-if=\"factTip && factTip.kind === 'topic' && topicPanel\">\n\
-              <div class=\"flex flex-col\" data-topic-panel>\n\
-\n\
-\n\
-                <div class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\">\n\
-                  <span class=\"w-4 shrink-0 text-center\" :class=\"!topicPanel.t.state && 'text-base-content/30'\" x-text=\"topicPanel.glyph\"></span>\n\
-                  <span class=\"min-w-0 grow font-semibold leading-snug\" :class=\"topicPanel.dropped && 'line-through text-base-content/50'\"\n\
-                        x-text=\"topicPanel.topic\"></span>\n\
-\n\
-\n\
-                  <span class=\"badge badge-ghost badge-sm shrink-0 self-center\" data-topic-pill\n\
-                        data-title-tip=\"A topic: a thread of this session's work, named by Gemini from the record, with the turns it spans\">topic</span>\n\
-                </div>\n\
-                <div x-show=\"topicPanel.status\" class=\"flex flex-col gap-0.5 px-3 pt-2 text-sm\" data-topic-status>\n\
-                  <span class=\"flex items-baseline gap-1.5\">\n\
-                    <i x-show=\"topicPanel.mark\" class=\"ph shrink-0\" :class=\"[topicPanel.mark?.icon, topicPanel.owner && 'text-primary']\"></i>\n\
-                    <span x-text=\"topicPanel.status\"></span></span>\n\
-                  <span x-show=\"topicPanel.basis\" class=\"line-clamp-2 text-xs text-base-content/55\" x-text=\"topicPanel.basis\" data-topic-basis></span>\n\
-                </div>\n\
-                <p class=\"px-3 pt-1.5 text-xs text-base-content/55\" x-text=\"topicPanel.meta\" data-topic-meta></p>\n\
-\n\
-\n\
-\n\
-\n\
-                <ol class=\"flex flex-col py-1.5\" data-topic-turns>\n\
-                  <template x-for=\"r in topicPanel.rows\" :key=\"r.key\">\n\
-                    <li :class=\"r.gap && 'mt-1 border-t border-base-200 pt-1'\">\n\
-                      <template x-if=\"r.more\">\n\
-                        <span class=\"flex py-0.5 pl-11 font-mono text-xs text-base-content/45\" x-text=\"'⋯ ' + r.more + ' more'\"></span>\n\
-                      </template>\n\
-                      <template x-if=\"!r.more\">\n\
-                        <button type=\"button\" :data-topic-turn=\"r.i\"\n\
-                                class=\"flex w-full items-baseline gap-2 px-3 py-0.5 text-left text-sm hover:bg-base-200/70 hover:text-primary\">\n\
-                          <span class=\"w-6 shrink-0 text-right font-mono text-xs tabular-nums text-base-content/45\" x-text=\"r.n\"></span>\n\
-                          <span class=\"min-w-0 flex-1 truncate\" x-text=\"r.text\"></span></button>\n\
-                      </template>\n\
-                    </li>\n\
-                  </template>\n\
-                </ol>\n\
-              </div>\n\
-            </template>\n\
           </div>\n\
           </template>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -50713,10 +50659,6 @@ document.addEventListener('alpine:init', function() {\n\
             <template x-if=\"!compact\">\n\
             <div role=\"tablist\" data-at=\"tabs\" class=\"tabs tabs-box tabs-sm pointer-coarse:[--tab-height:2.25rem] [&_.tab:not(.tab-active)]:text-base-content/75 flex-nowrap bg-base-200 p-0.5 min-w-0 max-w-full\n\
                                        overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
-              <a role=\"tab\" class=\"tab gap-1 flex-nowrap whitespace-nowrap\" x-show=\"calls.length\" data-at=\"calls\" data-session-calls-tab\n\
-                 :class=\"pane === 'calls' && 'tab-active'\" @click=\"show('calls')\">\n\
-                Calls<span class=\"font-mono tabular-nums rounded px-1\" :class=\"openCallCount ? 'bg-warning/30 text-warning-content' : 'opacity-50'\"\n\
-                           x-text=\"calls.length\"></span></a>\n\
               <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" data-at=\"overview\"\n\
                  :class=\"pane === 'overview' && 'tab-active'\" @click=\"show('overview')\">Overview</a>\n\
               <a role=\"tab\" class=\"tab flex-nowrap whitespace-nowrap\" data-at=\"turns\"\n\
@@ -51011,8 +50953,9 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
+\n\
                 <template x-for=\"c in calls.length ? [topicCalls(t)] : []\" :key=\"t.topic\">\n\
-                  <button type=\"button\" @click=\"c.first && openCall(c.first.id)\" data-topic-calls\n\
+                  <button type=\"button\" @click=\"c.first && goCall(c.first)\" data-topic-calls\n\
                      class=\"badge badge-sm min-w-12 shrink-0 justify-start gap-1 font-mono tabular-nums cursor-pointer hover:opacity-75\"\n\
                      :class=\"[!c.n && 'invisible', c.open ? 'border-transparent bg-warning/30 text-warning-content' : 'badge-ghost']\"\n\
                      :data-title-tip=\"c.tip\" :aria-label=\"c.tip\">\n\
@@ -51241,27 +51184,6 @@ document.addEventListener('alpine:init', function() {\n\
           </div>\n\
           </template>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <template x-if=\"!compact\">\n\
-          <div x-show=\"pane === 'calls'\" x-cloak data-session-calls class=\"flex flex-col pb-3 min-h-0 grow\">\n\
-            <div x-show=\"callsLoading && !calls.length\" class=\"flex py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
-\n\
-\n\
-            <div x-ref=\"callRoot\" class=\"min-h-0 grow\">\n\
-            <div x-ref=\"callList\" role=\"listbox\" aria-label=\"Calls this session filed\" data-call-list\n\
-                 @click=\"callHeadTap($event)\" @mouseover=\"callHeadOver($event)\" @mouseout=\"callHeadOut($event)\"\n\
-                 @scroll.passive=\"factTip?.kind === 'topic' && closeFactTip()\"></div>\n\
-            <div x-ref=\"callCard\" data-call-strip></div>\n\
-            </div>\n\
-          </div>\n\
-          </template>\n\
           </div>\n\
         </div>\n\
       `,\n\
@@ -51301,7 +51223,6 @@ document.addEventListener('alpine:init', function() {\n\
         clearTimeout(this._findT);\n\
         this._viewSwiper?.destroy(); this._viewSwiper = null;\n\
         this._turnSwiper?.destroy(); this._turnSwiper = null;\n\
-        this._callSwiper?.destroy(); this._callSwiper = null;\n\
         this._fileSwiper?.destroy(); this._fileSwiper = null;\n\
  \n\
  \n\
@@ -51558,19 +51479,15 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       get tabs() {\n\
         if (this.compact) return [];\n\
-        return PANES.filter((t) => (t !== 'calls' || this.calls.length)\n\
-          && (t !== 'views' || this.work.views.length) && (t !== 'files' || this.fileRows.length));\n\
+        return PANES.filter((t) => (t !== 'views' || this.work.views.length) && (t !== 'files' || this.fileRows.length));\n\
       },\n\
- \n\
  \n\
  \n\
  \n\
  \n\
       get pane() {\n\
         if (this.compact) return 'outline';\n\
-        const a = this.asked;\n\
-        if (a && this.tabs.includes(a)) return a;\n\
-        return this.openCallCount ? 'calls' : 'overview';\n\
+        return this.tabs.includes(this.asked) ? this.asked : 'overview';\n\
       },\n\
       set pane(v) { this.show(v); },\n\
       show(tab) {\n\
@@ -51584,7 +51501,6 @@ document.addEventListener('alpine:init', function() {\n\
         if (tab === 'overview') this.$nextTick(() => this.mountCost());\n\
         if (tab === 'record') { const apply = asView; this.$nextTick(() => this.openRecord(apply)); }\n\
         if (tab === 'views') this.$nextTick(() => this.mountViews());\n\
-        if (tab === 'calls') this.$nextTick(() => this.mountCalls());\n\
         if (tab === 'turns') this.$nextTick(() => this.mountTurns());\n\
         if (tab === 'files') {\n\
           if (this._diffsUnread.length) { this._diffsUnread = []; this._diffsLoading = null; this.diffsState = ''; }\n\
@@ -52511,8 +52427,6 @@ document.addEventListener('alpine:init', function() {\n\
           if (!doc || typeof doc !== 'object') { this.topicsState = 'unread'; return; }\n\
           this.topics = doc;\n\
           this.topicsState = 'found';\n\
- \n\
-          if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
         } catch (e) { this.topicsState = e?.status === 404 ? 'none' : 'unread'; return; }\n\
         if (this.outlineBuilt) this.remountOutline();\n\
         if (this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
@@ -52586,18 +52500,14 @@ document.addEventListener('alpine:init', function() {\n\
         const answering = found.map((c) => this.loadCallAnswers(c));\n\
         this.calls = found;\n\
         this.callsLoading = false;\n\
-        if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
- \n\
+        this.drawTurnCalls();\n\
+\n\
  \n\
  \n\
         Promise.all(answering).then(() => {\n\
-          this.callSettled = Object.fromEntries(found.filter((c) => !this.callWaits(c)).map((c) => [c.id, true]));\n\
-          this.relistCalls();\n\
+          this.drawTurnCalls();\n\
           if (this.pane === 'turns') this.mountTurns();\n\
         });\n\
- \n\
- \n\
-        if (this.asked === 'calls' && !found.length) this.asked = '';\n\
 \n\
  \n\
 \n\
@@ -52793,7 +52703,7 @@ document.addEventListener('alpine:init', function() {\n\
         const calls = new Map();\n\
         for (const c of this.calls || []) {\n\
           if (!this.callWaits(c)) continue;\n\
-          const o = this.callPlace(c), k = o.place === 'launch' ? this.launchCard : this.cardOfPrompt(o.turn);\n\
+          const k = this.cardOfCall(c);\n\
           if (k >= 0) calls.set(k, (calls.get(k) || 0) + 1);\n\
         }\n\
         return calls;\n\
@@ -52807,15 +52717,24 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
 \n\
-      turnBody(k, el) {\n\
+      turnBody(k, slide) {\n\
         const card = this.turnInfo.cards[k];\n\
         if (!card) return;\n\
+\n\
+\n\
+        const calls = document.createElement('div'), el = document.createElement('div');\n\
+        calls.dataset.turnCalls = k;\n\
+        calls.className = 'hidden -mx-3.5 -mt-3 border-b border-base-200 bg-base-200/50 py-0.5';\n\
+        el.className = 'h-full min-h-0';\n\
+        slide.replaceChildren(el);\n\
+        this.fillTurnCalls(calls);\n\
         const note = this.turnNote(k);\n\
 \n\
  \n\
         const discussion = (target, footer) => {\n\
           const box = document.createElement('div');\n\
           box.className = 'flex flex-col gap-3';\n\
+          box.append(calls);\n\
           if (note?.summary) {\n\
             const p = document.createElement('p');\n\
             p.className = 'flex items-start gap-1.5 text-base leading-snug text-base-content/75';\n\
@@ -53021,29 +52940,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
 \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-      get callOrder() {\n\
-        const agenda = this.gist.agenda;\n\
-        const done = (c) => (c.status === 'closed' || !!this.callSettled[c.id] ? 1 : 0);\n\
-        const placed = this.callsPlaced, rank = new Map();\n\
-        for (const s of placed ? agenda : []) { const k = s.topic.toLowerCase(); if (!rank.has(k)) rank.set(k, rank.size); }\n\
- \n\
- \n\
-        const at = (c) => {\n\
-          if (!placed) return 0;\n\
-          const o = this.callOrigin(c, agenda);\n\
-          return o.place === 'launch' || o.place === 'before' ? -1 : o.place === 'after' ? rank.size + 1 : rank.get(o.key) ?? rank.size;\n\
-        };\n\
-        return this.calls.map((c, i) => ({ c, i, t: at(c) }))\n\
-          .sort((a, b) => a.t - b.t || done(a.c) - done(b.c) || a.i - b.i)\n\
-          .map((x) => x.c);\n\
-      },\n\
-\n\
 \n\
 \n\
  \n\
@@ -53064,9 +52960,6 @@ document.addEventListener('alpine:init', function() {\n\
         return Array.isArray(turns) && turns.length && turns.every((x) => x?.at)\n\
           ? { times: turnTimes(turns), end: Date.parse(this.topics.source_ended || '') } : null;\n\
       },\n\
-\n\
- \n\
-      get callsPlaced() { return this.gist.agenda.length > 0 && !!this.callClock; },\n\
 \n\
 \n\
  \n\
@@ -53093,86 +52986,8 @@ document.addEventListener('alpine:init', function() {\n\
       get launchCard() {\n\
         return this.launch ? this.turnInfo.cards.findIndex((card) => card.some((t) => t.launch)) : -1;\n\
       },\n\
-\n\
-\n\
-      promptHeadline(i) {\n\
-        const k = i >= 0 ? this.cardOfPrompt(i) : -1;\n\
-        if (k >= 0) return this.turnTitle(k);\n\
-        const x = (this.topics?.turns || []).find((u) => u?.turn === i);\n\
-        return x?.headline || x?.summary || '';\n\
-      },\n\
-\n\
  \n\
  \n\
-\n\
-      callHead(ev) { return ev.target?.closest?.('[data-call-topic]') || null; },\n\
-      callHeadTap(ev) {\n\
-        const h = this.callHead(ev);\n\
-        if (h) this.toggleFactTip('topic', h, { topic: h.dataset.callTopic });\n\
-      },\n\
-      callHeadOver(ev) {\n\
-        const h = this.callHead(ev);\n\
-        if (h && !h.contains(ev.relatedTarget)) this.hoverFactTip('topic', h, { topic: h.dataset.callTopic });\n\
-      },\n\
-      callHeadOut(ev) {\n\
-        const h = this.callHead(ev);\n\
-        if (h && !h.contains(ev.relatedTarget)) this.leaveFactTip();\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
-      topicPanelGo(ev) {\n\
-        const b = ev.target?.closest?.('[data-topic-turn]');\n\
-        if (!b || this.factTip?.kind !== 'topic') return;\n\
-        this.closeFactTip();\n\
-        this.goTurn(+b.dataset.topicTurn);\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      statusBasis(st) {\n\
-        if (!st) return '';\n\
-        if (st.basis === 'model') return \"Gemini's reading\";\n\
-        if (st.basis !== 'correction') return String(st.evidence || '').replace(/\\*\\*/g, '').trim();\n\
-        const m = /^(\\S+)(?:\\s+at\\s+(\\S+))?/.exec(st.evidence || ''), by = m?.[1] || '';\n\
-        const who = by === 'owner' ? 'you' : by === 'tend' ? 'a tend pass'\n\
-          : by === 'claude:' + this.shortId ? 'this session' : by.startsWith('claude:') ? 'session ' + by.slice(7) : by;\n\
-        const d = new Date(m?.[2] || '');\n\
-        return 'Corrected by ' + (who || 'a correction') + (isNaN(d) ? '' : ', ' + dayOf(d));\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-      get topicPanel() {\n\
-        const k = this.factTip?.kind === 'topic' ? this.factTip.topic : '';\n\
-        const t = k ? this.gist.list.find((x) => x.topic.toLowerCase() === k) : null;\n\
-        if (!t) return null;\n\
-        const st = t.status;\n\
-        const status = !st ? '' : st.status === 'done' ? 'Done' : st.status === 'dropped' ? 'Dropped'\n\
-          : window.RepoSessionsCache?.statusNote?.(st) || 'Open';\n\
-        const turns = t.spans.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, j) => a + j));\n\
-        const pick = turns.length <= 6 ? turns : [...turns.slice(0, 3), null, ...turns.slice(-3)];\n\
-        let prev = null;\n\
-        const rows = pick.map((i) => {\n\
-          if (i === null) { prev = null; return { key: 'more', more: turns.length - 6 }; }\n\
-          const r = { key: i, i, n: i + 1, text: this.promptHeadline(i) || 'Turn ' + (i + 1), gap: prev !== null && i !== prev + 1 };\n\
-          prev = i;\n\
-          return r;\n\
-        });\n\
-        const kind = { new: 'New work', improve: 'Improvement', fix: 'A fix', explore: 'Investigation' }[t.kind];\n\
-        const spans = t.spans.map(([a, b]) => (a === b ? String(a + 1) : (a + 1) + '\\u2013' + (b + 1))).join(', ');\n\
-        return {\n\
-          t, key: k, topic: t.topic, glyph: t.state?.glyph || '\\u00b7', dropped: st?.status === 'dropped',\n\
-          status, mark: this.topicMark(t), owner: st?.waits_on === 'owner', basis: status ? this.statusBasis(st) : '',\n\
-          meta: [kind, t.area, window.plural(t.turns, 'turn') + (spans ? ': ' + spans : '')].filter(Boolean).join(' \\u00b7 '),\n\
-          rows,\n\
-        };\n\
-      },\n\
- \n\
-\n\
       topicCalls(t) {\n\
         const k = t.topic.toLowerCase(), agenda = this.gist.agenda;\n\
         const mine = this.calls.filter((c) => this.callOrigin(c, agenda).key === k);\n\
@@ -53182,98 +52997,49 @@ document.addEventListener('alpine:init', function() {\n\
           : window.plural(mine.length, 'call') + ' filed in this topic, ' + (mine.some((c) => this.callUnread[c.id]) ? 'not every answer read' : 'none waiting');\n\
         return { n: mine.length, open, first: waiting[0] || mine[0] || null, tip };\n\
       },\n\
-      callById(id) { return this.calls.find((c) => c.id === id) || null; },\n\
  \n\
       callTitle(c) {\n\
         if (!c) return '';\n\
         return c.name || c.question || this.callKindLabel(c);\n\
       },\n\
 \n\
-      openCall(id) {\n\
-        this.cSel = id;\n\
-        this.show('calls');\n\
-        this._callSwiper?.show(id);\n\
+      cardOfCall(c) {\n\
+        const { turn, place } = this.callPlace(c);\n\
+        return place === 'launch' ? this.launchCard : turn >= 0 ? this.cardOfPrompt(turn) : -1;\n\
       },\n\
-      async mountCalls() {\n\
-        const root = this.$refs.callRoot, list = this.$refs.callList, card = this.$refs.callCard;\n\
-        if (!root || !list || !card || !this.calls.length) return;\n\
-        list.innerHTML = this.callRows();\n\
-        if (!window.linkedSwiper && window.gh?.load) await window.gh.load('kits/linked-swiper.js').catch(() => {});\n\
-        if (!window.UserCallForm && window.gh?.load) await window.gh.load('alpineComponents/user-call-form.js').catch(() => {});\n\
-        if (!window.linkedSwiper) return;\n\
-        const ids = () => this.callOrder.map((c) => c.id), sel = () => (this.callById(this.cSel) ? this.cSel : ids()[0]);\n\
- \n\
 \n\
-        const keys = ids().join();\n\
-        if (this._callSwiper) {\n\
-          if (keys !== this._callKeys) { this._callKeys = keys; this._callSwiper.mount(); } else this._callSwiper.show(sel());\n\
-          return;\n\
-        }\n\
-        this._callKeys = keys;\n\
-        this._callSwiper = window.linkedSwiper.attach({\n\
-          root, list, detail: card, key: 'call', noun: 'call', ids, sel,\n\
-          name: (id) => ({ title: this.callTitle(this.callById(id)) }),\n\
-          innerClass: 'h-full w-full', slidePad: 'p-0',\n\
-          body: (id, el) => {\n\
-            const c = this.callById(id);\n\
-            if (!c || !window.Alpine) return;\n\
-            const box = document.createElement('div');\n\
-            box.className = 'h-full';\n\
-            box.setAttribute('x-data', 'userCallForm(callOpts)');\n\
-            window.Alpine.addScopeToNode(box, { callOpts: { call: c, repo: c._repo, ref: c._ref, path: c._path, embedded: true } });\n\
-            el.append(box);\n\
-            window.Alpine.initTree(box);\n\
-          },\n\
-          onPick: (id) => { this.cSel = id; },\n\
-        });\n\
+ \n\
+      goCall(c) {\n\
+        const k = this.cardOfCall(c);\n\
+        if (k < 0) { location.href = this.callHref(c); return; }\n\
+        this.tSel = String(k);\n\
+        this.show('turns');\n\
+        this._turnSwiper?.show(this.tSel);\n\
       },\n\
  \n\
 \n\
  \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      callRows() {\n\
-        const esc = window.esc, agenda = this.gist.agenda;\n\
-        let group = null, out = '';\n\
-        for (const c of this.callOrder) {\n\
-          const open = this.callOpen(c), unread = open && this.callUnread[c.id];\n\
-          const o = this.callsPlaced ? this.callOrigin(c, agenda) : null;\n\
-          const g = !o ? 'other' : o.key;\n\
-          if (g !== group) {\n\
-            group = g;\n\
-            const name = !o ? 'Other calls'\n\
-              : o.place === 'launch' ? this.launch?.label || 'Launch'\n\
-              : o.place === 'before' ? 'Before the first prompt'\n\
-              : o.place === 'after' ? \"After the record's end\"\n\
-              : o.topic || \"After Gemini's reading\";\n\
-            const head = 'sticky top-0 z-10 flex w-full items-baseline gap-2 border-b border-base-200 bg-base-200 px-3 py-0.5 text-left text-xs';\n\
-            out += o?.topic\n\
-              ? '<button type=\"button\" class=\"' + head + ' cursor-pointer text-base-content/60 hover:bg-base-300\" data-call-group=\"' + esc(g) + '\"'\n\
-                + ' data-call-topic=\"' + esc(g) + '\" aria-haspopup=\"dialog\">'\n\
-                + '<span class=\"min-w-0 truncate\">' + esc(name) + '</span>'\n\
-                + '<i class=\"ph ph-info ml-auto shrink-0 self-center font-normal text-base-content/45\"></i></button>'\n\
-              : '<div class=\"' + head + ' text-base-content/55\" data-call-group=\"' + esc(g) + '\">'\n\
-                + '<span class=\"min-w-0 truncate\">' + esc(name) + '</span></div>';\n\
-          }\n\
-          const pale = open ? '' : ' opacity-50';\n\
-          out += '<div role=\"option\" tabindex=\"-1\" data-call=\"' + esc(c.id) + '\"'\n\
-            + ' class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 hover:text-primary\">'\n\
-            + '<i class=\"ph ' + this.callKindIcon(c) + pale + ' shrink-0 text-base text-base-content/50\" aria-hidden=\"true\"></i>'\n\
-            + '<span class=\"min-w-0 flex-1 truncate text-sm' + pale + '\">' + esc(this.callTitle(c)) + '</span>'\n\
-            + '<span class=\"shrink-0 text-xs text-base-content/50' + pale + '\" data-call-kind>' + esc(this.callKindLabel(c)) + '</span>'\n\
-            + (open && !unread ? '<span class=\"w-4 shrink-0\"></span>'\n\
-              : '<span class=\"flex w-4 shrink-0 justify-center\" role=\"img\" aria-label=\"' + esc(this.callState(c)) + '\" data-call-state'\n\
-                + ' data-title-tip=\"' + esc(this.callState(c)) + '\">'\n\
-                + '<i class=\"ph ' + (unread ? 'ph-warning text-error' : 'ph-check text-base-content/60') + ' text-base\"></i></span>')\n\
-            + '</div>';\n\
-        }\n\
-        return out;\n\
+      turnCallsHtml(k) {\n\
+        const esc = window.esc;\n\
+        return this.calls.filter((c) => this.cardOfCall(c) === k).map((c) => {\n\
+          const waits = this.callOpen(c), unread = waits && this.callUnread[c.id], state = this.callState(c);\n\
+          return '<a href=\"' + esc(this.callHref(c)) + '\" data-turn-call=\"' + esc(c.id) + '\"'\n\
+            + ' class=\"flex min-w-0 items-center gap-2 px-3.5 py-1.5 text-base cursor-pointer hover:text-primary\">'\n\
+            + '<i class=\"ph ' + this.callKindIcon(c) + ' shrink-0 text-lg' + (waits && !unread ? ' text-amber-600' : ' text-base-content/50') + '\" role=\"img\" aria-label=\"' + esc(this.callKindLabel(c) + ' call') + '\"></i>'\n\
+            + '<span class=\"min-w-0 flex-1 truncate\">' + esc(this.callTitle(c)) + '</span>'\n\
+            + (waits && !unread ? '' : '<i class=\"ph ' + (unread ? 'ph-warning text-error' : 'ph-check text-base-content/60') + ' shrink-0 text-base\" role=\"img\" aria-label=\"'\n\
+              + esc(state) + '\" data-title-tip=\"' + esc(state) + '\"></i>') + '</a>';\n\
+        }).join('');\n\
       },\n\
- \n\
-      relistCalls() { if (this.$refs.callList?.childElementCount) this.mountCalls(); },\n\
+\n\
+      drawTurnCalls() {\n\
+        for (const box of this.$refs.turnCard?.querySelectorAll('[data-turn-calls]') || []) this.fillTurnCalls(box);\n\
+      },\n\
+      fillTurnCalls(box) {\n\
+        const html = this.turnCallsHtml(+box.dataset.turnCalls);\n\
+        box.innerHTML = html;\n\
+        box.classList.toggle('hidden', !html);\n\
+      },\n\
       callOpen(c) { return c.status !== 'closed' && !this.callDone(c); },\n\
 \n\
  \n\
@@ -53428,16 +53194,15 @@ document.addEventListener('alpine:init', function() {\n\
         const { signal } = this._ends;\n\
         if (signal.aborted) return;\n\
         const tip = window.PanelTip.wire(this.$refs.factTip, { onClose: () => this.closeFactTip(),\n\
-                                                               except: ['[data-fact-btn]', '[data-call-topic]'], stale: false });\n\
+                                                               except: ['[data-fact-btn]'], stale: false });\n\
         signal.addEventListener('abort', () => tip.detach());\n\
         window.addEventListener('scroll', () => this.closeFactTip(), { passive: true, signal });\n\
         window.addEventListener('resize', () => this.closeFactTip(), { signal });\n\
       },\n\
- \n\
-      showFactTip(kind, el, pinned, o = {}) {\n\
+      showFactTip(kind, el, pinned) {\n\
         if (!window.PanelTip) return;\n\
 \n\
-        const w = Math.min(kind === 'gemini' ? 560 : kind === 'topic' ? 520 : 380, innerWidth - 16);\n\
+        const w = Math.min(kind === 'gemini' ? 560 : 380, innerWidth - 16);\n\
  \n\
 \n\
 \n\
@@ -53445,24 +53210,24 @@ document.addEventListener('alpine:init', function() {\n\
         const at = (t) => { const p = window.PanelTip.place(el, t, { width: w, shift: -12, gutter: 8, gap: 6 });\n\
           return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight }; };\n\
         this.factTipClose = window.PanelTip.closeHTML(pinned);\n\
-        this.factTip = { kind, pinned, ...at(null), topic: o.topic || '' };\n\
+        this.factTip = { kind, pinned, ...at(null) };\n\
         this.$nextTick(() => {\n\
           const t = this.$refs.factTip;\n\
           if (t && this.factTip && el.isConnected) Object.assign(this.factTip, at(t));\n\
         });\n\
       },\n\
-      async toggleFactTip(kind, el, o = {}) {\n\
+      async toggleFactTip(kind, el) {\n\
         clearTimeout(this._factTimer);\n\
         await this.wireFactTip();\n\
         const f = this.factTip;\n\
-        if (f && f.kind === kind && f.pinned && f.topic === (o.topic || '')) return this.closeFactTip();\n\
-        this.showFactTip(kind, el, true, o);\n\
+        if (f && f.kind === kind && f.pinned) return this.closeFactTip();\n\
+        this.showFactTip(kind, el, true);\n\
       },\n\
-      hoverFactTip(kind, el, o = {}) {\n\
+      hoverFactTip(kind, el) {\n\
         if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
         if (this.factTip?.pinned) return;\n\
         clearTimeout(this._factTimer);\n\
-        this._factTimer = setTimeout(async () => { await this.wireFactTip(); this.showFactTip(kind, el, false, o); }, 140);\n\
+        this._factTimer = setTimeout(async () => { await this.wireFactTip(); this.showFactTip(kind, el, false); }, 140);\n\
       },\n\
       leaveFactTip() {\n\
         clearTimeout(this._factTimer);\n\
@@ -53632,7 +53397,7 @@ document.addEventListener('alpine:init', function() {\n\
         });\n\
         if (!this.compact) {\n\
           this.warm();\n\
- \n\
+\n\
 \n\
           if (!this.lent) this.loadWork(); else this.loadCalls();\n\
         }\n\
@@ -56616,6 +56381,245 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
     };\n\
     return window.viewParts(own, 'alpineComponents/stage.js', STAGE_PARTS, { asJob });\n\
+  });\n\
+});\n\
+",
+  "lib/alpineComponents/standing-role.js": "\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+document.addEventListener('alpine:init', () => {\n\
+  const WHERE = 'alpineComponents/standing-role.js', STORE = 'mehrlander/web-tools-private', DAY_MS = 86400000;\n\
+  const TABS = [['work', 'Work', 'ph-path', 'work thread'], ['inquiries', 'Inquiries', 'ph-seal-question', 'inquiry'],\n\
+                ['sessions', 'Sessions', 'ph-chat-circle', 'session']].map(([k, n, i, noun]) => ({ k, n, i, noun }));\n\
+  const esc = (s) => window.esc(s), md = (s) => window.markdownHtml.line(String(s || ''));\n\
+  const upper = (s) => { const t = String(s || '').trim(); return t && t[0].toUpperCase() + t.slice(1); };\n\
+  const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
+ \n\
+  const SMALL = new Set('with that from this what which when each their where into than web tools session sessions page pages view'.split(' '));\n\
+  const words = (t) => new Set((String(t).toLowerCase().match(/[a-z]{3,}/g) || []).filter((w) => !SMALL.has(w)).map((w) => w.replace(/(?:ing|ed|es|s)$/, '')));\n\
+\n\
+  Alpine.data('standingRole', (o) => {\n\
+    let swiper = null;\n\
+    return {\n\
+      o, TABS, tab: TABS.some((t) => t.k === o.tab) ? o.tab : 'work', picked: { [o.tab || 'work']: o.item || '' },\n\
+      threads: null, records: null, topics: {}, unread: [], busy: false, _rows: {},\n\
+\n\
+      template: `\n\
+        <section class=\"flex h-full min-h-0 flex-col\" data-at=\"standing-role\" :data-role=\"role.program\">\n\
+          <header class=\"flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4\">\n\
+            <div class=\"flex min-w-0 grow items-center gap-2 sm:grow-0\">\n\
+              <button type=\"button\" @click=\"o.onBack()\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" aria-label=\"All standing sessions\" data-title-tip=\"All standing sessions\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
+              <span class=\"text-2xl leading-none\" x-text=\"role.icon\"></span>\n\
+              <h1 class=\"truncate text-xl font-semibold\" x-text=\"role.name\"></h1>\n\
+              <span class=\"ml-auto flex items-center sm:ml-1\">\n\
+                <a x-show=\"aboutHref\" :href=\"aboutHref || null\" class=\"btn btn-ghost btn-sm btn-square hover:text-primary\" :aria-label=\"aboutTip\" :data-title-tip=\"aboutTip\" data-role-about><i class=\"ph text-lg\" :class=\"role.persona ? 'ph-identification-card' : 'ph-compass'\"></i></a>\n\
+                <a :href=\"window.RepoAddress.session(role.id)\" class=\"btn btn-ghost btn-sm btn-square hover:opacity-75\" aria-label=\"Open its session in Claude\" data-title-tip=\"Open its session in Claude\" data-role-claude x-html=\"window.claudeMark?.svg?.({ cls: 'size-4.5' }) || ''\"></a>\n\
+                <button type=\"button\" @click=\"load(true)\" :disabled=\"busy\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-lg\" :class=\"busy && 'animate-spin'\"></i></button>\n\
+              </span>\n\
+            </div>\n\
+            <div class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" :aria-label=\"role.name\" data-slot=\"frame:tabs\">\n\
+              <template x-for=\"t in TABS\" :key=\"t.k\">\n\
+                <button type=\"button\" role=\"tab\" @click=\"show(t.k)\" :aria-selected=\"tab === t.k\" :data-role-tab=\"t.k\"\n\
+                        class=\"flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium\"\n\
+                        :class=\"tab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"><i class=\"ph text-base\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
+              </template>\n\
+            </div>\n\
+          </header>\n\
+          <p x-show=\"left\" class=\"shrink-0 px-4 pb-2 text-base text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip\"></p>\n\
+          <p x-show=\"note\" class=\"px-4 pt-3 text-base text-base-content/60\" x-text=\"note\"></p>\n\
+          <div x-ref=\"root\" x-show=\"!note\" class=\"min-h-0 grow border-t border-base-300\">\n\
+            <div x-ref=\"list\" role=\"listbox\" :aria-label=\"noun\"></div>\n\
+            <div x-ref=\"card\"></div>\n\
+          </div>\n\
+        </section>`,\n\
+\n\
+      init() { window.mountTemplate(this); this.load(); },\n\
+      destroy() { swiper?.destroy(); swiper = null; },\n\
+\n\
+      get role() { return this.o.role; },\n\
+      get noun() { return TABS.find((t) => t.k === this.tab).noun; },\n\
+      get left() { return window.GH.leftOut(this.unread); },\n\
+\n\
+      get aboutHref() { const r = this.role; return r.persona ? window.RepoAddress.app({ view: 'personas', persona: r.persona }) : r.programPage ? window.RepoAddress.app({ view: 'program', program: r.program }) : ''; },\n\
+      get aboutTip() { return this.role.persona ? 'Its persona' : 'Its program'; },\n\
+      get source() { return { work: this.threads, inquiries: this.records, sessions: this.o.rows }[this.tab]; },\n\
+\n\
+      get note() {\n\
+        if (!this.source) return this.busy ? 'Loading…' : this.left ? '' : 'Nothing read yet.';\n\
+        return this.items().length ? '' : { work: 'No open work thread names one of its sessions.', inquiries: 'No open inquiry waits on it.', sessions: 'No session of its own is recorded.' }[this.tab];\n\
+      },\n\
+\n\
+      load(fresh = false) { return window.GH.job('Standing role: read', fresh ? 'tap' : 'arrival', () => this.read(fresh)); },\n\
+      async read(fresh) {\n\
+        this.busy = true;\n\
+        const at = (ref) => new window.GH({ token: window.GH.token(), repo: STORE, ref }), I = window.InquiryRecords;\n\
+        const reads = {\n\
+          'the work threads': async () => { this.threads = I.workthreads(JSON.parse((await at('background').get(I.WORKTHREADS, fresh ? window.GH.FRESH : {})).text)); },\n\
+          'the inquiries': async () => {\n\
+            const got = await I.readAll(at('main'), { fresh });\n\
+            this.records = got.records.map((r) => ({ text: r.text, ...I.parse(r.name, r.text) })).filter((r) => r.id);\n\
+            return got.unread;\n\
+          },\n\
+          'the session summaries': async () => { this.topics = (await window.RepoSessionsCache.readSlimTopics(at(window.RepoSessionsCache.TOPICS_REF))).doc?.sessions || {}; },\n\
+        };\n\
+        const { got, unread } = await window.GH.readEach(Object.keys(reads), async (k) => { const left = await reads[k](); this.draw(); return left || []; }, { where: WHERE });\n\
+        this.unread = [...unread, ...got.flat()];\n\
+        this.busy = false;\n\
+      },\n\
+\n\
+ \n\
+\n\
+      get shorts() { return this.role.holders.map((h) => h.short).filter(Boolean); },\n\
+      mine(id) { return this.shorts.some((s) => s.startsWith(id) || id.startsWith(s)); },\n\
+ \n\
+      roleOf(id) { return this.o.programs.find((p) => p.holders.some((h) => h.id === id || h.short && h.short === String(id).slice(0, 8))) || null; },\n\
+      sessionName(short) { return this.topics[short]?.title || this.o.rows.find((r) => r.id === short)?.ask || short; },\n\
+\n\
+      items() {\n\
+        return this._rows[this.tab] || (this._rows[this.tab] = { work: () => this.work(), inquiries: () => this.next(), sessions: () => this.sessions() }[this.tab]());\n\
+      },\n\
+\n\
+\n\
+      work() {\n\
+        const mine = (this.threads || []).filter((t) => !['landed', 'stale'].includes(t.state) && t.sessions.some((s) => this.mine(s)));\n\
+        const last = (t) => this.mine(t.sessions[0]);\n\
+        return [...mine.filter(last).map((t) => ({ ...t, group: this.role.name + ' had the latest turn', icon: this.role.icon })),\n\
+                ...mine.filter((t) => !last(t)).map((t) => ({ ...t, group: 'Another session had the latest turn', icon: '' }))];\n\
+      },\n\
+ \n\
+ \n\
+      inquiriesOf(t) {\n\
+        const by = new Map((this.records || []).map((r) => [r.id, r])), own = words(t.title);\n\
+        return t.inquiries.map((id) => by.get(id)).filter(Boolean)\n\
+          .map((r) => { const w = [...words(r.title)]; return { r, n: w.filter((x) => own.has(x)).length / Math.sqrt(w.length || 1), open: r.status === 'open' }; })\n\
+          .sort((a, b) => b.n - a.n || b.open - a.open || a.r.title.localeCompare(b.r.title)).map((x) => x.r);\n\
+      },\n\
+\n\
+      next() {\n\
+        const names = [this.role.name, this.role.program].map((s) => String(s).toLowerCase()), I = window.InquiryRecords;\n\
+        const is = (a) => names.includes(String(a.label || '').toLowerCase()) || a.kind === 'session' && this.mine(String(a.key || ''));\n\
+        return (this.records || []).filter((r) => r.status === 'open').map((r) => {\n\
+          const rec = I.read(r.text, { programs: this.o.programs.map((p) => p.name) }), actors = rec.next?.actors || [], k = actors.findIndex(is);\n\
+          return k < 0 ? null : { id: r.id, title: r.title, at: rec.next.date || I.acted(r), goal: rec.goal, next: rec.next.next, actors, questions: rec.questions,\n\
+                                  k: k ? 1 : 0, group: k ? 'Another moves first' : this.role.name + ' moves next', icon: k ? '' : this.role.icon };\n\
+        }).filter(Boolean).sort((a, b) => a.k - b.k || b.at.localeCompare(a.at));\n\
+      },\n\
+      sessions() {\n\
+        const held = this.role.holders.map((h, i) => ({ id: h.id, short: h.short, row: h.row, at: h.row?.ended || h.to || h.since || '', title: this.topics[h.short]?.title || this.role.name, since: h.since, to: h.to, held: true,\n\
+          group: i ? 'Held the role before' : 'Holds the role', icon: this.role.icon }));\n\
+        const started = this.role.holders.flatMap((h) => h.workers).map((w) => ({ id: w.id, short: w.row?.id || '', row: w.row, at: w.row?.ended || w.at, since: w.at, title: this.roleOf(w.id)?.name || w.label, role: this.roleOf(w.id), group: 'Started by it', icon: '' }))\n\
+          .sort((a, b) => b.at.localeCompare(a.at));\n\
+        return [...held, ...started];\n\
+      },\n\
+\n\
+ \n\
+      sel() { const ids = this.items().map((x) => x.id), k = this.picked[this.tab]; return ids.includes(k) ? k : ids[0] || ''; },\n\
+      show(k) { if (this.tab === k) return; this.tab = k; this.redraw(); this.place(); },\n\
+      place() { this.o.onPlace?.({ tab: this.tab, item: this.picked[this.tab] || '' }); },\n\
+      draw() { this._rows = {}; this.redraw(); },\n\
+      redraw() {\n\
+        this.$nextTick(async () => {\n\
+          const { root, list, card } = this.$refs;\n\
+          if (!list?.isConnected || this.note) return;\n\
+          list.innerHTML = this.listHtml();\n\
+          if (swiper) return swiper.mount();\n\
+          swiper = window.linkedSwiper.attach({\n\
+            root, list, detail: card, key: 'role-row', noun: 'item', dragSplitter: 'standing-role-list', slim: true,\n\
+            listMax: 'max-h-[min(42dvh,26rem)]', innerClass: 'h-full w-full min-w-0', slidePad: 'p-0', slideScroll: true,\n\
+            ids: () => this.items().map((x) => x.id), sel: () => this.sel(),\n\
+            head: ({ i, n, tight }) => { const x = this.items()[i]; return !x ? '' : this.markHtml(x, 'mr-2') + window.linkedSwiper.head({ title: x.title }, i, n, this.noun, { tight, slim: true, beside: this.openHtml(x) }); },\n\
+            body: (id) => { const x = this.items().find((y) => y.id === id); return !x ? '' : '<div class=\"@container px-4 pt-2 pb-8 text-base\" data-role-card=\"' + esc(id) + '\">' + this[this.tab + 'Card'](x) + '</div>'; },\n\
+            onPick: (id) => { this.picked[this.tab] = id; this.place(); },\n\
+          });\n\
+        });\n\
+      },\n\
+ \n\
+\n\
+      openHtml(x) {\n\
+        if (this.tab === 'work') return '';\n\
+        const [href, tip] = this.tab === 'inquiries' ? [window.RepoAddress.page('inquiry.html', '#id=' + encodeURIComponent(x.id)), 'Open the inquiry'] : [window.RepoAddress.session(x.short || x.id), 'Open the session'];\n\
+        return `<a href=\"${esc(href)}\" class=\"btn btn-ghost btn-sm btn-square -my-1 flex-none hover:text-primary\" aria-label=\"${tip}\" data-title-tip=\"${tip}\" data-role-open><i class=\"ph ph-arrow-right text-lg\"></i></a>`;\n\
+      },\n\
+      titleHtml(text) { return `<p class=\"text-lg font-medium leading-7 @3xl:hidden\">${esc(text)}</p>`; },\n\
+ \n\
+\n\
+      markHtml(x, more = '') {\n\
+        if (this.tab === 'sessions' && (x.held || x.role)) return `<span class=\"${more} w-6 flex-none text-center text-lg leading-none\" role=\"img\" aria-label=\"Standing session\">${esc((x.role || this.role).icon)}</span>`;\n\
+        const [icon, word] = this.tab === 'sessions' ? ['ph-hammer', 'Worker session'] : [TABS.find((t) => t.k === this.tab).i, upper(this.noun)];\n\
+        return `<i class=\"ph ${icon} ${more} w-6 flex-none text-center text-lg text-base-content/50\" role=\"img\" aria-label=\"${word}\"></i>`;\n\
+      },\n\
+      listHtml() {\n\
+        let group = '';\n\
+        const items = this.items();\n\
+        return items.map((x) => {\n\
+          const head = x.group === group ? '' : `<div class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-3.5 py-1 text-sm font-medium text-base-content/70\" data-role-group>\n\
+            <span class=\"min-w-0 truncate\">${esc(x.group)}</span><span class=\"tabular-nums text-base-content/50\">${items.filter((y) => y.group === x.group).length}</span></div>`;\n\
+          group = x.group;\n\
+          const end = this.tab === 'work' ? this.waitsHtml(x) : this.tab === 'sessions' ? `<span class=\"flex-none\">${esc(this.stateOf(x))}</span>` : '';\n\
+          return head + `<div role=\"option\" data-role-row=\"${esc(x.id)}\" class=\"flex cursor-pointer items-center gap-2.5 border-b border-base-200 px-3.5 py-2 hover:bg-base-200/60 aria-selected:bg-primary/10\">\n\
+            ${this.markHtml(x)}<span class=\"line-clamp-2 min-w-0 grow text-base leading-snug\">${esc(x.title)}</span>${end}\n\
+            <span class=\"w-10 flex-none text-right text-xs tabular-nums text-base-content/60\">${esc(x.at ? window.GH.agoShort(x.at) : '')}</span></div>`;\n\
+        }).join('');\n\
+      },\n\
+      waitsHtml(t) {\n\
+        const m = window.RepoSessionsCache.statusMark({ status: 'open', waits_on: t.waitsOn });\n\
+        return `<i class=\"ph ${m.icon} flex-none text-lg ${t.waitsOn === 'owner' ? 'text-amber-600' : 'text-base-content/50'}\" role=\"img\" aria-label=\"${esc(m.tip)}\" data-title-tip=\"${esc(m.tip)}\"></i>`;\n\
+      },\n\
+      stateOf(x) { return window.ClosingState?.GLYPH?.[x.row?.state] || ''; },\n\
+      stepHtml(mark, text) { return !text ? '' : `<div class=\"mt-4 flex gap-2.5 rounded-lg bg-base-200/70 px-3 py-2.5 first:mt-0 @3xl:mt-2\" data-role-step><span class=\"flex h-6 flex-none items-center gap-1\">${mark}</span><span class=\"min-w-0 break-words\">${text}</span></div>`; },\n\
+      linkHtml(href, mark, text, end = '') {\n\
+        return `<a href=\"${esc(href)}\" class=\"flex min-w-0 items-start gap-2.5 border-b border-base-200 py-2 hover:text-primary\"><span class=\"flex h-6 w-6 flex-none items-center justify-center\">${mark}</span><span class=\"min-w-0 grow break-words\">${esc(text)}</span>${end}</a>`;\n\
+      },\n\
+\n\
+      workCard(t) {\n\
+        const marks = { open: '', closed: '<i class=\"ph ph-check mt-1 flex-none text-base-content/50\" role=\"img\" aria-label=\"Closed\"></i>' };\n\
+        const inquiries = this.inquiriesOf(t).map((r) => this.linkHtml(window.RepoAddress.page('inquiry.html', '#id=' + encodeURIComponent(r.id)),\n\
+          '<i class=\"ph ph-seal-question text-lg text-base-content/50\" role=\"img\" aria-label=\"Inquiry\"></i>', r.title, marks[r.status] ?? `<span class=\"flex-none text-sm text-base-content/60\">${esc(r.status)}</span>`)).join('');\n\
+        const sessions = t.sessions.map((s) => { const p = this.roleOf(s);\n\
+          return this.linkHtml(window.RepoAddress.session(s), p ? `<span class=\"text-lg leading-none\" role=\"img\" aria-label=\"Standing session\">${esc(p.icon)}</span>` : '<i class=\"ph ph-chat-circle text-lg text-base-content/50\" role=\"img\" aria-label=\"Session\"></i>', p ? p.name : this.sessionName(s)); }).join('');\n\
+        return `<p class=\"text-lg leading-7\">${md(upper(t.goal))}</p>${this.stepHtml(this.waitsHtml(t), md(upper(t.next || t.waiting)))}\n\
+          <div class=\"mt-4 grid gap-x-8 gap-y-4 @3xl:grid-cols-2\"><div class=\"min-w-0\" data-role-thread-inquiries>${inquiries}</div><div class=\"min-w-0\" data-role-thread-sessions>${sessions}</div></div>`;\n\
+      },\n\
+      inquiriesCard(x) {\n\
+        const mark = (a) => { const p = this.o.programs.find((q) => [q.name, q.program].some((s) => String(s).toLowerCase() === String(a.label).toLowerCase()));\n\
+          const word = a.kind === 'owner' ? 'You' : p?.name || a.label;\n\
+          return p ? `<span class=\"text-lg leading-none\" role=\"img\" aria-label=\"${esc(word)}\" data-title-tip=\"${esc(word)}\">${esc(p.icon)}</span>`\n\
+            : `<i class=\"ph ${a.kind === 'owner' ? 'ph-user-circle' : a.kind === 'worker' ? 'ph-hammer' : 'ph-chat-circle'} text-lg\" role=\"img\" aria-label=\"${esc(word)}\" data-title-tip=\"${esc(word)}\"></i>`; };\n\
+        return `${this.titleHtml(x.title)}\n\
+          ${this.stepHtml(x.actors.map(mark).join(''), md(upper(x.next)))}\n\
+          <p class=\"mt-4\">${md(upper(x.goal))}</p>\n\
+          <ol class=\"mt-3\">${x.questions.map((q) => `<li class=\"flex gap-2.5 border-b border-base-200 py-2\"><span class=\"w-5 flex-none text-right tabular-nums text-base-content/50\">${q.n}</span><span class=\"min-w-0 break-words\">${md(q.title || q.text)}</span></li>`).join('')}</ol>`;\n\
+      },\n\
+      sessionsCard(x) {\n\
+        const t = this.topics[x.short] || {}, open = window.RepoSessionsCache.topicStatuses(t.topic_status).filter((s) => s.status === 'open');\n\
+        const from = x.since || x.row?.started, to = x.to || x.row?.ended, spans = from && to && Date.parse(to) - Date.parse(from) > DAY_MS && day(from) !== day(to);\n\
+        const topics = open.map((s) => { const m = window.RepoSessionsCache.statusMark(s);\n\
+          return `<li class=\"flex gap-2.5 border-b border-base-200 py-2\"><i class=\"ph ${m.icon} mt-0.5 flex-none text-lg ${s.waits_on === 'owner' ? 'text-amber-600' : 'text-base-content/50'}\" role=\"img\" aria-label=\"${esc(m.tip)}\" data-title-tip=\"${esc(m.tip)}\"></i>\n\
+            <span class=\"min-w-0 break-words\">${esc(s.topic)}${s.waiting ? ` <span class=\"text-base-content/60\">${md(s.waiting)}</span>` : ''}</span></li>`; }).join('');\n\
+        return `${this.titleHtml(x.title)}\n\
+          <p class=\"text-sm tabular-nums text-base-content/60\">${esc([from ? day(from) + (spans ? ' → ' + day(to) : '') : '', x.row?.exchanges ? window.plural(x.row.exchanges, 'turn') : x.row ? '' : 'no record'].filter(Boolean).join(' · '))}</p>\n\
+          ${t.summary || x.row?.ask ? `<p class=\"mt-3\">${md(t.summary || x.row.ask)}</p>` : ''}${topics ? `<ul class=\"mt-3\">${topics}</ul>` : ''}`;\n\
+      },\n\
+    };\n\
   });\n\
 });\n\
 ",
@@ -64867,8 +64871,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
  \n\
 \n\
- \n\
- \n\
+\n\
  \n\
 \n\
 \n\
@@ -65572,7 +65575,6 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
-\n\
                 <div x-show=\"doc.ready && !c.new && docView === 'changes' && (c.edits || []).length\" class=\"shrink min-h-11 -mx-4 overflow-y-auto [scrollbar-gutter:stable] border-base-300\" :class=\"docSplitterOn() ? '' : 'border-b'\" :style=\"'max-height:' + docListH + 'px'\" data-doc-list>\n\
                   <template x-for=\"(e, i) in (c.edits || [])\" :key=\"i\">\n\
                     <button type=\"button\" class=\"w-full flex items-center gap-3 px-4 py-1 text-left transition-colors\" :class=\"docRowTone(i)\"\n\
@@ -65999,7 +66001,7 @@ window.__trafficViewRegistered = true;\n\
         doc: { base: null, raw: '', at: '', filed: false, status: [], dec: [], notes: [], amend: [], wording: {}, was: null, note: '', sent: '', sentKey: '', err: '', ready: false }, docView: 'changes', docActive: -1, docSel: -1, docCopied: false, docListH: listH(), criticBy: 'edit',\n\
         prOpen: false, prEl: null, _prWired: false,\n\
         kit: !!window.CallAnswer, hosted: !!o.hosted, embedded: !!o.embedded, viewsHosted: !!o.strip, _onKey: null, _vEl: null, vOpen: false, KIND_TONE, facts: null, factsErr: '', answers: [], board: '', at: 0, listOpen: false, seen: {}, hovered: false, inCard: false, _onBlur: null, _lastFocus: null, _afterGo: null, _offKeys: null,\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -71718,15 +71720,16 @@ ${CARD}\n\
         return [f.state, f.ci ? 'CI ' + f.ci : '', f.mergeable === 'clean' ? 'merges cleanly' : '', size].filter(Boolean).join(' · ');\n\
       },\n\
       href(c) { return U()?.href(c) || '#'; },\n\
-      sessionHref(c) { const h = U()?.sessionHref(c) || ''; return h ? h + '&pane=calls' : ''; },\n\
-\n\
-\n\
+ \n\
+ \n\
+      sessionHref(c) { const h = U()?.sessionHref(c) || ''; return h && c.created ? h + '&at=' + encodeURIComponent(c.created) : h; },\n\
+ \n\
  \n\
       openSessionCalls(c, e) {\n\
         if (!window.__app || !c?.session || e && !plain(e)) return;\n\
         e?.preventDefault();\n\
         if (this._deck) { afterDeck = () => this.openSessionCalls(c); this._deck.close(); return; }\n\
-        document.dispatchEvent(new CustomEvent('web-tools:open-session', { detail: { id: c.session, pane: 'calls' } }));\n\
+        document.dispatchEvent(new CustomEvent('web-tools:open-session', { detail: { id: c.session, ...(c.created ? { pane: 'turns', at: c.created } : {}) } }));\n\
       },\n\
       fileOf(c) { return U()?.fileKey(c.file) || c.file || ''; },\n\
  \n\
@@ -81498,9 +81501,9 @@ window.FabTuck = {\n\
         .filter(p => p.url).sort((a, b) => Number(b.n) - Number(a.n));\n\
       const inquiry = (Array.isArray(w.inquiries) && w.inquiries[0]) || '';\n\
       return {\n\
-        id: w.id, title: w.title, state: w.state || '', at: w.last_activity || '', next: w.next || '',\n\
+        id: w.id, title: w.title, goal: w.goal || '', state: w.state || '', at: w.last_activity || '', next: w.next || '',\n\
         waitsOn: w.waits_on && w.waits_on !== 'none' ? w.waits_on : '', waiting: w.waiting || '',\n\
-        milestones: Array.isArray(w.milestones) ? w.milestones.length : 0, inquiry, prs,\n\
+        milestones: Array.isArray(w.milestones) ? w.milestones.length : 0, inquiry, inquiries: Array.isArray(w.inquiries) ? w.inquiries.map(String) : [], prs,\n\
         sessions: Array.isArray(w.sessions) ? w.sessions.map(String) : [],\n\
         href: inquiry ? 'pages/inquiry.html#id=' + inquiry : prs[0]?.url\n\
           || (Array.isArray(w.sessions) && w.sessions[0] ? 'pages/session.html#id=' + w.sessions[0] : ''),\n\
@@ -82455,6 +82458,7 @@ window.FabTuck = {\n\
     if (page === 'pages/session.html') {\n\
       if (only('id', 'branch'))\n\
         return { kind: 'session-short', id: id.toLowerCase(), report: false, fallback: framed };\n\
+      if (only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
       if (only('id', 'branch', 'pane') && SESSION_PANES.includes(f.get('pane'))) return sessionsAt(loc, id, f.get('pane'), '');\n\
     }\n\
     if (page === 'pages/turn.html' && only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
@@ -88218,6 +88222,10 @@ window.FabTuck = {\n\
     return m ? { v, repo: m[1], path: m[2] } : { v, repo: '', path: '' };\n\
   };\n\
   const blobList = str => String(str || '').split(';').map(blobRef).filter(Boolean);\n\
+ \n\
+ \n\
+  const heldBy = p => ({ since: word(p.since), past: (Array.isArray(p.past) ? p.past : []).filter(x => /^session_[A-Za-z0-9]+$/.test(x?.session))\n\
+    .map(x => ({ session: x.session, to: word(x.to) })).sort((a, b) => b.to.localeCompare(a.to)) });\n\
   window.Programs = {\n\
     HOME, dayKey,\n\
     detailOf(r, nodeRows = [], edgeRows = [], owners = {}, bands = null){\n\
@@ -88275,7 +88283,7 @@ window.FabTuck = {\n\
  \n\
  \n\
             session: typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session) ? p.session : '',\n\
-            emoji: typeof p.emoji === 'string' ? p.emoji : '' })));\n\
+            emoji: typeof p.emoji === 'string' ? p.emoji : '', ...heldBy(p) })));\n\
     },\n\
  \n\
 \n\
@@ -88289,7 +88297,7 @@ window.FabTuck = {\n\
             const name = typeof p.name === 'string' && p.name ? p.name : p.session;\n\
             return { key: s.repo + ':standing:' + name, repo: s.repo, name, label: typeof p.label === 'string' && p.label ? p.label : name,\n\
                      emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '',\n\
-                     persona: (/^personas\\/([^/]+)\\/role\\.md$/.exec(p.page) || [])[1] || '' };\n\
+                     persona: (/^personas\\/([^/]+)\\/role\\.md$/.exec(p.page) || [])[1] || '', ...heldBy(p) };\n\
           }));\n\
     },\n\
  \n\
@@ -104904,28 +104912,40 @@ window.StageLink = (() => {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-  function standing(rows) {\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  function standing(rows, declared = []) {\n\
     const bySession = new Map((rows || []).map((r) => [String(r?.agent || '').split('/').pop(), r]));\n\
-    const seen = new Set();\n\
-    const spawned = (rows || []).flatMap((r) => r?.spawned || [])\n\
-      .filter((s) => Array.isArray(s) && (s[2] || []).includes('program-session') && !seen.has(s[0]) && seen.add(s[0]))\n\
-      .sort((a, b) => String(a[3]).localeCompare(String(b[3])));\n\
-    return spawned.map(([id, title, tags, at]) => {\n\
+    const holder = (id, more = {}) => {\n\
       const row = bySession.get(id) || null;\n\
-      const m = String(title || '').match(/^(\\S+)\\s+(.*)$/) || [];\n\
-      const workers = (row?.spawned || []).map(([wid, wtitle, , wat]) =>\n\
-        ({ id: wid, title: String(wtitle || ''), at: wat || '', row: bySession.get(wid) || null }));\n\
+      return { id, short: row?.id || '', row, since: '', to: '', ...more,\n\
+               workers: (row?.spawned || []).map(([wid, title, , at]) => ({ id: wid, title: String(title || ''), at: at || '', row: bySession.get(wid) || null,\n\
+                 label: String(title || '').replace(/^.*?(worker:|·)\\s*/, '') })) };\n\
+    };\n\
+    const entry = (o, holders) => {\n\
+      const { id, row, workers, short } = holders[0];\n\
       const branches = new Set([row, ...workers.map((w) => w.row)].flatMap((r) => r?.branches || []));\n\
-      return { id, title: String(title || ''), at: at || '', row, workers, icon: m[1] || '', name: m[2] || String(title || ''),\n\
-               program: ((tags || []).find((t) => String(t).startsWith('program:')) || '').slice(8),\n\
-               short: row?.id || '', day: row?.day || '', state: row?.state || '', ended: row?.ended || row?.started || at || '',\n\
-               branches: [...branches] };\n\
-    });\n\
+      return { ...o, id, row, workers, holders, short, day: row?.day || '', state: row?.state || '', ended: row?.ended || row?.started || o.at || '', branches: [...branches] };\n\
+    };\n\
+    if (declared.some((p) => p.session)) return declared.filter((p) => p.session).map((p) => entry(\n\
+      { title: p.label, at: p.since, icon: p.emoji, name: p.label, program: p.name, persona: p.persona || '', programPage: !!p.path, declared: true },\n\
+      [holder(p.session, { since: p.since }), ...p.past.map((x) => holder(x.session, { to: x.to }))]));\n\
+    const seen = new Set();\n\
+    return (rows || []).flatMap((r) => r?.spawned || [])\n\
+      .filter((s) => Array.isArray(s) && (s[2] || []).includes('program-session') && !seen.has(s[0]) && seen.add(s[0]))\n\
+      .sort((a, b) => String(a[3]).localeCompare(String(b[3])))\n\
+      .map(([id, title, tags, at]) => {\n\
+        const m = String(title || '').match(/^(\\S+)\\s+(.*)$/) || [];\n\
+        return entry({ title: String(title || ''), at: at || '', icon: m[1] || '', name: m[2] || String(title || ''),\n\
+                       program: ((tags || []).find((t) => String(t).startsWith('program:')) || '').slice(8) }, [holder(id, { since: at || '' })]);\n\
+      });\n\
   }\n\
 \n\
 \n\
@@ -105632,6 +105652,7 @@ const __DEFER = {
   "lib/alpineComponents/session-brief.js": [["SessionRecords"],["sessionBrief"]],
   "lib/alpineComponents/session-repos.js": [["SessionRepos"],["sessionRepos"]],
   "lib/alpineComponents/stage.js": [[],["stager"]],
+  "lib/alpineComponents/standing-role.js": [[],["standingRole"]],
   "lib/alpineComponents/state-view.js": [[],["stateView"]],
   "lib/alpineComponents/tending.js": [[],["tending"]],
   "lib/alpineComponents/test-wait-model.js": [["TestWaitModel"],["testWaitModel"]],
@@ -106048,6 +106069,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/session-repos.js");
   await window.gh.load("alpineComponents/sheet-modal.js");
   await window.gh.load("alpineComponents/stage.js");
+  await window.gh.load("alpineComponents/standing-role.js");
   await window.gh.load("alpineComponents/state-view.js");
   await window.gh.load("alpineComponents/tending.js");
   await window.gh.load("alpineComponents/test-wait-model.js");
