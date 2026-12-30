@@ -409,6 +409,7 @@ async function listsAfter(change) {
   const said = [];
   const store = Alpine.store('toast');
   Alpine.store('toast', (...a) => said.push(a.slice(0, 2).join(' ')));
+  Alpine.store('toasts').splice(0);   // the messages of the cases before, which name lists too
   try {
     change();
     await data.loadCreatedLists(reg());

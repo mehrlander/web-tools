@@ -193,3 +193,13 @@ test('settings the shell reads again are listed without a reload', async () => {
   await until(() => m.data.rows.some((r) => r.title === 'Fresh'), 'the new page');
   m.done();
 });
+
+test('a kind is read from the title and the file name, not the folders, and the row shows whether it was declared', async () => {
+  const kinds = (pages) => pages.map((pg) => { const t = window.RepoAddress.declared(pg, { repo: 'example/budget' }); return data.row('example/budget', null, null, t, pg).kind; });
+  assert.deepEqual(kinds([
+    { path: 'tools/common-ground-map.html', title: 'Common ground' }, { path: 'api/tools/Tracker.html', title: 'Tracker' },
+    { path: 'x/Clear.html', title: 'DB Cleaner' }, { path: 'a/dashboard/index.html', title: 'Bills' },
+  ]), ['operational', 'domain', 'tool', 'operational']);
+  assert.match(data.kindSaid(data.rows[0]), /inferred/);
+  assert.doesNotMatch(data.kindSaid({ ...data.rows[0], kindInferred: false }), /inferred/);
+});

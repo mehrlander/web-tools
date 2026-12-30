@@ -40,7 +40,7 @@ files[project + '/data/observations.csv'] = 'date,path,kind,revision,blob_sha,lo
   + ['2026-09-01T00:00:00Z', C, 'installed', oldRevision, blob(oldC), createHash('sha256').update(oldC).digest('hex'), '', 'copy', ''].join(',') + '\n';
 const fixture = { repo, revision, files, blobs: Object.fromEntries(Object.entries(files).map(([p, t]) => [p, blob(t)])),
   oldRevision, old: { [C]: { text: oldC, sha: blob(oldC) } } };
-const scripts = ['kits/csv.js', 'kits/powershell-outpost.js', 'kits/sync-status.js', 'kits/text-diff.js', 'kits/repo-address.js', 'kits/github-links.js', 'kits/powershell-editor.js', 'kits/powershell-workspace.js', 'kits/powershell-language.js', 'kits/powershell-units.js', 'kits/swipe-deck.js', 'alpineComponents/powershell-file.js', 'alpineComponents/powershell-outpost-view.js'];
+const scripts = ['kits/csv.js', 'kits/powershell-outpost.js', 'kits/sync-status.js', 'kits/text-diff.js', 'kits/repo-address.js', 'kits/github-links.js', 'kits/powershell-editor.js', 'kits/powershell-workspace.js', 'kits/powershell-language.js', 'kits/powershell-units.js', 'kits/panel-tip.js', 'kits/swipe-deck.js', 'alpineComponents/powershell-file.js', 'alpineComponents/powershell-outpost-view.js'];
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>PowerShell outpost source pane verification</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
@@ -168,6 +168,8 @@ try {
       await v.page.click('button[aria-label="File actions"]');
       const box = await v.page.locator('.sd-hdr-menu').boundingBox(), btn = await v.page.locator('button[aria-label="File actions"]').boundingBox();
       assert.ok(box.x + box.width >= btn.x && box.x <= btn.x + btn.width + 8, 'the menu spans its button horizontally');
+      const gap = box.y - (btn.y + btn.height);
+      assert.ok(gap >= 0 && gap <= 12, 'the menu starts just under its button: ' + gap);
       const labels = await v.page.locator('.sd-hdr-menu li').allTextContents();
       assert.ok(labels.map(t => t.trim()).includes('Publish drafts…'));
       const top = await v.page.evaluate(() => { const r = document.querySelector('.sd-hdr-menu li').getBoundingClientRect();

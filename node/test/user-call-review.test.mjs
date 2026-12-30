@@ -109,6 +109,11 @@ test('a report in neither form, or one whose trips are in some other shape, has 
   assert.equal(refused.report, REFUSED, 'kept whole');
   assert.equal(other.verdict, 'unknown', 'a section naming peeves without saying None is not a pass');
   assert.equal(stated.verdict, 'unknown', 'no trips under a stated FAIL is not a pass');
+  // Cut off after the heading, or saying it could not read: nothing was checked.
+  const said = pyMany([
+    '**Trips**', '**Trips**: I could not open the file.', '**Trips**\n\nVerdict: PASS', 'PASS\n\nNothing to report.', '**FAIL**\n\nThe opening is thin.',
+  ].map((x) => ['parse_report', [x]])).map((x) => x.verdict);
+  assert.deepEqual(said, ['unknown', 'unknown', 'pass', 'pass', 'unknown']);
 });
 
 test('the changes between two drafts pair a moved and rewritten paragraph, and cut a list to its changed line', () => {

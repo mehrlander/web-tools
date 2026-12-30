@@ -23,10 +23,13 @@ PROCEDURES = {
 }
 
 
-def validate(run_path):
+def validate(run_path, errors=None, at=None):
+    """What the record holds. `errors` collects its faults, and `at` names in its one
+    place the entry being read, so a stop on a missing field loses neither."""
+    errors, at = [] if errors is None else errors, at or [""]
     root = run_path.resolve().parent
     run = json.loads(run_path.read_text(encoding="utf-8"))
-    errors, warnings = [], []
+    warnings = []
 
     def need(condition, message):
         if not condition:
@@ -62,7 +65,8 @@ def validate(run_path):
     for source in sources:
         file(source, "source")
     criteria = {}
-    for criterion in brief.get("criteria", []):
+    for i, criterion in enumerate(brief.get("criteria", []), 1):
+        at[0] = f"criterion {i}"
         cid = criterion["id"]
         need(text(cid) and cid not in criteria, f"criterion: duplicate or invalid ID {cid}")
         need(criterion.get("procedure") in PROCEDURES, f"{cid}: unknown procedure")
@@ -73,7 +77,8 @@ def validate(run_path):
     need(bool(criteria), "brief: named criteria required")
 
     artifacts, revisions, paths = {}, {}, set()
-    for artifact in run.get("artifacts", []):
+    for i, artifact in enumerate(run.get("artifacts", []), 1):
+        at[0] = f"artifact {i}"
         aid = artifact["id"]
         need(text(aid) and aid not in artifacts, f"artifact: duplicate or invalid ID {aid}")
         need(artifact.get("kind") in {"structure", "sketch", "page", "report"}, f"{aid}: invalid kind")
@@ -83,9 +88,11 @@ def validate(run_path):
             paths.add(path)
             if artifact.get("sha256"):
                 need(hashlib.sha256(path.read_bytes()).hexdigest() == artifact["sha256"], f"{aid}: hash mismatch")
-        need(isinstance(artifact.get("parents"), list), f"{aid}: parents must be a list")
-        artifacts[aid] = artifact
+        parents = artifact.get("parents")
+        need(isinstance(parents, list), f"{aid}: parents must be a list")
+        artifacts[aid] = {**artifact, "kind": artifact.get("kind"), "parents": parents if isinstance(parents, list) else []}
     for aid, artifact in artifacts.items():
+        at[0] = f"artifact {aid}"
         for parent in artifact.get("parents", []):
             need(parent in artifacts, f"{aid}: missing parent {parent}")
         parent_kinds = {artifacts[p]["kind"] for p in artifact.get("parents", []) if p in artifacts}
@@ -117,26 +124,29 @@ def validate(run_path):
         visit(aid)
 
     checks = run.get("checks", [])
-    for check in checks:
+    for i, check in enumerate(checks, 1):
+        at[0] = f"check {i}"
         aid, cid = check.get("artifact"), check.get("criterion")
         need(aid in artifacts and cid in criteria, "check: artifact and criterion must resolve")
-        if aid in artifacts and cid in criteria:
+        if aid in artifacts and cid in criteria and criteria[cid].get("applies_to"):
             need(artifacts[aid]["kind"] in criteria[cid]["applies_to"], "check: criterion does not apply to artifact kind")
         need(check.get("status") in {"pass", "fail", "unknown"}, "check: invalid status")
         need(isinstance(check.get("evidence"), list) and bool(check["evidence"])
              and all(text(v) for v in check["evidence"]), "check: observed evidence or an explicit unknown reason required")
-        if cid in criteria and criteria[cid]["procedure"] == "person_review" and check.get("status") == "pass":
+        if cid in criteria and criteria[cid].get("procedure") == "person_review" and check.get("status") == "pass":
             need(check.get("by") == "person", "person_review: a pass requires the person's response")
         if check.get("compatible_with"):
             replacement = check["compatible_with"]
             need(replacement in artifacts, "compatibility: replacement must resolve")
-            need(cid in criteria and criteria[cid]["procedure"] == "dependency_compatibility",
+            need(cid in criteria and criteria[cid].get("procedure") == "dependency_compatibility",
                  "compatibility: use a dependency_compatibility criterion")
 
+    at[0] = "allowance"
     limit = run.get("allowance", {}).get("worker_jobs")
     need(count(limit), "allowance: nonnegative worker_jobs required")
     used_total, reserved_total, action_ids, branch_controls = 0, 0, set(), {}
-    for action in run.get("actions", []):
+    for i, action in enumerate(run.get("actions", []), 1):
+        at[0] = f"action {i}"
         xid = action["id"]
         need(text(xid) and xid not in action_ids, f"action: duplicate or invalid ID {xid}")
         action_ids.add(xid)
@@ -187,6 +197,7 @@ def validate(run_path):
                  f"{xid}: completed check needs a linked check result")
         if status == "completed" and op in {"park", "resume"}:
             branch_controls[target] = op
+    at[0] = "the run's state"
     for target, op in branch_controls.items():
         need((target in run.get("parked", [])) == (op == "park"),
              f"{target}: parked state disagrees with the latest branch control")
@@ -232,7 +243,7 @@ def validate(run_path):
                 unresolved.append(f"{aid}: presented version superseded by {latest(aid)}")
             unresolved.extend(stale.get(aid, []))
             for cid, criterion in criteria.items():
-                if artifacts[aid]["kind"] not in criterion["applies_to"]:
+                if artifacts[aid]["kind"] not in (criterion.get("applies_to") or []):
                     continue
                 results = [c for c in checks if c.get("artifact") == aid and c.get("criterion") == cid]
                 if not results or results[-1].get("status") != "pass":
@@ -252,10 +263,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     args = parser.parse_args()
+    errors, at = [], ["the record"]
     try:
-        result = validate(args.run)
+        result = validate(args.run, errors, at)
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as error:
-        result = {"valid": False, "errors": [str(error)], "warnings": []}
+        said = (f"stopped at {at[0]}: field {error.args[0]} is missing" if isinstance(error, KeyError)
+                else f"stopped at {at[0]}: {error}" if isinstance(error, (TypeError, AttributeError)) else str(error))
+        result = {"valid": False, "errors": [*errors, said], "warnings": []}
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["valid"] else 1
 

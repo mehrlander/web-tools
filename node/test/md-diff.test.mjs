@@ -649,6 +649,20 @@ test('a refused copy says so, in the menu and by the heading', async () => {
   } finally { [window.rowMenu, window.copy] = held; host.remove(); }
 });
 
+test('a comparison is drawn without md-doc.js, and any other kit that does not load is named', async () => {
+  const held = { mdDoc: window.mdDoc, swipeDeck: window.swipeDeck, gh: window.gh, __note: window.__note }, host = mountHost(), notes = [];
+  window.gh = { load: async (n) => { throw new Error('Failed to load script lib/' + n); } };
+  window.__note = (e, about) => notes.push(e.message + ': ' + about.why);
+  try {
+    delete window.mdDoc;
+    await mdDiff.render(host, 'Old text here.\n', 'New text here.\n');
+    assert.equal(host.querySelectorAll('.md-diff-change').length, 1);
+    assert.deepEqual(notes, ['Failed to load script lib/kits/md-doc.js: A comparison is drawn without its copy buttons']);
+    delete window.swipeDeck;
+    await assert.rejects(mdDiff.render(host, 'a\n', 'b\n'), /swipe-deck\.js/);
+  } finally { Object.assign(window, held); host.remove(); }
+});
+
 test('jsdiff that did not load is named, and asked for again', async () => {
   const held = window.Diff, asked = [];
   const append = window.document.head.appendChild;

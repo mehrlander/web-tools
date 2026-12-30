@@ -18,6 +18,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const banner = (source) => `<!-- Generated from ${source} by node/build/lists-md.mjs; do not hand-edit. -->`;
 
@@ -48,19 +49,19 @@ export function render(list, doc) {
 }
 
 const check = process.argv.includes('--check');
-const behind = [];
+const stale = [];
 for (const list of LISTS) {
   const text = render(list, JSON.parse(readFileSync(path.join(repoRoot, list.source), 'utf8')));
   const file = path.join(repoRoot, list.target);
   let current = null;
   try { current = readFileSync(file, 'utf8'); } catch { /* not written yet */ }
   if (current === text) continue;
-  if (check) behind.push(`${list.target} is behind ${list.source}`);
+  if (check) stale.push(list.target);
   else writeFileSync(file, text);
 }
 if (check) {
-  if (behind.length) {
-    console.error(behind.join('\n') + "\nrun 'npm run lists-md' and commit the result");
+  if (stale.length) {
+    console.error(behind(stale));
     process.exit(1);
   }
   process.exit(0);

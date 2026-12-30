@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Standing sessions</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎙️</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js',
+    'kits/session-export.js', 'kits/closing-state.js', 'kits/watch-feed.js', 'kits/state-files.js',
+    'kits/user-calls.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
@@ -34,70 +42,34 @@
   stepping between them needs no navigation between pages.
 
     #open=<program>   opens the deck on that program's session
-    ?use=<ref>        pins the lib chain, as session.html's does
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  const bootFailed = (e) => {
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;border:1px solid #d9dee3;'
-      + 'border-radius:.75rem;background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
-    box.textContent = 'This page could not start: ' + (e?.message || e);
-    document.body?.replaceChildren(box);
-  };
-  try {
-    const ref = new URLSearchParams(location.search).get('use');
-    if (ref) {
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-      try { await import(url); } finally { URL.revokeObjectURL(url); }
-    } else {
-      await import('../dist/web-tools.js');
-    }
-    // session.html's chain: the deck's slides are session briefs.
-    try {
-      await gh.load('kits/gz-payload.js');
-      await gh.load('kits/swipe-deck.js');
-      await gh.load('kits/chat-render.js');
-      await gh.load('kits/session-render.js');
-      await gh.load('kits/session-export.js');
-      if (!window.ClosingState) await gh.load('kits/closing-state.js');
-      if (!window.WatchFeed) await gh.load('kits/watch-feed.js');
-      if (!window.StateFiles) await gh.load('kits/state-files.js');
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;
-  }
-</script>
 </head>
 <body class="[&[x-cloak]]:!hidden min-h-dvh bg-base-100 text-base-content" x-data="standingPage()" x-cloak>
 
   <header class="sticky top-0 z-10 bg-base-100 border-b border-base-300">
     <div class="px-4 py-2 flex items-center gap-3">
       <span class="text-lg">🎙️</span>
-      <h1 class="font-semibold">Standing sessions</h1>
+      <h1 class="whitespace-nowrap font-semibold">Standing sessions</h1>
       <span class="hidden sm:inline text-xs opacity-60 tabular-nums" x-show="indexAt" x-text="'index ' + window.GH.ago(indexAt, now)"></span>
-      <span class="grow"></span>
-      <button class="btn btn-ghost btn-sm cursor-pointer" @click="load(true)" :disabled="busy" aria-label="Read again">
+      <span class="grow max-sm:hidden"></span>
+      <button class="btn btn-ghost btn-sm max-sm:px-1.5 max-sm:ml-auto cursor-pointer hover:text-primary" @click="load(true)" :disabled="busy" aria-label="Read again">
         <i class="ph ph-arrows-clockwise text-lg" :class="busy && 'animate-spin'"></i>
       </button>
-      <a class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" aria-label="Sessions program"
-         href="https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"><i class="ph ph-squares-four text-lg"></i></a>
-      <a class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" aria-label="The sessions index on GitHub"
+      <a class="btn btn-ghost btn-sm max-sm:px-1.5 cursor-pointer gap-1 hover:text-primary" aria-label="Sessions program"
+         href="https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"><span class="font-normal">Sessions</span><i class="ph ph-arrow-right text-lg"></i></a>
+      <a class="btn btn-ghost btn-sm max-sm:px-1.5 cursor-pointer hover:opacity-75" aria-label="The sessions index on GitHub"
          :href="sessionsIndexUrl"><i class="ph ph-github-logo text-lg"></i></a>
     </div>
   </header>
 
-  <div x-show="err" class="m-4 alert alert-warning text-sm">
+  <div x-show="err" role="alert" class="m-4 alert alert-warning text-base">
     <span x-text="err"></span>
-    <a x-show="noToken" class="link" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+    <a x-show="noToken" class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+    <button x-show="!noToken" class="btn btn-sm" @click="load(true)">Read again</button>
+  </div>
+  <div x-show="left && !busy" role="alert" class="m-4 alert alert-warning text-base">
+    <span x-text="left?.text" :data-title-tip="left?.tip"></span>
+    <button class="btn btn-sm" @click="load(true)">Read again</button>
   </div>
   <div x-show="stale" class="m-4 alert text-sm">
     <span x-text="stale"></span>
@@ -117,6 +89,7 @@
     <template x-for="(p, i) in programs" :key="p.id">
       <li :id="'p-' + p.program"
           class="scroll-mt-14 grid lg:grid-cols-[14rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2 px-4 py-3 cursor-pointer hover:bg-base-200"
+          :class="last === p.id && 'bg-base-200 shadow-[inset_3px_0_0_var(--color-primary)]'"
           @click="openDeck(i)">
 
         <!-- Identity: name, closing state, last activity, the page link. -->
@@ -131,7 +104,6 @@
             <div class="text-xs opacity-70 tabular-nums flex items-center gap-1">
               <span x-text="glyph(p.row?.state)"></span>
               <span x-text="p.row ? window.GH.ago(p.row.ended, now) : 'no record'"></span>
-              <span class="font-mono opacity-70" x-text="p.short"></span>
             </div>
           </div>
         </div>
@@ -187,7 +159,6 @@
 
 <script>
   const STORE = 'mehrlander/web-tools-private';
-  const SITE = 'https://mehrlander.github.io/web-tools';
   // Minutes of quiet before a worker counts as idle. A record is rewritten at
   // every Stop, so quiet means no turn has ended in that time.
   const IDLE_MIN = 30;
@@ -205,9 +176,11 @@
   const ORDER = Object.keys(KIND);
   const PR_SHOWN = 3;
 
+  const noted = (e, why) => window.__note?.(e, { where: 'pages/standing.html', why });
   document.addEventListener('alpine:init', () => {
     Alpine.data('standingPage', () => ({
-      KIND, PR_SHOWN, programs: [], busy: false, err: '', noToken: false, stale: '', indexAt: '', now: Date.now(),
+      KIND, PR_SHOWN, programs: [], busy: false, err: '', unread: {}, noToken: false, stale: '', indexAt: '', now: Date.now(),
+      last: '',   // the session the deck was closed on, marked in the list
       get sessionsIndexUrl() { return window.RepoAddress?.github.blob(STORE, 'main', 'state/sessions.json') || ''; },
 
       async init() {
@@ -224,6 +197,8 @@
           ],
         } /* /view-model */ });
         setInterval(() => { this.now = Date.now(); }, 60000);
+        window.__loadAsk?.('page/standing', 0);
+        window.__loadPlace?.('page/standing', () => this.$root, { asked: true, rows: 'ul > li' });
         await this.load();
         const open = new URLSearchParams(location.hash.replace(/^#/, '')).get('open');
         const i = this.programs.findIndex(p => p.program === open || p.short === open);
@@ -236,8 +211,18 @@
         return JSON.parse((await this.gh(ref).get(path, fresh ? window.GH.FRESH : {})).text);
       },
 
-      async load(fresh = false) {
-        this.busy = true; this.err = ''; this.stale = ''; this.noToken = false;
+      // One read and how its failure is told: null where GitHub has no such
+      // thing, undefined where it could not be read, and then `what` is named
+      // over the list, since an empty cell would say that nothing waits.
+      async ask(what, read) {
+        try { return await window.GH.found(read()); }
+        catch (e) { this.unread[what] = window.GH.why(e); noted(e, 'Not shown: ' + what); }
+      },
+      get left() { return window.GH.leftOut(Object.entries(this.unread).map(([id, error]) => ({ id, error }))); },
+
+      load(fresh = false) { return window.GH.job('Standing sessions: read', fresh ? 'tap' : 'arrival', () => this.read(fresh)); },
+      async read(fresh) {
+        this.busy = true; this.err = ''; this.unread = {}; this.stale = ''; this.noToken = false;
         try {
           if (!this.token()) { this.noToken = true; throw new Error('The session store is private; this browser has no GitHub token saved.'); }
           // The list this device last read shows while GitHub is asked.
@@ -247,13 +232,14 @@
           if (doc !== drawn) this.takeIndex(doc);
           // Filled through the reactive copy, so each later read redraws.
           const live = this.programs;
-          await Promise.all([this.loadTopics(live), this.loadCalls(live), this.loadPrs(live)]);
+          await Promise.all([this.loadTopics(live, fresh), this.loadCalls(live, fresh), this.loadPrs(live, fresh)]);
           for (const p of live) {
             for (const w of p.workers) w.kind = this.classOf(w, p.prs);
             p.workers.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || this.mins(a.row?.ended || a.at) - this.mins(b.row?.ended || b.at));
           }
         } catch (e) {
-          this.err = (e?.at ? 'Not refreshed, shown as of ' + window.GH.ago(e.at) + ': ' : '') + window.GH.why(e);
+          if (!this.noToken) noted(e, 'The standing sessions are not up to date');
+          this.err = (e?.at ? 'Not refreshed, shown as of ' + window.GH.ago(e.at) + ': ' : this.noToken ? '' : 'The standing sessions could not be read: ') + window.GH.why(e);
         } finally { this.busy = false; }
       },
       // One row per standing session of the index, with what its later reads add.
@@ -278,36 +264,32 @@
 
       // The companion's last agenda stretch is what the session is on now, and
       // its open topics waiting on the owner are what waits on the owner.
-      async loadTopics(programs) {
+      // One with no topic file shows the ask of its index row.
+      async loadTopics(programs, fresh) {
         await Promise.all(programs.filter(p => p.row).map(async p => {
           const [y, mo] = p.row.day.split('-');
-          try {
-            const c = await this.json(`sessions/topics/${y}/${mo}/${p.row.day}-${p.short}.json`, 'background');
-            const last = (c.agenda || []).filter(a => !a.minor).pop() || (c.agenda || []).pop();
-            if (last) p.now = { topic: last.topic, ...this.split(last.state?.line), at: last.state?.at || last.at };
-            p.waits = (c.topic_status || []).filter(t => t.status === 'open' && t.waits_on === 'owner' && t.waiting)
-              .map(t => t.waiting).filter((w, i, a) => a.indexOf(w) === i);
-          } catch { /* no companion yet: the row's ask stands in */ }
+          const c = await this.ask('the topics of ' + p.name, () => this.json(`sessions/topics/${y}/${mo}/${p.row.day}-${p.short}.json`, 'background', fresh));
+          if (!c) return;
+          const last = (c.agenda || []).filter(a => !a.minor).pop() || (c.agenda || []).pop();
+          if (last) p.now = { topic: last.topic, ...this.split(last.state?.line), at: last.state?.at || last.at };
+          p.waits = (c.topic_status || []).filter(t => t.status === 'open' && t.waits_on === 'owner' && t.waiting)
+            .map(t => t.waiting).filter((w, i, a) => a.indexOf(w) === i);
         }));
       },
 
-      async loadCalls(programs) {
-        const owner = new Map();
-        for (const p of programs) if (p.short) owner.set(p.short, p);
-        let list = [];
-        try { list = await this.gh('main').req('contents/user-calls?ref=main'); } catch { return; }
-        const mine = (list || []).filter(f => owner.has(String(f.name).slice(0, 8)) && f.name.endsWith('.json'));
-        await Promise.all(mine.map(async f => {
-          try {
-            const c = await this.json('user-calls/' + f.name, 'main');
-            if (c.status === 'open') owner.get(f.name.slice(0, 8)).calls.push({ ...c, path: 'user-calls/' + f.name });
-          } catch {}
-        }));
+      // As kits/user-calls.js counts them: one with an answer is no longer open.
+      async loadCalls(programs, fresh) {
+        const list = await this.ask('the open calls', () => window.UserCalls.list({ token: this.token(), fresh }));
+        for (const p of programs) {
+          const mine = id => !!p.short && String(id).startsWith(p.short + '-');
+          p.calls = (list || []).filter(c => c.open && mine(c._path.split('/').pop()));
+          for (const u of list?.unread || []) if (mine(u.id)) this.unread['the call ' + u.id] = u.error;
+        }
       },
 
       // Open PRs whose head branch a standing session or one of its workers
       // pushed or worked on, read from each repo those sessions touched.
-      async loadPrs(programs) {
+      async loadPrs(programs, fresh) {
         const byBranch = new Map();
         const repos = new Set();
         for (const p of programs) {
@@ -318,13 +300,11 @@
           }
         }
         await Promise.all([...repos].map(async name => {
-          try {
-            const pulls = await this.gh('main').req(`/repos/mehrlander/${name}/pulls?state=open&per_page=100`);
-            for (const pr of pulls || []) {
-              const hit = byBranch.get(pr.head?.ref);
-              if (hit) hit.p.prs.push({ repo: name, branch: pr.head.ref, number: pr.number, title: pr.title, url: pr.html_url, worker: hit.worker });
-            }
-          } catch {}
+          const pulls = await this.ask('the pull requests of ' + name, () => this.gh('main').req(`/repos/mehrlander/${name}/pulls?state=open&per_page=100`, fresh ? window.GH.FRESH : {}));
+          for (const pr of pulls || []) {
+            const hit = byBranch.get(pr.head?.ref);
+            if (hit) hit.p.prs.push({ repo: name, branch: pr.head.ref, number: pr.number, title: pr.title, url: pr.html_url, worker: hit.worker });
+          }
         }));
         for (const p of programs) p.prs.sort((a, b) => a.worker - b.worker || b.number - a.number);
       },
@@ -351,12 +331,13 @@
         if (!window.swipeDeck) { location.href = window.RepoAddress.session(this.programs[i].short); return; }
         const list = this.programs.filter(p => p.short);
         const start = Math.max(0, list.indexOf(this.programs[i]));
-        let deck = null;
+        let deck = null, at = start;
         deck = window.swipeDeck.open({
           count: list.length, start, slideScroll: false, innerClass: 'h-full w-full min-w-0',
           icon: 'ph-terminal-window', title: list[start].icon + ' ' + list[start].name,
           index: k => ({ title: list[k].icon + ' ' + list[k].name, subtitle: list[k].short }),
           onSlide: k => {
+            at = k;
             deck?.setTitle?.(list[k].icon + ' ' + list[k].name);
             deck?.setLink?.({ href: window.RepoAddress.session(list[k].id), title: 'Open this session in Claude Code',
                               svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) });
@@ -372,7 +353,15 @@
             slide.append(el);
             Alpine.initTree(el);
           },
-          onClose: () => { try { history.replaceState(history.state, '', location.pathname + location.search); } catch {} },
+          onClose: () => {
+            try { history.replaceState(history.state, '', location.pathname + location.search); } catch {}
+            this.last = list[at].id;
+            // Once the deck has given the page its scroll back.
+            setTimeout(() => {
+              const row = document.getElementById('p-' + list[at].program);
+              row?.scrollIntoView?.({ block: row.offsetHeight < innerHeight * 0.7 ? 'center' : 'start' });
+            }, 50);
+          },
         });
       },
 
@@ -382,7 +371,6 @@
         const d = p.row?.day || '';
         return /^\d{4}-\d{2}-\d{2}$/.test(d) ? { path: `sessions/${d.slice(0, 4)}/${d.slice(5, 7)}/${d}-${p.short}.json` } : { id: p.short };
       },
-      callUrl(c) { return `${SITE}/pages/user-call.html#src=${STORE}:${c.path}`; },
       glyph(state) { return window.ClosingState?.GLYPH?.[state] || (state ? '•' : ''); },
       // A closing line as written, its bold lead kept apart so it can stay bold.
       split(line) {
@@ -392,7 +380,8 @@
       mins(iso) { const t = Date.parse(iso || ''); return Number.isFinite(t) ? (this.now - t) / 60000 : Infinity; },
       clock(iso) {
         const t = new Date(iso || '');
-        return isNaN(t) ? '' : t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        return isNaN(t) ? '' : t.toDateString() !== new Date(this.now).toDateString() ? window.GH.ago(iso, this.now)
+          : t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       },
     }));
   });

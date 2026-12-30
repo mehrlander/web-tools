@@ -66,7 +66,7 @@ test('a skill\'s card says how often it was used and what it holds, and draws it
   await until(() => m.part.skillsReg && m.part.skillUses && m.part.skillExtras, 'the skills');
   const card = await m.pick('yours:alpha', /Cut first\..*Outputs The second run.*Files notes\.md tools\/cut\.py/);
   await until(() => m.card('yours:alpha').querySelector('iframe'), 'its page, running');
-  assert.equal(words(card), '/portable:alpha 12 of the latest 40 sessions Makes a text tight. Process 2 steps 1 Cut 2 2 Check Tighten a text. Alpha Cut first. The reader. One who checks each cut. '
+  assert.equal(words(card), '/portable:alpha 12 sessions Makes a text tight. Process 2 steps 1 Cut 2 2 Check Tighten a text. Alpha Cut first. The reader. One who checks each cut. '
     + 'Page Alpha at work Outputs The second run held 2026-12-02-two data.json 2026-12-01-one 2026-12-01-one Files notes.md tools/cut.py');
   const app = (repo, path, label) => '?' + new URLSearchParams({ view: 'app', appRepo: repo, appPath: path, appLabel: label }), hosted = (repo, kind, path) => `https://github.com/${repo}/${kind}/main/${path}`;
   assert.deepEqual([...card.querySelectorAll('a')].map((a) => a.getAttribute('href')), ['../pages/flow.html#src=' + HUB + ':data/skill-flows/alpha.json', app(HUB, 'skills/alpha/demo.html', 'alpha'),
@@ -111,11 +111,19 @@ test('full screen, a skill\'s page runs in the open card alone, and without thei
   } finally { refused.clear(); window.SkillOutputs = kit; m.done(); }
 });
 
+test('a run that does not read is listed by its folder, and the others in full', async () => {
+  const m = await harness('skills', { files: { ...FILES, ...PRIVATE, [OUT + '2026-12-02-two/output.json']: 500 } });
+  try {
+    const card = await m.pick('yours:alpha', /Outputs .*2026-12-01-one/);
+    assert.match(words(card), /Outputs 2026-12-02-two 2026-12-02-two Not read: GitHub had a fault of its own \(500\) 2026-12-01-one 2026-12-01-one Files/);
+  } finally { m.done(); }
+});
+
 test('Skills by use: a square says how often its skill was invoked and opens its card, and a subject\'s name keeps its rows', async () => {
   const m = await harness('skills');
   const box = () => m.el.querySelector('[data-at="diagram-map-skills-use"]');
   await until(() => m.part.skillUses && m.part.skillExtras && /none 1 /.test(words(box())), 'the squares');
-  assert.equal(words(box()), 'sessions that invoked it, of the latest 40 10 or more 1 2 to 9 0 1 1 none 1 read with default 1 Prose 2 Web 1 Session 1');
+  assert.equal(words(box()), 'Latest 40 sessions 10 or more 1 2 to 9 0 1 1 none 1 read with default or an agent 1 Prose 2 Web 1 Session 1');
   const tip = () => m.el.querySelector('[data-map-node-tip]');
   // A strip still taking its place scrolls, and a scroll closes the panel.
   await until(() => /Cut first/.test(words(m.card('yours:alpha'))), 'the strip');
@@ -174,10 +182,15 @@ test('an agent\'s card says when to use it, and its links open its skill, its pr
   const m = await harness('agents');
   await until(() => m.part.agentsReg && m.part.estateAgents && m.part.programRows.length, 'the agents');
   const critic = await m.pick('portable:critic', /Read it all/);
-  assert.equal(words(critic), 'Words Judges a text. preloads alpha model sonnet memory user tools Read, Grep Use when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
+  assert.equal(words(critic), 'Words Judges a text. preloads alpha model sonnet memory user tools read only summon when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
   // The card stands as it was drawn, and the program's own icon takes the stock one's place once read.
   const mark = (sel) => critic.isConnected && critic.querySelector('[data-harness-program] ' + sel);
   await until(() => /<svg id="words"/.test(decodeURIComponent(mark('img')?.src)) && mark('i')?.style.display === 'none' && mark('img').style.display !== 'none', 'the program\'s own icon');
+  m.root().querySelector('[data-swipe-cards]').click();
+  const full = (sel) => [...document.querySelectorAll('[data-harness-card="portable:critic"] [data-harness-program] ' + sel)].find((e) => !e.closest('[data-harness-root]'));
+  await until(() => /<svg id="words"/.test(decodeURIComponent(full('img')?.src)) && full('img').style.display !== 'none' && full('i').style.display === 'none', 'its icon full screen');
+  window.history.back();
+  await until(() => !full('img'), 'the cards to close');
   // Held down, Ctrl leaves the link to the browser, which would open it in a tab.
   let taken = null;
   window.addEventListener('click', (e) => { taken = e.defaultPrevented; e.preventDefault(); }, { once: true });

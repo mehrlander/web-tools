@@ -102,7 +102,6 @@ const BASELINE = new Map([
   // Skills
   ['skills/default/CONVERSATION.md', 2],
   ['skills/exemplars/SKILL.md', 2],
-  ['skills/find-session/SKILL.md', 2],
   ['skills/inquiries/SKILL.md', 2],
   ['skills/office-scripts-shape-ui/SKILL.md', 2],
   ['skills/outlining/questions.md', 1],

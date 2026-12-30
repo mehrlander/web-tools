@@ -52,6 +52,13 @@ test('an absent anchor says so on screen rather than landing nowhere', async () 
   assert.equal(card(w).querySelector('[data-look-anchor]').textContent, 'nowhere');
 });
 
+test('a saved link that wrote id:<id> or at:<name> lands on the name after the prefix', () => {
+  const w = realm('<p id="card">a</p><p data-at="row">b</p><p data-at="id:row">c</p>');
+  const text = (at) => w.Look.find(at)?.textContent;
+  assert.deepEqual(['id:card', 'at:row', 'id:row', 'id:none'].map(text), ['a', 'b', 'c', undefined],
+    'an element named with the prefix itself is found first');
+});
+
 test('a page that says it is busy is waited for past the anchor wait, then answered', async () => {
   // The session page marks itself aria-busy while it reads a record of several
   // megabytes; its marks exist only after that.
@@ -205,6 +212,23 @@ test('doing a do step unlocks its forward arrow rather than moving on, and the t
   await wait(30);
   assert.equal(said(w), 'and here');
   assert.match(card(w).textContent, /2 of 2/);
+});
+
+test('a control that cancels its touches, as the launcher does, has its tap read from the touch', async () => {
+  const w = realm('<div data-at="go" role="button">Go</div>');
+  const el = w.document.querySelector('[data-at="go"]');
+  el.addEventListener('touchstart', (e) => e.preventDefault());
+  const touch = (type, x) => {
+    const e = new w.Event(type, { bubbles: true, cancelable: true }), at = { clientX: x, clientY: 5 };
+    Object.defineProperties(e, { changedTouches: { value: [at] }, touches: { value: type === 'touchstart' ? [at] : [] } });
+    el.dispatchEvent(e);
+  };
+  w.Look.start([{ at: 'go', tap: true, say: 'tap it' }, { say: 'and on' }]);
+  await wait(30);
+  touch('touchstart', 5); touch('touchend', 60);
+  assert.ok(card(w).querySelector('[data-where]'), 'a drag is no tap');
+  touch('touchstart', 5); touch('touchend', 6);
+  assert.equal(card(w).querySelector('[data-where]'), null, 'no click came, and the step is done');
 });
 
 test('tapping the hand before the step is done gets a short tip and a ping from the target', async () => {

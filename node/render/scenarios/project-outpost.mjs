@@ -54,6 +54,7 @@ export default async function (page) {
         if (p === '.web-tools.json') return { text: JSON.stringify(MANIFEST) };
         return p in FILES ? { text: FILES[p], sha: sha(p) } : missing();
       },
+      async recentFiles() { return []; },   // the sidebar's Recent list
       async req(p) {
         if (p.startsWith('commits')) return [{ sha: 'a'.repeat(40) }];
         if (p.startsWith('git/trees/')) return { truncated: false,

@@ -8,7 +8,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { repoRoot } from '../repo-root.mjs';
 import { py } from './python.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = 'skills/user-calls/call_buster.py';
 const HARNESS = `
@@ -142,4 +146,32 @@ test('an old call over a list, a request for a credential, and an errand cited o
   assert.deepEqual(out['dddddddd-key'], { verdict: 'reducible', pattern: 'an existing resource already serves', read: true });
   assert.deepEqual(out['codex-cited'], { verdict: 'dissolvable', pattern: 'done, not recorded', read: true });
   assert.equal(out['codex-uncited'].verdict, "owner's");
+});
+
+test('an address with another query is another page, and one with a tracking word is the same', () => {
+  const at = (id, url) => news(id, '2026-11-26', id, 'HTTP 403', url);
+  const out = sweep({ captured: { 'https://v/watch?v=AAAA': 'capture-file' }, errands: [
+    at('other', 'https://v/watch?v=ZZZZ'), at('same', 'https://v/watch?v=AAAA&utm_source=mail#t=1'), at('case', 'https://v/watch?v=aaaa')] });
+  assert.deepEqual([out.other.verdict, out.same.verdict, out.case.verdict], ["owner's", 'dissolvable', "owner's"]);
+});
+
+test('without gh, without the errands or with one that does not parse, the sweep goes on over the rest', () => {
+  const open = (id, extra) => JSON.stringify({ schema: 'user-call/1', id, status: 'open', kind: 'decision', created: '2026-11-01T00:00:00+00:00', question: id, ...extra });
+  const store = scratchRepo({ origin: true, at: path.join(scratch('buster-'), 'store'), files: { '.web-tools.json': { 'user-calls': 'user-calls' },
+    'user-calls/ffffffff-x.json': open('ffffffff-x', { pr: 'o/r#2' }), 'captures/a.json': '{\n  "url": "https://s/a",\n  "body": {}\n}\n' } });
+  const PATH = path.join(scratch('bin-'), 'bin');
+  spawnSync('sh', ['-c', `mkdir -p ${PATH}; for c in git python3; do ln -s "$(command -v $c)" ${PATH}/$c; done`]);
+  const run = () => spawnSync('python3', [path.join(repoRoot, SCRIPT), '--store', path.join(store.dir, 'user-calls')],
+    { encoding: 'utf8', cwd: store.dir, env: { ...GIT_ENV, PATH } });
+  const none = run();
+  assert.equal(none.status, 0, none.stderr);
+  assert.match(none.stderr, /^errands not read: git fetch -q: /);
+  assert.match(none.stdout, /NOT CHECKED {2}ffffffff-x [\s\S]*gh api repos\/o\/r\/pulls\/2: [^\n]*'gh'/);
+  store.git('checkout', '-q', '-b', 'background');
+  store.commit('errands', { 'errands/requests/bad.json': '{"cut', 'errands/requests/good.json': news('good', '2026-11-23', 'std', 'HTTP 403', 'https://s/a') });
+  store.git('push', '-q', 'origin', 'background');
+  const some = run();
+  assert.equal(some.status, 0, some.stderr);
+  assert.match(some.stdout, /NOT CHECKED {2}bad [\s\S]*the request does not parse/);
+  assert.match(some.stdout, /DISSOLVABLE {2}good [\s\S]*captures\/a\.json/);
 });

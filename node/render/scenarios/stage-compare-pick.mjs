@@ -85,7 +85,7 @@ export default async function (page) {
     return {
       pair: [data.diffA, data.diffB],
       label: data.readerPairLabel(),
-      stat: data.diffStat,
+      stat: data._cmpDiffs[data._cmpDeck.deck.active()]?.stat,
       options: data.compareOptions().map(o => o.label + ' · ' + o.note),
       // What is painted, so an empty list cannot pass as a picker.
       rowsDrawn: document.querySelectorAll('.fixed .bg-success\\/10, .fixed .bg-error\\/10').length,

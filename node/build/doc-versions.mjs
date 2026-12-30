@@ -19,11 +19,11 @@
 // --check writes nothing and fails where a document has no row. It does not
 // ask for the next version, which is the commit's to add.
 
-import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { parseCsv, writeCsv } from './registries-load.mjs';
+import { behind, gitOut } from './commit-rules.mjs';
 
 const FILE = 'docs/doc-versions.csv';
 const COLS = ['document', 'version', 'date', 'propositions'];
@@ -51,14 +51,19 @@ export function started(rows, documents, date) {
  *  this commit is dropped, or it would land without its wording: the commit
  *  that takes the document gets the row. */
 export function raised(rows, documents, date, root = repoRoot) {
-  const git = (...a) => spawnSync('git', ['-C', root, ...a], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
+  const git = (...a) => gitOut(root, a);
+  // Two failures are answers: a ref that is not there (no commit yet, no merge
+  // on), and a path the ref does not hold (a new file).
+  const ref = (name) => gitOut(root, ['rev-parse', '-q', '--verify', name], (r) => r.status === 1).trim();
+  const show = (at) => gitOut(root, ['show', at], (r) => /does not exist|exists on disk, but not in|is in the index, but not/.test(r.stderr));
+  if (!ref('HEAD')) return rows;
   const words = (text) => text.split(/\s+/).filter(Boolean).join(' ');
-  const at = (ref, d) => words(git('show', `${ref}:${d}`));
+  const at = (ref, d) => words(show(`${ref}:${d}`));
   // git merge runs pre-merge-commit before it writes MERGE_HEAD, and names the
   // commit it merges in the environment, as GITHEAD_<sha>.
-  const parents = ['HEAD', ...new Set([git('rev-parse', '-q', '--verify', 'MERGE_HEAD').trim(),
+  const parents = ['HEAD', ...new Set([ref('MERGE_HEAD'),
     ...Object.keys(process.env).map((k) => k.match(/^GITHEAD_([0-9a-f]{40,})$/)?.[1])].filter(Boolean))];
-  const landed = parents.map((p) => parseCsv(git('show', `${p}:${FILE}`)));
+  const landed = parents.map((p) => parseCsv(show(`${p}:${FILE}`)));
   const changed = new Set(git('diff', '--cached', '--name-only', '--no-renames', '-z', 'HEAD', '--').split('\0'));
   let out = [...rows];
   for (const d of documents) {
@@ -90,12 +95,12 @@ export function update(root = repoRoot, date = new Date().toISOString().slice(0,
   return next.filter((r) => !rows.some((x) => x.document === r.document && x.version === r.version));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMain(import.meta.url)) {
   if (process.argv.includes('--check')) {
     const have = new Set(read(repoRoot, FILE).map((r) => r.document));
     const none = indexed().filter((d) => !have.has(d));
     if (none.length) {
-      console.error(`${FILE} has no row for ${none.join(', ')}; run npm run doc-versions`);
+      console.error(behind(FILE, { note: `it has no row for ${none.join(', ')}` }));
       process.exit(1);
     }
   } else {

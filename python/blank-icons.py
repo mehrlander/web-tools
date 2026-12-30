@@ -149,13 +149,14 @@ def main(argv):
         print(f'blank-icons: skipped; no icon set at {SHEET} (npm install first)')
         return 0
 
-    found, seen = [], 0
+    found, seen, read = [], 0, 0
     for path in walk(roots):
         try:
             with open(path, encoding='utf-8', errors='replace') as fh:
                 text = fh.read()
         except OSError:
             continue
+        read += 1
         for line in text.splitlines():
             for quoted in QUOTED.finditer(line):
                 body = next(g for g in quoted.groups() if g is not None)
@@ -166,6 +167,9 @@ def main(argv):
     for path, line, cls, fix, why in sorted(found):
         print(f'{path}:{line}: {cls} -> {fix or "?"}  ({why})')
 
+    if not read:
+        print(f'blank-icons: read no files under {", ".join(roots)}', file=sys.stderr)
+        return 2 if args.check else 0
     if not found:
         print(f'blank-icons: none; {seen} icon uses, all carried by the '
               f'installed Phosphor ({len(names)} names)')

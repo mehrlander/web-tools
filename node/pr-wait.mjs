@@ -29,14 +29,16 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { originRepo } from './git-gh.mjs';
 
 const MINUTE = 60000;
 const GATE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'hooks', 'merge-gate.py');
 
-/** One `gh api` call: {status, body, retry}. `retry` is the ms to wait when GitHub refused for a rate limit, else null. */
-export function gh(method, route, fields = {}, now = Date.now()) {
+/** One `gh api` call: {status, body, retry}. `retry` is the ms to wait when GitHub refused for a rate limit, else null.
+ * One cut off after `timeout` has status 0, as any call that got no answer. */
+export function gh(method, route, fields = {}, now = Date.now(), timeout = MINUTE) {
   const args = ['api', '-i', '-X', method, route, ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`])];
-  const r = spawnSync('gh', args, { encoding: 'utf8', maxBuffer: 64 << 20, windowsHide: true });
+  const r = spawnSync('gh', args, { encoding: 'utf8', maxBuffer: 64 << 20, windowsHide: true, timeout });
   const [head, ...rest] = String(r.stdout || '').split(/\r?\n\r?\n/);
   const status = Number(/^HTTP\/\S+ (\d{3})/.exec(head)?.[1] || 0);
   const h = (k) => new RegExp(`^${k}:\\s*(.+?)\\s*$`, 'im').exec(head)?.[1];
@@ -52,11 +54,12 @@ export function gh(method, route, fields = {}, now = Date.now()) {
   return { status, body, retry };
 }
 
-/** merge-gate.py's reason to refuse this merge, or ''. */
+/** merge-gate.py's reason to refuse this merge, '' for none, or null where the gate did not run. */
 export function askGate(repo, number) {
   const command = `gh api -X PUT repos/${repo}/pulls/${number}/merge -f merge_method=merge`;
   const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [GATE, '--hook'],
-    { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', windowsHide: true });
+    { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', windowsHide: true, timeout: MINUTE });
+  if (r.status !== 0) return null;
   try { return JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason || ''; } catch { return ''; }
 }
 
@@ -70,8 +73,8 @@ const at = (ms) => new Date(ms).toISOString().slice(11, 16) + 'Z';
 export async function prWait({ repo, number, merge = false, checks = null, first = 4, limit = 40 },
   { api = gh, gate = askGate, now = Date.now, sleep = (ms) => new Promise(r => setTimeout(r, ms)) } = {}) {
   const pull = `repos/${repo}/pulls/${number}`, end = now() + limit * MINUTE;
-  let calls = 0, polled = false;
-  const done = (outcome, text) => { throw { outcome, text }; };
+  let calls = 0, polled = false, note = '';
+  const done = (outcome, text) => { throw { outcome, text: text + note }; };
   const call = async (method, route, fields) => { calls++; return api(method, route, fields); };
 
   // One read of the wait: after `first` minutes, then a minute apart.
@@ -123,10 +126,11 @@ export async function prWait({ repo, number, merge = false, checks = null, first
     if (!merge) done('green', `every check passed on ${sha.slice(0, 9)}`);
     const why = gate(repo, number);
     if (why) done('refused', why);
+    if (why === null) note = '; the merge gate did not run';
     if (p.draft) {
       // The first is the Claude sandbox's own route; elsewhere gh does it.
       const r = await call('POST', `${pull}/ccr/ready_for_review`);
-      if (r.status >= 300 || !r.status) spawnSync('gh', ['pr', 'ready', String(number), '--repo', repo], { windowsHide: true });
+      if (r.status >= 300 || !r.status) spawnSync('gh', ['pr', 'ready', String(number), '--repo', repo], { windowsHide: true, timeout: MINUTE });
     }
     const m = await call('PUT', `${pull}/merge`, { merge_method: 'merge', sha });
     if (m.body.merged) done('merged', `as ${m.body.sha}`);
@@ -148,10 +152,11 @@ export function parseArgs(argv) {
     else if (/^\d+$/.test(a)) o.number = Number(a);
     else throw new Error(`pr-wait: unknown argument ${a}`);
   }
+  if ('limit' in o && !(o.limit > 0 && o.limit < Infinity)) throw new Error('pr-wait: --limit takes a number of minutes above 0');
+  if ('first' in o && !(o.first >= 0 && o.first < Infinity)) throw new Error('pr-wait: --first takes a number of minutes, 0 or more');
   if (!o.number) throw new Error('pr-wait: give the pull request number');
   if (!o.repo) {
-    const url = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8', windowsHide: true }).stdout || '';
-    o.repo = /([\w.-]+\/[\w.-]+?)(?:\.git)?\/?\s*$/.exec(url)?.[1];
+    o.repo = originRepo(spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8', windowsHide: true, timeout: MINUTE }).stdout);
   }
   if (!/^[\w.-]+\/[\w.-]+$/.test(o.repo || '')) throw new Error('pr-wait: no GitHub origin here; give --repo owner/name');
   return o;

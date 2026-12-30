@@ -70,8 +70,8 @@ const links = (name) => { const head = [...panel().querySelectorAll('.font-mediu
 test('it opens on the app\'s build, and a tap goes into a folder, a family and a file, each in the address', async () => {
   await until(() => canvas()?.__treemap?.scene.leaves.length, 'the treemap');
   assert.deepEqual(crumbs(), ['App build']);
-  assert.match(text(one('[data-at="code-crumbs"]')), /dist\/app\.js · 76 KB · 4 files/);
-  tap('Kits');
+  assert.equal(text(one('[data-at="code-total"]')), '76 KB');
+  tap('Shared kits');
   await until(() => crumbs().length === 2, 'the folder');
   assert.equal(address().get('at'), 'app/kit');
   assert.deepEqual(drawn().filter((t) => /list/.test(t)), [], 'the components are out of it');
@@ -85,20 +85,20 @@ test('it opens on the app\'s build, and a tap goes into a folder, a family and a
 
 test('Backspace and a crumb go up a level, and Back returns to the one before', async () => {
   v.data.drill('app/kit/draw');
-  await until(() => crumbs().join() === 'App build,Kits,draw', 'the family');
+  await until(() => crumbs().join() === 'App build,Shared kits,draw', 'the family');
   await until(() => canvas().__treemap.root.title === 'draw', 'the family drawn');
   canvas().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
-  await until(() => crumbs().join() === 'App build,Kits', 'the level above');
+  await until(() => crumbs().join() === 'App build,Shared kits', 'the level above');
   one('[data-at="code-crumbs"] button').click();
   await until(() => crumbs().join() === 'App build', 'the top');
   assert.equal(address().get('at'), null);
   window.history.back();
-  await until(() => crumbs().join() === 'App build,Kits', 'the level before');
+  await until(() => crumbs().join() === 'App build,Shared kits', 'the level before');
 });
 
 test('the pointer gets a card for the tile under it, and the arrow keys one for the next tile', async () => {
   v.data.drill('app/kit');
-  await until(() => canvas().__treemap.root.title === 'Kits', 'the folder drawn');
+  await until(() => canvas().__treemap.root.title === 'Shared kits', 'the folder drawn');
   const leaves = () => canvas().__treemap.scene.leaves, card = () => text(one('[data-at="code-hover"]'));
   const point = (t) => canvas().dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: t.x + t.w / 2, clientY: t.y + t.h / 2 }));
   const [more, save] = ['draw-more', 'save'].map((n) => leaves().find((t) => t.node.title === n));
@@ -129,10 +129,10 @@ test('the pointer gets a card for the tile under it, and the arrow keys one for 
 test('each measure draws its own parts: views by what they reach, pages, and the source', async () => {
   button('Views').click();
   await until(() => crumbs().join() === 'Views', 'the views');
-  assert.match(text(one('[data-at="code-crumbs"]')), /1 views/);
+  assert.match(text(one('[data-at="code-total"]')), /1 view/);
   await until(() => drawn().join() === 'list,draw,draw-more,lists', 'a view with the files it reaches');
   button('Pages').click();
-  await until(() => /1 pages · the pre-build is 76 KB/.test(text(one('[data-at="code-crumbs"]'))), 'the pages');
+  await until(() => /1 pages · the pre-build is 76 KB/.test(text(one('[data-at="code-total"]'))), 'the pages');
   button('Source').click();
   await until(() => canvas().__treemap.root.title === 'Source', 'the source');
   assert.match(drawn().join(), /Shell/, 'the shell has source and no bytes in the build');

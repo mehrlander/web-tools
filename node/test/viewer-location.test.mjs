@@ -23,6 +23,7 @@ window.GH = class {
     if (!files.has(key)) throw new Error('404');
     return { text: await files.get(key) };
   }
+  async textAt(path) { return (await this.get(path)).text; }
 };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/alpineComponents/viewer.js']);
 const lookups = [], realOf = window.RepoMark.of;

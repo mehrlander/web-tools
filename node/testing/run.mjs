@@ -7,7 +7,7 @@ import { repoRoot as defaultRoot } from '../repo-root.mjs';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { parseCsv } from '../build/registries-load.mjs';
-import { planSelection, changesSince, testFiles } from './select.mjs';
+import { PLAN_SCHEMA, planSelection, changesSince, testFiles } from './select.mjs';
 import { collectObservations, buildRunRecord, bundleSizes, dependencyFingerprint, gitSource, writeRecord, normalizeModuleMisses } from './records.mjs';
 import { baselineEligible } from './publish.mjs';
 
@@ -96,7 +96,7 @@ function gateFiles(root) {
 }
 
 function fullPlan(tests, reason, sourceSha = null) {
-  return { schema: 'web-tools-test-selection/1', mode: 'full', reason, source_sha: sourceSha,
+  return { schema: PLAN_SCHEMA, mode: 'full', reason, source_sha: sourceSha,
     tests: tests.map(testPath => ({ path: testPath, reasons: [reason], estimated_ms: null })),
     total: tests.length, selected: tests.length, estimated_ms: null };
 }
@@ -167,18 +167,27 @@ export async function main(argv = process.argv.slice(2)) {
     concurrency: options.concurrency, dependency_fingerprint: dependencyFingerprint(root) };
   const tests = testFiles(root);
   let baseSource = null, candidateSelection = null;
-  let snapshot = null, snapshotError = null;
+  let snapshot = null, snapshotError = null, fallback = null;
   const shadow = options.all && options.observe && !options.list;
   if (!options.all || shadow) {
-    const localBaseline = 'node/.test-observations/baseline.json';
-    const baselinePath = options.snapshot || (fs.existsSync(path.join(root, localBaseline)) ? localBaseline : 'data/tests/reach.json');
-    try { snapshot = JSON.parse(fs.readFileSync(path.resolve(root, baselinePath), 'utf8')); }
-    catch (error) { snapshotError = error.code === 'ENOENT' ? 'no observation baseline' : `unreadable observation baseline: ${error.message}`; }
+    const localBaseline = 'node/.test-observations/baseline.json', committed = 'data/tests/reach.json';
+    const read = file => {
+      try { return { snapshot: JSON.parse(fs.readFileSync(path.resolve(root, file), 'utf8')), snapshotError: null }; }
+      catch (error) { return { snapshot: null, snapshotError: error.code === 'ENOENT' ? 'no observation baseline' : `unreadable observation baseline: ${error.message}` }; }
+    };
+    const local = !options.snapshot && fs.existsSync(path.join(root, localBaseline));
+    ({ snapshot, snapshotError } = read(options.snapshot || (local ? localBaseline : committed)));
+    if (local) fallback = () => read(committed);
   }
   let plan;
   if (options.all) plan = fullPlan(tests, 'explicit full run');
   if (!options.all || shadow) {
-    const chosen = choosePlan({ root, tests, runtime, snapshot, snapshotError, base: options.base });
+    let chosen = choosePlan({ root, tests, runtime, snapshot, snapshotError, base: options.base });
+    // A local baseline can be of a branch since left; the committed one may still serve.
+    if (fallback && chosen.plan.mode === 'full') {
+      const other = fallback(), second = choosePlan({ root, tests, runtime, ...other, base: options.base });
+      if (second.plan.mode !== 'full') { chosen = second; snapshot = other.snapshot; }
+    }
     baseSource = chosen.source;
     if (shadow) candidateSelection = chosen.plan;
     else plan = chosen.plan;
@@ -206,14 +215,17 @@ export async function main(argv = process.argv.slice(2)) {
         `--test-concurrency=${options.concurrency}`,
         ...(plan.mode === 'full' ? ['node/test/**/*.test.mjs'] : plan.tests.map(test => test.path))];
       const child = spawn(process.execPath, args, { cwd: root, env, stdio: 'inherit', windowsHide: true });
-      const forward = received => child.kill(received);
+      // node --test ends an interrupted run with exit code 1 and no signal, which
+      // reads as a failed suite, so the record takes the signal sent on to it.
+      let stopped = null;
+      const forward = received => { stopped = received; child.kill(received); };
       const onInterrupt = () => forward('SIGINT'), onTerminate = () => forward('SIGTERM');
       process.on('SIGINT', onInterrupt); process.on('SIGTERM', onTerminate);
       try {
         await new Promise(resolve => {
           child.once('error', error => { spawnError = error.message; exitCode = 127; resolve(); });
           child.once('close', (code, received) => {
-            if (!spawnError) { signal = received; exitCode = code ?? (received === 'SIGINT' ? 130 : 143); }
+            if (!spawnError) { signal = received || (code ? stopped : null); exitCode = code ?? (received === 'SIGINT' ? 130 : 143); }
             resolve();
           });
         });

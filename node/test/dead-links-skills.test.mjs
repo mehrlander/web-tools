@@ -129,3 +129,12 @@ test('with no manifest on disk a reference is unverifiable, never dead', () => w
   assert.match(out, /0 dead, 1 unverifiable/);
   assert.match(out, /no web-tools manifest/);
 }));
+
+test('a query or a percent code in a link does not hide the file it names, and --owner takes a value after it', () => withLayout((dir) => {
+  gitRepo(path.join(dir, 'repo'), { 'docs/c.md': 'x\n', 'docs/a b.md': 'x\n', 'docs/50%25.md': 'x\n',
+    'README.md': '[1](docs/c.md?plain=1) [2](docs/a%20b.md) [3](docs/50%25.md) [4](docs/no%20.md)\n' +
+      '[5](https://github.com/bob/repo/blob/main/docs/c.md?plain=1) [6](https://github.com/bob/repo/blob/main/docs/nope.md)\n' });
+  const go = (...a) => { try { return execFileSync('python3', [script, path.join(dir, 'repo'), ...a], { encoding: 'utf8' }); } catch (e) { return e.stdout; } };
+  assert.match(go('--owner', 'bob'), /dead-links: 2 dead/);
+  assert.match(go(), /dead-links: 1 dead/);
+}));

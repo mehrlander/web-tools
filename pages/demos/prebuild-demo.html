@@ -4,26 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pre-build demo — one import, whole library</title>
+<link rel="modulepreload" href="../../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  // One call brings in the whole of lib/ (dist/web-tools.js) and starts Alpine.
+  import { start } from '../../lib/start.js';
+  await start();
+</script>
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
 <link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script type="module">
-  // The pre-build: ONE import brings in the whole lib/ and boots Alpine — no
-  // per-file gh.load chain. ?use=<ref> re-pins to that ref for review, loaded by
-  // fetch + blob-import from raw.githubusercontent (not jsDelivr's /gh/ CDN,
-  // whose branch-tip listing lags a fresh push ~12h), with cache: 'no-store' so a
-  // moving branch ref is not served from the HTTP cache.
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../../dist/web-tools.js');
-  }
-</script>
 </head>
 <body class="p-8 bg-base-100 text-base-content">
   <div class="max-w-md mx-auto space-y-4">

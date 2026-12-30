@@ -221,6 +221,29 @@
       ]
     }
   ],
+  "nest": [
+    {
+      "name": "Outside the session",
+      "boxes": [{ "layer": "github", "short": "lasting" }, { "layer": "settings", "short": "until edited" }]
+    },
+    {
+      "name": "Session, kept by claude.ai",
+      "boxes": [
+        { "layer": "conversation", "short": "the session's life" },
+        { "name": "Context", "icon": "ph-article", "short": "until it fills", "lifetime": "until it fills and is summarized", "holds": ["what the model reads on each turn"] },
+        { "layer": "cache", "short": "1 hour idle" }
+      ]
+    },
+    {
+      "name": "Environment, on Anthropic's machines",
+      "boxes": [{ "layer": "snapshot", "short": "about 7 days" }],
+      "inner": {
+        "name": "Container",
+        "gloss": "a disk and the machine running on it; a restart replaces the machine, a reclaim both",
+        "boxes": [{ "layer": "disk", "short": "until reclaimed" }, { "layer": "boot", "short": "until a restart" }]
+      }
+    }
+  ],
   "items": [
     {
       "id": "branches",
@@ -755,6 +778,7 @@
       "layer": "disk",
       "arrives": "model",
       "saved": "the session recorder copies it to web-tools-private",
+      "place": "web-tools-private",
       "path": "~/.claude/projects",
       "gloss": "the session's transcript and its subagents'",
       "effects": {
@@ -1467,7 +1491,7 @@
         "lane": "a",
         "at": 3.29,
         "kind": "cliff",
-        "label": "cache cliff",
+        "label": "cache lapses",
         "ev": {
           "cliff": "lost"
         }
@@ -1611,10 +1635,6 @@
     "reverts": {
       "icon": "ph-arrow-counter-clockwise",
       "word": "edits don't stick"
-    },
-    "saved": {
-      "icon": "ph-floppy-disk",
-      "word": "saved elsewhere"
     }
   }
 }

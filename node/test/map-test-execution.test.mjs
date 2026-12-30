@@ -170,12 +170,17 @@ test('authentication and selection read a member declaration and workflow at the
 test('a failed workflow keeps the source link and refresh recovers without stale success', async () => {
   failMember = true; await data.loadTestExecution(true);
   assert.match(data.testExecutionError, /temporarily unavailable/);
+  await tick(2);
+  const above = () => !!data.leftOut.tests?.some((x) => /workflow run/.test(x.why));
+  assert.equal(above(), false, 'the tab says it itself');
+  data.goesWithout('tests', 'A workflow run shows no detail', 'a fault', 'testExecutionError');
   const row = data.testExecutionGroups[1].runs[0];
   assert.ok(row.error);
   assert.equal(row.command, undefined);
   assert.equal(row.workflow, declaration.workflow);
   failMember = false; await data.loadTestExecution();
   assert.equal(data.testExecutionError, '');
+  assert.equal(above(), false, 'the line above the tab goes with the failure');
   assert.equal(data.testExecutionGroups[1].runs[0].command, 'python tools/check.py');
 });
 

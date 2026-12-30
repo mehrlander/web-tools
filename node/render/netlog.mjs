@@ -3,7 +3,7 @@
 // than a picture. The sibling of screenshot.mjs (same loopback static server,
 // same cdn.mjs resolution of CDN and same-repo API calls to local files), with
 // three differences: a stored token is seeded so the token-gated paths run;
-// every non-GET to api.github.com except a GraphQL read is answered 403 and
+// every non-GET to api.github.com except a GraphQL read is answered 409 and
 // logged, so a run can never write to any repo; and every request is recorded
 // and printed grouped by host and by normalised endpoint, with a timeline of
 // the API calls and the writes that were attempted.
@@ -20,10 +20,9 @@
 // from disk in contents-API shape, so their byte column is the base64 payload
 // size, not gzip on the wire; and a host the sandbox proxy refuses (it 403s
 // /user/repos without CORS headers) shows as a failure plus the loader's one
-// network retry, so its count reads double. Measured with it on 2026-09-02:
-// the boot-cost review in PR #<this branch's PR>.
+// network retry, so its count reads double.
 import { launch } from './chromium.mjs';
-import { serveRepo, newContext, guardAndRecord } from './net-harness.mjs';
+import { serveRepo, newContext, guardAndRecord, visit } from './net-harness.mjs';
 import { repoRoot } from '../repo-root.mjs';
 const argv = process.argv.slice(2);
 const o = { wait: 8000, query: '', fab: false, label: '', click: null, page: null, notoken: false };
@@ -53,7 +52,7 @@ page.on('console', m => consoleLines.push(`[${m.type()}] ${m.text().slice(0, 200
 page.on('pageerror', e => consoleLines.push(`[pageerror] ${e.message.slice(0, 200)}`));
 
 const target = `${origin}${pageUrlPath}${o.query ? '?' + o.query : ''}`;
-await page.goto(target, { waitUntil: 'load', timeout: 60000 });
+await visit(page, target, { waitUntil: 'load', timeout: 60000 });
 const tLoad = Date.now() - t0;
 await page.waitForTimeout(o.wait);
 const nBeforeInteract = reqs.length;
@@ -83,11 +82,10 @@ const norm = u => {
   try {
     const x = new URL(u);
     let p = x.pathname
-      .replace(/^\/repos\/([^/]+)\/([^/]+)/, (m, a, b) => `/repos/${a}/${b}`)
       .replace(/\/git\/trees\/[^/?]+/, '/git/trees/{sha}')
       .replace(/\/commits\/[0-9a-f]{7,40}/, '/commits/{sha}')
       .replace(/\/compare\/[^/?]+/, '/compare/{range}');
-    const q = [...x.searchParams.keys()].filter(k => k !== 'ref' || true).map(k => k === 'ref' ? `ref=${x.searchParams.get('ref')}` : k).join('&');
+    const q = [...x.searchParams.keys()].map(k => k === 'ref' ? `ref=${x.searchParams.get('ref')}` : k).join('&');
     return `${x.host}${p}${q ? '?' + q : ''}`;
   } catch { return u; }
 };

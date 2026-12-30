@@ -160,15 +160,17 @@ test('a row\'s counts are flair buttons that name their card, and its title runs
   assert.deepEqual([card.hidden, card.innerHTML], [false, 'a questions']);
 });
 
-test('the question card lists each question: number, bold title, state', () => {
+test('the question card lists each question: number, bold title, and the state once decided', () => {
   const { c } = mount(['status']);
-  const text = '---\nid: a\ntitle: A\nstatus: open\n---\n# A\n\n## Questions\n\n1. **The gesture.** Drag or tap.\n2. Plain question with no title.\n\n## Positions\n\n- The lead, 2026-12-02:\n  1. (C).\n';
+  const text = '---\nid: a\ntitle: A\nstatus: open\n---\n# A\n\n## Questions\n\n1. **The gesture.** Drag or tap.\n2. Plain question with no title.\n3. **The icon.** Which one.\n\n## Positions\n\n- The lead, 2026-12-02:\n  1. (C).\n\n## Decisions\n\n- 2026-12-03, the owner, question 3: (A).\n';
   const R = window.InquiryRecords, rec = R.read(text);
   c.recOf = () => rec;
   const html = c.rowCardHtml(c.rows[0], 'questions', false);
-  assert.match(html, /data-card-head[\s\S]*?>2<\/span>[\s\S]*?questions/, 'the head counts them');
-  assert.match(html, /data-card-q="1"[\s\S]*?>1<\/span>[\s\S]*?<span class="font-semibold">The gesture<\/span>[\s\S]*?>positioned</, 'number, bold title, and positioned');
-  assert.match(html, /data-card-q="2"[\s\S]*?Plain question with no title[\s\S]*?>open</, 'an untitled question by its text, open');
+  assert.match(html, /data-card-head[\s\S]*?>3<\/span>[\s\S]*?questions/, 'the head counts them');
+  assert.match(html, /data-card-q="1"[\s\S]*?>1<\/span>[\s\S]*?<span class="font-semibold">The gesture<\/span>/, 'number and bold title');
+  assert.match(html, /data-card-q="2"[\s\S]*?Plain question with no title/, 'an untitled question by its text');
+  assert.doesNotMatch(html, />(open|positioned)</, 'a question not decided yet has no state badge');
+  assert.match(html, /data-card-q="3"[\s\S]*?>decided</, 'a decided one says so');
 });
 
 test('by default closed and dropped are excluded by the Status filter across every grouping, with a filter badge', () => {

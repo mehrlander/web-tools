@@ -114,6 +114,25 @@ ok('caps names its ops and origin', r.caps.ops.length === 11 && r.caps.origin.st
    JSON.stringify(r.caps));
 ok('every call is logged and rendered', r.logged === 13 && r.rows === 13, `${r.logged}/${r.rows}`);
 
+// A call that returns nothing used to break this and the next 24, and a long input
+// did nothing at the Run button.
+const late = await page.evaluate(() => {
+  const said = (f) => { try { return String(f()); } catch (e) { return 'threw ' + e.message; } };
+  const nothing = said(() => bench.call('yaml', '')), next = said(() => bench.call('echo', btoa('hi')));
+  document.getElementById('op').value = 'stats';
+  document.getElementById('in').value = 'word '.repeat(40000);
+  document.getElementById('go').click();
+  return { nothing, next, long: document.getElementById('out').textContent };
+});
+ok('a call that returns nothing breaks neither itself nor the next', late.nothing === 'undefined' && late.next === 'hi', JSON.stringify(late).slice(0, 200));
+ok('a long input runs from the button', /"chars": 200000/.test(late.long), late.long.slice(0, 80));
+
+// Without its libraries the badge names them.
+await page.route(/cdn\.jsdelivr\.net.*marked/, (route) => route.abort());
+await page.reload({ waitUntil: 'networkidle' });
+const badge = await page.evaluate(() => [document.getElementById('ready').textContent, document.getElementById('ready').className].join(' | '));
+ok('missing libraries are named in red', /^not loaded: marked, js-yaml, papaparse, turndown \| .*badge-error/.test(badge), badge);
+
 await browser.close();
 server.close();
 console.log(failures.length ? `\n${failures.length} failed` : '\nall passed');

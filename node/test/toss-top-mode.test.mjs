@@ -183,8 +183,10 @@ async function renderer(search, { pasted = false } = {}) {
     const forcedWidth = Number(queryParams.get('w')) || 0, param = k => queryParams.get(k);
     const SELECTED = {}, OWNERS = ['mehrlander'], RAW_MEDIA = '', PAGE = '<body>page</body>';
     const parse = a => ({ repo: 'mehrlander/home', ref: 'h', path: a.split(':')[1] });
-    const refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'main';
+    const refusal = async () => '', refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'main';
     const fetch = async () => ({ ok: true }), readContents = async () => PAGE, inlineRelativeDeps = async t => t;
+    const say = () => {}, note = () => {}, read = fetch;
+    ${/let turns = 0;\n.*\n/.exec(SRC)[0]}
     const topAddressInQuery = () => {}, addressHtml = t => t, withLook = async t => t, setSubject = () => {};
     const showTrusted = () => log.push('framed'), showEmpty = m => { throw new Error(m); };
     return showAddress;`)(win, document, queryParams, log);

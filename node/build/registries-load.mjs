@@ -59,6 +59,16 @@ export function loadRegistries(root = repoRoot) {
 export const joinList = Csv.join;
 export const splitList = Csv.split;
 
+// A table's rows, to change and write back with `cols`. writeCsv writes those
+// columns alone, so a column the caller does not know would go with its cells:
+// this refuses the table instead.
+export function readToRewrite(file, cols) {
+  const text = readFileSync(file, 'utf8');
+  const more = parseCsvLine(text.split(/\r?\n/, 1)[0]).filter(c => !cols.includes(c));
+  if (more.length) throw new Error(`${path.relative(repoRoot, file)} has the column ${more.join(', ')}, which this script would drop; add it to the script's list`);
+  return parseCsv(text);
+}
+
 export function writeCsv(rows, cols) {
   return [cols, ...rows.map(r => cols.map(c => Array.isArray(r[c]) ? joinList(r[c]) : r[c]))].map(Csv.line).join('\n') + '\n';
 }
@@ -71,6 +81,4 @@ export function writeCsv(rows, cols) {
 // hook rewrote the file from a stale list, and nothing re-ran. Change this list
 // in the same commit as any column change to docs/registries.csv.
 export const REGISTRY_COLS = ['id','path','key','identity','membership','inherits','target','scope',
-                              'span','fields','gate','key_primitive','title','gloss','renders_in'];
-export const PROPERTY_COLS = ['registry','property','mode','deriver','required','form',
-                              'exclusive','values','gloss'];
+                              'span','fields','gate','key_primitive','title','gloss','layer','renders_in'];

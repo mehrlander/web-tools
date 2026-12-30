@@ -97,9 +97,9 @@ test('every file a commit rule rebuilds whole is regenerated, and every regenera
   const files = Object.keys(edit);
   const staged = [...new Set(rules.flatMap(r => (r.outputs || '').split(';').map(s => s.trim()).filter(Boolean)))];
   // A hand-kept file a rule writes marked regions into is rebuilt in part.
-  const REGIONS = { 'pages/toss-render.html': 'node/build/toss-inline.mjs' };
+  const REGIONS = new Set(rules.filter(r => ['toss-inline', 'agent-prompts'].includes(r.rule)).flatMap(r => r.outputs.split(';')));
   const whole = staged.filter(s => {
-    if (s in REGIONS) return false;
+    if (REGIONS.has(s)) return false;
     const reg = regs.find(r => r.path === s);
     if (!reg) return true;
     return reg.membership === 'computed' && props.filter(p => p.registry === reg.id).every(p => p.mode === 'computed');

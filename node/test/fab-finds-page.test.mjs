@@ -1,6 +1,6 @@
 // The floor panel's Finds page: the newest finds of lists/finds.json, newest
 // first. A row's top line is its index (F<n>), its cue, which pins the
-// find's panel-tip, and its age; under it the hits as
+// find's panel-tip, a mark where it asked for everything on a topic, and its age; under it the hits as
 // Lists.hitRows draws them (a glyph per kind, five rows, then "+N more");
 // last, apart from the results, the session it was asked in (the owner,
 // 2026-12-15). Read on opening the page, at most once a minute, again on the
@@ -16,7 +16,7 @@ import { files, github, later } from './lists-github.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js', 'lib/kits/inquiry-records.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-finds.js',
 ]);
 
@@ -24,7 +24,7 @@ const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
 const hit = (kind, url, title, glyph) => ({ kind, url, title, ...(glyph ? { glyph } : {}) });
 const ITEMS = [
   { id: 'f-old', n: 1, text: 'Old find', created_at: ago(60 * 24 * 3), hits: [hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map')] },
-  { id: 'f-new', n: 2, text: 'Naming study', cue: 'the **naming study** page', created_at: ago(5), hits: [
+  { id: 'f-new', n: 2, text: 'Naming study', cue: 'the **naming study** page', kind: 'dish', created_at: ago(5), hits: [
     hit('session', 'https://mehrlander.github.io/web-tools/pages/session.html#id=aaaaaaaa', 'Search', '🔎'),
     hit('pr', 'https://github.com/mehrlander/web-tools/pull/1900', 'A pull request'),
     hit('file', 'https://github.com/mehrlander/web-tools/blob/main/docs/fab.md'),
@@ -63,8 +63,9 @@ test('the Finds page draws the newest finds with their hits', async () => {
     assert.equal(first.querySelector('[data-fab-find-age]').textContent, '5m');
     assert.deepEqual(rows.map(r => r.querySelector('[data-fab-find-n]').textContent), ['F2', 'F1'], 'each find leads with its index');
     const top = first.querySelector('[data-fab-find-link]').parentElement;
-    assert.deepEqual([...top.children].map(e => Object.keys(e.dataset)[0]), ['fabFindN', 'fabFindLink', 'fabFindAge'],
-      'the top line is the index, the cue and the age, and nothing else');
+    assert.deepEqual([...top.children].map(e => Object.keys(e.dataset)[0]), ['fabFindN', 'fabFindLink', 'fabFindDish', 'fabFindAge'],
+      'the top line is the index, the cue, the dish mark and the age, and nothing else');
+    assert.deepEqual(rows.map(r => r.querySelector('[data-fab-find-dish]').style.display), ['', 'none'], 'only a dish has the mark');
     const hits = [...first.querySelectorAll('[data-fab-find-hit]')];
     assert.equal(hits.length, 5, 'five hits');
     assert.deepEqual(hits.map(h => h.dataset.kind), ['session', 'pr', 'file', 'branch', 'inquiry']);
@@ -119,7 +120,7 @@ const holds = (items) => {
   const g = github(window, files({ finds: { items } })), { req } = window.GH.prototype;
   g.marks = [];
   window.GH.prototype.req = function (path) { if (!/^pulls/.test(path)) return req.call(this, path); g.marks.push(path); return Promise.resolve(PULLS[path]); };
-  window.GH.prototype.get = async (path) => { if (!/inquiries/.test(path)) throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); g.marks.push(path); return { text: '---\nid: finds-log-0td19o\nstatus: closed\n---\n# Log a find\n' }; };
+  window.GH.prototype.get = async (path) => { if (!/inquiries.*\.json$/.test(path)) throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); g.marks.push(path); return { text: '{ "id": "finds-log-0td19o", "status": "closed" }' }; };
   return g;
 };
 const read = async (d, items, seats = {}) => {
@@ -302,7 +303,7 @@ test('a later visit shows the finds at once with their age, and asks for no stat
   window.localStorage.clear();
   const g = holds(ASKED), first = await visit();
   await first.quiet(); first.host.remove(); await tick(2);
-  assert.deepEqual(g.marks.sort(), ['pulls/823', 'pulls/824', 'tracker/inquiries/finds-log-0td19o.md']);
+  assert.deepEqual(g.marks.sort(), ['pulls/823', 'pulls/824', 'tracker/inquiries/finds-log-0td19o.json']);
   const gate = later();
   g.wait = gate.wait; g.reads.length = g.marks.length = 0;
   const v = await visit();
@@ -315,7 +316,7 @@ test('a later visit shows the finds at once with their age, and asks for no stat
     assert.equal(v.note(), '');
     assert.deepEqual(v.rows(), was);
     assert.deepEqual(g.reads, ['git/trees/main:lists']);
-    assert.deepEqual(g.marks.sort(), ['pulls/824', 'tracker/inquiries/finds-log-0td19o.md'], 'an open pull request and a record can change');
+    assert.deepEqual(g.marks.sort(), ['pulls/824', 'tracker/inquiries/finds-log-0td19o.json'], 'an open pull request and a record can change');
   } finally { v.host.remove(); }
 });
 

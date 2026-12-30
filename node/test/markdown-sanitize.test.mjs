@@ -74,6 +74,12 @@ test('markdownHtml sanitizes blocks, a sentence and tokens', () => {
   assert.equal(window.markdownHtml.ready(), true);
 });
 
+test('markdownHtml drops a style element, which would style the page around the document, and keeps the text beside it', () => {
+  const html = window.markdownHtml('<style>body { max-width: 900px }</style>\n\n# Hello\n\n<b style="color: red">kept</b>', { config: { FORBID_TAGS: ['i'] } });
+  assert.doesNotMatch(html, /<style|max-width/);
+  assert.match(html, /<h1>Hello<\/h1>[\s\S]*<b style="color: red">kept<\/b>/);
+});
+
 for (const lib of ['DOMPurify', 'marked']) {
   test('markdownHtml without ' + lib + ' returns the text escaped', () => {
     const keep = window[lib];
@@ -211,11 +217,17 @@ test('links.html escapes a dossier and keeps only web and mail links', () => {
   const at = src.indexOf('      render(md) {');
   const body = src.slice(at, src.indexOf('\n      },', at));
   window.esc ??= (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const render = new Function('window', 'document', 'location', 'return function ' + body.trim() + '}')(window, window.document, window.location);
-  const html = render(HOSTILE + '\n[tab](java\tscript:window.pwned=1)\n[site](https://example.com/a?b=1&c=2) **bold** `x`\n[rel](notes.md)');
+  const render = new Function('window', 'return function ' + body.trim() + '}')(window);
+  const plain = window.document.createElement('template');
+  plain.innerHTML = render.call({ drawn: false }, HOSTILE);
+  assert.equal(plain.content.querySelectorAll('*').length, 1, 'plain text until the parser is here');
+  const had = globalThis.DOMParser;
+  globalThis.DOMParser = window.DOMParser;   // the kit reads the page's own
+  let html;
+  try { html = render.call({ drawn: true }, HOSTILE + '\n\n[tab](java\tscript:window.pwned=1)\n[site](https://example.com/a?b=1&c=2) **bold** `x`\n[rel](notes.md)'); }
+  finally { globalThis.DOMParser = had; }
   assertInert(html, 'links.html');
   const t = window.document.createElement('template');
   t.innerHTML = html;
-  assert.equal(t.content.querySelector('img, svg'), null);
-  assert.deepEqual([...t.content.querySelectorAll('a')].map((a) => a.getAttribute('href')), ['https://example.com/a?b=1&c=2', 'notes.md']);
+  assert.deepEqual([...t.content.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')), ['https://example.com/a?b=1&c=2', 'notes.md']);
 });

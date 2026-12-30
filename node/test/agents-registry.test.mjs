@@ -80,6 +80,14 @@ test('a definition row copies its file\'s frontmatter exactly', () => {
   }
 });
 
+test('every skill a row is called by names the agent', () => {
+  for (const r of rows) for (const skill of String(r.called_by || '').split(';').filter(Boolean)) {
+    assert.equal(r.kind, 'definition', `${r.id}: an inline reader's id already gives its skill`);
+    const file = path.join(repoRoot, 'skills', skill, 'SKILL.md');
+    assert.ok(existsSync(file) && readFileSync(file, 'utf8').includes(r.id.split(':')[1]), `${r.id}: ${skill} does not name it`);
+  }
+});
+
 test('the definition rows are exactly the files in the plugin\'s agents folder', () => {
   const dir = path.join(repoRoot, AGENTS_DIR);
   const onDisk = existsSync(dir)

@@ -52,9 +52,11 @@ fi
 # so a session gets it without an environment rebuild, and updates like portable.
 hpin=$(pin h@web-tools)
 if [ -z "$hpin" ]; then
-  claude plugin install --scope user h@web-tools >> "$LOG" 2>&1 \
-    && echo "h@web-tools installed at $(pin h@web-tools); /reload-plugins if its /h: commands are not listed yet" \
-    || echo "h@web-tools install FAILED; see $LOG"
+  if claude plugin install --scope user h@web-tools >> "$LOG" 2>&1; then
+    source "$(dirname "${BASH_SOURCE[0]}")/strings_file.sh" && wording hook-strings.csv refresh_plugin pin="$(pin h@web-tools)"
+  else
+    echo "h@web-tools install FAILED; see $LOG"
+  fi
 elif claude plugin update --scope user h@web-tools >> "$LOG" 2>&1; then
   [ "$hpin" != "$(pin h@web-tools)" ] && echo "h@web-tools refreshed $hpin to $(pin h@web-tools)"
 else

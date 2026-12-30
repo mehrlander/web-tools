@@ -14,8 +14,8 @@
 //
 // Source order is not render order in two cases, and the order check passes
 // both with a diagnostic line: a kit draws the diagram and carries the mark
-// (the file docs/figures.csv names for it), and a section is assembled from
-// named slots (SLOTTED).
+// (the file docs/figures.csv names for it), and the diagram is itself the
+// list of the tab's list and cards (LISTED).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,8 +29,8 @@ const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
 const TABS = parseCsv(read('docs/map-tabs.csv'));
 const FIGURE_ROWS = parseCsv(read('docs/figures.csv'));
 const FIGURES = new Set(FIGURE_ROWS.map(r => r.id));
-// Tabs whose section passes its parts to a layout helper as named slots.
-const SLOTTED = new Set(['model']);
+// Tabs whose opener is the list a strip of cards follows, inside the element that declares the pattern.
+const LISTED = new Set(['model']);
 // Diagrams written above a tab's opener that show on another tab of the same
 // section, or on a choice the reader makes.
 const APART = { connections: ['map-coverage-repos', 'map-subject-overlap'] };
@@ -82,7 +82,7 @@ test('each opener comes first in its tab\'s markup', t => {
       unchecked.push(`${r.tab} (drawn by ${file})`);
       continue;
     }
-    if (SLOTTED.has(r.tab)) { unchecked.push(`${r.tab} (slots)`); continue; }
+    if (LISTED.has(r.tab)) { unchecked.push(`${r.tab} (the list itself)`); continue; }
     // Up to the start of the tag that carries the mark: the diagram's own
     // element may itself be a list part, and the list of the list-detail
     // whose opening tag stands directly before it (Lifetimes).

@@ -144,6 +144,7 @@ test('a selection of one card carries only that card', () => {
   assert.match(md, /I'll check what landed today/);
   assert.doesNotMatch(md, /And the export view\?/);
   assert.match(md, /Excerpt: 4 of \d+ turns, from 1 of 3 cards \(1\)\./);
+  assert.equal(markdown(REC, sel), md, 'the model is made here when none is passed');
 });
 
 test('tool results are off by default and the command still rides', () => {
@@ -158,6 +159,8 @@ test('tool results are off by default and the command still rides', () => {
   assert.match(full, /^home$/m);
   assert.match(full, /Clipped to the per-result cap/);
   assert.doesNotMatch(full, /Tool result bodies are omitted/);
+
+  assert.doesNotMatch(markdown(REC, all, { model: m, args: false }), /ls \/home\/user\//, 'and args: false strips the command');
 });
 
 test('a call with no body kept is described by its size, not shown as empty', () => {

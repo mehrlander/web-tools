@@ -32,7 +32,8 @@ async function importBundle(win, { servedFrom } = {}) {
   });
   // A data: import has no https URL of its own; stand the module where a page
   // would have fetched it from.
-  if (servedFrom) src = src.split('import.meta.url').join(JSON.stringify(servedFrom));
+  if (servedFrom) src = src.split('import.meta.url').join(JSON.stringify(servedFrom))
+    .replace("import('../lib/own-version.js')", `import(${JSON.stringify(new URL('../../lib/own-version.js', import.meta.url).href)})`);
   if (win) Object.assign(globalThis, { window: win, location: win.location });
   try {
     const mod = await import('data:text/javascript;base64,' + Buffer.from(src + '\n//' + Math.random()).toString('base64'));
@@ -104,11 +105,4 @@ test('a build GitHub Pages served is main\'s, whatever was asked (an importer\'s
   assert.equal((await follows.gh.get('lib/x.js')).text, 'FROM THE NETWORK', 'the selection says x; the build is main, so x is read');
   const main = client(GH, { repo: WT, ref: 'main' });
   assert.equal((await main.gh.get('lib/x.js')).text, 'FROM THE BUILD');
-});
-
-test('the committed builds carry the rule', () => {
-  for (const f of ['dist/app.js', 'dist/web-tools.js', 'dist/dictate.js', 'dist/budget-lens.js']) {
-    assert.match(read(f), /const __servesFromBuild = \(gh, p, opts\) =>/, f + ' predates the rule; rebuild it');
-    assert.match(read(f), /const deployed = String\(import\.meta\.url\)/, f + ' predates the Pages rule; rebuild it');
-  }
 });

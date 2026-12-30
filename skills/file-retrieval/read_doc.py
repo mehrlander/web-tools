@@ -12,37 +12,24 @@ Usage:
     read_doc.py <path-or-id>        Header then full body.
     read_doc.py --meta <path-or-id> One-line summary, no body.
 
-    --root DIR   Root that a relative id resolves against (default: git root, else cwd).
+    --root DIR   Root that a relative id resolves against (default: the git root of
+                 the working directory, else of this script).
 """
 import argparse
 import pathlib
-import re
 import sys
 
-HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
+from corpus_search import find_root, refuse, title_of
 
 
-def find_root(start: pathlib.Path) -> pathlib.Path:
-    p = start.resolve()
-    for cand in (p, *p.parents):
-        if (cand / ".git").exists():
-            return cand
-    return p
-
-
-def title_of(text: str, path: pathlib.Path) -> str:
-    for line in text.splitlines()[:40]:
-        m = HEADING_RE.match(line)
-        if m:
-            return m.group(1).strip()
-    return path.name
-
-
-def resolve(arg: str, root: pathlib.Path) -> pathlib.Path:
+def resolve(arg: str, root) -> pathlib.Path:
     """Accept a direct path or a root-relative id."""
     p = pathlib.Path(arg)
     if p.is_file():
         return p
+    if root is None:
+        refuse(f"no document at {p}, and neither the working directory nor this script is in a git repository; "
+               "name the corpus with --root")
     cand = root / arg
     if cand.is_file():
         return cand
@@ -56,8 +43,7 @@ def main():
     ap.add_argument("--root")
     args = ap.parse_args()
 
-    here = pathlib.Path(__file__).resolve().parent
-    root = pathlib.Path(args.root).resolve() if args.root else find_root(here)
+    root = find_root(args.root)
     path = resolve(args.doc, root)
 
     try:
@@ -68,7 +54,7 @@ def main():
     title = title_of(text, path)
     try:
         shown_path = path.relative_to(root).as_posix()
-    except ValueError:
+    except (TypeError, ValueError):
         shown_path = str(path)
     nbytes = len(text.encode("utf-8"))
     nlines = text.count("\n") + (1 if text and not text.endswith("\n") else 0)

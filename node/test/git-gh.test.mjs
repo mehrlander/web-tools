@@ -9,9 +9,9 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { GIT_BIN, createGitBatch, createGitClient, parseGitRepoArgs } from '../git-gh.mjs';
+import { GIT_BIN, createGitBatch, createGitClient, originRepo, parseGitRepoArgs } from '../git-gh.mjs';
 import { repoRoot } from '../repo-root.mjs';
-import { GIT_ENV } from './scratch-git.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const win = { GH };
@@ -97,6 +97,29 @@ test('parseGitRepoArgs parses valid owner/repo=path pairs and rejects malformed 
   assert.throws(() => parseGitRepoArgs(['not-a-repo=path']), /Invalid repository name/);
 });
 
+test('an origin address names its GitHub repository, and any other address names none', () => {
+  for (const url of ['https://github.com/me/site.io.git', 'https://x:y@github.com/me/site.io', 'git@github.com:me/site.io.git', 'ssh://git@github.com/me/site.io/',
+    'git@github.com-work:me/site.io.git', 'http://local_proxy@127.0.0.1:4567/git/me/site.io\n']) assert.equal(originRepo(url), 'me/site.io', url);
+  for (const url of ['', undefined, '/tmp/x/up', 'https://gitlab.com/me/site.io.git', 'https://github.com/me']) assert.equal(originRepo(url), '', String(url));
+});
+
+test('a read after git has ended is refused, where it used to wait for ever', { timeout: 20000 }, async () => {
+  const nowhere = createGitBatch(scratch('not-a-repo-'));
+  await assert.rejects(nowhere.read('HEAD'), /not a git repository/);
+  await assert.rejects(nowhere.read('HEAD'), /not a git repository/);
+  await assert.rejects(Promise.all([nowhere.read('HEAD'), nowhere.read('HEAD')]));
+  await nowhere.close();
+  // A type git cannot read ends the process in the middle of a queue.
+  const { dir, git } = scratchRepo(), batch = createGitBatch(dir);
+  assert.equal((await batch.read('HEAD:README.md')).content, 'scratch\n');
+  const blob = git('rev-parse', 'HEAD:README.md');
+  rmSync(path.join(dir, '.git/objects', blob.slice(0, 2), blob.slice(2)), { force: true });
+  writeFileSync(path.join(dir, '.git/objects', blob.slice(0, 2), blob.slice(2)), 'not an object');
+  const later = createGitBatch(dir), all = await Promise.allSettled([later.read(blob), later.read('HEAD'), later.read('HEAD')]);
+  assert.equal(all.length, 3, 'every read is answered');
+  await Promise.all([batch.close(), later.close()]);
+});
+
 test('git-backed client serves trees, UTF-8 contents, blobs, commits, compare shapes, and first-parent sessions with zero REST hits', async (t) => {
   const { dir, baseSha, featMidSha, mainTipSha, featTipSha } = makeFixtureRepo();
   let client;
@@ -126,6 +149,7 @@ test('git-backed client serves trees, UTF-8 contents, blobs, commits, compare sh
   const readme = await client.get('README.md');
   assert.equal(readme.text, '# Root — café\nline two\n');
   assert.equal(await client.rawText('README.md'), readme.text);
+  assert.equal(new TextDecoder().decode(await client.rawBytes('README.md')), readme.text);
   const contentsFile = await client.req('contents/README.md?ref=main');
   assert.equal(contentsFile.encoding, 'base64');
   assert.equal(Buffer.from(contentsFile.content, 'base64').toString('utf8'), readme.text);

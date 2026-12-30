@@ -107,12 +107,12 @@ test('the chat renderer draws the results its address carries: a packed payload 
   assert.match(page, /gh\.load\('kits\/url-params\.js'\)/, 'the page loads the helper');
   const chatRender = { ready() {} };
   const drawn = async (hash, search) => {
-    const window = { chatRender, DEMO_ENVELOPE: { query: 'demo' }, GzPayload: { decode: async s => JSON.stringify({ query: 'gz ' + s }) }, RepoAddress: { parse: () => null } };
+    const window = { chatRender, DEMO_ENVELOPE: { query: 'demo' }, GzPayload: { decode: async s => JSON.stringify({ query: 'gz ' + s }) }, RepoAddress: { parse: () => null }, GH: { job: (name, why, run) => run(), why: e => e.message } };
     const UrlParams = { get: key => get(key, loc(hash, search)) };
-    new Function('window', 'chatRender', 'UrlParams', 'document', 'gh', lift(page, 'gunzipB64url', 'fetchText', 'PROVIDERS', 'window.app'))(
+    new Function('window', 'chatRender', 'UrlParams', 'document', 'gh', lift(page, 'noted', 'fetchText', 'window.app'))(
       window, chatRender, UrlParams, {}, { get: async p => ({ text: JSON.stringify({ query: 'file ' + p }) }) });
-    const app = window.app();
-    await app.init();
+    const app = Object.assign(window.app(), { listSaved() {} });
+    await app.open();
     return app.env?.query ?? app.error;
   };
   assert.equal(await drawn('#gz=A', '?gz=B&src=c.json'), 'gz A');

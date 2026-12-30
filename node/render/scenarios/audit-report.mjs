@@ -12,6 +12,12 @@
 //
 // The write itself is stubbed. A driver that actually committed would put a
 // file in the private repo on every run of the suite.
+//
+// The page keeps its reporting state in `reportStatus` and draws it nowhere:
+// the header line that showed it went on 2026-12-27 (4b7521409). So the state
+// is read from the page's data and not looked for on screen.
+//
+// test:browser: pages/audit-render.html --width 430 --touch
 
 export default async function (page) {
   await page.waitForSelector('[x-ref="doc"] span', { timeout: 20000 });
@@ -21,14 +27,9 @@ export default async function (page) {
     window.__sent = [];
     window.PageReport.send = async function (extra) {
       window.__sent.push(this.collect(extra));
-      this._filed = (this._filed || 0) + 1;
-      // Mirror the real send's bookkeeping, which is what the repeat gate reads.
-      const all = JSON.parse(localStorage.getItem('pageReport:seen') || '{}');
-      const faults = (extra.faults || []).map(f => f.line).join('|');
-      const crumb = extra.crumb ? `crumb:${extra.crumb.stage || extra.crumb}` : '';
-      all[[extra.reason || '', crumb, faults].join('~').slice(0, 400)] = Date.now();
-      localStorage.setItem('pageReport:seen', JSON.stringify(all));
-      return { ok: true, path: 'stub/' + window.__sent.length + '.json' };
+      // `tried` is what tells auto() that the write went out, so that it keeps
+      // the mark the repeat gate reads. The marking itself is the kit's own.
+      return { ok: true, tried: true, path: 'stub/' + window.__sent.length + '.json' };
     };
   });
   await stub();
@@ -38,13 +39,13 @@ export default async function (page) {
     sent: window.__sent.length,
     status: Alpine.$data(document.body).reportStatus,
     libRef: Alpine.$data(document.body).libRef,
-    onScreen: document.body.innerText.includes('reporting to mehrlander/web-tools-private'),
   }));
 
-  // 1. Live on a plain load, with no tap, and saying so quietly.
+  // 1. Live on a plain load, with no tap, and the page's own state agrees.
   let s = await read();
   if (!s.enabled) throw new Error('the page loaded without reporting live');
-  if (!s.onScreen) throw new Error('reporting is live and the page does not say so');
+  if (!s.status.startsWith('reporting to mehrlander/web-tools-private'))
+    throw new Error(`reporting is live and the page's status is: ${s.status || 'empty'}`);
   if (!s.libRef) throw new Error('the page cannot say which lib ref it is running');
 
   // 2. Clean load, nothing filed. Reporting on is not a request to record
@@ -62,6 +63,8 @@ export default async function (page) {
     return window.__auditReport();
   });
   if (!first.ok) throw new Error(`a fault filed nothing: ${first.why}`);
+  const count = await page.evaluate(() => window.__sent.length);
+  if (count !== 1) throw new Error(`one fault filed ${count} reports`);
   const doc = await page.evaluate(() => window.__sent.at(-1));
   for (const k of ['at', 'url', 'page', 'environment', 'resources', 'libRef', 'faults', 'doc'])
     if (!(k in doc)) throw new Error(`the report omits ${k}`);

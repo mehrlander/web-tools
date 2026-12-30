@@ -142,26 +142,27 @@ const state = () => page.evaluate(() => {
   return {
     scale: d.scale, scaleMode: d.scaleMode, sel: d.sel.length, drag: !!d.drag, W: d.W, H: d.H,
     transform: stage.style.transform, canvas: box(canvas), ov: box(ov), host: box(host),
-    canvasW: canvas.width, viewBox: ov.getAttribute('viewBox'),
+    canvasW: canvas.width, dpr: Math.min(2, devicePixelRatio || 1), viewBox: ov.getAttribute('viewBox'),
     selectValue: sel?.value, selectText: sel?.selectedOptions[0]?.textContent || '',
     scrollLeft: host.scrollLeft, scrollTop: host.scrollTop,
   };
 });
 
 // Where the glyph ink of the first text item lies on the canvas, against the
-// box the overlay drew for it, both in canvas pixels.
+// box the overlay drew for it, both in CSS pixels. The canvas is drawn at the
+// screen's density, k of its pixels to one of those.
 const inkCheck = () => page.evaluate(() => {
-  const c = document.getElementById('page');
+  const c = document.getElementById('page'), k = c.width / parseFloat(c.style.width);
   const it = S.projected.find(p => p.str.trim());
   const pad = 6;
   const x0 = Math.max(0, Math.floor(it.left - pad)), y0 = Math.max(0, Math.floor(it.top - pad));
-  const w = Math.ceil(it.w + 2 * pad), h = Math.ceil(it.h + 2 * pad);
-  const px = c.getContext('2d').getImageData(x0, y0, w, h).data;
+  const w = Math.ceil((it.w + 2 * pad) * k), h = Math.ceil((it.h + 2 * pad) * k);
+  const px = c.getContext('2d').getImageData(Math.round(x0 * k), Math.round(y0 * k), w, h).data;
   let l = Infinity, t = Infinity, r = -1, b = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4;
     if (px[i] < 128 && px[i + 1] < 128 && px[i + 2] < 128) {
-      l = Math.min(l, x0 + x); r = Math.max(r, x0 + x); t = Math.min(t, y0 + y); b = Math.max(b, y0 + y);
+      l = Math.min(l, x0 + x / k); r = Math.max(r, x0 + x / k); t = Math.min(t, y0 + y / k); b = Math.max(b, y0 + y / k);
     }
   }
   return { box: { l: it.left, t: it.top, r: it.left + it.w, b: it.top + it.h }, ink: { l, t, r, b } };
@@ -220,7 +221,7 @@ try {
   await page.waitForTimeout(400);
   s = await state();
   const want = Math.round(s0.scale * 2.5 * 100) / 100;
-  ok('on lift the page re-renders at the pinched scale', near(s.scale, want, 0.02) && s.canvasW === Math.ceil(s.W),
+  ok('on lift the page re-renders at the pinched scale', near(s.scale, want, 0.02) && s.canvasW === Math.round(s.W * s.dpr),
      JSON.stringify({ scale: s.scale, want, canvasW: s.canvasW, W: s.W }));
   ok('with the transform dropped', !s.transform, s.transform);
   ok('the overlay is the canvas size', s.viewBox === `0 0 ${s.W} ${s.H}`, s.viewBox);

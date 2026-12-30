@@ -52,7 +52,7 @@
                   border-b border-base-300 bg-base-200">
         <b class="text-sm" x-text="'Probe ' + s.id"></b>
         <span class="text-[11px] opacity-55" x-text="s.title"></span>
-        <span class="text-[11px] opacity-55" x-text="s.at.toFixed(1) + 's'"></span>
+        <span class="min-w-[6ch] text-right text-[11px] opacity-55" x-text="s.at.toFixed(1) + 's'"></span>
         <template x-for="c in conditions" :key="c.k">
           <span class="text-[11px]" :class="c.bad ? 'text-error' : 'opacity-55'"
                 x-text="c.k + ' ' + c.v"></span>
@@ -113,8 +113,7 @@
 function probeWindow() {
   return {
     live: false,
-    why: 'This window is opened by kits/probe.js and shows that page’s conditions. '
-       + 'Open it from the page with alt+shift+W.',
+    why: 'alt+shift+W on a page with the probe on opens this window.',
     s: { id: '', title: '', at: 0, live: {}, under: '', held: false, filing: false,
          dest: '', holds: '', omits: '', note: '' },
     conditions: [],
@@ -160,8 +159,7 @@ function probeWindow() {
         const p = this.probe();
         if (!p) {
           this.live = false;
-          this.why = 'The page that opened this window has gone. Close this and press '
-                   + 'alt+shift+W there again.';
+          this.why = 'The page that opened this window has gone. alt+shift+W on it opens this window again.';
           return;
         }
         this.live = true;

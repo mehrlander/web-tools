@@ -64,6 +64,12 @@ test('stat-card-ok suppresses the line and the line below it', () => {
   withFile(`<!-- stat-card-ok -->\n${GRID}`, f => assert.match(run([f]).out, /stat-cards: none/));
 });
 
+test('a stat card in the arm of a condition is reported, and a scan that read nothing is not clean', () => {
+  // stat-card-ok: the fixture this case tests on
+  withFile(`<div :class="open ? 'stats shadow' : ''">x</div>`, f => assert.match(run([f]).out, /: stats$/m));
+  assert.equal(run(['--check', path.join(tmpdir(), 'nosuch-stat-cards')]).code, 2);
+});
+
 test('--check exits 1 on a finding and 0 when clean', () => {
   withFile(GRID, f => assert.equal(run(['--check', f]).code, 1));
   withFile('<p>x</p>', f => assert.equal(run(['--check', f]).code, 0));

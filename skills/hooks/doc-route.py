@@ -9,8 +9,8 @@ the edit and again at every gate, so that each gate gives the same answer.
                                                for a pull request whose head is B
     doc-route.py --pushed BEFORE AFTER         a push to the default branch: documents changed
                                                outside a pull request without approval (report only)
-    doc-route.py --fetch                       fetch staging refs and the user-call store
-                                               in the background (the one networked mode)
+    doc-route.py --fetch                       fetch main and the staging refs of this
+                                               checkout in the background
 
 WHAT IT PRINTS for PATH, inside the checkout that holds it:
   - whether PATH is documentation, by governing-docs.py beside this file (the
@@ -18,8 +18,8 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
   - the program whose `watches` list in a .web-tools.json (this checkout's or
     one beside it, skills/programs/watches.py) names it, with that program's
     reviewers;
-  - the branch to edit it on: the staging branch that already holds it, else its
-    folder's branch, FOLDER_PREFIX plus the folder with "/" written as ".";
+  - where to put the change: the branch that already holds it, else the store of
+    held wording (doc-hold.py);
   - the steps in force, each linking the rule that owns it (STEPS).
 
 WHERE "HOLDS" COMES FROM. A branch holds PATH when a held doc-release record
@@ -36,10 +36,9 @@ and the output says so, so a failed read never widens what can be edited.
 
 VERDICTS, and the exit status each gives:
   not-doc    0  not documentation
-  ok         0  the branch holds PATH, or is PATH's folder branch
-  new        1  PATH is not on the default branch and no other branch holds it; add
-                it on its folder branch
-  unstaged   1  no branch holds PATH; stage it on its folder branch
+  ok         0  the branch holds PATH
+  hold-in-store
+             1  no branch holds PATH; hold its wording with doc-hold.py
   main       1  the branch is the default branch, or HEAD is detached
   elsewhere  1  another branch holds PATH
   double     1  more than one other branch holds PATH, or this branch and another
@@ -69,6 +68,12 @@ STAGING_PREFIXES = (FOLDER_PREFIX,)
 STAGING_REFS = tuple("refs/remotes/origin/" + p for p in STAGING_PREFIXES)
 ESCAPE = "Doc-branch-approved"
 FETCH_EVERY = 6 * 3600
+FETCH_AGAIN = 15 * 60   # and this long after one that failed
+# Runs the fetch given after the mark's path, and sets the mark back if it fails.
+MARKED_FETCH = f"""import os, subprocess, sys, time
+if subprocess.run(sys.argv[2:]).returncode:
+    os.utime(sys.argv[1], (time.time() - {FETCH_EVERY - FETCH_AGAIN},) * 2)
+"""
 RULES = "https://github.com/mehrlander/web-tools/blob/main/"
 REVIEW = RULES + "skills/documentation/SKILL.md#review"
 
@@ -123,12 +128,21 @@ def call_file(c):
     return (f.group(1), f.group(2) or "", f.group(3)) if f else None
 
 
-def store_releases(where):
+def store_releases(where, unread=None):
     """Every doc hold (doc-release/1) in web-tools-private doc-holds/ and
     doc-releases/, read from origin/main without touching the working tree.
     Each folder's own tree is archived, so a blobless clone fetches only the
     store's blobs. A converted store's propositions (documentation/propositions.py)
-    come first, each held document as a hold. None if no store checkout found."""
+    come first, each held document as a hold. None if no store checkout found.
+    A folder git could not read is left out, and why is added to `unread`."""
+    unread = [] if unread is None else unread
+
+    def reading(read, *args, empty, **more):
+        try:
+            return read(*args, **more)
+        except SystemExit as e:
+            unread.append(str(e))
+            return empty
     try:
         dr = load("doc_hold", os.path.join(os.path.dirname(HERE), "documentation", "doc-hold.py"))
         old = os.getcwd()
@@ -144,8 +158,11 @@ def store_releases(where):
         # Later folders overwrite earlier ones, so doc-holds/ (read first) wins.
         for folder in reversed(dr.read_folders(path)):
             files.update({n: (body, folder.rsplit("/", 1)[-1]) for n, body in
-                          dr.folder_files(repo, folder, suffixes=(".json", ".decisions.jsonl")).items()})
-        new = dr.read_propositions(repo, dr.propositions_folder(path))
+                          reading(dr.folder_files, repo, folder, suffixes=(".json", ".decisions.jsonl"), empty={}).items()})
+        broken = {}
+        new = reading(dr.read_propositions, repo, dr.propositions_folder(path), empty=None, broken=broken)
+        if broken:
+            raise ValueError(f"not JSON: {', '.join(broken)}")
     except (SystemExit, Exception):
         return None
     rels, decs = {}, {}
@@ -188,26 +205,12 @@ class Checkout:
                                                                      f"refs/remotes/origin/{b}")), None)
         self.base = f"origin/{self.default}" if self.default else next(
             (b for b in ("main", "master") if git(root, "rev-parse", "-q", "--verify", f"refs/heads/{b}")), None)
-        self._calls = self._releases = self._refs = self._manifest = None
+        self._calls = self._releases = self._refs = None
         self._prs, self._unread_prs = {}, {}
         self.cache = {}
 
     def branch(self):
         return (git(self.root, "symbolic-ref", "--short", "-q", "HEAD") or "").strip() or None
-
-    def on_default(self, rel):
-        return bool(self.base) and git(self.root, "cat-file", "-e", f"{self.base}:{rel}") is not None
-
-    def manifest(self):
-        if self._manifest is None:
-            try:
-                with open(os.path.join(self.root, ".web-tools.json"), encoding="utf-8") as fh:
-                    self._manifest = json.load(fh)
-            except (OSError, ValueError):
-                self._manifest = {}
-            if not isinstance(self._manifest, dict):
-                self._manifest = {}
-        return self._manifest
 
     def calls(self):
         """{path: {branch: [holder names]}} for this repo's held releases that name
@@ -217,8 +220,12 @@ class Checkout:
         self._calls = {}
         if not self.repo:
             return self._calls
-        found_rels = store_releases(self.root)
+        unread = []
+        found_rels = store_releases(self.root, unread)
         self._releases = {}
+        if unread:
+            self.notes.append(f"Held wording could not be read in full ({unread[0]}), so a hold on this document may be missing here.")
+            self.blind.append("held wording was not read in full")
         if found_rels is None:
             if self.in_ci:
                 self.blind.append("held doc releases are not read in CI")
@@ -478,6 +485,12 @@ def trailers(msgs, key):
     return [m.group(1).strip() for m in re.finditer(rf"^{key}:\s*(.+)$", msgs, re.M)]
 
 
+def named(msgs, key):
+    """The paths the `key` trailers of a message name after their arrows, one
+    or several, set apart by a comma or a semicolon."""
+    return {p.strip() for t in trailers(msgs, key) if "->" in t for p in re.split(r"[;,]", t.rsplit("->", 1)[1]) if p.strip()}
+
+
 def ci(base, head, branch):
     """Each documentation file the pull request changes: fail on a wrong branch
     without the escape trailer; report a modified document with no approval
@@ -488,10 +501,7 @@ def ci(base, head, branch):
     co.head = head
     rows = name_status(git(co.root, "diff", "--name-status", "-z", "--find-renames", f"{base}...{head}"))
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""
-    escaped = {p.strip() for t in trailers(msgs, ESCAPE) if "->" in t
-               for p in re.split(r"[;,]", t.rsplit("->", 1)[1]) if p.strip()}
-    approved = {p.strip() for t in trailers(msgs, "Doc-change-approved") if "->" in t
-                for p in re.split(r"[;,]", t.rsplit("->", 1)[1]) if p.strip()}
+    escaped, approved = named(msgs, ESCAPE), named(msgs, "Doc-change-approved")
     cited = bool(trailers(msgs, "Approved"))
     failed = 0
     for st, rel in rows:
@@ -520,15 +530,19 @@ def pushed(before, after):
     root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
     co = Checkout(root)
     span = after if set(before) == {"0"} else f"{before}..{after}"
-    for sha in (git(root, "rev-list", "--first-parent", "--no-merges", span) or "").split():
+    shas = git(root, "rev-list", "--first-parent", "--no-merges", span)
+    if shas is None:
+        print(f"::warning::The push {span} could not be read here, so its documents were not checked for approval.")
+    for sha in (shas or "").split():
         msg = git(root, "log", "-1", "--format=%B", sha) or ""
         if trailers(msg, "Approved") or re.match(r"^(Revert|fixup!|squash!)", msg):
             continue
-        ok = {t.rsplit("->", 1)[-1].strip() for t in trailers(msg, "Doc-change-approved") if "->" in t}
-        for st, rel in name_status(git(root, "diff-tree", "--no-commit-id", "--name-status", "-z", "-r", sha)):
+        ok = named(msg, "Doc-change-approved")
+        for st, rel in name_status(git(root, "diff-tree", "--no-commit-id", "--name-status", "--find-renames", "-z", "-r", sha)):
             gd = co.cache.get("engine") or load("governing_docs", os.path.join(HERE, "governing-docs.py"))
             co.cache["engine"] = gd
-            if st == "M" and rel not in ok and gd.documentation(root, rel, co.cache.setdefault("gd", {})):
+            # A document moved with its words changed reads R and how much is the same.
+            if (st == "M" or st[0] == "R" and st != "R100") and rel not in ok and gd.documentation(root, rel, co.cache.setdefault("gd", {})):
                 print(f"::warning file={rel}::{sha[:9]} changed this document on the default branch with no "
                       f"approval trailer and no pull request.")
     return 0
@@ -538,7 +552,9 @@ def fetch():
     """Detached, so a session start does not wait on it, and at most once per
     FETCH_EVERY seconds, since a cloud session resumes on every wake. It can
     collide with the session's own fetch on the shallow file or a ref lock; that
-    fetch then fails once, and the next one succeeds."""
+    fetch then fails once, and the next one succeeds. The mark is put as it
+    starts, so two starts do not fetch at once, and put back to ask again after
+    FETCH_AGAIN where the fetch failed."""
     try:
         root = (git(".", "rev-parse", "--show-toplevel") or "").strip()
         if not root:
@@ -550,7 +566,7 @@ def fetch():
         # A shallow clone gets 30 days of history, which gives most staging refs
         # a merge base; a full clone is not made shallow.
         shallow = (git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true"
-        subprocess.Popen(["git", "-C", root, "fetch", "-q", *(["--shallow-since=30.days.ago"] if shallow else []),
+        subprocess.Popen([sys.executable, "-c", MARKED_FETCH, stamp, "git", "-C", root, "fetch", "-q", *(["--shallow-since=30.days.ago"] if shallow else []),
                           "origin", "main", *(f"+refs/heads/{p}*:refs/remotes/origin/{p}*" for p in STAGING_PREFIXES)],
                          start_new_session=True, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

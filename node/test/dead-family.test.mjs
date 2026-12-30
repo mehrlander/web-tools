@@ -158,3 +158,10 @@ test('a family is counted once, whatever its colours are called', () => {
     assert.match(run(['--root', dir, '/dev/null']).out, /5 classes shipped by the installed daisyUI across 2 families/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('markup beside a comment is read, and the comment is not', { skip: !installed && 'daisyUI not installed' }, () => {
+  withFile('<!-- ring-primary\n ring-primary --> <i class="ring-primary"></i>\n<b class="ring-primary"><!-- why --></b>\n', (f) => {
+    const out = run([f]).out;
+    assert.deepEqual([...out.matchAll(/:(\d+): ring-primary generates/g)].map(m => m[1]), ['2', '3']);
+  });
+});

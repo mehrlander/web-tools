@@ -2,7 +2,7 @@
 """UserPromptSubmit: say when the default skill files changed since the session
 last read them, so it reviews them before it answers.
 
-THE FILES. skills/default/ holds SKILL.md and three of the documents it tells the
+THE FILES. skills/default/ holds SKILL.md and three of the documents it lists for the
 session to read, CONVERSATION.md, QUALIFIED-WRITING.md and WORKING-MANDATE.md
 (copies of docs/, rewritten by the commit hook); the fourth,
 documentation/SKILL.md, sits beside the folder. A session takes them in once, at
@@ -47,7 +47,12 @@ import re
 import sys
 from pathlib import Path
 
+import strings_file
+
+wording = strings_file.read("hook-strings.csv")
+
 MARK = "Base directory for this skill: "
+LISTED = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/([^\s`]+\.md)")
 LOAD = re.compile(re.escape(MARK) + r"(\S+?/portable/([0-9a-f]{7,40})/default)(?![\w/.-])")
 
 
@@ -74,24 +79,20 @@ def last_load(transcript):
     return found
 
 
-def files(folder):
-    """The folder's files by relative name, without Python's bytecode caches: a
-    hook that imports cite_kinds.py leaves __pycache__/ beside it, and that file's
-    bytes differ between two copies of the same source."""
-    return {p.relative_to(folder).as_posix(): p for p in folder.rglob("*")
-            if p.is_file() and "__pycache__" not in p.parts}
+def bytes_of(path):
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
 
 
 def changed(read, now):
-    """Names of the files that differ between two copies of the folder, with
-    documentation/SKILL.md from beside each."""
-    a, b = files(read), files(now)
-    for side, folder in ((a, read), (b, now)):
-        craft = folder.parent / "documentation" / "SKILL.md"
-        if craft.is_file():
-            side["documentation/SKILL.md"] = craft
-    return sorted(n for n in a.keys() | b.keys()
-                  if n not in a or n not in b or a[n].read_bytes() != b[n].read_bytes())
+    """Names of the files that differ between two copies of the skill: SKILL.md and
+    the documents either copy lists. What else lies in the folder is code and data
+    for the hooks."""
+    listed = {rel for folder in (read, now) for rel in
+              LISTED.findall((bytes_of(folder / "SKILL.md") or b"").decode("utf-8", "replace"))}
+    return sorted(rel.removeprefix("../") for rel in {"SKILL.md", *listed} if bytes_of(read / rel) != bytes_of(now / rel))
 
 
 def versions(folder):
@@ -109,8 +110,8 @@ def named(name, was, now):
     for doc in ("docs/" + name, "skills/default/" + name, "skills/" + name):
         if was.get(doc) and now.get(doc):
             if was[doc] == now[doc]:
-                return f"{name} (changed, still version {now[doc]})"
-            return f"{name} (now version {now[doc]}; you read version {was[doc]})"
+                return wording("default_files_same_version").format(name=name, version=now[doc])
+            return wording("default_files_new_version").format(name=name, version=now[doc], was=was[doc])
     return name
 
 
@@ -139,13 +140,9 @@ def main():
             return
         was, held = versions(read), versions(now)
         names = [named(n, was, held) for n in names]
-        msg = (f"You last read the default skill files at commit {commit[:7]}. The plugin now "
-               f"carries {current}. Changed since: {', '.join(names)}. Invoke "
-               "/portable:default and review them before your next response.")
+        msg = wording("default_files_changed").format(commit=commit[:7], current=current, names=", ".join(names))
     else:
-        msg = (f"You last read the default skill files at commit {commit[:7]}. The plugin now "
-               f"carries {current}, and the copy you read is no longer on disk, so they may have "
-               "changed. Invoke /portable:default and review them before your next response.")
+        msg = wording("default_files_gone").format(commit=commit[:7], current=current)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "UserPromptSubmit",
         "additionalContext": msg,
@@ -155,6 +152,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        pass
+    except Exception as e:
+        import hook_log
+        hook_log.note("default-files-hint", e)
     sys.exit(0)
