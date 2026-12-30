@@ -73,6 +73,11 @@
 ],[],[]],
 
 ["comment",[
+"The app's second file (FIRST in node/build/build-app.mjs), once a view shows its",
+"content or five seconds have passed. A part asked for sooner fetches it itself."
+],[],[]],
+
+["comment",[
 "A Tailwind class dist/app.css lacks, logged, with the browser compiler",
 "loaded in its place (kits/app-css-probe.js)."
 ],[],[]],
@@ -41046,7 +41051,7 @@
 "libs are untouched — they stay on the page's CDN tags.",
 "",
 "window.buildKit:",
-"  emit({ ghApiSrc, cache, data?, repo, defaultRef, header?, extraBoot?, bare?, defer? }) -> string",
+"  emit({ ghApiSrc, cache, data?, repo, defaultRef, header?, extraBoot?, bare?, defer?, later? }) -> string",
 "      Assemble the build JS. `cache` is { 'lib/<path>': source }, keyed by what",
 "      GH.prototype.get receives. `ghApiSrc` is raw lib/gh-api.js (emit strips its",
 "      auto-bootstrap tail + `export default`). Optional `data` is",
@@ -41067,6 +41072,11 @@
 "      one then holds it back: the names answer as if it had run, and the first",
 "      that is asked for runs it, from the cache, before it answers. So a page",
 "      may load a file for everyone and pay for it only where it is used.",
+"      `later` is { file, paths }: the build is in two, and `file`, beside it, holds",
+"      those paths. load() of one waits for that file, and the page calls GH.rest()",
+"      to have it ahead of time, once what the reader came for is on screen.",
+"  emitLater({ cache, header? }) -> string",
+"      That second file, from the texts of those paths.",
 "  bake(pageHtml, buildJs) -> string",
 "      Carry the build in the page and point its entry.js import at it, so the",
 "      page boots from the inlined cache with no network. The build rides",
@@ -41102,6 +41112,8 @@
 "read (52 ms against 26 for the app's build)."
 ],[],[]],
 
+["comment","The second file of a build in two: the files `later` names, as a module.",[],[]],
+
 ["comment",[
 "Extra boot steps run after gh-boot.js, inside the same window block. The",
 "pre-build (node/build/build-lib.mjs) uses this to register every Alpine",
@@ -41117,6 +41129,8 @@
 ],[],[]],
 
 ["comment","A build with nothing to defer carries none of this.",[],[]],
+
+["comment","A build in one file carries none of this.",[],[]],
 
 ["comment",[
 "Rewrite the page's entry.js import to the carried build. The import's",
@@ -104315,8 +104329,8 @@
 "build-app.mjs — emit the APP's pre-build: the part of lib/ the Web Tools app",
 "can reach, frozen into one self-booting artifact at dist/app.js.",
 "",
-"  node node/build/build-app.mjs            -> dist/app.js",
-"  node node/build/build-app.mjs --check    -> exit 1 if dist/app.js is stale",
+"  node node/build/build-app.mjs            -> dist/app.js and dist/app-later.js",
+"  node node/build/build-app.mjs --check    -> exit 1 if either is stale",
 "",
 "The whole-library pre-build (build-lib.mjs, dist/web-tools.js) inlines every",
 "lib/*.js and executes every component's registration at import. The app was",
@@ -104365,6 +104379,15 @@
 "first such act costs one contents-API read at the running ref instead of",
 "every app load paying their parse. The loader's cache miss is the ordinary",
 "path, not a special case."
+],[],[]],
+
+["comment",[
+"FIRST: loaded by load() and not at start, but asked for by some view before it",
+"shows its first content, so carried in dist/app.js beside what starts. The rest go",
+"in dist/app-later.js, which the app fetches once a view shows, or when one of them",
+"is asked for. A file missing here costs a wait for that second file and no more.",
+"Read on 2026-12-30 from the app's views, each on a later visit; the times each",
+"browser files (logs/load-timing) name app-later.js where a view waited for it."
 ],[],[]],
 
 ["comment",[
@@ -122998,7 +123021,16 @@
 
 ["comment","own way: which files the built bundle carries",[],[]],
 
-["comment","own way: the page's boot block runs only in a browser, and the wait it may not hold is one of its lines",[],[]]
+["comment","own way: the page's boot block runs only in a browser, and the wait it may not hold is one of its lines",[],[]],
+
+["comment",[
+"`later` puts those files in the build's second file; `dir`, where the two are",
+"written side by side, as GitHub Pages serves them."
+],[],[]],
+
+["comment","own way: which files the built bundle names, holds and starts, read off the build",[],[]],
+
+["comment","own way: which files the built bundle names, holds and starts, read off the build",[],[]]
 ]],
 ["node/test/bundle-selection.test.mjs",[
 ["header",[
@@ -136534,6 +136566,8 @@
 ["comment","The three-way text merge, as { text, conflicts }.",[],[]],
 
 ["comment","The text of each cached file, as the page that imports the build gets it.",[],[]],
+
+["comment","The app's second file is its texts alone, as the module's default.",[],[]],
 
 ["comment","Two blank lines of the source's top level, a quarter and three quarters down.",[],[]],
 

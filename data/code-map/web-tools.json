@@ -50,6 +50,7 @@
   {
    "key": "app",
    "path": "dist/app.js",
+   "later": "dist/app-later.js",
    "label": "The app's pre-build"
   },
   {
@@ -63,8 +64,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5568,
-   "bytes": 324002,
+   "lines": 5575,
+   "bytes": 324380,
    "tests": 139,
    "reads": [
     "state/activity.json",
@@ -3109,13 +3110,13 @@
    "path": "lib/build.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 295,
-   "bytes": 17695,
+   "lines": 333,
+   "bytes": 20158,
    "tests": 7,
    "bundle": {
     "lib": {
-     "raw": 11363,
-     "gz": 4267
+     "raw": 13463,
+     "gz": 4940
     }
    }
   },
@@ -3163,17 +3164,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1577,
-   "bytes": 88520,
+   "lines": 1578,
+   "bytes": 88628,
    "tests": 39,
    "bundle": {
     "app": {
-     "raw": 52549,
-     "gz": 15100
+     "raw": 52660,
+     "gz": 15110
     },
     "lib": {
-     "raw": 52549,
-     "gz": 15100
+     "raw": 52660,
+     "gz": 15110
     }
    }
   },
@@ -8539,7 +8540,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 244,
-   "bytes": 14617,
+   "bytes": 14638,
    "tests": 2,
    "invocation": "npm:build:app-css"
   },
@@ -8547,8 +8548,8 @@
    "path": "node/build/build-app.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 174,
-   "bytes": 8853,
+   "lines": 207,
+   "bytes": 11379,
    "tests": 5,
    "invocation": "npm:build:app"
   },
@@ -8602,7 +8603,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 296,
-   "bytes": 18375,
+   "bytes": 18463,
    "tests": 4,
    "invocation": "npm:code-map"
   },
@@ -9763,7 +9764,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 219,
-   "bytes": 10737,
+   "bytes": 10748,
    "tests": 2,
    "invocation": "npm:family-scan"
   },
@@ -9781,7 +9782,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 249,
-   "bytes": 10884,
+   "bytes": 10895,
    "tests": 4,
    "invocation": "npm:opacity-scan"
   },
