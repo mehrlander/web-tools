@@ -18315,6 +18315,8 @@
 
 ["comment","not read yet",[],[]],
 
+["comment","The record on screen, for the Data tab's drawing (kits/data-wireframe.js).",[],[]],
+
 ["comment","The floor panel's session emoji, for a session with no seat; without it the marks keep an icon.",[],[]],
 
 ["comment","What marks the rows is read once some are drawn, so that none waits for it.",[],[]],
@@ -50340,6 +50342,9 @@
 "A view says where each value stands and where it comes from:",
 "  data-props=\"row|detail\"   on the element that holds one item's values: the list's",
 "                            row, and the card or page of the item picked",
+"  data-props=\"part\"         on a part of the detail that stands beside the rest, such as",
+"                            the open question of an inquiry, with data-props-name; it is",
+"                            drawn on its own",
 "  data-prop=\"<key>\"         on each element that shows one value",
 "  data-prop-each            on each item of a repeated set, drawn once with its count",
 "and its model (kits/view-declarations.js) gives `slots`, one per key: { key, name?, from },",
@@ -50370,6 +50375,8 @@
 "measured from the region's corner. A value of a repeated set is placed as in the",
 "set's first item, whichever item it was found in."
 ],[],[]],
+
+["comment","A strip keeps the cards beside the one on screen, so a part counts where the root shows it.",[],[]],
 
 ["comment","The margin the region keeps on its left is no gap between values.",[],[]],
 
@@ -125207,6 +125214,8 @@
 "and the drawing keeps the page's lines, counts a repeated set once, and takes each",
 "kind of item's own files."
 ],[],[]],
+
+["comment","A card another component draws carries its marks there.",[],[]],
 
 ["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]]
 ]],
