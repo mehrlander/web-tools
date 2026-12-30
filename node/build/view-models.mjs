@@ -180,6 +180,7 @@ export function deriveJson(root = repoRoot) {
       tab: t.tab || '', ...(d.part ? { file: d.file } : {}), ...(t.label ? { label: t.label } : {}), shape: t.shape || '', row: t.row || '', key: t.key || '',
       sources: (t.sources || []).map(s => ({ source: s.source, kind: s.kind, role: s.role,
         ...(s.on ? { on: s.on } : {}), ...(s.cache ? { cache: s.cache } : {}) })),
+      ...(t.slots ? { slots: t.slots } : {}),
     }));
     if (d.part && out[d.id]) out[d.id].tabs.push(...tabs);
     else out[d.id] = { ...(d.part ? { part: true } : { file: d.file }), ...(d.default == null ? {} : { default: String(d.default) }), tabs };

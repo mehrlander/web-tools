@@ -779,18 +779,18 @@ class GH {
     return bytes;
   }
 
- 
-
- 
- 
- 
-
-
 
 
  
+ 
 
-  async rawText(path, opts = {}) {
+
+
+
+
+ 
+
+  async rawBytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
@@ -798,9 +798,10 @@ class GH {
       res = await this._send(url, `contents/${path}`, 'GET',
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);
     } catch { res = null; }
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;
-    return res.text();
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;
+    return new Uint8Array(await res.arrayBuffer());
   }
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }
 
 
 
@@ -1768,7 +1769,10 @@ return (async () => {\n\
       for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
  \n\
-      const waited = () => looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen);\n\
+\n\
+ \n\
+      const framing = () => inSight(document, 'iframe').some((f) => { try { return seen(f) && f.contentDocument?.readyState !== 'loading'; } catch (e) { return true; } });\n\
+      const waited = () => !framing() && (looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen));\n\
       const left = leaving && !cold.some((r) => r.kind === 'content') && !!(cold.length ? looking.get('view')?.opening : waited());\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
@@ -7403,17 +7407,12 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -7422,11 +7421,21 @@ window.copy.text = (text) => {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
 \n\
  \n\
  \n\
  \n\
 \n\
+\n\
+\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -7509,6 +7518,7 @@ window.copy.text = (text) => {\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
+      slots: [].concat(t?.slots || []).filter(s => s && s.key && s.from),\n\
     })).filter(t => t.row && t.sources.length);\n\
     return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
@@ -7646,6 +7656,7 @@ window.copy.text = (text) => {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
+      if (entry.item !== undefined) held.item = entry.item;\n\
       if (entry.model !== undefined) {\n\
         const m = normModel(entry.model);\n\
         held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
@@ -7722,6 +7733,9 @@ window.copy.text = (text) => {\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
       return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
+\n\
+    itemOf(id = api.modelId()) { try { return views.get(String(id))?.item?.() || null; } catch { return null; } },\n\
+    filled: filledIn,\n\
 \n\
     fill(id, values) {\n\
       const at = fills.get(String(id)) || {};\n\
@@ -10349,7 +10363,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
     const pill = name.pill != null && name.pill !== '';\n\
-    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : !o.wrap ? 'truncate' : o.tight ? 'line-clamp-2' : ''}\" data-title-tip=\"${esc(full)}\">`\n\
+    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : !o.wrap ? 'truncate' : o.tight ? 'line-clamp-2' : ''}\" data-title-tip=\"${esc(full)}\"${o.prop ? ` data-prop=\"${esc(o.prop)}\"` : ''}>`\n\
       + lead\n\
       + (pill\n\
         ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\

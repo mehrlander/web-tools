@@ -1285,7 +1285,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // than in map(), since the shell reads ?tab= before that mounts. A tab shares its key
 // with the subview it lands on.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'concerns', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart (inquiry app-structure-089kht).
@@ -1710,6 +1710,7 @@ function app(){
   personasSeen: false,
   personaName: '',   // the one open as a page
   personaItem: '',   // the one picked in the list
+  personaGroup: '',  // the group the list is held to; '' shows every one
   personaTab: '',   // '' is the persona's first tab
   programSeen: false,
   programName: '',
@@ -2253,6 +2254,9 @@ function app(){
             order: Number.isFinite(pg.order) ? pg.order : 0,
             // Its name, where the manifest declares one: ?app=<slug>.
             slug: typeof pg.slug === 'string' ? pg.slug.trim() : '',
+            // Names it had before: an old ?app= link still opens it, and the
+            // address is then stamped with the slug above.
+            formerSlugs: (Array.isArray(pg.formerSlugs) ? pg.formerSlugs : []).filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean),
             // What the page is to show: home and web-tools promote one page and
             // differ in the payload it reads.
             query: t.query,
@@ -3151,8 +3155,8 @@ function app(){
       } },
     // Personas: one persona by its name, and its tab where that is not its first.
     { key: 'personas',
-      open(u){ if (u.persona) this.goPersona(u.persona, u.tab); else this.goPersonas(u.item); },
-      stamp(p){ put(p, this.personaName ? { persona: this.personaName, tab: this.personaTab } : { item: this.personaItem }); } },
+      open(u){ if (u.persona) this.goPersona(u.persona, u.tab); else { this.personaGroup = u.group || ''; this.goPersonas(u.item); } },
+      stamp(p){ put(p, this.personaName ? { persona: this.personaName, tab: this.personaTab } : { group: this.personaGroup, item: this.personaItem }); } },
     // The repo's Files view (alpineComponents/file-browser.js): `path` is the folder
     // the tree opens on, and `file` the open file, which routeFromUrl hands to
     // openFile.
@@ -4349,6 +4353,7 @@ function app(){
     if (item) this.personaItem = String(item);
     this.goPersona('');
   },
+  setPersonaGroup(key){ this.pickIn('personas', 'personaGroup', key || ''); },
   setPersonaItem(name){ if (name) this.pickIn('personas', 'personaItem', name); },
   sidebarPersonaGo(name){
     this.goPersona(name);
@@ -4898,7 +4903,7 @@ function app(){
   // Alpine's first render.
   fullAppPending: namesFullApp(Object.fromEntries(new URLSearchParams(location.search))),
   saveFullAppHint(views){
-    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path, ...(v.slug ? [v.slug] : [])]);
+    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path, ...(v.slug ? [v.slug] : []), ...(v.formerSlugs || [])]);
     try { localStorage.setItem(FULL_APPS, JSON.stringify(names)); } catch {}
   },
   // The app views the crawl last resolved, kept in this browser so that the boot can
@@ -4906,7 +4911,7 @@ function app(){
   // resolves it to the same frame, which is kept. A stale one costs one frame.
   APP_VIEW_HINT: 'wt:appViews',
   saveAppViewHint(views){
-    const keep = ['repo', 'ref', 'path', 'declaredBy', 'label', 'baseLabel', 'icon', 'order', 'slug', 'query', 'key', 'fullApp'];
+    const keep = ['repo', 'ref', 'path', 'declaredBy', 'label', 'baseLabel', 'icon', 'order', 'slug', 'formerSlugs', 'query', 'key', 'fullApp'];
     const slim = views.map(v => Object.fromEntries(keep.filter(k => v[k] !== undefined).map(k => [k, v[k]])));
     try { localStorage.setItem(this.APP_VIEW_HINT, JSON.stringify(slim)); } catch {}
   },
@@ -5019,7 +5024,9 @@ function app(){
         // and the caller opens the dashboard. It may carry a ref, `<slug>@<ref>` or
         // `<slug>@<branch>@<commit>`, read by splitPin.
         const at = url.app.indexOf('@');
-        const v = views.find(v => v.slug === (at < 0 ? url.app : url.app.slice(0, at))) || null;
+        const name = at < 0 ? url.app : url.app.slice(0, at);
+        // A current name wins over another page's former one.
+        const v = views.find(v => v.slug === name) || views.find(v => (v.formerSlugs || []).includes(name)) || null;
         if (!v || at < 0) return v;
         const rest = url.app.slice(at + 1);
         const pin = window.RepoAddress ? window.RepoAddress.splitPin(rest) : { ref: rest };

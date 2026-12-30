@@ -31,11 +31,11 @@ const gh = fakeGH({
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/' });
 Object.assign(window, { TOKEN: 't', GH: gh.GH, // No strip: the kit then draws the picked card alone, which jsdom can lay out.
   gh: { load: async (p) => p === 'kits/swipe-deck.js' || runLib(window, 'lib/' + p) } });
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/alpineComponents/personas.js']);
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/kits/map-ui.js', 'lib/alpineComponents/personas.js']);
 Alpine.data('viewer', () => ({}));
-const app = window.__app = Alpine.reactive({ personaName: '', personaItem: '', personaTab: '', hasToken: () => true, estateConfigs: { [HOME]: config },
+const app = window.__app = Alpine.reactive({ personaName: '', personaItem: '', personaGroup: '', personaTab: '', hasToken: () => true, estateConfigs: { [HOME]: config },
   goPersona(name, tab = '') { this.personaName = name; this.personaTab = tab; },
-  goPersonas(item) { if (item) this.personaItem = item; this.personaName = ''; }, setPersonaItem(name) { this.personaItem = name; } });
+  goPersonas(item) { if (item) this.personaItem = item; this.personaName = ''; }, setPersonaItem(name) { this.personaItem = name; }, setPersonaGroup(key) { this.personaGroup = key; } });
 const { el, data: view } = await mount(window, 'personas()');
 await view.load();
 await until(() => el.querySelector('[data-persona-row]'), 'the list');
@@ -47,6 +47,19 @@ test('a persona is listed once, in the group its record puts it in', () => {
   assert.deepEqual(names('lenses'), ['huff']);
   assert.deepEqual(names('agents'), ['closer'], 'the subagent Hand names is on Hand\'s page, and an inline one has no document');
   assert.match(el.querySelector('[data-persona-row="sagan"]').textContent, /Wonder, then the evidence\./);
+});
+
+test('a pill holds the list to one group, and an unknown group shows every one', async () => {
+  const listed = () => [...el.querySelectorAll('[data-persona-row]')].map(b => b.dataset.personaRow);
+  const every = listed();
+  assert.deepEqual([...el.querySelectorAll('[data-persona-filter]')].map(b => b.dataset.personaFilter), ['', 'cabinet', 'programs', 'voices', 'lenses', 'agents']);
+  el.querySelector('[data-persona-filter="cabinet"]').click();
+  await until(() => listed().length === 2, 'the cabinet alone');
+  assert.deepEqual([listed(), app.personaGroup, view.item], [['diderot', 'hand'], 'cabinet', 'diderot']);
+  assert.equal(view.rowOf('sagan').name, 'sagan', 'a page outside the group still opens');
+  app.personaGroup = 'nope';
+  await until(() => listed().length === every.length, 'every group');
+  app.setPersonaGroup('');
 });
 
 const card = () => el.querySelector('[data-ls="body"]');

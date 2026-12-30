@@ -782,18 +782,18 @@ class GH {
     return bytes;
   }
 
-  // A FILE'S TEXT IN ONE READ, at any size up to the raw cap (100 MB). `get`
-  // asks for the JSON envelope, which carries no body over 1 MB and then
+  // A FILE'S BYTES, OR ITS TEXT, IN ONE READ, at any size up to the raw cap (100 MB).
+  // `get` asks for the JSON envelope, which carries no body over 1 MB and then
   // needs a second read by blob sha; the estate's index shards are mostly
   // over that line (measured 2026-12-11: 7 of 14 content shards, every
-  // recent sessions shard). For a caller that needs the text alone: no sha,
+  // recent sessions shard). For a caller that needs the content alone: no sha,
   // size or url.
   //
   // ITS OWN URL, &media=raw, which GitHub ignores, for the reason _blobBytes
   // gives: one URL per shape, so the browser cache never hands the raw copy
   // to a JSON reader of the same address or the reverse. Anything not ok
-  // falls back to get(), so a failure reads exactly as it always has.
-  async rawText(path, opts = {}) {
+  // falls back to bytes(), so a failure reads exactly as it always has.
+  async rawBytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
@@ -801,9 +801,10 @@ class GH {
       res = await this._send(url, `contents/${path}`, 'GET',
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);
     } catch { res = null; }
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;
-    return res.text();
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;
+    return new Uint8Array(await res.arrayBuffer());
   }
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }
 
   // `run: true` says the caller will run the text rather than show it. Here it
   // changes nothing; under a pre-build it is what lets the build answer from
@@ -1770,8 +1771,11 @@ return (async () => {\n\
       const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
       for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
-      // A page that marks nothing was left waiting only where it had drawn nothing, or still loads.\n\
-      const waited = () => looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen);\n\
+      // A page that marks nothing was left waiting only where it had drawn nothing, or still\n\
+      // loads. One that shows another page in a frame has drawn that, and the framed page\n\
+      // keeps a load of its own.\n\
+      const framing = () => inSight(document, 'iframe').some((f) => { try { return seen(f) && f.contentDocument?.readyState !== 'loading'; } catch (e) { return true; } });\n\
+      const waited = () => !framing() && (looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen));\n\
       const left = leaving && !cold.some((r) => r.kind === 'content') && !!(cold.length ? looking.get('view')?.opening : waited());\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
@@ -10947,6 +10951,69 @@ return (async () => {\n\
     return tools;\n\
   }\n\
 \n\
+  // ── Footnotes ─────────────────────────────────────────────────────────────\n\
+  // marked has no notion of GitHub's footnotes. It showed `[^id]` in the text as\n\
+  // written, and ran the notes together as one paragraph, their line breaks gone.\n\
+  // Here each reference becomes a raised, bracketed number and the notes a\n\
+  // numbered list at the end, in the order the text first cites them, a note\n\
+  // nothing cites last. A reference without a note stays as written.\n\
+  //\n\
+  // DONE ON THE MOUNTED BOX, not in html(): a caller of html() may map the drawn\n\
+  // text onto its source (kits/md-surface.js), which a number is not in.\n\
+  //\n\
+  // BUTTONS, NOT `#` LINKS: a page that routes on its hash would reload, and\n\
+  // linkInRepo takes a bare fragment for a link into the file.\n\
+  const NOTE_AT = /^ {0,3}\\[\\^([^\\]\\s]+)\\]:/;\n\
+  function footnotes(box, src) {\n\
+    if (!/^ {0,3}\\[\\^[^\\]\\s]+\\]:/m.test(src) || !window.marked?.lexer || box.querySelector('[data-md-notes]')) return;\n\
+    const notes = new Map();\n\
+    // A note that is a bare address reads to marked as a link's definition.\n\
+    for (const tok of window.marked.lexer(src)) {\n\
+      if ((tok.type !== 'paragraph' && tok.type !== 'def') || !NOTE_AT.test(tok.raw)) continue;\n\
+      for (const raw of tok.raw.split(/\\n(?= {0,3}\\[\\^[^\\]\\s]+\\]:)/)) {\n\
+        const id = NOTE_AT.exec(raw)[1];\n\
+        if (!notes.has(id)) notes.set(id, raw.replace(NOTE_AT, '').trim());\n\
+      }\n\
+    }\n\
+    if (!notes.size) return;\n\
+    for (const p of box.querySelectorAll(':scope > p')) if (NOTE_AT.test(p.textContent)) p.remove();\n\
+    for (const a of box.querySelectorAll('a')) if (a.textContent[0] === '^' && notes.has(a.textContent.slice(1))) a.replaceWith('[' + a.textContent + ']');\n\
+    box.normalize();\n\
+\n\
+    const seen = [], from = new Map(), rows = new Map();\n\
+    const go = (to) => {\n\
+      to.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
+      to.focus({ preventScroll: true });\n\
+    };\n\
+    const walk = document.createTreeWalker(box, 4), texts = [];\n\
+    while (walk.nextNode()) if (walk.currentNode.data.includes('[^') && !walk.currentNode.parentElement.closest('pre, code, a')) texts.push(walk.currentNode);\n\
+    for (const node of texts) {\n\
+      const parts = node.data.split(/\\[\\^([^\\]\\s]+)\\]/);\n\
+      node.replaceWith(...parts.map((part, i) => {\n\
+        if (i % 2 === 0) return part;\n\
+        if (!notes.has(part)) return '[^' + part + ']';\n\
+        if (!seen.includes(part)) seen.push(part);\n\
+        const n = seen.indexOf(part) + 1;\n\
+        const b = el('button', { type: 'button', class: 'cursor-pointer text-primary', 'data-md-note-ref': n, 'aria-label': 'Note ' + n, text: '[' + n + ']' });\n\
+        b.addEventListener('click', () => { from.set(part, b); go(rows.get(part)); });\n\
+        if (!from.has(part)) from.set(part, b);\n\
+        return el('sup', {}, b);\n\
+      }));\n\
+    }\n\
+    const list = el('ol', { 'data-md-notes': '' });\n\
+    for (const id of [...seen, ...[...notes.keys()].filter((k) => !seen.includes(k))]) {\n\
+      const li = el('li', { tabindex: '-1', class: 'rounded outline-offset-4', html: window.markdownHtml(notes.get(id), { inline: true }) });\n\
+      if (from.has(id)) {\n\
+        const back = el('button', { type: 'button', class: 'cursor-pointer text-primary ml-1', 'aria-label': 'Back to the text', text: '↩' });\n\
+        back.addEventListener('click', () => go(from.get(id)));\n\
+        li.append(back);\n\
+      }\n\
+      rows.set(id, li);\n\
+      list.append(li);\n\
+    }\n\
+    box.append(list);\n\
+  }\n\
+\n\
   // ENHANCE takes markup SOMEBODY ELSE produced and does the rest: contain it,\n\
   // stamp its headings, declare its source. It exists because this kit is not\n\
   // the only markdown renderer in the estate and should not have to be:\n\
@@ -10964,6 +11031,7 @@ return (async () => {\n\
   function enhance(box, source, o = {}) {\n\
     if (!box) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
+    footnotes(box, src);\n\
     contain(box, o);\n\
     const full = String(o.full ?? o.edit?.full ?? src);\n\
     const above = full.endsWith(src) ? full.slice(0, full.length - src.length).split('\\n').length - 1 : 0;\n\
@@ -18826,8 +18894,9 @@ window.copy.text = (text) => {\n\
 //     search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,\n\
 //                title, icon, sub, go(S) },\n\
 //     refresh: [{ label, kind, run, last?, default?, remounts? }],\n\
-//     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }\n\
-//              or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },\n\
+//     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }], slots? }\n\
+//              or { default?, tabs: [{ tab, label?, shape, row, key, sources, slots? }] },\n\
+//     item:    () => ({ kind, fill, has }),   the item on screen, for a model with slots\n\
 //   })\n\
 //\n\
 // A second declare for the same id MERGES: a `search` or a `model` given\n\
@@ -18853,6 +18922,10 @@ window.copy.text = (text) => {\n\
 // default with no entry is a tab that shows no rows). A tab written '{name}'\n\
 // stands for every tab the model does not name; without one, a tab the model\n\
 // does not name has no model.\n\
+//\n\
+// `slots` says which property fills each place on the page, so the Data tab can\n\
+// draw the page with the properties' names in place of their values\n\
+// (kits/data-wireframe.js, which gives a slot's form and the page's marks).\n\
 //\n\
 // A view whose tabs live in files of their own declares its model in parts:\n\
 // each file declares the same id with `part: true` and its own `tabs`, and a\n\
@@ -18935,6 +19008,7 @@ window.copy.text = (text) => {\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
+      slots: [].concat(t?.slots || []).filter(s => s && s.key && s.from),\n\
     })).filter(t => t.row && t.sources.length);\n\
     return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
@@ -19072,6 +19146,7 @@ window.copy.text = (text) => {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
+      if (entry.item !== undefined) held.item = entry.item;\n\
       if (entry.model !== undefined) {\n\
         const m = normModel(entry.model);\n\
         held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
@@ -19148,6 +19223,9 @@ window.copy.text = (text) => {\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
       return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
+    // The item on screen, as the view's own `item` gives it; null where none is.\n\
+    itemOf(id = api.modelId()) { try { return views.get(String(id))?.item?.() || null; } catch { return null; } },\n\
+    filled: filledIn,\n\
     // What the page put in its sources' placeholders (THE MODEL, above).\n\
     fill(id, values) {\n\
       const at = fills.get(String(id)) || {};\n\
@@ -22175,7 +22253,26 @@ window.copy.text = (text) => {\n\
       // In the target's own document, which for a framed target is not this one.\n\
       const doc = el.ownerDocument;\n\
       doc.addEventListener('click', onTap, true);\n\
-      r.unbind = () => doc.removeEventListener('click', onTap, true);\n\
+      // A control that cancels its touches gets no click: the launcher does, to\n\
+      // hold a drag. Its tap is read from the touch, short and still.\n\
+      let press = null;\n\
+      const onTouch = (e) => {\n\
+        const t = e.changedTouches?.[0];\n\
+        press = t && e.touches.length < 2 ? { e, at: e.timeStamp, detail: 1, target: e.target, clientX: t.clientX, clientY: t.clientY } : null;\n\
+      };\n\
+      const onLift = (e) => {\n\
+        const t = e.changedTouches?.[0], p = press;\n\
+        press = null;\n\
+        if (p && t && p.e.defaultPrevented && e.timeStamp - p.at < 700\n\
+          && Math.hypot(t.clientX - p.clientX, t.clientY - p.clientY) < 10) onTap(p);\n\
+      };\n\
+      doc.addEventListener('touchstart', onTouch, { capture: true, passive: true });\n\
+      doc.addEventListener('touchend', onLift, { capture: true, passive: true });\n\
+      r.unbind = () => {\n\
+        doc.removeEventListener('click', onTap, true);\n\
+        doc.removeEventListener('touchstart', onTouch, true);\n\
+        doc.removeEventListener('touchend', onLift, true);\n\
+      };\n\
     } else {\n\
       // A tint laid over the element, unblended: the layer is a stacking context,\n\
       // so a blend would have no page beneath it.\n\
@@ -23312,18 +23409,18 @@ export default class GH {\n\
     return bytes;\n\
   }\n\
 \n\
-  // A FILE'S TEXT IN ONE READ, at any size up to the raw cap (100 MB). `get`\n\
-  // asks for the JSON envelope, which carries no body over 1 MB and then\n\
+  // A FILE'S BYTES, OR ITS TEXT, IN ONE READ, at any size up to the raw cap (100 MB).\n\
+  // `get` asks for the JSON envelope, which carries no body over 1 MB and then\n\
   // needs a second read by blob sha; the estate's index shards are mostly\n\
   // over that line (measured 2026-12-11: 7 of 14 content shards, every\n\
-  // recent sessions shard). For a caller that needs the text alone: no sha,\n\
+  // recent sessions shard). For a caller that needs the content alone: no sha,\n\
   // size or url.\n\
   //\n\
   // ITS OWN URL, &media=raw, which GitHub ignores, for the reason _blobBytes\n\
   // gives: one URL per shape, so the browser cache never hands the raw copy\n\
   // to a JSON reader of the same address or the reverse. Anything not ok\n\
-  // falls back to get(), so a failure reads exactly as it always has.\n\
-  async rawText(path, opts = {}) {\n\
+  // falls back to bytes(), so a failure reads exactly as it always has.\n\
+  async rawBytes(path, opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;\n\
     let res = null;\n\
@@ -23331,9 +23428,10 @@ export default class GH {\n\
       res = await this._send(url, `contents/${path}`, 'GET',\n\
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);\n\
     } catch { res = null; }\n\
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;\n\
-    return res.text();\n\
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;\n\
+    return new Uint8Array(await res.arrayBuffer());\n\
   }\n\
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }\n\
 \n\
   // `run: true` says the caller will run the text rather than show it. Here it\n\
   // changes nothing; under a pre-build it is what lets the build answer from\n\
@@ -27698,7 +27796,7 @@ if (boot) {\n\
 // its blob sha, and an index naming each file's sha and when it was last\n\
 // current, with the answers and listings above beside them. One turn on the\n\
 // index writes both, so two tabs cannot part them. Past MOST characters the\n\
-// files longest unread go. The registry's three crawl files take 7.4 million\n\
+// files longest unread go. The registry's four crawl files take 11 million\n\
 // (kits/state-files.js) and its lists 2.5. Storage that fails is an empty one.\n\
 //\n\
 // WHAT IS KEPT BELONGS TO ONE TOKEN, named by its last four characters in the\n\
@@ -27919,8 +28017,8 @@ if (boot) {\n\
 ",
   "lib/kits/state-files.js": "// kits/state-files.js: the registry's large crawl files, one parsed copy of each for the whole page (window.StateFiles).\n\
 //\n\
-// state/configs.json, state/activity.json and state/sessions.json are 2 to 3 MB\n\
-// each, and most views of the app draw from one or more. Here each is drawn from\n\
+// state/configs.json, state/activity.json, state/sessions.json and state/docs.json\n\
+// are 2 to 4 MB each, and most views of the app draw from one or more. Here each is drawn from\n\
 // this device's last copy (kits/kept-files.js) and then as GitHub holds it, and\n\
 // every reader on the page shares the copy, the read and its answer.\n\
 //\n\
@@ -31658,11 +31756,20 @@ if (boot) {\n\
 // READING ONE. `read(repo, path)` is the record whole, by whichever of the\n\
 // above it needs, with its packed evidence decoded (kits/session-evidence.js).\n\
 //\n\
+// WHAT IS NOT READ UNASKED. A long session's shards can pass 2 GB, which a phone\n\
+// cannot hold, and nearly all of it is its subagents' own work. A shard that holds\n\
+// `agents` rows alone says so in the head (`fields`). Where those pass AGENTS_BYTES\n\
+// they are left out: `agents` is empty and the record has `_left`, their bytes. A\n\
+// record whose other shards pass MOST_BYTES is refused, with an error that has\n\
+// `large`, the bytes of all of them, and `head`, which a page can draw. Once the\n\
+// reader asks, `allow(repo, path)` has `read` read everything.\n\
+//\n\
 // Attaches to window.SessionRecord, loaded via gh.load('kits/session-record.js').\n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
-  const POOL = 4;   // shards read at once\n\
+  const POOL = 8;   // shards read at once\n\
   const TTL_MS = 60000;   // how long a read is kept\n\
+  const AGENTS_BYTES = 8e6, MOST_BYTES = 60e6;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
@@ -31736,16 +31843,18 @@ if (boot) {\n\
     return rec;\n\
   }\n\
 \n\
-  async function assemble(head, read, { pool = POOL } = {}) {\n\
+  // `agents: false` leaves the subagents' rows out: a shard of theirs alone is not\n\
+  // read, and one that holds both, from an older writer, gives the rest.\n\
+  async function assemble(head, read, { pool = POOL, agents = true } = {}) {\n\
     if (!isSharded(head)) return head;\n\
-    const entries = head.shards;\n\
+    const entries = agents ? head.shards : head.shards.filter((e) => !agentsAlone(e));\n\
     const raws = new Array(entries.length);\n\
     let i = 0;\n\
     const worker = async () => {\n\
       while (i < entries.length) {\n\
         const n = i++, e = entries[n];\n\
         let got;\n\
-        try { got = await read(e.path); }\n\
+        try { got = await read(e.path, e); }\n\
         catch (err) {\n\
           if (err?.status === 404) got = null;\n\
           else throw new Error('Session shard ' + e.path + ' could not be read: ' + (err?.message || err));\n\
@@ -31759,10 +31868,25 @@ if (boot) {\n\
     await Promise.all(Array.from({ length: Math.min(Math.max(1, pool), entries.length) }, worker));\n\
     const state = {};\n\
     for (let n = 0; n < raws.length; n++) {\n\
-      applyOps(state, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n])).ops);\n\
+      const { ops } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n]));\n\
+      if (!agents) delete ops.agents;\n\
+      applyOps(state, ops);\n\
       raws[n] = null;\n\
     }\n\
     return fullRecord(head, state);\n\
+  }\n\
+\n\
+  const bytesOf = (entries) => entries.reduce((n, e) => n + (e.bytes || 0), 0);\n\
+  const agentsAlone = (e) => Array.isArray(e.fields) && e.fields.length === 1 && e.fields[0] === 'agents';\n\
+  // The record of a head as `read` gives it: whole once allowed, else as WHAT IS NOT READ says.\n\
+  async function rowsOf(head, client, key) {\n\
+    if (!isSharded(head) || ALLOWED.has(key)) return assemble(head, fromClient(client));\n\
+    const all = bytesOf(head.shards), agents = bytesOf(head.shards.filter(agentsAlone));\n\
+    if (all - agents > MOST_BYTES) {\n\
+      throw Object.assign(new Error(`This session's record is ${window.Traffic.fmtBytes(all)}, too much to read without asking.`), { large: all, head: mark(ownerText(head), '__v_skip', true) });\n\
+    }\n\
+    if (agents <= AGENTS_BYTES) return assemble(head, fromClient(client));\n\
+    return mark(await assemble(head, fromClient(client), { agents: false }), '_left', agents);\n\
   }\n\
 \n\
   const REQUEST = /^\\s*<USER_REQUEST>([\\s\\S]*?)<\\/USER_REQUEST>/;\n\
@@ -31788,7 +31912,8 @@ if (boot) {\n\
 \n\
   // A read through a GH client: contents by path, falling back to the blob by\n\
   // sha over the contents cap (GH.prototype.bytes), at the client's ref.\n\
-  const fromClient = (client) => async (path) => (await client.bytes(path)).bytes;\n\
+  // One request for each: `bytes` makes two for a file over 1 MB.\n\
+  const fromClient = (client) => async (path, entry) => entry?.bytes > 1e6 && client.rawBytes ? client.rawBytes(path) : (await client.bytes(path)).bytes;\n\
 \n\
   // The day and short id an address carries: `4ffa8342`, `2026-10-01-4ffa8342`\n\
   // or a record's path. A path that is not a record's names nothing.\n\
@@ -31832,6 +31957,15 @@ if (boot) {\n\
   const listing = (repo = STORE) => window.GH.once(LISTS, repo, async () => (await filesOf(repo))\n\
     .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path), { ttl: TTL_MS });\n\
 \n\
+  // The same for one month's folder, 0.2 MB where the list above is 5 MB.\n\
+  const inMonth = (repo, month) => window.GH.once(LISTS, repo + ' ' + month, async () => {\n\
+    const dir = 'sessions/' + month, tree = await window.GH.found(asJob('files of ' + dir, () => clientOf(repo).req('git/trees/main:' + dir)));\n\
+    return tree?.truncated ? [] : (tree?.tree || []).filter((n) => n.type === 'blob').map((n) => dir + '/' + n.path);\n\
+  }, { ttl: TTL_MS });\n\
+  // Where a session most likely is: the month its address names, else this month and the last.\n\
+  const monthsOf = (day) => day ? [day.slice(0, 7).replace('-', '/')]\n\
+    : [0, 1].map((back) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7).replace('-', '/'); });\n\
+\n\
   // The archive's records by identity path. One read per page: the tree is\n\
   // about 0.9 MB of JSON. Its compactions/ and evidence/ files do not match.\n\
   const HELD = /^[^/]+\\/(\\d{4}\\/\\d{2}\\/\\d{4}-\\d{2}-\\d{2}-[0-9a-f]+\\.json)(\\.gz)?$/;\n\
@@ -31862,15 +31996,22 @@ if (boot) {\n\
   async function locate(idOrPath, { repo = STORE, archive = true } = {}) {\n\
     const name = nameOf(idOrPath);\n\
     if (!name.short) return null;\n\
-    const hit = match(await listing(repo), name);\n\
-    if (hit.path) return { repo, path: hit.path, source: hit.path, archived: false };\n\
-    if (hit.many || !archive || repo !== STORE || !/^[0-9a-f]{6,}$/i.test(name.short)) return null;\n\
-    let map;\n\
-    try { map = await archived(); }\n\
-    catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
-    const place = map.get(match([...map.keys()], name).path) || null;\n\
-    if (place) ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place });\n\
-    return place;\n\
+    // A whole short id on file is the answer; a prefix is weighed against every record.\n\
+    // An address that names its day has had its month read, so the archive comes next, and\n\
+    // every record last, for a session filed under another month than its address says.\n\
+    const files = (await Promise.all(monthsOf(name.day).map((m) => inMonth(repo, m)))).flat();\n\
+    const everywhere = async () => match(await listing(repo), name);\n\
+    let hit = match(name.day ? files : files.filter((p) => p.endsWith(`-${name.short}.json`)), name);\n\
+    if (!hit.path && !name.day) hit = await everywhere();\n\
+    if (!hit.path && !hit.many && archive && repo === STORE && /^[0-9a-f]{6,}$/i.test(name.short)) {\n\
+      let map;\n\
+      try { map = await archived(); }\n\
+      catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
+      const place = map.get(match([...map.keys()], name).path);\n\
+      if (place) { ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place }); return place; }\n\
+    }\n\
+    if (!hit.path && !hit.many && name.day) hit = await everywhere();\n\
+    return hit.path ? { repo, path: hit.path, source: hit.path, archived: false } : null;\n\
   }\n\
 \n\
   // An archived record, whole. Read by blob id, so a large file is one raw\n\
@@ -31885,7 +32026,7 @@ if (boot) {\n\
       if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');\n\
       bytes = await window.GzPayload.gunzipBytes(bytes);\n\
     }\n\
-    const rec = await assemble(JSON.parse(new TextDecoder().decode(bytes)), fromClient(g));\n\
+    const rec = await rowsOf(JSON.parse(new TextDecoder().decode(bytes)), g, keyOf(STORE, place.path));\n\
     mark(rec, '_archive', place);\n\
     if (!place.gzip) mark(rec, '_blob', place.sha);\n\
     if (place.size) mark(rec, '_size', place.size);\n\
@@ -31902,7 +32043,7 @@ if (boot) {\n\
   // __v_skip, which Alpine's reactivity leaves alone: nothing writes into a\n\
   // record, and a proxy for each object read out of the largest was hundreds of\n\
   // thousands of them.\n\
-  const RECORDS = new Map(), ARCHIVED = new Map();\n\
+  const RECORDS = new Map(), ARCHIVED = new Map(), ALLOWED = new Set();\n\
   const keyOf = (repo, path) => JSON.stringify([repo, path]);\n\
   const mark = (rec, k, value) => { if (rec && typeof rec === 'object' && !Object.hasOwn(rec, k) && Object.isExtensible(rec)) Object.defineProperty(rec, k, { value }); return rec; };\n\
   const kept = (repo, path) => { const a = ARCHIVED.get(keyOf(repo, path)); return a && Date.now() - a.at < TTL_MS ? a.place : null; };\n\
@@ -31917,7 +32058,7 @@ if (boot) {\n\
       if (!at) throw e;\n\
       return readStored(repo, at.path, false);\n\
     }\n\
-    const head = JSON.parse(file.text), rec = await assemble(head, fromClient(g));\n\
+    const head = JSON.parse(file.text), rec = await rowsOf(head, g, keyOf(repo, path));\n\
     // What its topics file compares itself with: the stored blob, which for a\n\
     // sharded record is the head's, and the whole record's size.\n\
     if (file.sha) mark(rec, '_blob', file.sha);\n\
@@ -31942,6 +32083,8 @@ if (boot) {\n\
     catch (e) { RECORDS.delete(key); throw e; }\n\
   }\n\
 \n\
+  const allow = (repo, path) => { ALLOWED.add(keyOf(repo, path)); RECORDS.delete(keyOf(repo, path)); };\n\
+\n\
   // What a page says while it reads one.\n\
   const archiveLine = (place) => 'Reading from the archive'\n\
     + (place?.size ? ', ' + window.Traffic.fmtBytes(place.size) : '');\n\
@@ -31950,7 +32093,7 @@ if (boot) {\n\
 \n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
-                           whole, read };\n\
+                           whole, read, allow };\n\
 })();\n\
 ",
   "lib/kits/gz-payload.js": "// The `#gz=` payload, in one place: text gzipped, then base64url, so a page,\n\
