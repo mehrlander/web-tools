@@ -31315,10 +31315,12 @@
 "Pick a repo by name without listing anyone's repos first: the",
 "identity-free boot path. /repos/<name> works unauthenticated for",
 "public repos; if even that fails, a minimal stub lets browsing",
-"proceed and the file tree becomes the real reachability test."
+"proceed and the file tree becomes the real reachability test.",
+"`defaultRef` is the default branch where the caller knows it: the repository",
+"opens at once, and its facts, such as its description, follow."
 ],[],[]],
 
-["comment","another was asked for during the read",[],[]],
+["comment","another may be asked for during the read",[],[]],
 
 ["comment","the app has its views read again (tokenSaved)",[],[]],
 
@@ -42299,9 +42301,10 @@
 "on each frame, in the element root() gives, for the first thing in sight",
 "that what draws there has marked:",
 "  data-part=\"item\"   content, one row or card of a list, which most views",
-"                     mark already (data/ui-units/codes.csv), or what `rows`",
-"                     selects",
+"                     mark already (data/ui-units/codes.csv), or a row of a",
+"                     Tabulator table, or what `rows` selects",
 "  data-shown=\"…\"     content that is no list, or a message: its value is the outcome",
+"  a frame            once the page in it has said what its own first content is",
 "An error's text or box counts as 'failed' once a failure has been noted since",
 "the ask and nothing there still loads. What the last place drew is still up for",
 "a frame or two: a view (`asked`) is looked at from the third, and a tab",
@@ -42320,6 +42323,11 @@
 
 ["comment","Hidden and shown again before this file ran, where the browser keeps that (Chrome).",[],[]],
 
+["comment",[
+"Read once: Safari gives a page's start some milliseconds apart from one read to the",
+"next, and a load kept twice, as it settles and as it is left, is one by this time."
+],[],[]],
+
 ["comment","The calls under way in a stretch of time, and how much of it they filled.",[],[]],
 
 ["comment","When the tap being handled was made, which is before its handler ran where the page was busy.",[],[]],
@@ -42329,6 +42337,8 @@
 "slow to answer for an element in a hidden part, and a view keeps every tab it has",
 "drawn, so the selector leaves out what x-show hides and is asked first."
 ],[],[]],
+
+["comment","What a page in a frame said of its own first content, '' until it has or where it is another site's.",[],[]],
 
 ["comment",[
 "Whether a screen shows this page: five timers in a row on time, 200 ms apart, with",
@@ -50177,7 +50187,11 @@
 
 ["comment","One record back out, quoting the cells that need it.",[],[]],
 
-["comment","Header-driven, so a column reorder upstream cannot silently shift meanings.",[],[]],
+["comment",[
+"Header-driven, so a column reorder upstream cannot silently shift meanings.",
+"A row with more cells than the header has a comma outside quotes, which moves",
+"every later cell to the wrong name, so it is told."
+],[],[]],
 
 ["comment",[
 "A blank cell means NOT ASSERTED. Where a column has to tell that from",
@@ -67949,6 +67963,8 @@
 "The pull requests a passage names, by URL or as owner/repo#n or repo#n",
 "(an owner left out is the hub's owner)."
 ],[],[]],
+
+["comment","From each # back to its repository: a pattern that begins with the name is tried at every word.",[],[]],
 
 ["comment",[
 "The actors a Next names, in the order they appear: the owner, a program",
@@ -109487,6 +109503,31 @@
 "load can pass both times, and it then names the view the app started on."
 ],[],[]]
 ]],
+["node/render/first-content.mjs",[
+["header",[
+"Which views, tabs and pages never say when their first content showed, so",
+"that the record a phone keeps of its load times (python/device-record.py)",
+"cannot time them.",
+"",
+"  node node/render/first-content.mjs [name...] [--width 390] [--wait 12000] [--workers 4]",
+"",
+"Every view and tab of docs/app-routes.csv, and the pages in PAGES, is opened",
+"once in a browser that already holds what the last one read. A name picks some",
+"of them: map, docs/classes, page/inquiry. Printed for each: the outcome and its",
+"time (lib/gh-boot.js, __loadPlace), or NONE with the words on screen when",
+"--wait has passed; and any page error. Exits 1 when one says nothing and",
+"docs/unmarked-content.csv does not list it, or when a page throws.",
+"",
+"Served from the working tree. A read of GitHub is answered from the working",
+"tree and the checkouts beside it (cdn.mjs), else 404, so a run makes no live",
+"call, and a place whose data is in neither says that it failed. The times are",
+"of this machine and no measure of a phone."
+],["docs/app-routes.csv","docs/unmarked-content.csv"],[]],
+
+["comment","What a view's address needs beside its key.",[],[]],
+
+["comment","a frame with no storage",[],[]]
+]],
 ["node/render/floor-timing.mjs",[
 ["header",[
 "How long the launcher's floor panel takes to open on each of its tabs,",
@@ -117724,7 +117765,9 @@
 "two headings of a table overlap, or anything is wider than the screen.",
 "",
 "test:browser: app/index.html --width 390 --height 844 --touch"
-],[],[]]
+],[],[]],
+
+["comment","The panel grows as its page comes in, and a tap in that time lands on the tab under the button.",[],[]]
 ]],
 ["node/render/scenarios/token-form-keeps-edits.mjs",[
 ["header",[
@@ -138565,6 +138608,8 @@
 ["comment","own way: the caller's own read between the failure and its note, on the faked clock",[],[]],
 
 ["comment","gh-boot ran as this window opened: on a page it runs once the library is in.",[],[]],
+
+["comment","Safari moves the page's start by some milliseconds as it is asked again.",[],[]],
 
 ["comment","What WebKit reports of a file of this site it held, and any browser of one from another.",[],[]],
 
