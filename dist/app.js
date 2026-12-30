@@ -79542,6 +79542,7 @@ const joined = new Map();\n\
 const ViewRegistry = {\n\
 \n\
 \n\
+  TABULATOR,\n\
   _jseMod: null,\n\
   loadAsset(url) {\n\
     if (url === MARKDOWN[0]) return window.markdownHtml.load();\n\
@@ -173433,6 +173434,8 @@ window.StageTransform = {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
  \n\
 (() => {\n\
   const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
@@ -174279,16 +174282,24 @@ window.StageTransform = {\n\
  \n\
 \n\
       const P = () => window.TableStats.pivot;\n\
-      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum';\n\
+      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum', pChosen = false;\n\
 \n\
       function renderPivotView() {\n\
         pivotStage.replaceChildren();\n\
-        if (!pScan) {\n\
-          pScan = P().scan(rows);\n\
+        if (!pChosen) {\n\
+\n\
+          pChosen = true;\n\
+          scan();\n\
           const d = P().defaults(pScan, rows);\n\
           pDim1 = d.dims[0] || pScan.cols[0] || '';\n\
           pMeasure = d.measure;\n\
           pAgg = d.agg;\n\
+          if (opts.pivot) {\n\
+            const c = PivotFields.cfg(pv);\n\
+            [pDim1 = pDim1, pDim2 = '', pAcross = ''] = [c.rows[0], c.rows[1], c.cols[0]];\n\
+            pMeasure = c.measure || '';\n\
+            pAgg = c.agg;\n\
+          }\n\
         }\n\
 \n\
         const cfgBar = h('div', { class: 'shrink-0 p-3 border-b border-base-300 bg-base-200/40 flex flex-wrap items-center gap-3 text-xs' });\n\
@@ -174321,6 +174332,20 @@ window.StageTransform = {\n\
           },\n\
         }, h('i', { class: 'ph ph-copy' }), copyLabel));\n\
         pivotStage.append(cfgBar);\n\
+        if (seeded()) {\n\
+          const fields = [...new Set([...pv.filters, ...Object.keys(pv.excluded), ...Object.keys(pv.ranges)])];\n\
+          const over = [...pv.rows.slice(2), ...pv.cols.slice(1)].map(columnTitle);\n\
+          if (fields.length || over.length) pivotStage.append(h('div', { class: 'shrink-0 flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-base-300 text-xs' },\n\
+            ...fields.map(f => {\n\
+              const on = PivotFields.isFiltered(pv, f);\n\
+              const b = h('button', {\n\
+                type: 'button', 'data-pivot-filter': f, class: `btn btn-xs gap-1 font-mono ${on ? 'btn-soft btn-primary' : 'btn-ghost'}`,\n\
+                'aria-label': `Filter ${columnTitle(f)}`, onClick: () => openPivotFilter(b, f),\n\
+              }, h('i', { class: `${on ? 'ph-fill' : 'ph'} ph-funnel` }), columnTitle(f), on ? PivotFields.filterBadge(pv, f, allValsOf(f)) : null);\n\
+              return b;\n\
+            }),\n\
+            over.length ? h('span', { class: 'text-base-content/60', text: `Not grouped here by ${over.join(', ')}` }) : null));\n\
+        }\n\
 \n\
         const tblWrap = h('div', { class: 'flex-1 min-h-0 overflow-auto p-4' });\n\
         pivotStage.append(tblWrap);\n\
@@ -174340,7 +174365,7 @@ window.StageTransform = {\n\
             tblWrap.append(h('div', { class: 'p-6 text-center text-xs text-base-content/40 italic' }, 'Choose a column for the rows.'));\n\
             return;\n\
           }\n\
-          last = pivotTable(rows, cfg);\n\
+          last = pivotTable(seeded() ? PivotFields.keep(pv, rows) : rows, cfg);\n\
           tblWrap.append(last.node);\n\
           if (cfg.rows.length === 1 && last.skipped) tblWrap.append(h('div', { class: 'pt-2 text-xs text-base-content/60', text: last.note }));\n\
         }\n\
@@ -174415,12 +174440,14 @@ window.StageTransform = {\n\
  \n\
       let dockPref = false;\n\
       try { dockPref = window.localStorage?.getItem(DOCK_KEY) === 'columns'; } catch {}\n\
-      let narrow = false, dockPct = 26, pivotPct = 40, rowPct = 45;\n\
+      let narrow = false, dockPct = 26, pivotPct = opts.pivot ? 60 : 40, rowPct = 45;\n\
       let rowPref = true, tall = true, rowDetail = null, rowKits = false;\n\
       try { rowPref = window.localStorage?.getItem(ROW_KEY) !== 'off'; } catch {}\n\
-      let pv = PivotFields.blank(), paneLast = null;\n\
+      let pv = PivotFields.copy({ ...PivotFields.blank(), ...opts.pivot }), paneLast = null, landed = !opts.pivot;\n\
       const scan = () => (pScan ||= P().scan(rows));\n\
       const isNum = (f) => !!scan().isNum[f];\n\
+ \n\
+      const seeded = () => !!opts.pivot && narrow;\n\
       const docked = () => dockPref && !narrow;\n\
       const pivotOpen = () => !narrow && !PivotFields.isEmpty(pv);\n\
 \n\
@@ -174438,7 +174465,11 @@ window.StageTransform = {\n\
         applyLayout();\n\
       }\n\
 \n\
-      function setPivot(next) { pv = next; applyLayout(); }\n\
+      function setPivot(next) {\n\
+        pv = next;\n\
+        applyLayout();\n\
+        if (seeded() && activeView === 'pivot') renderPivotView();\n\
+      }\n\
       const placeField = (field, zone, from = '') => setPivot(PivotFields.move(pv, field, from, zone, isNum(field)));\n\
       const removeField = (field, zone) => setPivot(PivotFields.remove(pv, field, zone));\n\
 \n\
@@ -174798,6 +174829,9 @@ window.StageTransform = {\n\
         narrow = width > 0 && width < NARROW_PX;\n\
         if (height > 0) tall = height >= TALL_PX;\n\
         if (narrow !== was || tall !== wasTall) applyLayout();\n\
+        if (narrow && !landed) setView('pivot');\n\
+        else if (!narrow && was && activeView === 'pivot' && opts.pivot) setView('data');\n\
+        landed ||= width > 0;\n\
       }\n\
       let ro = null;\n\
       if (typeof ResizeObserver !== 'undefined') {\n\
@@ -183263,6 +183297,7 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
           <div class=\"flex min-w-0 grow flex-wrap items-baseline gap-x-2\">\n\
             <span class=\"font-semibold leading-6 wrap-anywhere\">${esc(p.name || 'PivotTable')}</span>${from}${src?.records\n\
               ? `<span class=\"shrink-0 text-xs ${MUTED}\">${window.plural(src.records, 'record')}</span>` : ''}</div>\n\
+          ${src?.records || src?.place ? `<button type=\"button\" data-pivot-explore aria-label=\"Explore the source rows\" data-title-tip=\"Explore the source rows\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-arrows-out text-base\"></i></button>` : ''}\n\
           <button type=\"button\" data-pivot-close aria-label=\"Close\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
         </div>\n\
         <div data-pivot-scroll class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
@@ -183363,6 +183398,7 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
 \n\
     panel.addEventListener('click', (e) => {\n\
       if (e.target.closest('[data-pivot-close]')) { closed = true; draw(); return; }\n\
+      if (e.target.closest('[data-pivot-explore]')) { this.openPivotRows(stage.parentElement, ctx().xl, at, { signal }); return; }\n\
       const field = e.target.closest('[data-pivot-open]');\n\
       if (field) { openField(field); return; }\n\
       if (!e.target.closest('[data-pivot-go]')) return;\n\
@@ -183391,6 +183427,55 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
       items: () => at && closed ? [{ heading: 'PivotTable' },\n\
         { label: 'Show fields', icon: 'ph-sidebar-simple', run: () => { closed = false; draw(); } }] : [],\n\
     };\n\
+  },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  async openPivotRows(root, xl, part, { signal } = {}) {\n\
+    const esc = this.esc, start = window.xlsxKit.pivotStart?.(xl, part);\n\
+    const over = document.createElement('section');\n\
+    over.setAttribute('data-sheet', 'explore');\n\
+    over.setAttribute('data-sd-taps', '');\n\
+    over.setAttribute('aria-label', 'Source rows');\n\
+    over.className = 'absolute inset-0 z-10 flex flex-col bg-base-100';\n\
+    root.classList.add('relative');\n\
+    root.querySelector(':scope > [data-sheet=\"explore\"]')?.remove();\n\
+    const rows = start && start.rows.length;\n\
+    over.innerHTML = `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-300 py-1 pl-3 pr-1.5 text-sm\">\n\
+        <div class=\"flex min-w-0 grow flex-wrap items-baseline gap-x-2\"><span class=\"font-semibold leading-6 wrap-anywhere\">${esc(start?.name || 'PivotTable')}</span>${start ? `<span class=\"min-w-0 wrap-anywhere text-base-content/70\">${esc(start.source)}</span>\n\
+          <span class=\"text-xs text-base-content/60\">${start.from === 'cache' ? 'rows as last refreshed' : 'rows as the sheet has them'}${start.more ? `, first ${rows.toLocaleString()} of ${(rows + start.more).toLocaleString()}` : ''}</span>` : ''}</div>\n\
+        ${start ? '<button type=\"button\" data-explore-reset aria-label=\"Start again from the workbook\\'s fields\" data-title-tip=\"Start again from the workbook\\'s fields\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-arrow-counter-clockwise text-base\"></i></button>' : ''}\n\
+        <button type=\"button\" data-explore-close aria-label=\"Back to the sheet\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
+      </div>\n\
+      ${start?.left.length ? `<div data-explore-left class=\"flex max-h-[30%] shrink-0 flex-wrap gap-x-4 gap-y-0.5 overflow-auto border-b border-base-300 bg-base-200/60 px-3 py-1.5 text-sm\">\n\
+        <span class=\"font-semibold text-base-content/60\">Not carried over</span>${start.left.map(x => `<span class=\"wrap-anywhere\"><span class=\"font-medium\">${esc(x.name)}</span> <span class=\"text-base-content/70\">${esc(x.why)}</span></span>`).join('')}</div>` : ''}\n\
+      <div data-explore-body class=\"min-h-0 grow\">${start ? '' : '<p class=\"p-4 text-sm text-base-content/70\">The workbook holds no source rows for this pivot.</p>'}</div>`;\n\
+    root.append(over);\n\
+    let exp = null;\n\
+    const keys = new AbortController();\n\
+    const close = () => { keys.abort(); exp?.destroy(); exp = null; over.remove(); };\n\
+    signal?.addEventListener('abort', close, { signal: keys.signal });\n\
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); close(); } }, { signal: keys.signal });\n\
+    const mount = () => {\n\
+      exp?.destroy();\n\
+      exp = window.TabularExplorer.mount(over.querySelector('[data-explore-body]'),\n\
+        { rows: start.rows, columns: start.columns, name: (start.name || 'pivot') + '.csv', opts: { pivot: start.state } });\n\
+    };\n\
+    over.addEventListener('click', (e) => {\n\
+      if (e.target.closest('[data-explore-close]')) close();\n\
+      else if (exp && e.target.closest('[data-explore-reset]')) mount();\n\
+    });\n\
+    over.querySelector('[data-explore-close]').focus?.({ preventScroll: true });\n\
+    if (!start) return;\n\
+    try {\n\
+      const lib = (name, path) => window[name] ? null : this.loadLib(path);\n\
+      await Promise.all([...this.TABULATOR.map(a => this.loadAsset(a)), lib('TabularExplorer', 'kits/tabular-explorer.js'), lib('TableStats', 'kits/table-stats.js'), lib('rowMenu', 'kits/row-menu.js')]);\n\
+      if (!keys.signal.aborted) mount();\n\
+    } catch (e) {\n\
+      over.querySelector('[data-explore-body]').innerHTML = `<p class=\"p-4 text-sm text-error\">Could not open the rows: ${esc(e.message)}</p>`;\n\
+    }\n\
   },\n\
 });\n\
 ",

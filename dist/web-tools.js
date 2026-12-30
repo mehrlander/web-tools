@@ -81692,6 +81692,7 @@ const joined = new Map();\n\
 const ViewRegistry = {\n\
 \n\
 \n\
+  TABULATOR,\n\
   _jseMod: null,\n\
   loadAsset(url) {\n\
     if (url === MARKDOWN[0]) return window.markdownHtml.load();\n\
@@ -189257,6 +189258,8 @@ window.StageTransform = {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
  \n\
 (() => {\n\
   const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
@@ -190103,16 +190106,24 @@ window.StageTransform = {\n\
  \n\
 \n\
       const P = () => window.TableStats.pivot;\n\
-      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum';\n\
+      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum', pChosen = false;\n\
 \n\
       function renderPivotView() {\n\
         pivotStage.replaceChildren();\n\
-        if (!pScan) {\n\
-          pScan = P().scan(rows);\n\
+        if (!pChosen) {\n\
+\n\
+          pChosen = true;\n\
+          scan();\n\
           const d = P().defaults(pScan, rows);\n\
           pDim1 = d.dims[0] || pScan.cols[0] || '';\n\
           pMeasure = d.measure;\n\
           pAgg = d.agg;\n\
+          if (opts.pivot) {\n\
+            const c = PivotFields.cfg(pv);\n\
+            [pDim1 = pDim1, pDim2 = '', pAcross = ''] = [c.rows[0], c.rows[1], c.cols[0]];\n\
+            pMeasure = c.measure || '';\n\
+            pAgg = c.agg;\n\
+          }\n\
         }\n\
 \n\
         const cfgBar = h('div', { class: 'shrink-0 p-3 border-b border-base-300 bg-base-200/40 flex flex-wrap items-center gap-3 text-xs' });\n\
@@ -190145,6 +190156,20 @@ window.StageTransform = {\n\
           },\n\
         }, h('i', { class: 'ph ph-copy' }), copyLabel));\n\
         pivotStage.append(cfgBar);\n\
+        if (seeded()) {\n\
+          const fields = [...new Set([...pv.filters, ...Object.keys(pv.excluded), ...Object.keys(pv.ranges)])];\n\
+          const over = [...pv.rows.slice(2), ...pv.cols.slice(1)].map(columnTitle);\n\
+          if (fields.length || over.length) pivotStage.append(h('div', { class: 'shrink-0 flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-base-300 text-xs' },\n\
+            ...fields.map(f => {\n\
+              const on = PivotFields.isFiltered(pv, f);\n\
+              const b = h('button', {\n\
+                type: 'button', 'data-pivot-filter': f, class: `btn btn-xs gap-1 font-mono ${on ? 'btn-soft btn-primary' : 'btn-ghost'}`,\n\
+                'aria-label': `Filter ${columnTitle(f)}`, onClick: () => openPivotFilter(b, f),\n\
+              }, h('i', { class: `${on ? 'ph-fill' : 'ph'} ph-funnel` }), columnTitle(f), on ? PivotFields.filterBadge(pv, f, allValsOf(f)) : null);\n\
+              return b;\n\
+            }),\n\
+            over.length ? h('span', { class: 'text-base-content/60', text: `Not grouped here by ${over.join(', ')}` }) : null));\n\
+        }\n\
 \n\
         const tblWrap = h('div', { class: 'flex-1 min-h-0 overflow-auto p-4' });\n\
         pivotStage.append(tblWrap);\n\
@@ -190164,7 +190189,7 @@ window.StageTransform = {\n\
             tblWrap.append(h('div', { class: 'p-6 text-center text-xs text-base-content/40 italic' }, 'Choose a column for the rows.'));\n\
             return;\n\
           }\n\
-          last = pivotTable(rows, cfg);\n\
+          last = pivotTable(seeded() ? PivotFields.keep(pv, rows) : rows, cfg);\n\
           tblWrap.append(last.node);\n\
           if (cfg.rows.length === 1 && last.skipped) tblWrap.append(h('div', { class: 'pt-2 text-xs text-base-content/60', text: last.note }));\n\
         }\n\
@@ -190239,12 +190264,14 @@ window.StageTransform = {\n\
  \n\
       let dockPref = false;\n\
       try { dockPref = window.localStorage?.getItem(DOCK_KEY) === 'columns'; } catch {}\n\
-      let narrow = false, dockPct = 26, pivotPct = 40, rowPct = 45;\n\
+      let narrow = false, dockPct = 26, pivotPct = opts.pivot ? 60 : 40, rowPct = 45;\n\
       let rowPref = true, tall = true, rowDetail = null, rowKits = false;\n\
       try { rowPref = window.localStorage?.getItem(ROW_KEY) !== 'off'; } catch {}\n\
-      let pv = PivotFields.blank(), paneLast = null;\n\
+      let pv = PivotFields.copy({ ...PivotFields.blank(), ...opts.pivot }), paneLast = null, landed = !opts.pivot;\n\
       const scan = () => (pScan ||= P().scan(rows));\n\
       const isNum = (f) => !!scan().isNum[f];\n\
+ \n\
+      const seeded = () => !!opts.pivot && narrow;\n\
       const docked = () => dockPref && !narrow;\n\
       const pivotOpen = () => !narrow && !PivotFields.isEmpty(pv);\n\
 \n\
@@ -190262,7 +190289,11 @@ window.StageTransform = {\n\
         applyLayout();\n\
       }\n\
 \n\
-      function setPivot(next) { pv = next; applyLayout(); }\n\
+      function setPivot(next) {\n\
+        pv = next;\n\
+        applyLayout();\n\
+        if (seeded() && activeView === 'pivot') renderPivotView();\n\
+      }\n\
       const placeField = (field, zone, from = '') => setPivot(PivotFields.move(pv, field, from, zone, isNum(field)));\n\
       const removeField = (field, zone) => setPivot(PivotFields.remove(pv, field, zone));\n\
 \n\
@@ -190622,6 +190653,9 @@ window.StageTransform = {\n\
         narrow = width > 0 && width < NARROW_PX;\n\
         if (height > 0) tall = height >= TALL_PX;\n\
         if (narrow !== was || tall !== wasTall) applyLayout();\n\
+        if (narrow && !landed) setView('pivot');\n\
+        else if (!narrow && was && activeView === 'pivot' && opts.pivot) setView('data');\n\
+        landed ||= width > 0;\n\
       }\n\
       let ro = null;\n\
       if (typeof ResizeObserver !== 'undefined') {\n\
@@ -199634,6 +199668,7 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
           <div class=\"flex min-w-0 grow flex-wrap items-baseline gap-x-2\">\n\
             <span class=\"font-semibold leading-6 wrap-anywhere\">${esc(p.name || 'PivotTable')}</span>${from}${src?.records\n\
               ? `<span class=\"shrink-0 text-xs ${MUTED}\">${window.plural(src.records, 'record')}</span>` : ''}</div>\n\
+          ${src?.records || src?.place ? `<button type=\"button\" data-pivot-explore aria-label=\"Explore the source rows\" data-title-tip=\"Explore the source rows\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-arrows-out text-base\"></i></button>` : ''}\n\
           <button type=\"button\" data-pivot-close aria-label=\"Close\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
         </div>\n\
         <div data-pivot-scroll class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
@@ -199734,6 +199769,7 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
 \n\
     panel.addEventListener('click', (e) => {\n\
       if (e.target.closest('[data-pivot-close]')) { closed = true; draw(); return; }\n\
+      if (e.target.closest('[data-pivot-explore]')) { this.openPivotRows(stage.parentElement, ctx().xl, at, { signal }); return; }\n\
       const field = e.target.closest('[data-pivot-open]');\n\
       if (field) { openField(field); return; }\n\
       if (!e.target.closest('[data-pivot-go]')) return;\n\
@@ -199762,6 +199798,55 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
       items: () => at && closed ? [{ heading: 'PivotTable' },\n\
         { label: 'Show fields', icon: 'ph-sidebar-simple', run: () => { closed = false; draw(); } }] : [],\n\
     };\n\
+  },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  async openPivotRows(root, xl, part, { signal } = {}) {\n\
+    const esc = this.esc, start = window.xlsxKit.pivotStart?.(xl, part);\n\
+    const over = document.createElement('section');\n\
+    over.setAttribute('data-sheet', 'explore');\n\
+    over.setAttribute('data-sd-taps', '');\n\
+    over.setAttribute('aria-label', 'Source rows');\n\
+    over.className = 'absolute inset-0 z-10 flex flex-col bg-base-100';\n\
+    root.classList.add('relative');\n\
+    root.querySelector(':scope > [data-sheet=\"explore\"]')?.remove();\n\
+    const rows = start && start.rows.length;\n\
+    over.innerHTML = `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-300 py-1 pl-3 pr-1.5 text-sm\">\n\
+        <div class=\"flex min-w-0 grow flex-wrap items-baseline gap-x-2\"><span class=\"font-semibold leading-6 wrap-anywhere\">${esc(start?.name || 'PivotTable')}</span>${start ? `<span class=\"min-w-0 wrap-anywhere text-base-content/70\">${esc(start.source)}</span>\n\
+          <span class=\"text-xs text-base-content/60\">${start.from === 'cache' ? 'rows as last refreshed' : 'rows as the sheet has them'}${start.more ? `, first ${rows.toLocaleString()} of ${(rows + start.more).toLocaleString()}` : ''}</span>` : ''}</div>\n\
+        ${start ? '<button type=\"button\" data-explore-reset aria-label=\"Start again from the workbook\\'s fields\" data-title-tip=\"Start again from the workbook\\'s fields\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-arrow-counter-clockwise text-base\"></i></button>' : ''}\n\
+        <button type=\"button\" data-explore-close aria-label=\"Back to the sheet\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
+      </div>\n\
+      ${start?.left.length ? `<div data-explore-left class=\"flex max-h-[30%] shrink-0 flex-wrap gap-x-4 gap-y-0.5 overflow-auto border-b border-base-300 bg-base-200/60 px-3 py-1.5 text-sm\">\n\
+        <span class=\"font-semibold text-base-content/60\">Not carried over</span>${start.left.map(x => `<span class=\"wrap-anywhere\"><span class=\"font-medium\">${esc(x.name)}</span> <span class=\"text-base-content/70\">${esc(x.why)}</span></span>`).join('')}</div>` : ''}\n\
+      <div data-explore-body class=\"min-h-0 grow\">${start ? '' : '<p class=\"p-4 text-sm text-base-content/70\">The workbook holds no source rows for this pivot.</p>'}</div>`;\n\
+    root.append(over);\n\
+    let exp = null;\n\
+    const keys = new AbortController();\n\
+    const close = () => { keys.abort(); exp?.destroy(); exp = null; over.remove(); };\n\
+    signal?.addEventListener('abort', close, { signal: keys.signal });\n\
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); close(); } }, { signal: keys.signal });\n\
+    const mount = () => {\n\
+      exp?.destroy();\n\
+      exp = window.TabularExplorer.mount(over.querySelector('[data-explore-body]'),\n\
+        { rows: start.rows, columns: start.columns, name: (start.name || 'pivot') + '.csv', opts: { pivot: start.state } });\n\
+    };\n\
+    over.addEventListener('click', (e) => {\n\
+      if (e.target.closest('[data-explore-close]')) close();\n\
+      else if (exp && e.target.closest('[data-explore-reset]')) mount();\n\
+    });\n\
+    over.querySelector('[data-explore-close]').focus?.({ preventScroll: true });\n\
+    if (!start) return;\n\
+    try {\n\
+      const lib = (name, path) => window[name] ? null : this.loadLib(path);\n\
+      await Promise.all([...this.TABULATOR.map(a => this.loadAsset(a)), lib('TabularExplorer', 'kits/tabular-explorer.js'), lib('TableStats', 'kits/table-stats.js'), lib('rowMenu', 'kits/row-menu.js')]);\n\
+      if (!keys.signal.aborted) mount();\n\
+    } catch (e) {\n\
+      over.querySelector('[data-explore-body]').innerHTML = `<p class=\"p-4 text-sm text-error\">Could not open the rows: ${esc(e.message)}</p>`;\n\
+    }\n\
   },\n\
 });\n\
 ",
@@ -211219,6 +211304,110 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+  const PIVOT_AGG = { sum: 'sum', average: 'avg', min: 'min', max: 'max', count: 'count' };\n\
+  function pivotStart(xl, part) {\n\
+    const p = pivotSetup(xl, part);\n\
+    if (!p) return null;\n\
+    const pt = xl.pivotTables[part], cache = pt.cachePart ? xl.pivotCaches[pt.cachePart] : null;\n\
+    const held = cache && pivotRecords(xl, pt.cachePart);\n\
+    const say = (v) => v == null ? '' : v === true ? 'TRUE' : v === false ? 'FALSE' : typeof v === 'string' ? v.replace(/^(\\d{4}-\\d\\d-\\d\\d)T00:00:00$/, '$1') : v;\n\
+ \n\
+ \n\
+    const made = (i) => !!cache.formulas[i] || (cache.groups[i] && cache.groups[i].base !== i);\n\
+    const has = new Set(), key = (i) => 'f' + i;\n\
+    let rows, from, more = 0;\n\
+    if (held?.rows.length) {\n\
+      from = 'cache';\n\
+      more = Math.max(0, held.total - held.rows.length);\n\
+      const own = xl.pivotRecords[cache.recordsPart].rows;\n\
+      cache.fields.forEach((_, i) => { if (!made(i)) has.add(i); });\n\
+      rows = own.map(r => Object.fromEntries([...has].map(i => [key(i), say(r[i])])));\n\
+    } else {\n\
+      const { sheet, ref } = p.source?.place || {}, [q] = ref ? parseSqref(ref.replace(/\\$/g, '')) : [];\n\
+      const s = q && Object.values(xl.sheets).find(x => x.name === sheet);\n\
+      if (!s) return null;\n\
+      from = 'sheet';\n\
+ \n\
+      const table = Object.values(xl.tables).find(t => t.ref === ref && xl.sheets[t.sheet] === s);\n\
+      const at = s.rows.filter(r => r.row >= q.r1 && r.row <= q.r2 - (table?.totalsRowCount || 0));\n\
+      const text = (r, c) => {\n\
+        const raw = r.cells[c], format = cellFormat(xl, r.styles?.[c]), type = r.types?.[c];\n\
+        if (raw == null || raw === '') return '';\n\
+        if (type === 'b') return cellText(raw, type);\n\
+        if (type && type !== 'n') return String(raw);\n\
+        const d = format?.kind === 'date' && serialToDate(raw, xl.date1904);\n\
+        return d ? say(d.toISOString().slice(0, 19)) : isFinite(raw) ? Number(raw) : String(raw);\n\
+      };\n\
+      const head = at.find(r => r.row === q.r1), cols = new Map();\n\
+      for (let c = q.c1; head && c <= q.c2; c++) {\n\
+        const i = cache.fields.findIndex(n => n === String(head.cells[c] ?? ''));\n\
+        if (i >= 0 && !made(i)) { cols.set(c, i); has.add(i); }\n\
+      }\n\
+      rows = at.filter(r => r !== head).map(r => Object.fromEntries([...cols].map(([c, i]) => [key(i), text(r, c)])));\n\
+      if (!rows.length || !has.size) return null;\n\
+    }\n\
+    const left = [], lose = (name, why) => left.push({ name: name.trim(), why });\n\
+    const state = { rows: [], cols: [], value: null, agg: 'count', filters: [], excluded: {}, ranges: {} };\n\
+    const setup = pt.setup, name = (i) => p.fields[i].name;\n\
+    const why = (i) => cache.formulas[i] ? 'a calculated field' : cache.groups[i] ? `grouped ${groupWords(i)}` : 'not a column of the source';\n\
+    const groupWords = (i) => p.fields[i].about.find(([k]) => k === 'Grouped')?.[1] || '';\n\
+    for (const [area, to] of [['rows', 'rows'], ['columns', 'cols'], ['filters', 'filters']])\n\
+      for (const f of p[area]) if (f.field != null) {\n\
+        if (has.has(f.field)) state[to].push(key(f.field));\n\
+        else lose(f.name, `${area.slice(0, -1)} field, ${why(f.field)}`);\n\
+      }\n\
+ \n\
+    if (!state.rows.length && state.cols.length) {\n\
+      [state.rows, state.cols] = [state.cols, []];\n\
+      lose('Columns', 'on the rows here, which need a field');\n\
+    }\n\
+    const cant = (v) => !has.has(v.field) ? why(v.field) : !PIVOT_AGG[v.by] ? `no ${PIVOT_BY[v.by] || v.by} here`\n\
+      : v.by !== 'count' && [...state.rows, ...state.cols].includes(key(v.field)) ? 'also on an axis' : '';\n\
+    const first = setup.values.findIndex(v => !cant(v));\n\
+    setup.values.forEach((v, k) => {\n\
+      const said = p.values[k].name;\n\
+      if (k !== first) { lose(said, cant(v) || 'one value at a time'); return; }\n\
+      if (v.by !== 'count') Object.assign(state, { value: key(v.field), agg: PIVOT_AGG[v.by] });\n\
+      else if (rows.some(r => r[key(v.field)] === '')) lose(said, 'rows are counted, with the blank ones');\n\
+      if (p.values[k].show) lose(said, 'shown as ' + p.values[k].show);\n\
+    });\n\
+    if (first < 0 && setup.values.length) lose('Values', 'rows are counted instead');\n\
+\n\
+ \n\
+    const used = [...state.rows, ...state.cols, ...state.filters].map(k => Number(k.slice(1)));\n\
+    for (const i of new Set(used)) {\n\
+      const f = p.fields[i], list = cache.sharedItems[i] || [];\n\
+      const items = (setup.fields[i]?.items || []).filter(x => x.kind === 'data');\n\
+      const page = setup.filters.find(x => x.field === i && x.item != null);\n\
+      const only = page && setup.fields[i]?.items[page.item];\n\
+      const off = items.filter(x => only ? x !== only : x.hidden);\n\
+      if (cache.groups[i]) {\n\
+        lose(f.name, `grouped ${groupWords(i)}: single values here${off.length ? ', and its filter' : ''}`);\n\
+      } else if (off.length) {\n\
+        const kept = new Set(items.filter(x => !off.includes(x)).map(x => String(say(list[x.x]))));\n\
+        const values = [...new Set(off.filter(x => x.x < list.length).map(x => String(say(list[x.x]))))].filter(v => !kept.has(v));\n\
+        if (values.length) state.excluded[key(i)] = values.sort();\n\
+        if (off.some(x => x.x == null || x.x >= list.length)) lose(f.name, 'part of its filter');\n\
+      }\n\
+      const test = f.about.find(([k]) => k === 'Filter');\n\
+      if (test) lose(f.name, 'filter: ' + test[1]);\n\
+    }\n\
+    const sorted = [...p.rows, ...p.columns].filter(f => f.sort).map(f => `${f.name.trim()} ${f.sort}`);\n\
+    if (sorted.length) lose('Sort', `${sorted.join(', ')}; the largest group is first here`);\n\
+    const heads = p.fields.filter(f => f.about.some(([k, v]) => k === 'Subtotals' && v !== 'none')).map(f => f.name.trim());\n\
+    if (heads.length) lose('Subtotals', 'of ' + heads.join(', '));\n\
+    return { name: p.name, source: p.source?.text || '', from, more, rows,\n\
+      columns: [...has].map(i => ({ field: key(i), title: name(i) })), state, left };\n\
+  }\n\
+\n\
+ \n\
 \n\
   function pivotSource(xl, cache) {\n\
     if (!cache) return null;\n\
@@ -211599,7 +211788,7 @@ return (async () => {\n\
       sources: sourcesView, pivots: pivotsView,\n\
     },\n\
     profileColumns, profileRows,\n\
-    pivotRecords, pivotSetup, pivotAt,\n\
+    pivotRecords, pivotSetup, pivotStart, pivotAt,\n\
     sheetRows,\n\
     sheetLayout,\n\
     workbookNotes,\n\
