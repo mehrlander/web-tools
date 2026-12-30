@@ -10,7 +10,7 @@
 // pull request's state a render without network has.
 //
 // PANE=<timeline|sessions|record> taps that tab once the page has drawn, the
-// way a phone reader reaches it; the tabs show below lg only. Q=<n> taps the
+// way a reader reaches it. Q=<n> taps the
 // question n's number, which marks it and scrolls to it. HOVER=<n> rests the
 // pointer on the n-th session row, which marks that session's other
 // appearances.
@@ -21,13 +21,12 @@ export default async (page) => {
   await page.waitForTimeout(2500);
   if (process.env.PANE) {
     await page.evaluate((p) => {
-      const b = [...document.querySelectorAll('[data-part="tabs"] button')].find((x) => x.textContent.trim().toLowerCase().startsWith(p));
-      b?.click();
+      document.querySelector('[data-flair="' + p + '"]')?.click();
     }, process.env.PANE);
     await page.waitForTimeout(800);
   }
   if (process.env.Q) {
-    await page.evaluate((n) => document.querySelector('#q' + n + ' button')?.click(), process.env.Q);
+    await page.evaluate((n) => document.querySelector('#q' + n)?.click(), process.env.Q);
     await page.waitForTimeout(800);
   }
   if (process.env.HOVER) {

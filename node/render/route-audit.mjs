@@ -2,7 +2,7 @@
 // The route audit: every route of the Web Tools app (docs/app-routes.csv),
 // rendered headless at desktop and phone width, with the four budget
 // categories the perf-budgets inquiry names (web-tools-private
-// inquiries/perf-budgets-fchj94.md, question 4) recorded per route and width:
+// inquiries/perf-budgets-fchj94.json, question 4) recorded per route and width:
 //
 //   Traffic     requests, bytes, and api.github.com calls by how each was
 //               answered (local, live, blocked)

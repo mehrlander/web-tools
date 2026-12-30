@@ -5,7 +5,8 @@
 // address selects opens its repo's documents.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const CALLS = [{ id: 'c1', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs.forms:docs/forms/README.md',
   base: 'main', question: 'Apply?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }] }];
@@ -31,19 +32,9 @@ window.DocAuthors = { resolve: (_index, repo, path) => {
     : repo === 'mehrlander/web-tools' && path === 'docs/forms/README.md' ? ['claude'] : ['unknown'];
   return { authors, complete: !authors.includes('unknown'), tip: 'Indexed file contributors: ' + authors.join(', ') };
 } };
-window.GH = class {
-  static FRESH = {};
-  static ago = () => '1d ago';
-  constructor(o) { this.repo = o.repo; }
-  async get(path) {
-    if (path === 'state/docs.json') return { text: JSON.stringify(INDEX) };
-    if (this.repo === 'mehrlander/web-tools' && path === 'docs/docs.csv') return { text: CSV };
-    throw Object.assign(new Error('no'), { status: 404 });
-  }
-  async req() { throw new Error('no'); }
-};
+window.GH = fakeGH({ files: { 'me/store:.web-tools.json': {}, 'me/store:state/docs.json': INDEX, 'mehrlander/web-tools:docs/docs.csv': CSV } }).GH;
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'https://github.com/' + r + '/blob/' + ref + '/' + p } };
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/csv.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);

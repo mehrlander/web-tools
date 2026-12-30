@@ -1798,7 +1798,7 @@ def record_errors(ref, read):
         return []
     text = read(m.group(1))
     if text is None:
-        return [f"inquiry_record {ref!r}: no record {INQUIRIES}/{m.group(1)}.md on main"]
+        return [f"inquiry_record {ref!r}: no record {INQUIRIES}/{m.group(1)}, .json or .md, on main"]
     asked = [int(n) for n in (m.group(2) or "").split(",") if n]
     missing = [n for n in asked if n not in record_questions(text)]
     if missing:
@@ -1849,6 +1849,21 @@ def caption_hook():
     return module
 
 
+_TEXT = []
+
+
+def inquiry_text():
+    """skills/inquiries/inquiry_text.py, which reads a record's Markdown or JSON, loaded once."""
+    if not _TEXT:
+        import importlib.util
+        path = Path(__file__).resolve().parent.parent / "inquiries" / "inquiry_text.py"
+        spec = importlib.util.spec_from_file_location("inquiry_text", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _TEXT.append(module)
+    return _TEXT[0]
+
+
 _CITE = []
 
 
@@ -1877,7 +1892,7 @@ def brief_lines(calls, titles, page, waiting=None):
         groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
     out = [] if waiting is None else [f"🗳️ {waiting} proposition{'' if waiting == 1 else 's'} waiting on the owner", ""]
     for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
-        head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
+        head = (f"**[{rid}]({cite('inquiry', id=rid)})**"
                 + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
         out.append(head)
         for c, qs in groups[rid]:
@@ -1983,7 +1998,16 @@ class Store:
 
     def record(self, rid):
         """An inquiry record's text on main, from the store's own repo, or None."""
-        return next((x for f in (INQUIRIES, INQUIRIES_OLD) if (x := self.file(f"{f}/{rid}.md")) is not None), None)
+        got = self.record_file(rid)
+        try:
+            return got and inquiry_text().as_markdown(got[1])
+        except (KeyError, TypeError, ValueError) as e:
+            sys.exit(f"user-call: {got[0]} on main could not be read as an inquiry record: {e}")
+
+    def record_file(self, rid):
+        """(path, text) of an inquiry record's file on main, the JSON one where it has both, or None."""
+        return next(((p, x) for f in (INQUIRIES, INQUIRIES_OLD) for end in (".json", ".md")
+                     if (x := self.file(p := f"{f}/{rid}{end}")) is not None), None)
 
     def programs(self):
         """Canonical program names from this private store's main manifest.

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="pepys agent">
+  <title>pepys agent</title>
+  <desc>A closed book with a spine and a label, the chat's 📔, for the agent that chronicles a span of work. Drawn on the drawn-mark box and rules (docs/favicons/README.md): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#a16207">
+    <path d="M5 3 H8.5 V29 H5 Z"/>
+    <path d="M11 3 H27 V29 H11 Z M14.5 8 V14 H23.5 V8 Z"/>
+  </g>
+</svg>

@@ -16,7 +16,7 @@ import { files, github, later } from './lists-github.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js', 'lib/kits/inquiry-records.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-finds.js',
 ]);
 
@@ -120,7 +120,7 @@ const holds = (items) => {
   const g = github(window, files({ finds: { items } })), { req } = window.GH.prototype;
   g.marks = [];
   window.GH.prototype.req = function (path) { if (!/^pulls/.test(path)) return req.call(this, path); g.marks.push(path); return Promise.resolve(PULLS[path]); };
-  window.GH.prototype.get = async (path) => { if (!/inquiries/.test(path)) throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); g.marks.push(path); return { text: '---\nid: finds-log-0td19o\nstatus: closed\n---\n# Log a find\n' }; };
+  window.GH.prototype.get = async (path) => { if (!/inquiries.*\.json$/.test(path)) throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); g.marks.push(path); return { text: '{ "id": "finds-log-0td19o", "status": "closed" }' }; };
   return g;
 };
 const read = async (d, items, seats = {}) => {
@@ -303,7 +303,7 @@ test('a later visit shows the finds at once with their age, and asks for no stat
   window.localStorage.clear();
   const g = holds(ASKED), first = await visit();
   await first.quiet(); first.host.remove(); await tick(2);
-  assert.deepEqual(g.marks.sort(), ['pulls/823', 'pulls/824', 'tracker/inquiries/finds-log-0td19o.md']);
+  assert.deepEqual(g.marks.sort(), ['pulls/823', 'pulls/824', 'tracker/inquiries/finds-log-0td19o.json']);
   const gate = later();
   g.wait = gate.wait; g.reads.length = g.marks.length = 0;
   const v = await visit();
@@ -316,7 +316,7 @@ test('a later visit shows the finds at once with their age, and asks for no stat
     assert.equal(v.note(), '');
     assert.deepEqual(v.rows(), was);
     assert.deepEqual(g.reads, ['git/trees/main:lists']);
-    assert.deepEqual(g.marks.sort(), ['pulls/824', 'tracker/inquiries/finds-log-0td19o.md'], 'an open pull request and a record can change');
+    assert.deepEqual(g.marks.sort(), ['pulls/824', 'tracker/inquiries/finds-log-0td19o.json'], 'an open pull request and a record can change');
   } finally { v.host.remove(); }
 });
 

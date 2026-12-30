@@ -65,6 +65,20 @@ except ImportError:
     def beside(_):
         return lambda key, /, **_: f'{key}: its words are in in-flight-strings.csv, beside this script in mehrlander/web-tools.'
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'inquiries'))
+try:
+    import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
+except ImportError:
+    # Fetched alone: a Markdown record is still read, and a JSON one is reported as unread.
+    class inquiry_text:
+        chosen = staticmethod(sorted)
+
+        @staticmethod
+        def as_markdown(text):
+            if text.lstrip().startswith('{'):
+                raise ValueError('a JSON record needs inquiry_text.py, in mehrlander/web-tools skills/inquiries/')
+            return text
+
 wording = beside(__file__)
 
 CLAIM_STATUS = 'in-progress'
@@ -363,7 +377,7 @@ def parse_frontmatter(text):
 
 TASK_PATH_RE = re.compile(r'(?:^|/)tracker/tasks/[^/]+\.md$')
 # An inquiry record sits at the repo's root folder, never under skills/.
-INQUIRY_PATH_RE = re.compile(r'^(?:tracker/)?inquiries/[^/]+\.md$')
+INQUIRY_PATH_RE = re.compile(r'^(?:tracker/)?inquiries/[^/]+\.(?:md|json)$')
 
 
 def base_task_files(repo, base):
@@ -378,7 +392,14 @@ def base_task_files(repo, base):
     branch until the source moved here.
     """
     out = git(repo, 'ls-tree', '-r', '-z', '--name-only', base)
-    return sorted(p for p in out.split('\0') if p and (TASK_PATH_RE.search(p) or INQUIRY_PATH_RE.match(p)))
+    return record_files(p for p in out.split('\0') if p)
+
+
+def record_files(paths):
+    """The task files and inquiry records among `paths`, one path a record."""
+    paths = list(paths)
+    return sorted([*(p for p in paths if TASK_PATH_RE.search(p)),
+                   *inquiry_text.chosen(p for p in paths if INQUIRY_PATH_RE.match(p))])
 
 
 def sibling_private_repo(repo):
@@ -396,6 +417,11 @@ def sibling_private_repo(repo):
         if is_repo(cand):
             return cand
     return None
+
+
+def local_files(repo, dirs):
+    """record_files() over the working tree's task and inquiry folders."""
+    return record_files(os.path.relpath(os.path.join(d, fn), repo).replace(os.sep, '/') for d in dirs for fn in os.listdir(d))
 
 
 def read_claims(repo, base, worktree=False):
@@ -418,9 +444,7 @@ def read_claims(repo, base, worktree=False):
         local_dirs = find_task_dirs(task_repo)
         if local_dirs:
             source = 'worktree'
-            files = [os.path.relpath(os.path.join(d, fn), task_repo)
-                     for d in local_dirs
-                     for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
+            files = local_files(task_repo, local_dirs)
         else:
             priv = sibling_private_repo(repo)
             if priv:
@@ -429,9 +453,7 @@ def read_claims(repo, base, worktree=False):
                 files = [] if worktree else base_task_files(task_repo, task_base)
                 if not files:
                     source = 'worktree'
-                    files = [os.path.relpath(os.path.join(d, fn), task_repo)
-                             for d in find_task_dirs(task_repo)
-                             for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
+                    files = local_files(task_repo, find_task_dirs(task_repo))
 
     for path in files:
         if source == 'base':
@@ -439,8 +461,14 @@ def read_claims(repo, base, worktree=False):
         else:
             try:
                 with open(os.path.join(task_repo, path), encoding='utf-8', errors='replace') as fh:
-                    text = fh.read(8192)
+                    text = fh.read()
             except OSError:
+                continue
+        if INQUIRY_PATH_RE.match(path):
+            try:
+                text = inquiry_text.as_markdown(text)
+            except (KeyError, TypeError, ValueError) as e:
+                print(f'in-flight: {path} is left out, as it could not be read: {e}', file=sys.stderr)
                 continue
         fm = parse_frontmatter(text[:8192])
         total += 1

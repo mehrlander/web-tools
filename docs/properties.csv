@@ -157,6 +157,7 @@ registries,gate,recorded,,value,column,yes,,,locator,the test that fails when th
 registries,key_primitive,recorded,,value,column,yes,id;locator,,label,the column primitive of the registry's key
 registries,title,recorded,,value,column,yes,,,value,display name
 registries,gloss,recorded,,value,column,yes,,,value,one line on what the registry is for
+registries,layer,recorded,,value,column,yes,software;deployment;operational,,label,The subject of the registry. A deployment registry can publish reusable definitions and resolve owner assignments privately.
 registries,renders_in,computed,node/build/registries-reach.mjs,counted,column,no,,,label,"the lib/, pages/ and app/ files naming the path in code; empty marks a registry no app surface reads"
 properties,mode,recorded,,value,column,yes,recorded;computed,,label,whether the value is authored or derived
 properties,deriver,recorded,,counted,column,yes,,,locator,"the script that computes the value, required when mode is computed"
@@ -232,19 +233,23 @@ user-call-strings,when,recorded,,value,column,yes,,,value,the case in which the 
 user-call-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that user-call.py fills"
 doc-hold-strings,when,recorded,,value,column,yes,,,value,the case in which the script prints the string or the larger string it fills
 doc-hold-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that doc-hold.py fills"
+inquiry-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
+inquiry-guide,text,recorded,,value,column,yes,,,value,"what inquiry.py --help and the skill card say about the command, the argument or the limit"
+doc-hold-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
+doc-hold-guide,text,recorded,,value,column,yes,,,value,"what doc-hold.py --help and the skill card say about the command, the argument or the limit"
 agent-prompts-strings,when,recorded,,value,column,yes,,,value,the case in which the app sends the string and what stands beside it
 agent-prompts-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that the file that sends it fills"
 swarm-strings,when,recorded,,value,column,yes,,,value,the case in which the script writes the string and what stands beside it
 swarm-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that swarm.py or dome.py fills"
 run-methods,machines,recorded,,none,list,no,,machines,value,"the machines this method's script runs on, docs/machines.csv keys, where the machine decides what the script reaches; none for a script run in a browser page. An errand's run.venue must be one when the method lists any"
-run-methods,filed_by,recorded,,value,list,no,,writers,value,"the writers that file an errand of this method, docs/writers.csv keys: a Claude session for most methods, Codex or Gemini on the Lenovo for claude-errand. The harness map draws each errand route from a filer's machine to a machine the method runs on"
+run-methods,filed_by,recorded,,value,list,no,,writers,value,Supported writer keys for filing an errand of this method.
 run-methods,output_return,recorded,,value,column,yes,direct-to-clipboard;courier-message;report-pasted;job-log;self-filed,,value,how the script's output comes back; filled into run.outputReturn when a record omits it
 run-methods,rules,recorded,,value,list,no,,,value,"what a script written for this method must do; the contract a session writes the script to"
 run-methods,gloss,recorded,,value,column,yes,,,value,what a person does to run it
 writers,name,recorded,,value,column,yes,,,value,"the program, as a reader names it; never a person, who goes in kind"
 writers,kind,recorded,,value,column,yes,agent;process;person,,value,"who decided what a commit contains at the moment the commit was made: agent, a model writes the bytes, so a Claude Code session is an agent; process, code with no model deciding; person, you, through a program that only carries your edit. Not who authored the text, which the content registry's creation_mode records"
 writers,machine,recorded,,none,column,yes,,machines,value,"the machine the writer's code executes on, a docs/machines.csv key, which decides what it can reach: files, apps, the git credential, whether it is awake. For an agent it is where the harness runs, not the model. Blank for a page, which runs in whatever browser opens it"
-writers,credential,recorded,,value,column,yes,,credentials,label,"what the writer commits with, a docs/credentials.csv key"
+writers,credential,recorded,,none,column,yes,,credentials,label,"what the writer commits with, a docs/credentials.csv key"
 writers,model,recorded,,none,column,yes,claude;gemini;gpt,,value,the model an agent writer uses; blank for a process or a person
 writers,starts,recorded,,counted,list,no,,,value,"what starts it directly: a request from you, an event, or a schedule; blank where only another writer starts it"
 writers,started_by_writer,recorded,,none,list,no,,writers,value,"other writers that start this one, by their writer key"
@@ -261,9 +266,9 @@ machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one l
 machines,reaches,recorded,,value,column,yes,,,value,"what work there can read and change; who works there, and what starts them, are docs/writers.csv's"
 machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Writers tab links the Scheduled tab from a machine that has one"
 credentials,label,recorded,,value,column,yes,,,value,the credential as a reader names it
-credentials,kind,recorded,,value,column,yes,,,label,"what sort of credential it is: an app installation, a personal access token, a git credential, a web session or a workflow token"
+credentials,kind,recorded,,value,column,yes,,,value,"the authentication method, such as a personal access token, a web session or a workflow token"
 credentials,held_at,recorded,,none,column,yes,,machines,label,"the machine that holds it, a docs/machines.csv key; blank for what a browser keeps, a token saved in it or a signed-in session, which each browser holds on its own"
-credentials,commits_as,recorded,,value,column,yes,,,label,"whose name a commit made with it carries"
+credentials,commits_as,recorded,,none,column,yes,,,label,"whose name a commit made with it carries"
 credentials,gloss,recorded,,value,column,yes,,,value,"what the credential is and who writes with it, in a sentence"
 direct-to-main,target_repo,recorded,,value,column,yes,,,value,"the repository whose main the process writes, by its name; all where every estate repository has the paths"
 direct-to-main,path_pattern,recorded,,value,list,no,,,value,"the paths the process owns on that main, as glob patterns, comma separated"
@@ -419,13 +424,11 @@ fab-signals,gloss,recorded,,counted,column,yes,,,value,"what the signal means, f
 fab-signals,note,recorded,,none,column,yes,,,value,"what a tap on the FAB, or on the badge itself, does while the signal shows, where that differs from opening the FAB sidebar; blank where it does not"
 fab-signals,status,recorded,,value,column,yes,live;proposed,,label,"whether fab.js draws the signal today, which the gate checks, or the row describes a signal not yet built"
 formats,contract,recorded,,value,column,yes,,,locator,"the one file that defines the format: a path here, or owner/repo:path in another repository"
-formats,schema,recorded,,value,column,yes,,,locator,"the JSON Schema that describes the format, as a path here; none where it has none"
-formats,validated,recorded,,value,column,yes,yes;no,,label,"whether a test under node/test/ validates documents against the schema; no where there is no schema"
+formats,schema,recorded,,none,column,yes,,,locator,"the JSON Schema that describes the format, as a path here; blank where it has none"
 formats,id_key,recorded,,value,column,yes,schema;kind;format;profile;envelope;none,,label,the key a document writes the format's id under
 formats,producer,recorded,,value,column,yes,,,locator,"the script or skill that writes the format's documents: a path here, or owner/repo:path; none where no single one does"
 formats,envelope,recorded,,value,column,yes,yes;no,,label,"whether the format belongs to the envelope family, by the membership test in docs/envelopes/README.md"
-formats,route,recorded,,none,column,yes,,routes-routes,locator,the toss route that renders the format; blank where none does
-formats,opens,recorded,,none,column,yes,,,locator,"the page that opens the format's documents and the parameter it reads the address from, as pages/x.html#src or pages/x.html?src; blank where the format has a route or no page"
+formats,page,recorded,,none,column,yes,,,locator,"the page or app view that shows the format's documents: pages/x.html#src or pages/x.html?src where it opens one by address, ending in the parameter that takes the address; pages/x.html or app/?view=x where it draws them and takes no document's address; blank where none does"
 formats,gloss,recorded,,value,column,yes,,,value,what one document of the format carries
 glossary-terms,general,recorded,,value,column,yes,yes;qualify;no,,label,"whether a writer can use the term in its plain English sense without the reader assuming an estate sense"
 glossary-terms,variants,recorded,,none,list,yes,,,value,"other spellings and forms counted as the term, semicolon-separated"
@@ -514,7 +517,7 @@ view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,
 document-families,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this family
 document-families,title,recorded,,value,column,yes,,,value,the family as a reader sees it
 document-families,gloss,recorded,,value,column,yes,,,value,the sentence that defines the family
-document-classes,family,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,document-families,label,"the family the class belongs to, a row of document-families.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
+document-classes,family,recorded,,counted,column,yes,policy;resources;description;knowledge;process;research;records;papers,document-families,label,"the family the class belongs to, a row of document-families.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
 document-classes,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the class has no family to take it from"
 document-classes,title,recorded,,value,column,yes,,,value,the class as a reader sees it
 document-classes,gloss,recorded,,value,column,yes,,,value,"what one document of this class is, in a sentence"

@@ -70,6 +70,8 @@ test('generated, vendored and listed paths are left out, and so is a file over i
   assert.equal(CI.indexable(r, 'a.csv', CI.DATA_CAP), 'csv');
   assert.equal(CI.indexable(r, 'a.csv', CI.DATA_CAP + 1), '');
   assert.equal(CI.indexable(r, 'a.json', CI.DATA_CAP + 1), '');
+  assert.equal(CI.indexable(wtp, 'inquiries/a-abc123.json', CI.DATA_CAP + 1), 'json', 'an inquiry record is prose');
+  assert.equal(CI.indexable(wtp, 'inquiries/materials/a.json', CI.DATA_CAP + 1), '');
   assert.equal(CI.indexable(r, 'a.js', CI.DATA_CAP + 1), 'js');
   assert.equal(CI.indexable(r, 'a.js', CI.SIZE_CAP + 1), '');
   assert.equal(CI.indexable(r, 'a.md', 50 * CI.SIZE_CAP), 'md');
@@ -253,7 +255,7 @@ test('the coverage statement says the kinds, the branch, the caps, every exclusi
   const c = man.coverage, s = c.statement;
   for (const d of Object.values(CI.KINDS)) assert.ok(s.includes(d.label), d.label);
   assert.match(s, /default branch only/);
-  assert.match(s, /CSV, JSON and data-bundle scripts \(data\.js, \*-data\.js\) over 32 KB and other files over 1 MB \(Markdown has no size cap\)/);
+  assert.match(s, /CSV, JSON and data-bundle scripts \(data\.js, \*-data\.js\) over 32 KB and other files over 1 MB \(Markdown and inquiry records have no size cap\)/);
   assert.equal(CI.SIZE_CAP, 1024 * 1024); assert.equal(CI.DATA_CAP, 32 * 1024);
   for (const [, what] of CI.EXCLUDE_ALL) assert.ok(s.includes(what), what);
   for (const rows of Object.values(CI.EXCLUDE)) for (const [pre, what] of rows) assert.ok(s.includes(pre) && s.includes(what), pre);

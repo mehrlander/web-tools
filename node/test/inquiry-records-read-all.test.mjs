@@ -36,6 +36,15 @@ test('one tree read, a blob per new sha, shared by a second reader', async () =>
   assert.deepEqual(gh.calls, { tree: 2, blob: 2 }, 'a fresh read re-reads the tree only');
 });
 
+test('a record with both forms is its data alone, and data that does not parse is one unread record', async () => {
+  const gh = fakeGh('o/data', { 'a.md': 's1', 'a.json': 's2', 'b.json': 's3', 'c.md': 's4' });
+  const texts = { s1: 'old', s2: '{"id":"a"}', s3: '{bad', s4: 'kept' };
+  gh._blobBytes = async (sha) => new TextEncoder().encode(texts[sha]);
+  const got = await R.readAll(gh, { store: U.memStore() });
+  assert.deepEqual(got.records.map((r) => [r.name, r.text]), [['a.json', '{"id":"a"}'], ['c.md', 'kept']]);
+  assert.deepEqual(got.unread.map((u) => u.id), ['b.json']);
+});
+
 test('a read that left a record out is not kept: the next reader asks again for that one', async () => {
   const refuse = new Set(['s9']), gh = fakeGh('o/b', { 'c.md': 's8', 'd.md': 's9' }, { refuse }), store = U.memStore();
   const short = await R.readAll(gh, { store });

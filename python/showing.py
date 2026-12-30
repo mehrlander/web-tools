@@ -1381,7 +1381,7 @@ def named(paths, ref, at="", query=""):
     return decision("none-needed", [], sha, slug, True, ["no named file is a page or a document."], warn, facts)
 
 
-# THE APP ADDRESS FOR A DECLARED PAGE (inquiries/full-app-address-q2zvuy.md,
+# THE APP ADDRESS FOR A DECLARED PAGE (inquiries/full-app-address-q2zvuy.json,
 # question 4). A page this repo's `.web-tools.json` declares as an app view
 # (`appView`) or a full app (`fullApp`) opens in the Web Tools app at
 # `app/?app=<repo>@<ref>:<path>`, its own query in the fragment, and that address

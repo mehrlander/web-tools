@@ -15,7 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -89,7 +89,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js',
-  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/user-calls.js', ...STATE_FILES, 'lib/kits/pulls.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 // What GitHub's search finds merged in each repo, and what each changed.
@@ -419,19 +419,12 @@ test('document rows retain held and read-only Docs routing after the floor Calls
   window.history.pushState = (s, t, href) => { pushed.push(href); };
   let restored = 0;
   window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
-  const G = class {
-    constructor(o) { this.o = o; }
-    async get(p) {
-      if (p === 'docs/docs.csv') return { text: 'path,words\ndocs/fab.md,900\ndocs/APP.md,4000\n' };
-      if (p === 'state/docs.json') return { text: JSON.stringify({ repos: {
-        'mehrlander/web-tools': { dirs: { docs: { 'stale.md': [1] } } },
-        'mehrlander/budget-drs': { dirs: { '': { 'README.md': [120] }, docs: { 'plan.md': [80] } } } } }) };
-      throw Object.assign(new Error('no'), { status: 404 });
-    }
-    async req() { throw Object.assign(new Error('no'), { status: 404 }); }
-  };
-  G.FRESH = { cache: 'no-store' };
-  window.GH = G;
+  window.GH = fakeGH({ files: {
+    'mehrlander/web-tools:docs/docs.csv': 'path,words\ndocs/fab.md,900\ndocs/APP.md,4000\n',
+    'state/docs.json': { repos: {
+      'mehrlander/web-tools': { dirs: { docs: { 'stale.md': [1] } } },
+      'mehrlander/budget-drs': { dirs: { '': { 'README.md': [120] }, docs: { 'plan.md': [80] } } } } },
+  } }).GH;
   // Held documents come from the doc-release store (kits/doc-releases.js).
   window.DocReleases = { list: async () => [
     { id: '8263d4f0-fab-new-page-search', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs:docs/fab.md' },

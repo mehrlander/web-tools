@@ -319,3 +319,10 @@ test('a declared page is read at the branch on screen, and another repository\'s
   assert.deepEqual(of({ path: 'x.html' }, { ...at, ref: 'trunk' }), ['me/a', '', 'x.html', '', 'gh=me/a:x.html', 'trunk/x.html'], 'the default branch is not named');
   assert.deepEqual(of({ path: 'me/b:x.html', query: 3 }, at), ['me/b', '', 'x.html', '', 'gh=me/b:x.html', 'main/x.html']);
 });
+
+test('an inquiry record is named by its id, whichever form its path names', () => {
+  for (const p of ['inquiries/a-b-ab12cd.md', 'inquiries/a-b-ab12cd.json', 'tracker/inquiries/a-b-ab12cd.md']) assert.equal(RA.inquiryId(p), 'a-b-ab12cd', p);
+  for (const p of ['inquiries/README.md', 'inquiries/materials/a-b-ab12cd.json', 'docs/a-b-ab12cd.md', '']) assert.equal(RA.inquiryId(p) || '', '', p);
+  const at = (repo, ref) => RA.inquiryAt({ repo, ref, path: 'inquiries/a-ab12cd.md' }) || '';
+  assert.deepEqual([at('mehrlander/web-tools-private', ''), at('mehrlander/web-tools-private', 'main'), at('mehrlander/web-tools-private', 'claude/x'), at('o/r', '')], ['a-ab12cd', 'a-ab12cd', '', '']);
+});

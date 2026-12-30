@@ -4004,8 +4004,8 @@
       // Reload: it tries again and keeps the draft.
       clearEdits() { this.loadFile(this.fileBase !== null); },
       unsavedTap(ev) {
-        const r = ev.currentTarget.getBoundingClientRect();
-        window.rowMenu.open({ x: r.left, y: r.bottom + 4, items: [
+        const el = ev.currentTarget, r = el.getBoundingClientRect();
+        window.rowMenu.open({ x: r.left, y: r.bottom + 4, anchor: el, items: [
           { label: 'Clear all edits', icon: 'ph-x-circle', run: () => this.clearEdits() },
         ] });
       },
@@ -4870,8 +4870,8 @@
         <button @click="menu = !menu" class="btn btn-ghost btn-md btn-square" data-title-tip="More">
           <i class="ph ph-dots-three-vertical text-xl"></i>
         </button>
-        <div x-show="menu" x-cloak
-             class="absolute right-0 top-full mt-1 z-50 w-56 rounded-box border border-base-300 bg-base-100 shadow-xl py-1 flex flex-col">
+        <div x-show="menu" x-cloak x-menu.end
+             class="fixed z-50 w-56 rounded-box border border-base-300 bg-base-100 shadow-xl py-1 flex flex-col">
           <button x-show="!file" @click="clear(); menu = false"
                   class="flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-base-200">
             <i class="ph ph-file-dashed text-lg opacity-60"></i>New
@@ -5090,7 +5090,7 @@
               </template>
               <template x-if="!noteOpen && infoNotes.length">
                 <button type="button" data-info-note-remove @click="removeNote()"
-                        data-title-tip="Remove note" aria-label="Remove note"
+                        data-title-tip="Delete note" aria-label="Delete note"
                         class="relative h-5 w-[15px] flex items-center justify-center opacity-50 hover:opacity-100 before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-['']">
                   <i class="ph ph-trash text-[15px]"></i></button>
               </template>
@@ -5152,8 +5152,8 @@
                 :class="dirty ? 'bg-[color-mix(in_oklab,var(--color-success)_10%,var(--color-base-100))] text-emerald-700 ring-emerald-600/25' : 'bg-base-100 text-base-content/70 ring-[var(--color-base-300)]'">
           <i class="ph" :class="FACES[face].icon"></i><span x-text="FACES[face].label"></span><i class="ph ph-caret-down text-[10px] opacity-70"></i>
         </button>
-        <div x-show="facesOpen" x-transition.opacity.duration.90ms data-faces-panel
-             class="absolute right-0 top-full mt-1.5 w-max rounded-box border border-base-300 bg-base-100 shadow-lg p-1 text-sm grid gap-0.5">
+        <div x-show="facesOpen" x-transition.opacity.duration.90ms x-menu.end data-faces-panel
+             class="fixed w-max rounded-box border border-base-300 bg-base-100 shadow-lg p-1 text-sm grid gap-0.5">
           <template x-for="row in (isMd ? ['rendered', 'raw'] : ['raw'])" :key="row">
             <div class="flex items-center justify-between gap-2 pl-2">
               <span class="text-base-content/70" x-text="row === 'raw' ? 'Raw' : 'Rendered'"></span>
@@ -5652,7 +5652,7 @@
             <div class="grow"></div>
             <button @click="dropAuto(c.from)" :disabled="!token"
                     class="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100 hover:text-error">
-              <i class="ph ph-x"></i>
+              <i class="ph ph-minus-circle"></i>
             </button>
           </div>
         </template>

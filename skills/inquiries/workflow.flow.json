@@ -67,7 +67,7 @@
       "id": "D",
       "actor": "any",
       "label": "Write the record",
-      "gloss": "inquiry_check.py mint prints the id. The front matter names the program whose standing session keeps the record, and the intro states the Goal. Each related record links back to the new one."
+      "gloss": "inquiry.py new writes the record and gives it an id. The program field names the program whose standing session keeps the record, and the goal field states the Goal. Each related record links back to the new one."
     },
     {
       "id": "E",

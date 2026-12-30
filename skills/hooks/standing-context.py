@@ -41,6 +41,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+import memory
 import strings_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -65,7 +66,13 @@ def slurp(path):
 
 
 def text_of(doc, root):
-    """One document's text, or "" where it cannot be read."""
+    """One document's text, or "" where it cannot be read. A session's memory is
+    data, printed as memory.py's plain lines."""
+    text = raw_of(doc, root)
+    return memory.text(text) if text and os.path.basename(doc["path"]) == "memory.json" else text
+
+
+def raw_of(doc, root):
     if doc["skill"]:
         return slurp(os.path.join(HERE, "..", doc["skill"], "SKILL.md"))
     try:

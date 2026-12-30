@@ -188,6 +188,7 @@
     "@tailwindcss/browser": "^4.3.0",
     "@tailwindcss/typography": "^0.5.19",
     "acorn": "^8.11.3",
+    "ajv": "^8.17.1",
     "alpinejs": "^3.15.11",
     "brotli-wasm": "^3.0.0",
     "clipboard": "^2.0.11",
