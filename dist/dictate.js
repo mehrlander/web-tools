@@ -1606,7 +1606,9 @@ return (async () => {\n\
     const watch = (type, take) => {\n\
       try { new PerformanceObserver((list) => list.getEntries().forEach(take)).observe({ type, buffered: true }); } catch (e) {}\n\
     };\n\
-    const origin = () => { try { return performance.timeOrigin || (Date.now() - clock()); } catch (e) { return Date.now(); } };\n\
+    // Read once: Safari gives a page's start some milliseconds apart from one read to the\n\
+    // next, and a load kept twice, as it settles and as it is left, is one by this time.\n\
+    const began = (() => { try { return performance.timeOrigin || (Date.now() - clock()); } catch (e) { return Date.now(); } })();\n\
     watch('paint', (e) => {\n\
       if (LT.paint[e.name] != null) return;\n\
       LT.paint[e.name] = Math.round(e.startTime);\n\
@@ -1614,7 +1616,7 @@ return (async () => {\n\
       loadSoon();\n\
       setTimeout(() => {\n\
         const fcp = LT.paint['first-contentful-paint'], lcp = LT.paint['largest-contentful-paint'] ?? null;\n\
-        upTo('__adoptTiming', { page: true, t: Math.round(origin() + fcp), fcp, lcp,\n\
+        upTo('__adoptTiming', { page: true, t: Math.round(began + fcp), fcp, lcp,\n\
                                 hidden: fcp > KEPT.mostMs || (LT.hidden != null && LT.hidden <= (lcp ?? fcp)) });\n\
       }, 3000);\n\
     });\n\
@@ -1629,11 +1631,11 @@ return (async () => {\n\
                     hidden: hiddenNow() || at - ask > KEPT.mostMs || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
-      upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      upTo('__adoptTiming', { ...row, t: Math.round(began + at) });\n\
       if (kind === 'content') window.dispatchEvent(new CustomEvent('web-tools:content', { detail: view }));\n\
       if (row.cold) loadSoon();\n\
       else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
-        keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
+        keepSlow('openings', { t: Math.round(began + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(began + ask, began + at) });\n\
       }\n\
       return row;\n\
     };\n\
@@ -1760,9 +1762,9 @@ return (async () => {\n\
         return { at: whole(r.responseEnd), bytes: bytes || 'unknown', from: r.deliveryType === 'cache' ? 'cache' : !says ? 'unknown'\n\
           : r.transferSize === 0 ? 'cache' : r.transferSize < bytes ? 'checked' : 'network' };\n\
       }\n\
-      const files = (window.__loadedScripts || []).filter((f) => f.status === 'ok' && !(f.endT - origin() > LT.alpine));\n\
+      const files = (window.__loadedScripts || []).filter((f) => f.status === 'ok' && !(f.endT - began > LT.alpine));\n\
       const bytes = files.reduce((n, f) => n + (window.__ghFiles?.['lib/' + f.path]?.bytes || 0), 0);\n\
-      return { at: whole(Math.max(0, ...files.map((f) => f.endT - origin()))), files: files.length, bytes: bytes || 'unknown', from: 'unknown' };\n\
+      return { at: whole(Math.max(0, ...files.map((f) => f.endT - began))), files: files.length, bytes: bytes || 'unknown', from: 'unknown' };\n\
     };\n\
     const fileOf = (url) => {\n\
       const u = new URL(url), name = u.pathname.split('/').pop();\n\
@@ -1796,7 +1798,7 @@ return (async () => {\n\
         const under = Math.min(longest.from + longest.ms, r.responseEnd) - Math.max(longest.from, r.startTime);\n\
         if (/^http/.test(r.name) && under > (on ? on.ms : longest.ms / 2)) on = { file: fileOf(r.name), ms: Math.round(under) };\n\
       }\n\
-      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib,\n\
+      return { t: Math.round(began), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib,\n\
                ...(leaving && at.painted != null && { open: Math.round(clock()) }) };\n\
     };\n\
     window.__loadOf = () => loadOf(false);   // for the Traffic pane (kits/traffic-openings.js)\n\
