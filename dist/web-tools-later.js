@@ -534,7 +534,7 @@ function registerFloorMatters() {\n\
     get mattersOverlayBottom() {\n\
       let wide = false;\n\
       try { wide = window.matchMedia('(min-width: 1024px)').matches; } catch (e) {}\n\
-      return wide ? this.launchLift : 0;\n\
+      return wide ? this.panelLift : 0;\n\
     },\n\
     mattersStandalone(it) { return window.Matters?.standalone?.(it?.matter || it) || ''; },\n\
  \n\
@@ -47321,9 +47321,9 @@ window.FabRing = {\n\
           this.radialShift = { dx: fit.dx, dy };\n\
         } else if (!this.tuckNow) {\n\
 \n\
- \n\
 \n\
-          const fit = radialFit(r, this.radialItems, W, H - this.launchLift, h);\n\
+\n\
+          const fit = radialFit(r, this.radialItems, W, H - this.footerLift, h);\n\
           const to = { x: b.x + fit.dx, y: b.y + fit.dy };\n\
           this._radialFrom = fit.dx || fit.dy ? { x: b.x, y: b.y, to } : null;\n\
           if (to.x !== this.x || to.y !== this.y) this._slide(to.x, to.y);\n\
