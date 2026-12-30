@@ -23926,7 +23926,7 @@ document.addEventListener('alpine:init', function () {\n\
           <div x-ref=\"root\" class=\"max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
             <div x-ref=\"list\" role=\"listbox\" aria-label=\"Inquiry records\" data-part=\"list\" class=\"max-sm:px-4\"\n\
                  @click=\"onGroupHead($event)\" @contextmenu=\"onGroupHeadContext($event)\" @keydown.enter=\"onGroupHead($event)\" @keydown.space=\"onGroupHead($event)\"></div>\n\
-            <div x-ref=\"card\" data-part=\"detail\"></div>\n\
+            <div x-ref=\"card\" data-part=\"detail\" data-props=\"detail\"></div>\n\
           </div>\n\
         </div>\n\
       </div>`,\n\
@@ -23961,8 +23961,35 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
  });\n\
-      window.ViewDeclarations?.declare?.('inquiries', { refresh: [{\n\
+      window.ViewDeclarations?.declare?.('inquiries', { item: () => this.onScreen(), refresh: [{\n\
         label: 'Read the inquiries again', kind: 're-read', run: () => this.load(true) }] });\n\
 \n\
       this.$watch(() => window.__app?.inquiriesGroup, (v) => this.readGroup(v));\n\
@@ -23981,6 +24008,11 @@ document.addEventListener('alpine:init', function () {\n\
         this._swiper?.show(id);\n\
         this.reveal();\n\
       });\n\
+    },\n\
+ \n\
+    onScreen() {\n\
+      const r = this.rowOf(this.sel);\n\
+      return r && { kind: 'record', fill: { id: r.id, ...(r.program ? { program: r.program } : {}) }, has: {} };\n\
     },\n\
     destroy() { this._swiper?.destroy(); this._offDrag?.(); this._offPeek?.(); this._rowCard?.remove(); },\n\
     el(name) { return this._host?.querySelector('[x-ref=\"' + name + '\"]') || null; },\n\
@@ -24191,7 +24223,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
     flairHtml(kind, icon, n, label, warn = false) {\n\
-      return `<button type=\"button\" data-row-card=\"${kind}\" aria-label=\"${esc(label)}\"`\n\
+      return `<button type=\"button\" data-row-card=\"${kind}\" data-prop=\"calls\" aria-label=\"${esc(label)}\"`\n\
         + ` class=\"flex flex-none cursor-pointer items-center gap-0.5 font-mono text-sm tabular-nums hover:text-primary ${warn ? 'text-amber-600' : 'text-base-content/60'}\">`\n\
         + `<i class=\"${warn ? 'ph-fill' : 'ph'} ${icon} text-base${warn ? '' : ' opacity-70'}\" aria-hidden=\"true\"></i>${n}</button>`;\n\
     },\n\
@@ -24206,7 +24238,7 @@ document.addEventListener('alpine:init', function () {\n\
       for (const s of states) if (s) n[s] = (n[s] || 0) + 1;\n\
       const label = window.plural(states.length, 'question')\n\
         + (rec ? ': ' + Object.keys(R.QSTATE).filter((s) => n[s]).map((s) => n[s] + ' ' + R.QSTATE[s].label).join(', ') : '');\n\
-      return `<button type=\"button\" data-row-card=\"questions\" aria-label=\"${esc(label)}\" class=\"flex h-6 flex-none cursor-pointer items-center gap-1 rounded px-1 -ml-1 hover:bg-base-200\">`\n\
+      return `<button type=\"button\" data-row-card=\"questions\" data-prop=\"questions\" aria-label=\"${esc(label)}\" class=\"flex h-6 flex-none cursor-pointer items-center gap-1 rounded px-1 -ml-1 hover:bg-base-200\">`\n\
         + states.map((s) => `<span class=\"size-2.5 flex-none rounded-full border-[1.5px] ${(R.QSTATE[s] || R.QSTATE.open).mark}\"></span>`).join('') + `</button>`;\n\
     },\n\
 \n\
@@ -24244,7 +24276,7 @@ document.addEventListener('alpine:init', function () {\n\
       const { own: shown, others } = this.othersOf(list);\n\
       const tent = others.find((x) => !x.role)?.emoji;\n\
       const said = others.length + (shown.length ? ' other' : '') + (others.length === 1 ? ' session' : ' sessions') + ' addressed the record';\n\
-      return `<span class=\"flex flex-none items-center gap-0.5\" data-part=\"sessions\">` + shown.map((x) => {\n\
+      return `<span class=\"flex flex-none items-center gap-0.5\" data-part=\"sessions\" data-prop=\"sessions\">` + shown.map((x) => {\n\
         const label = (x.keeper ? 'Keeps the record: ' : 'Addressed the record: ') + x.title;\n\
         const glyph = x.emoji ? `<span class=\"text-[13px] leading-none\">${esc(x.emoji)}</span>`\n\
           : `<i class=\"ph ${x.icon} text-[17px] text-base-content/60\" aria-hidden=\"true\"></i>`;\n\
@@ -24767,7 +24799,7 @@ document.addEventListener('alpine:init', function () {\n\
       const sj = window.InquiryRecords?.subject(r.subject);\n\
       if (!sj) return '';\n\
       const tip = (sj.kind === 'view' ? 'About the ' + sj.target + ' view' : 'About ' + sj.target);\n\
-      return `<span class=\"flex min-w-0 items-center gap-0.5 truncate text-sm text-base-content/60\" data-subject=\"${esc(r.subject)}\" data-title-tip=\"${esc(tip)}\">`\n\
+      return `<span class=\"flex min-w-0 items-center gap-0.5 truncate text-sm text-base-content/60\" data-prop=\"subject\" data-subject=\"${esc(r.subject)}\" data-title-tip=\"${esc(tip)}\">`\n\
         + `<i class=\"ph ${this.subjectIcon(sj)}\" aria-hidden=\"true\"></i><span class=\"truncate\">${esc(sj.label)}</span></span>`;\n\
     },\n\
  \n\
@@ -24780,18 +24812,18 @@ document.addEventListener('alpine:init', function () {\n\
       const done = r.status === 'closed' || r.status === 'dropped';\n\
  \n\
       const byProg = this.by.includes('program');\n\
-      const mark = byProg ? '' : `<span class=\"flex flex-none${done ? ' opacity-40 grayscale' : ''}\">${this.programMark(r.program, 'size-5')}</span>`;\n\
+      const mark = byProg ? '' : `<span data-prop=\"program\" class=\"flex flex-none${done ? ' opacity-40 grayscale' : ''}\">${this.programMark(r.program, 'size-5')}</span>`;\n\
       const who = this.sessionMarks(r);\n\
       const said = this.callsSaid(r);\n\
       const calls = said ? this.flairHtml('calls', 'ph-scales', said.count, said.tip, true) : '';\n\
       const inset = byProg ? '' : 'pl-[1.875rem] ';\n\
       const flair = this.questionDots(r) + calls + (this.by.includes('subject') ? '' : this.subjectFlair(r)) + who;\n\
-      return `<div data-inq=\"${esc(r.id)}\" tabindex=\"-1\" data-part=\"item\"`\n\
+      return `<div data-inq=\"${esc(r.id)}\" tabindex=\"-1\" data-part=\"item\" data-props=\"row\"`\n\
         + ` class=\"cursor-pointer border-b border-base-200 ${nested ? 'pl-7 pr-3' : 'px-3'} py-1.5 hover:bg-base-200/60 aria-selected:bg-primary/10 [content-visibility:auto] [contain-intrinsic-size:auto_6rem]\">`\n\
         + `<div class=\"flex items-center gap-2.5\">${mark}`\n\
-        + `<span class=\"min-w-0 flex-1 truncate text-base font-medium${done ? ' text-base-content/50' : ''}\" data-part=\"title\">${esc(r.name)}</span>`\n\
+        + `<span class=\"min-w-0 flex-1 truncate text-base font-medium${done ? ' text-base-content/50' : ''}\" data-part=\"title\" data-prop=\"name\">${esc(r.name)}</span>`\n\
         + `${this.actedHtml(r)}${this.pageLink(r)}</div>`\n\
-        + `<div class=\"mt-0.5 line-clamp-2 ${inset}text-sm leading-snug text-base-content/60\" data-part=\"summary\">${esc(this.summaryOf(r))}</div>`\n\
+        + `<div class=\"mt-0.5 line-clamp-2 ${inset}text-sm leading-snug text-base-content/60\" data-part=\"summary\" data-prop=\"title\">${esc(this.summaryOf(r))}</div>`\n\
         + `<div class=\"mt-0.5 flex min-h-6 min-w-0 items-center gap-2.5 ${inset}\" data-part=\"flair\">${flair}</div></div>`;\n\
     },\n\
 \n\
@@ -24814,7 +24846,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
     actedHtml(r) {\n\
       const on = window.InquiryRecords.acted(r), d = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(on);\n\
-      return d ? `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\" data-title-tip=\"${esc('Latest action ' + d[0])}\">${+d[2]}/${d[3]}</span>` : '';\n\
+      return d ? `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\" data-prop=\"latest\" data-title-tip=\"${esc('Latest action ' + d[0])}\">${+d[2]}/${d[3]}</span>` : '';\n\
     },\n\
 \n\
 \n\
@@ -24836,8 +24868,8 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
     headHtml(id, i, n, tight) {\n\
       const r = this.rowOf(id), m = markOf(r?.status);\n\
-      return `<i class=\"ph ${m.icon} ${m.cls} mr-2 flex-none text-lg\" role=\"img\" aria-label=\"${esc(m.label)}\" data-title-tip=\"${esc(m.label)}\"></i>`\n\
-        + window.linkedSwiper.head({ title: r?.title || id }, i, n, 'inquiry', { tight, slim: true });\n\
+      return `<i class=\"ph ${m.icon} ${m.cls} mr-2 flex-none text-lg\" data-prop=\"status\" role=\"img\" aria-label=\"${esc(m.label)}\" data-title-tip=\"${esc(m.label)}\"></i>`\n\
+        + window.linkedSwiper.head({ title: r?.title || id }, i, n, 'inquiry', { tight, slim: true, prop: 'title' });\n\
     },\n\
 \n\
  \n\
@@ -25063,7 +25095,7 @@ document.addEventListener('alpine:init', function () {\n\
   const qBadges = (x) => `<template x-for=\"n in qRefs(${x}.qs)\" :key=\"n\"><button type=\"button\" class=\"badge badge-sm cursor-pointer border font-mono\" :class=\"qstate(n).pill\" @click=\"pick(n)\" x-text=\"'Q' + n\"></button></template>`;\n\
  \n\
   const datesHtml = (cls, attrs = '') => `<span class=\"${cls} items-center gap-1.5 font-mono text-xs tabular-nums\"${attrs} :data-title-tip=\"'Opened ' + rec.front.opened + (rec.front.closed ? ', ' + rec.status + ' ' + rec.front.closed : lastDay() ? ', latest action ' + lastDay() : '')\">\n\
-  <i class=\"ph ph-calendar-blank text-sm\"></i><span x-text=\"shortDate(rec.front.opened)\"></span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" class=\"text-base-content/50\">&rarr;</span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" x-text=\"shortDate(lastDay())\"></span></span>`;\n\
+  <i class=\"ph ph-calendar-blank text-sm\"></i><span data-prop=\"opened\" x-text=\"shortDate(rec.front.opened)\"></span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" class=\"text-base-content/50\">&rarr;</span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" x-text=\"shortDate(lastDay())\"></span></span>`;\n\
  \n\
   const PARTS = `\n\
             <template x-for=\"p in parts()\" :key=\"p.key\">\n\
@@ -25098,7 +25130,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <div x-show=\"card().qu.route\" class=\"mb-2 flex items-start gap-2 text-base-content/80\" data-part=\"route\">\n\
                   <i class=\"ph mt-1.5 flex-none\" :class=\"card().qu.route?.kind === 'owner' ? 'ph-user text-amber-600' : 'ph-signpost text-base-content/50'\"></i>\n\
                   <span class=\"min-w-0\"><span class=\"text-base-content/60\">Route</span> <span x-html=\"inl(card().qu.route?.text)\"></span></span></div>\n\
-                <div x-show=\"card().qu.stem\" x-html=\"md(card().qu.stem)\"></div>\n\
+                <div x-show=\"card().qu.stem\" data-prop=\"open-text\" x-html=\"md(card().qu.stem)\"></div>\n\
 \n\
 \n\
                 <div class=\"flex flex-col\">\n\
@@ -25113,11 +25145,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                 <div x-show=\"card().qu.options.length\" class=\"mt-3 flex flex-col overflow-hidden rounded-box border border-base-300\" data-part=\"options\">\n\
                   <template x-for=\"(o, i) in card().qu.options\" :key=\"o.key\">\n\
-                    <div class=\"flex items-start gap-3 px-3 py-2.5\" :class=\"(i ? 'border-t border-base-200 ' : '') + (ballot(card().qu).by[o.key].length ? 'bg-sky-50' : '')\">\n\
+                    <div data-prop-each=\"options\" class=\"flex items-start gap-3 px-3 py-2.5\" :class=\"(i ? 'border-t border-base-200 ' : '') + (ballot(card().qu).by[o.key].length ? 'bg-sky-50' : '')\">\n\
                       <span class=\"mt-0.5 flex size-6 flex-none items-center justify-center rounded border font-mono text-sm font-semibold\"\n\
                             :class=\"ballot(card().qu).by[o.key].length ? 'border-sky-600 bg-sky-600 text-white' : 'border-base-300 text-base-content/60'\" x-text=\"o.key\"></span>\n\
                       <div class=\"min-w-0 flex-1\">\n\
-                        <div x-html=\"rich(o.text)\"></div>\n\
+                        <div data-prop=\"option\" x-html=\"rich(o.text)\"></div>\n\
                         <div x-show=\"ballot(card().qu).by[o.key].length\" class=\"mt-1 flex flex-wrap items-center gap-x-2 gap-y-1\" data-part=\"recommended\">\n\
                           <span class=\"text-base-content/60\">Recommended by</span>\n\
                           <template x-for=\"(a, k) in ballot(card().qu).by[o.key]\" :key=\"k\"><span class=\"inline-flex items-center gap-1\" :class=\"hotCls(a.chip)\"><span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(a.chip)\"></span><span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date)\"></span></span></template>\n\
@@ -25150,17 +25182,17 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
                 <template x-for=\"(a, i) in drawn(card().qu.n)\" :key=\"card().qu.n + ':' + i\">\n\
-                  <section :class=\"[columns(card(), cardW) ? 'overflow-y-auto px-4 pb-6 [scrollbar-width:thin]' : 'mt-4 border-t border-base-300 pt-2', hotCls(a.chip)]\" data-part=\"position\">\n\
+                  <section :class=\"[columns(card(), cardW) ? 'overflow-y-auto px-4 pb-6 [scrollbar-width:thin]' : 'mt-4 border-t border-base-300 pt-2', hotCls(a.chip)]\" data-part=\"position\" data-prop-each=\"positions\">\n\
                     <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\" :class=\"columns(card(), cardW) ? 'sticky top-0 border-b border-base-200 bg-base-100 pt-3 pb-1.5' : ''\">\n\
-                      <span class=\"min-w-0 max-w-full\" x-html=\"chipHtml(a.chip)\"></span>\n\
-                      <span class=\"font-mono text-xs tabular-nums text-base-content/60\" x-text=\"shortDate(a.date) + (a.time ? ' ' + a.time + 'Z' : '')\"></span>\n\
+                      <span class=\"min-w-0 max-w-full\" data-prop=\"position-author\" x-html=\"chipHtml(a.chip)\"></span>\n\
+                      <span class=\"font-mono text-xs tabular-nums text-base-content/60\" data-prop=\"position-date\" x-text=\"shortDate(a.date) + (a.time ? ' ' + a.time + 'Z' : '')\"></span>\n\
                       <span x-show=\"isNew(a)\" class=\"text-xs font-semibold text-primary\">new</span>\n\
                       <template x-for=\"k in a.picks\" :key=\"k\"><span class=\"flex size-5 items-center justify-center rounded bg-sky-600 font-mono text-xs font-semibold text-white\" x-text=\"k\"></span></template>\n\
                       <span class=\"grow\"></span>\n\
                       <button type=\"button\" class=\"inline-flex cursor-pointer items-center gap-1 text-sm text-base-content/60 hover:text-primary\" @click=\"whole(a.i, $el)\"><i class=\"ph ph-chat-centered-text\"></i>Whole position</button>\n\
                       <span x-show=\"a.qs.length > 1\" class=\"w-full text-base-content/70\" x-text=\"'One answer to ' + qsText(a.qs)\"></span>\n\
                     </div>\n\
-                    <div class=\"mt-1\" x-html=\"md(a.text)\"></div>\n\
+                    <div class=\"mt-1\" data-prop=\"position-text\" x-html=\"md(a.text)\"></div>\n\
                   </section>\n\
                 </template>\n\
               </div>\n\
@@ -25388,10 +25420,10 @@ document.addEventListener('alpine:init', function () {\n\
         <span x-show=\"!opts.inView || rec.front.closed\" class=\"inline-flex items-center gap-1 font-medium\" :class=\"status().cls\"><i class=\"ph text-base\" :class=\"status().icon\"></i><span x-text=\"status().label\"></span></span>\n\
 \n\
 \n\
-        <a x-show=\"rec.front.program\" class=\"inline-flex cursor-pointer items-center hover:opacity-75\" data-part=\"program-mark\"\n\
+        <a x-show=\"rec.front.program\" class=\"inline-flex cursor-pointer items-center hover:opacity-75\" data-part=\"program-mark\" data-prop=\"program\"\n\
            :href=\"appHref({ view: 'program', program: programOf(rec.front.program)?.name || rec.front.program })\" @click=\"follow($event)\"\n\
            x-html=\"markHtml(rec.front.program, 'Program: ' + programLabel(rec.front.program) + '; its standing session keeps the record')\"></a>\n\
-        <span x-show=\"rec.front.initiative\" class=\"inline-flex items-center gap-1 @max-md:hidden\"><i class=\"ph ph-target\"></i><span x-text=\"rec.front.initiative\"></span></span>\n\
+        <span x-show=\"rec.front.initiative\" data-prop=\"initiative\" class=\"inline-flex items-center gap-1 @max-md:hidden\"><i class=\"ph ph-target\"></i><span x-text=\"rec.front.initiative\"></span></span>\n\
         ${datesHtml('inline-flex', ` data-part=\"dates\" :class=\"solo() && '@max-3xl:hidden'\"`)}\n\
         <span x-show=\"opts.headHtml\" class=\"contents\" x-html=\"opts.headHtml || ''\"></span>\n\
         <span class=\"grow\"></span>\n\
@@ -25420,7 +25452,7 @@ document.addEventListener('alpine:init', function () {\n\
         </div>\n\
       </div>\n\
       <h1 x-show=\"!opts.titled\" class=\"mt-1 text-xl font-semibold leading-tight @3xl:text-2xl\" x-text=\"rec.title\"></h1>\n\
-      <p x-show=\"rec.goal && pane === 'questions'\" data-part=\"goal-line\" @click=\"$event.target.closest('a') || solo() || (part === 'goal' ? closePart() : openPart('goal', $el))\" :class=\"(solo() ? '' : 'cursor-pointer ') + (short ? 'line-clamp-1' : 'line-clamp-2')\" class=\"mt-1 text-base leading-6 text-base-content/70 [&_a]:link\" x-html=\"(solo() ? '<span class=&quot;font-semibold text-base-content&quot;>Goal:</span> ' : '<button type=&quot;button&quot; class=&quot;cursor-pointer font-semibold text-base-content hover:text-primary&quot;>Goal:</button> ') + inl(rec.goal)\"></p>\n\
+      <p x-show=\"rec.goal && pane === 'questions'\" data-part=\"goal-line\" data-prop=\"goal\" @click=\"$event.target.closest('a') || solo() || (part === 'goal' ? closePart() : openPart('goal', $el))\" :class=\"(solo() ? '' : 'cursor-pointer ') + (short ? 'line-clamp-1' : 'line-clamp-2')\" class=\"mt-1 text-base leading-6 text-base-content/70 [&_a]:link\" x-html=\"(solo() ? '<span class=&quot;font-semibold text-base-content&quot;>Goal:</span> ' : '<button type=&quot;button&quot; class=&quot;cursor-pointer font-semibold text-base-content hover:text-primary&quot;>Goal:</button> ') + inl(rec.goal)\"></p>\n\
     </header>\n\
 \n\
     <div class=\"relative flex min-h-0 grow flex-col\" :class=\"solo() && pane === 'questions' ? '@max-3xl:shrink-0' : ''\">\n\
@@ -25435,16 +25467,16 @@ document.addEventListener('alpine:init', function () {\n\
             </div>\n\
             <div data-part=\"lines\" class=\"pt-1 divide-y divide-base-200\">\n\
             <template x-for=\"qu in rec.questions\" :key=\"qu.n\">\n\
-              <button type=\"button\" :id=\"'q' + qu.n\" :data-row=\"'q' + qu.n\" data-part=\"question\" @click=\"pick(qu.n)\" :aria-current=\"at().key === 'q' + qu.n\"\n\
+              <button type=\"button\" :id=\"'q' + qu.n\" :data-row=\"'q' + qu.n\" data-part=\"question\" data-prop-each=\"questions\" @click=\"pick(qu.n)\" :aria-current=\"at().key === 'q' + qu.n\"\n\
                       class=\"flex min-h-8 w-full scroll-mt-14 scroll-mb-3 cursor-pointer items-start gap-2.5 px-1.5 py-2 text-left hover:bg-base-200 @max-3xl:min-h-11\"\n\
                       :class=\"at().key === 'q' + qu.n ? 'bg-base-200' : ''\">\n\
-                <span class=\"flex size-6 flex-none items-center justify-center rounded-full border-2 font-mono text-xs font-semibold tabular-nums\" :class=\"qstate(qu.n).dot\" x-text=\"qu.n\"></span>\n\
+                <span class=\"flex size-6 flex-none items-center justify-center rounded-full border-2 font-mono text-xs font-semibold tabular-nums\" :class=\"qstate(qu.n).dot\" data-prop=\"question-number\" x-text=\"qu.n\"></span>\n\
                 <span class=\"flex min-w-0 flex-1 flex-col gap-0.5 text-base leading-5\">\n\
-                  <span class=\"line-clamp-2 pt-0.5 font-semibold\" data-part=\"question-title\" x-html=\"plainTitle(qu)\"></span>\n\
-                  <span x-show=\"(wide || !opened()) && wordsOf(qu)\" class=\"line-clamp-2 text-base-content/80\" data-part=\"question-ask\" x-text=\"wordsOf(qu)\"></span>\n\
+                  <span class=\"line-clamp-2 pt-0.5 font-semibold\" data-part=\"question-title\" data-prop=\"question-title\" x-html=\"plainTitle(qu)\"></span>\n\
+                  <span x-show=\"(wide || !opened()) && wordsOf(qu)\" class=\"line-clamp-2 text-base-content/80\" data-part=\"question-ask\" data-prop=\"question-text\" x-text=\"wordsOf(qu)\"></span>\n\
                   <span x-show=\"wide || !opened()\" class=\"flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-base-content/70\" data-part=\"question-stands\">\n\
-                    <template x-for=\"w in [needOf(qu)].filter(Boolean)\" :key=\"w.text\"><span class=\"inline-flex flex-none items-center gap-1\" :class=\"w.cls\" :data-part=\"w.waits ? 'waits' : null\"><i class=\"ph\" :class=\"w.icon\"></i><span x-text=\"w.text\"></span></span></template>\n\
-                    <span x-show=\"answerers(qu.n).length || !settled(qu)\" class=\"inline-flex min-w-0 items-center gap-1\"><i class=\"ph ph-chat-centered-text flex-none\"></i><span class=\"truncate\"><template x-for=\"(c, i) in answerers(qu.n)\" :key=\"c.key\"><span><span x-show=\"i\">, </span><span class=\"rounded-sm\" :class=\"hotCls(c)\" :data-who=\"c.key\" x-text=\"c.label.replace(/ standing$/, '')\"></span></span></template><span x-show=\"!answerers(qu.n).length\">No position yet</span></span></span>\n\
+                    <template x-for=\"w in [needOf(qu)].filter(Boolean)\" :key=\"w.text\"><span class=\"inline-flex flex-none items-center gap-1\" :class=\"w.cls\" data-prop=\"question-stands\" :data-part=\"w.waits ? 'waits' : null\"><i class=\"ph\" :class=\"w.icon\"></i><span x-text=\"w.text\"></span></span></template>\n\
+                    <span x-show=\"answerers(qu.n).length || !settled(qu)\" class=\"inline-flex min-w-0 items-center gap-1\"><i class=\"ph ph-chat-centered-text flex-none\"></i><span class=\"truncate\" data-prop=\"question-answered-by\"><template x-for=\"(c, i) in answerers(qu.n)\" :key=\"c.key\"><span><span x-show=\"i\">, </span><span class=\"rounded-sm\" :class=\"hotCls(c)\" :data-who=\"c.key\" x-text=\"c.label.replace(/ standing$/, '')\"></span></span></template><span x-show=\"!answerers(qu.n).length\">No position yet</span></span></span>\n\
                     <span x-show=\"newOn(qu.n)\" class=\"flex-none text-xs font-semibold text-primary\">new</span>\n\
                   </span>\n\
                 </span>\n\
@@ -25452,7 +25484,7 @@ document.addEventListener('alpine:init', function () {\n\
             </template>\n\
             </div>\n\
           </main>\n\
-          <article class=\"min-w-0\" :class=\"listOnly() ? 'hidden!' : ''\" @click=\"$event.target.closest('[data-part=panel-close]') && back()\" data-part=\"detail\" data-at=\"inquiry-question\"></article>\n\
+          <article class=\"min-w-0\" :class=\"listOnly() ? 'hidden!' : ''\" @click=\"$event.target.closest('[data-part=panel-close]') && back()\" data-part=\"detail\" data-at=\"inquiry-question\" data-props=\"part\" data-props-name=\"Open question\"></article>\n\
         </div>\n\
       </template>\n\
 \n\
@@ -25580,17 +25612,17 @@ document.addEventListener('alpine:init', function () {\n\
         <span x-show=\"done()\" class=\"mr-1 text-sm font-semibold uppercase tracking-wide text-base-content/60\" x-text=\"status().label\"></span>\n\
         <button x-show=\"!done()\" type=\"button\" @click.stop=\"openNext()\" class=\"mr-1 cursor-pointer text-sm font-semibold uppercase tracking-wide text-base-content/60 hover:text-primary\" aria-label=\"Next: open its Progress log entry\" data-part=\"next-entry\">Next<span x-show=\"nextOld()\" class=\"ml-1 font-mono text-xs font-normal normal-case\" x-text=\"nextOld()\"></span></button>\n\
         <template x-for=\"(a, i) in done() ? [] : holders()\" :key=\"i\">\n\
-          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" :class=\"hotCls(a)\" x-html=\"chipHtml(a)\"></span></span>\n\
+          <span class=\"inline-flex min-w-0 items-center gap-1.5\"><span x-show=\"i && a.then\" role=\"img\" aria-label=\"then\">→</span><span class=\"min-w-0\" :class=\"hotCls(a)\" data-prop=\"next-who\" x-html=\"chipHtml(a)\"></span></span>\n\
         </template>\n\
       <div x-show=\"openCalls().length || (ownerNext() && keeper()?.claude)\" class=\"flex min-w-0 flex-wrap items-center gap-1.5\" data-part=\"answer\">\n\
         <template x-for=\"c in openCalls()\" :key=\"c.id\">\n\
-          <span class=\"contents\" x-html=\"callHtml(c, true)\"></span>\n\
+          <span class=\"inline-flex min-w-0\" data-prop=\"next-calls\" x-html=\"callHtml(c, true)\"></span>\n\
         </template>\n\
         <span x-show=\"!openCalls().length\" class=\"contents\" x-html=\"talkHtml('Reply')\"></span>\n\
       </div>\n\
       <button type=\"button\" x-show=\"done() && !wide && pane !== 'timeline'\" @click.stop=\"wholeNote()\" class=\"ml-auto inline-flex h-8 cursor-pointer items-center gap-1 px-1 text-sm hover:text-primary\" data-part=\"whole-note\"><i class=\"ph ph-clock-counter-clockwise text-lg\"></i>Whole note</button>\n\
       </div>\n\
-      <div class=\"min-w-0 text-base leading-6 [scrollbar-width:thin] [&_a]:link\" :class=\"done() && !wide ? 'line-clamp-2' : 'max-h-60 overflow-y-auto'\" :data-title-tip=\"nextWhen()\" x-html=\"done() ? inl(lastWords()) : nextHtml()\"></div>\n\
+      <div data-prop=\"next\" class=\"min-w-0 text-base leading-6 [scrollbar-width:thin] [&_a]:link\" :class=\"done() && !wide ? 'line-clamp-2' : 'max-h-60 overflow-y-auto'\" :data-title-tip=\"nextWhen()\" x-html=\"done() ? inl(lastWords()) : nextHtml()\"></div>\n\
     </section>\n\
 \n\
 \n\
@@ -26486,7 +26518,7 @@ document.addEventListener('alpine:init', function () {\n\
     cardHead(key, i, n, tight) {\n\
       if (!key) return '';\n\
       const qu = this.cardOf(key).qu, st = qu && this.qstate(qu.n);\n\
-      return window.linkedSwiper.head({ title: this.cardTitle(key) }, i, n, 'section', {\n\
+      return window.linkedSwiper.head({ title: this.cardTitle(key) }, i, n, 'section', { prop: 'question-title',\n\
         deck: true, tight, wrap: true,\n\
         after: window.InquiryRecords.stateBadge(st),\n\
         beside: qu && !tight && this.waits(qu) ? this.callsFor(qu.n).map((c) => this.callHtml(c)).join('') : '',\n\
@@ -93132,6 +93164,9 @@ return (async () => {\n\
  \n\
  \n\
  \n\
+\n\
+\n\
+\n\
  \n\
 \n\
 \n\
@@ -93172,15 +93207,23 @@ return (async () => {\n\
  \n\
   const measure = (win) => {\n\
     const doc = win.document, out = [];\n\
+    const roots = [];\n\
     for (const region of ['row', 'detail']) {\n\
       const all = [...doc.querySelectorAll(`[data-props=\"${region}\"]`)].filter(e => shown(e.getBoundingClientRect()));\n\
       const root = all.find(e => e.getAttribute('aria-selected') === 'true') || (region === 'detail' ? all[0] : null);\n\
       if (!root) continue;\n\
+      roots.push({ region, root });\n\
+\n\
+      const at = root.getBoundingClientRect(), inside = (r) => { const mid = r.left + r.width / 2; return shown(r) && mid >= at.left && mid <= at.right; };\n\
+      const part = region === 'detail' && [...root.querySelectorAll('[data-props=\"part\"]')].find(e => inside(e.getBoundingClientRect()));\n\
+      if (part) roots.push({ region: 'part', root: part, name: part.dataset.propsName });\n\
+    }\n\
+    for (const { region, root, name } of roots) {\n\
       const R = root.getBoundingClientRect(), found = new Map();\n\
       const first = new Map();\n\
       for (const el of root.querySelectorAll('[data-prop]')) {\n\
         const r = placeOf(el), mid = r.left + r.width / 2;\n\
-        if (!shown(r) || mid < R.left || mid > R.right || el.querySelector('[data-prop]')) continue;\n\
+        if (!shown(r) || mid < R.left || mid > R.right || el.querySelector('[data-prop]') || el.closest('[data-props]') !== root) continue;\n\
         const key = el.dataset.prop, item = el.closest('[data-prop-each]'), set = item?.dataset.propEach || '';\n\
         let up = 0;\n\
         if (item) {\n\
@@ -93198,7 +93241,7 @@ return (async () => {\n\
  \n\
       const slots = [...found.values()], edge = Math.min(...slots.map(s => s.x));\n\
       for (const s of slots) s.x -= edge;\n\
-      if (slots.length) out.push({ region, w: Math.max(1, R.width - 2 * edge), slots, sets: Object.fromEntries([...first].map(([k, v]) => [k, v.items.size])) });\n\
+      if (slots.length) out.push({ region, name, w: Math.max(1, R.width - 2 * edge), slots, sets: Object.fromEntries([...first].map(([k, v]) => [k, v.items.size])) });\n\
     }\n\
     return out;\n\
   };\n\
@@ -93318,19 +93361,19 @@ return (async () => {\n\
       const rest = Math.round(100 * (w - x) / w);\n\
       return `<div class=\"flex flex-wrap items-center gap-1\">${h}${rest > 3 ? `<span aria-hidden=\"true\" style=\"flex:${rest} 1 0\"></span>` : ''}</div>`;\n\
     };\n\
-    const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'] };\n\
+    const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'], part: ['ph-square-split-horizontal', 'Beside it'] };\n\
     const draw = () => {\n\
       if (dead) return;\n\
       regions = measure(win);\n\
       const it = item?.() || null;\n\
       slots = slotsFor(model(), it, filled);\n\
-      const next = JSON.stringify([it?.kind, it?.fill, slots, regions.map(r => [r.region, Math.round(r.w), r.sets, r.slots.map(s => [s.key, s.n, Math.round(s.x / 8), Math.round(s.y / 8), Math.round(s.w / 8), Math.round(s.h / 8)])])]);\n\
+      const next = JSON.stringify([it?.kind, it?.fill, slots, regions.map(r => [r.region, r.name, Math.round(r.w), r.sets, r.slots.map(s => [s.key, s.n, Math.round(s.x / 8), Math.round(s.y / 8), Math.round(s.w / 8), Math.round(s.h / 8)])])]);\n\
       if (next === sig) return;\n\
       sig = next;\n\
       const was = open; closeTip();\n\
       host.hidden = !regions.length;\n\
       host.innerHTML = regions.map(r => {\n\
-        const [icon, name] = REGION[r.region];\n\
+        const [icon, says] = REGION[r.region], name = esc(r.name || says);\n\
         let html = '', set = '';\n\
         for (const l of lines(r)) {\n\
           if (l.each !== set) { if (set) html += '</div></div>'; set = l.each;\n\
