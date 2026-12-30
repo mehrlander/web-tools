@@ -24095,7 +24095,7 @@
 
 ["comment",[
 "The Writers tab: one row per writer, and the paths written to main directly,",
-"both public, so read like any docs CSV."
+"then joined to authorized deployment records by key."
 ],[],[]],
 
 ["comment","A machine's other work is drawn on other tabs: one of its own, and its scheduled tasks.",[],[]],
@@ -26252,7 +26252,7 @@
 ]],
 ["lib/alpineComponents/map-watch.js",[
 ["header",[
-"map-watch.js: the Map's Ways in, Public and Emails tabs (map.js, MAP_PARTS), in a file of their own.",
+"map-watch.js: the Map's Ways in, Concerns, Public and Emails tabs (map.js, MAP_PARTS), in a file of their own.",
 "The ways someone else's code reaches a machine, and the last scan's findings.",
 "",
 "Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
@@ -26304,6 +26304,8 @@
 "needs, narrowed, or kept on purpose. A row with none has no decision,",
 "and says so."
 ],[],[]],
+
+["comment","The assessment stands alone. Only a request for the related paths needs the trigger registry.",[],[]],
 
 ["comment","so Alpine reads its thousands of rows as they are",[],[]],
 
@@ -27142,6 +27144,17 @@
 ],[],[]],
 
 ["comment","Forget what readOnce kept, and drop an answer still on its way.",[],[]],
+
+["comment",[
+"Public rows describe supported roles. Only an authorized reader can",
+"replace a role by key or add a deployment-specific row. Never seed",
+"these answers in the public source cache or pass a token to hubGh."
+],[],[]],
+
+["comment",[
+"A partial join can make a writer appear to have a different",
+"credential or destination. Fall back as a group if any read fails."
+],[],[]],
 
 ["comment",[
 "The same for a subject the reader picks: `key` names it, the member",
@@ -140012,6 +140025,12 @@
 
 ["comment","What the shell does before it announces a crawl: the page's copy is what was saved.",[],[]]
 ]],
+["node/test/map-deployment.test.mjs",[
+["header",[
+"Public definitions and private rows have the same keys. Exercise both",
+"readers in one mounted Map so a late reply cannot restore private state."
+],[],[]]
+]],
 ["node/test/map-draws-once.test.mjs",[
 ["header",[
 "A Map list is built once for a drawing. A row that asks a question of the whole",
@@ -143260,6 +143279,11 @@
 ],[],[]]
 ]],
 ["node/test/page-reach.test.mjs",[
+["comment",[
+"The committed components index is regenerated on main. Exercise the",
+"branch’s actual tab-to-file mapping before the new tab reaches main."
+],[],[]],
+
 ["comment","A file drawing tabs of both the Map and the Context view is shared by the two.",[],[]]
 ]],
 ["node/test/page-report.test.mjs",[

@@ -64,7 +64,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 5564,
-   "bytes": 323670,
+   "bytes": 323682,
    "tests": 138,
    "reads": [
     "state/activity.json",
@@ -1869,17 +1869,17 @@
    "path": "lib/alpineComponents/map-icons.js",
    "layer": "component",
    "family": "alpineComponents/map-icons",
-   "lines": 574,
-   "bytes": 42782,
+   "lines": 583,
+   "bytes": 43110,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 37247,
-     "gz": 9608
+     "raw": 37602,
+     "gz": 9709
     },
     "lib": {
-     "raw": 37247,
-     "gz": 9608
+     "raw": 37602,
+     "gz": 9709
     }
    },
    "reads": [
@@ -2039,17 +2039,17 @@
    "path": "lib/alpineComponents/map-reach.js",
    "layer": "component",
    "family": "alpineComponents/map-reach",
-   "lines": 788,
-   "bytes": 56366,
+   "lines": 802,
+   "bytes": 57305,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 49998,
-     "gz": 12814
+     "raw": 50987,
+     "gz": 13051
     },
     "lib": {
-     "raw": 49998,
-     "gz": 12814
+     "raw": 50987,
+     "gz": 13051
     }
    },
    "reads": [
@@ -2062,17 +2062,17 @@
    "path": "lib/alpineComponents/map-registries.js",
    "layer": "component",
    "family": "alpineComponents/map-registries",
-   "lines": 1077,
-   "bytes": 78050,
+   "lines": 1078,
+   "bytes": 78163,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 69969,
-     "gz": 16330
+     "raw": 70091,
+     "gz": 16349
     },
     "lib": {
-     "raw": 69969,
-     "gz": 16330
+     "raw": 70091,
+     "gz": 16349
     }
    },
    "reads": [
@@ -2106,17 +2106,17 @@
    "path": "lib/alpineComponents/map-set.js",
    "layer": "component",
    "family": "alpineComponents/map-set",
-   "lines": 387,
-   "bytes": 29247,
+   "lines": 404,
+   "bytes": 30424,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 24074,
-     "gz": 6528
+     "raw": 25287,
+     "gz": 6824
     },
     "lib": {
-     "raw": 24074,
-     "gz": 6528
+     "raw": 25287,
+     "gz": 6824
     }
    },
    "reads": [
@@ -2289,20 +2289,21 @@
    "path": "lib/alpineComponents/map-watch.js",
    "layer": "component",
    "family": "alpineComponents/map-watch",
-   "lines": 471,
-   "bytes": 38868,
+   "lines": 643,
+   "bytes": 48566,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 36306,
-     "gz": 9438
+     "raw": 44575,
+     "gz": 11275
     },
     "lib": {
-     "raw": 36306,
-     "gz": 9438
+     "raw": 44575,
+     "gz": 11275
     }
    },
    "reads": [
+    "data/design/concerns.json",
     "data/design/triggers.csv",
     "state/watch.json"
    ]
@@ -2335,17 +2336,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 1648,
-   "bytes": 102969,
+   "lines": 1682,
+   "bytes": 104859,
    "tests": 43,
    "bundle": {
     "app": {
-     "raw": 72724,
-     "gz": 19560
+     "raw": 74346,
+     "gz": 19972
     },
     "lib": {
-     "raw": 72724,
-     "gz": 19560
+     "raw": 74346,
+     "gz": 19972
     }
    },
    "reads": [
@@ -8604,7 +8605,7 @@
    "family": "scripts:node/build",
    "lines": 463,
    "bytes": 24005,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:components-index"
   },
   {
@@ -8792,7 +8793,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 84,
-   "bytes": 4572,
+   "bytes": 4580,
    "tests": 56,
    "invocation": "imported"
   },
