@@ -16141,10 +16141,10 @@ const registerFab = function() {\n\
 \n\
 \n\
       footerLift: 0,\n\
+ \n\
 \n\
- \n\
- \n\
-      get launchLift() {\n\
+\n\
+      get panelLift() {\n\
         if (!this.bottom) return this.footerLift;\n\
         return Math.round(this.winH * this.bottomPct / 100);\n\
       },\n\
@@ -16152,7 +16152,7 @@ const registerFab = function() {\n\
       winH: high || window.innerHeight || 0,\n\
  \n\
  \n\
- \n\
+\n\
       subjectFoot: '',\n\
 \n\
 \n\
@@ -17336,7 +17336,7 @@ const registerFab = function() {\n\
  \n\
 \n\
       _dragLimits() {\n\
-        const size = 56, edge = this.HOME, m = this.padOn ? this.PAD_ROOM : 0, lift = this.launchLift;\n\
+        const size = 56, edge = this.HOME, m = this.padOn ? this.PAD_ROOM : 0, lift = this.footerLift;\n\
         return {\n\
           x: [-(window.innerWidth - size - edge) + m, edge - m],\n\
           y: [-(window.innerHeight - size - edge - lift) + m, edge - m],\n\
@@ -17429,7 +17429,7 @@ const registerFab = function() {\n\
         if (this.tuckNow) return 'transform:none';\n\
         const c = this.dropCentred ? this.dropShift : null;\n\
 \n\
-        const lift = this.launchLift, foot = this.footTick >= 0 && !this.bottom && (this.subjectFoot || (lift && getComputedStyle(document.body).getPropertyValue('--fab-bottom').trim()));\n\
+        const lift = this.footerLift, foot = this.footTick >= 0 && (this.subjectFoot || (lift && getComputedStyle(document.body).getPropertyValue('--fab-bottom').trim()));\n\
         return (foot ? `--fab-bottom:calc(${foot} + ${lift}px);` : lift ? `--fab-bottom:${this.HOME + lift}px;` : '') + `transform:translate(${this.x + (f ? f.dx : 0) + (c ? c.dx : 0)}px,${this.yShown + (f ? f.dy : 0) + (c ? c.dy : 0)}px)`;\n\
       },\n\
  \n\
@@ -79517,7 +79517,7 @@ window.FabTuck = {\n\
  \n\
 \n\
         const foot = !lift && open && this.deckFloor();\n\
-        this.peekLift = foot ? Math.max(0, foot - this.launchLift) + 12 : lift;\n\
+        this.peekLift = foot ? Math.max(0, foot - this.footerLift) + 12 : lift;\n\
         if (look !== this._lookDoc) this._lookWatch(look);\n\
       },\n\
     };\n\
