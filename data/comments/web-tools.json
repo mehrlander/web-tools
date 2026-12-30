@@ -149687,7 +149687,9 @@
 
 ["comment",[
 "{command: [[argument, required]]}: from the parser() of a script that has one,",
-"else from COMMANDS, a list of flags with no word for which it requires."
+"where * is what the script takes before a command, or takes at all with none;",
+"else from COMMANDS, a list of flags with no word for which it requires, which",
+"may follow the words the command cannot do without."
 ],[],[]]
 ]],
 ["node/test/search-groups.test.mjs",[
@@ -182926,6 +182928,8 @@
 
 ["comment","noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)",[],[]],
 
+["comment","copied without skills/hooks, --help is argparse's",[],[]],
+
 ["docstring","web-tools-private checkouts near this one, nearest first.",[],[]],
 
 ["docstring","The short id a sessions index pairs with a cloud id, or None.",[],[]],
@@ -185174,6 +185178,8 @@
 "python/showing.py imports this file for the hint it prints beside a link to a",
 "page that takes look links."
 ],["docs/components.csv"],[]],
+
+["comment","copied without skills/hooks, --help is argparse's",[],[]],
 
 ["comment",[
 "These open on their literal text and look back from there. With the lookbehind",
@@ -191050,6 +191056,8 @@
 "    x.py --help             what the script does, and its commands",
 "    x.py <command> --help   that command alone",
 "",
+"A script with no commands has every row under *.",
+"",
 "Columns: command (* for the whole script), name, required, text. A name is an",
 "argument, with `required` yes or no, or one of does, run, prints, changes and",
 "refuses, with `required` blank.",
@@ -192522,6 +192530,8 @@
 
 ["comment","A hook loads this file by its path, which leaves its folder off sys.path.",[],[]],
 
+["comment","copied without skills/hooks, --help is argparse's",[],[]],
+
 ["comment","seconds main_records() may take in all; the hooks that call it are stopped at 5",[],[]],
 
 ["comment","seconds one question to GitHub may take",[],[]],
@@ -193562,6 +193572,8 @@
 ],[],[]],
 
 ["comment","Fetched alone, by a session without the plugin.",[],[]],
+
+["comment","fetched alone, as above",[],[]],
 
 ["comment","What an edit's note says it is for: the text is wrong, or it reads poorly.",[],[]],
 

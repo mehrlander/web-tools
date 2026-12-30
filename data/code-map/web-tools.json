@@ -2157,16 +2157,16 @@
    "layer": "component",
    "family": "alpineComponents/map-skills",
    "lines": 1387,
-   "bytes": 100417,
+   "bytes": 100468,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 85265,
-     "gz": 22020
+     "raw": 85316,
+     "gz": 22039
     },
     "lib": {
-     "raw": 85265,
-     "gz": 22020
+     "raw": 85316,
+     "gz": 22039
     }
    },
    "reads": [
@@ -9686,8 +9686,8 @@
    "path": "python/cite.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 284,
-   "bytes": 12655,
+   "lines": 296,
+   "bytes": 12956,
    "tests": 5,
    "invocation": "npm:cite"
   },
@@ -9893,8 +9893,8 @@
    "path": "python/look-link.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 925,
-   "bytes": 43920,
+   "lines": 937,
+   "bytes": 44243,
    "tests": 8,
    "invocation": "imported"
   },
@@ -10406,8 +10406,8 @@
    "path": "skills/hooks/script_guide.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 54,
-   "bytes": 2375,
+   "lines": 56,
+   "bytes": 2464,
    "tests": 1,
    "invocation": "none found"
   },
