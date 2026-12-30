@@ -1,0 +1,65 @@
+{
+  "schema": "flow/1",
+  "title": "Find",
+  "repo": "mehrlander/web-tools",
+  "source": {
+    "path": "skills/find/SKILL.md",
+    "section": "Process"
+  },
+  "actors": [
+    {
+      "id": "skill",
+      "label": "find",
+      "icon": "ph-sparkle"
+    }
+  ],
+  "steps": [
+    {
+      "id": "gather",
+      "actor": "skill",
+      "label": "Gather",
+      "gloss": "Start with links already in this conversation.",
+      "more": "Run `git pull --ff-only origin main` in web-tools-private and home; where web-tools-private is not checked out, attach it as session-logging describes. Search the places below, starting with those that hold the kind of item asked for. When a term finds too little, try the subject's other names. For a single item, stop when it is found. | Place | Search | | --- | --- | | Files, inquiry records and user calls (questions filed for the owner) | `git grep -il <term> origin/main` in web-tools, web-tools-private and home, after a `git fetch origin main` in web-tools | | Claude Code, Codex and Gemini sessions | web-tools-private's `sessions/tools/search.py --grep <term> --limit 100`. When the request offers no distinctive phrase, or `--grep` finds nothing, run it with `--like \"<the request, with its subject named>\"` and read ten rows. Do not grep the session files: many keep turns in separate files | | Chats in claude.ai, ChatGPT and the Gemini app | `mehrlander/chat-histories`: first `annotations/searches/`, a log per subject already searched, then its `search-chats` skill. Without that repository, titles and tags in home's `chron/chat-catalog.json` | | Pull requests, for work not yet on `main` | `gh api -X GET search/issues -f q='<term> is:pr user:mehrlander'` |\n- `--grep` prints only the newest matching turn of each session. For an earlier turn, narrow with `--since` and `--until`.\n- The `Claude-Session` or `Codex-Session` line in a pull request's head commit names its session. For a Gemini pull request, search for the branch with `search.py --calls <branch>`.",
+      "artifacts": [
+        {
+          "kind": "skill",
+          "label": "session-logging",
+          "path": "skills/session-logging/SKILL.md"
+        },
+        {
+          "kind": "skill",
+          "label": "user calls",
+          "path": "skills/user-calls/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "link-each-item",
+      "actor": "skill",
+      "label": "Link each item",
+      "gloss": "Link each item by the table in showing.",
+      "more": "For a session, add the claude.ai link `search.py` prints under its row.",
+      "artifacts": [
+        {
+          "kind": "skill",
+          "label": "showing",
+          "path": "skills/showing/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "log-the-find",
+      "actor": "skill",
+      "label": "Log the find",
+      "gloss": "Log the find on the Finds page with `finds.py`: `finds.py add \"<summary>\" --ask \"<the owner's words>\"`, plus `--hit <kind> <url> \"<title>\"` for each of the first five items.",
+      "more": "`<kind>` is one of the `KINDS` in `finds.py`, such as `session`, `chat`, `pr` or `file`. When web-tools-private's `lists/finds.json` already holds the request, run `finds.py again <its id>` instead.",
+      "artifacts": [
+        {
+          "kind": "script",
+          "label": "finds.py",
+          "path": "skills/find/finds.py"
+        }
+      ]
+    }
+  ]
+}

@@ -18,7 +18,7 @@ const makeStore = (files = {}) => scratchRepo({ origin: true, at: path.join(scra
 const SAVES = {
   'note.py': ['notes/note.py', ['add', 'acme/x', 'Second.', '--author', 'claude/a'], 'notes/notes.jsonl', (t) => t.trim().split('\n').length],
   'board.py': ['notes/board.py', ['post', 'Another post', '--persona', 'P'], 'lists/board.json', (t) => JSON.parse(t).items.length],
-  'finds.py': ['find-session/finds.py', ['add', 'New', '--ask', 'Which?'], 'lists/finds.json', (t) => JSON.parse(t).items.length],
+  'finds.py': ['find/finds.py', ['add', 'New', '--ask', 'Which?'], 'lists/finds.json', (t) => JSON.parse(t).items.length],
 };
 const run = (store, script, args, env = GIT_ENV) => spawnSync('python3', [path.join(repoRoot, 'skills', script), ...args],
   { cwd: store.dir, encoding: 'utf8', env: { ...env, CLAUDE_PROJECT_DIR: store.dir, WEB_TOOLS_BOARD_REPO: 'acme/board' } });

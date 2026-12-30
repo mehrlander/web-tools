@@ -137,12 +137,12 @@ test('a group of matters names the documents they share in its tip', async () =>
     matters: [{ id: 'm1', title: 'One', why: 'W', status: 'open', updated: '2026-12-15', releases: [{ id: 'r-a', edits: [1] }] },
               { id: 'm2', title: 'Two', why: 'W', status: 'open', updated: '2026-12-14', releases: [{ id: 'r-a', edits: [2] }] }],
     edits: (m, rid) => m.releases.find((x) => x.id === rid)?.edits ?? null,
-    releases: [{ id: 'r-a', status: 'held', file: 'mehrlander/web-tools:skills/find-session/SKILL.md' }],
+    releases: [{ id: 'r-a', status: 'held', file: 'mehrlander/web-tools:skills/find/SKILL.md' }],
     counts: [{ edit: 1, added: 1, removed: 0 }, { edit: 2, added: 1, removed: 0 }] });
   try {
     d.openFloor('matters');
     const mark = await until(() => host.querySelector('[data-fab-matter-group] [data-fab-matter-holds]'), 'the two matters in one group');
-    assert.equal(mark.getAttribute('data-title-tip'), '2 propositions have edits held on the same document: find-session skill');
+    assert.equal(mark.getAttribute('data-title-tip'), '2 propositions have edits held on the same document: find skill');
     const part = Alpine.$data(host.querySelector('[data-fab-floor-part="matters"]'));
     assert.equal(part.mattersGroupTip({ items: [1, 2], shared: [1, 2, 3, 4], docs: ['a', 'b', 'c', 'd'] }), '2 propositions have edits held on the same documents: 4 documents', 'a count past three names');
   } finally { unstub(); host.remove(); await tick(2); }

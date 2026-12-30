@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """inquiry_check.py: find related inquiry records and list where records disagree with GitHub.
 
-An inquiry record is a Markdown file in inquiries/ (the inquiries skill,
-skills/inquiries/SKILL.md, states its format). This script reads those files and
+An inquiry record is a Markdown or JSON file in inquiries/ (the inquiries skill,
+skills/inquiries/SKILL.md, states its format; inquiry_text.py reads the JSON one
+as that Markdown). This script reads those files and
 prints plain, sorted text, so two runs on the same tree and the same GitHub
 state print the same lines.
 
@@ -73,6 +74,10 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
+# A hook loads this file by its path, which leaves its folder off sys.path.
+sys.path.append(str(Path(__file__).resolve().parent))
+from inquiry_text import as_markdown, chosen  # noqa: E402
+
 REPO = "mehrlander/web-tools"
 SECTIONS = ["Where things stand", "Questions", "Starting material", "Prior discussion",
             "Positions", "Decisions", "Landing", "Related", "Progress log"]
@@ -80,7 +85,7 @@ PR_LINK = re.compile(r"github\.com/(mehrlander/[\w.-]+)/pull/(\d+)")
 PR_TEXT = re.compile(r"(?:\bweb-tools#|\bPR |(?<![\w-])#)(\d{3,5})\b")
 MD_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
 STATE = re.compile(r"\b(merged|closed|open draft|open|draft)\b", re.I)
-REL = re.compile(r"\]\(([\w.-]+-[0-9a-z]{6})\.md\)")
+REL = re.compile(r"\]\(([\w.-]+-[0-9a-z]{6})\.(?:md|json)\)")
 PATH = re.compile(r"`([\w./-]+/[\w.-]+)`|github\.com/mehrlander/[\w.-]+/blob/[^/\s)]+/([^\s)#]+)")
 DATE = re.compile(r"^- (\d{4}-\d{2}-\d{2})")
 MAIN_WAIT = 2.0  # seconds main_records() may take in all; the hooks that call it are stopped at 5
@@ -149,10 +154,6 @@ def root_dir(given):
     return found[0] if found else top
 
 
-def parse(path):
-    return parse_text(path.read_text(encoding="utf-8"), path.name)
-
-
 def front_value(v):
     """A front matter value: without the quotes around it or a comment after it,
     and with a # that is part of a word or of a quoted text."""
@@ -172,6 +173,7 @@ def day(line):
 
 
 def parse_text(text, name):
+    text = as_markdown(text)
     m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
     front = {}
     if m:
@@ -218,9 +220,19 @@ def open_calls(root):
     return out
 
 
+def parsed(name, read):
+    """[the record], or [] with a line on stderr for one that does not parse."""
+    try:
+        return [parse_text(read(), name)]
+    except (KeyError, TypeError, ValueError) as e:
+        print(f"inquiry_check: {name} is left out, as it could not be read: {e}", file=sys.stderr)
+        return []
+
+
 def records(root):
     d = inquiry_dir(root)
-    return [parse(p) for p in sorted(d.glob("*.md"))]
+    names = chosen(p.name for p in d.iterdir() if p.is_file()) if d.is_dir() else []
+    return [r for n in names for r in parsed(n, lambda: (d / n).read_text(encoding="utf-8"))]
 
 
 def main_records(root, deadline=None):
@@ -253,8 +265,8 @@ def main_records(root, deadline=None):
     try:
         # One commit for both reads, as a fetch may still be moving the ref.
         tip = read("rev-parse", "-q", "--verify", "refs/remotes/origin/main^{commit}").decode().strip()
-        listed = [p for p in read("ls-tree", "-z", "--name-only", tip, "inquiries/", "tracker/inquiries/")
-                  .decode("utf-8", "replace").split("\0") if p.endswith(".md")]
+        listed = chosen(read("ls-tree", "-z", "--name-only", tip, "inquiries/", "tracker/inquiries/")
+                        .decode("utf-8", "replace").split("\0"))
         listed = [p for p in listed if p.startswith("inquiries/")] or listed
         out = read("cat-file", "--batch", data="".join(f"{tip}:{p}\n" for p in listed).encode())
         recs, at = [], 0
@@ -262,7 +274,7 @@ def main_records(root, deadline=None):
             end = out.index(b"\n", at)
             size = int(out[at:end].split()[2])
             body = out[end + 1:end + 1 + size].decode("utf-8", "replace").replace("\r\n", "\n")
-            recs.append(parse_text(body, p.rsplit("/", 1)[-1]))
+            recs += parsed(p.rsplit("/", 1)[-1], lambda: body)
             at = end + size + 2
         return recs or records(root)
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
@@ -430,7 +442,7 @@ def drafts(recs, today, session=None, progs=None, status="draft"):
             if not who or session_key(who) != session_key(session):
                 continue
         when, age = last_logged(r, today)
-        rows.append({"id": r["id"], "title": r["title"], "program": r["front"].get("program", ""),
+        rows.append({"id": r["id"], "file": r["file"], "title": r["title"], "program": r["front"].get("program", ""),
                      "logged": when, "age": age})
     rows.sort(key=lambda x: (-(10**6 if x["age"] is None else x["age"]), x["id"]))
     return rows
@@ -592,7 +604,7 @@ def nexts(recs, session, progs):
         text = next_step(r)
         if names_session(r, text, session, progs):
             goal = re.sub(r"^Goal:\s*", "", r["goal"]).strip()
-            rows.append({"id": r["id"], "title": r["title"], "goal": goal, "next": text})
+            rows.append({"id": r["id"], "file": r["file"], "title": r["title"], "goal": goal, "next": text})
     return rows
 
 
@@ -632,7 +644,8 @@ def state(recs, days, offline, today, calls=None):
         probs += heading_problems(r["order"])
         for target in sorted(links[r["id"]]):
             if target not in ids:
-                probs.append(f"link: {target}.md is not among the inquiry records")
+                name = target + (".md" if f"]({target}.md)" in r["text"] else ".json")
+                probs.append(f"link: {name} is not among the inquiry records")
             elif target in named[r["id"]] and r["id"] not in links[target]:
                 probs.append(f"reciprocal: {target} does not link back")
         listed = r["sections"].get("Decisions", "")

@@ -149,6 +149,7 @@ test('git-backed client serves trees, UTF-8 contents, blobs, commits, compare sh
   const readme = await client.get('README.md');
   assert.equal(readme.text, '# Root — café\nline two\n');
   assert.equal(await client.rawText('README.md'), readme.text);
+  assert.equal(new TextDecoder().decode(await client.rawBytes('README.md')), readme.text);
   const contentsFile = await client.req('contents/README.md?ref=main');
   assert.equal(contentsFile.encoding, 'base64');
   assert.equal(Buffer.from(contentsFile.content, 'base64').toString('utf8'), readme.text);

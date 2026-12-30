@@ -12,6 +12,7 @@ import { repoRoot } from '../repo-root.mjs';
 import { runLib } from './bootstrap.mjs';
 import { py as python } from './python.mjs';
 import { GIT_ENV, git, put, scratchRepo } from './scratch-git.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const CHECK = path.join(repoRoot, 'skills', 'inquiries', 'inquiry_check.py');
@@ -51,10 +52,10 @@ const call = (slug, extra = {}) => ({
 // A store repo: the record in the older tracker/inquiries/ layout, which the
 // script still reads, and `calls` in user-calls/ on main, its clone parked on
 // another branch.
-function store(calls = {}, { record = RECORD, programs = [{ name: 'content' }, { name: 'alignment' }] } = {}) {
+function store(calls = {}, { record = RECORD, files = { [`tracker/inquiries/${RID}.md`]: record }, programs = [{ name: 'content' }, { name: 'alignment' }] } = {}) {
   const repo = scratchRepo({ origin: true, files: {
     '.web-tools.json': { 'user-calls': 'user-calls', programs },
-    [`tracker/inquiries/${RID}.md`]: record,
+    ...files,
     'user-calls/.keep': '',
     ...Object.fromEntries(Object.entries(calls).map(([slug, c]) => [`user-calls/a710e806-${slug}.json`,
       { id: `a710e806-${slug}`, status: 'open', created: '2026-12-02T00:00:00Z', ...c }])),
@@ -100,7 +101,7 @@ test('add refuses a record not on main or a question it does not hold, and files
   const dir = store();
   let r = run(dir, ['add'], JSON.stringify(call('gone', { inquiry_record: 'call-shape-zzz999' })));
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /no record inquiries\/call-shape-zzz999\.md on main/);
+  assert.match(r.stderr, /no record inquiries\/call-shape-zzz999, \.json or \.md, on main/);
   r = run(dir, ['add'], JSON.stringify(call('third', { inquiry_record: `${RID}#2,3` })));
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /has no question 3 under ## Questions/);
@@ -109,6 +110,21 @@ test('add refuses a record not on main or a question it does not hold, and files
   assert.match(git(dir, 'show', 'origin/main:user-calls/a710e806-fine.json'), /"inquiry_record": "call-shape-abc123#1,2"/);
   assert.equal('program' in JSON.parse(git(dir, 'show', 'origin/main:user-calls/a710e806-fine.json')), false,
     'the inquiry program is derived, not copied into the call');
+});
+
+test('a record kept as data serves add and brief as its Markdown does, and one that does not parse is named', () => {
+  const data = (text) => ({ files: { [`inquiries/${RID}.json`]: text, [`inquiries/${RID}.md`]: '---\nid: old\n---\n' } });
+  let dir = store({}, data(print(toData(RECORD))));
+  let r = run(dir, ['add'], JSON.stringify(call('third', { inquiry_record: `${RID}#3` })));
+  assert.match(r.stderr, /has no question 3 under ## Questions/);
+  r = run(dir, ['add'], JSON.stringify(call('fine', { inquiry_record: `${RID}#1,2` })));
+  assert.equal(r.status, 0, r.stderr);
+  const brief = run(dir, ['brief']).stdout;
+  assert.ok(brief.includes(`**[${RID}](https://mehrlander.github.io/web-tools/pages/inquiry.html#id=${RID})**: How a call is shaped`), brief);
+  dir = store({}, data('{bad'));
+  r = run(dir, ['add'], JSON.stringify(call('fine', { inquiry_record: RID })));
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /call-shape-abc123\.json on main could not be read/);
 });
 
 test('add requires a canonical program directly or through the inquiry', () => {

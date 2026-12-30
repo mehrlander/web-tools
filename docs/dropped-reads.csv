@@ -9,7 +9,7 @@ lib/gh-api.js,1
 lib/gh-boot.js,2
 lib/kits/activity-crawl.js,6
 lib/kits/annotate.js,1
-lib/kits/fab-links.js,3
+lib/kits/fab-links.js,1
 lib/kits/fab-refs.js,1
 lib/kits/fab-search.js,1
 lib/kits/look.js,1

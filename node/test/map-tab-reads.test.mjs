@@ -531,7 +531,7 @@ test('Model draws the page as a tree of named rows, and a tap says what one is',
   const m = await open('model', { host: '', files: committed(...UI) });
   const rows = () => [...m.el.querySelectorAll('[data-diagram="map-model-tree"] [data-row]')];
   await until(() => rows().length > 20, 'the tree');
-  assert.match(words(m.el.querySelector('[data-diagram="map-model-tree"]')), /^Shell.*Page.*Frame.*Body.*Object.*Collection.*Item.*Arrangement.*Host.*Overlay/);
+  assert.match(words(m.el.querySelector('[data-diagram="map-model-tree"]')), /^Shell.*Page.*Pattern.*Single object.*Host.*Part.*Frame.*Pane.*Object.*Simple.*Tool.*Collection.*Deck page$/);
   rows().find(r => r.dataset.row === 'body:source-beside').click();
   await until(() => m.part.modelSel === 'body:source-beside', 'the row tapped');
   m.done();
