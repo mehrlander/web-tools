@@ -74,7 +74,7 @@ test('buildCache carries a repo the crawl never visited, whole', () => {
   assert.deepEqual(Object.keys(next.repos).sort(), ['o/a', 'o/unseen']);
   assert.deepEqual(next.repos['o/unseen'], prev.repos['o/unseen'],
                    'history, hash and fetchedAt all untouched');
-  assert.deepEqual(C.cacheChanged(prev, next), true);   // o/a really did move
+  assert.deepEqual(C.changedRepos(prev, next), ['o/a']);   // o/a really did move
   assert.equal(next.repos['o/a'].config.v, 2);
 });
 
@@ -89,14 +89,14 @@ test('a visited repo with no manifest keeps a row with a null config', () => {
   assert.equal(Object.entries(next.repos).filter(([, e]) => e.config?.estate === true).length, 0);
 });
 
-test('cacheChanged ignores timestamps, catches hash and membership', () => {
+test('changedRepos ignores timestamps, catches hash and membership', () => {
   const a = C.buildCache(null, { 'o/a': { config: { v: 1 } } }, 't0');
   const sameContent = C.buildCache(a, { 'o/a': { config: { v: 1 } } }, 't1');
-  assert.equal(C.cacheChanged(a, sameContent), false); // only fetchedAt moved
+  assert.deepEqual(C.changedRepos(a, sameContent), []); // only fetchedAt moved
   const changed = C.buildCache(a, { 'o/a': { config: { v: 2 } } }, 't2');
-  assert.equal(C.cacheChanged(a, changed), true);
+  assert.deepEqual(C.changedRepos(a, changed), ['o/a']);
   const added = C.buildCache(a, { 'o/a': { config: { v: 1 } }, 'o/b': { config: {} } }, 't3');
-  assert.equal(C.cacheChanged(a, added), true);
+  assert.deepEqual(C.changedRepos(a, added), ['o/b']);
 });
 
 // ── The alignment grade rides this cache ───────────────────────────────────
@@ -131,7 +131,7 @@ test('a changed grade is a changed cache, even when the manifest did not move', 
   // is exactly the transition worth committing, and the config hash cannot see
   // it: nothing about the manifest changed.
   assert.equal(after.repos['me/a'].hash, before.repos['me/a'].hash, 'the manifest is identical');
-  assert.equal(C.cacheChanged(before, after), true);
+  assert.deepEqual(C.changedRepos(before, after), ['me/a']);
 });
 
 test('a grade does not push a config-history entry', () => {

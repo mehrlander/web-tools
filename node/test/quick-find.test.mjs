@@ -555,8 +555,8 @@ async function armPolicies() {
       'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'],
       'skills/agents': ['salt-critic.md'] } },
     [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'],
-      'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
-      'tracker/inquiries/materials': ['salt-notes.md'] } },
+      'inquiries': ['salt-or-sand-x1y2z3.json'],
+      'inquiries/materials': ['salt-notes.md'] } },
   });
   data._polAsked = false; data.pol_ = null;
   await data.ensurePolicies();
@@ -607,7 +607,7 @@ test('a plain name answers under Policies, Skills and Files, each hit under one 
   // A leftover task file has no heading of its own: it is a file like any other.
   assert.equal(by.tasks, undefined);
   assert.deepEqual(j(by.files.rows.map(r => r.path)).sort(),
-    ['docs/salted.md', 'skills/salt-water/notes.md', 'tracker/inquiries/materials/salt-notes.md', 'tracker/tasks/salt-the-roads-ab12cd.md']);
+    ['docs/salted.md', 'inquiries/materials/salt-notes.md', 'skills/salt-water/notes.md', 'tracker/tasks/salt-the-roads-ab12cd.md']);
   assert.equal(by.files.total, 4);
   // A hub skill opens its card on the Map's Skills tab, not the file.
   assert.equal(by.skills.rows[0].kind, 'go');
@@ -654,7 +654,7 @@ test('agents, inquiries and user calls get their own headings; an inquiry opens 
   assert.deepEqual(j(by.inquiries.rows.map(r => r.label)), ['salt-or-sand-x1y2z3']);
   assert.deepEqual(j(by.calls.rows.map(r => r.label)), ['ab12cd34-salt-wording']);
   // An inquiry's materials are files, not inquiries.
-  assert.ok(by.files.rows.some(r => r.path === 'tracker/inquiries/materials/salt-notes.md'));
+  assert.ok(by.files.rows.some(r => r.path === 'inquiries/materials/salt-notes.md'));
   const went = [];
   shell.goInquiries = (o) => went.push(o);
   data.act(by.inquiries.rows[0]);
@@ -881,6 +881,29 @@ test('a list answers by title above the items that hold the query, and opens its
   data.q = 'peeves';
   data.act(data.sections.find(s => s.id === 'lists').rows[2]);
   assert.deepEqual(went, ['peeves', 'to-do']);
+});
+
+test('the owner\'s own prompts and questions answer by their words, and open at the turn or in the floor panel', async () => {
+  FILES['lists/prompts.json'] = { title: 'Prompts', icon: 'chat-text', items: [
+    { session: 'd2c10576', created_at: '2026-12-26T23:57:12.221Z', text: 'Go ahead with the workbook' },
+    { session: '8873f981', created_at: '2026-12-26T23:54:27.723Z', text: 'Go ahead with the workbook' }] };
+  FILES['lists/questions.json'] = { title: 'Questions', icon: 'seal-question', items: [
+    { id: 'q-1', session: 'd2c10576', created_at: '2026-12-26T23:52:55.134Z', text: 'Is the workbook in?' }] };
+  await armLists();
+  LISTINGS[REGISTRY].push('prompts.json', 'questions.json');
+  data._listsNext = 0;
+  await data.ensureLists();
+  const went = [], rows = () => data.sections.find(s => s.id === 'lists').rows;
+  Object.assign(shell, { openLinkRoute: (r) => went.push(r.href), _fabData: () => ({ openFloor: (tab) => went.push(tab) }) });
+  try {
+    data.q = 'the workbook';
+    assert.deepEqual(j(rows().map(r => r.sub)), ['Prompts', 'Prompts', 'Questions']);
+    assert.equal(new Set(rows().map(r => r.key)).size, 3, 'the same words sent twice are two rows');
+    data.act(rows()[1]);
+    data.q = 'list:questions';
+    data.act(rows()[0]);
+    assert.deepEqual(went, ['?view=sessions&item=8873f981&itemtab=turns&at=2026-12-26T23%3A54%3A27.723Z', 'questions']);
+  } finally { delete shell.openLinkRoute; delete shell._fabData; data.q = ''; delete FILES['lists/prompts.json']; delete FILES['lists/questions.json']; }
 });
 
 test('list: names every list, list:frag narrows by title then items, and offers the Lists view', async () => {

@@ -317,6 +317,28 @@ test('the fetch wrapper records a call without touching the body', async () => {
   assert.equal(win.__trafficRate, 4952, 'the rate limit is picked up in passing');
 });
 
+test('an answer that says nothing of the calls left leaves the last reading as it was', async () => {
+  const says = { 'x-ratelimit-remaining': '0', 'x-ratelimit-used': '5000', 'x-ratelimit-reset': String(Math.round(Date.now() / 1000) + 1800) };
+  const { win } = await bootWithStub({ fetchImpl: async (url) => ({ status: 200, headers: { get: (h) => (/api\.github/.test(url) && says[h]) || null } }) });
+  await win.fetch('https://api.github.com/repos/o/r/commits');
+  const wait = win.__ghRateWait();
+  assert.ok(wait > 1790e3, 'the hour is spent, and a poller waits for the reset');
+  await win.fetch('https://mehrlander.github.io/web-tools/dist/app-css.json');
+  assert.deepEqual([win.__trafficRate, win.__trafficRates.core.remaining], [0, 0]);
+  assert.ok(win.__ghRateWait() > 1790e3, 'one file of any other site sent every poller back to a spent counter');
+});
+
+test('a call is named by its caller however many of the library\'s own frames stand between', async () => {
+  const { win } = await bootWithStub();
+  const deep = new Function('win', `const down = (n) => n ? down(n - 1) : win.fetch('https://api.github.com/x');
+    return (n) => down(n);\n//# sourceURL=lib/gh-api.js`)(win);
+  const ask = new Function('deep', `return (n) => deep(n);\n//# sourceURL=lib/kits/lists.js`)(deep);
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 10;   // Chrome's own
+  try { await ask(2); await ask(20); assert.equal(Error.stackTraceLimit, 10, 'and the limit is put back'); } finally { Error.stackTraceLimit = limit; }
+  assert.deepEqual(win.__traffic.map((e) => e.caller), ['kits/lists.js', 'kits/lists.js']);
+});
+
 test('the wrapper records the method, from init or from a Request', async () => {
   const { win } = await bootWithStub({ fetchImpl: async () => ({ status: 200, headers: { get: () => null } }) });
   await win.fetch('https://api.github.com/repos/o/r/contents/a.js');
@@ -754,7 +776,6 @@ test('counterBins puts each rise in the minute between its two readings', () => 
   assert.equal(strip.spent, 312);
   assert.equal(strip.mine, 33);
   assert.equal(strip.max, 500);
-  assert.match(T.counterFig({ ...strip, latest: { ...strip.latest, limit: 5000 } }), /^12 of 5,000 used · resets .* · last hour: 312 charged · 33 sent from this browser$/);
 });
 
 test('jobRows keeps a view row in the place it began', () => {

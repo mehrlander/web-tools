@@ -41,6 +41,7 @@ export default async function (page) {
     ].join('\n');
 
     store.gh = {
+      async recentFiles() { return []; },   // the sidebar's Recent list
       repo: 'mehrlander/home', ref: 'main',
       async get(p) {
         if (p === '.web-tools.json') return { text: JSON.stringify(MANIFEST) };

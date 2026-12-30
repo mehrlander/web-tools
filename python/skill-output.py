@@ -19,6 +19,7 @@ import html
 import json
 import re
 import sys
+import zoneinfo
 from pathlib import Path
 
 SCHEMA = "skill-output/1"
@@ -111,9 +112,32 @@ def auto_artifacts(bundle_dir, entry):
 
 def check_date(value):
     """Validate YYYY-MM-DD date string."""
-    if not DATE_RE.match(value):
+    if not is_date(value):
         raise SystemExit("invalid date (expected YYYY-MM-DD): %s" % value)
     return value
+
+
+def is_date(value):
+    """Whether value is a day the calendar has, written YYYY-MM-DD."""
+    try:
+        return bool(DATE_RE.match(value)) and bool(datetime.date.fromisoformat(value))
+    except ValueError:
+        return False
+
+
+def today():
+    """The owner's day. A cloud machine's clock is UTC, a day ahead by evening;
+    a machine without time zone data gives its own."""
+    try:
+        return datetime.datetime.now(zoneinfo.ZoneInfo("America/Los_Angeles")).date().isoformat()
+    except zoneinfo.ZoneInfoNotFoundError:
+        return datetime.date.today().isoformat()
+
+
+def check_unused(bundle_dir, replace):
+    """Stop before writing over an earlier bundle with this date and slug."""
+    if (bundle_dir / MANIFEST).exists() and not replace:
+        raise SystemExit("%s holds a bundle already; choose another slug, or pass --replace to write over it" % bundle_dir)
 
 
 def build_manifest(skill, slug, title, entry, date, session="", status="", inputs=None, artifacts=None):
@@ -137,12 +161,13 @@ def build_manifest(skill, slug, title, entry, date, session="", status="", input
 
 def cmd_init(args):
     """Create a bundle folder and output.json manifest."""
-    date = check_date(args.date or datetime.date.today().isoformat())
+    date = check_date(args.date or today())
     if args.status and args.status not in STATUSES:
         raise SystemExit("invalid status %r; expected one of %s" % (args.status, ", ".join(STATUSES)))
     root = find_private_root(args.root)
     entry = args.entry.replace("\\", "/").lstrip("/")
     bundle_dir = root / ROOT / args.skill / ("%s-%s" % (date, args.slug))
+    check_unused(bundle_dir, args.replace)
     bundle_dir.mkdir(parents=True, exist_ok=True)
     artifacts = parse_artifacts(args.artifact) if args.artifact else auto_artifacts(bundle_dir, entry)
     manifest = build_manifest(
@@ -206,7 +231,7 @@ def render_diff_html(template_text, old_text, new_text, label, sub="proposed cha
 
 def cmd_diff(args):
     """Render a show-diff HTML bundle and output.json manifest."""
-    date = check_date(args.date or datetime.date.today().isoformat())
+    date = check_date(args.date or today())
     if args.status and args.status not in STATUSES:
         raise SystemExit("invalid status %r; expected one of %s" % (args.status, ", ".join(STATUSES)))
     tpl_path = Path(args.template) if args.template else (REPO_ROOT / "skills" / "show-diff" / "assets" / "doc-diff.html")
@@ -228,6 +253,7 @@ def cmd_diff(args):
 
     root = find_private_root(args.root)
     bundle_dir = root / ROOT / "show-diff" / ("%s-%s" % (date, args.slug))
+    check_unused(bundle_dir, args.replace)
     write_lf(bundle_dir / "diff.html", rendered)
     artifacts = [
         {"path": "diff.html", "role": "primary", "label": "Self-contained HTML diff"},
@@ -285,8 +311,8 @@ def validate_manifest_file(manifest_path):
     date = data.get("date", "")
     slug = data.get("slug", "")
     skill = data.get("skill", "")
-    if isinstance(date, str) and date and not DATE_RE.match(date):
-        errs.append("%s: date %r does not match YYYY-MM-DD" % (label, date))
+    if isinstance(date, str) and date and not is_date(date):
+        errs.append("%s: date %r is not a YYYY-MM-DD day" % (label, date))
 
     bundle_dir = manifest_path.parent
     expected_folder = "%s-%s" % (date, slug)
@@ -369,6 +395,7 @@ def build_parser():
     p_init.add_argument("--input", action="append", default=[], help="Source input as addr=note (repeatable).")
     p_init.add_argument("--artifact", action="append", default=[], help="Artifact as path:role:label (repeatable).")
     p_init.add_argument("--root", help="Explicit web-tools-private checkout root.")
+    p_init.add_argument("--replace", action="store_true", help="Write over a bundle with the same date and slug.")
     p_init.set_defaults(func=cmd_init)
 
     p_diff = sub.add_parser("diff", help="Render a show-diff HTML bundle and output.json manifest.")
@@ -384,6 +411,7 @@ def build_parser():
     p_diff.add_argument("--input", action="append", default=[], help="Source input as addr=note (repeatable).")
     p_diff.add_argument("--root", help="Explicit web-tools-private checkout root.")
     p_diff.add_argument("--template", help="Override path to assets/doc-diff.html.")
+    p_diff.add_argument("--replace", action="store_true", help="Write over a bundle with the same date and slug.")
     p_diff.set_defaults(func=cmd_diff)
 
     p_val = sub.add_parser("validate", help="Validate one output.json, bundle folder, or skill-outputs/ tree.")

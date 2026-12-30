@@ -55,6 +55,6 @@ test('the strip names the document Approve approves, with its repository and pat
   assert.ok(kind.kind.icon && strip.querySelector('i.' + kind.kind.icon), 'under the mark of its kind');
   assert.equal(strip.querySelector('i.' + kind.kind.icon).getAttribute('aria-label'), kind.kind.one);
   const name = window.document.querySelector('[data-held-doc-strip] [data-held-doc-name]');
-  assert.match(name.textContent, /CLAUDE\.md\s+home:CLAUDE\.md/);
+  assert.match(name.textContent, /^\s*home:\s*CLAUDE\.md\s*$/, 'the address once');
   assert.equal(name.getAttribute('data-title-tip'), 'me/home:CLAUDE.md');
 });

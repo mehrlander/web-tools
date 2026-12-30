@@ -224,6 +224,23 @@ test('no code file calls the app a shell on window', () => {
   assert.deepEqual(files.filter(f => src(f).includes(name)), []);
 });
 
+test('no document calls the app or a framing page the shell', () => {
+  // The phrases the retired senses were written in. A shell that runs commands
+  // is the ordinary word, so a document that means one is named here. Files
+  // .gitattributes marks write-once keep the words they were written with, and
+  // docs.csv is read in place of docs/README.md, which is generated from it.
+  const old = /\b(?:app|toss|hosted|nested|framing|viewer)[ -]shell\b|\bthe[ \n]shell\b/i;
+  const ordinary = {
+    'docs/headless-vendoring.md': 'the command shell reaching a CDN',
+    'data/ui-units/README.md': 'defines `shell`, a value of the attribution column',
+    'data/ui-units/codebook.md': 'the UI unit whose key is `shell`',
+  };
+  const files = execFileSync('git', ['ls-files', '--', '*.md', 'docs/docs.csv', ':(exclude,attr:edit=write-once)*', ':(exclude,attr:edit=regenerated)*', ':!archive', ':!outside', ':!pages/drop', ':!docs/prototypes'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+  assert.ok(files.length > 100, 'the file list is empty or cut');
+  assert.ok(old.test('under the toss shell') && !old.test('a shell script'), 'the pattern reads the phrases');
+  assert.deepEqual(files.filter(f => old.test(src(f)) !== (f in ordinary)), [], 'say Web Tools, Toss Render or the framing page; a listed document with no use left comes off the list');
+});
+
 test('a refresh that fails is said, and the control is free again', async () => {
   const window = boot('lib/kits/view-declarations.js'), notes = [];
   window.__note = (e, o) => notes.push([e.message, o.why]);

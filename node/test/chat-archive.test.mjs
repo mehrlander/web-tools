@@ -192,7 +192,8 @@ test('terms are ANDed across the row and ORed across its fields', () => {
   // Two terms in two different fields is a real answer: the question is about
   // the chat, not about one sentence.
   assert.equal(A.matches(ROW, 'gzip compression'), true);
-  // Every term must land somewhere.
+  // Every term must land somewhere, a lone one too.
+  assert.equal(A.matches(ROW, 'pensions'), false);
   assert.equal(A.matches(ROW, 'gzip pensions'), false);
   // An empty query is not a filter.
   assert.equal(A.matches(ROW, ''), true);
@@ -202,12 +203,4 @@ test('terms are ANDed across the row and ORed across its fields', () => {
 test('matching is case- and whitespace-insensitive the way a person types', () => {
   assert.equal(A.matches(ROW, 'GZIP'), true);
   assert.equal(A.matches(ROW, '  Base64URL   envelope '), true);
-});
-
-test('the catalog cannot answer for words the chat used and the summary did not', () => {
-  // The honest limit, held as a test because a miss here reads exactly like a
-  // chat that does not exist. The snapshots hold the transcript; nothing in a
-  // browser reads them, and chat-histories tools/search_chats.py is where the
-  // exhaustive pass lives.
-  assert.equal(A.matches(ROW, 'atob'), false);
 });

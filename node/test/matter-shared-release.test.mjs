@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { scratchRepo, GIT_ENV } from './scratch-git.mjs';
+import { scratch, scratchRepo, GIT_ENV } from './scratch-git.mjs';
 
 const STORE = 'me/private';
 const DOC = 'One.\n\nTwo.\n\nThree.\n';
@@ -206,7 +206,7 @@ test('doc-hold.py apply --matter after both approvals writes only that matter\'s
   await approve(B_EDITS);
   const store = scratchRepo({ origin: true, files: { '.web-tools.json': '{}', [REL_PATH]: files.get(REL_PATH), [LOG_PATH]: files.get(LOG_PATH) } });
   for (const [m, want] of [['a-matter-aaaaaa', 'First.\n\nSecond.\n\nThree.\n'], ['b-matter-bbbbbb', 'One.\n\nTwo.\n\nThird.\n']]) {
-    const repo = scratchRepo({ origin: true, files: { 'docs/x.md': DOC } });
+    const repo = scratchRepo({ origin: true, files: { 'docs/x.md': DOC }, at: path.join(scratch('shared-'), 'me/widget') });
     const r = spawnSync('python3', ['-B', path.join(repoRoot, 'skills/documentation/doc-hold.py'), 'apply', REL.id, '--matter', m, '--store', path.join(store.dir, 'doc-holds')],
       { cwd: repo.dir, env: { ...GIT_ENV, DOC_DRAFTS_LOCAL: '1' }, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);

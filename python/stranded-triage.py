@@ -65,19 +65,29 @@ from pathlib import Path
 VERDICTS = ('landed', 'differs', 'moved', 'retired', 'stranded', 'unknown')
 
 
-def git(repo, *args):
-    """Run one git command in `repo`, returning stdout or '' on failure.
+class GitFailed(RuntimeError):
+    """A git read that did not answer, in git's own words."""
 
-    Failure is a normal answer here, not an error: a branch the clone does not
-    hold and a path with no history both come back empty, and the caller has a
-    verdict for each.
+
+def git(repo, *args, quiet=False):
+    """Run one git command in `repo`, returning stdout. A failure raises, since
+    an empty file list reads as a branch that holds nothing.
+
+    `quiet` is for the questions where failure is itself an answer, returned as
+    '': two histories with no merge base, a path no commit deleted, and an
+    origin that names no default branch.
     """
     try:
         r = subprocess.run(('git', '-C', str(repo)) + args,
                            capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.SubprocessError):
-        return ''
-    return r.stdout if r.returncode == 0 else ''
+    except (OSError, subprocess.SubprocessError) as e:
+        if quiet:
+            return ''
+        raise GitFailed('git %s: %s' % (args[0], 'no answer in 120 seconds'
+                                        if isinstance(e, subprocess.TimeoutExpired) else e)) from None
+    if r.returncode and not quiet:
+        raise GitFailed('git %s: %s' % (args[0], (r.stderr.strip().splitlines() or ['it failed'])[-1]))
+    return '' if r.returncode else r.stdout
 
 
 def tree(repo, ref):
@@ -101,7 +111,7 @@ def deleted_at(repo, ref, path):
     reports R and this returns nothing for the commonest retirement there is.
     """
     out = git(repo, 'log', '--no-renames', '--diff-filter=D',
-              '--format=%h %s', '-1', ref, '--', path)
+              '--format=%h %s', '-1', ref, '--', path, quiet=True)
     return out.strip()
 
 
@@ -136,7 +146,9 @@ def classify(path, tip_blob, base, base_blobs, base_basenames,
 
 def triage(repo, branch, base):
     """Every path `branch` touched that base does not hold identically."""
-    merge_base = git(repo, 'merge-base', base, branch).strip()
+    for ref in (base, branch):
+        git(repo, 'rev-parse', '--verify', ref + '^{commit}')      # a name that is not there has no merge base either
+    merge_base = git(repo, 'merge-base', base, branch, quiet=True).strip()
     if not merge_base:
         return None, 'no merge base with ' + base
     base_tree = tree(repo, base)
@@ -151,8 +163,10 @@ def triage(repo, branch, base):
     # so is the difference between `stranded` and `unknown` below.
     complete = git(repo, 'rev-parse', '--is-shallow-repository').strip() != 'true'
 
+    # --no-renames: looking for renames reads file contents, which a clone made
+    # with --filter=blob:none may not have. The `moved` verdict is made below.
     changed = [p for p in
-               git(repo, 'diff', '--name-only', '-z', merge_base + '...' + branch).split('\0') if p]
+               git(repo, 'diff', '--no-renames', '--name-only', '-z', merge_base + '...' + branch).split('\0') if p]
     tip = tree(repo, branch)
     rows = []
     for path in changed:
@@ -206,7 +220,7 @@ def from_cache(path, siblings, base_override):
 
 
 def default_base(repo):
-    head = git(repo, 'symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD').strip()
+    head = git(repo, 'symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD', quiet=True).strip()
     return head.replace('refs/remotes/', '') if head else 'origin/main'
 
 
@@ -238,29 +252,43 @@ def main(argv):
         ap.print_help()
         return 2
 
+    failed = apart = 0
     if a.deepen:
         for repo in {j[0] for j in jobs}:
-            if git(repo, 'rev-parse', '--is-shallow-repository').strip() == 'true':
-                print('deepening %s ...' % repo)
-                git(repo, 'fetch', '--unshallow', '-q')
+            try:
+                if git(repo, 'rev-parse', '--is-shallow-repository').strip() == 'true':
+                    print('deepening %s ...' % repo)
+                    git(repo, 'fetch', '--unshallow', '-q')
+            except GitFailed as e:
+                failed += 1
+                print('  ! %s not deepened: %s' % (repo, e))
 
     total = {v: 0 for v in VERDICTS}
     for repo, branch, base, label in jobs:
-        rows, caveat = triage(repo, branch, base)
+        try:
+            rows, caveat = triage(repo, branch, base)
+        except GitFailed as e:
+            failed += 1
+            print('\n%s\n  ! COULD NOT READ: %s' % (label, e))
+            continue
         if rows is None:
+            apart += 1
             print('\n%s\n  ! %s' % (label, caveat))
             continue
         for v, n in report(label, rows, caveat).items():
             total[v] += n
     print('\nstranded-triage: %d branch%s; %s'
           % (len(jobs), '' if len(jobs) == 1 else 'es',
-             ', '.join('%d %s' % (total[v], v) for v in VERDICTS if total[v]) or 'nothing to report'))
+             ', '.join(['%d %s' % (total[v], v) for v in VERDICTS if total[v]]
+                       + (['%d with no merge base' % apart] if apart else [])
+                       + (['%d read%s failed' % (failed, '' if failed == 1 else 's')] if failed else []))
+             or 'nothing to report'))
     if absent:
         print('not checked, no checkout here: ' + '; '.join(absent))
     if total['stranded'] or total['unknown']:
         print('Only `stranded` says content would be lost. `moved` is a lead, not a proof: '
               'one basename can name two unrelated files.')
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

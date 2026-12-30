@@ -14,11 +14,7 @@
   retained, what we read with, what we read against, and what came out. The
   exemplars have their own page, pages/skill-lab.html.
 
-  Named Text LAB, not Text Instruments. That name collided twice: with Texas
-  Instruments on sight, which no amount of context undoes, and with this page's
-  own `instruments` tab, so the whole and one of its parts wore one word.
-  `-lab` is the suffix the tools themselves already use (termlab, registerlab,
-  entitylab, concept-lab), so it names the whole without renaming a part.
+  Not "Text Instruments": `instruments` is one of its tabs.
 
     probes       projects/text/probes/probes.csv, the registry docs/probes.md
                  specifies. One row per bounded question, with three badges
@@ -76,7 +72,7 @@
   links.html does over the same repo.
 
   The probes pane takes no colour. A probe's finding is its summary, in words;
-  the list is read by its titles and grouped by date or a badge.
+  the list is read by its titles and grouped by month or a badge.
 
   Address params:
     ?use=<ref>   pins this page's own lib chain to a ref.
@@ -104,9 +100,11 @@
 
   document.addEventListener('alpine:init', () => {
     const esc = s => window.esc(s);   // lib/vanilla-bundle.js, loaded by the boot chain
-    // Each drawn variant's place in the filtered list, for its deck door. Kept
-    // outside the component so that rebuilding it does not redraw the list.
+    // Each drawn variant's place in the filtered list, for its deck door, and
+    // the last search with what it was of. Kept outside the component so that
+    // rebuilding them does not redraw the list.
     let variantAt = new Map();
+    let searched = { of: [], rows: [] };
     Alpine.data('textInstruments', () => ({
       REPO: 'mehrlander/home',
       ROOT: 'projects/text',
@@ -123,7 +121,7 @@
         variants:    { label: 'Variants',    icon: 'ph-git-diff' },
         instruments: { label: 'Instruments', icon: 'ph-toolbox' },
         resources:   { label: 'Resources',   icon: 'ph-books' },
-        runs:        { label: 'Runs',        icon: 'ph-play-circle' },
+        runs:        { label: 'Runs',        icon: 'ph-stack' },
       },
 
       // Dated runs, newest first. `page` is what a reader can open; a run that
@@ -172,19 +170,19 @@
         : (params.get('pane') || (params.get('run') ? 'runs' : 'probes')),
       probes: [],
       concept: '',
+      probeQ: '',
       runRows: [],
+      runsAbsent: false,   // the ref holds no runs.csv
       VARIANT_BATCH: 40,
       variantLimit: 40,
-      deckBusy: '',
       probeSel: params.get('probe') || '',
       FACTS: [['method', 'ph-flask', 'Approach'], ['corpus', 'ph-books', 'Corpus'], ['result', 'ph-chart-bar', 'Result'],
               ['opens', 'ph-door-open', 'What it opens'], ['cost', 'ph-timer', 'Cost']],
       badgeFilter: {},
-      probeRun: '',
       probeBy: 'date',
       runBy: 'date',
       // One icon per probe property, on the Group by strip, the rows and the card.
-      BADGE_ICONS: { date: 'ph-calendar-blank', asks: 'ph-question', grain: 'ph-ruler', how: 'ph-user-gear' },
+      BADGE_ICONS: { date: 'ph-calendar-blank', asks: 'ph-question', grain: 'ph-ruler', how: 'ph-cpu' },
       PROBE_BYS: [['date', 'date'], ['asks', 'asks'], ['grain', 'grain'], ['how', 'method']],
       RUN_BYS: [['date', 'date'], ['thread', 'thread'], ['kind', 'kind'], ['method', 'method']],
       SEG: {
@@ -208,18 +206,17 @@
       CHIP: 'rounded-md bg-base-200 px-1.5 py-0.5 text-sm text-base-content/80 whitespace-nowrap',
       BADGE_WORDS: {
         asks: { detect: 'detects', compare: 'compares', classify: 'classifies' },
-        how: { script: 'by script', readers: 'by readers', both: 'script and readers', none: 'not run' },
-        method: { script: 'by script', readers: 'by readers', both: 'script and readers' },
+        how: { script: 'by script', readers: 'by models', both: 'script and models', none: 'not run' },
+        method: { script: 'by script', readers: 'by models', both: 'script and models' },
       },
-      open: null,
       guideHtml: '',
       guideClass: '',
       resources: [],
       rate: '',
+      rateLit: '',   // the property under the pointer, marked in the grid and under each resource
       filterState: '',
       variantIndex: null,
       variantState: 'idle',
-      variantError: '',
       variantQ: params.get('q') || '',
       variantAuthor: params.get('author') || '',
       variantPurpose: params.get('purpose') || '',
@@ -227,59 +224,76 @@
       me: '',
       tip: null,
       tipClose: '',
-      noteDraft: '',
+      drafts: {},   // a comment typed and not yet saved, by variant id
       reviewBusy: '',
       reviewError: '',
+      reviewTarget: '',   // the variant that error is about
       TEXT_RUNS: 'projects/text/runs',
       textRuns: [],
-      textRunState: 'idle',
+      runsUnread: [],   // the runs whose files.jsonl did not read, { id, error }
       runFocus: params.get('run') || '',
       deckParam: params.get('deck') || '',
       deckAt: Math.max(0, parseInt(params.get('at'), 10) || 0),
       loading: true,
-      error: '',
+      reading: {},   // the panes being read now
+      errors: {},    // by pane: { says, again }, `again` what Try again does
+      missed: {},    // the probe, run or variant the address names and the page does not hold
       framed: window.self !== window.top,
 
       async init() {
-        gh.load('kits/panel-tip.js').then(() => {
-          if (!window.PanelTip || !this.$refs?.tip) return;
-          this.tipClose = window.PanelTip.closeHTML(true);
-          window.PanelTip.wire(this.$refs.tip, { onClose: () => this.closeTip(), except: ['[data-tip-btn]'] });
-          if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.placeTip()).observe(this.$refs.tip);
-        }).catch(() => {});
+        this.swipers = {};
+        const root = this.$root;
+        if (!this.PANES.includes(this.pane)) this.pane = 'probes';
+        this.timePane({ asked: true });
+        this.loadTip().catch(e => this.why(e, 'Comment and Details wait for their panel'));
         this.migrateLegacyAddress();
         this.normalizeVariantParams();
         this.home = new window.GH({ token: window.TOKEN || '', repo: this.REPO, ref: this.DATA_REF });
-        try {
-          await gh.load('kits/csv.js');
-          this.probes = (await this.readProbes())
-            .sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
-        } catch (e) {
-          this.error = `${e.message || e} (${this.REPO}@${this.DATA_REF})`;
-        }
         // The run registry is small and the Probes pane names a probe's run from
-        // it, so it loads with the probes. A ref that predates it leaves the
-        // list empty and the Runs pane falls back to its old listing.
-        try {
-          this.runRows = window.Csv.rows((await this.home.get(`${this.ROOT}/runs/runs.csv`)).text)
-            .map(r => ({ ...r, name: r.run.split('/').pop(), residue: r.residue.split(';').filter(Boolean) }))
-            .sort((a, b) => (b.date + b.run).localeCompare(a.date + a.run));
-        } catch (_) { this.runRows = []; }
+        // it, so it loads with the probes. The list-with-a-detail kit comes with
+        // them: a page that cannot load it still shows a list over a card, and
+        // only loses the swipe.
+        await Promise.all([
+          this.readPane('probes', 'arrival'),
+          window.GH.job('Text Lab: runs.csv', 'arrival', () => this.loadRunRows()).catch(e => this.fail('runs', e)),
+          ...['kits/swipe-deck.js', 'kits/linked-swiper.js'].map(kit => gh.load(kit).catch(e => this.why(e, 'The card does not swipe'))),
+        ]);
+        if (!root.isConnected) return;   // the token form has taken the page
         this.loading = false;
         document.getElementById('boot')?.remove();
-        // The list-with-a-detail kit. A page that cannot load it still shows a
-        // list over a card; it only loses the swipe.
-        this.swipers = {};
-        try { await gh.load('kits/swipe-deck.js'); await gh.load('kits/linked-swiper.js'); } catch (_) {}
         // A new search or filter starts its list from the first batch again.
         for (const key of ['variantQ', 'variantAuthor', 'variantPurpose'])
           this.$watch(key, () => { this.variantLimit = this.VARIANT_BATCH; });
-        for (const key of ['concept', 'probeBy', 'badgeFilter', 'probeRun', 'runBy'])
+        for (const key of ['concept', 'probeQ', 'probeBy', 'badgeFilter', 'runBy'])
           this.$watch(key, () => this.$nextTick(() => this.mountDetail()));
-        // Whatever ?pane= asked for, not just the one that used to need it:
-        // each pane's own guard makes the call a no-op when it has nothing to
-        // fetch, so naming a single pane here was a bug waiting for the second.
-        this.showPane(this.pane);
+        this.showPane(this.pane, 'arrival');
+      },
+
+      // Times the open pane's first content (lib/gh-boot.js, __loadPlace).
+      timePane(o) { window.__loadPlace?.('text lab: ' + this.pane, () => this.$root, { rows: '[data-part="item"], article', ...o }); },
+
+      // A failure, noted, and its reason in words. `what` is what the page goes
+      // without.
+      why(e, what) {
+        window.__note?.(e, { where: 'pages/text-lab.html', why: what });
+        // GitHub answers 404 for a private file where no token was sent.
+        if (e?.status === 404 && window.ghAuth && !this.home.headers.Authorization) window.ghAuth.prompt(`${this.REPO} is private. Paste a GitHub token that can read it.`, { title: 'Text Lab', required: true });
+        return window.GH.why(e);
+      },
+      // The same, said above the pane until its next read, with a way to try again.
+      fail(pane, e, what = 'The ' + pane, again = () => this.showPane(pane)) {
+        const at = this.DATA_REF === 'main' ? '' : ` (${this.REPO}@${this.DATA_REF})`;
+        this.errors[pane] = { says: `${what} could not be read: ${this.why(e, what + ' could not be read')}${at}`, again };
+      },
+
+      async loadRunRows() {
+        if (this.runRows.length || this.runsAbsent) return;
+        await gh.load('kits/csv.js', { retry: true });
+        const file = await window.GH.found(this.home.get(`${this.ROOT}/runs/runs.csv`));
+        this.runsAbsent = !file;
+        this.runRows = window.Csv.rows(file?.text || '')
+          .map(r => ({ ...r, name: r.run.split('/').pop(), residue: r.residue.split(';').filter(Boolean) }))
+          .sort((a, b) => (b.date + b.run).localeCompare(a.date + a.run));
       },
 
       // probes/probes.csv, the registry web-tools docs/probes.md specifies, with
@@ -294,7 +308,8 @@
             artifacts: list(r.artifacts), cost: r.cost, run: r.run,
             asks: r.asks, grain: r.grain, how: r.method,
           }));
-        } catch (_) {
+        } catch (e) {
+          if (e?.status !== 404) throw e;
           return JSON.parse((await this.home.get(`${this.ROOT}/probes/probes.json`)).text).probes;
         }
       },
@@ -304,13 +319,16 @@
       get concepts() {
         const m = new Map();
         this.probes.forEach(p => p.concepts.forEach(c => m.set(c, (m.get(c) || 0) + 1)));
-        return [...m].sort((a, b) => a[0].localeCompare(b[0]));
+        // Shared terms, largest first; one a single probe carries is reached by
+        // the search box, and is listed here only while it is the one picked.
+        return [...m].filter(([c, n]) => n > 1 || c === this.concept).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
       },
 
       get shown() {
+        const has = this.probeQ ? window.hasWords(this.probeQ) : () => true;
         return this.probes.filter(p =>
-          (!this.concept || p.concepts.includes(this.concept))
-          && (!this.probeRun || p.run === this.probeRun)
+          has(p.title, p.question, ...p.concepts)
+          && (!this.concept || p.concepts.includes(this.concept))
           && Object.entries(this.badgeFilter).every(([dim, value]) => p[dim] === value));
       },
 
@@ -337,34 +355,45 @@
         return (this.pane === 'probes' && !this.loading && this.probes.length > 0)
             || (this.pane === 'runs' && this.runRows.length > 0);
       },
-      goRun(name) { this.runFocus = name; this.showPane('runs'); },
+      goRun(name) { this.missed.run = ''; this.runFocus = name; this.showPane('runs'); },
       // A probe the current filters hide is shown by clearing them: the reader
       // asked for the probe, not for the filter.
       goProbe(id) {
-        if (!this.shown.some(p => p.id === id)) { this.concept = ''; this.badgeFilter = {}; this.probeRun = ''; }
+        if (!this.shown.some(p => p.id === id)) { this.concept = ''; this.probeQ = ''; this.badgeFilter = {}; }
+        this.missed.probe = '';
         this.probeSel = id;
         this.showPane('probes');
       },
-      showProbesOf(run) { this.probeRun = run.run; this.showPane('probes'); },
       syncSel() {
         const url = new URL(location.href);
         const set = (key, value) => value ? url.searchParams.set(key, value) : url.searchParams.delete(key);
-        set('probe', this.pane === 'probes' ? this.probeSel : '');
-        set('run', this.pane === 'runs' ? this.runFocus : '');
+        set('probe', this.pane === 'probes' ? this.missed.probe || this.probeSel : '');
+        set('run', this.pane === 'runs' ? this.missed.run || this.runFocus : '');
         history.replaceState(null, '', url);
+      },
+      // What the address named and the page does not hold. It stays in the address
+      // until the reader picks another, so a reload says it again.
+      get missedHere() {
+        const key = { probes: 'probe', runs: 'run', variants: 'variant' }[this.pane], id = this.missed[key];
+        return id ? `There is no ${key} ${id} here.` : '';
       },
       chipHtml(text) {
         return `<span class="${this.CHIP}">${esc(text)}</span>`;
       },
+      // A month group's heading, '2026-12' as 'December 2026'; any other as it is.
+      monthName(k) {
+        return /^\d{4}-\d{2}$/.test(k) ? new Date(k + '-15T12:00').toLocaleDateString([], { month: 'long', year: 'numeric' }) : k;
+      },
+      dayName(d) { return new Date(d + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' }); },
       groupHtml(name, n) {
-        return `<div class="sticky top-0 z-[1] flex items-baseline gap-2 bg-base-100 px-3 py-1.5 border-b border-base-200 font-mono text-xs uppercase tracking-wide text-base-content/70" data-part="group">`
-          + `<span>${esc(name)}</span><span class="tabular-nums">${n}</span></div>`;
+        return `<div class="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-base-100 px-3 py-1.5 border-b border-base-200 text-sm font-semibold text-base-content/80" data-part="group">`
+          + `<span>${esc(this.monthName(name))}</span><span class="font-normal tabular-nums">${n}</span></div>`;
       },
       probeRowHtml(p) {
         const line = this.probeBadges(p).map(b => `<span class="inline-flex items-center gap-1 whitespace-nowrap"><i class="ph ${this.BADGE_ICONS[b.dim]}" aria-hidden="true"></i>${esc(this.badgeText(b.dim, b.value))}</span>`).join('');
         return `<div data-probe="${esc(p.id)}" role="option" tabindex="-1" data-part="item" class="flex gap-2.5 px-3 py-2.5 cursor-pointer border-b border-base-200 aria-selected:bg-base-200">`
           + `<span class="min-w-0 grid gap-0.5"><span class="text-base leading-6 font-medium" data-part="title">${esc(p.title || p.question)}</span>`
-          + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/70" data-part="meta">${line}</span></span></div>`;
+          + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/70" data-part="meta"><span class="tabular-nums">${esc(this.dayName(p.date))}</span>${line}</span></span></div>`;
       },
       probeListHtml() {
         return this.probeGroups().map(g => this.groupHtml(g.date, g.items.length) + g.items.map(p => this.probeRowHtml(p)).join('')).join('');
@@ -387,7 +416,7 @@
         const kin = run ? this.probes.filter(x => x.run === p.run && x.id !== p.id) : [];
         const runHtml = !run ? '' :
           `<div class="grid gap-1.5"><button type="button" data-go-run="${esc(run.name)}" class="flex items-center gap-2.5 rounded-lg border border-base-300 px-3 py-2 text-left cursor-pointer hover:bg-base-200">`
-          + `<i class="ph ph-play-circle text-xl shrink-0"></i><span class="min-w-0 grow"><span class="block font-semibold">${esc(run.title)}</span>`
+          + `<i class="ph ph-stack text-xl shrink-0"></i><span class="min-w-0 grow"><span class="block font-semibold">${esc(run.title)}</span>`
           + `<span class="block text-sm text-base-content/70">${esc([run.kind, run.thread, run.date].join(' · '))}</span></span><i class="ph ph-arrow-right shrink-0"></i></button>`
           + kin.map(x => `<button type="button" data-go-probe="${esc(x.id)}" class="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-left cursor-pointer hover:bg-base-200">`
             + `<span class="min-w-0 truncate">${esc(x.title || x.id)}</span></button>`).join('')
@@ -399,7 +428,7 @@
           + `</div>`;
         return `<div class="grid gap-4"><p class="text-xl leading-8">${esc(p.question)}</p>`
           + `<p class="text-base leading-7 font-medium">${esc(p.verdict || '')}</p>`
-          + (badges ? `<div class="flex flex-wrap gap-1.5">${badges}</div>` : '')
+          + `<div class="flex flex-wrap items-center gap-1.5"><span class="mr-1.5 text-sm tabular-nums text-base-content/70">${esc(p.date)}</span>${badges}</div>`
           + (facts ? `<div class="grid gap-3">${facts}</div>` : '') + runHtml + concepts + arts + `</div>`;
       },
       // A summary's opening: its first sentence, with the second when the first
@@ -434,11 +463,11 @@
         const probes = !mine.length ? '' : `<div class="grid">` + mine.map(p =>
           `<button type="button" data-go-probe="${esc(p.id)}" class="flex items-start gap-2.5 rounded-md px-3 py-2 text-left cursor-pointer hover:bg-base-200">`
           + `<span class="min-w-0"><span class="block font-medium">${esc(p.title || p.id)}</span>`
-          + `<span class="block text-sm text-base-content/70">${esc(this.gist(p.verdict))}</span></span></button>`).join('') + `</div>`;
+          + `<span class="block text-base-content/80">${esc(this.gist(p.verdict))}</span></span></button>`).join('') + `</div>`;
         const kin = r.part_of ? this.runRows.filter(x => x.part_of === r.part_of && x.run !== r.run) : [];
         const effort = !kin.length ? '' : `<div class="grid">` + kin.map(x =>
           `<button type="button" data-go-run="${esc(x.name)}" class="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-left cursor-pointer hover:bg-base-200">`
-          + `<i class="ph ph-play-circle text-lg shrink-0 text-base-content/60"></i><span class="min-w-0 truncate">${esc(x.title)}</span>`
+          + `<i class="ph ph-stack text-lg shrink-0 text-base-content/60"></i><span class="min-w-0 truncate">${esc(x.title)}</span>`
           + `<span class="text-sm text-base-content/70 shrink-0">${esc(x.kind)}</span></button>`).join('') + `</div>`;
         return `<div class="grid gap-4"><p class="text-xl leading-8">${esc(r.summary)}</p>`
           + `<div class="flex flex-wrap gap-1.5">${chips}</div><div class="flex flex-wrap gap-2">${acts}</div>${probes}${effort}</div>`;
@@ -447,13 +476,15 @@
         return kind === 'probe' ? {
           box: this.$refs.probeBox, list: this.$refs.probeList, card: this.$refs.probeCard, key: 'probe', noun: 'probe',
           ids: () => this.probeGroups().flatMap(g => g.items.map(p => p.id)),
+          has: id => this.probes.some(p => p.id === id),
           sel: () => this.probeSel, set: id => { this.probeSel = id; },
           listHtml: () => this.probeListHtml(), body: id => this.probeCardHtml(id),
-          name: id => { const p = this.probes.find(x => x.id === id) || {}; return { when: p.date, title: p.title || id }; },
+          name: id => { const p = this.probes.find(x => x.id === id) || {}; return { title: p.title || id }; },
           empty: 'No probe carries that combination.',
         } : {
           box: this.$refs.runBox, list: this.$refs.runList, card: this.$refs.runCard, key: 'run', noun: 'run',
           ids: () => this.runGroups().flatMap(g => g.items.map(r => r.name)),
+          has: id => this.runRows.some(r => r.name === id),
           sel: () => this.runFocus, set: id => { this.runFocus = id; },
           listHtml: () => this.runListHtml(), body: id => this.runCardHtml(id),
           name: id => { const r = this.runRows.find(x => x.name === id) || {}; return { when: r.date, title: r.title || id }; },
@@ -467,7 +498,10 @@
         const kind = { probes: 'probe', runs: 'run' }[this.pane] || '';
         if (!kind || !this.listDetail) return;
         const d = this.detailSpec(kind), ids = d.ids();
-        if (!ids.includes(d.sel())) d.set(ids[0] || '');
+        if (!ids.includes(d.sel())) {
+          if (d.sel() && d.sel() === params.get(d.key) && !d.has(d.sel())) this.missed[d.key] = d.sel();
+          d.set(ids[0] || '');
+        }
         d.list.innerHTML = d.listHtml();
         this.wireDetail(d);
         const kit = window.linkedSwiper;
@@ -481,9 +515,10 @@
           this.swipers[kind] = kit.attach({
             root: d.box, list: d.list, detail: d.card, key: d.key, noun: d.noun,
             ids: d.ids, sel: d.sel, body: d.body, name: d.name,
+            tightBelow: 340,   // the arrows stay on a phone
             listMax: 'max-h-[36vh]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
             empty: `<p class="p-4 text-base-content/70">${d.empty}</p>`,
-            onPick: id => { d.set(id); this.syncSel(); },
+            onPick: id => { this.missed[d.key] = ''; d.set(id); this.syncSel(); },
           });
         } else {
           this.swipers[kind].mount();
@@ -503,11 +538,12 @@
           else if ((v = hit('go-probe'))) this.goProbe(v);
           else if ((v = hit('badge'))) this.toggleBadge(...v.split(':'));
           else if ((v = hit('concept'))) this.concept = this.concept === v ? '' : v;
-          else if ((v = hit('deck'))) this.openDeckFor(this.runRows.find(r => r.name === v));
+          else if ((v = hit('deck'))) this.openDeckFor(this.runRows.find(r => r.name === v), 0, e.target.closest('[data-deck]'));
         });
         d.list.addEventListener('click', e => {
           const row = e.target.closest(`[data-${d.key}]`);
           if (!row || window.linkedSwiper) return;
+          this.missed[d.key] = '';
           d.set(row.getAttribute(`data-${d.key}`));
           this.mountDetail();
         });
@@ -519,12 +555,18 @@
           : `${this.TOSS}#data=${this.REPO}@${this.DATA_REF}:${this.ROOT}/${run.run}/README.md`;
       },
       deckOf(run) { return this.textRuns.find(t => t.name === run.name) || null; },
-      async openDeckFor(run) {
-        this.deckBusy = run.name;
-        await this.loadTextRuns();
-        this.deckBusy = '';
-        const deck = this.deckOf(run);
-        if (deck) this.openRunDeck(deck);
+      // `btn`, the button tapped, shows the dots while the collection is read.
+      async openDeckFor(run, start = 0, btn = null) {
+        const icon = btn?.querySelector('i'), was = icon?.className;
+        if (btn) { btn.disabled = true; icon.className = 'loading loading-dots loading-sm'; }
+        this.errors.runs = null;
+        try {
+          await this.loadTextRuns();
+          const deck = this.deckOf(run);
+          if (!deck) throw new Error(this.runsUnread.find(u => u.id === run.name)?.error || 'the run lists none');
+          await this.openRunDeck(deck, start);
+        } catch (e) { this.fail('runs', e, `The documents of "${run.title}"`, () => this.openDeckFor(run, start)); }
+        finally { if (btn) { btn.disabled = false; icon.className = was; } }
       },
       runGroups() {
         const key = this.runBy, out = new Map();
@@ -537,10 +579,7 @@
         return key === 'date' ? groups : groups.sort((a, b) => b.items.length - a.items.length);
       },
 
-      // Sixteen probes are three working sessions, not sixteen loose questions,
-      // and ten of them share one date. Grouping turns that repetition into
-      // structure and takes the date off every row, where it was the same
-      // string ten times over.
+      // By month, since most days hold one or two probes; a row carries its day.
       probeGroups() {
         const out = [];
         if (this.probeBy !== 'date') {
@@ -555,8 +594,9 @@
         }
         for (const p of this.shown) {
           const last = out[out.length - 1];
-          if (last && last.date === p.date) last.items.push(p);
-          else out.push({ date: p.date, items: [p] });
+          const month = p.date.slice(0, 7);
+          if (last && last.date === month) last.items.push(p);
+          else out.push({ date: month, items: [p] });
         }
         return out;
       },
@@ -566,60 +606,91 @@
       // be able to blank the other four: everything on this page sits inside one
       // x-cloak root, so anything that stops Alpine starting renders as a white
       // page with nothing to read.
-      async showPane(name) {
+      async showPane(name, cause = 'tap') {
         const pane = this.PANES.includes(name) ? name : 'probes';
         this.pane = pane;
+        if (cause === 'tap') this.timePane({ fresh: true });
         this.syncPaneAddress();
         // Five tabs overflow a phone's strip, so the open one is kept in view.
         this.$nextTick(() => document.querySelector('[role="tab"][aria-selected="true"]')
           ?.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
-        try {
-          if (pane === 'variants') await this.loadVariants();
-          // With the registry the pane is already drawn, and the collection is
-          // read only when a deck is asked for: by a tap, or by the address.
-          if (pane === 'runs' && (!this.runRows.length || this.deckParam.startsWith('run:'))) await this.loadTextRuns();
-          if (pane === 'instruments' && !this.guideHtml) {
-            await gh.load('kits/guide-render.js');
-            await gh.load('kits/source-peek.js');
-            const res = await this.home.get(this.INSTRUMENTS);
-            await window.GuideRender.needMarked();
-            // bodyClass() injects the stylesheet as a side effect, so this
-            // assignment is what styles the pane, not just what labels it.
-            this.guideClass = window.GuideRender.bodyClass('page');
-            this.guideHtml = this.linksBeside(window.GuideRender.render(
-              window.SourcePeek.fenceFrontmatter(res.text),
-              { knownRefs: [this.DATA_REF, 'main'] }).html, this.INSTRUMENTS);
-          }
-          if (pane === 'resources' && !this.resources.length) {
-            await gh.load('kits/csv.js');
-            const res = await this.home.get(`${this.ROOT}/resources.csv`);
-            this.resources = window.Csv.rows(res.text);
-          }
-        } catch (e) {
-          this.error = `${pane}: ${e.message || e}`;
-        }
+        // What the start has just failed to read is the reader's to ask for again.
+        if (cause === 'tap' || !this.errors[pane]) await this.readPane(pane, cause);
         this.$nextTick(() => this.mountDetail());
+      },
+
+      // Reads what a pane draws and does not hold yet.
+      async readPane(pane, cause) {
+        this.errors[pane] = null;
+        this.reading[pane] = true;
+        try { await window.GH.job('Text Lab: ' + pane, cause, () => this.readers[pane].call(this)); }
+        catch (e) { this.fail(pane, e); }
+        finally { this.reading[pane] = false; }
+      },
+      readers: {
+        async probes() {
+          if (this.probes.length) return;
+          await gh.load('kits/csv.js', { retry: true });
+          this.probes = (await this.readProbes()).sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+        },
+        async variants() { await this.loadVariants(); },
+        // With the registry the pane is already drawn, and the collection is
+        // read only when a deck is asked for: by a tap, or by the address.
+        async runs() {
+          await this.loadRunRows();
+          const deck = this.deckParam.startsWith('run:') ? this.deckParam.slice(4) : '';
+          this.deckParam = '';
+          if (deck) return this.openDeckFor(this.runRows.find(r => r.name === deck) || { name: deck, title: deck }, this.deckAt);
+          if (!this.runsAbsent) return;
+          await this.loadTextRuns();
+          if (this.runFocus) this.$nextTick(() => document.getElementById(`run-${this.runFocus}`)?.scrollIntoView({ block: 'center' }));
+        },
+        async instruments() {
+          if (this.guideHtml) return;
+          await gh.load('kits/guide-render.js', { retry: true });
+          await gh.load('kits/source-peek.js', { retry: true });
+          const res = await this.home.get(this.INSTRUMENTS);
+          await window.GuideRender.needMarked();
+          // bodyClass() injects the stylesheet as a side effect, so this
+          // assignment is what styles the pane, not just what labels it.
+          this.guideClass = window.GuideRender.bodyClass('page');
+          this.guideHtml = this.linksBeside(window.GuideRender.render(
+            window.SourcePeek.fenceFrontmatter(res.text),
+            { knownRefs: [this.DATA_REF, 'main'] }).html, this.INSTRUMENTS);
+        },
+        async resources() {
+          if (this.resources.length) return;
+          await gh.load('kits/csv.js', { retry: true });
+          this.resources = window.Csv.rows((await this.home.get(`${this.ROOT}/resources.csv`)).text);
+        },
       },
 
       // The collection's two files, read by the shared kit that the FAB and the
       // file viewer also read, so every surface has one answer.
       async loadVariants() {
-        if (this.variantState === 'loading' || this.variantState === 'done') return;
+        if (this.variantState === 'done') return;
+        await (this._variants ||= this.readVariants().finally(() => { this._variants = null; }));
+      },
+      async readVariants() {
+        // The kit holds a failed read for a minute; a second try asks anew.
+        const fresh = this.variantState === 'error';
         this.variantState = 'loading';
-        this.variantError = '';
+        this.errors.variants = null;
         try {
-          await gh.load('kits/text-collection.js');
-          this.variantIndex = await window.TextCollection.load(this.home);
+          await gh.load('kits/text-collection.js', { retry: true });
+          this.variantIndex = await window.TextCollection.load(this.home, { fresh });
           this.variantState = 'done';
           this.normalizeVariantParams();
+          // So the reader's own votes are lit.
+          this.whoami().then(me => { if (me) this.drawActions(); }, e => this.why(e, 'Your own votes are not marked'));
           if (this.deckParam === 'variants') {
             this.deckParam = '';
             this.openVariantDeck(this.variantRows, this.deckAt);
           }
           if (this.variantOpen
               && !window.TextCollection.view(this.variantIndex, this.variantOpen)) {
+            this.missed.variant = this.variantOpen;
             this.variantOpen = '';
-            this.syncVariantAddress();
           }
           // A variant ID is a visible address, not merely an expanded row. Do
           // this only after the initial load, so opening a row by hand does not
@@ -631,13 +702,20 @@
               ?.scrollIntoView({ block: 'start' });
           });
         } catch (e) {
-          this.variantError = `${e.message || e} (${this.REPO}@${this.DATA_REF})`;
+          this.fail('variants', e, 'The Text collection');
           this.variantState = 'error';
         }
       },
 
       get variantRows() {
         if (!this.variantIndex || !window.TextCollection) return [];
+        // The template reads this in several places, and a search goes through
+        // the whole collection, so one answer serves until what it is of changes.
+        const of = [this.variantIndex, this.variantQ, this.variantAuthor, this.variantPurpose, this.variantOpen];
+        if (!of.every((x, i) => x === searched.of[i])) searched = { of, rows: this.findVariants() };
+        return searched.rows;
+      },
+      findVariants() {
         const rows = window.TextCollection.search(this.variantIndex, {
           q: this.variantQ,
           author: this.variantAuthor,
@@ -713,11 +791,6 @@
         return /^https?:\/\//.test(String(value || '')) ? value : null;
       },
 
-      toggleVariant(id) {
-        this.variantOpen = this.variantOpen === id ? '' : id;
-        this.syncVariantAddress();
-      },
-
       setVariantFilter(kind, value) {
         if (kind === 'author') this.variantAuthor = value;
         if (kind === 'purpose') this.variantPurpose = value;
@@ -744,9 +817,8 @@
         history.replaceState(null, '', url);
       },
 
-      // The rows were called proposals until 2026-09-27, and addresses minted
-      // then still arrive. The pane and the open row are already read from
-      // either name above; this rewrites the address to the new one.
+      // Addresses minted before 2026-09-27 say proposal. The pane and the open
+      // row are read from either name above; this rewrites the address.
       migrateLegacyAddress() {
         const url = new URL(location.href);
         const legacy = url.searchParams.get('proposal');
@@ -766,6 +838,7 @@
       },
 
       syncVariantAddress() {
+        this.missed.variant = '';
         const url = new URL(location.href);
         url.searchParams.set('pane', 'variants');
         const set = (key, value) => value
@@ -821,14 +894,21 @@
           await gh.load('kits/md-diff.js');
           await window.mdDiff.render(host, v.from?.text || '', v.to?.text || '', { strip: false });
         } catch (e) {
-          host.textContent = `${e.message || e}`;
+          host.textContent = this.why(e, 'A pair is not drawn');
         }
       },
 
       // ── Reviews ───────────────────────────────────────────────────────────
+      // The reader's GitHub name, '' where no token is held. The token's record
+      // has it (lib/gh-auth.js), else GitHub is asked.
       async whoami() {
-        if (this.me) return this.me;
-        try { this.me = (await this.home.req('/user'))?.login || ''; } catch (_) { this.me = ''; }
+        const sent = this.home.headers?.Authorization;
+        if (this.me || !sent) return this.me;
+        this.me = window.ghAuth?.meta()?.login || '';
+        if (!this.me) {
+          this.me = (await this.home.req('/user', { quiet: true })).login;
+          window.ghAuth?.noteAccepted(this.me, sent);
+        }
         return this.me;
       },
 
@@ -838,34 +918,31 @@
           : { up: [], down: [], notes: [], voteOf: () => '' };
       },
 
-      // One act, one appended line. A vote repeated takes itself back.
+      // One act, one appended line. A vote repeated takes itself back, where the
+      // page had lit it: before the reader's name is known none is.
       async review(v, patch) {
         if (this.reviewBusy) return false;
         this.reviewBusy = v.id;
         this.reviewError = '';
         this.refreshActions(v.id);
         try {
-          await this.whoami();
-          if (!this.me) throw new Error('Reviewing needs a GitHub token that can write to mehrlander/home.');
-          await gh.load('gh-store.js');
+          const lit = this.me && this.reviewsOf(v).voteOf(this.me);
+          if (!await this.whoami()) throw new Error('Reviewing needs a GitHub token that can write to mehrlander/home.');
           const T = window.TextCollection;
           const row = { from: v.from.passage_id, to: v.to.passage_id, by: this.me, at: new Date().toISOString() };
-          if ('vote' in patch) row.vote = this.reviewsOf(v).voteOf(this.me) === patch.vote ? '' : patch.vote;
+          if ('vote' in patch) {
+            row.vote = lit === patch.vote ? '' : patch.vote;
+            if (this.reviewsOf(v).voteOf(this.me) === row.vote) return true;   // it stands already
+          }
           if (patch.note) row.note = patch.note;
-          const path = T.PATHS.reviews;
-          let text = '', sha;
-          try {
-            const cur = await this.home.get(path, window.GH.FRESH);
-            text = cur.text; sha = cur.sha;
-          } catch (e) { if (e?.status !== 404) throw e; }
-          if (text && !text.endsWith('\n')) text += '\n';
+          await gh.load('gh-store.js', { retry: true });
           const what = row.vote !== undefined ? (row.vote || 'withdraw vote') : 'note';
-          await this.home.save(path, text + T.reviewLine(row) + '\n',
-            `Text review: ${what} on variant ${v.id.slice(0, 12)}`, sha ? { sha } : {});
+          await this.home.append(T.PATHS.reviews, was => (was && !was.endsWith('\n') ? was + '\n' : was) + T.reviewLine(row) + '\n',
+            `Text review: ${what} on variant ${v.id.slice(0, 12)}`);
           T.addReview(this.variantIndex, row);
           return true;
         } catch (e) {
-          this.reviewError = e.message || String(e);
+          this.reviewError = 'Not saved: ' + this.why(e, 'A review is not saved');
           return false;
         } finally {
           this.reviewBusy = '';
@@ -873,10 +950,17 @@
         }
       },
 
+      // The comment being typed. It is kept when its box closes and goes once it
+      // is saved, all but what was typed meanwhile.
+      get noteDraft() { return this.tip && this.drafts[this.tip.v.id] || ''; },
+      set noteDraft(text) { if (this.tip) this.drafts[this.tip.v.id] = text; },
+      // The failure of this box's variant, and of no other.
+      get noteError() { return this.tip && this.reviewTarget === this.tip.v.id ? this.reviewError : ''; },
       async saveNote(v) {
-        const note = this.noteDraft.trim();
-        if (!note) return;
-        if (await this.review(v, { note })) this.noteDraft = '';
+        const typed = this.drafts[v.id] || '', note = typed.trim();
+        if (!note || !await this.review(v, { note })) return;
+        const now = this.drafts[v.id];
+        this.drafts[v.id] = now.startsWith(typed) ? now.slice(typed.length) : now;
       },
 
       // The line under a pair: its facts, then the three acts and the details.
@@ -946,9 +1030,19 @@
 
       refreshActions(id) {
         this.reviewTarget = id;
-        for (const el of document.querySelectorAll(`[data-actions="${id}"]`)) {
-          el.replaceWith(this.variantActions(el._v, el._o));
-        }
+        this.drawActions(`[data-actions="${id}"]`);
+      },
+      drawActions(which = '[data-actions]') {
+        for (const el of document.querySelectorAll(which)) el.replaceWith(this.variantActions(el._v, el._o));
+      },
+
+      async loadTip() {
+        await gh.load('kits/panel-tip.js', { retry: true });
+        if (this._tipWired || !window.PanelTip || !this.$refs?.tip) return;
+        this._tipWired = true;
+        this.tipClose = window.PanelTip.closeHTML(true);
+        window.PanelTip.wire(this.$refs.tip, { onClose: () => this.closeTip(), except: ['[data-tip-btn]'] });
+        if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.placeTip()).observe(this.$refs.tip);
       },
 
       // The details and the notes open as a pinned panel-tip beside the
@@ -958,11 +1052,10 @@
         const p = window.PanelTip?.place(this._tipRect, el, { width: 320, maxHeight: Math.round(innerHeight * 0.6), align: 'end', gutter: 8, gap: 6 });
         return p ? { x: p.left, y: p.top, w: p.width, mh: p.maxHeight } : {};
       },
-      openTip(kind, v, btn) {
+      async openTip(kind, v, btn) {
         if (this.tip && this.tip.kind === kind && this.tip.v.id === v.id) return this.closeTip();
-        if (!window.PanelTip) return;
         this._tipRect = btn.getBoundingClientRect();
-        this.noteDraft = '';
+        if (!window.PanelTip) await this.loadTip();   // gh-auth.js says that it did not load
         this.tip = { kind, v, ...this.tipAt(null) };
         if (kind === 'note') this.$nextTick(() => this.$refs.tip?.querySelector('textarea')?.focus({ preventScroll: true }));
       },
@@ -975,7 +1068,7 @@
         const p = this.tipAt(el);
         if (p.y !== this.tip.y || p.mh !== this.tip.mh) Object.assign(this.tip, p);
       },
-      closeTip() { this.tip = null; this.noteDraft = ''; },
+      closeTip() { this.tip = null; },
 
       // A row draws its pair when it comes within a screen of the viewport,
       // once. One observer serves the whole list.
@@ -1005,7 +1098,7 @@
         // the header. Not static header.").
         const sub = i => rows[i].purpose || label || this.variantScope();
         // Declared first: the deck can report its first slide before open returns.
-        let deck = null;
+        let deck = null, last = at;
         deck = window.swipeDeck.open({
           count: rows.length,
           start: at,
@@ -1022,13 +1115,30 @@
             this.renderPair(doc, rows[i]);
           },
           onSlide: i => {
+            last = i;
             deck?.setTitle(rows[i].author || 'Variants');
             deck?.setSubtitle(sub(i));
             this.syncDeckAddress('variants', i);
           },
-          onClose: () => this.syncDeckAddress(''),
+          onClose: () => {
+            this.syncDeckAddress('');
+            if (last !== at) this.showVariant(rows[last].id);
+          },
         });
         this.syncDeckAddress('variants', at);
+      },
+
+      // The list returns to the last variant the deck showed, marked as an
+      // addressed one is.
+      showVariant(id) {
+        this.variantOpen = id;
+        this.syncVariantAddress();
+        this.$nextTick(() => {
+          document.getElementById(`variant-${id}`)?.scrollIntoView({ block: 'start' });
+          // The floor's bar makes the page a little taller than the window,
+          // and the call above scrolls that too, taking the heading away.
+          window.scrollTo(0, 0);
+        });
       },
 
       // Text collection runs: folders under projects/text/runs/ that name their
@@ -1036,56 +1146,46 @@
       // as their basis, whose documents are counted from those proposals (a
       // filing run writes no files.jsonl). A folder that is neither is a run of
       // another kind and is not listed here.
-      async loadTextRuns() {
-        if (this.textRunState !== 'idle') return;
-        this.textRunState = 'loading';
-        try {
-          // The run registry already names every run, its title, and which runs
-          // hold a files.jsonl, so with it there is no folder listing to read
-          // and no file to try in each of two dozen folders.
-          const known = this.runRows.filter(r => r.run.startsWith('runs/'));
-          const dirs = known.length ? known.map(r => r.name)
-            : (await this.home.req(`contents/${this.TEXT_RUNS}?ref=${encodeURIComponent(this.DATA_REF)}`))
-              .filter(d => d.type === 'dir').map(d => d.name).sort().reverse();
-          const withFiles = known.length ? known.filter(r => r.deck === 'files').map(r => r.name) : dirs;
-          const titled = async (name) => {
-            const row = known.find(r => r.name === name);
-            if (row) return row.title;
-            try {
-              const readme = await this.home.get(`${this.TEXT_RUNS}/${name}/README.md`);
-              return (/^#\s+(.+)$/m.exec(readme.text) || [])[1] || name.slice(11).replace(/-/g, ' ');
-            } catch (_) { return name.slice(11).replace(/-/g, ' '); }   // a run without a README keeps its folder name
-          };
-          const found = await Promise.all(withFiles.map(async name => {
-            const dir = `${this.TEXT_RUNS}/${name}`;
-            try {
-              const res = await this.home.get(`${dir}/files.jsonl`);
-              const files = res.text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l));
-              return { name, dir, date: name.slice(0, 10), title: await titled(name), files, unit: 'variants',
-                       variants: files.reduce((n, f) => n + (f.variants || 0), 0) };
-            } catch (_) { return null; }
-          }));
-          const runs = found.filter(Boolean);
-          this.textRuns = runs;
-          this.textRunState = 'done';
-          // Drawn first, extended second: the collection verifies every passage
-          // on read, and one that cannot be read leaves the list as it is.
-          await this.loadVariants();
-          const cited = this.variantIndex && window.TextCollection.bases ? window.TextCollection.bases(this.variantIndex) : new Map();
-          for (const b of cited.values()) {
-            if (!b.run || !dirs.includes(b.run) || runs.some(r => r.name === b.run)) continue;
-            runs.push({ name: b.run, dir: `${this.TEXT_RUNS}/${b.run}`, date: b.date, title: await titled(b.run), unit: 'proposals',
-                        files: b.files.map(f => ({ repo: f.repo, path: f.path, variants: f.proposals })), variants: b.proposals });
-          }
-          this.textRuns = [...runs].sort((x, y) => y.name.localeCompare(x.name));
-          const want = this.deckParam.startsWith('run:') ? this.deckParam.slice(4) : '';
-          const run = want && this.textRuns.find(r => r.name === want);
-          if (run) { this.deckParam = ''; this.openRunDeck(run, this.deckAt); }
-          else if (this.runFocus) this.$nextTick(() => document.getElementById(`run-${this.runFocus}`)?.scrollIntoView({ block: 'center' }));
-        } catch (e) {
-          this.textRunState = 'error';
-          this.error = `runs: ${e.message || e}`;
+      // Read once, and again after a read of it failed.
+      loadTextRuns() {
+        return this._textRuns ||= this.readTextRuns().catch(e => { this._textRuns = null; throw e; });
+      },
+      async readTextRuns() {
+        // The run registry already names every run, its title, and which runs
+        // hold a files.jsonl, so with it there is no folder listing to read
+        // and no file to try in each of two dozen folders.
+        const known = this.runRows.filter(r => r.run.startsWith('runs/'));
+        const dirs = known.length ? known.map(r => r.name)
+          : (await this.home.req(`contents/${this.TEXT_RUNS}?ref=${encodeURIComponent(this.DATA_REF)}`))
+            .filter(d => d.type === 'dir').map(d => d.name).sort().reverse();
+        const withFiles = known.length ? known.filter(r => r.deck === 'files').map(r => r.name) : dirs;
+        const titled = async (name) => {
+          const row = known.find(r => r.name === name);
+          if (row) return row.title;
+          const readme = await window.GH.found(this.home.get(`${this.TEXT_RUNS}/${name}/README.md`));
+          return (/^#\s+(.+)$/m.exec(readme?.text || '') || [])[1] || name.slice(11).replace(/-/g, ' ');   // a run without a README keeps its folder name
+        };
+        const { got: runs, unread } = await window.GH.readEach(withFiles, async name => {
+          const dir = `${this.TEXT_RUNS}/${name}`;
+          const res = await window.GH.found(this.home.get(`${dir}/files.jsonl`));
+          if (!res) return null;
+          const files = res.text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l));
+          return { name, dir, date: name.slice(0, 10), title: await titled(name), files, unit: 'variants',
+                   variants: files.reduce((n, f) => n + (f.variants || 0), 0) };
+        }, { where: 'pages/text-lab.html', what: 'run' });
+        this.textRuns = [...runs];
+        // Drawn first, extended second: the collection verifies every passage
+        // on read, and one that cannot be read leaves the list as it is.
+        await this.loadVariants();
+        const cited = this.variantIndex && window.TextCollection.bases ? window.TextCollection.bases(this.variantIndex) : new Map();
+        for (const b of cited.values()) {
+          if (!b.run || !dirs.includes(b.run) || runs.some(r => r.name === b.run) || unread.some(u => u.id === b.run)) continue;
+          runs.push({ name: b.run, dir: `${this.TEXT_RUNS}/${b.run}`, date: b.date, title: await titled(b.run), unit: 'proposals',
+                      files: b.files.map(f => ({ repo: f.repo, path: f.path, variants: f.proposals })), variants: b.proposals });
         }
+        this.textRuns = runs.sort((x, y) => y.name.localeCompare(x.name));
+        this.runsUnread = unread;
+        if (unread.length || !this.variantIndex) this._textRuns = null;
       },
 
       // One document per slide, drawn by md-variants' full-document reading
@@ -1115,12 +1215,11 @@
               h('span', { class: 'opacity-60 tabular-nums' }, (f.words_before
                 ? `${f.words_before.toLocaleString()} → ${(f.words_after || 0).toLocaleString()} words · ` : '')
                 + `${f.variants} ${run.unit}`));
-            const notes = (f.drafter || f.audit) && h('details', { class: 'mb-5 text-base leading-7' },
-              h('summary', { class: 'cursor-pointer font-mono text-xs opacity-60' }, 'What changed, and what the audit restored'),
-              h('p', { class: 'mt-2' }, f.drafter || ''),
-              h('p', { class: 'mt-2 opacity-70' }, f.audit ? `Audit: ${f.audit}` : ''));
+            const notes = h('div', { class: 'mb-5 grid gap-3 text-base leading-7 empty:hidden' },
+              ...[['Changed', f.drafter], ['Audit', f.audit]].filter(([, text]) => text).map(([label, text]) =>
+                h('div', {}, h('div', { class: 'text-sm font-medium text-base-content/60' }, label), h('p', {}, text))));
             const doc = h('div', {}, h('span', { class: 'loading loading-dots loading-md opacity-60' }));
-            slide.append(...[head, notes, doc].filter(Boolean));
+            slide.append(head, notes, doc);
             this.renderRunFile(doc, f);
           },
           onSlide: i => this.syncDeckAddress(`run:${run.name}`, i),
@@ -1145,7 +1244,7 @@
             className: 'font-mono text-xs opacity-60 mb-3',
             textContent: 'No variant matches a paragraph of this file as it stands on main.' }));
         } catch (e) {
-          host.textContent = `${f.repo}:${f.path}: ${e.message || e}`;
+          host.textContent = `${f.repo}:${f.path}: ${this.why(e, 'A document of a run is not shown')}`;
         }
       },
 
@@ -1165,6 +1264,16 @@
         return this.resources.filter(r =>
           (!this.filterState || r.state === this.filterState)
           && (!this.rate || this.list(r.rates).includes(this.rate)));
+      },
+      // The entries a tapped property leaves come into view where the table fills the pane.
+      showEntries(el) {
+        const pane = el.closest('main');
+        this.$nextTick(() => {
+          const first = pane.querySelector('[data-entries]');
+          if (!first) return;
+          const at = first.getBoundingClientRect().top, p = pane.getBoundingClientRect();
+          if (at > p.bottom - 80) pane.scrollBy({ top: at - p.top - 12, behavior: 'smooth' });
+        });
       },
       resGroups() {
         return ['held', 'fetched', 'absent']
@@ -1280,9 +1389,9 @@
     <div class="flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 w-fit max-w-full overflow-x-auto" role="tablist" data-slot="frame:tabs">
       <template x-for="key in PANES" :key="key">
         <button role="tab" @click="showPane(key)" :aria-selected="pane === key"
-                class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-                :class="pane === key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-          <i class="ph text-base" :class="PANE_META[key].icon"></i><span x-text="PANE_META[key].label" :class="pane === key ? '' : 'max-sm:sr-only'"></span>
+                class="flex cursor-pointer items-center gap-1.5 px-2.5 max-sm:px-1.5 py-1 max-sm:py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0"
+                :class="pane === key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-primary'">
+          <i class="ph text-base max-sm:hidden" :class="PANE_META[key].icon"></i><span x-text="PANE_META[key].label"></span>
         </button>
       </template>
     </div>
@@ -1336,16 +1445,21 @@
               x-model="concept">
         <option value="">Any concept</option>
         <template x-for="[name, n] in concepts" :key="name">
-          <option :value="name" x-text="name + ' (' + n + ')'"></option>
+          <option :value="name" x-text="n > 1 ? name + ' (' + n + ')' : name" :selected="name === concept"></option>
         </template>
       </select>
+      <label class="input input-sm input-bordered flex min-w-0 w-full items-center gap-2 sm:w-72">
+        <i class="ph ph-magnifying-glass opacity-70"></i>
+        <input type="search" class="grow min-w-0" aria-label="Search probes" placeholder="search probes" x-model.debounce.200ms="probeQ">
+      </label>
+      <span x-show="shown.length !== probes.length" class="shrink-0 text-sm tabular-nums" x-text="shown.length + ' of ' + probes.length"></span>
     </div>
     <div x-show="pane === 'probes'" :class="FILTER.row">
       <span :class="FILTER.label">Group by</span>
       <div :class="FILTER.strip">
         <div class="shrink-0" :class="SEG.box">
           <template x-for="[key, label] in PROBE_BYS" :key="key">
-            <button type="button" :class="[SEG.item, probeBy === key ? SEG.on : SEG.off]" @click="probeBy = key"><i class="ph mr-1" :class="BADGE_ICONS[key]" aria-hidden="true"></i><span x-text="label"></span></button>
+            <button type="button" :class="[SEG.item, probeBy === key ? SEG.on : SEG.off]" @click="probeBy = key"><i class="ph mr-1 max-sm:hidden" :class="BADGE_ICONS[key]" aria-hidden="true"></i><span x-text="label"></span></button>
           </template>
         </div>
         <template x-for="[dim, value] in Object.entries(badgeFilter)" :key="dim">
@@ -1353,9 +1467,6 @@
             <span x-text="badgeText(dim, value)"></span><i class="ph ph-x"></i>
           </button>
         </template>
-        <button type="button" x-show="probeRun" :class="[FILTER.chip, FILTER.on]" @click="probeRun = ''">
-          <i class="ph ph-play-circle"></i><span x-text="(runRows.find(r => r.run === probeRun) || {}).title || probeRun"></span><i class="ph ph-x"></i>
-        </button>
       </div>
     </div>
     <div x-show="pane === 'runs' && runRows.length" :class="FILTER.row">
@@ -1389,6 +1500,13 @@
         </template>
       </select>
     </div>
+
+    <!-- what the open pane could not read, or was asked for and does not hold -->
+    <p x-show="missedHere" x-text="missedHere" role="status" class="text-sm break-words"></p>
+    <div x-show="errors[pane]" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p role="alert" class="text-base text-error break-words min-w-0" x-text="errors[pane]?.says"></p>
+      <button type="button" class="btn btn-sm" @click="errors[pane].again()">Try again</button>
+    </div>
   </header>
 
   <main class="min-h-0" :class="listDetail ? 'overflow-hidden' : 'overflow-y-auto'">
@@ -1418,7 +1536,7 @@
    <div x-show="!listDetail" class="px-4 sm:px-6 py-5 mx-auto"
         :class="pane === 'variants' ? 'max-w-[96rem]' : 'max-w-[72rem]'">
 
-    <div x-show="error && pane !== 'variants'" class="font-mono text-sm text-error py-6" x-text="error"></div>
+    <div x-show="reading[pane]" class="py-24 text-center"><span class="loading loading-dots loading-md opacity-60"></span></div>
 
     <!-- ── variants ─────────────────────────────────────────────────────
          The collection, one row per variant: text, variant, author,
@@ -1426,13 +1544,6 @@
          inspected here; applying one remains a separate decision against a
          current occurrence. -->
     <section x-show="pane === 'variants'">
-      <div x-show="variantState === 'idle' || variantState === 'loading'" class="py-24 text-center">
-        <span class="loading loading-dots loading-md opacity-60"></span>
-      </div>
-
-      <div x-show="variantState === 'error'"
-           class="font-mono text-sm text-error py-6 break-words" x-text="variantError"></div>
-
       <template x-for="g in variantGroups()" :key="g.purpose">
         <section class="mb-10">
           <div class="flex items-end gap-2 border-b border-base-300">
@@ -1484,10 +1595,8 @@
 
     <!-- ── instruments ────────────────────────────────────────────────── -->
     <section x-show="pane === 'instruments'">
-      <div x-show="!guideHtml" class="py-24 text-center">
-        <span class="loading loading-dots loading-md opacity-60"></span>
-      </div>
-      <div :class="guideClass" x-html="guideHtml"></div>
+      <!-- On a phone a row stacks under its first cell, so no column is off the side. -->
+      <div :class="guideClass" :data-shown="guideHtml ? 'content' : null" class="[&_table]:!text-sm max-sm:[&_:is(table,tbody,tr,td)]:!block max-sm:[&_thead]:!hidden max-sm:[&_tr]:!py-2 max-sm:[&_td]:!border-0 max-sm:[&_tr]:!border-b max-sm:[&_tr]:!border-base-300 max-sm:[&_td]:!px-0 max-sm:[&_td]:!py-0.5 max-sm:[&_td:first-child]:!font-semibold" x-html="guideHtml"></div>
     </section>
 
     <!-- ── resources ──────────────────────────────────────────────────────
@@ -1496,28 +1605,25 @@
          probe does: inside a group every row would wear the same one, and
          colour that repeats a heading is decoration. -->
     <section x-show="pane === 'resources'">
-      <div x-show="!resources.length" class="py-24 text-center">
-        <span class="loading loading-dots loading-md opacity-60"></span>
-      </div>
-
       <!-- Coverage, before the list. One row per property a word can be rated
            on, one column per state, so the empty cells are as legible as the
            full ones: the absent column read down is the shopping list. Tapping
            a row filters the list below to that property. -->
       <div x-show="resources.length" class="mb-10 overflow-x-auto">
-        <table class="font-mono text-xs">
+        <table class="text-base max-sm:text-sm">
           <thead>
             <tr class="opacity-70">
               <th class="text-left font-normal pb-1 pr-6">property</th>
               <template x-for="s in ['held','fetched','absent']" :key="s">
-                <th class="font-normal pb-1 px-3 w-16" x-text="s"></th>
+                <th class="font-normal pb-1 px-3 max-sm:px-2 w-16" x-text="s"></th>
               </template>
             </tr>
           </thead>
           <tbody>
             <template x-for="row in matrix" :key="row.name">
               <tr class="border-t border-base-200 cursor-pointer hover:bg-base-200"
-                  @click="rate = rate === row.name ? '' : row.name">
+                  :class="rateLit === row.name && 'bg-base-200'" @mouseenter="rateLit = row.name" @mouseleave="rateLit = ''"
+                  @click="rate = rate === row.name ? '' : row.name; rate && showEntries($el)">
                 <td class="py-1.5 pr-6 whitespace-nowrap"
                     :class="rate === row.name ? 'font-medium' : 'opacity-70'" x-text="row.name"></td>
                 <template x-for="s in ['held','fetched','absent']" :key="s">
@@ -1532,7 +1638,7 @@
       </div>
 
       <template x-for="g in resGroups()" :key="g.state">
-        <section class="mb-10">
+        <section class="mb-10" data-entries>
           <h2 class="font-mono text-xs uppercase tracking-wide mb-1" :class="STATES[g.state].text">
             <span x-text="g.state"></span>
             <span class="opacity-70" x-text="g.items.length"></span>
@@ -1540,23 +1646,24 @@
 
           <template x-for="r in g.items" :key="r.id">
             <article class="border-t border-base-300 py-4">
-              <div class="flex items-baseline gap-4">
-                <div class="text-lg leading-7 font-medium grow min-w-0" x-text="r.name"></div>
+              <div class="flex items-baseline gap-4 max-sm:flex-wrap max-sm:gap-y-0">
+                <div class="text-lg leading-7 font-medium grow min-w-0 max-sm:basis-full" x-text="r.name"></div>
                 <div class="font-mono text-xs opacity-70 shrink-0" x-show="!!r.rows" x-text="(+r.rows).toLocaleString() + ' rows'"></div>
-                <a class="font-mono text-xs opacity-70 hover:opacity-100 transition-opacity shrink-0"
+                <a class="text-sm text-base-content/70 hover:text-primary transition-colors shrink-0"
                    x-show="!!resourceUrl(r.locator)" :href="resourceUrl(r.locator)" target="_blank" rel="noopener">
                   <span x-text="resourceLabel(r.locator)"></span><i class="ph ph-arrow-square-out ml-1"></i>
                 </a>
-                <span class="font-mono text-xs opacity-70 shrink-0"
+                <span class="text-sm text-base-content/70 shrink-0"
                       x-show="!!r.locator && !resourceUrl(r.locator)" x-text="r.locator"></span>
               </div>
 
-              <p class="text-lg leading-7 mt-0.5" x-text="r.note"></p>
+              <p class="text-lg leading-7 mt-0.5 [overflow-wrap:anywhere]" x-text="r.note"></p>
 
-              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs mt-2">
+              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base mt-2">
                 <template x-for="p in list(r.rates)" :key="p">
-                  <button class="opacity-70 hover:opacity-100 underline decoration-dotted underline-offset-2 transition-opacity"
-                          @click="rate = p" x-text="p"></button>
+                  <button type="button" class="cursor-pointer hover:text-primary underline decoration-dotted underline-offset-2 transition-colors"
+                          :class="rateLit === p ? 'text-primary' : rate === p ? 'font-medium' : 'text-base-content/70'"
+                          @mouseenter="rateLit = p" @mouseleave="rateLit = ''" @click="rate = p" x-text="p"></button>
                 </template>
                 <span class="opacity-70" x-text="list(r.unit).join(', ')"></span>
                 <span class="opacity-70" x-show="!!r.source" x-text="r.source"></span>
@@ -1574,7 +1681,7 @@
     <!-- ── runs ───────────────────────────────────────────────────────── -->
     <!-- A ref that predates runs/runs.csv: the text collection's runs, then the
          few listed by hand. -->
-    <section x-show="pane === 'runs' && !runRows.length">
+    <section x-show="pane === 'runs' && runsAbsent">
       <template x-if="textRuns.length">
         <section class="mb-10">
           <h2 class="font-mono text-xs uppercase tracking-wide opacity-70 pb-1 border-b border-base-300">
@@ -1589,7 +1696,7 @@
                      x-text="r.date + ' · ' + r.files.length + ' files · ' + r.variants.toLocaleString() + ' ' + r.unit"></div>
               </div>
               <div class="flex items-center gap-3 font-mono text-xs shrink-0">
-                <a class="opacity-70 hover:opacity-100 transition-opacity"
+                <a class="text-base-content/70 hover:text-primary transition-colors"
                    :href="treeUrl(r.dir)" target="_blank" rel="noopener">files<i class="ph ph-arrow-square-out ml-1"></i></a>
                 <button class="btn btn-square btn-sm btn-ghost text-primary max-sm:h-11 max-sm:w-11"
                         :aria-label="'Read ' + r.files.length + ' files one at a time'"
@@ -1613,11 +1720,10 @@
             <div class="mt-1 font-mono text-xs opacity-70" x-text="r.date"></div>
           </div>
           <div class="flex flex-col items-end gap-1 font-mono text-xs shrink-0">
-            <a class="opacity-70 hover:opacity-100 transition-opacity"
+            <a class="text-base-content/70 hover:text-primary transition-colors"
                :href="treeUrl(r.dir)" target="_blank" rel="noopener">files<i class="ph ph-arrow-square-out ml-1"></i></a>
-            <a x-show="!!r.page" class="opacity-70 hover:opacity-100 transition-opacity"
+            <a x-show="!!r.page" class="text-base-content/70 hover:text-primary transition-colors"
                :href="tossUrl(r.page)" target="_blank" rel="noopener">open<i class="ph ph-arrow-square-out ml-1"></i></a>
-            <span x-show="!r.page" class="opacity-70">no page</span>
           </div>
         </article>
       </template>
@@ -1659,7 +1765,7 @@
                   placeholder="Comment" x-model="noteDraft"
                   @keydown.meta.enter="saveNote(tip.v)" @keydown.ctrl.enter="saveNote(tip.v)"></textarea>
         <div class="flex items-center justify-end gap-3">
-          <span class="text-sm text-error grow" x-show="reviewError" x-text="reviewError"></span>
+          <span class="text-sm text-error grow" x-show="noteError" x-text="noteError"></span>
           <button class="btn btn-primary btn-sm" :disabled="!noteDraft.trim() || !!reviewBusy" @click="saveNote(tip.v)">
             <span x-show="!reviewBusy">Save</span>
             <span x-show="reviewBusy" class="loading loading-spinner loading-xs"></span>

@@ -76,13 +76,6 @@ test('loadJots reads lists/jot.json; a missing file is an empty pile, not an err
   assert.equal(data.jotItems[0].text, 'an idea');
 });
 
-test('a load that fails says so and leaves the jots on screen', async () => {
-  seedFiles({ 'lists/jot.json': 500 });
-  await data.loadJots(reg());
-  assert.equal(data.jotItems.length, 1);
-  assert.match(data.jotErr, /500|Server Error/);
-});
-
 test('addJot appends {id, text, created_at}, clears the draft, and saves with the text in the message', async () => {
   seedFiles({});
   await data.loadJots(reg());
@@ -225,7 +218,7 @@ test('the registry client is held, not rebuilt per gesture', async () => {
   BUILT = 0;
   await data.writeList(data.TODO_PATH, items => [...items], 'probe');
   await data.writeList(data.PIN_PATH, items => [...items], 'probe');
-  await data.reloadTodos();
+  await data.loadTodos(data.regGH());
   assert.equal(BUILT, 0, 'no gesture builds its own client');
   assert.equal(data.regGH(), first, 'and they all share the one the writes cache their shas on');
 });

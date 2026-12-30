@@ -425,22 +425,23 @@ test('grouping hides the column, a second one joins the name, and ungrouping bri
   assert.equal(table.options.groupBy(ROWS[0]), 'a-1 | 10', 'the group name is not every value, pipe-delimited');
   assert.equal(table.options.groupBy(ROWS[1]), 'b-2 | (blank)', 'an empty value left a name with a hole in it');
 
-  // Both grouped columns are hidden, so the table section is the way back.
+  // Both grouped columns are hidden, so the table section, the same on every
+  // column, is the way back.
   const wrote = [];
   window.copy = { text: (t) => { wrote.push(t); return Promise.resolve(true); } };
-  RM.tableButton(table).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  openHeader(cols[0]);
   assert.deepEqual(labels().slice(0, 3), ['Ungroup (Item | Amount)', 'Stop grouping by Item', 'Stop grouping by Amount']);
   clickItem('Copy 3 rows');
   await new Promise(r => setTimeout(r, 0));
   assert.equal(wrote[0].split('\n')[0], 'Item\tAmount', 'a copy while grouped dropped the grouped columns');
 
-  RM.tableButton(table).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  openHeader(cols[0]);
   clickItem('Stop grouping by Item');
   assert.equal(cols[0].isVisible(), true);
   assert.equal(cols[1].isVisible(), false);
   assert.equal(table.options.groupBy(ROWS[0]), '10');
 
-  RM.tableButton(table).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  openHeader(cols[0]);
   clickItem('Ungroup (Amount)');
   assert.equal(table.options.groupBy, false);
   assert.ok(cols.every(c => c.isVisible()), 'ungrouping left a column hidden');
@@ -555,16 +556,9 @@ test('the header carries no button: the menu is a right-click or a hold', () => 
   assert.deepEqual(Object.keys(RM.headerDefaults()), ['headerContextMenu']);
 });
 
-test('the table button opens the table section alone, and grid places none over the headers', () => {
+test('a grid places nothing over its own headers', () => {
   reset();
   const g = stubGrid();
-  const btn = RM.tableButton(g.table);
-  doc.body.append(btn);
-  btn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-  assert.deepEqual(headings(), [], 'the table menu carries a column heading it has no column for');
-  assert.deepEqual(labels(), ['Hide header filters', 'Copy 3 rows']);
-  RM.close();
-
   const head = doc.createElement('div');
   head.className = 'tabulator-header';
   g.el.append(head);

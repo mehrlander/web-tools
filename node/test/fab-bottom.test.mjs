@@ -56,6 +56,19 @@ test('the sidebar has no floor panel footer; opening the panel lands on its firs
   }
 });
 
+test('the launcher rests where its own page asks, above the standing strip', async () => {
+  const { d, host } = await mountFab();
+  try {
+    assert.ok(d.launchLift > 0, 'the strip stands');
+    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:' + (d.HOME + d.launchLift) + 'px;'));
+    doc.body.style.setProperty('--fab-bottom', '4.5rem');
+    d.x += 1;   // anything that places it again
+    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:calc\\(4\\.5rem \\+ ' + d.launchLift + 'px\\);'), 'turn.html asked for this in vain');
+    d.openFloor('branches'); await tick(2);
+    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:' + (d.HOME + d.launchLift) + 'px;'), 'and on the open panel it rests on the panel');
+  } finally { doc.body.style.removeProperty('--fab-bottom'); host.remove(); }
+});
+
 test('the New pill carries no New-badge review chip and no count of waiting headlines', async () => {
   // Every unit marked new, as the app's retired newMark answered while a
   // data/new-material.csv row waited for review (retired 2026-12-16).
@@ -80,7 +93,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Files,Threads,Matters,Standing,Prompts,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Files,Threads,Propositions,Standing,Prompts,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');

@@ -12,7 +12,7 @@ import { lift } from './lift.mjs';
 
 const win = { URLSearchParams };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/url-params.js'), 'utf8')).call(win, win);
-const { get, first, source, withKey, subject } = win.UrlParams;
+const { get, source, withKey, subject } = win.UrlParams;
 
 const loc = (hash, search) => ({ hash: hash || '', search: search || '' });
 
@@ -45,12 +45,6 @@ test('values arrive URLSearchParams-decoded, so an address survives escaping', (
     'mehrlander/home@main:data.csv');
   assert.equal(get('src', loc('#src=mehrlander/home@main:data.csv', '')),
     'mehrlander/home@main:data.csv', 'the unescaped form reads the same');
-});
-
-test('first() takes the earliest key that has a value, in declared order', () => {
-  assert.deepEqual(first(['gz', 'src'], loc('#gz=payload', '?src=addr')), ['gz', 'payload']);
-  assert.deepEqual(first(['gz', 'src'], loc('', '?src=addr')), ['src', 'addr']);
-  assert.deepEqual(first(['gz', 'src'], loc('', '')), [null, null]);
 });
 
 test('source names the half get() would take, under the same rule', () => {
@@ -113,12 +107,12 @@ test('the chat renderer draws the results its address carries: a packed payload 
   assert.match(page, /gh\.load\('kits\/url-params\.js'\)/, 'the page loads the helper');
   const chatRender = { ready() {} };
   const drawn = async (hash, search) => {
-    const window = { chatRender, DEMO_ENVELOPE: { query: 'demo' }, GzPayload: { decode: async s => JSON.stringify({ query: 'gz ' + s }) }, RepoAddress: { parse: () => null } };
+    const window = { chatRender, DEMO_ENVELOPE: { query: 'demo' }, GzPayload: { decode: async s => JSON.stringify({ query: 'gz ' + s }) }, RepoAddress: { parse: () => null }, GH: { job: (name, why, run) => run(), why: e => e.message } };
     const UrlParams = { get: key => get(key, loc(hash, search)) };
-    new Function('window', 'chatRender', 'UrlParams', 'document', 'gh', lift(page, 'gunzipB64url', 'fetchText', 'PROVIDERS', 'window.app'))(
+    new Function('window', 'chatRender', 'UrlParams', 'document', 'gh', lift(page, 'noted', 'fetchText', 'window.app'))(
       window, chatRender, UrlParams, {}, { get: async p => ({ text: JSON.stringify({ query: 'file ' + p }) }) });
-    const app = window.app();
-    await app.init();
+    const app = Object.assign(window.app(), { listSaved() {} });
+    await app.open();
     return app.env?.query ?? app.error;
   };
   assert.equal(await drawn('#gz=A', '?gz=B&src=c.json'), 'gz A');

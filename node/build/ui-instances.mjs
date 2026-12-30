@@ -37,20 +37,19 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { writeCsv } from './registries-load.mjs';
-import { HUB, HOME, BUDGET_DRS, ESTATE, STORES, rowsOf, slug, codedUnits, evalFrom, shoot, head, needToolModules, stageOf } from './ui-recipes.mjs';
+import { HUB, HOME, BUDGET_DRS, ESTATE, STORES, TOOL_ROOT, rowsOf, slug, codedUnits, evalFrom, shoot, head, needToolModules, stageOf, shotArgs, needHits, whyNot } from './ui-recipes.mjs';
 
-const args = process.argv.slice(2);
-const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const ONLY = opt('--only', '');
-const JOBS = Math.max(1, +opt('--jobs', 3));
+const { only: FRAGMENTS, jobs: JOBS } = shotArgs('ui-instances');
+const ONLY = FRAGMENTS.join(',');
 const DESK = { width: 1280, height: 900 };
 const COLS = ['unit', 'coded', 'declared', 'kit', 'parts', 'missing', 'stray', 'contract', 'slots', 'slots_missing', 'slots_stray', 'read_at'];
 const TMP = path.join(HUB, 'node/.preview/ui-instances');
 // The commit each repo's pages were read at: web-tools' app is served at HEAD,
 // and home's and budget-drs's tools read their checkouts, which are HEAD once
-// the markup is committed. A checkout that is not here was not read.
+// the markup is committed. A checkout that is not here was not read, and
+// UI_WORKTREE=1 reads files no commit holds, so neither has one.
 const headOf = (dir) => { try { return execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } };
-const READ_AT = { 'web-tools': head, home: headOf(HOME), 'budget-drs': headOf(BUDGET_DRS) };
+const READ_AT = { 'web-tools': process.env.UI_WORKTREE ? '' : head, home: headOf(HOME), 'budget-drs': headOf(BUDGET_DRS) };
 mkdirSync(TMP, { recursive: true });
 
 // code -> { required: [...], optional: [...], kits: [...] }, for the codes that have parts.
@@ -184,7 +183,7 @@ const declaring = new Map();   // repo:file -> carries data-pattern
 const carries = (repo, file) => {
   const k = repo + ':' + file;
   if (!declaring.has(k)) {
-    const root = repo === 'web-tools' ? HUB : path.join(ESTATE, repo);
+    const root = repo === 'web-tools' ? HUB : TOOL_ROOT[repo] || path.join(ESTATE, repo);
     const p = path.join(root, file);
     declaring.set(k, existsSync(p) && readFileSync(p, 'utf8').includes('data-pattern="'));
   }
@@ -192,10 +191,18 @@ const carries = (repo, file) => {
 };
 // Every coded unit is loaded: its slots are checked whatever its body code.
 const work = codedUnits(ONLY);
+needHits('ui-instances', FRAGMENTS, o => work.some(w => w.unit.includes(o)), 'coded unit that is checked out here');
 needToolModules(work);
 console.log(`${work.length} units to load, ${JOBS} at a time`);
 
 const done = new Map(STORES.map(s => [s.name, []]));
+const before = new Map(STORES.flatMap(s => rowsOf(path.join(s.tables, 'instances.csv')).map(r => [r.unit, r])));
+const failed = [];
+// A page that was not read says nothing new of its unit, so the earlier
+// readings stay with their own commit, and the contract opens by saying so,
+// which the Map draws as failing.
+const UNREAD = /^not read: .*?(?:; last read: |$)/;
+const keepRow = (old, note) => { const last = old.contract.replace(UNREAD, ''); return { ...old, contract: note + (last ? '; last read: ' + last : '') }; };
 let n = 0;
 const worker = async () => {
   for (let w = work.shift(); w; w = work.shift()) {
@@ -225,9 +232,18 @@ const worker = async () => {
       row.slots_missing = frame.filter(f => !seen.includes(f) && !hid.includes(f)).join(';');
       row.slots_stray = seen.filter(f => !frame.includes(f)).join(';');
     }
+    const unread = !found ? `not read: the page did not answer (${res.code})` : found[0]?.contract.startsWith('not read: ') ? found[0].contract : '';
+    if (unread) {
+      failed.push(`${w.unit}: ${found ? unread : whyNot(res)}`);
+      const old = before.get(w.unit);
+      if (old) {
+        done.get(w.store.name).push(keepRow(old, unread));
+        console.log(`[${++n}] ${w.unit}: ${unread}; kept the earlier row`);
+        continue;
+      }
+    }
     if (!found) row.contract = `not read: the page did not answer (${res.code})`;
     const inst = (found || [])[0];
-    if (found && found.length > 1) row.contract = `${found.length} declared patterns shown; the first is reported`;
     if (inst && !inst.pattern) row.contract = inst.contract;
     else if (inst) {
       const spec = CODES[inst.pattern];
@@ -239,7 +255,7 @@ const worker = async () => {
         row.missing = spec.required.filter(p => !inst.counts[p]).join(';');
         row.stray = Object.keys(inst.counts).filter(p => !spec.required.includes(p) && !spec.optional.includes(p)).join(';');
       }
-      row.contract = [row.contract, inst.contract,
+      row.contract = [inst.contract,
         inst.also?.length ? 'the unit also shows a declared ' + inst.also.join(', a declared ') : ''].filter(Boolean).join('; ');
     }
     const spec = CODES[row.declared || coded];
@@ -260,4 +276,8 @@ for (const store of STORES) {
   const rows = [...keep, ...fresh].sort((a, b) => a.unit.localeCompare(b.unit));
   writeFileSync(file, writeCsv(rows, COLS));
   console.log(`${store.name}: ${rows.length} rows in ${path.relative(ESTATE, file)}`);
+}
+if (failed.length) {
+  console.log(`${failed.length} not read:\n  ${failed.join('\n  ')}`);
+  process.exitCode = 1;
 }

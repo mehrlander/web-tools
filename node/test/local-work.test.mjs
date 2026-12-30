@@ -9,10 +9,10 @@ new Function('window', readFileSync(repoRoot + '/lib/kits/local-work.js', 'utf8'
 const W = window.LocalWork;
 test('stale and missing observations never claim live state', () => {
   const now = Date.parse('2026-11-11T12:00:00Z');
-  assert.equal(W.freshness({observedAt:'2026-11-11T11:00:00Z'}, now), 'Last observation');
-  assert.equal(W.freshness({observedAt:'2026-11-11T11:55:00Z'}, now), 'Recent observation');
-  assert.equal(W.freshness({}, now), 'Last observation');
-  assert.equal(W.freshness({observedAt:'2026-11-11T12:10:00Z'}, now), 'Last observation');
+  assert.equal(W.stale({observedAt:'2026-11-11T11:00:00Z'}, now), '60 minutes old');
+  assert.equal(W.stale({observedAt:'2026-11-11T11:55:00Z'}, now), '');
+  assert.equal(W.stale({}, now), 'age unknown');
+  assert.equal(W.stale({observedAt:'2026-11-11T12:10:00Z'}, now), 'age unknown');
 });
 test('publication and incorporation remain independent', () => {
   const row = {publication:'pushed', changed:2, integration:'incorporated'};
@@ -116,21 +116,26 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   const host = browser.document.getElementById('local'), data = Alpine.$data(host);
   assert.equal(host.querySelectorAll('article').length, 1);
   assert.equal(data.stateOf(data.visible[0]).key, 'changes', 'working-file changes set the row\'s state');
+  const name = host.querySelector('a.link');
+  assert.equal(name.getAttribute('aria-label'), 'fixture/project');
+  // own way: jsdom has no width, so the class is the only sign of what a phone drops
+  assert.deepEqual([...name.children].map((s) => [s.textContent, s.className]), [['fixture/', 'max-sm:hidden'], ['project', '']], 'a phone drops the owner, not the name');
   assert.ok(host.querySelector('[role=img][aria-label=Changes]'), 'the row draws its state glyph');
   assert.equal(host.querySelector('[data-part=changes]').textContent, '1 uncommitted change', 'only the counts that are not zero are said');
   assert.doesNotMatch(host.textContent, /Committed content/, 'a checkout that is as it should be is not described');
   fail = true;
   await data.load();
   assert.equal(data.snapshot.checkouts.length, 1);
-  assert.match(data.error, /could not be read: offline\. Showing the previous observation/, 'the reason, and what is on the page instead');
+  assert.match(data.error, /^Checkouts not read, showing those of \d/);
+  assert.match(data.errorTip, /^offline\. The Lenovo writes /, 'the reason, and what is on the page instead');
   fail = false; schema2 = true; data.error = '';
   await data.load();
   assert.equal(data.snapshot.checkouts.length, 1, 'an unknown schema version is rejected, not adopted');
-  assert.match(data.error, /format is one this page does not know\. Showing the previous observation/);
+  assert.match(data.errorTip, /format is one this page does not know/);
   browser.close();
 });
 
-test('groups collapse secondary worktrees by default, and expand on toggle or filter', async () => {
+test('a folded repository keeps the worktrees with work to attend to, and shows the rest on toggle or filter', async () => {
   const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork()"></div>'});
   const payload = {
     schema: 1,
@@ -179,13 +184,14 @@ test('groups collapse secondary worktrees by default, and expand on toggle or fi
   const data = Alpine.$data(host);
 
   assert.equal(data.pane, 'checkouts', 'with no argument the component draws the checkouts pane');
-  assert.deepEqual(Array.from(data.groups, g => g.name), ['fixture/alpha', 'fixture/zeta'], 'groups sort alphabetically');
+  assert.deepEqual(Array.from(data.groups, g => g.name), ['fixture/alpha', 'fixture/zeta'], 'a repository with work to attend to leads, the rest in name order');
   assert.equal(data.groups[0].primary.path, 'alpha/main', 'main checkout is selected as primary');
   assert.deepEqual(Array.from(data.groups[0].others, r => r.path), ['alpha/worktrees/feat', 'alpha/worktrees/other'], 'dirty worktree sorts before clean worktree');
 
   const worktreesContainer = host.querySelector('[data-slot="worktrees"]');
   assert.ok(worktreesContainer);
-  assert.equal(worktreesContainer.style.display, 'none', 'secondary worktrees start collapsed');
+  const shown = () => worktreesContainer.querySelectorAll('article').length;
+  assert.equal(shown(), 1, 'folded, only the worktree with uncommitted work shows');
   assert.ok(host.querySelector('[data-part=update-held][aria-label="Automatic update held: folder has local changes"]'), 'a held update is a mark that names its reason');
   assert.ok(host.querySelector('a[href="https://github.com/fixture/alpha/pull/42"]'), 'valid PR URL renders as link');
   assert.equal(host.querySelector('a[href^="javascript:"]'), null, 'invalid PR URL is rejected');
@@ -196,12 +202,12 @@ test('groups collapse secondary worktrees by default, and expand on toggle or fi
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
   toggle.click();
   await tick(2);
-  assert.equal(worktreesContainer.style.display, '', 'clicking worktree toggle expands secondary worktrees');
+  assert.equal(shown(), 2, 'clicking the toggle shows every worktree');
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
 
   toggle.click();
   await tick(2);
-  assert.equal(worktreesContainer.style.display, 'none', 'clicking toggle again collapses secondary worktrees');
+  assert.equal(shown(), 1, 'clicking it again folds the rest away');
 
   data.stateFilter = 'changes';
   await tick(2);
@@ -212,10 +218,10 @@ test('groups collapse secondary worktrees by default, and expand on toggle or fi
   await tick(2);
   assert.equal(data.groups.length, 1);
   assert.equal(data.groups[0].others.length, 2);
-  assert.equal(worktreesContainer.style.display, '', 'matching query auto-expands secondary worktrees');
+  assert.equal(shown(), 2, 'a matching query shows every worktree');
   data.activityQuery = '';
   await tick(2);
-  assert.equal(worktreesContainer.style.display, 'none', 'clearing query restores collapsed state');
+  assert.equal(shown(), 1, 'clearing the query folds it again');
   browser.close();
 });
 
@@ -278,7 +284,7 @@ test('a checkout says how far behind it is, what is unconfirmed and which conver
   const [late, partial, talked] = data.groups.map(g => g.primary);
   assert.equal(host.querySelector('[data-part=behind]').textContent, '492');
   assert.equal(data.stateOf(partial).key, 'unconfirmed', 'incomplete history is not called current');
-  assert.deepEqual(Array.from(data.exceptions(partial)), ['Default-branch incorporation not established']);
+  assert.deepEqual(Array.from(data.exceptions(partial)), ['Incomplete history']);
   assert.deepEqual([data.lateCheck(late), /^GitHub checked /.test(data.lateCheck(partial))], ['', true]);
   assert.deepEqual(Array.from(data.exceptions(talked)), []);
   const button = [...host.querySelectorAll('[data-checkout-sessions]')].find(b => b.style.display !== 'none');

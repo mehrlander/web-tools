@@ -80,7 +80,7 @@
 // registry that carries only one of them will keep pointing at the tail.
 //
 // Whitespace-delimited tokens of the file as it sits on disk, markdown and
-// JSON alike. Crude on purpose: a prose-aware count would need a parser per
+// JSON alike, and in a CSV the words inside its cells. Crude on purpose: a prose-aware count would need a parser per
 // format, and the field only has to support "which of these is large," which
 // survives the crudeness. Frontmatter, code fences, and JSON punctuation are
 // all counted, so a schema's number is not comparable to an essay's.
@@ -101,8 +101,7 @@ import { keepCount } from './counts.mjs';
 
 // Column order is fixed here so a restamp cannot reorder the file.
 const DOC_COLS = ['path', 'subject', 'status', 'reach', 'words', 'maintenance', 'formerly'];
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 
 export const CHANNELS = ['injected', 'project', 'skill', 'app', 'orphan'];
 
@@ -169,7 +168,7 @@ export const APP_EXT = new Set(['.js', '.html', '.mjs']);
 // A quoted string ends at its line's end even unclosed, so an apostrophe in
 // HTML prose misreads one line at most. The `:` guard keeps a URL's `//` in
 // unquoted text from reading as a comment.
-const REGEX_AFTER = /[(,=:[!&|?{};]$|(?:^|[^\w$])(?:return|typeof|case|in|of|delete|void|throw|yield|await)$/;
+const REGEX_AFTER = /[(,=:[!&|?{};]$|=>$|(?:^|[^\w$])(?:return|typeof|case|in|of|delete|void|throw|yield|await)$/;
 
 export function stripComments(text) {
   text = text.replace(/<!--[\s\S]*?-->/g, ' ');
@@ -287,7 +286,8 @@ export function deriveWords(repoRoot, paths) {
   const out = new Map();
   for (const p of paths) {
     let n = 0;
-    try { n = readFileSync(path.join(repoRoot, p), 'utf8').split(/\s+/).filter(Boolean).length; }
+    // A CSV's cells are joined by commas, so its words are those inside them.
+    try { n = readFileSync(path.join(repoRoot, p), 'utf8').split(p.endsWith('.csv') ? /[\s,"]+/ : /\s+/).filter(Boolean).length; }
     catch { /* an unreadable file counts as nothing; the registry test owns its absence */ }
     out.set(p, n);
   }
@@ -296,7 +296,7 @@ export function deriveWords(repoRoot, paths) {
 
 // ── CLI: restamp docs/docs.csv ──────────────────────────────────────────────
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const file = path.join(repoRoot, 'docs', 'docs.csv');
   const registry = { documents: parseCsv(readFileSync(file, 'utf8')) };
   const paths = registry.documents.map(d => d.path);

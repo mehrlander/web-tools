@@ -38,8 +38,17 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
   assert.equal(model.isolated[0].key,'home:alone.csv');
   assert.equal(model.byKey.get(b.key), b);
   assert.match(url(a.key,a.kind), /view=inquiries&item=example$/);
+  assert.match(url(a.key.replace('.md', '.json'),a.kind), /view=inquiries&item=example$/);
   assert.match(url('home:notes/a & b.md','file:md'),/file=notes%2Fa%20%26%20b.md/);
   assert.equal(url('javascript:bad','external'),'');
+});
+
+test('A call the code map and a registry both report counts once, from caller to called, and names both', () => {
+  const m = read({schema:'connected-web-map/1', nodes:[['web-tools:a.sh','file:script',''],['web-tools:b.mjs','file:script',''],['web-tools:c.yml','file:other','']],
+    links:[[1,0,1,'registry harness.callers','direct',''],[0,1,1,'code-map calls','direct',''],[1,2,1,'registry harness.callers','direct','']], isolated:[]});
+  assert.deepEqual(m.edges.map(e => [e.a.key,e.b.key,e.field,e.also]),
+    [['web-tools:a.sh','web-tools:b.mjs','code-map calls','registry harness.callers'],['web-tools:b.mjs','web-tools:c.yml','registry harness.callers',undefined]]);
+  assert.equal(m.nodes[0].count,1);
 });
 
 test('An item counts each linked item once, by type, and a related pair counts once with both sides\' reasons', () => {

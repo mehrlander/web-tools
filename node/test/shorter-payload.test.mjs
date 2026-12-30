@@ -103,10 +103,11 @@ test('the page reads its inputs through the shared helpers and registers the rou
   const opened = async (address) => {
     const { window } = makeWindow({ url: 'https://x.test/pages/shorter.html' + address });
     window.GH = gh.GH;
-    runLib(window, 'lib/vanilla-bundle.js', ...kits);
+    runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/repo-address.js', ...kits);
     const app = new window.Function(script + '\nreturn shorter();')();
     let compared = false;
     app.compare = async () => { compared = true; };
+    app.$watch = () => {};
     await app.init();
     return [app.original, app.proposal, compared, app.linkError];
   };

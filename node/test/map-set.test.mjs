@@ -24,16 +24,17 @@ await tick(2);
 test('a writer row carries what starts it and where its changes go, and a question lights only its path', async () => {
   assert.deepEqual(problems, []);
   assert.ok(data.writersPicked, 'the tab opens on one writer');
-  const daemon = data.writersReg.find(r => r.writer === 'daemon');
-  assert.equal(data.writersHas(daemon, 'dest:branch'), true);
-  assert.equal(data.writersHas(daemon, 'dest:local'), false);
-  data.writersWant('gemini-errand');
+  const writer = data.writersReg.find(r => r.writer === 'session-web');
+  assert.equal(data.writersHas(writer, 'dest:branch'), true);
+  assert.equal(data.writersHas(writer, 'dest:local'), false);
+  assert.deepEqual(Array.from(writer.branch), ['working', 'background']);
+  data.writersWant('change-unattached-repo');
   try {
-    assert.equal(data.writersPicked, null, 'a question takes the place of a pick');
-    assert.deepEqual([data.writersOn(daemon, 'dest:branch'), data.writersOn(daemon, 'dest:main')], [true, false]);
-    assert.deepEqual([data.writersDim('daemon'), data.writersDim('git-local')], [false, true]);
-    assert.ok(data.writersCaveat('dest:branch'));
-  } finally { data.writersWant('gemini-errand'); }
+    assert.equal(data.writersPicked, null);
+    assert.deepEqual([data.writersOn(writer, 'dest:branch'), data.writersOn(writer, 'dest:main')], [true, false]);
+    assert.deepEqual([data.writersDim('session-web'), data.writersDim('git-local')], [false, true]);
+    assert.ok(data.writersCaveat('session-web'));
+  } finally { data.writersWant('change-unattached-repo'); }
   data.writersPick = 'start:time';
   assert.deepEqual([data.writersDim('scheduled-tasks'), data.writersDim('git-local')], [false, true], 'a start picks out its writers');
   data.writersPick = '';
@@ -45,6 +46,10 @@ test('every step of every question is a start, a writer or a landing place the t
 });
 
 test('a machine with work on another tab links there', () => {
-  assert.ok(Array.from(data.writersMachineTabs('lenovo'), t => t.tab).includes('scheduled'));
+  assert.deepEqual(Array.from(data.writersMachineTabs('lenovo')), []);
+  const saved = data.writersMachines;
+  data.writersMachines = [{ machine: 'sample', runners: 'example' }];
+  assert.ok(Array.from(data.writersMachineTabs('sample'), t => t.tab).includes('scheduled'));
+  data.writersMachines = saved;
   assert.deepEqual(Array.from(data.writersMachineTabs('')), []);
 });

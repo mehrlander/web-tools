@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot as root, loadKit, makeWindow } from './bootstrap.mjs';
+import { repoRoot as root, loadKit, makeWindow, RealGH } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const SRC = readFileSync(path.join(root, 'pages/text-lab.html'), 'utf8');
 
@@ -65,6 +66,9 @@ function harness(search = '') {
   window.self = window;
   window.top = window;
   window.TOKEN = '';
+  window.GH = RealGH;
+  const notes = [];
+  window.__note = (e, about) => notes.push({ ...about, message: e.message });
   window.TextCollection = { ...REAL, load: async () => INDEX };
   const scrolls = [];
   const document = {
@@ -74,6 +78,8 @@ function harness(search = '') {
       return { scrollIntoView(options) { scrolls.push({ id, options }); } };
     },
     createElement: (tag) => dom.createElement(tag),
+    querySelectorAll: (sel) => dom.querySelectorAll(sel),
+    querySelector: () => null,
   };
   let factory = null;
   const Alpine = { data(name, fn) { assert.equal(name, 'textInstruments'); factory = fn; } };
@@ -83,7 +89,8 @@ function harness(search = '') {
   assert.equal(typeof factory, 'function', 'the inline model registered');
   const model = factory();
   model.$nextTick = fn => fn();
-  return { model, window, location, history, loads, scrolls };
+  model.$watch = () => {};
+  return { model, window, location, history, loads, scrolls, notes, gh };
 }
 
 test('variants is visible without changing the Probes landing', () => {
@@ -152,7 +159,8 @@ test('variant state round-trips through the address', () => {
   h.model.variantQ = 'families';
   h.model.variantAuthor = 'doc-audit';
   h.model.variantPurpose = 'repair';
-  h.model.toggleVariant('audit-1');
+  h.model.variantOpen = 'audit-1';
+  h.model.syncVariantAddress();
   const url = new URL(h.location.href);
   assert.equal(url.searchParams.get('use'), 'branch');
   assert.equal(url.searchParams.get('data'), 'home-branch');
@@ -236,6 +244,27 @@ test('the variants deck reads the filtered rows and keeps its place in the addre
   assert.equal(closed.searchParams.get('purpose'), 'repair', 'closing the deck keeps the filters');
 });
 
+test('closing the deck on another variant returns the list to it', async () => {
+  const h = harness('?pane=variants');
+  let deck = null, top = null;
+  h.window.scrollTo = (...at) => { top = at; };
+  h.window.swipeDeck = { open: o => { deck = o; return { setTitle() {}, setSubtitle() {} }; }, h: () => ({}) };
+  h.model.home = { repo: 'mehrlander/home', ref: 'main' };
+  await h.model.loadVariants();
+  const rows = h.model.variantRows;
+  await h.model.openVariantDeck(rows, 0);
+  deck.onSlide(0);
+  deck.onClose();
+  assert.equal(h.model.variantOpen, '', 'closing where it opened leaves the list alone');
+  await h.model.openVariantDeck(rows, 0);
+  deck.onSlide(2);
+  deck.onClose();
+  assert.equal(h.model.variantOpen, rows[2].id);
+  assert.equal(h.scrolls.at(-1).id, `variant-${rows[2].id}`);
+  assert.deepEqual(top, [0, 0], 'only the list scrolls, not the page with its heading');
+  assert.equal(new URL(h.location.href).searchParams.get('variant'), rows[2].id);
+});
+
 test('text runs are the run folders that declare their files, newest first', async () => {
   const h = harness('?pane=runs');
   const files = [
@@ -253,7 +282,7 @@ test('text runs are the run folders that declare their files, newest first', asy
       if (p.endsWith('2026-09-27-behavior-trim/files.jsonl')) return { text: files.map(f => JSON.stringify(f)).join('\n') + '\n' };
       if (p.endsWith('2026-09-28-second-pass/files.jsonl')) return { text: JSON.stringify(files[0]) + '\n' };
       if (p.endsWith('2026-09-27-behavior-trim/README.md')) return { text: '# Behavior trim, 2026-09-27\n\nbody' };
-      throw new Error('404');
+      throw Object.assign(new Error('404'), { status: 404 });
     },
   };
   await h.model.loadTextRuns();
@@ -285,7 +314,7 @@ test('a run the collection\'s proposals cite is listed from them, and ?run= mark
     get: async p => {
       if (p.endsWith('behavior-trim/files.jsonl')) return { text: JSON.stringify({ repo: 'mehrlander/home', path: 'CLAUDE.md', variants: 2 }) + '\n' };
       if (p.endsWith('doc-simplification/README.md')) return { text: '# Doc simplification, 2026-09-27\n' };
-      throw new Error('404');
+      throw Object.assign(new Error('404'), { status: 404 });
     },
   };
   const cite = (run) => ({ run, date: run.slice(0, 10), proposals: 3,
@@ -312,4 +341,162 @@ test('an explicit ?variant= wins over a legacy ?proposal= in the open row and th
   const u = new URL(h.location.href);
   assert.equal(u.searchParams.get('variant'), 'audit-1');
   assert.equal(u.searchParams.has('proposal'), false);
+});
+
+// ── A reader's own words and votes ──────────────────────────────────────────
+// The real client over a map of files, with the reader signed in.
+const REVIEWS = 'projects/text/reviews.jsonl';
+const review = (row) => JSON.stringify({ from: 'from-2', to: 'to-2', at: '2026-01-02T03:04:05Z', ...row }) + '\n';
+function signedIn(files, answers = { '/user': { login: 'me' } }) {
+  const h = harness('?pane=variants'), g = fakeGH({ files, answers });
+  h.window.GH = g.GH;
+  h.model.home = new g.GH({ token: 'made-up', repo: 'mehrlander/home', ref: 'main' });
+  h.model.variantIndex = { ...INDEX, reviews: (files[REVIEWS] || '').split('\n').filter(Boolean).map((l) => JSON.parse(l)) };
+  h.model.variantState = 'done';
+  return { ...h, g, v: h.model.variantRows.find((r) => r.id === 'audit-1') };
+}
+const lines = (g) => g.files[REVIEWS].split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+test('a vote keeps a line somebody else added while it was being saved', async () => {
+  const other = review({ by: 'someone', note: 'a careful comment' });
+  const files = { [REVIEWS]: review({ by: 'old', vote: 'up' }) };
+  const { model, g, v } = signedIn(files);
+  const req = g.GH.prototype.req;
+  let landed = false;
+  model.home.req = function (path, o) {
+    if (o?.method === 'PUT' && !landed) { landed = true; g.files[REVIEWS] += other; }
+    return req.call(this, path, o);
+  };
+  assert.equal(await model.review(v, { vote: 'up' }), true, model.reviewError);
+  assert.deepEqual(lines(g).map((r) => [r.by, r.vote ?? r.note]), [['old', 'up'], ['someone', 'a careful comment'], ['me', 'up']]);
+});
+
+test('a first tap that finds the reader\'s own earlier vote leaves it standing, and a second takes it back', async () => {
+  const { model, g, v } = signedIn({ [REVIEWS]: review({ by: 'me', vote: 'up' }) });
+  await model.review(v, { vote: 'up' });
+  assert.equal(model.reviewsOf(v).voteOf('me'), 'up', 'the page had not lit the thumb');
+  assert.equal(g.writes.length, 0);
+  await model.review(v, { vote: 'up' });
+  assert.equal(lines(g).at(-1).vote, '');
+});
+
+test('a vote that cannot be cast says why, and a page with no token says that', async () => {
+  const { model, v, notes } = signedIn({}, { '/user': 0 });
+  await model.review(v, { vote: 'up' });
+  assert.equal(model.reviewError, 'Not saved: GitHub did not answer');
+  assert.equal(notes.at(-1).why, 'A review is not saved');
+  const out = signedIn({});
+  Object.defineProperty(out.model.home, 'headers', { get: () => ({}) });
+  await out.model.review(out.v, { vote: 'up' });
+  assert.match(out.model.reviewError, /needs a GitHub token/);
+});
+
+test('a comment being typed outlives its box, and goes once it is saved', async () => {
+  const { model, g, v, window } = signedIn({ [REVIEWS]: '' });
+  window.PanelTip = {};
+  model.tipAt = () => ({});
+  const button = { getBoundingClientRect: () => ({}) }, other = model.variantRows.find((r) => r.id !== v.id);
+  model.$refs = {};
+  await model.openTip('note', v, button);
+  model.noteDraft = 'three sentences';
+  model.closeTip();
+  await model.openTip('note', other, button);
+  assert.equal(model.noteDraft, '', 'another variant has its own');
+  await model.openTip('note', v, button);
+  assert.equal(model.noteDraft, 'three sentences');
+  g.answers['PUT contents/**'] = 500;
+  await model.saveNote(v);
+  assert.equal(model.noteDraft, 'three sentences', 'a refused save keeps it');
+  assert.match(model.noteError, /^Not saved/);
+  await model.openTip('note', other, button);
+  assert.equal(model.noteError, '', 'another variant\'s box does not show the failure');
+  await model.openTip('note', v, button);
+  delete g.answers['PUT contents/**'];
+  await model.saveNote(v);
+  assert.equal(model.noteDraft, '');
+  assert.equal(lines(g)[0].note, 'three sentences');
+});
+
+// ── A read that fails ───────────────────────────────────────────────────────
+const RUNS = 'projects/text/runs/runs.csv', PROBES = 'projects/text/probes/probes.csv';
+const runsCsv = 'run,date,title,kind,method,thread,residue,deck,summary\nruns/2026-01-02-a,2026-01-02,Run A,study,script,t,files,files,s\n';
+function reading(files, search = '') {
+  const h = harness(search), g = fakeGH({ files, answers: { '/user': { login: 'me' } } });
+  h.window.GH = g.GH;
+  h.window.Csv = loadKit('csv.js').Csv;
+  h.model.home = new g.GH({ token: 'made-up', repo: 'mehrlander/home', ref: 'main' });
+  h.model.mountDetail = () => {};
+  return { ...h, g };
+}
+const failed = 'GitHub had a fault of its own (500)';
+
+test('a run list that cannot be read is said, and read again when asked', async () => {
+  const { model, g, notes } = reading({ [RUNS]: 500 });
+  await model.showPane('runs');
+  assert.equal(model.errors.runs.says, 'The runs could not be read: ' + failed);
+  assert.equal(model.runsAbsent, false, 'the listing of a ref with no registry stays away');
+  assert.equal(notes.at(-1).why, 'The runs could not be read');
+  g.files[RUNS] = runsCsv;
+  await model.errors.runs.again();
+  assert.equal(model.errors.runs, null);
+  assert.deepEqual(model.runRows.map((r) => r.name), ['2026-01-02-a']);
+});
+
+test('the older probes file stands in only where there is no newer one', async () => {
+  const old = { [PROBES.replace('.csv', '.json')]: { probes: [{ id: 'p1', date: '2026-01-02', concepts: [] }] } };
+  const refused = reading({ ...old, [PROBES]: 500 });
+  await refused.model.showPane('probes');
+  assert.equal(refused.model.errors.probes.says, 'The probes could not be read: ' + failed);
+  assert.equal(refused.model.probes.length, 0);
+  const absent = reading(old);
+  await absent.model.showPane('probes');
+  assert.deepEqual(absent.model.probes.map((p) => p.id), ['p1']);
+});
+
+test('one tab\'s failure is its own, and goes when the tab is read', async () => {
+  const at = 'projects/text/resources.csv';
+  const { model, g } = reading({ [at]: 500, [PROBES]: 'probe,date\np1,2026-01-02\n' });
+  await model.showPane('resources');
+  assert.match(model.errors.resources.says, /could not be read/);
+  await model.showPane('probes');
+  assert.equal(model.errors.probes, null);
+  g.files[at] = 'id,state\na,held\n';
+  await model.showPane('resources');
+  assert.equal(model.errors.resources, null);
+  assert.equal(model.resources.length, 1);
+});
+
+test('a run whose documents did not read says so, and a second tap reads them', async () => {
+  const at = 'projects/text/runs/2026-01-02-a/files.jsonl';
+  const { model, g } = reading({ [RUNS]: runsCsv, [at]: 500 });
+  const opened = [];
+  model.openRunDeck = async (deck) => { opened.push(deck.name); };
+  await model.loadRunRows();
+  await model.openDeckFor(model.runRows[0]);
+  assert.equal(model.errors.runs.says, 'The documents of "Run A" could not be read: ' + failed);
+  g.files[at] = JSON.stringify({ repo: 'mehrlander/home', path: 'a.md', variants: 1 }) + '\n';
+  await model.errors.runs.again();
+  assert.deepEqual(opened, ['2026-01-02-a']);
+  assert.equal(model.errors.runs, null);
+});
+
+test('an address that names no variant here keeps the name and says so', async () => {
+  const h = harness('?variant=0123');
+  h.model.home = { repo: 'mehrlander/home', ref: 'main' };
+  await h.model.loadVariants();
+  assert.equal(h.model.missedHere, 'There is no variant 0123 here.');
+  assert.equal(new URL(h.location.href).searchParams.get('variant'), '0123');
+  h.model.setVariantFilter('author', 'doc-audit');
+  assert.equal(h.model.missedHere, '');
+});
+
+test('one search serves every place the template reads the rows', () => {
+  const { model, window } = harness('?pane=variants');
+  let searches = 0;
+  window.TextCollection.search = (...a) => { searches++; return REAL.search(...a); };
+  model.variantIndex = INDEX;
+  model.variantRows; model.variantGroups(); model.variantDrawn;
+  assert.equal(searches, 1);
+  model.variantQ = 'families';
+  assert.equal(model.variantRows.length, 1, 'and a new word is searched at once');
 });

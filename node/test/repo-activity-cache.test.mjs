@@ -88,17 +88,8 @@ test('buildCache prunes a repo that is no longer in scope', () => {
   assert.deepEqual(Object.keys(next.repos), ['o/a']);
 });
 
-test('cacheChanged ignores timestamps, catches hash and membership', () => {
-  const a = A.buildCache(null, { 'o/a': { counts: { branches: 1 }, recentCommits: [commit('a', 5)] } }, 't0');
-  const same = A.buildCache(a, { 'o/a': { counts: { branches: 1 }, recentCommits: [commit('a', 5)] } }, 't1');
-  assert.equal(A.cacheChanged(a, same), false);
-  const changed = A.buildCache(a, { 'o/a': { counts: { branches: 2 }, recentCommits: [commit('a', 5)] } }, 't2');
-  assert.equal(A.cacheChanged(a, changed), true);
-});
-
-// The count behind the refresh toast. cacheChanged is defined as this list
-// being non-empty, so the gate that skips the commit and the number the toast
-// reports can never disagree.
+// The count behind the refresh toast, and the gate that skips the commit when
+// it is empty.
 test('changedRepos names movers and membership changes, sorted', () => {
   const a = A.buildCache(null, { 'o/a': { counts: { branches: 1 } }, 'o/b': { counts: { branches: 1 } } }, 't0');
   const same = A.buildCache(a, { 'o/a': { counts: { branches: 1 } }, 'o/b': { counts: { branches: 1 } } }, 't1');
@@ -110,7 +101,6 @@ test('changedRepos names movers and membership changes, sorted', () => {
   assert.deepEqual(A.changedRepos(a, joined), ['o/c']);        // a joiner counts
   const left = A.buildCache(a, { 'o/a': { counts: { branches: 1 } } }, 't4');
   assert.deepEqual(A.changedRepos(a, left), ['o/b']);          // so does a leaver
-  assert.equal(A.cacheChanged(a, left), true);                 // and the gate agrees
   const both = A.buildCache(a, { 'o/b': { counts: { branches: 2 } }, 'o/a': { counts: { branches: 2 } }, 'o/0': {} }, 't5');
   assert.deepEqual(A.changedRepos(a, both), ['o/0', 'o/a', 'o/b'], 'by name, whatever order the crawl met them in');
 });
@@ -186,7 +176,7 @@ test('an unchanged check fact hashes identically, so a quiet crawl skips the com
   // A later crawl, same repo content: only the crawl stamp differs.
   const b = A.mergeRepo(a, fetched, '2026-09-30T00:00:00Z');
   assert.equal(a.hash, b.hash, 'a fact that did not change must not move the hash');
-  assert.equal(A.cacheChanged({ repos: { r: a } }, { repos: { r: b } }), false);
+  assert.deepEqual(A.changedRepos({ repos: { r: a } }, { repos: { r: b } }), []);
 });
 
 test('a changed check fact does move the hash, or the card would never update', () => {
@@ -373,8 +363,8 @@ test('readRepo reads one repo’s shard, and the page\'s copy of the whole file 
 
 test('saveShards lands every write and deletion as one commit, and nothing when level', async () => {
   const calls = [];
-  const reg = fakeReg({ 'state/activity/o__gone.json': '{}' }, calls);
-  const next = { repos: { 'o/a': { hash: '1' } } };
+  const next = { repos: { 'o/a': { hash: '1' } } }, whole = { 'state/activity.json': JSON.stringify(next) };
+  const reg = fakeReg({ ...whole, 'state/activity/o__gone.json': '{}' }, calls);
   const plan = await A.saveShards(reg, next, next, { via: ' via Actions' });
   assert.deepEqual(plan, { write: ['o/a'], remove: ['state/activity/o__gone.json'] });
   const commit = calls.find(c => c.list);
@@ -385,8 +375,49 @@ test('saveShards lands every write and deletion as one commit, and nothing when 
   const level = fakeReg({ 'state/activity/o__a.json': '{}' });
   assert.equal(await A.saveShards(level, next, next), null);
   const dry = [];
-  assert.deepEqual(await A.saveShards(fakeReg({}, dry), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
-  assert.deepEqual(dry, [], 'a dry run writes nothing');
+  assert.deepEqual(await A.saveShards(fakeReg(whole, dry), next, next, { dryRun: true }), { write: ['o/a'], remove: [] });
+  assert.ok(!dry.some(c => c.list), 'a dry run writes nothing');
+});
+
+// A registry whose one-commit write can be refused, and a pass over it in the
+// order both callers run one: the whole file where anything moved, then the shards.
+const registry = () => {
+  const gh = fakeGH({ methods: { async commitFiles(list) {
+    if (gh.refuse) throw Object.assign(new Error('Update is not a fast forward'), { status: 422 });
+    for (const f of list) if (f.sha === null) delete gh.files[f.path]; else gh.files[f.path] = new TextDecoder().decode(f.bytes);
+  } } });
+  const reg = new gh.GH({ repo: 'me/registry', token: 't' });
+  const held = () => gh.files[A.CACHE_PATH] ? JSON.parse(gh.files[A.CACHE_PATH]) : null;
+  const pass = (fetched, at, prev = held()) => {
+    const next = A.buildCache(prev, fetched, at, A.COMMIT_CAP, Object.keys(prev?.repos || {}));
+    if (A.changedRepos(prev, next).length) gh.files[A.CACHE_PATH] = JSON.stringify(next);
+    return A.saveShards(reg, prev, next);
+  };
+  const shard = () => JSON.parse(gh.files['state/activity/o__r.json']);
+  return { gh, held, pass, shard, shas: () => shard().recentCommits.map(c => c.sha) };
+};
+const read = (...commits) => ({ 'o/r': { recentCommits: commits } });
+
+test('a shard whose commit failed is written by the next pass, though nothing moved in it', async () => {
+  const { gh, held, pass, shard, shas } = registry(), wrote = { write: ['o/r'], remove: [] };
+  assert.deepEqual(await pass(read(commit('a', 1)), 't1'), wrote);
+  gh.refuse = true;
+  await assert.rejects(pass(read(commit('b', 2)), 't2'), /fast forward/);
+  gh.refuse = false;
+  assert.deepEqual(shas(), ['a'], 'the shard is behind the whole file');
+  assert.deepEqual(await pass(read(commit('b', 2)), 't3'), wrote);
+  assert.deepEqual(shard(), { repo: 'o/r', ...held().repos['o/r'] }, 'the entry the whole file holds');
+  assert.equal(await pass(read(commit('b', 2)), 't4'), null, 'level, so the same read again writes nothing');
+  assert.equal(await pass({}, 't5'), null);
+});
+
+test('a pass that moved nothing does not put an older entry over a shard written since its read', async () => {
+  const { held, pass, shas } = registry();
+  await pass(read(commit('a', 1)), 't1');
+  const early = held();
+  await pass(read(commit('b', 2)), 't2');
+  assert.equal(await pass({}, 't3', early), null);
+  assert.deepEqual(shas(), ['b', 'a']);
 });
 
 test('any part of a check\'s declaration is material', () => {

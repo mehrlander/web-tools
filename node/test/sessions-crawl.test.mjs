@@ -9,7 +9,7 @@
 //     exercised the kit would pass while a copy of it sat in the shell.
 //   * ONE budget. The shell's two constants and the kit's defaults are the same
 //     numbers, or CI reads a different slice of records than the app does.
-//   * COMPLETE means complete. The app marks the store unchanged only after a
+//   * COMPLETE means complete. A caller may take the store as folded only after a
 //     complete pass, so a capped pass has to say it was not one.
 //   * PAST THE CAP is remembered. A record the fold reads and does not keep
 //     used to read as new on every pass; with 125 of them against 120 reads a
@@ -19,7 +19,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -49,7 +49,7 @@ async function shellCrawl() {
   page.GH = fakeGH().GH;
   page.SessionsCrawl = { listRecords: async (reg, kit) => { listed = [reg.repo, kit === S]; return listing; },
     fold: async (o) => { fold = o; return { committed: true }; }, readTitles: async (gh) => gh.repo };
-  return { shell, listing, answer: await shell._crawlSessions(true), listed, fold };
+  return { shell, listing, answer: await shell._crawlSessions(), listed, fold };
 }
 
 test('the shell hands its crawl to the kit instead of holding its own copy', async () => {
@@ -716,4 +716,53 @@ test('the runner reads concurrent multi-byte UTF-8 records accurately over git c
   g.publish(out);
   // Second pass exercises readFold() against existing multi-byte UTF-8 state files.
   assert.match(g.crawl('--out', g.out('out2'), '--result', g.report), /No material change; nothing to commit\./);
+});
+
+// The runner over GitHub itself, as Actions runs it: a registry of these records
+// in memory. `race` is a save another writer gets in first.
+const REMOTE = `import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+const at = process.env.WORLD, w = JSON.parse(readFileSync(at, 'utf8'));
+process.on('exit', () => writeFileSync(at, JSON.stringify(w)));
+const sha = (t) => createHash('sha1').update(t).digest('hex'), say = (body, status = 200) => Response.json(body, { status });
+globalThis.fetch = async (input, init = {}) => {
+  const p = decodeURIComponent(new URL(input.url || input).pathname), rest = p.split('/repos/mehrlander/web-tools-private/')[1] || '';
+  const file = rest.match(/^contents\\/(.+)$/)?.[1], b64 = (t) => Buffer.from(t).toString('base64');
+  if (rest.startsWith('git/trees/')) return say({ tree: Object.entries(w.files).map(([f, t]) => ({ path: f, type: 'blob', sha: sha(t), size: t.length })) });
+  if (rest.startsWith('git/blobs/')) return say({ content: b64(Object.values(w.files).find((t) => sha(t) === rest.slice(10))), encoding: 'base64' });
+  if (file && init.method === 'PUT') {
+    const body = JSON.parse(init.body);
+    if (w.race?.[file]) { w.files[file] = w.race[file]; delete w.race[file]; }
+    if (w.files[file] != null && sha(w.files[file]) !== body.sha) return say({ message: 'no' }, body.sha ? 409 : 422);
+    w.files[file] = Buffer.from(body.content, 'base64').toString();
+    return say({ content: { sha: sha(w.files[file]) } });
+  }
+  return file && w.files[file] != null ? say({ type: 'file', sha: sha(w.files[file]), encoding: 'base64', content: b64(w.files[file]) }) : say({ message: 'no' }, 404);
+};`;
+function remote(files, race, ...args) {
+  const at = path.join(scratch('sc-remote-'), 'world.json');
+  writeFileSync(at, JSON.stringify({ files, race }));
+  const r = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(REMOTE), RUNNER, ...args],
+    { encoding: 'utf8', env: { ...NO_TOKEN, GH_TOKEN: 'a-token', GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: '', WORLD: at } });
+  return { status: r.status, said: r.stdout + r.stderr, files: json(at).files };
+}
+const recordFiles = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => record(i)).map((r) => [recordPath(r), JSON.stringify(r)]));
+
+test('a save that meets another writer folds onto what they wrote', () => {
+  const CACHE = 'state/sessions.json', rows = (r) => JSON.parse(r.files[CACHE]).rows.length;
+  const whole = remote(recordFiles(3), {});
+  assert.equal(whole.status, 0, whole.said);
+  assert.equal(rows(whole), 3);
+  // A pass that reads one record, against a writer who had read all three.
+  const met = remote(recordFiles(3), { [CACHE]: whole.files[CACHE] }, '--max-fetch', '1');
+  assert.equal(met.status, 0, met.said);
+  assert.equal(rows(met), 3);
+});
+
+test('in Actions, whose log is public, a record that does not read is not named or quoted', () => {
+  const files = recordFiles(2), [bad] = Object.keys(files);
+  files[bad] = 'private words';
+  const r = remote(files, {});
+  assert.match(r.said, /sessions crawl not JSON/);
+  assert.ok(!r.said.includes(bad) && !/private wo/.test(r.said), r.said);
 });

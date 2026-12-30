@@ -163,7 +163,7 @@ test('the two sub-tab encodings: a stop\'s keys are routes, and a tab named open
   const keys = STOPS.flatMap(s => s.keys);
   assert.deepEqual(keys.filter(k => !ROUTER.includes(k)), [], 'a nav stop owns a key the router does not dispatch');
   assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], 'two nav stops own one key');
-  const rest = { project: '&project=projects/p', program: '&program=surfacing' };
+  const rest = { project: '&project=projects/p', program: '&program=surfacing', personas: '&persona=hand' };
   for (const r of manifest.routes.filter(r => r.tabs.length)) {
     // Open each address in the shell and read back the one it then shows. A name
     // the shell does not know falls to the view's landing tab, which only
@@ -477,4 +477,12 @@ test('the manifest builder keeps the shell out of the routes and names it twice'
   assert.ok(manifest.shellNote, 'the shell carries its own note');
   assert.ok(manifest.groups.length > 1, 'group glosses came from the vocabulary');
   assert.equal(manifest.groups.every(g => g.key && g.label), true);
+});
+
+test('the map row names every file the Map loads as a part', () => {
+  const map = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8');
+  const parts = Object.values(new Function(lift(map, 'MAP_PARTS') + 'return MAP_PARTS;')()).map(p => 'lib/' + p.file);
+  assert.ok(parts.length > 20, 'parts parsed short: ' + parts.length);
+  const named = new Set(splitList(rows('app-routes.csv').find(r => r.key === 'map').files));
+  assert.deepEqual(parts.filter(p => !named.has(p)), []);
 });

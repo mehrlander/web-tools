@@ -63,7 +63,6 @@ test('lines from one step share a height, under the line from a step before it',
   assert.deepEqual(strays(S.listHtml(pieces('proposed'), true)), [{ says: 'from step 1', top: '-2px' }, { says: 'from step 2', top: '10px' }, { says: 'from step 2', top: '10px' }]);
 });
 
-test('past six steps the waits wrap inside their card', () => {
-  assert.match(S.listHtml(today(), true), /@\[75rem\]:shrink-0 flex flex-wrap gap-1/);
-  assert.doesNotMatch(S.listHtml(pieces('proposed'), true), /@\[75rem\]:shrink-0 flex flex-wrap gap-1/);
+test('the waits wrap inside their card, today\'s and the proposal\'s', () => {
+  for (const s of [today(), pieces('proposed')]) assert.match(S.listHtml(s, true), /basis-full flex flex-wrap/);
 });

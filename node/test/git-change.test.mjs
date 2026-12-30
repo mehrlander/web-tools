@@ -12,7 +12,7 @@ import { deflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, writeFileSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { RealGH, loadKit } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
@@ -342,6 +342,19 @@ test('node/git-change.mjs: generates a valid envelope and Web Tools Stage link',
   assert.ok(parsed.payload.data.length > 0);
 });
 
+
+test('node/git-change.mjs: names the repository of the origin, and stops where there is none', () => {
+  const { baseSha, tempDir, git } = createTempGitBundle(), outFile = path.join(tempDir, 'named.git-change.json');
+  const run = () => execFileSync('node', [SCRIPT, '--base', baseSha, '--out', outFile], { cwd: tempDir, encoding: 'utf8', stdio: 'pipe' });
+  assert.throws(run, /names no GitHub repository/);
+  assert.ok(!existsSync(outFile));
+  for (const url of ['https://github.com/me/site.io.git', 'http://local_proxy@127.0.0.1:4567/git/me/site.io']) {
+    git('remote', 'add', 'origin', url);
+    run();
+    assert.equal(JSON.parse(readFileSync(outFile, 'utf8')).repository, 'me/site.io', url);
+    git('remote', 'remove', 'origin');
+  }
+});
 
 // Packaging describes a destination; it must not move a local branch to it.
 for (const scenario of [

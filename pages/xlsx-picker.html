@@ -2,7 +2,7 @@
 <html lang="en" data-theme="winter">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheet Picker</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>📗</text></svg>">
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
@@ -58,7 +58,9 @@
         <i class="ph ph-arrow-clockwise" x-show="busy !== 'rebuilding'"></i>
         <span x-text="busy === 'rebuilding' ? 'Rebuilding' : 'Rebuild'"></span>
       </button>
-      <button class="btn btn-sm btn-success" x-show="result" @click="save()">
+      <!-- There before its result, so that its size arriving moves nothing. An
+           empty phone page leaves it out, since it would take a second row. -->
+      <button class="btn btn-sm btn-success min-w-32" :class="!plan && 'max-sm:hidden'" :disabled="!result" @click="save()">
         <i class="ph ph-download-simple"></i> <span x-text="'.' + suffix"></span>
         <span class="font-mono font-normal opacity-80" x-text="result ? kb(result.bytes.length) : ''"></span>
       </button>
@@ -128,8 +130,7 @@
         <!-- what a writer cannot model, offered as real options because the
              kit grafts the source's own bytes back in -->
         <div x-show="available.length || refused.length" class="flex flex-col gap-2">
-          <span class="font-semibold">Carry over<i class="ph ph-info ml-1 opacity-50"
-            data-title-tip="A writer models none of these, so the kit copies the original's own parts into the rebuilt package."></i></span>
+          <span class="font-semibold">Carry over from the original</span>
           <ul class="menu bg-base-100 rounded-box p-1 gap-0.5">
             <template x-for="g in available" :key="g.id">
               <li>
@@ -138,30 +139,26 @@
                          :checked="grafts.includes(g.id)" @change="toggleGraft(g.id)">
                   <span class="flex-1 min-w-0">
                     <span class="block font-medium" x-text="g.label"></span>
-                    <span class="block text-xs opacity-60" x-text="g.detail"></span>
+                    <span class="block text-sm opacity-70" x-text="g.detail"></span>
                   </span>
                 </label>
               </li>
             </template>
           </ul>
           <template x-for="why in refused" :key="why">
-            <p class="text-xs text-warning flex items-start gap-1.5 px-1">
+            <p class="text-sm text-warning flex items-start gap-1.5 px-1">
               <i class="ph ph-prohibit-inset mt-0.5 shrink-0"></i><span x-text="why"></span>
             </p>
           </template>
         </div>
 
         <!-- parts that leave with the unticked sheets -->
-        <details x-show="partsLeaving.length" class="collapse collapse-arrow bg-base-100 rounded-box">
-          <summary class="collapse-title min-h-0 py-2 px-3 font-medium">
-            <span x-text="`${window.plural(partsLeaving.length, 'part')} leave${partsLeaving.length === 1 ? 's' : ''}`"></span>
-          </summary>
-          <div class="collapse-content">
-            <ul class="font-mono text-xs opacity-70 break-all">
-              <template x-for="p in partsLeaving" :key="p"><li x-text="p"></li></template>
-            </ul>
-          </div>
-        </details>
+        <div x-show="partsLeaving.length" class="flex flex-col gap-2">
+          <span class="font-semibold" x-text="`${window.plural(partsLeaving.length, 'part')} leave${partsLeaving.length === 1 ? 's' : ''}`"></span>
+          <ul class="bg-base-100 rounded-box p-3 max-h-48 overflow-y-auto text-sm break-all">
+            <template x-for="p in partsLeaving" :key="p"><li x-text="p"></li></template>
+          </ul>
+        </div>
       </section>
 
       <!-- right: what came back -->
@@ -181,14 +178,14 @@
               </span>
               <span class="text-xs opacity-60 font-mono" x-text="`${elapsed} ms`"></span>
               <button class="btn btn-xs btn-ghost ml-auto" @click="saveManifest()">
-                <i class="ph ph-file-md"></i> manifest.md
+                <i class="ph ph-download-simple"></i> manifest.md
               </button>
             </div>
 
             <ul x-show="!passed" class="flex flex-col gap-1">
               <template x-for="p in problems" :key="p.message">
-                <li class="text-error text-xs flex gap-1.5">
-                  <span class="font-mono opacity-70 shrink-0" x-text="p.kind"></span>
+                <li class="text-error text-sm flex items-baseline gap-1.5">
+                  <span class="text-xs font-mono opacity-70 shrink-0" x-text="p.kind"></span>
                   <span x-text="p.message"></span>
                 </li>
               </template>
@@ -214,9 +211,9 @@
                       <td><span class="badge badge-xs"
                             :class="{ 'badge-ghost': r.by === 'writer', 'badge-info': r.by === 'graft', 'badge-neutral': r.by === 'dropped' }"
                             x-text="r.by"></span></td>
-                      <td class="text-right font-mono" x-text="r.found"></td>
-                      <td class="text-right font-mono opacity-50" x-text="r.expect ?? '·'"></td>
-                      <td class="text-right font-mono" :class="r.short && 'text-warning font-bold'" x-text="r.out"></td>
+                      <td class="text-right tabular-nums" x-text="r.found"></td>
+                      <td class="text-right tabular-nums opacity-50" x-text="r.expect ?? '·'"></td>
+                      <td class="text-right tabular-nums" :class="r.short && 'text-warning font-bold'" x-text="r.out"></td>
                     </tr>
                   </template>
                 </tbody>
@@ -226,7 +223,7 @@
             <template x-if="cellLoss?.missing">
               <div class="rounded-box bg-base-100 p-3 flex flex-col gap-1">
                 <span class="font-medium" x-text="`${cellLoss.missing} cells not re-emitted`"></span>
-                <ul class="text-xs opacity-70 flex flex-col gap-0.5">
+                <ul class="text-sm opacity-70 flex flex-col gap-0.5">
                   <li x-show="cellLoss.stubs"
                       x-text="`${cellLoss.stubs} empty with a style that is the package default in every field`"></li>
                   <li x-show="cellLoss.mergeSlaves"
@@ -236,35 +233,32 @@
                   <li x-show="cellLoss.styled" class="text-warning"
                       x-text="`${cellLoss.styled} that carried a format`"></li>
                 </ul>
-                <ul class="font-mono text-xs opacity-60 flex flex-col gap-0.5">
+                <ul class="text-sm opacity-70 flex flex-col gap-0.5">
                   <template x-for="s in cellLoss.samples" :key="s"><li x-text="s"></li></template>
                 </ul>
               </div>
             </template>
 
-            <details class="collapse collapse-arrow bg-base-100 rounded-box">
-              <summary class="collapse-title min-h-0 py-2 px-3 font-medium">Graft log</summary>
-              <div class="collapse-content">
-                <ul class="flex flex-col gap-1 text-xs">
-                  <template x-for="e in log" :key="e.stage + e.msg">
-                    <li class="flex gap-1.5">
-                      <i class="ph shrink-0" :class="e.ok ? 'ph-check text-success' : 'ph-minus text-base-content/40'"></i>
-                      <span class="font-mono opacity-70 shrink-0" x-text="e.stage"></span>
-                      <span x-text="e.msg"></span>
-                    </li>
-                  </template>
-                </ul>
-              </div>
-            </details>
+            <div x-show="log.length" class="rounded-box bg-base-100 p-3 flex flex-col gap-1">
+              <span class="font-medium">Graft log</span>
+              <ul class="flex flex-col gap-1 text-sm">
+                <template x-for="e in log" :key="e.stage + e.msg">
+                  <li class="flex items-baseline gap-1.5">
+                    <i class="ph shrink-0" :class="e.ok ? 'ph-check text-success' : 'ph-minus text-base-content/40'"></i>
+                    <span class="text-xs font-mono opacity-70 shrink-0" x-text="e.stage"></span>
+                    <span x-text="e.msg"></span>
+                  </li>
+                </template>
+              </ul>
+            </div>
           </div>
         </template>
       </section>
     </div>
   </main>
 
-  <footer class="px-3 py-1.5 border-t border-base-300 bg-base-100 text-xs opacity-60 flex items-center gap-2">
-    <span x-show="!plan">Nothing open</span>
-    <span x-show="plan && !result" x-text="droppedLine"></span>
+  <footer x-show="plan" class="px-3 py-1.5 border-t border-base-300 bg-base-100 text-xs opacity-60 flex items-center gap-2">
+    <span x-show="!result" x-text="droppedLine"></span>
     <span x-show="result" x-text="outLine" class="truncate"></span>
   </footer>
 </div>
@@ -275,7 +269,11 @@
   // The repo's standard boot. ?use=<ref> pins the chain to a branch so an
   // edit can be previewed before it is on main, exactly as the other
   // loader-based pages do.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
 
   // The reader first: kits/xlsx-write.js reads window.xlsxKit and refuses to
   // run without it, which is the dependency stated rather than assumed.

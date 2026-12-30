@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { sources } from './one-home.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/gh-auth.js'), 'utf8');
 
@@ -53,8 +54,10 @@ test('save updates the shared token, clears request state, and emits no credenti
 test('clear removes the saved and shared token through the same boundary', () => {
   const h = harness();
   h.window.ghAuth.save('account-a');
+  h.window.localStorage.setItem('loadTiming:days', '{}');
   assert.deepEqual(h.deleted, [], 'a new token leaves the kept private texts');
   h.window.ghAuth.clear();
+  assert.equal(h.window.localStorage.getItem('loadTiming:days'), null, 'the week of failures names private files');
   // The whole list is held in kept-files.test.mjs.
   for (const n of ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs']) assert.ok(h.deleted.includes('web-tools-' + n), n);
   assert.equal(h.window.localStorage.getItem('ghToken'), null);
@@ -75,7 +78,7 @@ function storageEvent(window, key, newValue) {
   return event;
 }
 
-test('another tab changing ghToken is a reload boundary', () => {
+test('a token saved in another tab leaves this page, which goes on with it', () => {
   const h = harness();
   h.window.ghAuth.save('account-a');
   const before = h.memoClears();
@@ -85,7 +88,7 @@ test('another tab changing ghToken is a reload boundary', () => {
   assert.equal(h.window.TOKEN, 'account-b', 'the shared token follows the other tab');
   assert.equal(h.memoClears(), before + 1, 'and private request state is dropped');
   assert.equal(h.events.at(-1).detail, null, 'the notification still carries no credential');
-  assert.equal(h.reloads(), 1, 'the page reloads rather than repainting from the old account');
+  assert.equal(h.reloads(), 0, 'edits on this page would go with a reload');
 });
 
 test('the text proposal cache is dropped at every account boundary', () => {
@@ -198,6 +201,113 @@ test('a quiet request reaches neither the handler nor the takeover', async () =>
   assert.equal(takeover(h.window), false);
 });
 
+// ── The form stands over the page ───────────────────────────────────────────
+// It took the page's place, and a refused save threw away every edit on it.
+
+const OLD = 'ghp_abcdefghijklmnop1234', NEW = 'ghp_zyxwvutsrqponmlk9876';
+// A page the reader has typed on, unless `idle`, whose client holds the old token.
+async function refusedSave({ idle = false } = {}) {
+  const h = harness(), { document: doc } = h.window;
+  h.window.ghAuth.save(OLD);
+  Object.defineProperty(h.window.navigator, 'userActivation', { value: { hasBeenActive: true } });   // as after a tapped link
+  doc.body.innerHTML = '<textarea></textarea>';
+  doc.querySelector('textarea').value = 'not saved yet';
+  h.window.ghAuth.bootDone();
+  if (!idle) doc.querySelector('textarea').dispatchEvent(new h.window.Event('keydown', { bubbles: true }));
+  const gh = Object.assign(new h.window.GH(), { token: OLD }), put = (method = 'PUT') => assert.rejects(gh.req('contents/a.md', { method }), /401/);
+  h.failWith({ status: 401, detail: 'Bad credentials' });
+  await put();
+  const form = () => doc.getElementById('__ghAuthForm'), tap = (name) => form().querySelector(`[name=${name}]`).click();
+  return { ...h, doc, gh, put, form, tap, text: () => doc.querySelector('textarea')?.value,
+    type: (t) => { form().querySelector('[name=t]').value = t; form().onsubmit({ preventDefault() {} }); } };
+}
+
+test('a refused save leaves the page as it was, and a new token does not reload it', async () => {
+  const p = await refusedSave();
+  assert.match(p.form().textContent, /GitHub refused the saved token: Bad credentials\./);
+  p.type(NEW);
+  assert.match(p.form().textContent, /Token saved\s+The page is as you left it/);
+  p.tap('back');
+  assert.deepEqual([p.text(), p.form(), p.reloads()], ['not saved yet', null, 0]);
+  assert.equal(p.gh.headers.Authorization, 'Bearer ' + NEW, 'a client made before the save goes on with the new token');
+  await p.put();
+  assert.ok(p.form(), 'a new token that is refused is asked for again');
+});
+
+test('a form that is closed leaves the page, and only a refused save brings it back', async () => {
+  const p = await refusedSave();
+  p.tap('close');
+  assert.deepEqual([p.text(), p.form(), p.reloads(), says(p.window)], ['not saved yet', null, 0, '']);
+  await p.put('GET');
+  assert.equal(p.form(), null, 'a page that reads on a timer would ask without end');
+  await p.put();
+  assert.ok(p.form());
+  p.tap('clear');
+  assert.equal(p.window.ghAuth.resolve(), '');
+  assert.equal(p.gh.headers.Authorization, undefined);
+  assert.deepEqual([p.text(), p.reloads()], ['not saved yet', 0]);
+});
+
+test('a page nobody has touched is read again with the new token', async () => {
+  const p = await refusedSave({ idle: true });
+  p.form().querySelector('[name=t]').dispatchEvent(new p.window.Event('keydown', { bubbles: true }));   // the token itself
+  p.type(NEW);
+  assert.equal(p.reloads(), 1);
+  const used = await refusedSave({ idle: true });
+  used.doc.body.dispatchEvent(new used.window.Event('pointerdown', { bubbles: true }));
+  used.type(NEW);
+  assert.equal(used.reloads(), 0, 'nor is one that is used while the form stands');
+});
+
+test('closing the form over a page that never started says so', async () => {
+  const h = harness();
+  h.failWith({ status: 401, detail: 'Bad credentials' });
+  await assert.rejects(new h.window.GH().req('contents/a.csv'));
+  h.window.document.querySelector('#__ghAuthForm [name=close]').click();
+  assert.match(says(h.window), /^This page did not start/);
+});
+
+// What another tab, or a page in a frame here, does to the saved token.
+const elsewhere = (window, newValue) => {
+  const oldValue = window.localStorage.getItem('ghToken');
+  if (newValue) window.localStorage.setItem('ghToken', newValue); else window.localStorage.removeItem('ghToken');
+  window.dispatchEvent(Object.assign(new window.Event('storage'), { key: 'ghToken', oldValue, newValue }));
+};
+
+test('a token saved in another tab answers the form that asks for one here', async () => {
+  const p = await refusedSave();
+  elsewhere(p.window, NEW);
+  assert.match(p.form().textContent, /Token saved\s+The page is as you left it/);
+  p.tap('back');
+  assert.deepEqual([p.text(), p.form(), p.reloads(), p.gh.headers.Authorization], ['not saved yet', null, 0, 'Bearer ' + NEW]);
+});
+
+test('signing out in a framed page does not reload the page around it', () => {
+  const h = harness();
+  h.window.ghAuth.save(OLD);
+  const gh = Object.assign(new h.window.GH(), { token: OLD });
+  h.window.__signedOutInFrame = true;   // as the frame's form leaves it
+  elsewhere(h.window, null);
+  assert.deepEqual([h.reloads(), h.window.TOKEN, gh.headers.Authorization], [0, '', undefined]);
+  elsewhere(h.window, NEW);
+  elsewhere(h.window, null);
+  assert.equal(h.reloads(), 1, 'one signed out in another tab does');
+});
+
+test('signing out says that unsaved drafts stay, and deletes them only when told to', () => {
+  const h = harness(), kept = () => Object.keys(h.window.localStorage).filter((k) => /draft|diffTool/.test(k)).length, asked = [];
+  h.window.ghAuth.save(OLD);
+  for (const k of ['dictate:draft', 'diffTool.v2', 'findPill:draft']) h.window.localStorage.setItem(k, 'x');
+  const answer = (...says) => { h.window.confirm = (q) => { asked.push(q); return says.shift(); }; return h.window.ghAuth.signOut(); };
+  assert.equal(answer(false), false);
+  assert.equal(h.window.ghAuth.resolve(), OLD);
+  assert.equal(answer(true, false), true);
+  assert.deepEqual([h.window.ghAuth.resolve(), kept()], ['', 3]);
+  assert.match(asked[1], /The 2 unsaved drafts on this device will stay\./);
+  answer(true, true);
+  assert.equal(kept(), 1, 'a setting is no draft');
+});
+
 // ── The token record (wt:tokenMeta) ─────────────────────────────────────────
 
 test('saving records when, and which token by its tail, never the token', () => {
@@ -280,6 +390,15 @@ test('bootDone says a page without Alpine has started', () => {
   assert.equal(says(window), '');
 });
 
+// In a frame no floor button brings Alpine either, so an error of any kind, an
+// hour in, put the notice over Repo Atlas and Peek.
+test('a page that boots the library brings Alpine, or says when it has started', () => {
+  const boots = (text) => /import\(['"][^'"]*lib\/entry\.js/.test(text), ends = /gh\.load\('alpine-bundle\.js'|ghAuth\.bootDone\(\)/;
+  const pages = sources(new Set()).filter((f) => /^pages\/.*\.html$/.test(f)).map((f) => [f, readFileSync(path.join(repoRoot, f), 'utf8')]).filter(([, text]) => boots(text));
+  assert.ok(pages.length > 20);
+  assert.deepEqual(pages.filter(([, text]) => !ends.test(text)).map(([f]) => f), []);
+});
+
 test('the notice leaves a page that said so itself, and the token form, alone', async () => {
   const own = harness();
   own.window.document.body.innerHTML = '<div role="alert">This page could not start</div>';
@@ -291,6 +410,20 @@ test('the notice leaves a page that said so itself, and the token form, alone', 
   raise(h.window, 'error', new Error('GitHub Error 401'));
   assert.equal(says(h.window), '');
   assert.ok(h.window.document.getElementById('__ghAuthForm'));
+});
+
+test('a file that is slow to come is said until the page starts, or gives way to the failure', () => {
+  const { window } = harness(), late = new Error('lib/kits/links.js has not come in 15 seconds');
+  window.ghAuth.bootFailed(late, true);
+  assert.match(says(window), /^This page is still loading lib\/kits\/links\.js has not come in 15 seconds/);
+  window.document.dispatchEvent(new window.Event('alpine:initialized'));
+  assert.equal(says(window), '');
+  window.ghAuth.bootFailed(late, true);
+  assert.equal(says(window), '', 'a page that has started waits for nothing');
+  const failed = harness();
+  failed.window.ghAuth.bootFailed(late, true);
+  raise(failed.window, 'unhandledrejection', new Error('503'));
+  assert.match(says(failed.window), /^This page did not start 503/);
 });
 
 test('an error before the page has a body is said once it has one', () => {

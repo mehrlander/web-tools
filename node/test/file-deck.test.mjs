@@ -26,7 +26,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 for (const f of ['lib/kits/swipe-deck.js', 'lib/kits/subject-channel.js', 'lib/kits/file-deck.js']) {
@@ -416,40 +416,40 @@ test('the header carries the card\'s layouts and its github menu', async () => {
   d.close(); await tick(6);
 });
 
-// The menu is the KIT's, because placing it is the half only the kit can
-// answer: it hangs inside the header's stacking context, above the track.
+// The menu stands in the header, whose stacking context is above the track, and
+// opens at the button that raised it, by kits/panel-tip.js.
 test('the github menu opens under its button, from the kit', async () => {
+  runLib(window, 'lib/kits/panel-tip.js');
   const d = window.fileDeck.open({ ...AT, files: FILES });
   await tick(4);
   const btn = d.el.querySelector('.sd-header button[data-title-tip="This file on GitHub"]');
-  const proto = window.Element.prototype, real = proto.getBoundingClientRect;
-  // A mark at `at`, a header ending at 56, and a menu 224 wide wherever it is put.
+  const proto = window.Element.prototype, was = [proto.getBoundingClientRect, proto.getClientRects];
+  const wide = Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, 'offsetWidth');
+  // A button at `at`, a header ending at 56, and a menu 224 wide wherever it is put.
   let at = 100;
+  const isMenu = (el) => el.matches('.sd-hdr-menu');
   proto.getBoundingClientRect = function () {
-    const left = this.matches('.sd-hdr-menu') ? at + parseFloat(this.style.left) : at;
-    return { left, right: left + 224, top: 10, bottom: this.matches('.sd-header') ? 56 : 30 };
+    const left = isMenu(this) ? parseFloat(this.style.left) : at, top = isMenu(this) ? parseFloat(this.style.top) : 10;
+    return { left, right: left + (isMenu(this) ? 224 : 30), width: isMenu(this) ? 224 : 30, top, bottom: this.matches('.sd-header') ? 56 : top + 20 };
   };
-  btn.click();
-  const box = d.el.querySelector('.sd-hdr-menu');
-  assert.ok(box, 'a menu appeared');
-  assert.ok(btn.parentElement.contains(box), 'anchored to the action cluster, not the page');
-  assert.deepEqual([...box.querySelectorAll('a')].map(a => a.getAttribute('href')),
-    ['https://x/1', 'https://x/raw'], 'carrying the card\'s own links');
-  assert.equal(box.querySelector('a').target, '_blank');
-
-  // PLACED BY MEASUREMENT, not by a fixed side. right-0 and top-full were
-  // hardcoded, which is right for an anchor in the header's right-hand cluster
-  // and wrong for a mark beside the title: the menu opened 156px to the LEFT
-  // of what it hangs from, and started mid-header over the crumb. jsdom
-  // computes no layout, so what is holdable here is that the decision is
-  // inline and the classes no longer name a side; where it actually lands is
-  // measured in node/render/scenarios/deck-chrome.mjs.
-  assert.ok(!/\bright-0\b/.test(box.className), 'no hardcoded side: ' + box.className);
-  assert.ok(!/\btop-full\b/.test(box.className), 'nor a hardcoded top');
-  assert.deepEqual([box.style.left, box.style.top], ['0px', '50px'], 'under the mark, and below the header rather than the mark');
-  btn.click(); at = window.innerWidth - 100; btn.click();
-  assert.equal(d.el.querySelector('.sd-hdr-menu').style.left, '-132px', 'with no room on the right it slides back by the overflow');
-  proto.getBoundingClientRect = real;
+  proto.getClientRects = function () { return isMenu(this) ? [{}] : []; };
+  Object.defineProperty(window.HTMLElement.prototype, 'offsetWidth', { configurable: true, get() { return isMenu(this) ? 224 : 0; } });
+  try {
+    btn.click();
+    const box = d.el.querySelector('.sd-hdr-menu');
+    assert.ok(d.el.querySelector('.sd-header').contains(box), 'in the header, not the page');
+    assert.deepEqual([...box.querySelectorAll('a')].map(a => a.getAttribute('href')),
+      ['https://x/1', 'https://x/raw'], 'carrying the card\'s own links');
+    assert.equal(box.querySelector('a').target, '_blank');
+    assert.deepEqual([box.style.left, box.style.top], ['100px', '34px'], 'at the button, not below the header');
+    at = window.innerWidth - 100;
+    window.dispatchEvent(new window.Event('resize'));
+    assert.equal(box.style.left, window.innerWidth - 232 + 'px', 'it follows its button, and slides back inside the screen');
+    btn.click();
+  } finally {
+    [proto.getBoundingClientRect, proto.getClientRects] = was;
+    Object.defineProperty(window.HTMLElement.prototype, 'offsetWidth', wide);
+  }
   d.close(); await tick(6);
 });
 

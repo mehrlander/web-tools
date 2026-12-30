@@ -1,7 +1,7 @@
 // kits/watch-feed.js, the data behind the Sessions view's Gemini tab and the
-// FAB floor panel's Standing page and Recent cards: open calls newest first;
+// FAB floor panel's Standing page and Recent cards:
 // the companions the background branch's commit messages name, newest first and each once; and a companion's
-// headlines, waiting lines, last closing state and flagged preferences.
+// headlines, waiting lines and last closing state.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ test('topicNames: newest first, each companion once, corrections skipped, "+N mo
     ['sessions/topics/2026/12/2026-12-01-cccccccc.json']);
 });
 
-test('session: newest headlines first, open topics only, the latest closing state, flags newest first', () => {
+test('session: newest headlines first, open topics only, the latest closing state', () => {
   const doc = {
     day: '2026-12-03', short_id: 'aaaaaaaa', prs: { 'web-tools#12': { turns: [0] } }, title: 'A session', analyzed_at: '2026-12-04T10:00:00Z',
     agenda: [
@@ -47,9 +47,9 @@ test('session: newest headlines first, open topics only, the latest closing stat
       { topic: 'two', status: 'open', waits_on: 'owner', waiting: 'approval of the rule' },
     ],
     turns: [
-      { turn: 0, at: '2026-12-03T10:00:00Z', headline: 'first', flags: [{ quote: 'No em dashes.', stance: 'dislike', about: 'em dashes' }] },
-      { turn: 1, at: '2026-12-03T11:00:00Z', headline: null, flags: [] },
-      { turn: 2, at: '2026-12-03T12:00:00Z', headline: 'third', flags: [{ quote: 'Keep it tight.', stance: 'like', about: 'tight prose' }] },
+      { turn: 0, at: '2026-12-03T10:00:00Z', headline: 'first' },
+      { turn: 1, at: '2026-12-03T11:00:00Z', headline: null },
+      { turn: 2, at: '2026-12-03T12:00:00Z', headline: 'third' },
     ],
   };
   const s = W.session(doc, { turns: 3 });
@@ -57,37 +57,10 @@ test('session: newest headlines first, open topics only, the latest closing stat
   assert.deepEqual(s.headlines.map(h => h.turn), [2, 0]);
   assert.deepEqual(s.waiting, [{ topic: 'two', waitsOn: 'owner', waiting: 'approval of the rule' }]);
   assert.equal(s.state.line, '✍️ newest');
-  assert.deepEqual(s.flags.map(f => f.turn), [2, 0]);
   assert.deepEqual(s.prs, ['web-tools#12']);
   assert.equal(W.prKey('mehrlander/web-tools', 12), 'web-tools#12');
-  const feed = W.flagFeed([s]);
-  assert.equal(feed[0].short, 'aaaaaaaa');
-  assert.equal(feed[0].title, 'A session');
   assert.equal(W.turnPage('aaaaaaaa', 2), 'pages/session.html#id=aaaaaaaa&turn=3');
   assert.equal(W.turnPage('aaaaaaaa'), 'pages/session.html#id=aaaaaaaa');
-});
-
-test('flagGroups: one quote leads once, its stances under it, in feed order', () => {
-  const q = 'catching process faults in testing, not cluttering the UI with flags';
-  const g = W.flagGroups([
-    { short: 'aaaaaaaa', title: 'A', turn: 4, at: '2026-12-07T10:00:00Z', quote: q, stance: 'like', about: 'catching process faults in testing' },
-    { short: 'aaaaaaaa', title: 'A', turn: 4, at: '2026-12-07T10:00:00Z', quote: q, stance: 'dislike', about: 'cluttering UI with process-fault flags' },
-    { short: 'aaaaaaaa', title: 'A', turn: 4, at: '2026-12-07T10:00:00Z', quote: q, stance: 'like', about: 'catching process faults in testing' },
-    { short: 'bbbbbbbb', title: 'B', turn: 1, at: '2026-12-06T10:00:00Z', quote: 'keep it short', stance: 'like', about: 'short rows' },
-  ]);
-  assert.equal(g.map(x => x.short + ':' + x.stances.map(s => s.stance).join('+')).join(), 'aaaaaaaa:like+dislike,bbbbbbbb:like');
-  assert.equal(g[0].quote, q);
-  assert.equal(g[0].turn, 4);
-});
-
-test('openCalls: open only, newest first', () => {
-  const rows = W.openCalls([
-    { id: 'a', open: true, created: '2026-12-01T00:00:00Z', question: 'Old?' },
-    { id: 'b', open: false, created: '2026-12-03T00:00:00Z', question: 'Closed?' },
-    { id: 'c', open: true, created: '2026-12-02T00:00:00Z', question: 'New?', kind: 'decision', session: 'cccccccc' },
-  ]);
-  assert.deepEqual(rows.map(r => r.id), ['c', 'a']);
-  assert.equal(rows[0].kind, 'decision');
 });
 
 // ── The standing sessions ──────────────────────────────────────────────────
@@ -139,6 +112,9 @@ test('current: the later of the index\'s state and the companion\'s closing line
     { key: 'pending', lead: 'Pending', line: '', at: '' });
   // The same state: the line is the session's own sentence for it.
   assert.equal(W.current(row, last('🟡', 'Pending', '2026-12-24T22:59:00Z')).line, 'see the draft.');
+  // A short answer's name is its question, which goes with the answer, whole.
+  assert.deepEqual(W.current(row, { glyph: '🔵', name: 'Did it land?', at: '2026-12-25T01:00:00Z', line: '🔵 Did it land? Yes: both parts did.' }),
+    { key: 'short', lead: 'Short answer', line: 'Did it land? Yes: both parts did.', at: '2026-12-25T01:00:00Z' });
   assert.deepEqual(W.current(null, null), { key: '', lead: '', line: '', at: '' });
 });
 

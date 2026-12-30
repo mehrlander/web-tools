@@ -25,7 +25,8 @@ ap, aroot = os.path.abspath(path), os.path.abspath(root) if root else ""
 if not aroot or not os.path.normcase(ap).startswith(os.path.normcase(aroot + os.sep)):
     sys.exit(0)
 rel = os.path.relpath(ap, aroot).replace(os.sep, "/")
-sys.path.insert(0, os.path.join(os.environ.get("HOOK_DIR") or ".", "..", "programs"))
+hooks = os.environ.get("HOOK_DIR") or "."
+sys.path[:0] = [os.path.join(hooks, "..", "programs"), hooks]
 try:
     import watches
 except ImportError:
@@ -41,9 +42,13 @@ if os.path.exists(mark):
 os.makedirs(os.path.dirname(mark), exist_ok=True)
 open(mark, "w").close()
 label = prog.get("label") or prog["name"]
-print(f"{rel} is watched by the {label} program (charter {repo}:{prog.get('path', '')}/README.md). "
-      f"Before handing the change over, run /portable:programs {prog['name']} to report "
-      "the change against the charter's measures and send it to the program's reviewers.",
-      file=sys.stderr)
+try:
+    import strings_file
+    wording = strings_file.read("hook-strings.csv")
+    said = wording("program_files").format(
+        file=rel, label=label, charter=f"{repo}:{prog.get('path', '')}/README.md", name=prog["name"])
+except Exception:
+    sys.exit(0)
+print(said, file=sys.stderr)
 sys.exit(2)
 PY

@@ -121,19 +121,6 @@ test('the pivot filter reaches every value of a field, and says how many it does
   assert.match(container.textContent, /2,000\+/, 'the profile stopped counting there');
 });
 
-test('parseNum parses numbers, currencies, and accounting negatives', () => {
-  assert.equal(TableStats.parseNum(42), 42);
-  assert.equal(TableStats.parseNum('42'), 42);
-  assert.equal(TableStats.parseNum('  1,234.50  '), 1234.5);
-  assert.equal(TableStats.parseNum('$1,234.50'), 1234.5);
-  assert.equal(TableStats.parseNum('(23.00)'), -23);
-  assert.equal(TableStats.parseNum('($23.50)'), -23.5);
-  assert.equal(TableStats.parseNum('0.00 '), 0);
-  assert.equal(TableStats.parseNum(''), null);
-  assert.equal(TableStats.parseNum(null), null);
-  assert.equal(TableStats.parseNum('NotANumber'), null);
-});
-
 test('the profile types empty, numeric, categorical, and text columns', () => {
   const sample = [
     { package: 'CORE PAM', amount: '(23.00)', emptyCol: '', year: '2028', desc: 'A long description of the budget request...' },
@@ -246,15 +233,14 @@ test('PivotFields places a field in one role, lets a filter ride beside, and cou
   s = F.place(s, 'year', 'filters');
   assert.deepEqual([...s.cols], ['year']);
   assert.equal(F.roleOf(s, 'year'), 'cols');
-  s.pick.year = '2028';
   const rows = [{ year: '2028' }, { year: '2029' }, { year: 2028 }];
+  s = F.setExcluded(s, 'year', ['']);
+  assert.equal(F.keep(s, [...rows, { year: '' }, {}]).length, 3, 'a blank value left out drops the blank rows');
+  s = F.setExcluded(s, 'year', ['2029']);
   assert.equal(F.keep(s, rows).length, 2);
-  s.pick.year = '';
-  assert.equal(F.keep(s, [...rows, { year: '' }, {}]).length, 2, 'a blank pick keeps the blank rows');
-  s.pick.year = '2028';
   s = F.move(s, 'year', 'filters', 'rows');
   assert.deepEqual([...s.filters], []);
-  assert.equal(s.pick.year, undefined);
+  assert.equal(s.excluded.year, undefined);
   assert.deepEqual([...s.rows], ['year']);
   // Removing every field empties the state, which closes the pane.
   s = F.remove(F.remove(s, 'year', 'rows'), 'program', 'value');

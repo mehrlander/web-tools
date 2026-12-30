@@ -2,7 +2,7 @@
 // The route audit: every route of the Web Tools app (docs/app-routes.csv),
 // rendered headless at desktop and phone width, with the four budget
 // categories the perf-budgets inquiry names (web-tools-private
-// inquiries/perf-budgets-fchj94.md, question 4) recorded per route and width:
+// inquiries/perf-budgets-fchj94.json, question 4) recorded per route and width:
 //
 //   Traffic     requests, bytes, and api.github.com calls by how each was
 //               answered (local, live, blocked)
@@ -213,7 +213,8 @@ export const FIGURES = {
 export function summarize(results) {
   const out = {};
   for (const w of [...new Set(results.map(r => r.width))]) {
-    const rows = results.filter(r => r.width === w && !r.error);
+    // A load that ended on the token view measured that view, not its route.
+    const rows = results.filter(r => r.width === w && !r.error && !r.offRoute);
     out[w] = {};
     for (const [k, f] of Object.entries(FIGURES)) {
       const vals = rows.map(r => ({ key: r.key, v: f(r) })).filter(x => Number.isFinite(x.v));
@@ -331,7 +332,7 @@ async function auditOne({ browser, origin, target, width, mode, token, live, kit
     const tab = await ctx.newPage();
     const errors = [];
     tab.on('pageerror', e => errors.push(String(e.message).split('\n')[0].slice(0, 160)));
-    await guardAndRecord(tab, { origin, root: repoRoot, reqs, siblingTrees: true, live, writeStatus: 409 });
+    await guardAndRecord(tab, { origin, root: repoRoot, reqs, siblingTrees: true, live });
     let cdp = null;
     try { cdp = await ctx.newCDPSession(tab); await cdp.send('Performance.enable'); } catch { cdp = null; }
     let inflight = 0, lastChange = Date.now();
@@ -391,6 +392,8 @@ async function main() {
 
   const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'app-routes.csv'), 'utf8'));
   let targets = routeTargets(rows);
+  const unknown = (o.routes || []).filter(k => !targets.some(t => t.key === k));
+  if (unknown.length) throw new Error(`route-audit: no route ${unknown.join(', ')} in docs/app-routes.csv`);
   if (o.routes) targets = targets.filter(t => o.routes.includes(t.key));
   const kit = readFileSync(path.join(repoRoot, 'lib', 'kits', 'browser-perf.js'), 'utf8');
 
@@ -438,7 +441,7 @@ async function main() {
     // sends any 401 or 403 to its token view (routeAuthFail), so passing one on
     // measures that view instead of the route. The first audit on the Lenovo
     // (2026-12-21) ended 54 of 58 loads on the token view, sent there by a
-    // refused write answered 403 (see writeStatus below), with 239 reads
+    // refused write answered 403, with 239 reads
     // answered 403 besides.
     try {
       const resp = await route.fetch();
@@ -518,10 +521,10 @@ async function main() {
     },
   };
   const doc = { header, summary: summarize(results), routes: results };
-  const out = o.out ? path.resolve(o.out) : path.join(repoRoot, 'node', '.preview', 'route-audit', `${header.date}.json`);
+  const out = o.out ? path.resolve(o.out) : path.join(repoRoot, 'node', '.preview', 'route-audit', `${header.started.slice(0, 19).replace(/:/g, '')}.json`);
   mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(doc, null, 1) + '\n');
-  log(`route-audit: ${results.length} load(s), ${header.totals.failed} failed, ${header.wallSeconds} s, ${liveCalls} live API call(s)` +
+  log(`route-audit: ${results.length} load(s), ${header.totals.failed} failed, ${header.totals.offRoute} off route and left out of the medians, ${header.wallSeconds} s, ${liveCalls} live API call(s)` +
       (guard ? `, guard ${budgetStart?.remaining} -> ${budgetEnd?.remaining ?? '?'}${guard.tripped ? ' (TRIPPED)' : ''}` : ''));
   console.log('wrote: ' + out);
 }

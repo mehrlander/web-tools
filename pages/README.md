@@ -23,7 +23,7 @@ the link-dense text twin of the visual index above.
 | `chat-results` | Chat Search Results | [view](https://mehrlander.github.io/web-tools/pages/chat-results.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/chat-results.html) |
 | `citations` | Citations | [view](https://mehrlander.github.io/web-tools/pages/citations.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/citations.html) |
 | `compactions` | Compactions | [view](https://mehrlander.github.io/web-tools/pages/compactions.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/compactions.html) |
-| `compression-helper` | Compression Helper (v5) | [view](https://mehrlander.github.io/web-tools/pages/compression-helper.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/compression-helper.html) |
+| `compression-helper` | Compression Helper | [view](https://mehrlander.github.io/web-tools/pages/compression-helper.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/compression-helper.html) |
 | `console-playground` | Console Suite Guide | [view](https://mehrlander.github.io/web-tools/pages/console-playground.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/console-playground.html) |
 | `data-view` | Open in Toss | [view](https://mehrlander.github.io/web-tools/pages/data-view.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html) |
 | `delivery` | Conventions Delivery History | [view](https://mehrlander.github.io/web-tools/pages/delivery.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/delivery.html) |
@@ -40,7 +40,7 @@ the link-dense text twin of the visual index above.
 | `inspection` | Inspection | [view](https://mehrlander.github.io/web-tools/pages/inspection.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html) |
 | `launcher` | Popup Launcher · setup | [view](https://mehrlander.github.io/web-tools/pages/launcher.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html) |
 | `links` | Links | [view](https://mehrlander.github.io/web-tools/pages/links.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/links.html) |
-| `matter` | Matter | [view](https://mehrlander.github.io/web-tools/pages/matter.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/matter.html) |
+| `matter` | Proposition | [view](https://mehrlander.github.io/web-tools/pages/matter.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/matter.html) |
 | `naming-study` | Naming study | [view](https://mehrlander.github.io/web-tools/pages/naming-study.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/naming-study.html) |
 | `open` | Open | [view](https://mehrlander.github.io/web-tools/pages/open.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/open.html) |
 | `passage-reader` | Passage reader | [view](https://mehrlander.github.io/web-tools/pages/passage-reader.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/passage-reader.html) |

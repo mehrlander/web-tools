@@ -84,6 +84,19 @@ test('make refuses a bare CSS selector, which the kit would read as a name', () 
   assert.equal(name.status, 0, 'a name is still a name');
 });
 
+test('make and save refuse id:<id> and at:<name>, and say to write the name alone', () => {
+  // A page that names its elements from script passes any string as unchecked,
+  // so a saved walkthrough's id:card reached the reader and found nothing.
+  const [made, saved, alone] = runs([[['make', FIXTURE, '--show', 'id:plain']],
+    dryRun('app/?app=budget-drs', [{ at: 'at:detail-sponsor' }]), [['make', FIXTURE, '--show', 'plain']]]);
+  assert.equal(made.status, 1);
+  assert.equal(made.stdout, '');
+  assert.match(made.stderr, /'id:plain' is not an anchor; write the name or id alone: plain/);
+  assert.notEqual(saved.status, 0);
+  assert.match(saved.stderr, /step 1: 'at:detail-sponsor' .*alone: detail-sponsor/);
+  assert.equal(alone.status, 0, alone.stderr);
+});
+
 test('check passes a page whose walkthroughs and openers all resolve', () => {
   const r = py('check', FIXTURE);
   assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -144,9 +157,9 @@ test('make finds anchors in mounted components and accepts a page query without 
 
 test('make and save reject sequences the runtime would discard or silently truncate', () => {
   const bad = [[], [{ at: 42 }], [{ say: ' ' }], [{ say: 'Do it', tap: true }],
-    [{ at: 'total', tap: {} }], [{ say: 'x'.repeat(501) }], Array.from({ length: 51 }, () => ({ say: 'Note' }))];
+    [{ at: 'total', tap: {} }], [{ say: 'x'.repeat(501) }], [{ say: 'Note', mark: 'check' }], Array.from({ length: 51 }, () => ({ say: 'Note' }))];
   const demo = 'lib/kits/demos/look.html';
-  const got = runs([[['make', demo, '--steps', '[{"say":"Note"}]']], dryRun(demo, [{ say: 'Note' }]),
+  const got = runs([[['make', demo, '--steps', '[{"say":"Note"}]']], dryRun(demo, [{ say: 'Note', mark: '✅' }]),
     ...bad.flatMap((steps) => [[['make', demo, '--steps', JSON.stringify(steps)]], dryRun(demo, steps)])]);
   assert.deepEqual(got.splice(0, 2).map((r) => r.status), [0, 0], 'a good sequence passes both');
   assert.equal(got.length, 2 * bad.length);
@@ -169,6 +182,18 @@ test('save refuses a page that carries its anchor, and gives the step to write',
   assert.equal(at.status, 0, 'the same address in `at` stays valid');
 });
 
+test('save refuses a step key the kit does not read, and says where a target goes', () => {
+  // Seven stored walkthroughs had one: a target under `show`, `sel` or `find`,
+  // so the reader got the note with nothing marked.
+  const keys = ['show', 'sel', 'find'];
+  const got = runs(keys.map((key) => dryRun('app/?view=map', [{ [key]: 'text:Showing', say: 'Read this.' }])));
+  got.forEach((r, i) => {
+    assert.equal(r.status, 2, keys[i] + ' is refused');
+    assert.match(r.stderr, new RegExp(`step 1: ${keys[i]} is not a step key`));
+    assert.match(r.stderr, /target goes in `at`/);
+  });
+});
+
 test('save validates site paths against its checkout and checks cross-page destinations before storing', () => {
   const outside = ['pages/does-not-exist.html', 'https://example.com/app/', '../outside.html', 'pages/%2e%2e/../x'].map((page) => [page, [{ say: 'Note' }]]);
   for (const [i, r] of runs(outside.map((c) => dryRun(...c))).entries()) {
@@ -185,6 +210,7 @@ test('save validates site paths against its checkout and checks cross-page desti
     assert.notEqual(r.status, 0, JSON.stringify(wrong[i]));
     assert.equal(r.stdout, '');
   });
+  assert.match(refused[1].stderr, /'no-such-walkthrough-anchor' is not an anchor on app\/\?view=map/);
   assert.equal(good.status, 0, good.stderr);
   assert.match(good.stdout, /app\/\?view=map#look=/);
   const [rendered] = runs([dryRun('app/?app=budget-drs', [{ at: 'biennium-switch' }])]);
@@ -287,7 +313,7 @@ test('a page takes look links by loading the kit or booting the loader, not by n
   assert.equal(takes('inlined.html', '<script>window.Look = { start };</script>'), true);
   // Booting the loader is enough: gh-boot.js brings the kit when a fragment asks.
   assert.equal(takes('boots.html', "<script type=module>await import('https://mehrlander.github.io/web-tools/lib/entry.js');</script>"), true);
-  assert.equal(takes('prebuilt.html', "<script type=module>import '../dist/web-tools.js';</script>"), true);
+  assert.equal(takes('prebuilt.html', "<script type=module>import { start } from '../lib/start.js';</script>"), true);
   // A relative src resolves against the page's own folder: the demo's ../look.js.
   assert.equal(JSON.parse(py('anchors', 'lib/kits/demos/look.html', '--json').stdout).takes, true);
   assert.equal(JSON.parse(py('anchors', 'lib/kits/demos/index.html', '--json').stdout).takes, false);
@@ -300,4 +326,15 @@ test('a page that declares no anchors cannot fail a name, only leave it unchecke
   r = py('make', plain, '--show', 'whatever');
   assert.equal(r.status, 0);
   assert.match(r.stderr, /unchecked here/);
+});
+
+test('a registry builder that fails is named, so its miss is not read as a wrong link', () => {
+  const root = put(scratch('look-builder-'), {
+    'app/index.html': '<script src="../lib/gh-api.js"></script><div data-at="here"></div>',
+    'docs/components.csv': 'path,names,mounted_by\nlib/widget.js,widget,app/index.html\n', 'lib/widget.js': '',
+    'node/build/components-index.mjs': 'console.error("no such module"); process.exit(1);',
+  });
+  const r = py('make', path.join(root, 'app/index.html'), '--show', 'component:gadget');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /component registry could not be read afresh.*no such module/);
 });

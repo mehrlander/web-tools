@@ -324,6 +324,7 @@ test('the card badge counts what the chip counts, from one derivation', async ()
   assert.equal(asked, 0, 'a card reads the count and walks no branch');
   data.branchState = state;
   assert.equal(data.branchScopes.find(s => s.key === 'abandoned').count, 2);
+  assert.match(repos.abandonedText('acme/widget'), /^2 abandoned/);
   // A repo with none gets no badge at all, rather than a zero.
   assert.equal(repos.cardAbandoned('acme/other'), 0);
 });
@@ -398,6 +399,12 @@ test('the Table leaves what the crawl has not read unread, and prints the pull r
   const pr = data.tableColumns.find(c => c.field === 'pr');
   assert.ok(pr.headerFilterFunc('merg', 425, done) && pr.headerFilterFunc('#42', 425, done));
   assert.ok(!pr.headerFilterFunc('draft', 425, done));
+  const was = [data.branchScope, data.tableCols_], sized = { ...done, adds: 29, dels: 4 };
+  Object.assign(data, { branchScope: 'active', tableCols_: null });
+  assert.match(cell('pr', sized), /\+29[\s\S]*−4/, 'under Recent the cell prints the size');
+  const sizes = data.tableColumns.find(c => c.field === 'pr').headerFilterFunc;
+  assert.deepEqual(['+29', '+29 −4', '-4', '+30'].map(t => sizes(t, 425, sized)), [true, true, true, false], 'and its filter takes it');
+  [data.branchScope, data.tableCols_] = was;
 });
 
 test('a scope that waits on another store holds its count back until the store lands', () => {

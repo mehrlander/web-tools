@@ -28,7 +28,8 @@
 //   panel    the frame that first shows the tab's page was drawn
 //   content  the frame that first shows a row of its main list was drawn, or,
 //            for a tab with no list or an empty one, what it says instead;
-//            "none" when neither came
+//            "none" when neither came. FLOOR_ROWS in alpineComponents/fab.js
+//            says what counts, for this and for the page's own record
 //   settled  the last change to the panel, the clock apart
 //   longest  the longest task that kept the page from answering, "under 50"
 //            when the browser reported none
@@ -40,24 +41,19 @@
 // earlier (fab.js, floorPrebuild), so a reader's tap is at least this fast.
 //
 // No request reaches the network: every read resolves through cdn.mjs from the
-// working tree and the sibling checkouts, and one nothing answers is a 404. The
-// one GraphQL read answered is a folder's texts (gh-fetch.js, folderTexts).
+// working tree and the sibling checkouts, and one nothing answers is a 404.
 // The figures compare two versions on one machine; they are no gate, and the
 // suite does not run this.
 import path from 'node:path';
 import { launch } from './chromium.mjs';
 import { serveRepo } from './net-harness.mjs';
+import { median } from './boot-stats.mjs';
 import { resolveCdn, blobSha } from './cdn.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { FLOOR_ROWS as ROWS } from '../test/fab-source.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
-// A tab's main list, by one of its rows.
-const ROWS = {
-  branches: '[data-fab-floor-branch], [data-fab-floor-landed], [x-text="floorBranchesNote"]', new: '[data-fab-page-row]', search: '[data-fab-search-hit]',
-  threads: '[data-fab-thread]', matters: '[data-fab-matter]', standing: '[data-fab-front-session]', prompts: '[data-fab-prompt]',
-  finds: '[data-fab-find]', questions: '[data-fab-question]', stage: '[data-fab-stage-bar], [data-fab-stage-away]', traffic: '[data-fab-floor-traffic-view] > *',
-};
 const tabs = opt('tabs', Object.keys(ROWS).join(',')).split(',').filter(Boolean);
 for (const t of tabs) if (!ROWS[t]) { console.error('no tab ' + t + '; the tabs are ' + Object.keys(ROWS).join(', ')); process.exit(2); }
 const code = path.resolve(opt('code', repoRoot)), where = '/' + opt('page', 'app/index.html?view=inquiries').replace(/^\//, '');
@@ -66,18 +62,9 @@ const again = args.includes('--again'), edit = opt('edit', '');
 
 const { origin, close } = await serveRepo(code);
 const browser = await launch({ args: ['--no-sandbox'] });
-const answer = (url, headers) => {
-  const r = resolveCdn(url, code, null, headers);
+const answer = (url, headers, post) => {
+  const r = resolveCdn(url, code, null, headers, post);
   return r.kind === 'continue' ? { status: 404, type: 'application/json', body: '{"message":"Not Found"}' } : { status: r.status || 200, type: r.contentType || 'application/json', body: r.kind === 'empty' ? '' : r.body };
-};
-// A folder's texts in one read, from the tree and the blobs cdn.mjs answers.
-const folder = (post) => {
-  let q; try { q = JSON.parse(post); } catch { return null; }
-  if (!/^query FolderTexts\b/.test(q?.query || '')) return null;
-  const at = 'https://api.github.com/repos/' + q.variables.owner + '/' + q.variables.name + '/git/', tree = answer(at + 'trees/' + q.variables.at, {});
-  if (tree.status !== 200) return { status: 200, type: 'application/json', body: '{"data":{"repository":{"object":null}}}' };
-  const entries = JSON.parse(tree.body).tree.map(e => ({ name: e.path, oid: e.sha, object: e.type === 'blob' ? { isTruncated: false, text: String(answer(at + 'blobs/' + e.sha, { accept: 'application/vnd.github.raw' }).body) } : {} }));
-  return { status: 200, type: 'application/json', body: JSON.stringify({ data: { repository: { object: { entries } } } }) };
 };
 
 // The registry's file at `edit`, a newline longer: its own answer, its folder's
@@ -104,7 +91,7 @@ async function load(tab, second) {
     const rq = route.request(), url = rq.url();
     if (url.startsWith(origin)) return route.continue();
     at.flying++; at.moved = Date.now();
-    let r = rq.method() === 'GET' ? answer(url, rq.headers()) : (/\/graphql$/.test(url) && folder(rq.postData())) || { status: 409, type: 'application/json', body: '{}' };
+    let r = rq.method() === 'GET' || /\/graphql$/.test(url) ? answer(url, rq.headers(), rq.postData()) : { status: 409, type: 'application/json', body: '{}' };
     if (second && rq.method() === 'GET') r = edited(url, r);
     if (at.slow && /^https:\/\/api\.github\.com\//.test(url) && !/\/rate_limit$/.test(url)) {
       const size = Buffer.byteLength(r.body);
@@ -170,7 +157,7 @@ for (let i = 0; i < runs; i++) {
 }
 await browser.close(); close();
 
-const mid = v => { const s = v.filter(x => x != null).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
+const mid = v => { const m = median(v); return m == null ? null : Math.round(m); };
 const rows = tabs.map(tab => {
   const got = all.filter(r => r.tab === tab);
   return { ...Object.fromEntries(Object.keys(got[0]).filter(k => typeof got[0][k] !== 'string' && k !== 'errors').map(k => [k, mid(got.map(r => r[k]))])), tab, errors: [...new Set(got.flatMap(r => r.errors))] };

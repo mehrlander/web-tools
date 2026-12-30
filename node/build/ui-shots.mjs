@@ -59,13 +59,13 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, statSync } 
 import path from 'node:path';
 import { launch } from '../render/chromium.mjs';
 import { writeCsv } from './registries-load.mjs';
-import { HUB, ESTATE, STORES, rowsOf, slug, codedUnits, focusJs, evalFrom, shoot, needToolModules, stageOf, toJpeg, QUALITY } from './ui-recipes.mjs';
+import { HUB, ESTATE, STORES, rowsOf, slug, codedUnits, focusJs, evalFrom, shoot, needToolModules, stageOf, toJpeg, shotArgs, needHits, dayOf, whyNot } from './ui-recipes.mjs';
+import { requireStore } from './shot-store.mjs';
 
-const args = process.argv.slice(2);
-const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const ONLY = opt('--only', '');
-const JOBS = Math.max(1, +opt('--jobs', 3));
-const REUSE = args.includes('--reuse');
+const { only: FRAGMENTS, jobs: JOBS } = shotArgs('ui-shots');
+const ONLY = FRAGMENTS.join(',');
+const REUSE = process.argv.includes('--reuse');
+requireStore('ui-shots');
 
 // The desktop window is taller than the 16:10 it is cut to, so a unit whose
 // content starts low still fills the card once the chrome above it is gone.
@@ -75,21 +75,10 @@ const MANIFEST_COLS = ['unit', 'desk', 'phone', 'shot_at', 'recipe', 'focus', 'p
 const TMP = path.join(HUB, 'node/.preview/ui-shots');
 mkdirSync(TMP, { recursive: true });
 
-// The unit's slots, drawn (data/ui-units/codebook.md, "Slots"): each control
-// that carries one of its frame codes, and the element that is its body, are
-// outlined in their dimension's colour (dimensions.csv) and labelled with the
-// code's name (codes.csv), so a shot shows what the unit includes and which
-// code each part of it carries. The generic parts of a declared pattern (item,
-// title, meta) are no longer drawn: they are the anatomy of one slot, the
-// body, and the deck slide lists them.
-//
-// Outlines paint over the page without moving anything, so the crop measured
-// afterwards is the crop of the page as it lays out. The labels are drawn
-// last, in a layer fixed over the window, at each slot's place once the crop
-// has scrolled, so they cannot move the page either. A figure drawn in a
-// same-origin frame (Atlas, Growth) has its controls in the framed page, so
-// the frame is drawn into too; a host's frame holds another unit and is not.
-const COLOR = Object.fromEntries(rowsOf(path.join(HUB, 'data/ui-units/dimensions.csv')).filter(d => d.color).map(d => [d.dimension, d.color]));
+// The unit's slots: each control that carries one of its frame codes, and the
+// element that is its body. A figure drawn in a same-origin frame (Atlas,
+// Growth) has its controls in the framed page, so the frame is read too; a
+// host's frame holds another unit and is not.
 const NAME = Object.fromEntries(rowsOf(path.join(HUB, 'data/ui-units/codes.csv')).map(c => [c.axis + ':' + c.code, c.name]));
 const slotJs = (stage, coded) => `
   const SHOWN = (e) => e.getClientRects().length > 0;
@@ -106,14 +95,9 @@ const slotJs = (stage, coded) => `
   const PATS = [...document.querySelectorAll('[data-pattern]')].filter((e) => IN(e) && SHOWN(e));
   const BODY = PATS.find((e) => e.dataset.pattern === ${JSON.stringify(coded)}) || PATS[0];
   const SLOTS = DOCS.flatMap((d) => [...d.querySelectorAll('[data-slot]')]).filter((e) => IN(e) && SHOWN(e));`;
-// NOTHING IS DRAWN ON THE PAGE. The outlines and labels were painted into
-// every shot until 2026-11-12, which gave one image one job: the Map's Pages
-// tab wanted the page's frame and body marked, and its Components tab,
-// showing the same image to say where one component sits, got two outlines
-// about something else. A shot is now the plain page, and what could be
-// marked on it is written beside it (ui-unit-marks.json) for a tab to draw:
-// `slots`, the unit's slots, each { k: frame|body, n: the code's name } with
-// its box, and `comps`, every Alpine component's box.
+// Nothing is drawn on the page: the boxes go to ui-unit-marks.json beside the
+// shot, `slots` as { k: frame|body, n: the code's name } and `comps`, every
+// Alpine component's box, and a tab draws those it is about.
 //
 // Only a slot whose code codes.csv names is a mark. The Map marks its
 // toolbar, its filter strip and its list with data-slot values that are no
@@ -211,7 +195,9 @@ function marksOf(read, focus, size) {
 }
 
 const work = codedUnits(ONLY);
+needHits('ui-shots', FRAGMENTS, o => work.some(w => w.unit.includes(o)), 'coded unit that is checked out here');
 needToolModules(work);
+for (const s of STORES) if (!existsSync(s.tables)) console.log(`${s.name}: skipped, no tables at ${s.tables}`);
 console.log(`${work.length} units to shoot, ${JOBS} at a time`);
 
 const browser = await launch({ args: ['--no-sandbox'] });
@@ -219,7 +205,13 @@ const resize = await (await browser.newContext()).newPage();
 const done = new Map(STORES.map(s => [s.name, []]));
 const boxes = new Map(STORES.map(s => [s.name, {}]));
 const before = new Map(STORES.flatMap(s => rowsOf(path.join(s.thumbs, 'thumbs.csv')).map(r => [r.unit, r])));
+const failed = [];
 let n = 0;
+// The shot a failed render leaves in place, named as such by a mark over it:
+// the Map outlines the picture and, on a slide, says so.
+const stale = (unit, kind, old) => (had) => ({ ...had, [unit]: { ...had[unit], [kind]: { comps: [], unseen: [], ...had[unit]?.[kind],
+  slots: [...(had[unit]?.[kind]?.slots || []).filter(m => m.k !== 'stale'), { k: 'stale', n: `Not rendered on ${dayOf()}; this is from ${old.shot_at}`, box: [0, 0, 1, 1] }] } } });
+const marks = new Map(STORES.map(s => [s.name, []]));   // what each store's failed shots do to its marks
 const worker = async () => {
   for (let w = work.shift(); w; w = work.shift()) {
     const base = slug(w.unit);
@@ -227,7 +219,7 @@ const worker = async () => {
     // A unit whose script reads a private repository is checked with it and
     // shot without it (shots.csv's shot column, `no-script`).
     if (w.r.shot === 'no-script') w.r = { ...w.r, script: '' };
-    const row = { unit: w.unit, desk: '', phone: '', shot_at: new Date().toISOString().slice(0, 10),
+    const row = { unit: w.unit, desk: '', phone: '', shot_at: dayOf(),
       recipe: [w.r.page + (w.r.query ? '?' + w.r.query : ''), w.r.script, w.r.click].filter(Boolean).join(' · '),
       focus: '', pattern: '' };
     for (const [kind, size, touch] of [['desk', DESK, false], ['phone', PHONE, true]]) {
@@ -242,11 +234,13 @@ const worker = async () => {
         if (!existsSync(png)) res = await shoot(w.r, size, touch, png, shotJs(w));
         writeFileSync(box, JSON.stringify(evalFrom(res.out)));
       }
-      if (!existsSync(png)) { console.log(`  ${w.unit} ${kind}: no shot (${res.code}) ${res.err.split('\n').slice(-2).join(' ').slice(0, 160)}`); continue; }
-      const read = existsSync(box) ? JSON.parse(readFileSync(box, 'utf8')) : null;
-      if (read?.limited) {
+      const taken = existsSync(png);
+      const read = taken && existsSync(box) ? JSON.parse(readFileSync(box, 'utf8')) : null;
+      if (!taken || read?.limited) {
         const old = before.get(w.unit);
-        console.log(`  ${w.unit} ${kind}: GitHub's rate limit showed a token prompt; ${old?.[kind] ? 'kept the previous shot' : 'no previous shot to keep'}`);
+        failed.push(`${w.unit} ${kind}`);
+        console.log(`  ${w.unit} ${kind}: ${taken ? "GitHub's rate limit showed a token prompt" : `no shot, ${whyNot(res)}`}; ${old?.[kind] ? 'kept the previous shot' : 'no previous shot to keep'}`);
+        if (!taken && old?.[kind]) marks.get(w.store.name).push(stale(w.unit, kind, old));
         row[kind] = old?.[kind] || '';
         if (kind === 'desk' && old) { row.focus = old.focus || ''; row.pattern = old.pattern || ''; row.shot_at = old.shot_at; }
         continue;
@@ -260,7 +254,7 @@ const worker = async () => {
       boxes.get(w.store.name)[w.unit] = { ...(boxes.get(w.store.name)[w.unit] || {}), [kind]: marksOf(read, focus, size) };
       if (kind === 'desk' && focus) { row.focus = `${focus.at} @${focus.y}`; row.pattern = focus.pattern || ''; }
       // The day the shot was TAKEN, which a --reuse run must not move.
-      if (kind === 'desk') row.shot_at = statSync(png).mtime.toISOString().slice(0, 10);
+      if (kind === 'desk') row.shot_at = dayOf(statSync(png).mtime);
     }
     done.get(w.store.name).push(row);
     console.log(`[${++n}] ${w.unit} ${row.desk ? 'desk' : '-'} ${row.phone ? 'phone' : '-'}${row.pattern ? ' declares ' + row.pattern : ''}`);
@@ -273,14 +267,27 @@ for (const store of STORES) {
   const fresh = done.get(store.name);
   if (!fresh.length) continue;
   const file = path.join(store.thumbs, 'thumbs.csv');
-  const keep = rowsOf(file).filter(r => !fresh.some(f => f.unit === r.unit));
+  // A whole run also drops what is kept of a unit units.csv no longer lists. A
+  // store whose units.csv read as empty (home not checked out) drops nothing.
+  const units = new Set(rowsOf(path.join(store.tables, 'units.csv')).map(u => u.unit));
+  const gone = ONLY || !units.size ? [] : rowsOf(file).filter(r => !units.has(r.unit));
+  for (const r of gone) for (const f of [r.desk, r.phone]) if (f) rmSync(path.join(store.thumbs, path.basename(f)), { force: true });
+  const keep = rowsOf(file).filter(r => !fresh.some(f => f.unit === r.unit) && !gone.some(g => g.unit === r.unit));
   const rows = [...keep, ...fresh].sort((a, b) => a.unit.localeCompare(b.unit));
   writeFileSync(file, writeCsv(rows, MANIFEST_COLS));
   // The marks, beside the manifest: this run's units replace their own
   // entries and every other unit's are kept, as the manifest's rows are.
   const cfile = path.join(store.thumbs, 'ui-unit-marks.json');
   const had = existsSync(cfile) ? JSON.parse(readFileSync(cfile, 'utf8')) : {};
-  const all = { ...had, ...boxes.get(store.name) };
+  let all = { ...had };
+  for (const [unit, taken] of Object.entries(boxes.get(store.name))) all[unit] = { ...had[unit], ...taken };
+  for (const mark of marks.get(store.name)) all = mark(all);
+  for (const r of gone) delete all[r.unit];
   writeFileSync(cfile, JSON.stringify(Object.fromEntries(Object.keys(all).sort().map(k => [k, all[k]]))) + '\n');
-  console.log(`${store.name}: ${fresh.length} shot, ${rows.length} in ${path.relative(ESTATE, file)}`);
+  const whole = fresh.filter(f => !failed.some(x => x === f.unit + ' desk' || x === f.unit + ' phone')).length;
+  console.log(`${store.name}: ${whole} shot, ${rows.length} in ${path.relative(ESTATE, file)}${gone.length ? `; dropped ${gone.map(g => g.unit).join(', ')}` : ''}`);
+}
+if (failed.length) {
+  console.log(`${failed.length} not taken: ${failed.join(', ')}`);
+  process.exitCode = 1;
 }

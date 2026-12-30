@@ -8,7 +8,7 @@
 # Once per session for the same entries. The guidance for a documentation edit itself comes before the
 # edit, from doc-route.py beside this file (PreToolUse), so this hook says
 # nothing about it.
-HOOK_PAYLOAD="$(cat)" python3 <<'PY'
+HOOK="${BASH_SOURCE[0]}" HOOK_PAYLOAD="$(cat)" python3 <<'PY'
 import hashlib, json, os, subprocess, sys, tempfile
 
 data = json.loads(os.environ.get("HOOK_PAYLOAD") or "{}")
@@ -53,11 +53,17 @@ if root and rel.endswith(".json") and ("/" + rel).rsplit("/", 1)[0].endswith("/l
             os.makedirs(os.path.dirname(mark), exist_ok=True)
             open(mark, "w").close()
             shown = ", ".join(ids[:6]) + (f" and {len(ids) - 6} more" if len(ids) > 6 else "")
-            print(f"Run the portable:peeves-critic agent on the entries this edit added or changed in {rel} "
-                  f"({shown}), and fix what it finds before committing.", file=sys.stderr)
-            if changed or propose:
-                why = "changes an existing entry" if changed else 'is to a list that says "edit": "propose"'
-                print(f"This edit {why}, so hold it in doc-holds/ with doc-hold.py instead of committing it directly.", file=sys.stderr)
+            try:
+                sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
+                import strings_file
+                wording = strings_file.read("hook-strings.csv")
+                say = [wording("list_critic").format(list=rel, ids=shown)]
+                if changed or propose:
+                    why = wording("list_hold_changed") if changed else wording("list_hold_propose")
+                    say.append(wording("list_hold").format(why=why))
+            except Exception:
+                sys.exit(0)
+            print("\n".join(say), file=sys.stderr)
             said = True
 sys.exit(2 if said else 0)
 PY

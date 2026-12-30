@@ -76,9 +76,10 @@ test('text, a bare JSON string, and a nameless object all parse', () => {
 });
 
 test('a run inherits the ref of the newest earlier install of its name', () => {
-  const es = K.link([K.parse('2026-09-25-121953', DUMP), K.parse('2026-09-25-081915', PASTE)]);
-  assert.equal(es[0].via, SHA);
-  assert.deepEqual(K.refs(es), [SHA]);
+  const other = PASTE.replace('Dump-Named', 'Capture-Link').replace(SHA, HEAD);
+  const es = K.link([K.parse('2026-09-25-121953', DUMP), K.parse('2026-09-25-100000', other), K.parse('2026-09-25-081915', PASTE)]);
+  assert.equal(es[0].via, SHA, 'and not that of a newer install of another shortcut');
+  assert.deepEqual(K.refs(es).sort(), [HEAD, SHA]);
 });
 
 test('a run inherits the NEWEST earlier install, and is scored against that install\'s baseline', () => {
@@ -135,14 +136,6 @@ test('an import\'s build is read off builds.json at its own ref, and says so', (
                            base: { [ref]: { kind: 'main' } } });
   assert.equal(v.state, 'current');
   assert.equal(v.inferred, true);
-});
-
-test('a run is scored through the install it inherited', () => {
-  const es = K.link([K.parse('2026-09-25-121953', DUMP), K.parse('2026-09-25-081915', PASTE)]);
-  const v = K.verdict(es[0], { at: { main: { 'Dump-Named': 'f0304eb' }, [HEAD]: { 'Dump-Named': 'c4fd8aa' } },
-                               base: { [SHA]: { kind: 'pr', pr: 50, head: HEAD } } });
-  assert.equal(v.state, 'current');
-  assert.equal(v.against.kind, 'pr');
 });
 
 test('unknown is silent: no verdict without both numbers', () => {

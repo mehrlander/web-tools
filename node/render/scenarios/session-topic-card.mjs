@@ -53,7 +53,7 @@ export default async (page) => {
     const row = st.sessionRows_.find(r => r.id === id);
     const item = row && st.sessionTopicItems(row)[n];
     const btn = item && [...document.querySelectorAll('ul button')]
-      .find(b => b.textContent.includes(st.sessionTopicLabel(item)));
+      .find(b => b.textContent.includes(item.topic));
     if (!btn) return null;
     btn.scrollIntoView({ block: 'center' });
     const r = btn.getBoundingClientRect();

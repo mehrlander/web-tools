@@ -58,7 +58,7 @@ export function proxyDispatcher() {
 // repository reads' credential to /rate_limit. An exhausted credential's 403
 // names its user ID, which is how the figure says whose it is.
 export async function readBudget({ fetchImpl = fetch, dispatcher = proxyDispatcher(), repo = process.env.LIVE_PROBE_REPO || 'mehrlander/web-tools' } = {}) {
-  const r = await fetchImpl('https://api.github.com/repos/' + repo, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'web-tools-live-budget' }, dispatcher });
+  const r = await fetchImpl('https://api.github.com/repos/' + repo, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'web-tools-live-budget' }, dispatcher, signal: AbortSignal.timeout(60000) });
   noteApi('https://api.github.com/repos/' + repo, 'live-proxy');
   noteRate(r.headers);
   const h = (k) => r.headers.get(k);

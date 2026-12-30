@@ -641,7 +641,7 @@ def strip_comments(path, src):
 # Options that take a value. Without this the value is read as a path prefix,
 # which silently scopes the run to a directory that does not exist and reports
 # a clean zero: the most misleading possible failure for a scan.
-VALUED = {"--min", "--check", "--vocab"}
+VALUED = {"--min", "--check"}
 
 
 def split_args(argv):
@@ -688,6 +688,9 @@ def main(argv):
     reg = content_registry(root)
     if prefixes:
         files = [f for f in files if any(f.startswith(p.rstrip("/")) for p in prefixes)]
+        if not files:
+            print(f"embedded-prose: no code file under {', '.join(prefixes)} in {root}", file=sys.stderr)
+            return 2
 
     rows, all_blocks, all_tables, all_inline, all_dated = [], [], [], [], []
     for rel in sorted(files):
@@ -708,7 +711,9 @@ def main(argv):
         if not (cw or tables or inline):
             continue
         gz_saved = 0
-        if "--weight" in opts and cb:
+        # The weight is what a browser is sent, and strip_comments reads by
+        # JavaScript's rules, so a Python file has none.
+        if "--weight" in opts and cb and not rel.endswith(".py"):
             gz_saved = len(gzip.compress(src.encode())) - len(
                 gzip.compress(strip_comments(rel, src).encode())
             )
@@ -734,26 +739,30 @@ def main(argv):
         all_tables += [(rel, gen) + t for t in tables]
         all_inline += [(rel,) + i for i in inline]
 
+    # A listing holds the budget too; the full report names the blocks below.
+    over = [(r, l, n) for r, l, n, _ in all_blocks if n > check] if check is not None else []
+    held = 1 if over else 0
+
     if "--csv" in opts:
         import csv as _csv
         w = _csv.DictWriter(sys.stdout, fieldnames=list(rows[0]) if rows else ["file"])
         w.writeheader()
         for r in rows:
             w.writerow(r)
-        return 0
+        return held
 
     if "--blocks" in opts:
         print("Comment blocks of %d+ words, largest first:\n" % minw)
         for rel, ln, n, text in sorted(all_blocks, key=lambda r: -r[2]):
             if n >= minw:
                 print("%6dw  %s:%d\n         %s" % (n, rel, ln, text))
-        return 0
+        return held
     if "--tables" in opts:
         print("Text tables (%d+ prose-valued entries in one literal):\n" % MIN_TABLE_ROWS)
         for rel, gen, ln, nrows, nwords, keys in sorted(all_tables, key=lambda r: -r[4]):
             print("%6dw %3d rows  %s:%d%s\n         keys: %s" % (
                 nwords, nrows, rel, ln, "   [generated: the builder's input holds the text]" if gen else "", keys))
-        return 0
+        return held
     if "--dated" in opts:
         import datetime
         today = datetime.date.today()
@@ -772,13 +781,13 @@ def main(argv):
                 "  (+%d more dates)" % (ndates - 1) if ndates > 1 else "", text))
         print("\n  %d dated blocks in %d files; %d carry a figure" % (
             len(all_dated), len({d[0] for d in all_dated}), withfig))
-        return 0
+        return held
     if "--inline" in opts:
         print("Reader-facing prose hardcoded in markup or a template:\n")
         for rel, ln, n, text in sorted(all_inline, key=lambda r: -r[2]):
             if n >= 12:
                 print("%6dw  %s:%d\n         %s" % (n, rel, ln, text))
-        return 0
+        return held
 
     tb = sum(r["bytes"] for r in rows)
     cw = sum(r["comment_words"] for r in rows)
@@ -834,14 +843,11 @@ def main(argv):
     print("is a design document with no registry row, and a text table is reader-facing")
     print("content whose only home is a source line.")
 
-    if check is not None:
-        over = [(r, l, n) for r, l, n, _ in all_blocks if n > check]
-        if over:
-            print("\n%d comment block(s) over the %d-word budget:" % (len(over), check))
-            for rel, ln, n in sorted(over, key=lambda x: -x[2]):
-                print("  %6dw  %s:%d" % (n, rel, ln))
-            return 1
-    return 0
+    if over:
+        print("\n%d comment block(s) over the %d-word budget:" % (len(over), check))
+        for rel, ln, n in sorted(over, key=lambda x: -x[2]):
+            print("  %6dw  %s:%d" % (n, rel, ln))
+    return held
 
 
 if __name__ == "__main__":

@@ -39,7 +39,8 @@ test('a tab whose read fails makes one round of requests and says why', async ()
   // own way: that no second round follows
   await tick(20);
   assert.equal(asked(), 2, 'the topic writes and the daemon\'s commits, once each');
-  assert.match(doc.querySelector('[data-at="gemini-latest"]').textContent, /Could not read the topic summaries: GitHub refused the read \(403\)/);
+  assert.match(doc.querySelector('[data-at="gemini-latest"]').textContent, /Topic summaries not read \(403\)/);
+  assert.match(doc.querySelector('[data-at="gemini-latest"] .text-error span').dataset.titleTip, /GitHub refused the read \(403\)/, 'the reason in its tip');
 });
 
 test('a good read draws the summaries and a green badge', async () => {
@@ -126,6 +127,15 @@ test('By area lists each area with its topics by kind, and a tap opens the Table
   const chip = [...doc.querySelectorAll('button')].find((b) => b.querySelector('.ph-tag') && /Maps/.test(b.textContent) && b.querySelector('.ph-x'));
   chip.click();
   assert.equal(window.__app.sessionTopicSpec, '');
+});
+
+test('on a phone every tab of a group shows the same thing, the open one included', () => {
+  for (const [what, at] of [['the Sessions tabs', 'session-tab-'], ['the Gemini order', 'gemini-order-']]) {
+    const words = Array.from(doc.querySelectorAll(`button[data-at^="${at}"] span[x-text]`), (s) => s.className);
+    assert.ok(words.length > 2, what);
+    assert.equal(new Set(words).size, 1, what);
+    assert.match(words[0], /\bhidden\b/, what);
+  }
 });
 
 test('the topic status chip on the Table names the status and who it waits on', async () => {

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 
-<title>Compression Helper (v5)</title>
+<title>Compression Helper</title>
 
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🐈‍⬛</text></svg>">
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
@@ -31,19 +31,14 @@
   }
 </style>
 
-<!--
-  v5: same UI as v4, plus a floating action button (bottom-right) that
-  opens a modal with links to the source on GitHub, the repo browser
-  (the app) deep-linked to this file, and github.dev.
-  The FAB infers {repo, path} from location.hostname/pathname assuming
-  a *.github.io/<repo>/<path> layout; override via data-repo / data-path
-  on the <div x-data="fab()"> element.
--->
 <script type="module">
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
 
-  await gh.load('vanilla-bundle.js');
   await gh.load('kits/compression.js');
   await gh.load('kits/persistence.js');
   await gh.load('kits/messaging.js');
@@ -51,7 +46,6 @@
   await gh.load('kits/title-tip.js');
   await gh.load('alpineComponents/compress-output.js');
   await gh.load('alpineComponents/compress-input-cm.js');
-  await gh.load('alpineComponents/fab.js');
   await gh.load('alpine-bundle.js');
 </script>
 </head>
@@ -82,8 +76,6 @@
 
   <div x-data="compressInputCm()" class="compress-panel relative overflow-hidden flex-1 min-h-0 mt-1"></div>
 </div>
-
-<div x-data="fab()"></div>
 
 </body>
 </html>

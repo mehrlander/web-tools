@@ -76,7 +76,7 @@ function seat(s, name) {
 test('a shell that starts, and one that changes view, asks for none', () => {
   const s = shell();
   s.goLists(); s.goMap('views'); s.goFiles('lib'); s.goProject('projects/a'); s.goLanding('pages');
-  s.resetAppIcon(); s.endLinkDrag(); s.onSwipeStart({ touches: [] }); s.closeRepoMenu();
+  s.resetAppIcon(); s.endLinkDrag(); s.onSwipeEnd({ touches: [] }); s.closeRepoMenu();
   assert.deepEqual(asked, []);
 });
 
@@ -250,17 +250,19 @@ test('a menu whose file did not load says so, and the next tap opens it', async 
 });
 
 // ── The swipe, the mark ──────────────────────────────────────────────────────
-test('a swipe moves nothing until its file is in, and then steps to the next view', async () => {
+test('the first touch over a view brings the swipe, and that same swipe steps to the next view', async () => {
   const s = shell(here, { view: 'code' }), main = document.createElement('main');
   main.innerHTML = '<div data-pane="code"><p>text</p></div>';
   document.body.append(main);
   const at = (x) => ({ touches: [{ clientX: x, clientY: 10 }], changedTouches: [{ clientX: x, clientY: 10 }], target: main.querySelector('p'), preventDefault() {} });
   const swipe = () => { s.onSwipeStart(at(200)); s.onSwipeMove(at(150)); s.onSwipeMove(at(60)); s.onSwipeEnd(at(60)); };
-  swipe();
-  assert.deepEqual([s.view, main.firstChild.getAttribute('style')], ['code', null]);
-  await s.openPart('swipe');
+  // The file comes while the finger is down.
+  const started = s.onSwipeStart(at(200));
+  s.onSwipeMove(at(190));
+  await started;
+  assert.deepEqual(asked, ['swipe']);
   const at0 = s.swipeStops.findIndex((n) => n.view === 'code'), pane = main.firstChild;
-  swipe();
+  s.onSwipeMove(at(150)); s.onSwipeMove(at(60)); s.onSwipeEnd(at(60));
   await until(() => s.view === s.swipeStops[at0 + 1].view, 'the next view');
   // The view it stepped to stands in the same pane, and takes a swipe of its own once still.
   pane.dataset.pane = s._paneKey;

@@ -3,8 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { put, scratch, scratchRepo } from './scratch-git.mjs';
-import { seed, fold } from '../doc-authors-seed.mjs';
+import { readFileSync } from 'node:fs';
+import { main as seedDocs, seed, fold } from '../doc-authors-seed.mjs';
 
 const win = runLib({}, 'lib/kits/assistant-mark.js', 'lib/kits/doc-authors.js');
 const A = win.DocAuthors;
@@ -33,19 +35,9 @@ test('exact changed paths accumulate contributors; a rename follows lineage and 
   assert.deepEqual(s.files['docs/other.md'], ['gemini']);
   assert.equal(s.files['docs/figure.png'], undefined, 'only documents have authors');
   assert.equal(s.complete, true, 'an observed unclassified commit is distinct from incomplete history');
-  A.apply(s.files, edit([], [{ filename: 'docs/日本語.md', status: 'removed' }]));
+  A.apply(s.files, edit(['grok'], [{ filename: 'docs/日本語.md', status: 'removed' }]));
   A.apply(s.files, edit(['gemini'], [{ filename: 'docs/日本語.md', status: 'added' }]));
-  assert.deepEqual(s.files['docs/日本語.md'], ['claude', 'codex', 'gemini', 'unknown'], 'recorded path edits remain across deletion and recreation');
-});
-
-test('parallel additions and a deletion retain every recorded direct path contributor', () => {
-  const s = A.snapshot([
-    edit(['claude'], [{ filename: 'docs/shared.md', status: 'added' }]),
-    edit(['gemini'], [{ filename: 'docs/shared.md', status: 'added' }]),
-    edit(['codex'], [{ filename: 'docs/shared.md', status: 'removed' }]),
-    edit(['grok'], [{ filename: 'docs/shared.md', status: 'modified' }], { parents: [{}, {}] }),
-  ], { sha: 'main1' });
-  assert.deepEqual(s.files['docs/shared.md'], ['claude', 'codex', 'gemini']);
+  assert.deepEqual(s.files['docs/日本語.md'], ['claude', 'codex', 'gemini', 'grok', 'unknown'], 'recorded path edits, the deletion included, remain across deletion and recreation');
 });
 
 test('main and a verified held overlay union, while missing or stale evidence retains known keys plus unknown', () => {
@@ -170,6 +162,24 @@ test('a bounded main walk pins its comparison across parallel histories until th
   assert.deepEqual(compared, ['compare/old...joined?per_page=6&page=1', 'compare/old...joined?per_page=6&page=2']);
 });
 
+test('a main walk goes to the head on its own allowance, and the held branches keep theirs', async () => {
+  const edited = { c59: 'docs/last.md', held: 'docs/held.md' };
+  const over = (total, ahead = total) => new (fakeGH({ answers: {
+    'compare/old...new': ({ query }) => ({ status: 'ahead', total_commits: total, ahead_by: ahead,
+      commits: Array.from({ length: total }, (_, i) => ({ sha: 'c' + i, parents: [{}] })).slice((query.page - 1) * 6).slice(0, 6) }),
+    'compare/new...held': { status: 'ahead', total_commits: 1, commits: [{ sha: 'held', parents: [{}] }] },
+    'commits/*': ({ path }) => ({ parents: [{}], commit: { message: message('codex') },
+      files: [{ filename: edited[path.split('/')[1]] || 'state/a.json', status: 'modified' }] }),
+  } }).GH)({ repo: 'me/tools' });
+  const prev = { version: 1, main: { sha: 'old', complete: true, files: {} }, refs: {} };
+  const { calls, authorship: { main, refs } } = await A.refresh(over(60), 'new', prev, { refs: { 'docs/docs': 'held' }, budget: 2, walkBudget: 70 });
+  assert.deepEqual(main, { sha: 'new', complete: true, files: { 'docs/last.md': ['codex'] } });
+  assert.deepEqual([refs['docs/docs'].sha, refs['docs/docs'].files], ['held', { 'docs/held.md': ['codex'] }]);
+  assert.equal(calls, 72, 'ten comparison pages and sixty commits, then the held branch');
+  const cut = await A.refresh(over(12, 20), 'new', prev);
+  assert.deepEqual([cut.authorship.main.sha, cut.authorship.main.complete], ['new', false], 'twelve listed of twenty is not the whole history');
+});
+
 test('local Git seeding covers documents alone, preserves Unicode rename lineage and fresh counts', () => {
   const repo = scratchRepo();
   repo.commit('Create\n\n' + message('claude'), { 'docs/old name.md': 'one two three\n', 'docs/figure.png': 'binary' });
@@ -181,6 +191,20 @@ test('local Git seeding covers documents alone, preserves Unicode rename lineage
   assert.equal(main.complete, true);
   const folded = fold({ generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2 } } }, { 'me/tools': { main } });
   assert.deepEqual(folded, { generatedAt: 'new crawl', repos: { 'me/tools': { sha: 'newer', words: 9, pending: 2, authorship: { main } } } });
+});
+
+test('--write keeps the branches\' evidence and the file\'s one line a folder', () => {
+  const win = runLib({}, 'lib/kits/file-index.js', 'lib/kits/doc-index.js'), D = win.DocIndex;
+  const main = { sha: 'old', complete: true, files: {} }, refs = { 'docs/x': { sha: 'held1', base: 'old', complete: true, files: {} } };
+  // No checkout of it is found, so what is written is the file folded on nothing.
+  const doc = { generatedAt: 't', repos: { 'me/nowhere': { sha: 's', docs: 1, words: 3, pending: 0, authorship: { version: 1, main, refs }, dirs: { docs: { 'a.md': [3, 'b1'] } } } } };
+  const registry = put(scratch('registry-'), { 'state/docs.json': D.serialize(doc) });
+  const log = console.log;
+  console.log = () => {};
+  try { seedDocs(['--registry', registry, '--write']); } finally { console.log = log; }
+  assert.equal(readFileSync(registry + '/state/docs.json', 'utf8'), D.serialize(doc));
+  const next = { version: 1, main: { ...main, sha: 'new' }, refs: {} };
+  assert.deepEqual(fold(doc, { 'me/nowhere': next }).repos['me/nowhere'].authorship, { ...next, refs });
 });
 
 test('a walk that cannot go on keeps why and since when, until it can', async () => {
