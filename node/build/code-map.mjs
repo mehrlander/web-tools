@@ -240,7 +240,7 @@ for (const [from, es] of emits) for (const event of es) for (const [to, hs] of h
 events.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.event.localeCompare(b.event));
 
 // BUNDLE BYTES: each cache entry of each build, raw and gzipped alone.
-const BUILDS = [['app', 'dist/app.js', 'dist/app-later.js'], ['lib', 'dist/web-tools.js']];
+const BUILDS = [['app', 'dist/app.js', 'dist/app-later.js'], ['lib', 'dist/web-tools.js', 'dist/web-tools-later.js']];
 const gz = b => gzipSync(b).length;
 const contrib = new Map(), bundles = [];
 // The library's build repeats nearly every entry of the app's, so an entry's
