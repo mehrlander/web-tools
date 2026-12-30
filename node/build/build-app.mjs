@@ -120,7 +120,7 @@ for (const p of LAZY) reached.delete(p);
 const FIRST = new Set([
   'app-css-probe', 'call-answer', 'chat-archive', 'connection-index', 'dated-store', 'diagram', 'doc-authors', 'doc-releases', 'estate-branch-row',
   'estate-branches', 'estate-rail', 'estate-sessions', 'estate-standing', 'estate-writes', 'fab-finds', 'fab-inspect', 'fab-links', 'fab-new',
-  'fab-notes', 'gz-payload', 'headlines', 'inquiry-records', 'io', 'linked-swiper', 'list-facets', 'lists', 'matters', 'md-doc', 'new-material',
+  'fab-notes', 'gz-payload', 'headlines', 'inquiry-records', 'io', 'limit-rates', 'linked-swiper', 'list-facets', 'lists', 'matters', 'md-doc', 'new-material',
   'notes', 'page-reach', 'personas', 'pill-drag', 'program-list', 'program-measures', 'propositions', 'pulls', 'recent-renders', 'research-parts',
   'row-menu', 'session-usage', 'shell-crawls', 'shell-intake', 'shell-swipe', 'src-doc', 'stage-errands', 'stage-handoff', 'swipe-deck',
   'table-stats', 'title-tip', 'treemap', 'usage-chart', 'usage-readings', 'watch-feed', 'word-counts'

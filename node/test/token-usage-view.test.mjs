@@ -35,7 +35,18 @@ const calls = [];
 const broken = new Set();
 const LIST = `git/trees/main:${ROOT}?recursive=1`;
 let refused = null;
+// The weekly limit's two files: the stretches and the account's snapshot.
+const limitFiles = {
+  'sessions/limit/stretches.json': readFileSync(path.join(repoRoot, 'node/test/fixtures/limit/stretches.json'), 'utf8'),
+  'state/account-usage.json': JSON.stringify({ providers: [{ provider: 'claude', status: 'available', observedAt: '2026-11-12T08:00:00Z', windows: [{ id: 'seven_day', usedPercent: 93, resetsAt: '2026-11-15T00:00:00Z' }] }] }),
+};
 class FakeGH {
+  async get(p) {
+    calls.push(p);
+    const text = limitFiles[p];
+    if (!text) throw Object.assign(new Error('GitHub Error 404'), { status: 404 });
+    return { text };
+  }
   async req(p) {
     calls.push(p);
     if (p === LIST) {
@@ -80,6 +91,7 @@ run('lib/kits/dated-store.js');
 run('lib/kits/user-calls.js');
 run('lib/kits/usage-chart.js');
 run('lib/kits/usage-readings.js');
+run('lib/kits/limit-rates.js');
 
 // This browser's kept copies, by sha: jsdom has no IndexedDB, so the store is a Map.
 const keptTexts = window.UserCalls.shaStore('web-tools-usage').map;
@@ -150,11 +162,11 @@ test('the first visit lists the store in one call and reads each file once, as a
   assert.deepEqual(problems, [], 'mounting is quiet');
 });
 
-test('five pills, Spend open: each pane is a look anchor whose opener is its pill', () => {
+test('six pills, Spend open: each pane is a look anchor whose opener is its pill', () => {
   const tabs = $$('[role="tab"]');
-  assert.deepEqual(tabs.map((t) => t.textContent.trim()), ['Spend', 'Per prompt', 'Re-loads', 'Next message', 'Compactions']);
-  assert.deepEqual(tabs.map((t) => t.getAttribute('aria-selected')), ['true', 'false', 'false', 'false', 'false']);
-  for (const key of ['spend', 'calls', 'reloads', 'continue', 'compactions']) {
+  assert.deepEqual(tabs.map((t) => t.textContent.trim()), ['Spend', 'Per prompt', 'Re-loads', 'Next message', 'Compactions', 'Weekly limit']);
+  assert.deepEqual(tabs.map((t) => t.getAttribute('aria-selected')), ['true', 'false', 'false', 'false', 'false', 'false']);
+  for (const key of ['spend', 'calls', 'reloads', 'continue', 'compactions', 'limit']) {
     const pane = $(`[data-at="usage-${key}"]`);
     assert.ok(pane, key + ' pane');
     assert.ok($(`[data-at="${pane.getAttribute('data-at-open')}"]`), key + ': its opener is on the page');
@@ -163,7 +175,7 @@ test('five pills, Spend open: each pane is a look anchor whose opener is its pil
   assert.ok($('[data-pattern="figure"]'));
 });
 
-test('the five pills carry their words at every width, in a strip that scrolls, and no choice changes one\'s shape', async () => {
+test('the six pills carry their words at every width, in a strip that scrolls, and no choice changes one\'s shape', async () => {
   const strip = $('[data-slot="frame:subtabs"]');
   const tabs = $$('[role="tab"]');
   assert.match(strip.className, /overflow-x-auto/, 'a narrow pane scrolls the strip');
@@ -186,7 +198,7 @@ test('the five pills carry their words at every width, in a strip that scrolls, 
   Object.defineProperty(strip, 'scrollWidth', { value: 500, configurable: true });
   Object.defineProperty(strip, 'clientWidth', { value: 300, configurable: true });
   moved();
-  for (const key of ['calls', 'reloads', 'continue', 'compactions', 'spend']) {
+  for (const key of ['calls', 'reloads', 'continue', 'compactions', 'limit', 'spend']) {
     await show(key);
     assert.deepEqual(moved(), [], key + ': choosing it scrolls nothing and goes nowhere');
     assert.deepEqual(tabs.map((t) => t.getAttribute('aria-selected') === 'true'), tabs.map((t) => t.getAttribute('data-at') === 'usage-tab-' + key));
@@ -720,4 +732,34 @@ test('an instant is shown as the reader\'s local date, a session\'s day as writt
   assert.deepEqual(days('Asia/Tokyo'), ['Nov 3', 'Nov 4', 'Nov 1'], 'nine hours ahead, the afternoon instant is already the next day');
   assert.deepEqual(days('Pacific/Pago_Pago'), ['Nov 3', 'Nov 3', 'Oct 31'], 'eleven hours behind, the morning instant is still the day before');
   assert.equal(window.TokenUsage.day('2026-11-03T15:00:00.000Z'), localDay('2026-11-03T15:00:00.000Z'), 'and in this runner\'s own zone');
+});
+
+test('Weekly limit: read when its pill first opens, this week worked through, and a tap works another stretch', async () => {
+  // Tests above opened the pill, so its files are in hand; opening it again reads nothing.
+  const reads = () => calls.filter((c) => c in limitFiles).length;
+  await show('limit');
+  await until(() => $('[data-limit-sheet]'), 'the worked stretch');
+  const n = reads();
+  await show('spend'); await show('limit');
+  assert.equal(reads(), n, 'opened again, it reads nothing');
+  assert.match(text($('[data-limit-week]')), /^93% of the week used/, 'the account\'s own reading leads');
+  assert.match($('[data-limit-sheet]').getAttribute('data-limit-sheet'), /^week:/, 'this week first');
+  moved();
+  const rows = $$('[data-limit-row]'), other = rows.find((x) => x.getAttribute('data-limit-row') === '2026-11-10T00:00:00Z');
+  tap(other); await settle();
+  assert.deepEqual(moved(), [], 'a tap goes nowhere');
+  assert.equal($('[data-limit-sheet]').getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z');
+  assert.match(text($('[data-limit-sheet]')), /Estimated\s?30%\s?Limit moved\s+26→56\s?30%/);
+});
+
+test('Weekly limit: a file that cannot be read is said to, and the other readings stay', async () => {
+  const kept = limitFiles['sessions/limit/stretches.json'];
+  delete limitFiles['sessions/limit/stretches.json'];
+  await data.readLimit(); await settle();
+  assert.match(text($('[data-limit-error]')), /sessions\/limit\/stretches\.json: GitHub Error 404/);
+  limitFiles['sessions/limit/stretches.json'] = kept;
+  await data.readLimit(); await settle();
+  await show('spend');
+  assert.equal(data.limitError, '');
+  assert.equal(data.error, '');
 });
