@@ -88195,7 +88195,7 @@ window.FabNotes = {\n\
       <span class=\"${FIG}\">${usd(l.cost)}<span class=\"${UNDER}\">÷${usd(l.rate)}</span></span>\n\
       <span class=\"${FIG} font-medium\">${pc(l.points)}</span></div>`;\n\
     const off = r.points - r.sum;\n\
-    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-limit-sheet=\"${esc(r.id)}\">\n\
+    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-limit\" data-limit-sheet=\"${esc(r.id)}\">\n\
       <div class=\"col-span-full flex flex-wrap items-baseline justify-between gap-x-3 pb-1\"><span class=\"text-base font-medium\">${esc(span(r))}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid border-b border-base-300 py-1 text-xs text-base-content/60 [&>*]:text-right\">\n\
         <span></span><span>${src(links.records, 'read', 'Tokens read from the cache, from the session records. Under each, the price per million')}</span>\n\
@@ -88215,7 +88215,7 @@ window.FabNotes = {\n\
     const max = Math.max(...r.periods.map((p) => p.rate.other));\n\
     const bar = (p, g) => `<span class=\"grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2\"><span class=\"h-2.5 rounded-sm bg-base-200/70\"><span class=\"block h-full rounded-sm ${TONE[g]}${g === 'fable' && p.assumed ? ' opacity-40' : ''}\" style=\"width:${(100 * p.rate[g] / max).toFixed(2)}%\"></span></span>`\n\
       + `<span class=\"${FIG}\"${g === 'fable' && p.assumed ? ' data-title-tip=\"Too little Fable to fit: the other rate ÷ ' + r.ratio.toFixed(1) + '\"' : ''}>${g === 'fable' && p.assumed ? '≈ ' : ''}${usd(p.rate[g])}</span></span>`;\n\
-    return `<div class=\"flex min-w-0 flex-col @max-4xl:order-last\" data-limit-rates><div class=\"border-b border-base-300 py-1 text-xs text-base-content/60\">1% of the week buys</div>\n\
+    return `<div class=\"flex min-w-0 flex-col @max-4xl:order-last\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-limit\"><div class=\"border-b border-base-300 py-1 text-xs text-base-content/60\">1% of the week buys</div>\n\
       ${r.periods.map((p) => `<div class=\"grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
         <span class=\"min-w-0 text-base\">${p.url ? src(p.url, p.label, 'Anthropic’s notice') : esc(p.label)}<span class=\"block font-mono text-xs text-base-content/60\">${window.plural(p.n, 'stretch', 'stretches')} · ±${p.miss.toFixed(1)}%</span></span>\n\
         <span class=\"flex flex-col gap-0.5\">${GROUPS.map((g) => bar(p, g)).join('')}</span></div>`).join('')}</div>`;\n\
@@ -88227,7 +88227,7 @@ window.FabNotes = {\n\
       <span class=\"min-w-0 truncate text-base${x.week ? ' font-medium' : ' pl-3 text-base-content/70'}\">${x.apart ? '<i class=\"ph ph-warning text-warning\"></i> ' : ''}${x.week ? esc(span(x)) : `<span class=\"@2xl:hidden\">${esc(clock(x.from))}</span><span class=\"hidden @2xl:inline\">${esc(span(x))}</span>`}</span>\n\
       ${bars(x, max)}<span class=\"${FIG}\">${pc(x.sum)}</span><span class=\"${FIG} text-base-content/60\">${pc(x.points)}</span></button>`;\n\
     const max = Math.max(1, ...r.weeks.flatMap((w) => w.rows.flatMap((x) => [x.sum, x.points])));\n\
-    return `<div class=\"flex min-w-0 flex-col\" data-limit-list>\n\
+    return `<div class=\"flex min-w-0 flex-col\" data-limit-list data-at=\"limit-list\" data-at-open=\"usage-tab-limit\">\n\
       <div class=\"${LIST} !cursor-default !border-base-300 !py-1 text-xs text-base-content/60\"><span></span><span></span><span class=\"text-right\">est.</span><span class=\"text-right\">actual</span></div>\n\
       ${r.weeks.map((w) => row(w, 100) + (w.rows.length > 1 ? w.rows.map((x) => row(x, max)).join('') : '')).join('')}</div>`;\n\
   }\n\
@@ -88239,7 +88239,7 @@ window.FabNotes = {\n\
     const pct = live ? live.percent : w.end, at = live ? live.at : w.to;\n\
     const known = !live || Math.abs(live.resets - 7 * 864e5 - w.from) < 36e5;\n\
     const est = known ? w.est : { fable: 0, other: 0 };\n\
-    return `<div class=\"flex min-w-0 flex-col gap-2\" data-limit-week>\n\
+    return `<div class=\"flex min-w-0 flex-col gap-2\" data-limit-week data-at=\"limit-week\" data-at-open=\"usage-tab-limit\">\n\
       <div class=\"relative flex h-7 w-full overflow-hidden rounded-md bg-base-200/70\">${GROUPS.map((g) => `<span class=\"h-full ${TONE[g]}\" style=\"width:${est[g].toFixed(2)}%\"></span>`).join('')}<span class=\"absolute inset-y-0 w-0.5 bg-base-content\" style=\"left:calc(${Math.min(100, pct)}% - 2px)\"></span></div>\n\
       <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
         <span><span class=\"font-medium tabular-nums\">${pc(pct)}</span> of the week used</span>\n\
