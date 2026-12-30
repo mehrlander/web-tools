@@ -1338,16 +1338,16 @@
    "layer": "component",
    "family": "alpineComponents/floor-prompts",
    "lines": 316,
-   "bytes": 24591,
+   "bytes": 24627,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 14042,
-     "gz": 4114
+     "raw": 14041,
+     "gz": 4113
     },
     "lib": {
-     "raw": 14042,
-     "gz": 4114
+     "raw": 14041,
+     "gz": 4113
     }
    },
    "reads": [
@@ -1360,17 +1360,17 @@
    "path": "lib/alpineComponents/floor-questions.js",
    "layer": "component",
    "family": "alpineComponents/floor-questions",
-   "lines": 150,
-   "bytes": 10667,
+   "lines": 163,
+   "bytes": 11574,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 8387,
-     "gz": 2726
+     "raw": 8875,
+     "gz": 2928
     },
     "lib": {
-     "raw": 8387,
-     "gz": 2726
+     "raw": 8875,
+     "gz": 2928
     }
    },
    "reads": [
@@ -3032,17 +3032,17 @@
    "path": "lib/alpineComponents/viewer.js",
    "layer": "component",
    "family": "alpineComponents/viewer",
-   "lines": 1886,
-   "bytes": 107940,
+   "lines": 1887,
+   "bytes": 108008,
    "tests": 31,
    "bundle": {
     "app": {
-     "raw": 63387,
-     "gz": 16656
+     "raw": 63403,
+     "gz": 16658
     },
     "lib": {
-     "raw": 63387,
-     "gz": 16656
+     "raw": 63403,
+     "gz": 16658
     }
    },
    "emits": [
@@ -3860,17 +3860,17 @@
    "path": "lib/kits/diagram-series.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 404,
-   "bytes": 36211,
-   "tests": 2,
+   "lines": 417,
+   "bytes": 37729,
+   "tests": 3,
    "bundle": {
     "app": {
-     "raw": 31036,
-     "gz": 9352
+     "raw": 32120,
+     "gz": 9635
     },
     "lib": {
-     "raw": 31036,
-     "gz": 9352
+     "raw": 32120,
+     "gz": 9635
     }
    }
   },
@@ -4477,17 +4477,17 @@
    "path": "lib/kits/fab-finds.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 479,
-   "bytes": 33315,
+   "lines": 481,
+   "bytes": 33554,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 25077,
-     "gz": 7103
+     "raw": 25241,
+     "gz": 7126
     },
     "lib": {
-     "raw": 25077,
-     "gz": 7103
+     "raw": 25241,
+     "gz": 7126
     }
    },
    "reads": [
@@ -7498,17 +7498,17 @@
    "path": "lib/kits/tabular-explorer.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 1445,
-   "bytes": 79700,
+   "lines": 1478,
+   "bytes": 81791,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 73582,
-     "gz": 17192
+     "raw": 75469,
+     "gz": 17639
     },
     "lib": {
-     "raw": 73582,
-     "gz": 17192
+     "raw": 75469,
+     "gz": 17639
     }
    }
   },
@@ -7926,17 +7926,17 @@
    "path": "lib/kits/viewer-sheet-pivot.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 211,
-   "bytes": 13887,
+   "lines": 262,
+   "bytes": 18343,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 12645,
-     "gz": 4115
+     "raw": 17011,
+     "gz": 5215
     },
     "lib": {
-     "raw": 12645,
-     "gz": 4115
+     "raw": 17011,
+     "gz": 5215
     }
    }
   },
@@ -8219,13 +8219,13 @@
    "path": "lib/kits/xlsx.js",
    "layer": "kit",
    "family": "kits/xlsx-*",
-   "lines": 3797,
-   "bytes": 197068,
+   "lines": 3901,
+   "bytes": 203909,
    "tests": 11,
    "bundle": {
     "lib": {
-     "raw": 143851,
-     "gz": 38472
+     "raw": 150046,
+     "gz": 40199
     }
    }
   },
@@ -8281,7 +8281,7 @@
    "family": "loader",
    "lines": 463,
    "bytes": 23027,
-   "tests": 154,
+   "tests": 155,
    "bundle": {
     "app": {
      "raw": 14426,
@@ -9361,7 +9361,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 300,
+   "tests": 301,
    "invocation": "imported"
   },
   {
@@ -17139,6 +17139,21 @@
   {
    "from": "lib/kits/viewer-sheet-pivot.js",
    "to": "lib/kits/panel-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-sheet-pivot.js",
+   "to": "lib/kits/row-menu.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-sheet-pivot.js",
+   "to": "lib/kits/table-stats.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/viewer-sheet-pivot.js",
+   "to": "lib/kits/tabular-explorer.js",
    "kind": "loads"
   },
   {
