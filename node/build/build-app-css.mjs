@@ -44,7 +44,7 @@ import { compile, __unstable__loadDesignSystem as loadDesignSystem } from 'tailw
 
 const require = createRequire(path.join(repoRoot, 'package.json'));
 
-const SOURCES = ['dist/app.js', 'app/index.html'];
+const SOURCES = ['dist/app.js', 'dist/app-later.js', 'app/index.html'];
 const OUT_CSS = 'dist/app.css';
 const OUT_JSON = 'dist/app-css.json';
 

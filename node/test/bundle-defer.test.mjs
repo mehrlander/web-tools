@@ -8,10 +8,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { parse } from 'acorn';
-import { bundleText } from '../build/bundle-text.mjs';
+import { bundleEntries, bundleText } from '../build/bundle-text.mjs';
 import { registers, heldBack, manifest } from '../build/registrations.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
@@ -130,7 +132,9 @@ const FILES = {
 };
 const DEFER = { 'lib/kits/tally.js': [['Tally'], []], 'lib/alpineComponents/card.js': [[], ['card']], 'lib/alpineComponents/early.js': [['Early'], ['early']] };
 
-async function page() {
+// `later` puts those files in the build's second file; `dir`, where the two are
+// written side by side, as GitHub Pages serves them.
+async function page({ later, dir } = {}) {
   const heard = [];
   class Doc { addEventListener(type, fn, o) { heard.push({ type, fn, o }); } }
   const datas = {};
@@ -138,13 +142,15 @@ async function page() {
   globalThis.document = new Doc();
   globalThis.__ran = [];
   globalThis.__consoleLogs = [];
-  const built = buildKit.emit({ ghApiSrc: readFileSync(path.join(lib, 'gh-api.js'), 'utf8'), repo: WT, defaultRef: 'main', bare: true, defer: DEFER,
-    cache: { 'lib/gh-boot.js': '', ...Object.fromEntries(Object.entries(FILES).map(([k, v]) => ['lib/' + k, v])) } });
+  const own = (keep) => Object.fromEntries(Object.entries(FILES).filter(([k]) => keep(k)).map(([k, v]) => ['lib/' + k, v])), isLater = (k) => !!later?.includes(k);
+  const second = own(isLater), built = buildKit.emit({ ghApiSrc: readFileSync(path.join(lib, 'gh-api.js'), 'utf8'), repo: WT, defaultRef: 'main', bare: true, defer: DEFER,
+    cache: { 'lib/gh-boot.js': '', ...own((k) => !isLater(k)) }, ...(later && { later: { file: 'b-later.mjs', paths: Object.keys(second) } }) });
   globalThis.location = { search: '' };
-  const { default: GH } = await import('data:text/javascript;base64,' + Buffer.from(built + '\n//' + Math.random()).toString('base64'));
+  if (dir) { writeFileSync(path.join(dir, 'b.mjs'), built); writeFileSync(path.join(dir, 'b-later.mjs'), buildKit.emitLater({ cache: second })); }
+  const { default: GH } = await import(dir ? pathToFileURL(path.join(dir, 'b.mjs')).href : 'data:text/javascript;base64,' + Buffer.from(built + '\n//' + Math.random()).toString('base64'));
   const gh = new GH({ repo: WT, loadBase: 'lib/' });
   return {
-    GH, gh, datas, ran: () => globalThis.__ran,
+    GH, gh, datas, second, ran: () => globalThis.__ran,
     startAlpine() {
       globalThis.Alpine = { data: (n, f) => { datas[n] = f; } };
       for (const h of heard.splice(0)) if (h.type === 'alpine:init') h.fn({ type: h.type });
@@ -239,4 +245,62 @@ test('the manifest and the table are read off gh-boot.js and the answers', () =>
   assert.ok(boot.includes('gh-auth.js') && boot.includes('kits/source-peek.js'), boot.join(' '));
   const table = heldBack(['gh-auth.js', 'kits/source-peek.js'], said);
   assert.deepEqual(table, { 'lib/kits/source-peek.js': [['SourcePeek'], []] }, 'gh-auth.js patches the loader, so it runs');
+});
+
+// ── A build in two files ────────────────────────────────────────────────────
+
+const inFolder = async (run) => { const dir = mkdtempSync(path.join(tmpdir(), 'two-')); try { await run(dir); } finally { rmSync(dir, { recursive: true, force: true }); } };
+
+test('a file of the second half brings the whole of it, once, and the first half waits for none', () => inFolder(async (dir) => {
+  const p = await page({ later: ['kits/tally.js', 'alpineComponents/card.js'], dir }), { GH } = p, asked = [];
+  GH.prototype._send = async (url) => { asked.push(url); throw new Error('no network'); };
+  try {
+    let other = false;
+    setImmediate(() => { other = true; });
+    await p.gh.load('alpineComponents/early.js');
+    assert.equal(other, false, 'a file the first half carries waits for microtasks alone');
+    await Promise.all([p.gh.load('kits/tally.js'), p.gh.load('alpineComponents/card.js')]);
+    assert.equal(window.Tally.n, 1);
+    p.startAlpine();
+    assert.equal(p.datas.card.call({}, 3).n, 3);
+    assert.equal(await GH.rest(), undefined, 'and asking for it ahead of time is no second read');
+    assert.deepEqual(asked, [], 'GitHub was asked for no file');
+  } finally { p.close(); }
+}));
+
+test('a second half that does not come leaves each file to GitHub, says so, and is asked for again', () => inFolder(async (dir) => {
+  const p = await page({ later: ['kits/tally.js', 'alpineComponents/card.js'], dir }), { GH } = p, noted = [], got = [];
+  window.__note = (e, about) => noted.push(about.why);
+  GH.prototype.bytes = async function (path) { got.push(path); return { bytes: new TextEncoder().encode(FILES[path.slice(4)]) }; };
+  rmSync(path.join(dir, 'b-later.mjs'));
+  try {
+    await p.gh.load('kits/tally.js');
+    assert.equal(window.Tally.n, 1);
+    assert.deepEqual([got, noted.length], [['lib/kits/tally.js'], 1]);
+    assert.match(noted[0], /second file of the app did not come/);
+  } finally { delete window.__note; p.close(); }
+}));
+
+test('a build run from an address with no neighbour asks GitHub for the second half at its own ref', async () => {
+  const was = { fetch: globalThis.fetch, Blob: globalThis.Blob, make: URL.createObjectURL, drop: URL.revokeObjectURL }, asked = [];
+  const p = await page({ later: ['kits/tally.js'] });
+  globalThis.fetch = async (url) => { asked.push(url); return new Response(buildKit.emitLater({ cache: p.second })); };
+  globalThis.Blob = class { constructor(parts) { this.text = parts.join(''); } };
+  URL.createObjectURL = (b) => 'data:text/javascript;base64,' + Buffer.from(b.text).toString('base64');
+  URL.revokeObjectURL = () => {};
+  try {
+    await p.gh.load('kits/tally.js');
+    assert.equal(window.Tally.n, 1);
+    assert.deepEqual(asked, [`https://raw.githubusercontent.com/${WT}/main/dist/b-later.mjs`]);
+  } finally { Object.assign(globalThis, { fetch: was.fetch, Blob: was.Blob }); Object.assign(URL, { createObjectURL: was.make, revokeObjectURL: was.drop }); p.close(); }
+});
+
+test('the app\'s two files hold every file it reaches, each in one of them, and all it starts with in the first', () => {
+  const [app, more] = ['dist/app.js', 'dist/app-later.js'].map((f) => bundleEntries(readFileSync(path.join(repoRoot, f), 'utf8')).map((e) => e.path));
+  assert.deepEqual(app.filter((f) => more.includes(f)), []);
+  const text = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
+  const named = [...text.slice(text.indexOf('const __LATER = new Set(['), text.indexOf('let __rest = null;')).matchAll(/^  "([^"]+)",$/gm)].map((m) => m[1]);
+  assert.deepEqual(named, more, 'the first names what the second holds');
+  const boots = [...text.matchAll(/window\.gh\.load\("([^"]+)"\)/g)].map((m) => 'lib/' + m[1]);
+  assert.deepEqual([...boots, ...manifest(readFileSync(path.join(lib, 'gh-boot.js'), 'utf8')).map((f) => 'lib/' + f)].filter((f) => more.includes(f)), []);
 });

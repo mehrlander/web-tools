@@ -85904,6 +85904,11 @@ ${CARD}\n\
  \n\
  \n\
  \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
  \n\
@@ -85943,11 +85948,14 @@ ${CARD}\n\
  \n\
   const quote = (text) => JSON.stringify(text).replace(/\\\\\\\\|\\\\n/g, m => (m === '\\\\n' ? '\\\\n\\\\\\n' : m));\n\
 \n\
-  const emit = ({ ghApiSrc, cache, data = null, repo, defaultRef, header = '', extraBoot = [], bare = false, defer = null }) => {\n\
+  const entriesOf = (cache) => Object.keys(cache).map(k => `  ${JSON.stringify(k)}: ${quote(cache[k])},`).join('\\n');\n\
+\n\
+\n\
+  const emitLater = ({ cache, header = '' }) => `${header}export default {\\n${entriesOf(cache)}\\n};\\n`;\n\
+\n\
+  const emit = ({ ghApiSrc, cache, data = null, repo, defaultRef, header = '', extraBoot = [], bare = false, defer = null, later = null }) => {\n\
     const loader = stripLoader(ghApiSrc);\n\
-    const entries = Object.keys(cache)\n\
-      .map(k => `  ${JSON.stringify(k)}: ${quote(cache[k])},`)\n\
-      .join('\\n');\n\
+    const entries = entriesOf(cache);\n\
  \n\
  \n\
 \n\
@@ -86022,6 +86030,36 @@ GH.prototype.run = function (path, text) {\n\
   __holdBack(...__DEFER[file], () => __run.call(this, path, text));\n\
 };\n\
 ` : '';\n\
+\n\
+    const laterBlock = later ? `\n\
+// The rest of the files, in a second file beside this one. It is fetched when\n\
+// load() is asked for any of them, or when the page has nothing better to do and\n\
+// says so (GH.rest). A build run from a blob: address has no neighbour, so it\n\
+// asks GitHub for the second file of its own ref.\n\
+const __LATER = new Set([\n\
+${later.paths.map(p => `  ${JSON.stringify(p)},`).join('\\n')}\n\
+]);\n\
+let __rest = null;\n\
+const __restOf = async () => {\n\
+  const name = ${JSON.stringify(later.file)}, here = String(import.meta.url);\n\
+  let m;\n\
+  if (/^(https?|file):/.test(here)) m = await import(new URL(name, here).href);\n\
+  else {\n\
+    const res = await fetch('https://raw.githubusercontent.com/' + __REPO + '/' + __BUNDLE_REF + '/dist/' + name, { cache: 'no-store' });\n\
+    if (!res.ok) throw new Error(name + '@' + __BUNDLE_REF + ' answered HTTP ' + res.status);\n\
+    const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));\n\
+    try { m = await import(url); } finally { URL.revokeObjectURL(url); }\n\
+  }\n\
+  for (const p of __LATER) if (Object.prototype.hasOwnProperty.call(m.default, p)) __CACHE[p] = m.default[p];\n\
+  __LATER.clear();\n\
+};\n\
+// One that fails is noted, asked for again by the next load, and leaves this one\n\
+// to the network, a file at a time.\n\
+GH.rest = () => __rest ||= __restOf().catch((e) => {\n\
+  __rest = null;\n\
+  if (typeof window !== 'undefined') window.__note?.(e, { where: 'lib/build.js', why: 'The second file of the app did not come, so each part it holds is read from GitHub by itself' });\n\
+});\n\
+` : '';\n\
     return `${header}${loader}\n\
 const __REPO = ${JSON.stringify(repo)};\n\
 const __DEFAULT_REF = ${JSON.stringify(defaultRef)};\n\
@@ -86047,17 +86085,17 @@ ${entries}\n\
 let __BUNDLE_REF = __DEFAULT_REF;\n\
 const __BARE = ${JSON.stringify(!!bare)};\n\
 const __servesFromBuild = (gh, p, opts) =>\n\
-  Object.prototype.hasOwnProperty.call(__CACHE, p) && gh.repo === __REPO && (!__BARE || !!(opts && opts.run)) &&\n\
+  ${later ? '(Object.prototype.hasOwnProperty.call(__CACHE, p) || __LATER.has(p))' : 'Object.prototype.hasOwnProperty.call(__CACHE, p)'} && gh.repo === __REPO && (!__BARE || !!(opts && opts.run)) &&\n\
   ((opts && opts.ref) || (typeof gh.readRef === 'function' ? gh.readRef(p) : gh.ref)) === __BUNDLE_REF;\n\
 const __get = GH.prototype.get;\n\
 GH.prototype.get = async function (p, opts) {\n\
-  if (__servesFromBuild(this, p, opts)) {\n\
+  if (__servesFromBuild(this, p, opts)${later ? ' && (Object.prototype.hasOwnProperty.call(__CACHE, p) || (await GH.rest(), Object.prototype.hasOwnProperty.call(__CACHE, p)))' : ''}) {\n\
     const text = __CACHE[p];\n\
     return { text, sha: 'build:' + __BUNDLE_REF, size: text.length, url: '', bare: __BARE };\n\
   }\n\
   return __get.call(this, p, opts);\n\
 };\n\
-${dataBlock}${deferBlock}\n\
+${dataBlock}${deferBlock}${laterBlock}\n\
 // Reproduce gh-api.js's bootstrap, offline: honor ?use=<ref> (so a built page can\n\
 // still be re-pinned), expose window.gh, and run the gh-boot chain from cache.\n\
 // __bundleRef is the gh-api.js/fab.js contract name, kept verbatim.\n\
@@ -86161,7 +86199,7 @@ export default GH;\n\
     return { ghApiSrc, cache: Object.fromEntries(got.map(([key, f]) => [key, f.text])), bare: got.some(([, f]) => f.bare), missed: unread.map(u => u.id) };\n\
   };\n\
 \n\
-  window.buildKit = { emit, bake, bakeable, collectCache, stripLoader };\n\
+  window.buildKit = { emit, emitLater, bake, bakeable, collectCache, stripLoader };\n\
 })();\n\
 ",
   "lib/entry.js": " \n\
@@ -87241,6 +87279,7 @@ return (async () => {\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      if (kind === 'content') window.dispatchEvent(new CustomEvent('web-tools:content', { detail: view }));\n\
       if (row.cold) loadSoon();\n\
       else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
         keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\

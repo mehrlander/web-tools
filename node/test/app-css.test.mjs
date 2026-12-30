@@ -35,7 +35,7 @@ const compiles = (list) => ds.candidatesToCss(list).map((c) => c != null);
 test('every compiled class literal in the app\'s markup has a rule in dist/app.css', () => {
   // class="…" in the page and in every template string dist/app.js carries,
   // and the quoted strings of :class bindings: the classes an author wrote.
-  const text = read('app/index.html') + '\n' + read('dist/app.js');
+  const text = read('app/index.html') + '\n' + read('dist/app.js') + read('dist/app-later.js');
   const literals = new Set();
   const add = (v) => { for (const t of v.split(/\s+/)) if (t && !/[${}]/.test(t)) literals.add(t); };
   for (const m of text.matchAll(/\bclass=\\?"([^"\\]*)\\?"/g)) add(m[1]);
@@ -49,7 +49,7 @@ test('every compiled class literal in the app\'s markup has a rule in dist/app.c
 
 test('every Phosphor weight the app names has its stylesheet in the page', () => {
   const page = read('app/index.html');
-  const text = page + '\n' + read('dist/app.js');
+  const text = page + '\n' + read('dist/app.js') + read('dist/app-later.js');
   const used = new Set(['regular']);
   for (const [cls, w] of Object.entries(AppCssProbe.WEIGHT)) if (new RegExp(`\\b${cls}\\b`).test(text)) used.add(w);
   const linked = new Set([...page.matchAll(/data-phosphor-weight="([a-z]+)"/g)].map((m) => m[1]));
