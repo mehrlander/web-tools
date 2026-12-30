@@ -3,7 +3,8 @@
 //   - the address it goes to is the one the app opens for a drop of the same
 //     link (kits/link-route.js), so the two cannot drift;
 //   - what keeps a page where it is;
-//   - the pages that run the file are the pages it lists, as their first script.
+//   - the pages that run the file are the pages it lists, as the first script
+//     they load, after the two lines that fetch lib/start.js ahead.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,9 +68,9 @@ test('a page stays when framed, marked, pinned, carrying a walkthrough or a payl
 test('the pages that run the file are the ones it lists, before any other script', () => {
   const runs = readdirSync(path.join(repoRoot, 'pages')).filter(f => f.endsWith('.html')).filter(f => {
     const src = readFileSync(path.join(repoRoot, 'pages', f), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
-    const first = src.indexOf('<script');
+    const first = src.search(/<script[^>]*\ssrc=|<script type="module"/);
     const has = src.indexOf('<script src="../lib/kits/page-forward.js"></script>');
-    if (has >= 0) assert.equal(has, first, f + ': its first script');
+    if (has >= 0) assert.equal(has, first, f + ': the first script it loads');
     return has >= 0;
   });
   assert.deepEqual(runs.map(f => f.replace('.html', '')).sort(), [...PAGES].sort());
