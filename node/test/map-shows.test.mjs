@@ -561,7 +561,7 @@ test('Registries counts its gaps and groups the tables by what their key is, eac
 
 test('Watch shows each way in by machine, the public files by their marks and the addresses by domain', async () => {
   const m = await see('watch', WATCH, { token: true });
-  await m.reads(`All 2 undecided 1 accepted 1 ... Lenovo Anyone Text that reaches it: A note A ping errand Any command accepted Fine by me ... GitHub's runners undecided 1 A stranger A fork A wasted hour`);
+  await m.reads(`All 2 undecided 1 accepted 1 ... Local computer Anyone Text that reaches it: A note A ping errand Any command accepted Fine by me ... GitHub-hosted runner undecided 1 A stranger A fork A wasted hour`);
   await m.done();
   const p = await see('public', WATCH, { token: true });
   await p.reads(`2 files web-tools, scanned 3 days ago at main Marked 2 Private repo 1 Address 1 Last 30 days 2 Images 1 All 4 docs 2 ... a.md not on main now [Private repo] home, den, lab +1 ... old.md not on main now [Address] Ann@x.test`);
@@ -667,7 +667,7 @@ test('Pages puts the coded pages in sections by job, and a code or a warning lea
 });
 test('Writers draws each writer by its machine, and a pick or a question says what starts it and where its changes go', async () => {
   const m = await see('set', SET);
-  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box ... You, An event, A page, The clock Local copy In a browser [Person] A page The clock Working branch, main`);
+  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box ... You, An event, A page, The clock Local copy Browser or unspecified [Person] A page The clock Working branch, main`);
   await m.tap('[data-part="item"]', 'The clock');
   await m.reads(`The clock [Code decided what the commit contains, with no model deciding.] Process Claude docs/clock.md Ticks once a day. Writes with The one key, committing as Keyholder Starts A page , A box ... In the Writes view Authored, the residual`);
   await m.reads('Changes on main directly (docs/direct-to-main.csv) ticks ticks/*.md');
@@ -954,12 +954,12 @@ const LISTS = { ...UFILES, [HUB + ':data/ui-units/units.csv']: csv([...UNITS, ..
 
 test('Model lists its terms as a tree over their cards: a tap, a swipe and full screen move both', async () => {
   const m = await see('model', LISTS, { app: { goMapTab(t) { this.mapTab = t; } } });
-  await m.reads('Shell bars and buttons around a page Page Frame tabs, lede, search, chips Body ... Object one object Figure Document Fields Tool Collection inside some objects Collection a run of items List Card grid Grid Deck page Item an object Arrangement ... Overlay');
+  await m.reads('Shell bars and buttons around a page Page has one pattern Pattern parts, arranged Single object List and detail ... Host Part objects, arranged Frame eleven controls List Detail ... Object in or over the page Simple Figure Document Fields Tool Collection of objects List Card grid Grid Deck page');
   const root = await until(() => m.el.querySelector('[data-model-root]'), 'the strip');
   const strip = await until(() => m.frame.stripAt(root), 'the cards');
-  // The rows in reading order, Collection once: each has a card, and each card a row.
-  assert.deepEqual([...new Set(m.all('[data-model-root] [data-row]').map((r) => r.dataset.row))], [...strip.slides()].map((c) => c.id));
-  assert.deepEqual(m.all('[data-model-root] [data-row^="body:"]').filter((r) => !r.querySelector('svg')?.childElementCount).map(words), [], 'a pattern without its sketch');
+  // The rows in reading order: each has a card, and each card a row.
+  assert.deepEqual(m.all('[data-model-root] [data-row]').map((r) => r.dataset.row), [...strip.slides()].map((c) => c.id));
+  assert.deepEqual(m.all('[data-model-root] [data-row]:not([data-row^="level:"])').filter((r) => !r.querySelector('svg')?.childElementCount).map(words), [], 'a named term without its sketch');
   const picked = () => m.all('[data-model-root] [aria-selected="true"]').map((r) => r.dataset.row);
   const label = m.all('[role="treeitem"]').find((r) => words(r).startsWith('Shell'));
   assert.deepEqual([label.hasAttribute('data-row'), label.getAttribute('aria-disabled')], [false, 'true'], 'Shell is a label');
@@ -967,29 +967,29 @@ test('Model lists its terms as a tree over their cards: a tap, a swipe and full 
   const shows = async (key, text) => {
     await until(() => m.part.modelSel === key && card(), key + ' picked');
     await m.reads(text, card);
-    assert.deepEqual([...new Set(picked())], [key]);
+    await until(() => picked().join() === key, key + ' marked alone in the tree');
   };
   const pick = (key) => m.tap(`[data-model-root] [data-row="${key}"]`);
-  await shows('dim:frame', 'Dimension also called chrome ... Tabs ... Lede ... Test: it names the rows ... 31 Search box ... 1 Count chips ... 0');
+  await shows('level:pattern', 'the setup of a whole page');
   assert.equal(m.address().term, undefined, 'the first card leaves the address alone');
-  await pick('part:item');
-  await shows('part:item', 'Part one entry of the list List 32 Card grid 0 List and detail 1 Linked list and swiper 0');
-  assert.equal(m.address().term, 'part:item');
-  await pick('family:collection');
-  await shows('family:collection', 'a run of items');
-  assert.equal(picked().length, 2, 'both of its rows');
-  const lit = () => m.all('[data-model-root] [data-lit]').map((e) => e.dataset.row || e.dataset.modelPart);
+  await pick('dim:frame');
+  await shows('dim:frame', 'Eleven parts how the reader chooses ... Controls pages and tabs with it Tabs ... Lede ... Test: it names the rows ... 31 Search box ... 1 Count chips ... 0');
+  assert.equal(m.address().term, 'dim:frame');
+  await pick('level:collection');
+  await shows('level:collection', 'a run of items, each an object Items Object each item ... List 32 Card grid 0');
+  const lit = () => m.all('[data-model-root] [data-lit]').map((e) => e.dataset.row || e.dataset.modelGo);
   const over = (el) => el.dispatchEvent(Object.assign(new window.Event('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
   over(card().querySelector('[data-model-go="body:grid"]'));
-  assert.deepEqual(lit(), ['body:grid'], 'the row of the chip under the mouse');
+  assert.deepEqual([...new Set(lit())], ['body:grid'], 'the row and the chip of the term under the mouse');
+  assert.ok(lit().length > 1);
   (await until(() => card().querySelector('[data-model-go="body:list"]'), 'the chip List')).click();
-  await shows('body:list', `Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list Optional group ... title
-    ... 32 pages and tabs coded with it Show on the Pages tab Map: Two Note 01 Note 02 Note 03 ... Note 23 and 8 more`);
+  await shows('body:list', `Collection rows or entries, read by scanning
+    ... 32 pages and tabs hold this object alone Show on the Pages tab Map: Two Note 01 Note 02 Note 03 ... Note 23 and 8 more`);
   // A swipe, once the strip has come to the card picked.
   const track = card().closest('section').parentElement, at = strip.slides().findIndex((c) => c.id === 'body:list');
   await until(() => track.scrollLeft === at * track.clientWidth, 'the strip at List');
   track.scrollTo({ left: (at + 1) * track.clientWidth });
-  await shows('body:card-grid', 'one card per item ... 0 pages and tabs coded with it');
+  await shows('body:card-grid', 'one card per item ... 0 pages and tabs hold this object alone');
   assert.equal(card().querySelector('[data-model-units]'), null, 'no way to pages there are none of');
   // Full screen: a slide moves the list, and closing leaves the last card read.
   m.el.querySelector('[data-model-root] [data-swipe-cards]').click();
@@ -1002,6 +1002,10 @@ test('Model lists its terms as a tree over their cards: a tap, a swipe and full 
   await shows('body:list', 'Show on the Pages tab');
   card().querySelector('[data-model-units]').click();
   await m.reads('Job All 32');
+  // A link made to a term the tree had before opens the one that took its place.
+  window.__app.mapTab = 'model';
+  m.part.addressed({ term: 'part:item' });
+  await shows('level:collection', 'a run of items');
   // A link to a control of the frame opens Frame's card at it.
   window.__app.mapTab = 'model';
   m.part.addressed({ term: 'frame:lede' });

@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -134,4 +134,21 @@ test('a relative link in held wording is resolved in the document\'s repository,
     });
     assert.deepEqual(asked, [{ repo: 'me/widget', ref: 'main', path: 'docs/new.md', links: 1 }]);
   } finally { delete window.mdDiff; delete window.mdDoc; }
+});
+
+test('an inquiry kept as data gives its next step beside the matter, and its decisions as the owner\'s words', async () => {
+  const held = [window.GH, window.InquiryRecords, window.TOKEN, window.gh];
+  window.TOKEN = 't'; window.gh = { load: async () => {} };
+  runLib(window, 'lib/kits/inquiry-records.js');
+  window.GH = fakeGH({ files: { 'inquiries/tiles-ab12cd.json': { id: 'tiles-ab12cd', title: 'Which tiles', status: 'open', goal: 'one tile.',
+    decisions: [{ date: '2026-12-02', time: '10:00', text: 'The owner: "The blue one", for a-matter-aaaaaa.' }], log: [{ date: '2026-12-01', text: 'Opened.', next: 'the owner picks.' }] } } }).GH;
+  try {
+    const got = await view(A.id, [{ ...A, links: { inquiry: 'tiles-ab12cd' } }], shared(''), async (btn, d) => {
+      await until(() => d.near.records['tiles-ab12cd'] && d.quotesRead, 'the inquiry');
+      return { near: d.near.records['tiles-ab12cd'], quotes: d.quotes.map((q) => q.text), err: d.quotesErr };
+    });
+    assert.deepEqual(got.near, { title: 'Which tiles', status: 'open', goal: 'one tile.', next: 'the owner picks.' });
+    assert.equal(got.err, '');
+    assert.match(got.quotes.join(), /The blue one/);
+  } finally { [window.GH, window.InquiryRecords, window.TOKEN, window.gh] = held; }
 });

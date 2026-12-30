@@ -15,6 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadKit } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const window = loadKit('source-peek', { window: loadKit('csv') });   // a table excerpt splits its cells with csv
 const SP = window.SourcePeek;
@@ -311,4 +312,16 @@ test('an image seeded by URL peeks as the picture, fitted and escaped', async ()
   const html = SP.imageHtml('blob:x/"1');
   assert.match(html, /<img src="blob:x\/&quot;1"/);
   assert.match(html, /max-w-full max-h-\[24rem\]/);
+});
+
+test('an inquiry kept as data peeks as its goal and next step, under its old Markdown address too', async () => {
+  const held = window.GH;
+  loadKit('inquiry-records', { window });
+  window.GH = fakeGH({ files: { 'inquiries/tiles-ab12cd.json': { id: 'tiles-ab12cd', title: 'Which tiles', status: 'open', goal: 'one tile.',
+    log: [{ date: '2026-12-01', text: 'Opened.', next: 'the owner picks.' }] } } }).GH;
+  try {
+    const got = await SP.read(SP.addr('me/registry', 'main', 'inquiries/tiles-ab12cd.md'));
+    assert.equal(got.kind, 'markdown');
+    assert.equal(got.text, '# Which tiles\n\nStatus: open\n\nGoal: one tile.\n\nNext: the owner picks.');
+  } finally { window.GH = held; }
 });

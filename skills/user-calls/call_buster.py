@@ -6,7 +6,7 @@ them or shrinks the owner's part.
     call_buster.py [--store D] [--json] [--only ID[,ID]] [--calls-only | --errands-only]
 
 The patterns and their order come from web-tools-private
-inquiries/call-buster-zy5egy.md. Each check returns findings; an item
+inquiries/call-buster-zy5egy.json. Each check returns findings; an item
 gets the first finding with the strongest verdict, and every other finding is
 printed under it. A verdict is one of:
 

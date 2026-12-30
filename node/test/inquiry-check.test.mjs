@@ -8,9 +8,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 import { py } from './python.mjs';
 import { scratch } from './scratch-git.mjs';
 
@@ -49,7 +50,7 @@ test('current private program sessions take precedence over stale public declara
   const publicRoot = path.join(estate, 'web-tools');
   const checker = path.join(publicRoot, 'skills', 'inquiries', 'inquiry_check.py');
   mkdirSync(path.dirname(checker), { recursive: true });
-  writeFileSync(checker, readFileSync(script));
+  for (const f of ['inquiry_check.py', 'inquiry_text.py']) writeFileSync(path.join(path.dirname(checker), f), readFileSync(path.join(path.dirname(script), f)));
   writeFileSync(path.join(publicRoot, '.web-tools.json'), JSON.stringify({ programs: [
     { name: 'fixture', session: 'session_01Old' }, { name: 'retired', session: 'session_02Retired' },
   ] }));
@@ -82,6 +83,26 @@ test('state --offline reads every record and names each fault of an open one', (
     'stale: last log entry 2026-11-20, over 3 days ago',
   ] });
   assert.match(at(root, 'state', '--offline', '--today', '2026-12-01'), /^2 open records, 1 with problems/);
+});
+
+test('a JSON record reads as its Markdown did, is counted once beside it, and a broken one is named and left out', () => {
+  const root = fixture(), d = path.join(root, 'inquiries');
+  const all = () => [['state', '--offline'], ['queue'], ['pending', '01Lead'], ['related', '1564']]
+    .map((a) => JSON.parse(at(root, '--json', ...a, ...(a[0] === 'state' ? ['--today', '2026-12-02'] : []))
+      .replaceAll('.json', '.md')));
+  const before = all();
+  for (const id of ['mine-aaaaaa', 'taken-cccccc']) {
+    const md = path.join(d, `${id}.md`), text = readFileSync(md, 'utf8');
+    writeFileSync(path.join(d, `${id}.json`), print(toData(text)));
+    // The Markdown one stays for the first, stale, so that a reader of it shows.
+    if (id === 'mine-aaaaaa') writeFileSync(md, text.replace('status: draft', 'status: open')); else rmSync(md);
+  }
+  assert.deepEqual(all(), before);
+  writeFileSync(path.join(d, 'broken-dddddd.json'), '{bad');
+  const r = spawnSync('python3', [script, '--root', root, '--json', 'state', '--offline', '--today', '2026-12-02'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /broken-dddddd\.json is left out/);
+  assert.deepEqual(JSON.parse(r.stdout.replaceAll('.json', '.md')), before[0]);
 });
 
 test('related ranks a record whose Landing names the PR', () => {

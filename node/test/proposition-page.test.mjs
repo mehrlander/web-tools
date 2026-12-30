@@ -65,8 +65,8 @@ test('related: a proposition waiting on this one, the inquiries, calls and threa
 });
 
 test('a skill is listed by its folder', () => {
-  const h = hold(1, 1, 'skills/find-session/SKILL.md', [{ from: PASSAGE, to: 'x' }]);
-  assert.equal(page([prop(1, [h])], [h]).items[0].title, 'find-session');
+  const h = hold(1, 1, 'skills/find/SKILL.md', [{ from: PASSAGE, to: 'x' }]);
+  assert.equal(page([prop(1, [h])], [h]).items[0].title, 'find');
 });
 
 test('pages: those the wording names and the program whose charter it edits, not a link to a record', () => {

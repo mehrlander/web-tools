@@ -27,7 +27,7 @@
 
   Address grammar, fragment preferred and query accepted:
 
-    #id=<inquiry id>                  inquiries/<id>.md in
+    #id=<inquiry id>                  inquiries/<id>.json (or .md) in
                                       web-tools-private at main
     #gh=owner/repo[@ref]:path         a record elsewhere, such as on a branch
     #gz=<base64url>                   the record's text gzipped, for a reader
@@ -78,10 +78,10 @@
           shape: 'record', row: "One inquiry record, the one the page's address names, with its questions, positions, sessions and calls.",
           key: 'the record id',
           sources: [
-            { source: 'mehrlander/web-tools-private:inquiries/{id}.md', kind: 'file', role: 'base' },
+            { source: 'mehrlander/web-tools-private:inquiries/{id}.json', kind: 'file', role: 'base' },
             { source: '{owner}/{repo}:{path}', kind: 'file', role: 'base', note: 'in place of the first, when the address names a file by repository and path' },
             { source: "memory:the record packed in the address's gz", kind: 'browser', role: 'base', note: 'in place of either file' },
-            { source: 'mehrlander/web-tools-private:inquiries/{related id}.md', kind: 'file', role: 'joined', on: 'each related record id named in the record', note: 'its title and status' },
+            { source: 'mehrlander/web-tools-private:inquiries/{related id}.json', kind: 'file', role: 'joined', on: 'each related record id named in the record', note: 'its title and status' },
             { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'session id', note: "the short id and dates of the record's sessions" },
             { source: 'mehrlander/web-tools-private:state/session-topics.json', kind: 'file', role: 'joined', on: 'session id, and record id', note: 'read at the background branch: session titles, and the sessions that addressed the record' },
             { source: 'mehrlander/web-tools-private:user-calls/{id}.json', kind: 'file', role: 'joined', on: 'user call id linked in the record' },
@@ -124,7 +124,7 @@
         const at = { q: pick('q') || '', pane: ['compare', 'timeline', 'sessions', 'record'].includes(pick('pane')) ? pick('pane') : '' };
         const gz = pick('gz');
         if (gz) return { kind: 'gz', gz, at };
-        const id = (pick('id') || '').trim().replace(/\.md$/, '');
+        const id = (pick('id') || '').trim().replace(/\.(?:md|json)$/, '');
         if (id) return { kind: 'id', id, label: id, at };
         const gh = pick('gh');
         if (gh) return { kind: 'path', spec: gh, label: gh, at };
@@ -149,9 +149,9 @@
                    onState: (patch) => this.stamp(patch) };
           this.target = opts;
           window.__inquiryTarget = opts;
-          const rec = STORE + ':inquiries/{id}.md', named = '{owner}/{repo}:{path}';
+          const rec = STORE + ':inquiries/{id}.json', named = '{owner}/{repo}:{path}';
           window.ViewDeclarations?.fill?.('page/inquiry', {
-            [rec]: t.kind === 'id' ? STORE + ':inquiries/' + t.id + '.md' : null,
+            [rec]: t.kind === 'id' ? STORE + ':inquiries/' + t.id + '.json' : null,
             [named]: t.kind === 'path' ? opts.repo + ':' + opts.path : null });
           this.$nextTick(() => {
             // A fresh element each time: Alpine cannot re-initialise a tree
@@ -195,7 +195,7 @@
         const v = (this.input || '').trim();
         if (!v) return;
         const t = v.includes(':') ? { kind: 'path', spec: v, label: v, at: { q: '', pane: '' } }
-          : { kind: 'id', id: v.replace(/\.md$/, ''), label: v, at: { q: '', pane: '' } };
+          : { kind: 'id', id: v.replace(/\.(?:md|json)$/, ''), label: v, at: { q: '', pane: '' } };
         try { history.replaceState(null, '', '#' + (t.kind === 'id' ? 'id=' : 'gh=') + encodeURIComponent(v)); } catch {}
         await this.open(t);
       },

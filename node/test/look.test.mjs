@@ -214,6 +214,23 @@ test('doing a do step unlocks its forward arrow rather than moving on, and the t
   assert.match(card(w).textContent, /2 of 2/);
 });
 
+test('a control that cancels its touches, as the launcher does, has its tap read from the touch', async () => {
+  const w = realm('<div data-at="go" role="button">Go</div>');
+  const el = w.document.querySelector('[data-at="go"]');
+  el.addEventListener('touchstart', (e) => e.preventDefault());
+  const touch = (type, x) => {
+    const e = new w.Event(type, { bubbles: true, cancelable: true }), at = { clientX: x, clientY: 5 };
+    Object.defineProperties(e, { changedTouches: { value: [at] }, touches: { value: type === 'touchstart' ? [at] : [] } });
+    el.dispatchEvent(e);
+  };
+  w.Look.start([{ at: 'go', tap: true, say: 'tap it' }, { say: 'and on' }]);
+  await wait(30);
+  touch('touchstart', 5); touch('touchend', 60);
+  assert.ok(card(w).querySelector('[data-where]'), 'a drag is no tap');
+  touch('touchstart', 5); touch('touchend', 6);
+  assert.equal(card(w).querySelector('[data-where]'), null, 'no click came, and the step is done');
+});
+
 test('tapping the hand before the step is done gets a short tip and a ping from the target', async () => {
   const w = realm('<button data-at="go" aria-label="Elements">E</button><p data-at="after">after</p>');
   const moved = [];
