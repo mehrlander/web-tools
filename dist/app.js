@@ -87972,15 +87972,19 @@ window.FabNotes = {\n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
   const WORKTHREADS = 'sessions/workthreads/current.json';\n\
-  function workthreads(doc) {\n\
+  function workthreads(doc, now = Date.now()) {\n\
     const list = Array.isArray(doc?.workthreads) ? doc.workthreads : [];\n\
     return list.filter(w => w && w.id && w.title).map(w => {\n\
       const prs = (Array.isArray(w.prs) ? w.prs : []).map(p => ({\n\
         ref: String(p.ref || ''), n: String(p.ref || '').split('#').pop(), url: p.url || '', merged: !!p.merged }))\n\
         .filter(p => p.url).sort((a, b) => Number(b.n) - Number(a.n));\n\
       const inquiry = (Array.isArray(w.inquiries) && w.inquiries[0]) || '';\n\
+      const idle = (now - Date.parse(w.last_activity)) / 864e5;\n\
       return {\n\
+        finished: idle >= (w.state === 'landed' ? 3 : 14),\n\
         id: w.id, title: w.title, goal: w.goal || '', state: w.state || '', at: w.last_activity || '', next: w.next || '',\n\
         waitsOn: w.waits_on && w.waits_on !== 'none' ? w.waits_on : '', waiting: w.waiting || '',\n\
         milestones: Array.isArray(w.milestones) ? w.milestones.length : 0, inquiry, inquiries: Array.isArray(w.inquiries) ? w.inquiries.map(String) : [], prs,\n\

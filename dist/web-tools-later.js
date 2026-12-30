@@ -1310,11 +1310,14 @@ function registerFloorThreads() {\n\
 \n\
  \n\
     floorThreads: [], floorThreadsLeft: null, floorThreadsLoading: false, floorThreadsError: '', floorThreadsAt: 0,\n\
-    floorThreadsSource: '', floorThreadsMade: '', floorThreadsEngine: '', floorThreadsMore: 0,\n\
+    floorThreadsSource: '', floorThreadsMade: '', floorThreadsEngine: '', floorThreadsMore: 0, floorThreadsDone: false,\n\
+ \n\
+\n\
+    floorThreadsOn() { return this.floorThreads.filter(t => !!t.finished === this.floorThreadsDone); },\n\
     init() {\n\
       this.floorPartHandle('threads', { refresh: () => this.loadFloorThreads(true), busy: () => this.floorThreadsLoading });\n\
       if (this.bottom === 'threads') this.loadFloorThreads();\n\
-      this.$watch('bottom', (v) => { if (v === 'threads') this.loadFloorThreads(); if (!v) this.floorThreadsAt = 0; });\n\
+      this.$watch('bottom', (v) => { if (v === 'threads') this.loadFloorThreads(); if (!v) { this.floorThreadsAt = 0; this.floorThreadsDone = false; } });\n\
     },\n\
 \n\
 \n\
@@ -1357,11 +1360,12 @@ function registerFloorThreads() {\n\
           <div x-show=\"floorThreadsLeft\" class=\"text-sm text-error px-1 py-1\" x-text=\"floorThreadsLeft?.text\" :data-title-tip=\"floorThreadsLeft?.tip || null\" data-fab-threads-left></div>\n\
           <div data-shown=\"empty\" x-show=\"!floorThreadsError &amp;&amp; !floorThreadsLoading &amp;&amp; floorThreadsAt &amp;&amp; !floorThreads.length &amp;&amp; !floorThreadsLeft\" class=\"text-sm text-base-content/50 px-1 py-2\">No inquiry is open.</div>\n\
           <div x-show=\"floorThreads.length\" class=\"flex items-baseline gap-2 px-1 pb-1 text-xs text-base-content/60\" data-fab-threads-head>\n\
-            <span class=\"tabular-nums\" x-text=\"floorThreads.length + (floorThreadsSource === 'workthreads' ? (floorThreads.length === 1 ? ' workthread' : ' workthreads') : (floorThreads.length === 1 ? ' open inquiry' : ' open inquiries'))\"></span>\n\
+            <span class=\"tabular-nums\" x-text=\"floorThreadsOn().length + (floorThreadsDone ? ' finished' : '') + (floorThreadsSource === 'workthreads' ? (floorThreadsOn().length === 1 ? ' workthread' : ' workthreads') : (floorThreadsOn().length === 1 ? ' open inquiry' : ' open inquiries'))\"></span>\n\
             <span x-show=\"floorThreadsMade\" class=\"font-mono tabular-nums text-base-content/50\" x-text=\"'listed ' + window.GH.agoShort(floorThreadsMade)\" :data-title-tip=\"'Listed ' + floorThreadsMade + (floorThreadsEngine ? ' by ' + floorThreadsEngine : '')\" data-fab-threads-made></span>\n\
+            <button x-show=\"floorThreads.some(t =&gt; t.finished)\" type=\"button\" class=\"btn btn-ghost btn-xs ml-auto tabular-nums\" @click=\"floorThreadsDone = !floorThreadsDone; floorThreadsMore = 0\" x-text=\"floorThreads.filter(t =&gt; !!t.finished !== floorThreadsDone).length + (floorThreadsDone ? ' open' : ' finished')\" :data-title-tip=\"floorThreadsDone ? null : 'Landed 3 or more days ago, or idle for 14'\" data-fab-threads-done></button>\n\
           </div>\n\
           <ul x-show=\"floorThreads.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Threads\">\n\
-            <template x-for=\"t in floorThreads.slice(0, FLOOR_FINDS + floorThreadsMore)\" :key=\"t.id\">\n\
+            <template x-for=\"t in floorThreadsOn().slice(0, FLOOR_FINDS + floorThreadsMore)\" :key=\"t.id\">\n\
               <li class=\"flex flex-col gap-0.5 min-w-0 px-1 py-1.5 border-b border-base-300\" :data-fab-thread=\"t.id\" :data-state=\"t.state || null\">\n\
                 <div class=\"flex items-baseline gap-1.5 min-w-0\">\n\
                   <i x-show=\"t.state\" class=\"ph text-sm shrink-0 self-center\" :class=\"threadStateMark(t.state)\" :data-title-tip=\"t.state\" :aria-label=\"t.state\" data-fab-thread-state></i>\n\
@@ -1393,8 +1397,8 @@ function registerFloorThreads() {\n\
               </li>\n\
             </template>\n\
           </ul>\n\
-          <div x-show=\"floorThreads.length > FLOOR_FINDS + floorThreadsMore\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-threads-foot>\n\
-            <span x-text=\"'Showing ' + (FLOOR_FINDS + floorThreadsMore) + ' of ' + floorThreads.length\"></span>\n\
+          <div x-show=\"floorThreadsOn().length > FLOOR_FINDS + floorThreadsMore\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-threads-foot>\n\
+            <span x-text=\"'Showing ' + (FLOOR_FINDS + floorThreadsMore) + ' of ' + floorThreadsOn().length\"></span>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-xs\" data-fab-threads-more @click=\"floorThreadsMore += FLOOR_FINDS\">Show more</button>\n\
           </div>`,\n\
   }));\n\
