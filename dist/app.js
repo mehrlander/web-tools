@@ -22500,7 +22500,7 @@ document.addEventListener('alpine:init', function () {\n\
                   <div class=\"contents\">\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Token</dt>\n\
                     <dd class=\"flex flex-wrap items-center gap-x-1\"><span class=\"font-mono\" x-text=\"'…' + saved.slice(-4)\"></span> · <span x-text=\"kind\"></span>\n\
-                      <button class=\"btn btn-ghost btn-xs gap-1 font-normal text-error\" @click=\"removeToken()\"><i class=\"ph ph-trash text-sm\"></i>Remove</button></dd>\n\
+                      <button class=\"btn btn-ghost btn-xs gap-1 font-normal text-error\" @click=\"removeToken()\"><i class=\"ph ph-minus-circle text-sm\"></i>Remove</button></dd>\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Saved</dt>\n\
                     <dd x-text=\"savedLine\"></dd>\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Last accepted</dt>\n\
