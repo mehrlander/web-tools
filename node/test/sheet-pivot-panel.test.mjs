@@ -124,6 +124,33 @@ test('a cell is in a pivot inside its range and in the filters above it, and now
   assert.equal(kit.pivotAt(xl, xl.sheets.sheet2, 2, 0), null);
 });
 
+test('a pivot\'s setup starts the table explorer on its source rows, and says what has no place there', () => {
+  const said = (s) => s.left.map(x => x.name + ': ' + x.why);
+  // This cache keeps no rows, so the source range is read; it has two of the fields.
+  const sheetRows = kit.pivotStart(xl, part);
+  assert.equal(sheetRows.from, 'sheet');
+  assert.deepEqual(sheetRows.columns, [{ field: 'f0', title: 'Fund name' }, { field: 'f4', title: 'Amount' }]);
+  assert.deepEqual(sheetRows.rows, [{ f0: 'Trust', f4: 1 }, { f0: 'Roads', f4: 3 }]);
+  assert.ok(said(sheetRows).includes('Agency: row field, not a column of the source'));
+
+  const cache = xl.pivotCaches['xl/pivotCache/pivotCacheDefinition1.xml'];
+  cache.recordsPart = 'r';
+  xl.pivotRecords.r = { total: 3, truncated: false, rows: [
+    ['Trust', 'DRS', 'Closed', '2026-01-05T00:00:00', 10, 'a'],
+    ['Roads', 'OFM', 'Closed', '2026-02-01T00:00:00', 5, null],
+    ['Trust', null, 'Open', '2026-02-01T00:00:00', 7, null]] };
+  try {
+    const start = kit.pivotStart(xl, part);
+    assert.equal(start.from, 'cache');
+    assert.deepEqual(start.rows[1], { f0: 'Roads', f1: 'OFM', f2: 'Closed', f3: '2026-02-01', f4: 5, f6: '' });
+    assert.deepEqual(start.state, { rows: ['f0', 'f1'], cols: ['f3'], value: 'f4', agg: 'sum', filters: ['f2', 'f4'],
+      excluded: { f1: ['DRS'], f2: ['Open'] }, ranges: {} });
+    assert.deepEqual(said(start), ['Share: a calculated field', 'Fund name: filter: top 10 by Sum of Amount',
+      'Date: grouped by month, 2026-01-01 → 2026-04-01: single values here',
+      'Sort: Fund name ↓ by Share, Agency manual order; the largest group is first here']);
+  } finally { delete cache.recordsPart; delete xl.pivotRecords.r; }
+});
+
 const gh = fakeGH({ files: { 'me/books:Pivot.xlsx': bytes } });
 window.GH = gh.GH;
 window.gh = new gh.GH({ repo: 'me/page' });
@@ -212,4 +239,29 @@ test('a field pointed at is marked in the list and in its areas, and the source 
   assert.equal(one('[data-sheet="tabs"] .tab-active').dataset.sheetName, 'Data');
   assert.equal(panel().hidden, true);
   assert.deepEqual(problems, []);
+});
+
+test('its rows open over the sheet with what is not carried over listed, and close back to the sheet', async () => {
+  const sheets = window.loadAsset;
+  window.loadAsset = async () => {};
+  const was = JSON.stringify(xl);
+  try {
+    fire(one('[data-sheet="tabs"] [data-sheet-name="Pivot"]'), 'click');
+    await until(() => one('td[data-c="B6"]'), 'the pivot\'s sheet');
+    tap('B6');
+    fire(panel().querySelector('[data-pivot-explore]'), 'click');
+    const over = () => one('[data-sheet="explore"]');
+    await until(() => over()?.querySelector('.tabular-explorer'), 'the explorer');
+    assert.match(text(over().querySelector('[data-explore-left]')), /^Not carried over ?Agency row field, not a column of the source/);
+    assert.equal(over().querySelectorAll('[data-pill-drag="f0"][data-pill-from="rows"]').length, 1, 'the row field the source has');
+    fire(over().querySelector('[aria-label="Close the pivot"]'), 'click');
+    assert.equal(over().querySelector('[data-pill-from="rows"]'), null);
+    fire(over().querySelector('[data-explore-reset]'), 'click');
+    assert.ok(over().querySelector('[data-pill-from="rows"]'), 'the workbook\'s fields again');
+    fire(document, 'keydown', 'KeyboardEvent', { key: 'Escape' });
+    assert.equal(over(), null);
+    assert.equal(panel().hidden, false);
+    assert.equal(JSON.stringify(xl), was);
+    assert.deepEqual(problems, []);
+  } finally { window.loadAsset = sheets; }
 });
