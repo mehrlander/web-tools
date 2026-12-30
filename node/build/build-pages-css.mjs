@@ -43,16 +43,15 @@ export const sources = () => ['dist/web-tools.js',
 // DERIVED are, so an edit there reaches the build.
 const PAGE_DERIVED = [
   // pages/inspection.html fillOf: a passage's fill and its line, in each tone
-  // a passage can take (TONE's hues, neutral drawn as base-content), for the
-  // own output and another's, as a first or only passage and as a later one.
+  // a passage can take (TONE's hues, neutral drawn as base-content), as a
+  // first or only passage and as a later one.
   ['pages/inspection.html', (src) => {
     const tone = src.match(/  const TONE = (\{[\s\S]*?\n  \});\n/);
-    const fill = src.match(/  const fillOf = (\(mine, role, c\) => \{[\s\S]*?\n  \});\n/);
+    const fill = src.match(/  const fillOf = (\(role, c\) => \{[\s\S]*?\n  \});\n/);
     if (!tone || !fill) throw new Error('build-pages-css: TONE or fillOf not found in pages/inspection.html');
     const { TONE, fillOf } = vm.runInNewContext(`({ TONE: ${tone[1]}, fillOf: ${fill[1]} })`);
     const hues = Object.keys(TONE).map((k) => (k === 'neutral' ? 'base-content' : k));
-    return hues.flatMap((c) => [true, false].flatMap((mine) => ['first', 'again', 'only']
-      .flatMap((role) => fillOf(mine, role, c).split(' '))));
+    return hues.flatMap((c) => ['first', 'again', 'only'].flatMap((role) => fillOf(role, c).split(' ')));
   }],
 ];
 export const pageDerived = () => PAGE_DERIVED.flatMap(([f, fn]) => fn(readFileSync(path.join(repoRoot, f), 'utf8')));

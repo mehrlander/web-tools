@@ -233,6 +233,10 @@ user-call-strings,when,recorded,,value,column,yes,,,value,the case in which the 
 user-call-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that user-call.py fills"
 doc-hold-strings,when,recorded,,value,column,yes,,,value,the case in which the script prints the string or the larger string it fills
 doc-hold-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that doc-hold.py fills"
+inquiry-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
+inquiry-guide,text,recorded,,value,column,yes,,,value,"what inquiry.py --help and the skill card say about the command, the argument or the limit"
+doc-hold-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
+doc-hold-guide,text,recorded,,value,column,yes,,,value,"what doc-hold.py --help and the skill card say about the command, the argument or the limit"
 agent-prompts-strings,when,recorded,,value,column,yes,,,value,the case in which the app sends the string and what stands beside it
 agent-prompts-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that the file that sends it fills"
 swarm-strings,when,recorded,,value,column,yes,,,value,the case in which the script writes the string and what stands beside it
