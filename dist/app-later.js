@@ -5067,7 +5067,8 @@ function registerMapHarness() {\n\
           label: (x) => ({ title: this.toolTitle(x), subtitle: x.role || '' }),\n\
         });\n\
       },\n\
-      toolTitle(t){ return t.path.split('/').pop(); },\n\
+\n\
+      toolTitle(t){ return t.path.slice(t.layer.length + 1); },\n\
  \n\
 \n\
       invokeIcon(t){ return AUTOMATION_TRIGGERS.find(x => x.routes?.some(r => routeMatch(t.invocation, r)))?.i || (t.invocation === 'none found' ? 'ph-warning' : ''); },\n\
