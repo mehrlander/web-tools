@@ -56481,7 +56481,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
- \n\
 \n\
 \n\
  \n\
@@ -56904,13 +56903,9 @@ document.addEventListener('alpine:init', function() {\n\
           </section>\n\
 \n\
           <section x-show=\"pane === 'limit'\" data-at=\"usage-limit\" data-at-open=\"usage-tab-limit\" class=\"min-w-0\">\n\
-            <template x-if=\"pane === 'limit'\">\n\
-              <div class=\"min-w-0\">\n\
-                <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
-                <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
-                <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
-              </div>\n\
-            </template>\n\
+            <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
+            <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
+            <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
           </section>\n\
 \n\
         </div>\n\
@@ -56972,8 +56967,7 @@ document.addEventListener('alpine:init', function() {\n\
         await this.deps();\n\
         if (!this.token) return;\n\
         reader = new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
-        await this.read();\n\
-        if (this.limit || this.pane === 'limit') await this.readLimit();\n\
+        await Promise.all([this.read(), this.readLimit()]);\n\
       } catch (e) {\n\
         this.error = ROOT + ': ' + (e?.message || e);\n\
         note(e, this.r ? 'the readings stay as they were last drawn' : 'there is nothing to draw');\n\
@@ -57083,7 +57077,6 @@ document.addEventListener('alpine:init', function() {\n\
     show(key) {\n\
       this.pane = key;\n\
       part = pick = row = '';\n\
-      if (key === 'limit' && !this.limit && reader) window.GH.job('Token usage: weekly limit', 'tap', () => this.readLimit());\n\
       if (key === 'continue' && this.r && Date.now() - this.r.now > 30000) this.refold();\n\
     },\n\
 \n\

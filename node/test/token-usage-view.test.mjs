@@ -148,8 +148,8 @@ const tappable = (row) => [row, ...row.querySelectorAll('*')].filter((x) => !x.c
 const tracks = (el) => /(?:^|\s)grid-cols-\[([^\]]+)\]/.exec(el.className)[1].split('_').length;
 const cells = (el) => [...el.children].filter((x) => x.tagName !== 'TEMPLATE' && !/(?:^|\s)hidden(?:\s|$)/.test(x.className));
 
-test('the first visit lists the store in one call and reads each file once, as a blob by its sha', () => {
-  assert.deepEqual(calls.filter((c) => !c.startsWith('git/blobs/')), [LIST]);
+test('the first visit lists the store in one call, reads each file once, as a blob by its sha, and the weekly limit', () => {
+  assert.deepEqual(calls.filter((c) => !c.startsWith('git/blobs/')), [LIST, ...Object.keys(limitFiles)], 'and the weekly limit\'s two files');
   assert.equal(blobs().length, 5);
   assert.deepEqual(blobs().sort(), [...store.keys()].map((n) => 'git/blobs/' + blobSha(store.get(n))).sort());
   assert.equal(data.loading, false);
@@ -734,14 +734,13 @@ test('an instant is shown as the reader\'s local date, a session\'s day as writt
   assert.equal(window.TokenUsage.day('2026-11-03T15:00:00.000Z'), localDay('2026-11-03T15:00:00.000Z'), 'and in this runner\'s own zone');
 });
 
-test('Weekly limit: read when its pill first opens, this week worked through, and a tap works another stretch', async () => {
-  // Tests above opened the pill, so its files are in hand; opening it again reads nothing.
+test('Weekly limit: this week worked through once its pill opens, and a tap works another stretch', async () => {
   const reads = () => calls.filter((c) => c in limitFiles).length;
   await show('limit');
   await until(() => $('[data-limit-sheet]'), 'the worked stretch');
   const n = reads();
   await show('spend'); await show('limit');
-  assert.equal(reads(), n, 'opened again, it reads nothing');
+  assert.equal(reads(), n, 'opening it reads nothing');
   assert.match(text($('[data-limit-week]')), /^93% of the week used/, 'the account\'s own reading leads');
   assert.match($('[data-limit-sheet]').getAttribute('data-limit-sheet'), /^week:/, 'this week first');
   moved();
