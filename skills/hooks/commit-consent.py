@@ -13,7 +13,8 @@ is the property that keeps it from becoming the thing everyone dismisses.
 
 THE TWO TRIGGERS, both narrow on purpose.
 
-  a MODIFIED documentation file, on main -> Doc-change-approved, or Approved
+  a MODIFIED documentation file, on main -> Doc-change-approved naming that
+  file, or Approved; a file moved and reworded in one commit is a modified one
   a document off its holding branch  -> Doc-branch-approved
 
 Unapproved documentation edits are held in doc-holds/ on web-tools-private
@@ -61,9 +62,13 @@ names what it saw. A quotation does not, so quote the words that answered the
 prose, not the words that authorized the work. If you have not shown the prose,
 show it before you commit.
 
+NOT AN AUTHOR'S OWN: a merge, which git has under way when this runs, and a
+message git writes itself (Revert "...", fixup!, squash!, amend!).
+
 Usage, from a repo's .githooks/commit-msg:
     python3 <this> "$1"           # $1 is the message file git passes
-Exit 0 to allow, 1 to reject with the prompt on stderr.
+Exit 0 to allow, 1 to reject with the prompt on stderr. A fault in the gate
+allows the commit and says on stderr that the documents were not checked.
 """
 
 from __future__ import annotations
@@ -103,37 +108,7 @@ def router():
 
 
 def git(root, *args):
-    return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True).stdout
-
-
-def is_copy(root, rel):
-    """A vendored copy is not authored language either, and nothing in the file
-    says so. A generated artifact usually announces itself in a banner, which
-    is what is_generated reads; a copy announces nothing, because being
-    byte-identical to its source is the whole point and a banner would break the
-    check that holds it there.
-
-    Found by this gate stopping its own repo's CI. web-tools ships three docs
-    inside a plugin skill by copying them from docs/, main revised one of them,
-    and the commit that re-ran the copier was refused: the language had been
-    approved where it was written, and the commit propagating it had nothing to
-    ask about. That is the third false positive of one family, after a new file
-    written to spec and a regenerated index, and the comment above engine()
-    already says why they matter more than they look: a gate that stops a
-    generator teaches a session that the answer is --no-verify.
-
-    Same basename and identical bytes, against the index rather than the working
-    tree, so the twin is a file this commit is being measured against. Narrow on
-    purpose: two unrelated documents that happen to share a name will not be
-    identical, and a copy that has drifted from its source is authored again and
-    is caught again."""
-    name = os.path.basename(rel)
-    listed = git(root, "ls-files", "-z", "--full-name", "*/" + name, name).split("\0")
-    twins = [t for t in listed if t and t != rel]
-    if not twins:
-        return False
-    blob = git(root, "show", f":{rel}")
-    return any(blob and git(root, "show", f"HEAD:{t}") == blob for t in twins)
+    return subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace").stdout
 
 
 # The branches a document commit must already carry approval on.
@@ -148,18 +123,21 @@ def on_branch(root):
 
 def staged(root):
     """(status, path) for what this commit carries. A rename reports its new
-    path, which is the one a reader will look for. NUL-separated: otherwise git
-    quotes a path that is not plain ASCII, and `"docs/M\\303\\270de.md"` matches no
-    document pattern, so the gate let its change through."""
-    parts = iter(git(root, "diff", "--cached", "--name-status", "--find-renames", "-z").split("\0"))
+    path, which is the one a reader will look for, and is left out when the file
+    moved with its content unchanged. NUL-separated: otherwise git quotes a path
+    that is not plain ASCII, and `"docs/M\\303\\270de.md"` matches no document
+    pattern, so the gate let its change through."""
+    parts = iter(git(root, "diff", "--cached", "--raw", "--no-abbrev", "--find-renames", "-z").split("\0"))
     rows = []
-    for status in parts:
-        if not status:
+    for head in parts:
+        if not head:
             continue
+        _, _, old, new, status = head.split(" ")
         path = next(parts, "")
         if status[0] in "RC":
             path = next(parts, "")
-        rows.append((status[0], path))
+        if status[0] != "R" or old != new:
+            rows.append((status[0], path))
     return rows
 
 
@@ -229,13 +207,14 @@ Approved), one per documentation file it changes:
 
 def routes(root, paths):
     """doc-route.py's text for each path, and (path, reason) pairs it says are
-    on the wrong branch. A router that cannot load or fails says nothing and
-    blocks nothing."""
+    on the wrong branch. A router that cannot load or fails blocks nothing, and
+    says so."""
     try:
         dr = router()
         co = dr.Checkout(root)
         found = [dr.route(co, p, staged=True) for p in paths]
-    except Exception:
+    except Exception as e:
+        print(f"commit-consent: which branch holds these documents was not checked: {type(e).__name__}: {e}", file=sys.stderr)
         return "", []
     text = "\n\n".join(dr.text(r) for r in found if r["verdict"] != "not-doc")
     return text, [(r["path"], r["verdict"]) for r in found if r["verdict"] in ("elsewhere", "double", "hold-in-store", "unstaged", "new")]
@@ -246,27 +225,26 @@ def main(argv):
         return 0
     root = git(".", "rev-parse", "--show-toplevel").strip() or "."
     try:
-        with open(argv[1], encoding="utf-8") as fh:
+        with open(argv[1], encoding="utf-8", errors="replace") as fh:
             msg = fh.read()
     except OSError:
         return 0
-    # A merge or a revert is not an authored change, and neither is a fixup.
-    if re.match(r"^(Merge|Revert|fixup!|squash!)\b", msg.strip()):
+    # A merge is under way while git keeps MERGE_HEAD; its message is anyone's words.
+    if os.path.exists(os.path.join(root, git(root, "rev-parse", "--git-path", "MERGE_HEAD").strip())):
+        return 0
+    if re.match(r'(Revert "|fixup! |squash! |amend! )', msg.strip()):
         return 0
 
     rows = staged(root)
-    try:
-        test, cache = engine().documentation, {}
-    except (OSError, ImportError, SyntaxError):
-        test = None   # an engine that cannot load must never block a commit
+    test, cache = engine().documentation, {}
     def doc(p):
-        return bool(test and test(root, p, cache, staged=True)) and not is_copy(root, p)
+        return bool(test(root, p, cache, staged=True))
     base = default_ref(root)
-    restored = [p for st, p in rows if (st == "D" and test and test(root, p, cache))
-                or (st in "MA" and doc(p)) if returns_to_default(root, base, st, p)]
+    restored = [p for st, p in rows if (st == "D" and test(root, p, cache))
+                or (st in "MAR" and doc(p)) if returns_to_default(root, base, st, p)]
     for p in restored:
         print(f"Note: returns {p} to {base}'s copy; this branch stops holding it.", file=sys.stderr)
-    docs = [p for st, p in rows if st == "M" and doc(p) and p not in restored]
+    docs = [p for st, p in rows if st in "MR" and doc(p) and p not in restored]
     new_docs = [p for st, p in rows if st == "A" and doc(p) and p not in restored]
     if not docs and not new_docs:
         return 0
@@ -300,8 +278,9 @@ def main(argv):
         print(f"Note: {what}. Offer this commit's edits to the owner now.\n\n{route}", file=sys.stderr)
         return 0
 
-    if docs and not approved and not trailers(msg, "Doc-change-approved"):
-        what = "documentation changed: " + ", ".join(docs[:3])
+    left = [p for p in docs if p not in doc_approved]
+    if left and not approved:
+        what = "documentation changed: " + ", ".join(left[:3])
         print(DOC_PROMPT.format(what=what, route=route or NO_ROUTE), file=sys.stderr)
         for p in problems:
             print(f"\n  The Approved trailer did not settle it: {p}", file=sys.stderr)
@@ -311,4 +290,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    try:
+        sys.exit(main(sys.argv))
+    except Exception as e:   # the gate failing must never block a commit
+        print(f"commit-consent: documents were not checked: {type(e).__name__}: {e}", file=sys.stderr)
