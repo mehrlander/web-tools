@@ -10,12 +10,14 @@ import path from 'node:path';
 import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
 import { declarations } from '../build/view-models.mjs';
 
+// A card another component draws carries its marks there.
+const ALSO = { inquiries: ['lib/alpineComponents/inquiry-brief.js'] };
 const SLOTTED = declarations().flatMap(d => d.tabs.filter(t => t.slots).map(t => ({ ...t, at: d.id + (t.tab ? '/' + t.tab : ''), file: d.file })));
 
 test('each declared slot is marked on the page, each mark is declared, and each reads a declared source', () => {
   assert.ok(SLOTTED.length, 'no view declares slots');
   for (const v of SLOTTED) {
-    const src = readFileSync(path.join(repoRoot, v.file), 'utf8'), keys = v.slots.map(s => s.key);
+    const src = [v.file, ...(ALSO[v.at] || [])].map(f => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n'), keys = v.slots.map(s => s.key);
     const marks = new Set([...src.matchAll(/data-prop="([\w-]+)"|\bprop: '([\w-]+)'/g)].map(m => m[1] || m[2]));
     assert.equal(new Set(keys).size, keys.length, `${v.at}: a slot is declared twice`);
     assert.deepEqual([...marks].sort(), [...keys].sort(), `${v.at}: the marks in ${v.file} and the model's slots differ`);
@@ -36,6 +38,8 @@ const open = () => {
       <b data-prop="label" data-box="10,205,50,20">Hand</b><span data-prop="motto" data-box="200,206,80,18">Rules</span><span data-prop="gone" data-box="0,0,0,0"></span>
       <ul><li data-prop-each="set" data-box="0,300,400,40"><span data-prop="name" data-box="10,300,90,20">a</span></li>
         <li data-prop-each="set" data-box="0,340,400,40"><span data-prop="name" data-box="10,340,90,20">b</span><span data-prop="why" data-box="10,360,90,20">c</span></li></ul>
+      <section data-props="part" data-props-name="Next card" data-box="500,205,300,300"><b data-prop="answer" data-box="510,210,90,20">off</b></section>
+      <section data-props="part" data-props-name="Open card" data-box="200,205,190,300"><b data-prop="answer" data-box="210,206,90,20">yes</b></section>
     </div><div id="host"></div></body></html>` });
   // own way: the drawing is read from where each element stands, so each needs its own box
   for (const e of window.document.querySelectorAll('[data-box]')) e.getBoundingClientRect = () => RECT(...e.dataset.box.split(',').map(Number));
@@ -55,6 +59,8 @@ test('the drawing keeps the picked row, the page\'s lines and one item of a repe
   assert.deepEqual(JSON.parse(JSON.stringify(W.lines(detail).map(l => l.slots.map(s => s.key)))), [['label', 'motto'], ['name'], ['why']], 'a value with no size is left out');
   assert.equal(detail.sets.set, 2);
   assert.equal(detail.slots.find(s => s.key === 'why').y, 120, 'a value only the second item has is placed as in the first');
+  const [, , part, more] = W.measure(w);
+  assert.deepEqual([part.region, part.name, part.slots[0].els[0].textContent, more], ['part', 'Open card', 'yes', undefined], 'the part the detail shows is drawn on its own, a card off its side is not');
 });
 
 test('a slot takes the files of the item\'s own kind, and is named for the field it shows', () => {

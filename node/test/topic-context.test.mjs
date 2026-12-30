@@ -171,6 +171,20 @@ test('records waiting an hour with no topic written: behind, stuck or asleep by 
   assert.match(context(t.run({ source: 'compact' })), /while session records have waited since 8:34am, though the daemon committed other work at 9:54am \(scheduled: update daemon run state\), so its topic reader is the part stopped or stuck\./);
 });
 
+test('an old copy, its fetch having failed, raises no warning that Gemini is behind', () => {
+  const t = topicArchive();
+  const blob = t.record(ago(3 * HOUR));
+  t.topics(ago(2 * HOUR), { [COMPANION]: companion({ blob, ended: ago(3 * HOUR), analyzed: ago(2 * HOUR) }) });
+  t.otherRecord(ago(100 * MIN));
+  assert.match(context(t.run()), /\nGemini is behind: /, 'the same archive warns while it can be fetched');
+  t.unplug();
+  const old = context(t.run({ source: 'compact' }, { now: NOW + 12 * HOUR }));
+  assert.match(old, /^Could not refresh [^\n]+; what follows is from the last fetch\.\nThis session's topics/);
+  assert.doesNotMatch(old, /behind|passed over|ago\./);
+  t.replug();
+  assert.match(context(t.run({ source: 'compact' }, { now: NOW + 12 * HOUR })), /\nGemini is behind: /, 'it warns again once refreshed');
+});
+
 test('a job tried since its last success is failing: named, with its error quoted when it has one', () => {
   const s = topicArchive();
   fresh(s);

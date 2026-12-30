@@ -24680,6 +24680,12 @@
 ],[],[]],
 
 ["comment",[
+"The scripts a skill's document links, wherever they live, each with its",
+"guide: the <name>-guide.csv beside it, which its --help prints",
+"(skills/hooks/script_guide.py). A script with no guide is left out."
+],[],[]],
+
+["comment",[
 "Private skill-output bundles in web-tools-private/skill-outputs/<skill>/,",
 "newest first (capped to 10 folders), cached per skill name."
 ],[],[]],
@@ -149701,6 +149707,17 @@
 
 ["comment","GH.req's paths, answered from `dir`. `asked` collects them.",[],[]]
 ]],
+["node/test/script-guides.test.mjs",[
+["header",[
+"A script's guide (<name>-guide.csv beside it) names the arguments the script",
+"takes and no others, and --help prints it (skills/hooks/script_guide.py)."
+],[],[]],
+
+["comment",[
+"{command: [[argument, required]]}: from the parser() of a script that has one,",
+"else from COMMANDS, a list of flags with no word for which it requires."
+],[],[]]
+]],
 ["node/test/search-groups.test.mjs",[
 ["header",[
 "kits/search-groups.js: the search groups the floor panel and the sidebar",
@@ -191047,6 +191064,24 @@
 "file to read; a repository without the default folders is no fault."
 ],[],[]]
 ]],
+["skills/hooks/script_guide.py",[
+["header",[
+"A script's guide: what a session needs to know to run it, kept beside it in",
+"<its name>-guide.csv and printed for --help. The skill card reads the same file.",
+"",
+"    script_guide.answer(__file__)      first in a script's main; exits where it answers",
+"",
+"    x.py --help             what the script does, and its commands",
+"    x.py <command> --help   that command alone",
+"",
+"Columns: command (* for the whole script), name, required, text. A name is an",
+"argument, with `required` yes or no, or one of does, run, prints, changes and",
+"refuses, with `required` blank.",
+"node/test/script-guides.test.mjs holds each guide to the arguments its script takes."
+],[],[]],
+
+["comment","a command the guide does not cover answers for itself",[],[]]
+]],
 ["skills/hooks/session-activity.py",[
 ["header",[
 "Publish bounded Claude cloud turn signals to the declared private record store.",
@@ -192167,7 +192202,9 @@
 
 ["docstring",[
 "What there is to say, as (lines, keys); the keys are the parts whose",
-"change is worth saying again."
+"change is worth saying again. A copy that is not fresh, its fetch having",
+"failed, cannot say how long ago Gemini last wrote, so it raises no warning",
+"that Gemini is behind."
 ],[],[]],
 
 ["comment","The blobs: this session's companion and corrections, and the jobs' state.",[],[]],
@@ -192187,7 +192224,7 @@
 
 ["comment","Saved before the fetch, as one that fails, so a run the harness stops waits its quarter hour too.",[],[]],
 
-["comment","a reading with files missing differs from the last one for no reason in the topics",[],[]]
+["comment","an old or partial copy differs from the last reading for no reason in the topics",[],[]]
 ]],
 ["skills/html-style/references/demo-sortable.html",[
 ["comment","Read from the lists, so after they are drawn.",[],[]]
@@ -192433,31 +192470,9 @@
 ]],
 ["skills/inquiries/inquiry.py",[
 ["header",[
-"inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private, and add entries to one.",
-"",
-"    inquiry.py new <slug> --title \"<question>\" --goal \"<capability or decision>\" --program <name>",
-"                          --next \"<step>\" --next-by <actor>... [--origin <session>] [--initiative <key>]",
-"                          [--branch <branch>] [--subject view:<name>|page:<path>]",
-"    inquiry.py log <id> --next \"<step>\" --next-by <actor>... [--questions 1,2]",
-"    inquiry.py position <id> (--question N | --whole) [--note \"<note>\"]",
-"    inquiry.py decision <id> (--questions 1,2 | --whole) [--pending]",
-"    inquiry.py question <id> --title \"<title>\" --route owner|step|evidence --how \"<how it is answered>\" [--option \"A: text\"]...",
-"    inquiry.py landing <id> [--questions 1,2]",
-"    inquiry.py related <id> <other id> --back \"<how this record bears on the other>\"",
-"    inquiry.py status <id> closed|dropped|open|draft|seed",
-"",
-"The entry's text is --text, or standard input. For `new` it is the introduction:",
-"the question and where it arose. `new` mints the id, sets `draft` and opens the",
-"log. For `landing` it is the pull request or task and its state; a landing entry",
-"that names the same pull request as an earlier one takes its place. For",
-"`related` it is how the other record bears on this one, and `related` writes",
-"both records. The script supplies the date, the",
-"time (UTC), the session and, where the session keeps a program or a role in",
-".web-tools.json, its name as the author; --author names another. An actor is",
-"`owner`, a program's or role's name, or a session id. The script refuses an",
-"entry that leaves out one of these parts, names a question the record does not",
-"have, or holds an em dash. It writes the file and leaves the commit to the",
-"session."
+"inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private,",
+"and add entries to one. How to run it is in inquiry-guide.csv beside it, which",
+"--help prints."
 ],[],[]],
 
 ["docstring","Each program and role that a standing session keeps: [(name, label, session)].",[],[]],

@@ -1,7 +1,8 @@
 family,zone,title,gloss
 policy,garden,Policy,Binds every session in its scope without being called up.
 resources,garden,Resources,Defines one named thing that a session takes up for a particular job.
-description,garden,Description,"Says what something is or how it works, and is corrected when that thing changes."
+description,garden,Description,"Says what something of ours is or how it works, and is corrected when that thing changes."
+knowledge,garden,Knowledge,"Says what is known about a subject outside our own system, with its sources, and is corrected when the subject or the knowledge of it changes."
 process,managed,Process,"Carries one piece of work or one decision forward, with a status, until it closes."
 research,managed,Research,"Poses a question and reports what was found, in a declared form."
 records,managed,Records,"States what happened or what was produced at one time, and is not revised afterwards."
