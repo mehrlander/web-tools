@@ -18034,10 +18034,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
                 <div role=\"tablist\" x-show=\"!read && panes.length > 1\"\n\
-                     class=\"order-4 tabs tabs-box tabs-xs bg-base-200 p-0.5 flex-nowrap min-w-0\n\
-                            overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+                     class=\"order-4 scroll-strip flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5\n\
+                            [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
                   <template x-for=\"p in panes\" :key=\"p.id\">\n\
-                    <a role=\"tab\" class=\"tab whitespace-nowrap\" :class=\"tab === p.id && 'tab-active'\"\n\
+                    <a role=\"tab\" class=\"shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors\"\n\
+                       :class=\"tab === p.id ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"tab === p.id\"\n\
                        @click=\"setTab(p.id)\" x-text=\"p.label\"></a>\n\
                   </template>\n\
                 </div>\n\
@@ -25234,11 +25235,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
         <div class=\"relative flex items-center gap-x-3 @max-3xl:-mx-1.5 @max-3xl:basis-full\" data-part=\"tools\">\n\
-        <div role=\"tablist\" aria-label=\"The record\" class=\"flex min-w-0 items-center @3xl:gap-x-1\">\n\
+        <div role=\"tablist\" aria-label=\"The record\" class=\"scroll-strip flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
         <template x-for=\"f in flairs()\" :key=\"f.key\">\n\
-          <button type=\"button\" role=\"tab\" class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-full px-2 hover:text-primary @3xl:px-3 @max-3xl:h-10\" :class=\"pane === f.key ? 'bg-primary/10 font-semibold text-primary' : ''\" @click.stop=\"setPane(f.key)\"\n\
+          <button type=\"button\" role=\"tab\" class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-md px-2 font-medium transition-colors @3xl:px-3 @max-3xl:h-9\" :class=\"pane === f.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" @click.stop=\"setPane(f.key)\"\n\
                   :data-flair=\"f.key\" :data-title-tip=\"f.tip || null\" :aria-label=\"f.label\" :aria-selected=\"pane === f.key\">\n\
-            <i class=\"ph text-lg @max-3xl:hidden\" :class=\"f.icon\"></i><span class=\"text-sm after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]\" :data-label=\"f.label\" x-text=\"f.label\"></span><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
+            <i class=\"ph text-lg @max-3xl:hidden\" :class=\"f.icon\"></i><span class=\"text-sm\" x-text=\"f.label\"></span><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
         </template>\n\
         </div>\n\
         <span class=\"grow @3xl:hidden\"></span>\n\
@@ -52321,10 +52322,10 @@ document.addEventListener('alpine:init', () => {\n\
                 <span class=\"text-xs text-base-content/60 truncate\" x-text=\"[saveState, lineCount ? window.plural(lineCount, 'line') : ''].filter(Boolean).join(' · ')\"></span>\n\
               </span>\n\
             </div>\n\
-            <div x-show=\"!outerTabs\" class=\"min-w-0 overflow-x-auto shrink\">\n\
-              <div role=\"tablist\" class=\"tabs tabs-box tabs-sm flex-nowrap w-max\" data-tabs>\n\
+            <div x-show=\"!outerTabs\" class=\"flex min-w-0 shrink\">\n\
+              <div role=\"tablist\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\" data-tabs>\n\
                 <template x-for=\"p in panes\" :key=\"p.key\">\n\
-                  <button role=\"tab\" class=\"tab whitespace-nowrap\" :class=\"pane === p.key && 'tab-active'\" :aria-selected=\"pane === p.key\"\n\
+                  <button role=\"tab\" class=\"flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors\" :class=\"pane === p.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"pane === p.key\"\n\
                           @click=\"setPane(p.key)\" x-text=\"p.label\"></button>\n\
                 </template>\n\
               </div>\n\
@@ -53201,9 +53202,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-                  <div x-show=\"detailTabs.length > 1\" role=\"tablist\" class=\"scroll-strip tabs tabs-border flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\" data-detail-tabs>\n\
+                  <div x-show=\"detailTabs.length > 1\" role=\"tablist\" class=\"scroll-strip flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\" data-detail-tabs>\n\
                     <template x-for=\"t in detailTabs\" :key=\"t.key\">\n\
-                      <button role=\"tab\" class=\"tab shrink-0 whitespace-nowrap px-2\" :class=\"shownTab === t.key && 'tab-active'\" :aria-selected=\"shownTab === t.key\"\n\
+                      <button role=\"tab\" class=\"inline-flex h-9 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors\" :class=\"shownTab === t.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"shownTab === t.key\"\n\
                               :aria-label=\"t.label + (t.count ? ', ' + t.count : '')\" :data-tab=\"t.key\" @click=\"setDetailTab(t.key)\">\n\
                         <span class=\"inline-flex items-start\">\n\
                           <i x-show=\"t.icon\" class=\"ph text-base sm:hidden\" :class=\"t.icon\"></i>\n\
@@ -68518,14 +68519,15 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
+    const TAB = 'cursor-pointer rounded-md px-2.5 py-1 text-sm font-medium transition-colors';\n\
     const TABS = (r) => `\n\
-      <div role=\"tablist\" class=\"tabs tabs-sm tabs-bordered self-start\">\n\
+      <div role=\"tablist\" class=\"flex w-fit items-center gap-0.5 self-start rounded-lg bg-base-200/60 p-0.5\">\n\
         <button role=\"tab\" @click=\"showTab(${r}, 'contents')\"\n\
-                class=\"tab\" :class=\"tab === 'contents' && 'tab-active'\">Contents</button>\n\
+                class=\"${TAB}\" :class=\"tab === 'contents' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"tab === 'contents'\">Contents</button>\n\
         <button role=\"tab\" @click=\"showTab(${r}, 'history')\"\n\
-                class=\"tab\" :class=\"tab === 'history' && 'tab-active'\">History</button>\n\
+                class=\"${TAB}\" :class=\"tab === 'history' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"tab === 'history'\">History</button>\n\
         <button x-show=\"${r}.log\" role=\"tab\" @click=\"showTab(${r}, 'calls')\"\n\
-                class=\"tab\" :class=\"tab === 'calls' && 'tab-active'\">Calls</button>\n\
+                class=\"${TAB}\" :class=\"tab === 'calls' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"tab === 'calls'\">Calls</button>\n\
       </div>`;\n\
 \n\
 \n\
@@ -72671,9 +72673,9 @@ function registerTrafficView() {\n\
 \n\
 \n\
 \n\
-          <div class=\"scroll-strip flex items-center gap-1 min-w-0 shrink-0 overflow-x-auto\" role=\"tablist\" aria-label=\"Traffic\" data-traffic-pills data-at=\"traffic-pills\">\n\
+          <div class=\"scroll-strip flex w-fit max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\" role=\"tablist\" aria-label=\"Traffic\" data-traffic-pills data-at=\"traffic-pills\">\n\
             <template x-for=\"p in pills()\" :key=\"p.key\">\n\
-              <button type=\"button\" role=\"tab\" class=\"btn btn-xs shrink-0 gap-1 font-normal cursor-pointer\" :class=\"page === p.key ? 'btn-active' : 'btn-ghost'\"\n\
+              <button type=\"button\" role=\"tab\" class=\"flex h-6 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-colors\" :class=\"page === p.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
                       :aria-selected=\"page === p.key ? 'true' : 'false'\" @click=\"setPage(p.key)\" :data-traffic-pill=\"p.key\" :data-at=\"'traffic-pill-' + p.key\" :data-title-tip=\"p.tip\">\n\
                 <span x-show=\"p.tone\" class=\"inline-block w-1.5 h-1.5 rounded-full\" :class=\"p.tone === 'warn' ? 'bg-warning' : 'bg-success'\"></span>\n\
                 <span x-text=\"p.label\"></span>\n\
@@ -77039,9 +77041,9 @@ window.__trafficViewRegistered = true;\n\
 \n\
               <div x-show=\"chained\" class=\"-mt-1 mb-1 flex items-start gap-1\">\n\
               <div role=\"tablist\" aria-label=\"The question\"\n\
-                   class=\"tabs tabs-border tabs-sm min-w-0 grow flex-nowrap overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+                   class=\"scroll-strip mr-auto flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
                 <template x-for=\"(t, i) in views\" :key=\"t.k\">\n\
-                  <button type=\"button\" role=\"tab\" class=\"tab shrink-0\" :class=\"view === i && 'tab-active'\" :aria-selected=\"String(view === i)\" @click=\"showView(i)\" x-text=\"t.label\"></button>\n\
+                  <button type=\"button\" role=\"tab\" class=\"shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium transition-colors\" :class=\"view === i ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"String(view === i)\" @click=\"showView(i)\" x-text=\"t.label\"></button>\n\
                 </template>\n\
               </div>\n\
               ${CALLS_LINK}${NOTE_BUTTON}</div>\n\
@@ -81908,11 +81910,11 @@ else document.addEventListener('alpine:init', registerViewer);\n\
 \n\
 \n\
           <div class=\"flex min-w-0 shrink-0 flex-wrap items-center gap-x-6 gap-y-2\">\n\
-            <div x-show=\"!docsOnly\" class=\"scroll-strip flex min-w-0 max-w-full items-center gap-1 overflow-x-auto no-scrollbar\" role=\"tablist\" data-waiting-tabs data-slot=\"frame:tabs\">\n\
+            <div x-show=\"!docsOnly\" class=\"scroll-strip flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-waiting-tabs data-slot=\"frame:tabs\">\n\
               <template x-for=\"t in tabs\" :key=\"t.key\">\n\
                 <button type=\"button\" role=\"tab\" :data-waiting-tab=\"t.key\" @click=\"setTab(t.key)\" :aria-selected=\"String(tab === t.key)\"\n\
-                        class=\"flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-sm transition-colors\"\n\
-                        :class=\"tab === t.key ? 'bg-base-200 text-base-content' : 'text-base-content/60 hover:text-base-content'\">\n\
+                        class=\"flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium transition-colors\"\n\
+                        :class=\"tab === t.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
                   <i x-show=\"t.icon\" class=\"ph text-base\" :class=\"t.icon\" aria-hidden=\"true\"></i><span x-text=\"t.label\"></span>\n\
                   <span x-show=\"t.n != null\" class=\"font-mono text-xs tabular-nums\" x-text=\"t.n\"></span>\n\
                 </button>\n\
@@ -176267,8 +176269,8 @@ window.StageTransform = {\n\
     for (const s of stages) BYID.set(s.id, s);\n\
     const at = stages.some(s => s.id === o.at) ? o.at : stages[0].id;\n\
     return `<div data-told data-diagram=\"told-stage\" class=\"flex min-w-0 flex-col gap-3 text-slate-700\">\n\
-      ${stages.length > 1 ? `<div role=\"tablist\" aria-label=\"Instructions\" class=\"flex gap-1 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap\">${stages.map(s => `<button type=\"button\" role=\"tab\" data-told-pick=\"${esc(s.id)}\" aria-selected=\"${s.id === at}\"\n\
-        class=\"inline-flex shrink-0 whitespace-nowrap min-h-8 max-sm:min-h-10 cursor-pointer items-center gap-1.5 rounded-md bg-slate-200 px-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-300 aria-selected:bg-slate-800 aria-selected:text-white\"><i class=\"ph ${ph(s.icon)} text-base\" aria-hidden=\"true\"></i>${esc(s.title)}</button>`).join('')}</div>` : ''}\n\
+      ${stages.length > 1 ? `<div role=\"tablist\" aria-label=\"Instructions\" class=\"scroll-strip flex w-fit max-w-full items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap\">${stages.map(s => `<button type=\"button\" role=\"tab\" data-told-pick=\"${esc(s.id)}\" aria-selected=\"${s.id === at}\"\n\
+        class=\"inline-flex shrink-0 whitespace-nowrap min-h-8 max-sm:min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-base-content/60 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-primary aria-selected:shadow-sm\"><i class=\"ph ${ph(s.icon)} text-base\" aria-hidden=\"true\"></i>${esc(s.title)}</button>`).join('')}</div>` : ''}\n\
       ${stages.map(s => stageHtml(s, o, s.id === at)).join('')}</div>`;\n\
   };\n\
 \n\
