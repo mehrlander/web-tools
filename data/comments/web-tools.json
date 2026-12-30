@@ -14203,9 +14203,9 @@
 ],[],[]],
 
 ["comment",[
-"How far the launcher's home stands above the window's foot: while the floor panel",
-"is open, the panel's height, so the disc rests HOME px above its header and never",
-"over a tab's rows; while it is closed, footerLift."
+"How far the floor panel reaches up from the window's foot, in px: footerLift while",
+"it is shut. The launcher does not follow it: the disc keeps its place, drawn over",
+"the panel, while the panel is open, shut or dragged (the owner's word, 2026-12-30)."
 ],[],[]],
 
 ["comment","The window's height, kept as it turns or is resized.",[],[]],
@@ -14213,7 +14213,7 @@
 ["comment",[
 "The --fab-bottom a page framed by this renderer sets for its own",
 "launcher (toss-render.html, announceMark), '' for none: the disc rests",
-"on it, and on the footer under it, while the floor panel is closed."
+"on it, and on the footer under it."
 ],[],[]],
 
 ["comment",[
@@ -64359,7 +64359,7 @@
 
 ["comment",[
 "The circles keep clear of what stands along the window's foot:",
-"the standing footer, or the open floor panel (launchLift), so",
+"the standing footer (footerLift), so",
 "the lowest circle never covers the footer's pills."
 ],[],[]],
 
@@ -133911,8 +133911,8 @@
 ["comment","Against the top-left of the window the circles have no room, so it steps in.",[],[]],
 
 ["comment",[
-"The standing footer and the open floor panel stand along the window's foot",
-"(launchLift); the ring at home keeps its circles above them, stepping the",
+"The standing footer stands along the window's foot",
+"(footerLift); the ring at home keeps its circles above them, stepping the",
 "launcher up as it opens and back as it closes (2026-12-20, web-tools#2283:",
 "at home the lowest circle covered the footer's tab pills)."
 ],[],[]],
