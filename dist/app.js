@@ -118189,7 +118189,7 @@ const __restOf = async () => {
 // to the network, a file at a time.
 GH.rest = () => __rest ||= __restOf().catch((e) => {
   __rest = null;
-  if (typeof window !== 'undefined') window.__note?.(e, { where: 'lib/build.js', why: 'The second file of the app did not come, so each part it holds is read from GitHub by itself' });
+  if (typeof window !== 'undefined') window.__note?.(e, { where: 'lib/build.js', why: 'The second file of this page\'s code did not come, so each part it holds is read from GitHub by itself' });
 });
 
 // Reproduce gh-api.js's bootstrap, offline: honor ?use=<ref> (so a built page can

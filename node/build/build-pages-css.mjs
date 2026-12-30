@@ -36,7 +36,7 @@ import { tokens, SAFELIST, derived, input, variants, loadModule, loadStylesheet,
 
 const OUT_CSS = 'dist/pages.css';
 export const THEMES = 'light --default, winter, emerald';
-export const sources = () => ['dist/web-tools.js',
+export const sources = () => ['dist/web-tools.js', 'dist/web-tools-later.js',
   ...readdirSync(path.join(repoRoot, 'pages')).filter((f) => f.endsWith('.html')).sort().map((f) => `pages/${f}`)];
 
 // Classes a page assembles at run time, derived from its source as the app's

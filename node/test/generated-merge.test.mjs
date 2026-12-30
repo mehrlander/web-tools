@@ -81,7 +81,7 @@ test('a bundled text is the file\'s, whatever characters it holds', () => {
 });
 
 test('the committed bundles hold each file\'s text on lines of its own', () => {
-  for (const f of ['dist/app.js', 'dist/app-later.js', 'dist/web-tools.js', 'dist/budget-lens.js', 'dist/dictate.js']) {
+  for (const f of ['dist/app.js', 'dist/app-later.js', 'dist/web-tools.js', 'dist/web-tools-later.js', 'dist/budget-lens.js', 'dist/dictate.js']) {
     const built = read(f), cache = cacheOf(built), entries = bundleEntries(built);
     for (const [file, text] of Object.entries(cache))
       assert.ok(text === bundleText(path.join(repoRoot, file)) || stripComments(text, file) === stripComments(read(file), file), `${f}: ${file} is not the file's text`);

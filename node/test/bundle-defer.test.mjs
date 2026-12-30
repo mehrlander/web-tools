@@ -275,7 +275,7 @@ test('a second half that does not come leaves each file to GitHub, says so, and 
     await p.gh.load('kits/tally.js');
     assert.equal(window.Tally.n, 1);
     assert.deepEqual([got, noted.length], [['lib/kits/tally.js'], 1]);
-    assert.match(noted[0], /second file of the app did not come/);
+    assert.match(noted[0], /second file of this page's code did not come/);
   } finally { delete window.__note; p.close(); }
 });
 
