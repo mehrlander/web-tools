@@ -132878,15 +132878,19 @@ window.FabTuck = {\n\
   }\n\
 \n\
 \n\
+\n\
+ \n\
+ \n\
  \n\
  \n\
  \n\
   const BY_NAME = new Set(['id', 'at']);\n\
-  function target(row, addr) {\n\
+  function target(row, addr, routes) {\n\
     if (!row || !addr) return null;\n\
-    if (row.route) return `pages/toss-render.html#${row.route}=${addr}`;\n\
-    const m = /^(pages\\/[\\w.\\/-]+\\.html)([#?])([a-z][\\w-]*)$/.exec(row.opens || '');\n\
+    const m = /^(pages\\/[\\w.\\/-]+\\.html)([#?])([a-z][\\w-]*)$/.exec(row.page || '');\n\
     if (!m) return null;\n\
+    const route = (routes || []).find((r) => r.path === m[1]);\n\
+    if (route) return `pages/toss-render.html#${route.key}=${addr}`;\n\
     if (!BY_NAME.has(m[3])) return `${m[1]}${m[2]}${m[3]}=${addr}`;\n\
     const name = (/([^/:]+)\\.json$/.exec(addr) || [])[1];\n\
     return name ? `${m[1]}${m[2]}${m[3]}=${encodeURIComponent(name)}` : null;\n\
@@ -179310,12 +179314,13 @@ window.ShellIntake = {\n\
           if (!window.FormatId) await window.gh.load('kits/format-id.js');\n\
           const use = new URLSearchParams(location.search).get('use') || 'main';\n\
           const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);\n\
-          const [text, registry] = await window.GH.job('The page for a document', 'tap', () => Promise.all([\n\
+          const [text, registry, routes] = await window.GH.job('The page for a document', 'tap', () => Promise.all([\n\
             read(addr.repo, addr.ref || 'main', addr.path),\n\
             read(this.DEFAULT_REPO, use, 'docs/formats.csv'),\n\
+            read(this.DEFAULT_REPO, use, 'docs/routes-routes.csv'),\n\
           ]));\n\
           const hit = window.FormatId.pick(JSON.parse(text), window.Csv.rows(registry));\n\
-          const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr));\n\
+          const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr), window.Csv.rows(routes));\n\
           if (!t) return false;\n\
           const url = new URL('../' + t, location.href);\n\
           if (use !== 'main') url.searchParams.set('use', use);\n\

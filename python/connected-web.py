@@ -32,15 +32,18 @@ that path), `moved` (through MOVES, a folder that moved), or `missing` (nothing 
 the edge stays in the index and unresolved.csv lists it, as the record asks).
 
 Writes to <private>/state/connected-web/:
-  explore.json         Map snapshot with node labels, numbered links, isolated files, and
-                       apart from the links the folder README of each isolated file
+  explore.json         Map snapshot with the commit each repository was read at, node
+                       labels, numbered links, a thread's introduction where it has one,
+                       isolated files, and apart from the links the folder README of each
+                       isolated file
   edges.csv            tier, field, source, source_kind, target, target_kind, resolution,
                        reason, clause; one row per occurrence, sorted
   backlinks/inquiry.json  per inquiry id, the records and files that link to it, one entry
-                       per source and field with its count, label, clause and address
+                       per source and field with its count, tier, label, clause and address
   backlinks/proposition.json  the same per proposition number
   unresolved.csv       every missing target, with its field, edge count and first sources
-  summary.json         the commit each repository was read at, and counts per tier and field
+  summary.json         the commit each repository was read at, and counts per tier, field and
+                       resolution
 
 The output depends only on the checkouts' tracked files, so a rerun at the same commits
 writes the same bytes. A repository whose checkout is absent is skipped and named in
