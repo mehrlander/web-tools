@@ -17219,23 +17219,16 @@
 "THE QUESTIONS TAB: the newest questions the owner asked in sessions",
 "(web-tools-private lists/questions.json, mined by sessions/tools/",
 "questions.py there), one row per question however often it was asked",
-"(floorQuestionRows): the newest asking and its age, the question linking",
+"(floorQuestionRows): the newest asking's words and age, its words linking",
 "to the turn it was asked in (pages/turn.html), and on the right, on the",
 "same line at every width, one emoji per session it was asked in with a",
 "count where it was asked there more than once. A mark opens the shared",
 "panel-tip (kits/fab-finds.js, FIND_TIP) on that session's askings, a hover on the",
-"question on all of them. An item with `restated` (one question that reads",
-"without the conversation) shows that in the row, over three lines at most,",
-"and in full in the panel-tip above the owner's words; an item without it",
-"shows its cue on one line. FLOOR_FINDS rows, then as many more per tap of \"Show",
+"words on all of them. FLOOR_FINDS rows, then as many more per tap of \"Show",
 "more\"; the line at the foot says how many of all of them are shown. The list",
 "is read as kits/fab-finds.js says (_listRead), its rows at once from this",
 "device's last copy; the sessions' emoji and names follow with the session",
 "index, the last one read standing till then.",
-"",
-"?questions=<path> reads another list of the same shape instead, one kept",
-"among an inquiry's materials in the registry (LIST_AT), so a sample can be",
-"judged in the tab it is meant for. Any other path is ignored.",
 "",
 "It runs on a page that booted the hub (lib/entry.js), whose theme",
 "registration makes daisyUI's colours resolve in any utility family here.",
@@ -17264,8 +17257,8 @@
 
 ["comment",[
 "The groups shown, as the page draws them: a row is led by the newest",
-"asking's `restated`, else its cue, and its age, linking to the turn it was",
-"asked in (its pages/turn.html hit) or else to the session's record. THE FLAIR is one",
+"asking's cue and age, its cue linking to the turn it was asked in (its",
+"pages/turn.html hit) or else to the session's record. THE FLAIR is one",
 "mark per session the question was asked in, newest first: the session's",
 "emoji (_askedMark), and beside it how many times it was asked there when",
 "more than once. A mark opens the row's panel-tip on that session's",
@@ -39031,7 +39024,6 @@
 ["comment",[
 "Prism again would replace window.Prism, so what the page has already, from",
 "whichever address, is not loaded.",
-"the table's library, for a kit that draws one",
 "the JSON editor, kept from its first use"
 ],[],[]],
 
@@ -51137,12 +51129,6 @@
 "the date it was read beside the title; a deck read on another date states its",
 "own `read`.",
 "",
-"`pieces`, { state, says, short }, stands in a file whose drawing reads each",
-"turn as its pieces: the file's own words for whether that runs yet, marked",
-"beside the title and in the takeover while `state` is `proposed`. A card with",
-"`made_up` is marked as an example no model wrote. A file with neither is drawn",
-"with no mark.",
-"",
 "`told` holds the stages of the process where a model works (kits/told.js),",
 "each naming the `step` it belongs to. A step with one or more gets a part of",
 "text after its drawn ones, \"What Gemini is told\". Under WHOLE it is one more",
@@ -51154,8 +51140,6 @@
 ["comment","Marks only: no element that loads, links or runs, and no handler.",[],[]],
 
 ["comment","The part of text each step's stages make, added to the series once.",[],[]],
-
-["comment","On a phone the shorter words, and the date gives them its room.",[],[]],
 
 ["comment",[
 "The step a row reads from: a line joins their numbers where the rows",
@@ -51170,10 +51154,7 @@
 "further on that reads its output, and names it."
 ],[],[]],
 
-["comment",[
-"Where two of these lines run over one another, the longer stands higher; the",
-"lines from one step share a height, the shortest drawn last so its words show."
-],[],[]],
+["comment","Where two of these lines run over one another, the longer stands higher.",[],[]],
 
 ["comment",[
 "Where a row's flow names its output in words, a narrow card shows the words",
@@ -61033,9 +61014,8 @@
 "On a Questions row: from a session's mark, that",
 "session's askings; from the cue, every asking, each",
 "over its session's emoji and title, which link the",
-"session. Above them, the restated question in full",
-"where the row has one. An asking is the owner's",
-"words as quoted and its date, linking to its turn."
+"session. An asking is the owner's words as quoted and",
+"its date, linking to its turn."
 ],[],[]],
 
 ["comment",[
@@ -94189,9 +94169,7 @@
 "    rows,          // [{}], raw record array",
 "    columns,       // optional [{ field, title, ... }]",
 "    name,          // file name for titles & downloads",
-"    opts,          // optional { filter, onWorkbench, filtersFrom, pivot, ... }; `pivot`",
-"                   // is a PivotFields state to open on. Below NARROW_PX,",
-"                   // where the pane hides, the Pivot tab opens on it.",
+"    opts,          // optional { filter, onWorkbench, filtersFrom, ... }",
 "  }) -> { destroy, setView, dock(on), fit(width), place(field, zone),",
 "          remove(field, zone), state(), ... }",
 "  window.TabularExplorer.PivotFields  -> the pivot pane's pure field state"
@@ -94377,8 +94355,6 @@
 "when one is chosen, and the grand total last."
 ],[],[]],
 
-["comment","The docked pane may have scanned the rows already.",[],[]],
-
 ["comment","The tab and the pane copy the same way: the flat rows, tab-separated.",[],[]],
 
 ["comment",[
@@ -94390,8 +94366,6 @@
 "A count's value IS the row count, so the Rows column would say",
 "it twice."
 ],[],[]],
-
-["comment","The Pivot tab stands in for the pane it opened on, filters included.",[],[]],
 
 ["comment","The pivot pane takes the same place, so it is open instead of this one.",[],[]],
 
@@ -98455,13 +98429,6 @@
 ["comment",[
 "A page can hold an older reader for a while after a release, without",
 "pivotAt; selecting has to work all the same."
-],[],[]],
-
-["comment",[
-"THE PIVOT'S SOURCE ROWS, TO MOVE ABOUT: over the sheet, the table explorer",
-"the viewer opens a CSV in (kits/tabular-explorer.js), its pivot starting on",
-"the workbook's fields (xlsxKit.pivotStart). Nothing here writes to the",
-"workbook. What the explorer has no place for is listed above it."
 ],[],[]]
 ]],
 ["lib/kits/viewer-sheet-select.js",[
@@ -102953,31 +102920,6 @@
 ["comment","A number format, as a number drawn in it.",[],[]],
 
 ["comment","The two reserved base items: the item before and the item after.",[],[]],
-
-["comment",[
-"A PIVOT'S SOURCE ROWS, WITH ITS SETUP AS THE TABLE EXPLORER HOLDS ONE",
-"(kits/tabular-explorer.js, PivotFields), so that a reader can move the",
-"fields without touching the workbook. `state` is the explorer's starting",
-"pivot, `columns` its columns ({ field, title }), and `left` what the",
-"explorer has no place for, as { name, why } in a reader's words. The rows",
-"are the ones the pivot was last computed from, kept in its cache, and where",
-"it keeps none the source range as it stands now (`from` says which, and",
-"`more` how many rows were not read). Null where there is neither."
-],[],[]],
-
-["comment",[
-"A calculated field, and a grouping kept as a field of its own, have no",
-"values in the source."
-],[],[]],
-
-["comment","A table's range counts its totals row, which is no record.",[],[]],
-
-["comment","The explorer draws no table without a field on the rows.",[],[]],
-
-["comment",[
-"What each field leaves out, by the source's own values: an item can carry",
-"a name of the author's, which the source does not."
-],[],[]],
 
 ["comment",[
 "What a pivot cache was built from: `text` for a reader, `place` the range",
@@ -116744,8 +116686,6 @@
 "--touch taps instead of clicking."
 ],[],[]],
 
-["comment","PIVOT_EXPLORE=1 opens the pivot's source rows and leaves them in the shot.",[],[]],
-
 ["comment","PIVOT_FIELD=rows:0 leaves that field's settings open in the shot.",[],[]],
 
 ["comment","The shot resizes the window, which closes a panel-tip, so this takes its own.",[],[]]
@@ -125824,14 +125764,6 @@
 
 ["comment","The tipped edge carries an unseen stroke wide enough for a finger, along the line's own path.",[],[]]
 ]],
-["node/test/diagram-series.test.mjs",[
-["header",[
-"Verifies kits/diagram-series.js on the two shapes its data file takes: the",
-"one that names no `pieces`, drawn with no mark, and the one that reads each",
-"turn as its pieces, marked in the file's own words while it is proposed.",
-"Every word here is made up."
-],[],[]]
-]],
 ["node/test/dictate-handoff.test.mjs",[
 ["header",[
 "The composer-to-page handoff. take() is ONE-SHOT and expires: a draft",
@@ -133976,8 +133908,6 @@
 ],[],[]],
 
 ["comment","The rollup's titles, for a session whose item stores none (q-old's).",[],[]],
-
-["comment","\"\" says the conversation does not settle what is meant.",[],[]],
 
 ["comment","The read over, and the frame x-show hides the age on.",[],[]]
 ]],
@@ -152777,9 +152707,7 @@
 
 ["comment","As Excel ends a short one: with an <x14:pivotTableDefinition> of its own.",[],[]],
 
-["comment","PIVOT_SAMPLE=<path> keeps the workbook, to look at the panel over it.",[],[]],
-
-["comment","This cache keeps no rows, so the source range is read; it has two of the fields.",[],[]]
+["comment","PIVOT_SAMPLE=<path> keeps the workbook, to look at the panel over it.",[],[]]
 ]],
 ["node/test/shell-app-view-identity.test.mjs",[
 ["header",[
