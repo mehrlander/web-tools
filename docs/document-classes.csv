@@ -6,8 +6,8 @@ peeve,policy,,Peeve,"A fault the owner has corrected in more than one session, s
 doctrine,policy,,Doctrine,"A belief and the distinctions that follow from it, set out for a large topic with far-reaching effects.",file,,,,
 skill,resources,,Skill,A folder that tells a session how to do one kind of job: SKILL.md and its references.,folder,name;description,front-matter,skills/skill-prefs/SKILL.md,node/test/skills-registry.test.mjs
 agent,resources,,Agent,"One subagent: its brief, tools and model.",file,name;description,front-matter,,node/test/agents-registry.test.mjs
-role,resources,,Role,"One standing session: its name, purpose and context.",file,purpose;standing context;model,body,,
-charter,resources,,Charter,"One program: what it is for, what it measures and which files it governs.",file,measures;reviewers,body,skills/programs/SKILL.md,
+role,resources,,Role,"One standing session: its name, purpose and context.",file,purpose;how it works;model,body,,
+charter,resources,,Charter,"One program: what it is for, what it measures and which files it governs.",file,plots;processes,body,skills/programs/SKILL.md,
 persona,resources,,Persona,"One writer or thinker, with samples to imitate.",file,,,,
 prompt,resources,,Prompt,Text a tool hands to a model each time it runs.,file,,,,
 invocation,resources,,Invocation,"A word or phrase the owner says to a session, with what saying it asks for.",item,id;text;note,json,,

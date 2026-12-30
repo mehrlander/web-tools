@@ -1634,7 +1634,7 @@ function registerMapClasses() {\n\
         const [level, id] = this.dtAt.split(':');\n\
         const zone = k => d.zones.find(z => z.value === k)?.label || '', near = this.placed?.near?.[id];\n\
         if (level === 'zone') { const z = d.zones.find(x => x.value === id); return z && { title: z.label, place: '', gloss: z.gloss, near }; }\n\
-        if (level === 'family') { const k = d.families.find(x => x.family === id); return k && { title: k.title, place: zone(k.zone), gloss: k.gloss, leaves: k.leaves_out, near }; }\n\
+        if (level === 'family') { const k = d.families.find(x => x.family === id); return k && { title: k.title, place: zone(k.zone), gloss: k.gloss, leaves: k.scope, near }; }\n\
         const t = d.classes.find(x => x.class === id), k = d.families.find(x => x.family === t?.family);\n\
         if (!t) return id === 'unsorted' ? { class: id, title: 'Unsorted', place: '', gloss: '' } : null;\n\
         return { ...t, place: [zone(k?.zone || t.zone), k?.title].filter(Boolean).join(' · ') };\n\

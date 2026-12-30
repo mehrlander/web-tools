@@ -23,7 +23,7 @@ test('every class sits in one place: under a family, in a zone with no families,
 });
 
 test('every family says what it leaves out', () => {
-  for (const k of FAMILIES) assert.ok(k.leaves_out, `${k.family} does not say`);
+  for (const k of FAMILIES) assert.ok(k.scope, `${k.family} does not say`);
 });
 
 test('every family has a class', () => {

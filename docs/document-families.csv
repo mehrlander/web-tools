@@ -1,4 +1,4 @@
-family,zone,title,gloss,leaves_out
+family,zone,title,gloss,scope
 policy,garden,Policy,Binds every session in its scope without being called up.,"The steps of one kind of job go in its skill, how a part of the system works in that part's reference page, and why a rule was chosen in the inquiry that settled it."
 resources,garden,Resources,Defines one named thing that a session takes up for a particular job.,"Rules that hold outside the job go in a policy document, how its code works in the code's README, and what one use produced in a report or research folder."
 description,garden,Description,"Says what something of ours is or how it works, and is corrected when that thing changes.","Rules for work elsewhere go in a policy document, the steps of a job in its skill, past states in Git, and findings in a report or research folder."
