@@ -2913,19 +2913,23 @@
    "path": "lib/alpineComponents/token-usage.js",
    "layer": "component",
    "family": "alpineComponents/token-usage",
-   "lines": 864,
-   "bytes": 57790,
+   "lines": 914,
+   "bytes": 61597,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 45944,
-     "gz": 12187
+     "raw": 48868,
+     "gz": 12974
     },
     "lib": {
-     "raw": 45944,
-     "gz": 12187
+     "raw": 48868,
+     "gz": 12974
     }
    },
+   "reads": [
+    "sessions/limit/stretches.json",
+    "state/account-usage.json"
+   ],
    "emits": [
     "web-tools:open-session"
    ]
@@ -5265,6 +5269,24 @@
    }
   },
   {
+   "path": "lib/kits/limit-rates.js",
+   "layer": "kit",
+   "family": "alpineComponents/token-usage",
+   "lines": 232,
+   "bytes": 18424,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 16654,
+     "gz": 5270
+    },
+    "lib": {
+     "raw": 16654,
+     "gz": 5270
+    }
+   }
+  },
+  {
    "path": "lib/kits/lineup.js",
    "layer": "kit",
    "family": "shared:none",
@@ -6948,17 +6970,17 @@
    "path": "lib/kits/session-usage.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 259,
-   "bytes": 11953,
-   "tests": 7,
+   "lines": 260,
+   "bytes": 12019,
+   "tests": 8,
    "bundle": {
     "app": {
-     "raw": 8957,
-     "gz": 2483
+     "raw": 9026,
+     "gz": 2495
     },
     "lib": {
-     "raw": 8957,
-     "gz": 2483
+     "raw": 9026,
+     "gz": 2495
     }
    }
   },
@@ -8271,7 +8293,7 @@
    "family": "loader",
    "lines": 463,
    "bytes": 23027,
-   "tests": 156,
+   "tests": 157,
    "bundle": {
     "app": {
      "raw": 14426,
@@ -8522,7 +8544,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 207,
-   "bytes": 11379,
+   "bytes": 11394,
    "tests": 5,
    "invocation": "npm:build:app"
   },
@@ -11946,6 +11968,7 @@
    "layer": "component",
    "files": [
     "lib/alpineComponents/token-usage.js",
+    "lib/kits/limit-rates.js",
     "lib/kits/usage-readings.js"
    ],
    "head": "lib/alpineComponents/token-usage.js"
@@ -15588,6 +15611,11 @@
   {
    "from": "lib/alpineComponents/token-usage.js",
    "to": "lib/kits/dated-store.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/limit-rates.js",
    "kind": "loads"
   },
   {
@@ -21527,6 +21555,7 @@
    "files": [
     "lib/alpineComponents/token-usage.js",
     "lib/kits/usage-readings.js",
+    "lib/kits/limit-rates.js",
     "lib/kits/session-usage.js"
    ]
   },
