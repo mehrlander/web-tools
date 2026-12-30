@@ -380,10 +380,8 @@ test('a row may say where its tabs go', async () => {
   assert.equal(row.lastElementChild.textContent, 'tail');
 });
 
-// Places: with `places`, a sub-item is a place in its item's card. The
-// inspection form's outputs are places in their run's card, since a step
-// between them leaves the input text where it is (owner, 2026-11-19: no
-// slide-out when the move stays in the same run).
+// Places: with `places`, a sub-item is a place in its item's card, for cards
+// a step between sub-items leaves mostly as they are.
 function recordMoves(window) {
   const moves = [], was = window.Element.prototype.scrollTo;
   window.Element.prototype.scrollTo = function (o) {

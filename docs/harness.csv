@@ -227,6 +227,7 @@ node/render/scenarios/estate-skills.mjs,,node/render/scenarios,110,driver,,,no,n
 node/render/scenarios/estate-snags.mjs,,node/render/scenarios,120,driver,,,no,no,no
 node/render/scenarios/estate-surfaces-embed.mjs,"the Surfaces view rendering a kind:embed item, collapsed",node/render/scenarios,81,driver,,,no,no,no
 node/render/scenarios/estate-unfiled.mjs,,node/render/scenarios,99,driver,,,no,no,no
+node/render/scenarios/fab-activity-page.mjs,,node/render/scenarios,,,,,,,
 node/render/scenarios/fab-branch-view.mjs,,node/render/scenarios,120,driver,,,no,no,no
 node/render/scenarios/fab-console-cost.mjs,,node/render/scenarios,70,driver,,,no,no,no
 node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot controls and preview output,node/render/scenarios,93,driver,,,no,no,no
@@ -507,6 +508,7 @@ skills/hooks/program-files.sh,,skills/hooks,50,hook:PostToolUse,,,yes,no,yes
 skills/hooks/reading-column-guard.sh,refuses an Edit or Write that narrows page text to a reading column,skills/hooks,110,hook:PreToolUse,,,no,no,yes
 skills/hooks/reading-column.py,the guard's classifier: decides whether a Tailwind class narrows text,skills/hooks,190,npm:reading-column,node/build/commit-rules.mjs;skills/hooks/reading-column-guard.sh;skills/hooks/stat-cards.py,skills/hooks/reading-column-guard.sh;skills/hooks/stat-cards.py,no,no,yes
 skills/hooks/refresh-plugin.sh,"moves the portable plugin's pin to the tip of web-tools main at session start, and uninstalls the retired daisy-alpine and google-style-clarity plugins where a snapshot still has them",skills/hooks,70,hook:SessionStart,,,no,yes,yes
+skills/hooks/script_guide.py,,skills/hooks,54,none found,,,no,no,yes
 skills/hooks/send-later-guard.sh,refuses a scheduled check-in other than the idle-prod hook's: denies any other send_later under any server spelling and points at create_trigger for a reminder actually asked for,skills/hooks,72,hook:PreToolUse,,,no,no,yes
 skills/hooks/session-activity.py,,skills/hooks,280,hook:SessionEnd,,,no,yes,yes
 skills/hooks/session-detail-caption.py,"prints the session detail caption a reply closes with at each prompt, and again after a Bash call that changes its count of open propositions or inquiries",skills/hooks,890,hook:UserPromptSubmit,skills/hooks/idle-prod.py;skills/hooks/standing-sessions.py;skills/hooks/topic-context.py,skills/hooks/idle-prod.py;skills/hooks/standing-sessions.py;skills/hooks/topic-context.py,yes,yes,yes

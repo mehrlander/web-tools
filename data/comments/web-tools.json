@@ -18051,6 +18051,9 @@
 "reader's own choice is what the stars pick), and no dialog hides the brief (html-style",
 "rule 12). An SVG sketch renders as an image, so it cannot run script and its",
 "marker ids cannot collide; an HTML sketch renders inline, cleaned first.",
+"What a board holds and what a reader's picks and notes become is",
+"kits/idea-board-model.js's, which pages/inspection.html reads a board through",
+"too; this file is the page.",
 "Picks and notes stay in this browser, keyed by the board's address without",
 "its ref. They leave as text through Copy, and through Send when the board is",
 "opened on a pick call (user-call); docs/idea-board.md (Returning picks)",
@@ -18087,80 +18090,17 @@
 
 ["comment","Out of the tab order: the row is the list's one tab stop, and its card carries the same star.",[],[]],
 
-["comment",[
-"An HTML sketch is drawn inline, so it can use the page's Tailwind and",
-"Phosphor; whatever could run, or send what is typed elsewhere, goes first."
-],[],[]],
-
-["comment",[
-"An idea's number goes into markup and selectors, so a board whose numbers",
-"are not numbers is not drawn."
-],[],[]],
-
-["comment",[
-"A commentary's formatting: paragraphs at blank lines, line breaks kept,",
-"the marks markdownHtml.line reads, everything else escaped."
-],[],[]],
-
 ["comment","The page's own address, read when the host passes no param(): the hash first, then the query.",[],[]],
-
-["comment",[
-"Each of the four principal differences the design-sprint skill names keeps one color, on an idea's",
-"number wherever the number shows (html-style rule 9); any other kind stays neutral. Green is kept for",
-"the board's own selection and amber for the reader's stars, so no kind takes either."
-],[],[]],
-
-["comment",[
-"A note box: a plain textarea with a microphone at its right, as a",
-"dictation control sits at the end of the field it fills, and `lead` (an",
-"idea card's star) at its left. The microphone always shows, crossed out",
-"where the browser has no speech recognizer, so its absence is never",
-"mistaken for a page that has not updated. note() wires both."
-],[],[]],
 
 ["comment","Slide 0 is the brief, 1 to n the ideas, and the last the selection.",[],[]],
 
 ["comment","Rows carry a thumbnail only when every sketch is an SVG one.",[],[]],
 
-["comment",[
-"Keyed by the board, not the call, so picks made on the board's own link",
-"are still there when it is opened on a call."
-],[],[]],
+["comment","What the reader has made of the board, as the kit takes it.",[],[]],
 
 ["comment","The kits the board draws with, each loaded only where the host has not.",[],[]],
 
 ["comment","the #gz= codec",[],[]],
-
-["comment","DOMPurify, for an HTML sketch",[],[]],
-
-["comment",[
-"book, bulb, speech bubble, stamp",
-"the note box's microphone",
-"postAnswer and prOf, for a pick call"
-],[],[]],
-
-["comment",[
-"The reader starts from the latest answer sent to the call, or from what",
-"this browser kept where that is newer: picks changed and not sent."
-],[],[]],
-
-["comment","what cannot be read starts again",[],[]],
-
-["comment","A closed call has moved to user-calls/closed/, and its board still opens.",[],[]],
-
-["comment","What the board's own selection made of idea n: 'base', the graft's text, or ''.",[],[]],
-
-["comment",[
-"A board whose ideas have encounter and helps in place of commentary",
-"(docs/prototypes/md-edit-ideas.json, a write-once record) is read with",
-"the two joined as its commentary."
-],[],[]],
-
-["comment",[
-"[label, text] pairs: the brief's Background and Methodology. A brief of",
-"result and musts[] (docs/prototypes/md-edit-ideas.json again) is one",
-"unlabelled paragraph: the result, then what a concept must show."
-],[],[]],
 
 ["comment",[
 "An idea's number on its kind's color, in the list, the card header and the selection. In the",
@@ -18195,48 +18135,15 @@
 ["comment","Strip and deck each draw a slide, so a pick or a note repaints its twin.",[],[]],
 
 ["comment",[
-"A note box bound to notes[k], for an idea's number or 'selection'. The",
-"strip and the deck each draw one, so every write goes to both."
-],[],[]],
-
-["comment",[
-"── Dictation ───────────────────────────────────────────────────────────",
-"The browser's own recognizer through kits/dictate.js, which keeps the",
-"microphone open across pauses and ends a sentence where the speaker",
-"pauses. One note at a time. What is heard is added after the note's",
-"text; the words still being heard show under the box, and the box is",
-"read-only until the microphone stops, so typing and speech never write",
-"the note at once. Stopping keeps the words still being heard. The kit",
-"leaves capitals to the engine, which not every engine gives, so a",
-"sentence the note or the kit's pause period has just closed is armed",
-"for one."
-],[],[]],
-
-["comment",[
 "One card: the commentary first, then the sketch, then the reader's star",
 "and note. Where the card is 56rem wide or more (a container query, so the",
 "strip in a docked takeover counts its own width) the sketch takes the",
 "right-hand column beside both."
 ],[],[]],
 
-["comment",[
-"The brief is its Background and its Methodology, a paragraph each under",
-"its label, on a tinted panel so it is not taken for a ninth idea, with the",
-"board's date beneath."
-],[],[]],
+["comment","On a tinted panel, so the brief is not taken for a ninth idea.",[],[]],
 
-["comment",[
-"The selection carries no labels (html-style rule 17): each concept it",
-"uses is its sketch and its name, the base marked base and a graft",
-"followed by what it lends; then the rationale as prose, and the open",
-"questions it rests on, a question mark leading each."
-],[],[]],
-
-["comment",[
-"── Sending to a pick call ─────────────────────────────────────────────",
-"A pick's id names the card the way user-call.py's `answers` prints it;",
-"`n` brings the picks back as the starting state when the call reopens."
-],[],[]]
+["comment","── Sending to a pick call ─────────────────────────────────────────────",[],[]]
 ]],
 ["lib/alpineComponents/inquiries.js",[
 ["header",[
@@ -18407,6 +18314,8 @@
 ],[],[]],
 
 ["comment","not read yet",[],[]],
+
+["comment","The record on screen, for the Data tab's drawing (kits/data-wireframe.js).",[],[]],
 
 ["comment","The floor panel's session emoji, for a session with no seat; without it the marks keep an icon.",[],[]],
 
@@ -18731,17 +18640,23 @@
 "page then reads it as a session across sessions:",
 "",
 "  head        status, title, program, opened and age, and the Goal",
-"  Questions   one line a question, its number ringed in its state's color and",
-"              marked where it waits on the owner, over the record's other parts",
-"              (Goal, Positions, General, Decisions, Landing, and the three",
-"              below). Each question and part has a card, and the cards follow",
-"              the list in a strip beside it, or under it on a phone",
-"              (kits/linked-swiper.js); the strip's door opens them full screen",
-"              (kits/swipe-deck.js). A question's card shows its options with",
-"              the sessions that recommend each, the decisions and pull requests",
-"              that name it, and what each position answered, side by side where",
-"              the card has room, each scrolling by itself. A phone opens on the",
-"              list alone, and the strip stands under it once a row is tapped.",
+"  Questions   a question to a row: its number ringed in its state's color,",
+"              its title, its own words, and a line saying what it waits on",
+"              or how it was settled, and which sessions have answered. Each",
+"              has a card, and the cards follow the list in a strip beside",
+"              it, or under it on a phone (kits/linked-swiper.js); the",
+"              strip's door opens them full screen (kits/swipe-deck.js). A",
+"              question's card shows its options with the sessions that",
+"              recommend each, the decisions and pull requests that name it,",
+"              and what each position answered, side by side where the card",
+"              has room, each scrolling by itself. A phone opens on the list",
+"              alone, and the strip stands under it once a row is tapped.",
+"  the record's other parts, an icon each in one row over the questions, each",
+"              opening a panel-tip titled with the part's name: Prior",
+"              discussion, General, Decisions, Landing, and the three below.",
+"              The Goal opens from its line in the head, and a whole position",
+"              from the answer that is part of it. A record with no questions",
+"              shows its parts by name, and one of them whole.",
 "  Related     sibling records with their status and title, each opening its",
 "              own inquiry page",
 "  Research    the probes and studies whose files the record links, each by its",
@@ -18756,7 +18671,8 @@
 "              the actors it names resolved to sessions, and the open user",
 "              calls the record links, each a link to the page that takes the",
 "              answer",
-"  The rest opens from icons in the head, each in a panel under its icon:",
+"  The rest are tabs in the head, beside Questions, each filling the page",
+"  between the head and Next:",
 "  Compare     on a wide frame, where two sessions or more took positions: a",
 "              row a question, a column a session, each cell the options its",
 "              newest answer names and its first words",
@@ -18778,7 +18694,7 @@
 "  text    the record's text, already read (a #gz= address)",
 "  q       a question number to land on",
 "          (without it a phone opens on the list, and a wide frame on the first that waits)",
-"  pane    'questions' | 'compare' | 'timeline' | 'sessions' | 'record': the panel it opens with",
+"  pane    'questions' | 'compare' | 'timeline' | 'sessions' | 'record': the panel it opens on",
 "  onState (patch) called when the reader moves `q` or `pane`, for the address",
 "  reader  (el, text) renders the record into the Record panel in place of the",
 "          built-in Markdown",
@@ -18801,6 +18717,7 @@
 ],["skills/inquiries/SKILL.md"],[]],
 
 ["comment",[
+"a part's panel: its width, its most height, and the least it opens in",
 "@3xl, the least height a frame can work in, and the height under",
 "which (a strip card) what stands above the questions gives way to them",
 "The least width a question's card needs before its answers stand beside it: two columns of 22rem."
@@ -18831,7 +18748,9 @@
 
 ["comment","When the record opened and when it last moved.",[],[]],
 
-["comment","The record's parts other than its questions, a button to each.",[],[]],
+["comment","A part of a record with no questions, a named button to each.",[],[]],
+
+["comment","The parts beside the questions, an icon to each: the panel names it.",[],[]],
 
 ["comment",[
 "One question's or part's card, for the strip, for the full-screen deck, and",
@@ -18882,7 +18801,7 @@
 ],[],[]],
 
 ["comment",[
-"the open panel's place, as an inline style",
+"the open part's panel: its place, as an inline style",
 "the frame's width: a change of it moves the head's buttons"
 ],[],[]],
 
@@ -18926,14 +18845,14 @@
 ],[],[]],
 
 ["comment",[
-"What is not a question opens from here, in a panel under its button.",
-"On a phone these take a row of their own, and the ways out of the",
-"record stand behind More."
+"The tabs. On a phone they take a row of their own, and the ways out",
+"of the record stand behind the dots at its end."
 ],[],[]],
 
 ["comment",[
 "THE LIST AND ITS CARDS, laid out by kits/linked-swiper.js: a question to",
-"a row, in the record's order, over the record's other parts."
+"a row, in the record's order, under the record's other parts. A phone",
+"with a card open keeps the titles alone, since the card says the rest."
 ],[],[]],
 
 ["comment",[
@@ -18941,6 +18860,10 @@
 "leaves its text little of a phone, so there the parts keep one line",
 "that scrolls, the dates at its end, and the frame scrolls as one."
 ],[],[]],
+
+["comment","WHAT A TAB SHOWS, over the list, which keeps its place beneath.",[],[]],
+
+["comment","COMPARE: a row a question and a column a session, on a wide frame",[],[]],
 
 ["comment",[
 "NEXT: the step the record waits on, who holds it and where the owner",
@@ -18956,9 +18879,7 @@
 "once it is reached."
 ],[],[]],
 
-["comment","THE PANEL a button in the head opens, under that button",[],[]],
-
-["comment","COMPARE: a row a question and a column a session, on a wide frame",[],[]],
+["comment","THE PANEL a part opens, a panel-tip of its icon that names the part first.",[],[]],
 
 ["comment",[
 "The frame fills what holds it: the window less the footer's reserve on",
@@ -19146,6 +19067,11 @@
 ],[],[]],
 
 ["comment",[
+"What a row says under its title: the question in its own words, what it",
+"waits on or how it was settled, and who has answered it."
+],[],[]],
+
+["comment",[
 "── What moved ────────────────────────────────────────────────────────",
 "The last visit is read before this one is written, and this one is",
 "written once the record has been on screen for three seconds, since a",
@@ -19192,18 +19118,19 @@
 
 ["comment",[
 "── The reader's moves ────────────────────────────────────────────────",
-"The buttons in the head, each opening its panel under itself."
+"The tabs in the head."
 ],[],[]],
 
-["comment","A record kept as data has no text of its own: the other panels hold all of it.",[],[]],
+["comment","A record kept as data has no text of its own: the other tabs hold all of it.",[],[]],
 
 ["comment",[
-"The panel is a panel-tip of its own button (kits/panel-tip.js), which",
-"gives its place and its ways out. It stands inside the frame, so it moves",
-"with its button and the kit's guards against a scroll are off, and its",
-"place on the screen is written as one in the frame. It is placed again",
-"when the frame's size changes, which keeps a record being edited open."
+"A part's panel is a panel-tip of what opened it (kits/panel-tip.js), which",
+"gives its place and its ways out. It stands inside the frame, so the kit's",
+"guards against a scroll are off, and its place on the screen is written as",
+"one in the frame. It is placed again when the frame's size changes."
 ],[],[]],
+
+["comment","An opener too near the foot gives the panel the room above it.",[],[]],
 
 ["comment",[
 "An entry whole, at its place in the Timeline: the one that gives the",
@@ -19215,6 +19142,11 @@
 ["comment",[
 "The list's rows, in the order they stand: the questions, then the",
 "record's other parts that hold anything."
+],[],[]],
+
+["comment",[
+"The Goal stands in the head, and each question's row and card name the",
+"sessions that answered it."
 ],[],[]],
 
 ["comment",[
@@ -24745,6 +24677,12 @@
 ["comment",[
 "A skill opens on its trigger text whole, and its header keeps",
 "what neither that nor the card's title has said."
+],[],[]],
+
+["comment",[
+"The scripts a skill's document links, wherever they live, each with its",
+"guide: the <name>-guide.csv beside it, which its --help prints",
+"(skills/hooks/script_guide.py). A script with no guide is left out."
 ],[],[]],
 
 ["comment",[
@@ -50410,6 +50348,9 @@
 "A view says where each value stands and where it comes from:",
 "  data-props=\"row|detail\"   on the element that holds one item's values: the list's",
 "                            row, and the card or page of the item picked",
+"  data-props=\"part\"         on a part of the detail that stands beside the rest, such as",
+"                            the open question of an inquiry, with data-props-name; it is",
+"                            drawn on its own",
 "  data-prop=\"<key>\"         on each element that shows one value",
 "  data-prop-each            on each item of a repeated set, drawn once with its count",
 "and its model (kits/view-declarations.js) gives `slots`, one per key: { key, name?, from },",
@@ -50440,6 +50381,8 @@
 "measured from the region's corner. A value of a repeated set is placed as in the",
 "set's first item, whichever item it was found in."
 ],[],[]],
+
+["comment","A strip keeps the cards beside the one on screen, so a part counts where the root shows it.",[],[]],
 
 ["comment","The margin the region keeps on its left is no gap between values.",[],[]],
 
@@ -67644,6 +67587,149 @@
 "Every edit is placed on the reading as rendered, before any is drawn,",
 "and an element another holds is drawn after it: two calls can each hold",
 "an edit to one list, on different lines of it."
+],[],[]]
+]],
+["lib/kits/idea-board-model.js",[
+["header",[
+"idea-board-model.js — what an idea board (docs/idea-board.md) holds and what a",
+"reader's stars and notes on it become, apart from any page that draws it. Two",
+"draw one: alpineComponents/idea-board.js, the form's own page, and",
+"pages/inspection.html. A star or a note made on either is on the other, since",
+"both keep them here under one key, and both answer a pick call in one shape.",
+"",
+"  IdeaBoardModel.load()         the kits this one draws on, those not yet loaded",
+"  .read(board)                  the board, its numbers checked and each idea given",
+"                                `src` (an SVG sketch, as an image) or `html` (an",
+"                                HTML one, cleaned)",
+"  .readAt(address)              that board's JSON, through the viewer's token",
+"  .openCall(address)            { call, at, board, answers, sent, err } for a pick",
+"                                call: `board` the address it names, `sent` the",
+"                                latest answer, `err` why the answers did not read",
+"  .idea(B, n), .role(B, n)      an idea by number; 'base', the graft's text, or ''",
+"  .commentary(d), .prose(t)     an idea's commentary; a text as cleaned HTML",
+"  .sketchHTML, .chipHTML, .briefHTML, .proposedHTML, .noteBox   markup",
+"  .key(addr, B), .kept, .keep   the browser's copy, by the address without its ref",
+"  .start(B, sent, kept)         the { picks, notes } a reader starts from",
+"  .toggled(picks, n)            the picks with n in or out",
+"  .text(B, addr, a), .copyLabel(a, copied)   the Copy button's text and label",
+"  .answer(B, a), .has(a)        a pick call's answer from { picks, notes }",
+"  .sendState(c, B, a, sending)  { closed, sent, can, label, tip } for Send",
+"  .send(c, B, a)                posts it, and returns the line as filed",
+"  .noteKeeper({ get, set })     the note boxes, a slide's and its twin's, and",
+"                                their microphone: bind(el, k), dictate(k), stop()",
+"",
+"A note is keyed by its idea's number, or by 'selection'. Attaches to",
+"window.IdeaBoardModel, loaded via gh.load('kits/idea-board-model.js')."
+],["docs/idea-board.md"],[]],
+
+["comment","DOMPurify, for an HTML sketch",[],[]],
+
+["comment",[
+"book, bulb, speech bubble, stamp",
+"the note box's microphone",
+"postAnswer and prOf, for a pick call"
+],[],[]],
+
+["comment",[
+"An HTML sketch is drawn inline, so it can use the page's Tailwind and",
+"Phosphor; whatever could run, or send what is typed elsewhere, goes first."
+],[],[]],
+
+["comment",[
+"An idea's number goes into markup and selectors, so a board whose numbers",
+"are not numbers is not drawn."
+],[],[]],
+
+["comment","A closed call has moved to user-calls/closed/, and its board still opens.",[],[]],
+
+["comment","What the board's own selection made of idea n: 'base', the graft's text, or ''.",[],[]],
+
+["comment",[
+"── its words ───────────────────────────────────────────────────────────",
+"A commentary's formatting: paragraphs at blank lines, line breaks kept,",
+"the marks markdownHtml.line reads, everything else escaped."
+],[],[]],
+
+["comment",[
+"A board whose ideas have encounter and helps in place of commentary",
+"(docs/prototypes/md-edit-ideas.json, a write-once record) is read with",
+"the two joined as its commentary."
+],[],[]],
+
+["comment",[
+"[label, text] pairs: the brief's Background and Methodology. A brief of",
+"result and musts[] (docs/prototypes/md-edit-ideas.json again) is one",
+"unlabelled paragraph: the result, then what a concept must show."
+],[],[]],
+
+["comment",[
+"Each of the four principal differences the design-sprint skill names keeps one color, on an idea's",
+"number wherever the number shows (html-style rule 9); any other kind stays neutral. Green is kept for",
+"the board's own selection and amber for the reader's stars, so no kind takes either."
+],[],[]],
+
+["comment","An idea's number on its kind's color; `small` for a row of them.",[],[]],
+
+["comment",[
+"The brief is its Background and its Methodology, a paragraph each under",
+"its label, with the board's date beneath."
+],[],[]],
+
+["comment",[
+"The selection carries no labels (html-style rule 17): each concept it",
+"uses is its sketch and its name, the base marked base and a graft",
+"followed by what it lends; then the rationale as prose, and the open",
+"questions it rests on, a question mark leading each. [data-go] on each",
+"concept names its idea, for the host to open."
+],[],[]],
+
+["comment",[
+"── the reader's stars and notes ────────────────────────────────────────",
+"Keyed by the board, not the call, so picks made on the board's own link",
+"are still there when it is opened on a call."
+],[],[]],
+
+["comment","'' once kept, else what to tell the reader.",[],[]],
+
+["comment",[
+"The reader starts from the latest answer sent to the call, or from what",
+"this browser kept where that is newer: picks changed and not sent."
+],[],[]],
+
+["comment",[
+"── sending to a pick call ──────────────────────────────────────────────",
+"A pick's id names the card the way user-call.py's `answers` prints it;",
+"`n` brings the picks back as the starting state when the call reopens."
+],[],[]],
+
+["comment","`c` is openCall's, or null for a board opened on no call.",[],[]],
+
+["comment",[
+"── the note boxes ──────────────────────────────────────────────────────",
+"A note box: a plain textarea with a microphone at its right, as a",
+"dictation control sits at the end of the field it fills, and `lead` (an",
+"idea card's star) at its left. The microphone always shows, crossed out",
+"where the browser has no speech recognizer, so its absence is never",
+"mistaken for a page that has not updated. noteKeeper wires both."
+],[],[]],
+
+["comment",[
+"`get(k)` reads a note and `set(k, v)` keeps it. The strip and the deck each",
+"draw a box for one note, so every write goes to both."
+],[],[]],
+
+["comment","{ k, h, base } while the microphone is on",[],[]],
+
+["comment",[
+"The browser's own recognizer through kits/dictate.js, which keeps the",
+"microphone open across pauses and ends a sentence where the speaker",
+"pauses. One note at a time. What is heard is added after the note's",
+"text; the words still being heard show under the box, and the box is",
+"read-only until the microphone stops, so typing and speech never write",
+"the note at once. Stopping keeps the words still being heard. The kit",
+"leaves capitals to the engine, which not every engine gives, so a",
+"sentence the note or the kit's pause period has just closed is armed",
+"for one."
 ],[],[]]
 ]],
 ["lib/kits/inquiry-records.js",[
@@ -104327,8 +104413,8 @@
 
 ["comment",[
 "pages/inspection.html fillOf: a passage's fill and its line, in each tone",
-"a passage can take (TONE's hues, neutral drawn as base-content), for the",
-"own output and another's, as a first or only passage and as a later one."
+"a passage can take (TONE's hues, neutral drawn as base-content), as a",
+"first or only passage and as a later one."
 ],[],[]]
 ]],
 ["node/build/build.mjs",[
@@ -114753,7 +114839,7 @@
 "pull request's state a render without network has.",
 "",
 "PANE=<timeline|sessions|record> taps that tab once the page has drawn, the",
-"way a phone reader reaches it; the tabs show below lg only. Q=<n> taps the",
+"way a reader reaches it. Q=<n> taps the",
 "question n's number, which marks it and scrolls to it. HOVER=<n> rests the",
 "pointer on the n-th session row, which marks that session's other",
 "appearances."
@@ -125134,6 +125220,8 @@
 "and the drawing keeps the page's lines, counts a repeated set once, and takes each",
 "kind of item's own files."
 ],[],[]],
+
+["comment","A card another component draws carries its marks there.",[],[]],
 
 ["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]]
 ]],
@@ -137968,6 +138056,11 @@
 ],[],[]],
 
 ["comment",[
+"Owner, 2026-12-29: \"Possibly we should give some more information along with",
+"the question ... do we have a position on these questions and that sort of thing?\""
+],[],[]],
+
+["comment",[
 "Owner, 2026-12-25: \"If it's a list detail concept it shouldn't need to use the",
 "takeover. It should have a panel bottom half for viewing each item, and then",
 "opportunity to break that out into takeover if desired.\""
@@ -138041,6 +138134,23 @@
 ],[],[]],
 
 ["comment","The data where a record has both forms, by its id or by either path.",[],[]]
+]],
+["node/test/inspection-board.test.mjs",[
+["header",[
+"pages/inspection.html: a saved idea board opens there as it is, and what the",
+"reader sends from it is what the board's own page would send."
+],[],[]],
+
+["comment","The form's older fields, its sketches in HTML.",[],[]],
+
+["comment","The page listens on the document, and the one before it is gone by then.",[],[]]
+]],
+["node/test/inspection-cards.test.mjs",[
+["header",[
+"pages/inspection.html: a payload that declares `fields` is drawn as records, and",
+"a passage is quoted with what stands around it.",
+"Each function is the page's own, lifted out and run on a small payload."
+],[],[]]
 ]],
 ["node/test/inspection-notes.test.mjs",[
 ["header",[
@@ -138998,10 +139108,8 @@
 ],[],[]],
 
 ["comment",[
-"Places: with `places`, a sub-item is a place in its item's card. The",
-"inspection form's outputs are places in their run's card, since a step",
-"between them leaves the input text where it is (owner, 2026-11-19: no",
-"slide-out when the move stays in the same run)."
+"Places: with `places`, a sub-item is a place in its item's card, for cards",
+"a step between sub-items leaves mostly as they are."
 ],[],[]],
 
 ["comment",[
@@ -149598,6 +149706,17 @@
 ],[],[]],
 
 ["comment","GH.req's paths, answered from `dir`. `asked` collects them.",[],[]]
+]],
+["node/test/script-guides.test.mjs",[
+["header",[
+"A script's guide (<name>-guide.csv beside it) names the arguments the script",
+"takes and no others, and --help prints it (skills/hooks/script_guide.py)."
+],[],[]],
+
+["comment",[
+"{command: [[argument, required]]}: from the parser() of a script that has one,",
+"else from COMMANDS, a list of flags with no word for which it requires."
+],[],[]]
 ]],
 ["node/test/search-groups.test.mjs",[
 ["header",[
@@ -173314,20 +173433,42 @@
 "  ?src=owner/repo[@ref]:path   a committed inspection/1 payload, read and saved",
 "                               through the viewer's token (also #src=)",
 "  #gz=<base64url>              a gzipped payload carried in the link",
+"  #user-call=owner/repo[@ref]:path",
+"                               a pick call, whose saved idea board opens here",
 "  (neither)                    the embedded sample",
 "",
-"A list of runs beside, or over, a strip of their cards, a run's outputs its",
-"row's tabs and places in its card (html-style rule 11, linked-swiper's",
-"sub-items as places), and under both the selected output with its note. The",
-"card's door opens the same cards as a deck, each holding its output. A card",
-"is the run's input, scrolled to the passage its output rests on; each turn's",
-"label is a badge at the start of its words, and runs of quiet turns, which",
-"no output rests on, fold into one row as a diff folds unchanged lines. A",
-"move to another output of the run stays on the card: the input glides to",
-"that output's passage. Every passage carries its output's number, as on the",
-"output's tab, in a disc on its top-left corner that takes no room in the",
-"line; the card's own are tinted primary, the others quieter, and a tap on",
-"one goes to it. A passage and its tab light together (rule 16).",
+"Either address may name a saved idea board (docs/idea-board.md) in place of a",
+"payload. It is read as runs, an idea to each, and drawn by the section \"idea",
+"boards\" below: every idea a thumbnail in the list, its sketch on the card, its",
+"commentary and the board's brief behind a button each, and the board's own",
+"selection as the last card. Its stars and notes are the idea board's own",
+"(lib/kits/idea-board-model.js).",
+"",
+"A list beside, or over, a strip of cards (html-style rule 11, linked-swiper),",
+"whose door opens the same cards as a deck. What a run's outputs are to each",
+"other decides the card:",
+"",
+"  records  the payload declares `fields`. A run is one record and its outputs",
+"           fill its fields, so the list is a row a run and the card holds",
+"           every field, in the declared order, one with nothing in it saying",
+"           so. `variants` sets readings of the same record side by side, or",
+"           under one another where the card is narrow. The input is the",
+"           record's context: its blocks in order, in one scroll that opens at",
+"           the block `source.input` names. The payload's `method` and its",
+"           shared `source`, the instruction word for word, open from a button",
+"           under the page's header.",
+"  peers    any other payload whose outputs rest on passages. Each output is",
+"           an item of its own under its run in the list, and the card holds",
+"           that one: its words, its passages with a little of what stands",
+"           around them, its verdict and its note.",
+"",
+"Either way the run's input opens from the button in the card's head: in a",
+"column beside the outputs where the card is wide, else as a deck of its own.",
+"In it every passage is marked, a peer's with its letter in a disc on the",
+"top-left corner that takes no room in the line, and runs of quiet turns,",
+"which no output rests on, fold into one row as a diff folds unchanged lines.",
+"An output and its passages light together (rule 16); a tap on an output goes",
+"to its passage, and one on a passage to its output.",
 "",
 "As versions, a run's card is a row of tabs over one pane: an output to a",
 "tab, first and open, its picture (a sketch or an image) over its words, and",
@@ -173341,7 +173482,7 @@
 "tabs for its picture, sized to fit, its text as Markdown, and the run's",
 "input for it, over a footer with the output's flair, verdict and note. A",
 "block of an input belongs to the assignment its id names, else to all."
-],["docs/envelopes/inspection.md"],[]],
+],["docs/envelopes/inspection.md","docs/idea-board.md"],[]],
 
 ["comment",[
 "The sample: two of the house style's rules, as a preference flagger",
@@ -173352,32 +173493,23 @@
 
 ["comment",[
 "A passage's fill, in its output's tag's tone (hueOf), by its place in its",
-"output (adopt) and whose it is: the card's own output's deeper, another's",
-"lighter; the own output's number disc is primary (badgeTone). An output's",
-"only passage and the first of several are filled; the first of several and",
-"each later one carry a line at the foot, so a later one is the line alone.",
-"A passage under the pointer, and its counterparts, deepen (data-hot)."
+"output (adopt). An output's only passage and the first of several are",
+"filled; the first of several and each later one carry a line at the foot,",
+"so a later one is the line alone. The picked output's passages (data-cur),",
+"and those under the pointer with their counterparts (data-hot), deepen."
 ],[],[]],
 
 ["comment",[
-"A passage's number: a 14px disc on its top-left corner, out of the line,",
-"between the caps under it and the line over it. The input pane's leading",
-"(INPUT) and the gap between turns (TURN.gap) leave it that room, in the",
-"strip and in the deck.",
+"An output's letter. On a passage it is a 14px disc on the top-left corner,",
+"out of the line, between the caps under it and the line over it: the input's",
+"leading (INPUT) and the gap between turns (TURN.gap) leave it that room.",
 "Its tap area reaches past it, over the words it stands by."
 ],[],[]],
 
 ["comment",[
-"A turn: its label's number, bold in the folds' grey at three quarters of",
-"the words' size, raised to sit centred on their capitals, 6px before",
-"them, the whole label in its tip; a disc of a passage that starts the",
-"words sits close over the number's corner. Turns are parted by a gap; a",
-"run of quiet ones is a fold, an outlined tag and a dashed rule, that opens",
-"in place.",
-"A turn's tag: the number its label ends with, else the whole label."
-],[],[]],
-
-["comment",[
+"A turn: its label, on a line of its own over long turns and starting the",
+"words of short ones. Turns are parted by a gap; a run of quiet ones is a",
+"fold, an outlined tag and a dashed rule, that opens in place.",
 "An output resting on passages is lettered, since its passages' turns are",
 "numbered; a version keeps its number."
 ],[],[]],
@@ -173405,7 +173537,8 @@
 
 ["comment",[
 "A run's own input is optional. As versions the shared one stands",
-"alone; with passages, a run without its own rests on the shared one."
+"alone; with passages, a run without its own rests on the shared one.",
+"A record never does: there the shared one is the instruction."
 ],[],[]],
 
 ["comment",[
@@ -173416,8 +173549,21 @@
 ["comment","A passage's place in its output: alone, first of several, or later.",[],[]],
 
 ["comment",[
+"The whole blocks an output points at. One resting on more than half of",
+"the input, or on part of an input of two blocks, points at none, and",
+"the block that is a context's input says nothing by itself."
+],[],[]],
+
+["comment","Labels stand over the turns where there are few, or they run long.",[],[]],
+
+["comment",[
 "The blocks some output rests on, with a span or as a whole; the",
 "rest are quiet."
+],[],[]],
+
+["comment",[
+"Records: an output fills the field it names, or the one its tag does. A",
+"field in use that is not declared stands after those that are."
 ],[],[]],
 
 ["comment",[
@@ -173425,13 +173571,14 @@
 "each an assignment every run took. Named by its id, asked by its title."
 ],[],[]],
 
-["comment","The tags' one width, so every output's text starts at one edge (rule 15).",[],[]],
-
-["comment","Whether any output has flair, which then shares the note's row.",[],[]],
-
 ["comment",[
 "Groups: a run's badge in its group's colour and icon, and a filter over",
 "the list. A run without its own model takes the payload's."
+],[],[]],
+
+["comment",[
+"An idea board as runs, one to an idea: its sketch is the run's one output,",
+"its kind the run's meta. The rest of the board stays with it."
 ],[],[]],
 
 ["comment","Why GitHub was no use, in words, with its own where it gave any.",[],[]],
@@ -173443,11 +173590,17 @@
 "where it fits, and left there for the other."
 ],[],[]],
 
+["comment","The pick call a board was opened on, or null.",[],[]],
+
+["comment","The splitter is loaded before the list is attached, which draws one only then.",[],[]],
+
 ["comment","Its producer, in mehrlander/home, still writes `kind`.",[],[]],
 
 ["comment","The shared input, as versions, is a row and a card of its own, first.",[],[]],
 
 ["comment","The groups the filter holds open; none open shows every run.",[],[]],
+
+["comment","An idea board's own selection, its last row and card.",[],[]],
 
 ["comment",[
 "A group's colour: the payload names a daisyUI one, drawn in a Tailwind",
@@ -173458,9 +173611,8 @@
 ["comment","The open one of the shared assignments, from #asg= or the first.",[],[]],
 
 ["comment",[
-"A badge's colours: primary on the card's own output, as its tab and the",
-"head's pill are, else its verdict's, as the stance tag takes its stance's.",
-"A later passage's badge is the same colour in outline."
+"A badge's colours: primary on the picked output, as its tab is, else its",
+"verdict's. A later passage's badge is the same colour in outline."
 ],[],[]],
 
 ["comment",[
@@ -173479,38 +173631,43 @@
 "data-ls-tabs)."
 ],[],[]],
 
-["comment",[
-"The tag starts the statement's first line, so a narrow panel's wrapped",
-"lines return to its left edge; a wide one hangs the statement beside it."
-],[],[]],
-
-["comment","A tag with an icon is the icon alone, filled in its tone; its tip names it.",[],[]],
+["comment","An output's tag, in its tone.",[],[]],
 
 ["comment","A passage's tip: its outputs' numbers, stances and first words.",[],[]],
 
+["comment","The output's flair and, where the payload has verdicts, their buttons.",[],[]],
+
 ["comment",[
-"The output's flair, the verdict buttons where the payload has verdicts,",
-"and the note, on one row; the note drops to its own line when the row",
-"leaves it too little. Under both panes the row stands beside the words",
-"once there is room, as wide for every output (rule 15)."
+"Those and the note, on one row; the note drops to its own line when the row",
+"leaves it too little."
 ],[],[]],
 
 ["comment",[
 "A block's text with each anchored span marked; overlapping spans split",
 "into runs that carry every output resting on them. A passage's opening",
-"run carries its output's number. A run the card's own output rests on",
-"takes the deeper fill and that output's place and tone; any other run",
-"takes the most prominent place among the outputs on it, and the tone of",
-"the output that holds it. The own output's first",
-"passage's opening run is data-first, where place() scrolls."
+"run carries its output's letter. A run takes the most prominent place",
+"among the outputs on it, and the tone of the output that holds it."
+],[],[]],
+
+["comment","The button to an output's passage in the input, for a reader on the keys.",[],[]],
+
+["comment",[
+"── records ─────────────────────────────────────────────────────────────",
+"One entry of a field: its words, each passage it rests on in quotes, its",
+"flair and verdict. Words that only repeat its tag or its field give way to",
+"the passage. The note field opens from the pencil, and stands open once it",
+"holds something."
 ],[],[]],
 
 ["comment",[
-"An output: its number, as on its passages and its tab, its tag, its",
-"words, the producer's note from an icon after the words, and its flair",
-"with the owner's controls. The words fit, up to a few lines that then scroll,",
-"so the input gives up no more room than an output needs. Under the panes",
-"(under) the controls stand beside the words when there is room."
+"A record: its fields down, its variants across. Entries of no variant in",
+"a payload that has them stand over the variants of their field."
+],[],[]],
+
+["comment",[
+"── peers ───────────────────────────────────────────────────────────────",
+"An output's passages in one block, marked, each with up to AROUND",
+"characters of the block to either side; a gap between two is an ellipsis."
 ],[],[]],
 
 ["comment",[
@@ -173520,26 +173677,29 @@
 
 ["comment","The open folds, by run and first block, kept through redraws.",[],[]],
 
+["comment","The block a context is there for, among those around it.",[],[]],
+
 ["comment","A run's turns, each run of two or more quiet ones folded unless opened.",[],[]],
 
+["comment","A record's context is read as it ran, so none of it folds.",[],[]],
+
 ["comment",[
-"A card: the run's input, and in the deck the output under it on a panel",
-"of its own; in the strip the output stands under both panes (paintOut).",
-"place() scrolls the input to the output's passage."
+"The input's name, and whether its column is open: from the button in a",
+"card's head, and until that is used, where a record has one reading, whose",
+"words then stand beside what they came from."
 ],[],[]],
 
-["comment","The seam is the card head's (linked-swiper), on the panel's top edge.",[],[]],
+["comment","A card: a record, or one peer, and the input's column.",[],[]],
+
+["comment","A tap in the input goes to an output, so it opens no tip there; a hover does.",[],[]],
+
+["comment","The button that opens a run's input, for a card's head.",[],[]],
+
+["comment","The picked output of a card: it, its passages and their letters.",[],[]],
 
 ["comment",[
-"A tap in the input moves to an output, whose words the panel then",
-"shows, so it opens no tip there; a hover does."
-],[],[]],
-
-["comment","The selected output, under the list and the card.",[],[]],
-
-["comment",[
-"The output's passage a third of the way down the input, once the card",
-"has a height."
+"Brings an element into view in its pane once that has a height: a passage",
+"a third of the way down, anything tall just under the pane's name."
 ],[],[]],
 
 ["comment","An input's blocks, each its label over its words.",[],[]],
@@ -173564,6 +173724,37 @@
 ["comment","A tab opens its pane at its top, in every card that shows the run.",[],[]],
 
 ["comment",[
+"── idea boards ─────────────────────────────────────────────────────────",
+"What the reader makes of a board: { picks, notes }, kept in this browser as",
+"they change, under the key the board's own page uses."
+],[],[]],
+
+["comment",[
+"Whether the cards show their commentary, one choice for every card, and",
+"the button in each card's head that says so."
+],[],[]],
+
+["comment","What the board's own selection made of an idea: the one it builds on, or one it takes from.",[],[]],
+
+["comment",[
+"A row: the sketch small, then the number, the board's mark and the star over",
+"the title and the kind. An HTML sketch is drawn at a fifth of its size."
+],[],[]],
+
+["comment",[
+"The number of the idea in view is ringed in the Proposed row (rule 16),",
+"which stays at the list's foot, so the picked row is brought clear of it."
+],[],[]],
+
+["comment",[
+"An idea's card: its commentary, once opened, over its sketch, drawn whole in",
+"the rest of the room, over the reader's star and note. The Proposed card is the",
+"ideas it uses, why, and what it rests on, over a note of its own."
+],[],[]],
+
+["comment","A card's head: the idea's number, title and kind, and what the board made of it.",[],[]],
+
+["comment",[
 "── shared assignments ──────────────────────────────────────────────────",
 "A text as Markdown, through the Guide Renderer, which cleans its HTML;",
 "plain text where marked did not load."
@@ -173586,6 +173777,8 @@
 ["comment","The block every version starts from: a row and a card like the others.",[],[]],
 
 ["comment","Whether the background shows: open where there is room for it, or on #how=1.",[],[]],
+
+["comment","A record's result comes first, so there it opens on a tap or on #how=1.",[],[]],
 
 ["comment",[
 "One reading for every change container, set over the list: md-diff's",
@@ -173709,21 +173902,22 @@
 "the open assignment's pictures alone."
 ],[],[]],
 
-["comment","A card already showing the run keeps its input where it was and glides.",[],[]],
-
-["comment","An output's words fade at their foot while more of them lies below.",[],[]],
-
 ["comment",[
 "── lighting counterparts (rule 16) ─────────────────────────────────────",
-"A passage, its output's other passages and its tab in the list light",
-"together: a passage's fill deepens, a tab is ringed."
+"A passage, its output, the output's other passages and its tab in the list",
+"light together: a passage's fill deepens, an entry shades, a tab is ringed."
 ],[],[]],
 
 ["comment","A card drawn again under a still pointer holds new passages to light.",[],[]],
 
 ["comment",[
-"Where a tap on a passage goes: its first output, or on the card's own",
+"Where a tap on a passage goes: its first output, or on the picked one's",
 "passage the next output that shares it."
+],[],[]],
+
+["comment",[
+"The pencil opens an output's note field, in every card that shows it; a",
+"field that holds a note stays."
 ],[],[]],
 
 ["comment","A fold opens in place, in every card of its run that shows it.",[],[]],
@@ -173741,18 +173935,28 @@
 "An assignment's texts are Markdown; without marked they show as written."
 ],[],[]],
 
+["comment","The list and the card, side by side or stacked.",[],[]],
+
 ["comment",[
-"The list and the card, side by side or stacked, and under both the",
-"selected output, the width of the page.",
-"Versions carry their controls on their cards, so no strip under both."
+"Eight ideas in view at once: two to a line over the card, one beside it,",
+"more as the list is drawn wider."
 ],[],[]],
 
 ["comment","The deck holds the strip's cards, in the strip's order.",[],[]],
 
-["comment","To an output: in the deck when the tap was in it, else in the strip.",[],[]],
+["comment","To an output's card: in the deck when the tap was in it, else in the strip.",[],[]],
+
+["comment","The card on show, and whether it has room for the input's column.",[],[]],
+
+["comment","A run's input as a deck of its own, at an output's passage where one is named.",[],[]],
+
+["comment","From an output to its passage, and from a passage to its output.",[],[]],
+
+["comment","The outputs' own pane is narrower once the column opens.",[],[]],
 
 ["comment",[
-"Versions show every output on the run's card: no tabs, no places.",
+"Versions and records show every output on the run's card, so their rows",
+"have no tabs. A peer is a card of its own, under its run.",
 "The versions of text assignments are tabs too, by version; by author, none."
 ],[],[]],
 
@@ -173764,18 +173968,16 @@
 
 ["comment","A version's tab names its length (\"20\" for \"20 words\").",[],[]],
 
-["comment",[
-"Room for a run's meta beside six tabs (rule 15). Versions have no",
-"tabs, so a row is its title, and the card keeps the room its",
-"outputs share."
-],[],[]],
+["comment","The card keeps the room: its two parts, or its outputs, share it.",[],[]],
 
-["comment","Counted within its run, as its tabs are.",[],[]],
+["comment","A peer is counted within its run, as its tabs are.",[],[]],
 
 ["comment",[
 "An assignment's card tabs sit in the head row, before the counter.",
 "For text assignments the head is its group's icon, the run and the version."
 ],[],[]],
+
+["comment","A star, in a row or on a card, leaves the selection where it is, as a pin does.",[],[]],
 
 ["comment",[
 "A row's pin sets the baseline and leaves the row unpicked: it runs",
@@ -173788,7 +173990,12 @@
 
 ["comment","A group's button shows only the groups held open; none open, all.",[],[]],
 
-["comment","A badge goes to its own output; the rest of a passage as nextOut says.",[],[]],
+["comment","Words being selected are not a tap.",[],[]],
+
+["comment",[
+"A letter goes to its own output, the rest of a passage as nextOut says,",
+"and an output to its passage."
+],[],[]],
 
 ["comment",[
 "A tab marks an output that carries a note, changed in place as the",
@@ -190857,6 +191064,24 @@
 "file to read; a repository without the default folders is no fault."
 ],[],[]]
 ]],
+["skills/hooks/script_guide.py",[
+["header",[
+"A script's guide: what a session needs to know to run it, kept beside it in",
+"<its name>-guide.csv and printed for --help. The skill card reads the same file.",
+"",
+"    script_guide.answer(__file__)      first in a script's main; exits where it answers",
+"",
+"    x.py --help             what the script does, and its commands",
+"    x.py <command> --help   that command alone",
+"",
+"Columns: command (* for the whole script), name, required, text. A name is an",
+"argument, with `required` yes or no, or one of does, run, prints, changes and",
+"refuses, with `required` blank.",
+"node/test/script-guides.test.mjs holds each guide to the arguments its script takes."
+],[],[]],
+
+["comment","a command the guide does not cover answers for itself",[],[]]
+]],
 ["skills/hooks/session-activity.py",[
 ["header",[
 "Publish bounded Claude cloud turn signals to the declared private record store.",
@@ -191977,7 +192202,9 @@
 
 ["docstring",[
 "What there is to say, as (lines, keys); the keys are the parts whose",
-"change is worth saying again."
+"change is worth saying again. A copy that is not fresh, its fetch having",
+"failed, cannot say how long ago Gemini last wrote, so it raises no warning",
+"that Gemini is behind."
 ],[],[]],
 
 ["comment","The blobs: this session's companion and corrections, and the jobs' state.",[],[]],
@@ -191997,7 +192224,7 @@
 
 ["comment","Saved before the fetch, as one that fails, so a run the harness stops waits its quarter hour too.",[],[]],
 
-["comment","a reading with files missing differs from the last one for no reason in the topics",[],[]]
+["comment","an old or partial copy differs from the last reading for no reason in the topics",[],[]]
 ]],
 ["skills/html-style/references/demo-sortable.html",[
 ["comment","Read from the lists, so after they are drawn.",[],[]]
@@ -192243,31 +192470,9 @@
 ]],
 ["skills/inquiries/inquiry.py",[
 ["header",[
-"inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private, and add entries to one.",
-"",
-"    inquiry.py new <slug> --title \"<question>\" --goal \"<capability or decision>\" --program <name>",
-"                          --next \"<step>\" --next-by <actor>... [--origin <session>] [--initiative <key>]",
-"                          [--branch <branch>] [--subject view:<name>|page:<path>]",
-"    inquiry.py log <id> --next \"<step>\" --next-by <actor>... [--questions 1,2]",
-"    inquiry.py position <id> (--question N | --whole) [--note \"<note>\"]",
-"    inquiry.py decision <id> (--questions 1,2 | --whole) [--pending]",
-"    inquiry.py question <id> --title \"<title>\" --route owner|step|evidence --how \"<how it is answered>\" [--option \"A: text\"]...",
-"    inquiry.py landing <id> [--questions 1,2]",
-"    inquiry.py related <id> <other id> --back \"<how this record bears on the other>\"",
-"    inquiry.py status <id> closed|dropped|open|draft|seed",
-"",
-"The entry's text is --text, or standard input. For `new` it is the introduction:",
-"the question and where it arose. `new` mints the id, sets `draft` and opens the",
-"log. For `landing` it is the pull request or task and its state; a landing entry",
-"that names the same pull request as an earlier one takes its place. For",
-"`related` it is how the other record bears on this one, and `related` writes",
-"both records. The script supplies the date, the",
-"time (UTC), the session and, where the session keeps a program or a role in",
-".web-tools.json, its name as the author; --author names another. An actor is",
-"`owner`, a program's or role's name, or a session id. The script refuses an",
-"entry that leaves out one of these parts, names a question the record does not",
-"have, or holds an em dash. It writes the file and leaves the commit to the",
-"session."
+"inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private,",
+"and add entries to one. How to run it is in inquiry-guide.csv beside it, which",
+"--help prints."
 ],[],[]],
 
 ["docstring","Each program and role that a standing session keeps: [(name, label, session)].",[],[]],
