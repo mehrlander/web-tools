@@ -10262,7 +10262,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
 \n\
           <div class=\"flex min-w-0 items-center gap-2 border-b border-base-300 pb-1\" data-docs-list-head>\n\
-            <div class=\"flex min-w-0 flex-1\" x-html=\"groupRowHtml\"></div>\n\
+            <div class=\"min-w-0 flex-1\" x-html=\"groupRowHtml\"></div>\n\
             <span x-show=\"!PROPS\" class=\"shrink-0 pr-1 text-xs text-base-content/50\" data-docs-size-head>words</span>\n\
             <span x-show=\"PROPS\" class=\"relative flex shrink-0 items-center\" x-data=\"{ open: false }\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n\
               <button type=\"button\" @click=\"open = !open\" data-docs-sort :data-sort=\"sort\"\n\
