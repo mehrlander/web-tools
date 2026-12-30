@@ -751,9 +751,8 @@
 ],[],[]],
 
 ["comment",[
-"A section's retired key and the key it answers to now: Categories became",
-"Zoning on 2026-12-17 and Types became Classes on 2026-12-28, and",
-"?tab=categories and ?tab=types still open them."
+"A section's retired key and the key it answers to now: Types became Classes",
+"on 2026-12-28, and Zoning, once Categories, gave way to it on 2026-12-30."
 ],[],[]],
 
 ["comment","The sections the Docs view's row draws before Documents, its list.",[],[]],
@@ -26327,221 +26326,6 @@
 ["comment",[
 "One domain: each address with the files and lines that hold it, a file",
 "whose matches the scan did not all keep marked."
-],[],[]]
-]],
-["lib/alpineComponents/map-zoning.js",[
-["header",[
-"map-zoning.js: Zoning, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
-"The documentation files grouped into zones and desks, read from the",
-"catalog research in the private registry.",
-"A name this file does not define is the Map's, which mounts it (map.js,",
-"MAP_PARTS) on a page that booted the hub (lib/entry.js)."
-],[],[]],
-
-["comment",[
-"The documentation catalog's codes per file (position, folder kind, role,",
-"function, approval, edit), read from the private registry with the",
-"viewer's token because it names paths in private repos. A research",
-"snapshot, written by build_view.py beside it, not a maintained registry:",
-"where the catalog data lives long term is the owner's pending decision",
-"(user call 4d3c77ad-doc-catalog-data-home)."
-],[],[]],
-
-["comment",[
-"The Zoning subview's bands, one hue each, which a kind row's icon takes",
-"so a kind reads as its band's wherever a zone or desk places it. The",
-"description band's key is quoted: a bare description: at a line's",
-"start reads as the component's own description to the suite",
-"(component-descriptions, map-tabs)."
-],[],[]],
-
-["comment",[
-"A band's kinds: one per kind of file in it. Policy and resources take",
-"their kinds from the path (the catalog's position code files an agent",
-"definition under skill); every other group from the catalog value that",
-"feeds it, or, outside the catalog, from the rule that placed the file.",
-"A band past CAT_KIND_MAX kinds folds its smallest into Other."
-],[],[]],
-
-["comment","What an empty value means on a dimension that feeds a band.",[],[]],
-
-["comment","What the tab draws, each worked out once per read (zoneData).",[],[]],
-
-["comment",[
-"The grouped files outside the catalog (group-files.json, beside",
-"DOC_CATALOG)."
-],[],[]],
-
-["comment",[
-"Zoning (owner, 2026-12-15: \"Zoning is fine for now.\"): each folder's",
-"retention class, a row of zoning.csv beside DOC_CATALOG. A file takes",
-"its repo's row with the longest matching folder prefix, zoning.py's",
-"rule; a prefix '' is the repo root's own files. A row's prefixes",
-"column lists the prefixes it covers, ';'-joined; a row without one is",
-"read as its folder path. A row with neither marks no file. Each zone",
-"has a glyph, its editing rule, the rule in brief for the map (`short`), a",
-"tone for its panel and its lots, the kind that agrees with it (`own`),",
-"for the marks below, and the edit markings that state its rule (`marks`).",
-"A zone is a proposal: most of its files carry another marking or none."
-],[],[]],
-
-["comment",[
-"A kind that is a file's own edit marking and is named for one zone's",
-"rule: in any other zone the marking and the folder's zone disagree."
-],[],[]],
-
-["comment",[
-"The first desks (owner, 2026-12-15, closing 5bb7471f-first-desks:",
-"\"Adopt the seven\"): first-desks.csv beside DOC_CATALOG. A documentation",
-"desk's kind_rows name the kind rows it keeps, \"Label N\" in its band or",
-"\"Label N (<band> band)\" in another. Its also_by_path names files it",
-"keeps in a row of another desk, \"<repo> <folder>/ (N files the tab",
-"files under <Band>: <Kind>)\"; those files go to that desk. An",
-"also_by_path in any other form is a note, not a cover. Program-work",
-"desks have no band and do not show here."
-],[],[]],
-
-["comment","A desk's face, by persona: a monogram disc in the desk's own tint.",[],[]],
-
-["comment","The zones and desks as the rows of zoning.csv and first-desks.csv give them.",[],[]],
-
-["comment","edit_now: the files of a row by the marking they carry today, \"blank 281; write-once 1\".",[],[]],
-
-["comment",[
-"The zoning map's shapes, in px: its width as laid out, which is the",
-"least width it is shown at (a name must fit there), and its height."
-],[],[]],
-
-["comment",[
-"A folder's name on its lot: the whole path, else its last two parts or",
-"its last, broken after a slash, a hyphen or a space; none where none",
-"fits. A name two lots of a zone share leads with its repository, and is",
-"whole or left out."
-],[],[]],
-
-["comment",[
-"On a phone (`small`) a name two repositories share loses the repository's",
-"own to its mark, and a lot too small for any name says its count."
-],[],[]],
-
-["comment","the repository's mark, where it fits",[],[]],
-
-["comment",[
-"The catalog's files and those outside it, one row per file. A file",
-"outside takes its band from the rule that placed it."
-],[],[]],
-
-["comment",[
-"Zoning: the documentation by zone, then desk, then kind (owner,",
-"2026-12-16). Each zone a tinted, bordered panel (CAT_ZONE) with",
-"its glyph, label, file count and editing rule. One zone shows at a time, the one picked by its name",
-"or by a lot on the map. Inside it a panel per desk that keeps files there,",
-"its avatar (catFace) and name said once, and an Unstaffed panel",
-"for the kinds no desk keeps. Inside a desk its kind rows with",
-"counts; a kind that straddles zones shows in each with the",
-"zone's share of it. A kind row opens its files in that zone in the deck."
-],[],[]],
-
-["comment","What every count on the tab is of, and its day.",[],[]],
-
-["comment",[
-"The tab's four files, read together once under a token: { catalog,",
-"extra, marks }. A count drawn without one of them would be wrong, so any",
-"that does not read is the tab's error, by name."
-],[],[]],
-
-["comment","The answer itself: six thousand rows are slow to walk through Alpine.",[],[]],
-
-["comment",[
-"A file's zoning row: its repo's row with the longest prefix that",
-"matches its path, null where none does."
-],[],[]],
-
-["comment",[
-"The desk that keeps a file of kind k in band c: the desk that keeps",
-"its folder by path, else the kind's desk, else null."
-],[],[]],
-
-["comment",[
-"The zones in CAT_ZONE's order, each with its desks in first-desks",
-"order and Unstaffed last, each desk with its kind rows, largest",
-"first. A row is a band's kinds of one label, so a rule and a",
-"catalog value that share a label are one row; `of` is the row's",
-"files in every zone, and `split` names its counts elsewhere."
-],[],[]],
-
-["comment","The zone whose desks show: the one picked, else the map's first.",[],[]],
-
-["comment",[
-"Files a desk keeps by folder are named by the folder, since",
-"their kind in the band is only what is left over."
-],[],[]],
-
-["comment",[
-"A desk's folder, and the part of it that zoning.csv lists as a folder",
-"of its own, when `f` sits there: Inquiries, and Inquiries materials."
-],[],[]],
-
-["comment",[
-"How many of a zone's files carry a marking that states its rule",
-"(.gitattributes edit), as zoning.csv counted them."
-],[],[]],
-
-["comment","A kind row's files in its zone, in the deck; k is a kind row or a lot.",[],[]],
-
-["comment",[
-"Tried settles the kit's load, so the panels below wait for the map and",
-"do not move when it draws."
-],[],[]],
-
-["comment",[
-"The zones' lots: a lot per folder zoning.csv names, holding the files",
-"zoneView places by it, largest first. A file no row covers goes to a",
-"lot for its repo's top folder, in Unzoned."
-],[],[]],
-
-["comment",[
-"The zoning map: a lot per folder, its area true to its files at one",
-"scale, inside its zone. Stream fills the left column; Garden and",
-"Generated share the right; the zones left over are a strip below,",
-"their lots squares at the same scale. A zone's name",
-"picks it, and its desks show under the map. On a phone it is a taller",
-"shape of the same map; wider panes draw it at their own width",
-"(ZONE_MAP). A named lot carries its repository's mark. A lot too small for",
-"its folder's name has the name in its accessible name and its tip."
-],[],[]],
-
-["comment",[
-"A strip lot's name stands beside it, its last part on up to two",
-"lines, while the zone has three lots or fewer."
-],[],[]],
-
-["comment","The zone's panel stands under the outline, off a phone's screen.",[],[]],
-
-["comment","A repository's mark (kits/repo-mark.js), read once per repository.",[],[]],
-
-["comment",[
-"A file's kind in a band, before the band folds its smallest into",
-"Other (CAT_KIND)."
-],[],[]],
-
-["comment",[
-"The catalog view leaves out a file's rule. An export's own guides",
-"carry no edit value and were placed by chat-export (groups.csv)."
-],[],[]],
-
-["comment",[
-"A kind's label: the edit vocabulary's where it has the value, so a",
-"rule and a catalog value naming one policy read alike; else a rule",
-"with its hyphens as spaces, or the catalog value."
-],[],[]],
-
-["comment","A row named for a sorting rule says what the rule takes.",[],[]],
-
-["comment",[
-"The bands in the catalog's order, each with its kinds, largest first,",
-"and each kind with its files; the files of every kind past",
-"CAT_KIND_MAX go to Other."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map.js",[
@@ -140653,7 +140437,7 @@
 "A page holding the Map over the shared fake GitHub, for a test of one tab.",
 "",
 "  const { window, gh, notes, refused, open } = await mapPage();",
-"  const m = await open('zoning', { files: { 'me/repo:a.csv': 'x', 'b.json': 500 }, token: true });",
+"  const m = await open('classes', { files: { 'me/repo:a.csv': 'x', 'b.json': 500 }, token: true });",
 "  m.part   the tab's own component, null where the frame mounts one it does not own",
 "  m.frame  the Map around it",
 "  m.sees() what a reader can see        m.done() takes it down",
@@ -140872,8 +140656,6 @@
 ["comment","The page previews and saves what python/scheduled-tasks.py then runs.",[],[]],
 
 ["comment","seven hours behind UTC all year",[],[]],
-
-["comment","The two folders of one zone.",[],[]],
 
 ["comment","── Records and Code, components of their own ──────────────────────────────",[],[]],
 
@@ -154136,7 +153918,7 @@
 "view and leaves as ?view=docs&tab=<section> with that key."
 ],[],[]],
 
-["comment","Categories became Zoning on 2026-12-17; its old address still opens it.",[],[]],
+["comment","Zoning, once Categories, gave way to Classes on 2026-12-30.",[],[]],
 
 ["comment","Skills left Map › Harness for the Context view on 2026-12-16.",[],[]],
 
