@@ -3727,7 +3727,7 @@ function app(){
       this.signIn();
     }
     if (Alpine.store('browser').repo !== repo || (ref && Alpine.store('browser').ref !== ref)){
-      try { await repoEl.__repo.pickByName(repo, { ...(ref && { ref }), still: () => this._browserAsk === ask }); }
+      try { await repoEl.__repo.pickByName(repo, { ...(ref && { ref }), ...(repo === this.DEFAULT_REPO && { defaultRef: 'main' }), still: () => this._browserAsk === ask }); }
       catch(e){ notify(this.openRepoError(repo, e)); }
     }
   },

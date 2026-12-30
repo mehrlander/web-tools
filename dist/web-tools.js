@@ -48714,19 +48714,26 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
       async pickByName(fullName, opts = {}) {\n\
-        let target = null;\n\
-        try {\n\
-          target = await job('open ' + fullName, () => this.gh.req('/repos/' + fullName, { quiet: true }));\n\
-        } catch (e) { note(e, fullName + ' is opened without its facts, on ' + (opts.ref || 'main')); }\n\
-        if (!target) {\n\
-          const [login, name] = fullName.split('/');\n\
-          target = { full_name: fullName, name, owner: { login },\n\
-                     default_branch: opts.ref || 'main', private: false };\n\
+        const [login, name] = fullName.split('/'), still = () => !opts.still || opts.still();\n\
+        const bare = { full_name: fullName, name, owner: { login }, default_branch: opts.defaultRef || opts.ref || 'main', private: false };\n\
+        const read = job('open ' + fullName, () => this.gh.req('/repos/' + fullName, { quiet: true }))\n\
+          .catch(e => note(e, fullName + ' is opened without its facts, on ' + (opts.ref || 'main')));\n\
+        if (!opts.defaultRef) {\n\
+          const target = await read || bare;\n\
+          if (!still()) return null;\n\
+          await this.pick(target, opts);\n\
+          return target;\n\
         }\n\
-        if (opts.still && !opts.still()) return null;\n\
-        await this.pick(target, opts);\n\
-        return target;\n\
+        await this.pick(bare, opts);\n\
+        read.then(r => {\n\
+          if (!r || !still() || this.repo !== fullName) return;\n\
+          if (r.full_name !== fullName || r.default_branch !== opts.defaultRef) return this.pick(r, opts);\n\
+          this.repoObj = Alpine.store('browser').repoObj = r;\n\
+        });\n\
+        return bare;\n\
       },\n\
 \n\
       async saveToken() {\n\
@@ -80716,7 +80723,7 @@ window.FabTuck = {\n\
 \n\
   function front(text) {\n\
     const d = data(text);\n\
-    if (d) return fromData(d).front;\n\
+    if (d) return frontOf(d);\n\
     const m = String(text ?? '').replace(/\\r\\n/g, '\\n').match(/^---\\n([\\s\\S]*?)\\n---\\n/);\n\
     if (!m) return null;\n\
     return Object.fromEntries(m[1].split('\\n').filter((l) => l.includes(':'))\n\
@@ -80796,7 +80803,7 @@ window.FabTuck = {\n\
   }\n\
 \n\
   function parse(name, text, dir = DIR) {\n\
-    const d = data(text), k = front(text);\n\
+    const d = data(text), k = d ? frontOf(d) : front(text);\n\
     if (!k || !k.id) return null;\n\
     const s = d ? {} : sections(text);\n\
     const log = d ? null : items(s['Progress log']).at(-1), end = d?.log?.at(-1);\n\
@@ -80881,9 +80888,11 @@ window.FabTuck = {\n\
     const t = String(text || ''), out = new Map();\n\
     const add = (repo, n) => { const k = repo + '#' + n; if (!out.has(k)) out.set(k, { repo, n: +n }); };\n\
     for (const m of t.matchAll(/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/pull\\/(\\d+)/g)) add(m[1], m[2]);\n\
-    for (const m of t.matchAll(/(?:^|[\\s(`[])(?:([\\w.-]+)\\/)?([\\w.-]+)#(\\d+)\\b/g)) {\n\
-      if (/^(?:issue|pr|pull)$/i.test(m[2])) continue;\n\
-      add((m[1] || 'mehrlander') + '/' + m[2], m[3]);\n\
+\n\
+    for (const h of t.matchAll(/#(\\d+)\\b/g)) {\n\
+      const m = /(?:^|[\\s(`[])(?:([\\w.-]+)\\/)?([\\w.-]+)$/.exec(t.slice(Math.max(0, h.index - 160), h.index));\n\
+      if (!m || /^(?:issue|pr|pull)$/i.test(m[2])) continue;\n\
+      add((m[1] || 'mehrlander') + '/' + m[2], h[1]);\n\
     }\n\
     return [...out.values()];\n\
   }\n\
@@ -81227,6 +81236,7 @@ window.FabTuck = {\n\
     return d && typeof d.id === 'string' ? d : null;\n\
   }\n\
   const FRONT = ['id', 'title', 'name', 'status', 'opened', 'closed', 'program', 'origin', 'initiative', 'branch', 'subject'];\n\
+  const frontOf = (d) => Object.fromEntries(FRONT.filter((k) => d[k]).map((k) => [k, d[k]]));\n\
  \n\
   const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);\n\
   const dataText = (d) => [...strings(d), ...(d.related || []).map((x) => '[' + (x.label || '') + '](' + (x.href || '') + ')')].join('\\n');\n\
@@ -81256,7 +81266,7 @@ window.FabTuck = {\n\
       prs: prRefs(x.text + '\\n' + (x.next || '')), qs: x.questions || [] }));\n\
     const at = lastNext(log);\n\
     return {\n\
-      front: Object.fromEntries(FRONT.filter((k) => d[k]).map((k) => [k, d[k]])), id: d.id, title: d.title || d.id, status: d.status || '', goal: d.goal || '', intro: d.intro || '',\n\
+      front: frontOf(d), id: d.id, title: d.title || d.id, status: d.status || '', goal: d.goal || '', intro: d.intro || '',\n\
       questions, positions, decisions, landing, related, log, next: at < 0 ? null : { ...log[at], at, last: log.at(-1).date || log[at].date },\n\
       prior: d.background || '', standing: d.standing || null, other: d.other || [], isData: true,\n\
       sessions: [...new Set([...sessionRefs(all), ...positions.flatMap((p) => p.by), ...many('log').map((x) => x.session).filter(Boolean)])],\n\
