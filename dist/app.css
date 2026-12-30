@@ -6666,9 +6666,6 @@
   .min-w-\[4ch\] {
     min-width: 4ch;
   }
-  .min-w-\[5rem\] {
-    min-width: 5rem;
-  }
   .min-w-\[6\.5rem\] {
     min-width: 6.5rem;
   }
@@ -13312,14 +13309,6 @@
         background-color: color-mix(in oklab, var(--color-violet-500) 20%, transparent);
       }
     }
-    .hover\:bg-warning\/10:hover {
-      background-color: var(--color-warning);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-warning\/10:hover {
-        background-color: color-mix(in oklab, var(--color-warning) 10%, transparent);
-      }
-    }
     .hover\:bg-warning\/20:hover {
       background-color: var(--color-warning);
     }
@@ -13399,9 +13388,6 @@
     }
     .hover\:text-success:hover {
       color: var(--color-success);
-    }
-    .hover\:text-warning:hover {
-      color: var(--color-warning);
     }
     .hover\:underline:hover {
       text-decoration-line: underline;
@@ -14734,9 +14720,6 @@
     }
     .lg\:ml-auto {
       margin-left: auto;
-    }
-    .lg\:block {
-      display: block;
     }
     .lg\:flex {
       display: flex;
