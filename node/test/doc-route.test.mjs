@@ -408,6 +408,16 @@ test('CI fails a pull request whose document another branch holds, unless a comm
   } finally { s.done(); }
 });
 
+test('CI fails a pull request it could not compare with its base', () => {
+  const s = sandbox();
+  try {
+    const r = s.run(['--ci', 'origin/nope', 'HEAD', '--branch', 'claude/work']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /::error::Could not compare origin\/nope and HEAD/);
+    assert.equal(s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']).status, 0, 'one with nothing changed still passes');
+  } finally { s.done(); }
+});
+
 test('a branch-free held release flags duplicate edits and suggests --replaces', () => {
   const s = sandbox({
     seed: { [DOC]: 'x' },
