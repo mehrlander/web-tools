@@ -114,8 +114,7 @@ test('Inquiries lists the open records whose next step names the role, and Sessi
 });
 
 test("a row opens its role's page, an address from before opens it too, and closing it marks the row", async () => {
-  const p = await open(store(ROLES), '#open=bach'), d = p.data();
-  await until(() => $$('[data-at="standing-role"]').length, 'the page the address names');
+  const { p } = await role('#open=bach'), d = p.data();
   assert.equal(d.role, 'bach');
   await p.tap($$('[aria-label="All standing sessions"]')[0]);
   await until(() => !d.role && !window.location.hash, 'the list again');

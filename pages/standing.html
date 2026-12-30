@@ -372,7 +372,7 @@
       roleOptions() {
         const name = this.role;
         return { role: this.programs.find(p => p.program === name), programs: this.programs, rows: this.rows, ...this.place,
-                 onPlace: (at) => { try { history.replaceState(history.state, '', this.followed = this.hashOf(name, at)); } catch {} }, onBack: () => this.closeRole() };
+                 onPlace: (at) => { if (this.role === name) try { history.replaceState(history.state, '', this.followed = this.hashOf(name, at)); } catch {} }, onBack: () => this.closeRole() };
       },
       glyph(state) { return window.ClosingState?.GLYPH?.[state] || (state ? '•' : ''); },
       // A closing line as written, its bold lead kept apart so it can stay bold.
