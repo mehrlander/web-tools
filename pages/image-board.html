@@ -331,7 +331,7 @@
     put('head', `
       <div class="flex items-center gap-2 px-4 py-2">
         <div data-row class="flex min-w-0 items-center gap-1.5 overflow-x-auto">
-          ${S.queries.map(q => `<span class="badge badge-ghost h-8 shrink-0 gap-0 whitespace-nowrap p-0"><a href="#q-${esc(q)}" data-jump="${esc(q)}" class="py-1.5 pl-3 pr-1">${esc(q)}</a><button type="button" data-drop="${esc(q)}" aria-label="Remove ${esc(q)}" class="grid h-8 w-7 cursor-pointer place-items-center hover:text-primary"><i class="ph ph-x text-xs"></i></button></span>`).join('')}
+          ${S.queries.map(q => `<span class="badge badge-ghost h-8 shrink-0 gap-0 whitespace-nowrap p-0"><a href="#q-${esc(q)}" data-jump="${esc(q)}" class="py-1.5 pl-3 pr-1">${esc(q)}</a><button type="button" data-drop="${esc(q)}" aria-label="Remove ${esc(q)}" class="grid h-8 w-7 cursor-pointer place-items-center hover:text-primary"><i class="ph ph-minus-circle text-xs"></i></button></span>`).join('')}
         </div>
         <form id="add" class="join shrink-0"><input name="q" placeholder="Add a word" aria-label="Add a word" class="input input-sm join-item w-28 max-sm:text-base"><button class="btn btn-sm btn-square join-item" aria-label="Add"><i class="ph ph-plus"></i></button></form>
         ${sources('ml-auto max-sm:hidden')}
