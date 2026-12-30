@@ -56,6 +56,7 @@
   {
    "key": "lib",
    "path": "dist/web-tools.js",
+   "later": "dist/web-tools-later.js",
    "label": "The whole library's pre-build"
   }
  ],
@@ -3111,12 +3112,12 @@
    "layer": "scaffolding",
    "family": "loader",
    "lines": 333,
-   "bytes": 20158,
+   "bytes": 20169,
    "tests": 7,
    "bundle": {
     "lib": {
-     "raw": 13463,
-     "gz": 4940
+     "raw": 13476,
+     "gz": 4942
     }
    }
   },
@@ -3256,7 +3257,7 @@
    "family": "shared:both",
    "lines": 4856,
    "bytes": 260723,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "lib": {
      "raw": 129700,
@@ -8282,13 +8283,13 @@
    "path": "lib/start.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 53,
-   "bytes": 2798,
+   "lines": 58,
+   "bytes": 3194,
    "tests": 9,
    "bundle": {
     "lib": {
-     "raw": 1325,
-     "gz": 727
+     "raw": 1561,
+     "gz": 818
     }
    }
   },
@@ -8557,9 +8558,9 @@
    "path": "node/build/build-lib.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 131,
-   "bytes": 6328,
-   "tests": 2,
+   "lines": 156,
+   "bytes": 8660,
+   "tests": 3,
    "invocation": "npm:build:lib"
   },
   {
@@ -8567,7 +8568,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 79,
-   "bytes": 4453,
+   "bytes": 4480,
    "tests": 1,
    "invocation": "npm:build:pages-css"
   },
@@ -8586,7 +8587,7 @@
    "family": "scripts:node/build",
    "lines": 107,
    "bytes": 5770,
-   "tests": 3,
+   "tests": 4,
    "invocation": "imported"
   },
   {
@@ -8603,7 +8604,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 296,
-   "bytes": 18463,
+   "bytes": 18490,
    "tests": 4,
    "invocation": "npm:code-map"
   },
