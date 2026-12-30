@@ -399,14 +399,12 @@ agents,memory,recorded,,none,column,yes,user;project;local,,label,"a definition'
 agents,called_by,recorded,,none,column,no,,,value,"the skills whose text names the definition as the agent to run, semicolon-separated; the gate requires each to name it. Blank where no skill does, and on an inline reader, whose id gives its skill"
 agents,role,recorded,,value,column,yes,,,value,"what the agent does, in one or two sentences a reader can act on"
 peeves,name,recorded,,value,column,yes,,,value,"the peeve in a few words, the label a row shows before its statement is opened"
-peeves,area,recorded,,value,column,yes,writing;naming;chat-reply;questions;reporting;process;git-pr;page-design;code,,label,the kind of work the peeve is about
+peeves,area,recorded,,value,column,yes,writing;process;page-design;code,,label,the kind of work the peeve is about
 peeves,peeve,recorded,,value,column,yes,,,value,"the behavior, stated so a reviewer can check a piece of work against it"
 peeves,look_for,recorded,,value,column,yes,,,value,"what tripping the peeve looks like in the work: the words, classes or moves a reviewer would find"
 peeves,owner,recorded,,counted,column,yes,,,value,"the document or check that already states the rule, when one does; that owner's wording governs and the row only points at it"
 peeves,detector,recorded,,value,column,yes,reader;lint;hook;measure,,label,"what catches a trip: a reader's judgment, a script, a hook at edit or commit time, or the page measures"
 peeves,sessions,recorded,,value,column,yes,,,value,"roughly how many recorded sessions show the owner making the correction, summed across the readers that mined them; an order of magnitude, not a count to compare closely"
-peeves,status,recorded,,value,column,yes,active;guidance,,label,active peeves appear in one list; guidance is contextual; merged rows inherit their target status
-peeves,merged_into,recorded,,counted,column,yes,,peeves,locator,"the retained peeve ID that receives examples, references and evidence from this row; a merged row stays available by its original ID"
 css-baseline,declarations,computed,python/css-blocks.py,value,column,yes,,,value,the most unexempt hand-written declarations the file may carry; --write lowers it to the measurement and never raises it
 dropped-reads,dropped,computed,node/build/dropped-reads.mjs,value,column,yes,,,value,"the most catches that drop a failed read the file may hold; the commit hook lowers it to the count, and it is never raised"
 unmarked-content,why,recorded,,value,column,yes,,,value,"what draws the place, or how it is opened, that leaves it without a mark; a place that is marked loses its row"

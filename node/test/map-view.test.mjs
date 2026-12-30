@@ -79,19 +79,18 @@ test('a route counts its artifacts by kind, and only the plugin route has record
   } finally { data.reachRepos = old; }
 });
 
-test('Peeves declares stable page and selected-item note subjects, including merged IDs', () => {
+test('Peeves declares stable page and selected-item note subjects', () => {
   const old = { mapTab: data.mapTab, peevesReg: data.peevesReg, peeveSel: data.peeveSel };
   try {
     data.mapTab = 'peeves';
     data.peevesReg = [
-      { id: 'P33', name: 'Reinventing the wheel', status: 'active', merged_into: '' },
-      { id: 'P45', name: 'Reuse components', status: 'active', merged_into: 'P33' },
+      { id: 'wheel', name: 'Reinventing the wheel' },
+      { id: 'waste', name: 'Wasted space' },
     ];
-    data.peeveSel = 'P33';
+    data.peeveSel = 'wheel';
     assert.equal(data.about.subject.about, 'mehrlander/web-tools:docs/map-tabs.csv#peeves');
-    assert.equal(data.about.selection.label, 'P33 · Reinventing the wheel');
-    assert.equal(data.about.selection.about, 'mehrlander/web-tools:skills/peeves/peeves.csv#P33');
-    assert.ok(data.about.selection.aliases.includes('mehrlander/web-tools:skills/peeves/peeves.csv#P45'));
+    assert.equal(data.about.selection.label, 'p:wheel · Reinventing the wheel');
+    assert.equal(data.about.selection.about, 'mehrlander/web-tools:skills/peeves/peeves.csv#wheel');
     data.mapTab = 'skills';
     assert.equal(data.about.selection, null, 'a hidden list cannot supply the selected subject');
   } finally { Object.assign(data, old); }
@@ -1619,82 +1618,73 @@ test('Peeves searches the real list and preserves repository identity in its ref
   const before = data.peeveQ;
   try {
     data.peeveQ = 'accordions';
-    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['P52']);
+    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['expanders']);
     data.peeveQ = 'no-such-peeve';
     assert.equal(data.peeveRows.length, 0);
-    const source = data.peeveReference(data.peevesReg.find(p => p.id === 'P02'));
-    assert.equal(source.repo, 'mehrlander/home');
+    const source = data.peeveReference(data.peevesReg.find(p => p.id === 'bloat'));
+    assert.equal(source.repo, 'mehrlander/web-tools');
     assert.equal(source.path, 'CLAUDE.md');
     assert.equal(source.href, 'https://github.com/' + source.repo + '/blob/main/CLAUDE.md');
-    const hub = data.peeveReference(data.peevesReg.find(p => p.id === 'P42'));
+    const hub = data.peeveReference(data.peevesReg.find(p => p.id === 'prose'));
     assert.equal(hub.repo, 'mehrlander/web-tools');
     assert.equal(hub.path, 'skills/html-style/SKILL.md');
-    assert.equal(data.peeveReference(data.peevesReg.find(p => p.id === 'P52')), null);
+    assert.equal(data.peeveReference(data.peevesReg.find(p => p.id === 'expanders')), null);
   } finally { data.peeveQ = before; }
 });
 
 test('A peeve detail labels references without claiming resolution and escapes source text', async () => {
   await data.loadPeeves();
-  const p = data.peevesReg.find(p => p.id === 'P42');
+  const p = data.peevesReg.find(p => p.id === 'prose');
   const html = data.peeveCard({ ...p, peeve: '<img src=x onerror=alert(1)>' });
   assert.match(html, /References/);
   assert.match(html, /data-peeve-ref="skills\/html-style\/SKILL.md"/);
   assert.match(html, /&lt;img/);
   assert.doesNotMatch(html, /<img|written in|aria-expanded|unaddressed/);
   await data.loadPropsReg();
-  const alone = data.peevesReg.find(r => !r.merged_into && !data.peevesReg.some(x => x.merged_into === r.id));
+  const alone = data.peevesReg.find(r => r.id === 'expanders');
   const was = alone.detector, checked = by => { alone.detector = by; return data.peeveCard(alone).match(/Checked by<\/h3><div[^>]*>([^<]*)</)?.[1]; };
   assert.deepEqual(['reader', 'hook', 'measure'].map(checked), [undefined, 'Hook', 'Measure'], 'a check that is no reader is named');
   alone.detector = was;
 });
 
-test('Peeves presents the reviewed list and resolves merged IDs through their retained entry', async () => {
+test('Peeves presents the flat slug list across four areas', async () => {
   await data.loadPeeves();
   const before = data.peeveQ;
   try {
     data.peeveQ = '';
-    const active = [...window.Csv.rows(readFileSync(path.join(repoRoot, 'skills/peeves/peeves.csv'), 'utf8'))].filter(p => p.status === 'active' && !p.merged_into);
-    assert.deepEqual(Array.from(data.peeveRows, p => p.id).sort(), active.map(p => p.id).sort(), 'one row an active peeve, a merged one under what it joined');
+    const all = [...window.Csv.rows(readFileSync(path.join(repoRoot, 'skills/peeves/peeves.csv'), 'utf8'))];
+    assert.deepEqual(Array.from(data.peeveRows, p => p.id).sort(), all.map(p => p.id).sort(), 'one row per peeve');
     const groups = data.peeveGroups;
+    assert.equal(groups.length, 4, 'four areas');
     assert.deepEqual(Array.from(groups.flatMap(g => g.rows), p => p.id), Array.from(data.peeveRows, p => p.id), 'the areas hold every row once, in the list\'s order');
     for (const g of groups) assert.deepEqual(Array.from(g.rows, p => p.n), Array.from(g.rows, p => p.n).sort((a, b) => b - a), 'most sessions first in ' + g.area);
-    assert.equal(data.peeveRows.find(p => p.id === 'P10').name, 'Term loading');
-    assert.equal(data.peeveRows.find(p => p.id === 'P23').name, 'Missing links');
-    assert.equal(data.peeveRows.find(p => p.id === 'P22').name, 'Raw options');
-    assert.equal(data.peeveRows.find(p => p.id === 'P16').name, 'Subtle veering');
-    assert.equal(data.peeveRows.find(p => p.id === 'P36').name, 'Micromanaged handoffs');
-    assert.match(data.peeveRows.find(p => p.id === 'P16').peeve, /discover the departure later/);
-    data.peeveQ = 'P45';
-    assert.deepEqual(Array.from(data.peeveRows, p => [p.id, p.name]), [['P33', 'Reinventing the wheel']]);
+    assert.equal(data.peeveRows.find(p => p.id === 'load').name, 'Term loading');
+    assert.equal(data.peeveRows.find(p => p.id === 'links').name, 'Missing links');
+    assert.equal(data.peeveRows.find(p => p.id === 'options').name, 'Raw options');
+    assert.equal(data.peeveRows.find(p => p.id === 'veer').name, 'Unapproved veering');
+    assert.match(data.peeveRows.find(p => p.id === 'veer').peeve, /different direction/);
+    data.peeveQ = 'p:wheel';
+    assert.deepEqual(Array.from(data.peeveRows, p => [p.id, p.name]), [['wheel', 'Reinventing the wheel']]);
     const html = data.peeveCard(data.peeveRows[0]);
     assert.match(html, /skills\/html-style\/SKILL.md/);
-    assert.match(html, /Combined entries/);
     assert.match(html, /a one-off control where a kit exists/);
-    const spacing = data.peeveCard(data.peevesReg.find(p => p.id === 'P44'));
+    assert.doesNotMatch(html, /Combined entries/);
+    const spacing = data.peeveCard(data.peevesReg.find(p => p.id === 'waste'));
     assert.equal((spacing.match(/data-peeve-ref="skills\/html-style\/SKILL.md"/g) || []).length, 1);
-    assert.doesNotMatch(spacing, /the reading-column hook refuses/);
-    data.peeveQ = 'page-design';
-    assert.ok(data.peeveRows.some(p => p.id === 'P33'), 'an absorbed area finds its retained entry');
-    data.peeveQ = 'P11';
-    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['P10']);
-    data.peeveQ = 'P03';
-    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['P10'], 'the old jargon ID still finds Term loading');
-    data.peeveQ = 'P46';
-    assert.equal(data.peeveRows.length, 0, 'guidance remains outside the short list');
-    data.peeveQ = 'Shallow defense';
-    assert.match(data.peeveRows[0].peeve, /justification and still be bad/);
+    data.peeveQ = 'register';
+    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['load']);
   } finally { data.peeveQ = before; }
 });
 
-test('a consolidation combines private quotes from original IDs once and escapes their text', async () => {
+test('source quotes deduplicate and escape their text', async () => {
   await data.loadPeeves();
   const previous = data.peeveQuotes;
   const quote = { quote: '<script>source correction</script>', session: '2026-10-27-deadbeef', short: 'deadbeef' };
   try {
-    data.peeveQuotes = { P23: [quote], P24: [quote, { ...quote, quote: 'A second correction.' }] };
-    const html = data.peeveCard(data.peevesReg.find(p => p.id === 'P23'));
+    data.peeveQuotes = { links: [quote, quote, { ...quote, quote: 'A second correction.' }] };
+    const html = data.peeveCard(data.peevesReg.find(p => p.id === 'links'));
     assert.equal((html.match(/source correction/g) || []).length, 1);
-    assert.match(html, /data-peeve-source="P24"/);
+    assert.match(html, /data-peeve-source="links"/);
     assert.match(html, /A second correction/);
     assert.match(html, /&lt;script&gt;/);
     assert.doesNotMatch(html, /<script>/);
