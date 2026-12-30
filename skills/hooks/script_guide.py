@@ -6,6 +6,8 @@
     x.py --help             what the script does, and its commands
     x.py <command> --help   that command alone
 
+A script with no commands has every row under *.
+
 Columns: command (* for the whole script), name, required, text. A name is an
 argument, with `required` yes or no, or one of does, run, prints, changes and
 refuses, with `required` blank.
@@ -34,8 +36,8 @@ def text(script, command="*"):
         if r["name"] in LABELS and not r["required"]:
             out += ["", f"{LABELS[r['name']]}: {r['text']}"]
     if command == "*":
-        out += listed("Commands", [(c, t) for c, t in does.items() if c != "*"])
-        out += ["", f"For one command: {name} <command> --help"]
+        if others := [(c, t) for c, t in does.items() if c != "*"]:
+            out += [*listed("Commands", others), "", f"For one command: {name} <command> --help"]
     return "\n".join(out)
 
 
@@ -46,7 +48,7 @@ def answer(script, argv=None):
     try:
         known = {r["command"] for r in read(script)}
         words = next((a for a in argv if a in known), "*")
-        if words == "*" and argv[0] not in ("-h", "--help") and not argv[0].startswith("-"):
+        if words == "*" and known != {"*"} and argv[0] not in ("-h", "--help") and not argv[0].startswith("-"):
             return  # a command the guide does not cover answers for itself
         print(text(script, words))
     except (OSError, KeyError):

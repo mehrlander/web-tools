@@ -1,0 +1,37 @@
+command,name,required,text
+*,does,,"Makes and checks look links. A look link opens a page at one place in it, or takes the reader through several with a note at each, which is a walkthrough."
+*,run,,"From the root of a web-tools checkout, since a page is named by its path from there. For a walkthrough, the usual order is anchors, save, test."
+*,changes,,Only save changes anything shared: it commits and pushes one file in looks/ on web-tools-private main. test writes its pictures to a local folder.
+anchors,does,,"Lists a page's anchors, the names a link can land on, those in the components it mounts included."
+anchors,page,yes,"The page's file, such as pages/branch.html."
+anchors,--json,no,"Print all that was read from the page as JSON, with the steps of its walkthroughs."
+anchors,prints,,"A name on each line, then its kind. Every other command takes the name without the kind. A name ending in * is the start of names the page completes when it runs."
+check,does,,Checks that every walkthrough stop and every data-at-open in a page's source names an anchor there.
+check,pages,yes,One or more page files.
+check,prints,,"A line for each that does not, with exit status 1. Nothing, where all do."
+make,does,,Prints a link that is carried whole in the address and stored nowhere.
+make,page,yes,The file of the page the link opens.
+make,--show,no,"The anchor to land on. A link takes one of --show, --tap, --walkthrough and --steps, or --intro alone."
+make,--tap,no,The anchor of a control the reader is asked to tap.
+make,--walkthrough,no,The name of a walkthrough the page itself declares.
+make,--steps,no,"The stops, as a JSON list of 1 to 50 objects. Each has at, an anchor, or say, a note of 500 characters at most, or both. An anchor on another page is written page!anchor. tap, true or a label, asks for a tap. mark is a badge of three characters at most in place of the stop's number."
+make,--say,no,The note beside --show or --tap. It is dropped without one of them.
+make,--intro,no,A message shown before anything is marked.
+make,prints,,"The part of the address after the #, without the #. npm run showing takes it after --at."
+make,refuses,,"An anchor the page does not declare, or a CSS selector without css: before it. An anchor only the running page can settle passes with a note: one that starts text: or css:, or any on a page that names its anchors by script."
+save,does,,"Checks a walkthrough, stores it, and prints a short link to it."
+save,steps,no,"A JSON file of stops, in the form make --steps takes. With - or no file, the script reads standard input."
+save,--page,yes,"The page it opens on, by its address from the site root, such as pages/branch.html or app/?view=map."
+save,--intro,no,A message shown before the first stop.
+save,--session,no,"The session that made it, by local or claude.ai id, where that is not this one."
+save,--branch,no,"The branch whose work it shows, where that is not the branch checked out here."
+save,--pr,no,The number of the pull request it shows.
+save,--dry-run,no,"Check the stops and print both links, but store nothing. The short link then finds no walkthrough."
+save,prints,,"The short link, then a long one that holds every stop and needs no GitHub token to open. test takes the id after look= in the short one."
+save,refuses,,"A stop that is not on its page, a key other than at, say, page, mark and tap, or a page that takes no look links. Where the push fails, it prints only the long link, to stderr, marked as not stored."
+test,does,,"Opens a link on the published site, in a headless browser the size of a phone, and goes through its stops."
+test,target,yes,"The id of a saved walkthrough, or a look link in quotes."
+test,--out,no,"The folder for the pictures and report.json. Without it, node/.preview/walkthrough-<id>/."
+test,--wait,no,The most seconds a stop's page may take to load. 40 unless given.
+test,prints,,"For each stop, whether its page loaded and its target was found and marked. The exit status is 1 where a stop failed, and 2 where nothing could be tested."
+test,refuses,,"To run where Playwright is not installed, which npm run setup does, or a link outside the Web Tools site."

@@ -1,0 +1,24 @@
+command,name,required,text
+*,does,,"Finds inquiry records on a subject, lists where records disagree with GitHub, and says who takes each next step."
+*,run,,"In a web-tools-private checkout, or beside one. --root and --json go before the command."
+*,changes,,No record. pending --main moves the checkout's origin/main.
+*,--root,no,"The folder that holds inquiries/, where it is not found from here."
+*,--json,no,Print the result as JSON. It has no effect on mint.
+*,refuses,,"A place with no inquiries/ folder, with exit status 2. There mint only warns, and prints an id it could compare with none."
+related,does,,"Ranks the records that match the terms, best match first."
+related,terms,yes,"One or more. A term with a slash or a file extension is a path. Digits, with or without #, are a web-tools pull request. Anything else is looked for in each record's title, goal and Related section, and a phrase needs quotes."
+related,prints,,"Each record's score, id, status and title, and under them what matched."
+state,does,,"Lists the problems of each open record, then every draft and every seed with its age."
+state,--days,no,How many days old the last log entry may be before the record is called stale. 3 unless given.
+state,--offline,no,"Skip the checks on pull requests and branches, which ask GitHub."
+state,--today,no,"The date that ages are counted to, as YYYY-MM-DD, in place of today's."
+state,prints,,"One line a problem, opened by its kind: goal, next, stale, date, heading, pr, branch, link, reciprocal or call."
+mint,does,,Prints a new record id for a record written by hand. inquiry.py new makes its own.
+mint,slug,yes,Lower-case words or numbers joined by single hyphens.
+mint,prints,,"The slug, a hyphen, and six random letters and digits. No record in the checkout has that id."
+pending,does,,"Lists what waits on a session: the drafts of a program it keeps, then the open records whose next step names it or its role."
+pending,session,yes,"The session's claude.ai id, not its local one, with or without session_ or cse_ before it."
+pending,--today,no,"The date, as YYYY-MM-DD, that the age of a draft is counted to."
+pending,--main,no,"Read the records on origin/main in place of the working tree. It fetches first, but waits no more than two seconds in all, and otherwise reads main as last fetched."
+pending,prints,,"One line a record, with its id, title and status. Nothing, where nothing waits."
+queue,does,,"Groups the next steps of open records by who takes each, with the longest list first."
