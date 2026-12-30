@@ -73,6 +73,11 @@
           "text": "No prose"
         },
         {
+          "id": "2-both",
+          "field": "asks",
+          "text": "Said by both: let the page's structure explain it."
+        },
+        {
           "id": "asks-full-2",
           "field": "asks",
           "variant": "full",

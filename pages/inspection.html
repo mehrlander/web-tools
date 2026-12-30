@@ -498,8 +498,8 @@
       const whole = VARIANTS ? os.filter(o => !VARIANTS.some(v => v.variant === o.variant)) : os;
       return `<section data-field="${esc(f.field)}" aria-label="${esc(f.label || f.field)}" class="border-b border-base-200 ${pad} py-2.5 ${across}">
           <h4 class="pb-0.5 text-sm leading-6 font-semibold ${VARIANTS ? 'text-base-content' : 'text-base-content/65'} @2xl:w-32 @2xl:flex-none @2xl:pt-1">${esc(f.label || f.field)}</h4>
-          ${!VARIANTS || whole.length ? `<div class="${cell}">${list(whole)}</div>` : `<div class="flex min-w-0 flex-1 flex-col gap-2 @2xl:flex-row @2xl:gap-6">${VARIANTS.map((v, i) =>
-            `<div class="${cell}">${vname(v, i, '@2xl:hidden')}${list(vs(v))}</div>`).join('')}</div>`}</section>`;
+          <div class="flex min-w-0 flex-1 flex-col gap-2">${!VARIANTS || whole.length ? `<div class="min-w-0">${list(whole)}</div>` : ''}${VARIANTS && (!os.length || whole.length < os.length) ? `<div class="flex flex-col gap-2 @2xl:flex-row @2xl:gap-6">${VARIANTS.map((v, i) =>
+            `<div class="${cell}">${vname(v, i, '@2xl:hidden')}${list(vs(v))}</div>`).join('')}</div>` : ''}</div></section>`;
     }).join('');
   }
 
