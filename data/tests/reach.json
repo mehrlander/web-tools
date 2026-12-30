@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "de6e41b756e9fddd94fad52b1f1a92ce7f466b39",
-    "head_sha": "de6e41b756e9fddd94fad52b1f1a92ce7f466b39",
+    "checkout_sha": "8d95b0a1fa2c4701a307849fb1ffd2f6261ce812",
+    "head_sha": "8d95b0a1fa2c4701a307849fb1ffd2f6261ce812",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-30T10:13:50.921Z",
+  "finished_at": "2026-12-30T10:14:36.535Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -599,7 +599,7 @@
       "path": "node/test/activity-crawl-failures.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5500,
+      "elapsed_ms": 5600,
       "files": [
         "node/repo-root.mjs",
         "node/test/activity-crawl-failures.test.mjs",
@@ -615,7 +615,7 @@
       "path": "node/test/activity-crawl-run.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 100,
       "files": [
         "node/repo-root.mjs",
         "node/test/activity-crawl-run.test.mjs",
@@ -1944,7 +1944,7 @@
       "path": "node/test/alpine-load.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 700,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -1965,7 +1965,7 @@
       "path": "node/test/anchors.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "docs/commit-rules.csv",
         "lib/kits/csv.js",
@@ -1987,7 +1987,7 @@
       "path": "node/test/annotate-faults.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -2024,7 +2024,7 @@
       "path": "node/test/annotate-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -2100,7 +2100,7 @@
       "path": "node/test/annotate.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 10800,
+      "elapsed_ms": 10600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -2139,7 +2139,7 @@
       "path": "node/test/app-css.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1400,
       "files": [
         "app/index.html",
         "dist/app-css.json",
@@ -2201,7 +2201,7 @@
       "path": "node/test/app-dock.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1100,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -2256,7 +2256,7 @@
       "path": "node/test/app-look-address.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 700,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -2313,7 +2313,7 @@
       "path": "node/test/app-new-count.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 700,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -2420,7 +2420,7 @@
       "path": "node/test/app-routes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1600,
       "files": [
         "app/index.html",
         "data/comments/web-tools.json",
@@ -2880,7 +2880,7 @@
       "path": "node/test/app-session-topics-redirect.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 100,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -2929,7 +2929,7 @@
       "path": "node/test/app-typeahead.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1000,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -3456,7 +3456,7 @@
       "path": "node/test/app-view-inherit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -3513,7 +3513,7 @@
       "path": "node/test/approve-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -3553,7 +3553,7 @@
       "path": "node/test/apps.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 1000,
       "files": [
         "app/index.html",
         "docs/apps.csv",
@@ -3598,7 +3598,7 @@
       "path": "node/test/assistant-mark.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "AGENTS.md",
         "GEMINI.md",
@@ -4168,7 +4168,7 @@
       "path": "node/test/audit-payload.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 600,
+      "elapsed_ms": 900,
       "files": [
         "node/repo-root.mjs",
         "node/test/audit-payload.test.mjs",
@@ -4835,7 +4835,7 @@
       "path": "node/test/blobless-store-writes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 1200,
       "files": [
         "node/repo-root.mjs",
         "node/test/blobless-store-writes.test.mjs",
@@ -5021,6 +5021,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
@@ -5093,6 +5094,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -5129,6 +5131,7 @@
         "skills/in-flight/in-flight.py",
         "skills/inquiries",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -5420,7 +5423,7 @@
       "path": "node/test/bound-boolean-attrs.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 800,
       "files": [
         "node/repo-root.mjs",
         "node/test/bound-boolean-attrs.test.mjs",
@@ -5436,7 +5439,7 @@
       "path": "node/test/branch-brief-address.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2800,
+      "elapsed_ms": 2700,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/branch-brief.js",
@@ -5477,7 +5480,7 @@
       "path": "node/test/branch-brief-cards.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/branch-brief.js",
@@ -5519,7 +5522,7 @@
       "path": "node/test/branch-brief-groups.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 6700,
+      "elapsed_ms": 6600,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/branch-brief.js",
@@ -5628,7 +5631,7 @@
       "path": "node/test/branch-brief-hosted.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5200,
+      "elapsed_ms": 5000,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/branch-brief.js",
@@ -5668,7 +5671,7 @@
       "path": "node/test/branch-brief-look.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3200,
+      "elapsed_ms": 3100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/branch-brief.js",
@@ -5714,7 +5717,7 @@
       "path": "node/test/branch-brief-notes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/branch-brief.js",
@@ -5756,7 +5759,7 @@
       "path": "node/test/branch-brief-subject.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3300,
+      "elapsed_ms": 3500,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/branch-brief.js",
@@ -5831,7 +5834,7 @@
       "path": "node/test/branch-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -5954,7 +5957,7 @@
       "path": "node/test/browser-checks-parse.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 700,
       "files": [
         ".git",
         "app/index.html",
@@ -6392,7 +6395,7 @@
       "path": "node/test/browser-perf.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 0,
+      "elapsed_ms": 100,
       "files": [
         "lib/kits/browser-perf.js",
         "node/build/kit-shim.mjs",
@@ -6409,7 +6412,7 @@
       "path": "node/test/build-scripts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3300,
+      "elapsed_ms": 3600,
       "files": [
         ".github/workflows/refresh-derived.yml",
         "app/index.html",
@@ -6504,7 +6507,7 @@
       "path": "node/test/bundle-comments.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 7200,
+      "elapsed_ms": 7300,
       "files": [
         "dist/app.js",
         "dist/budget-lens.js",
@@ -6932,7 +6935,7 @@
       "path": "node/test/bundle-defer.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2900,
+      "elapsed_ms": 2800,
       "files": [
         "app/index.html",
         "dist/app.js",
@@ -7943,7 +7946,7 @@
       "path": "node/test/call-answers-unread.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/inquiries.js",
@@ -8094,7 +8097,7 @@
       "path": "node/test/cat-map-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -8218,7 +8221,7 @@
       "path": "node/test/cdn-ref-newest.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
@@ -8306,7 +8309,7 @@
       "path": "node/test/chat-render-raw-turns.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -8373,7 +8376,7 @@
       "path": "node/test/chat-results-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -8414,7 +8417,7 @@
       "path": "node/test/check-names.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1200,
       "files": [
         "node/repo-root.mjs",
         "node/test/check-names.test.mjs",
@@ -8430,7 +8433,7 @@
       "path": "node/test/checkout-setup.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 16000,
+      "elapsed_ms": 17300,
       "files": [
         "node/repo-root.mjs",
         "node/test/checkout-setup.test.mjs",
@@ -8446,7 +8449,7 @@
       "path": "node/test/citations-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 2600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -8485,7 +8488,7 @@
       "path": "node/test/cite-links.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3200,
+      "elapsed_ms": 3500,
       "files": [
         "docs/CONVERSATION.md",
         "docs/subjects.csv",
@@ -8591,6 +8594,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
@@ -8668,6 +8672,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -8704,6 +8709,7 @@
         "skills/in-flight/in-flight.py",
         "skills/inquiries",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -9846,7 +9852,7 @@
       "path": "node/test/claude-md.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 0,
       "files": [
         "CLAUDE.md",
         "node/repo-root.mjs",
@@ -9860,7 +9866,7 @@
       "path": "node/test/clipboard-one-owner.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -10997,7 +11003,7 @@
       "path": "node/test/cm6-load.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 0,
       "files": [
         "lib/kits/cm6-merge.js",
         "lib/kits/cm6.js",
@@ -11012,7 +11018,7 @@
       "path": "node/test/code-doc.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -11047,7 +11053,7 @@
       "path": "node/test/code-layers.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 800,
       "files": [
         "node/repo-root.mjs",
         "node/test/code-layers.test.mjs"
@@ -11520,7 +11526,7 @@
       "path": "node/test/comment-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 12400,
+      "elapsed_ms": 12000,
       "files": [
         "app/index.html",
         "archive/AlpineComponents/CommitDisplay.js",
@@ -13221,6 +13227,7 @@
         "node/test/scanner-changed.test.mjs",
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -13768,6 +13775,7 @@
         "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr_cache.py",
         "skills/hooks/reading-column.py",
+        "skills/hooks/script_guide.py",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/standing-compact-window.py",
@@ -13818,7 +13826,7 @@
       "path": "node/test/commit-consent.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 2400,
       "files": [
         "node/repo-root.mjs",
         "node/test/commit-consent.test.mjs",
@@ -13835,7 +13843,7 @@
       "path": "node/test/commit-rules.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "console/suite.js",
         "data/code-map/web-tools.json",
@@ -14295,7 +14303,7 @@
       "path": "node/test/components-index.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 900,
       "files": [
         "app/index.html",
         "data/ui-units/units.csv",
@@ -15418,6 +15426,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -15853,7 +15862,7 @@
       "path": "node/test/compress-panels.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/compress-input-cm.js",
         "lib/alpineComponents/compress-output.js",
@@ -15891,7 +15900,7 @@
       "path": "node/test/compression.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -15924,7 +15933,7 @@
       "path": "node/test/concept-index.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2200,
       "files": [
         "node/test/concept-index.test.mjs",
         "node/test/scratch-git.mjs"
@@ -15939,7 +15948,7 @@
       "path": "node/test/config-form.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1500,
       "files": [
         "docs/manifest-fields.csv",
         "lib/alpineComponents/config.js",
@@ -15979,7 +15988,7 @@
       "path": "node/test/config-strict-save.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 700,
       "files": [
         "lib/alpineComponents/config.js",
         "lib/alpineComponents/fab.js",
@@ -16014,7 +16023,7 @@
       "path": "node/test/connected-web.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         ".github/workflows/connected-web.yml",
         "node/repo-root.mjs",
@@ -16033,7 +16042,7 @@
       "path": "node/test/connection-index.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 100,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -16149,7 +16158,7 @@
       "path": "node/test/console-scan.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1200,
       "files": [
         "console/base.js",
         "console/mods/census.js",
@@ -16204,7 +16213,7 @@
       "path": "node/test/console-suite.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 1900,
       "files": [
         "console/base.js",
         "console/mods/census.js",
@@ -16279,7 +16288,7 @@
       "path": "node/test/content-index.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 200,
       "files": [
         "lib/kits/content-index.js",
         "lib/kits/file-index.js",
@@ -16531,7 +16540,7 @@
       "path": "node/test/counter.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/counter.js",
         "lib/alpineComponents/fab.js",
@@ -16700,7 +16709,7 @@
       "path": "node/test/csv-census.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3500,
+      "elapsed_ms": 3700,
       "files": [
         ".githooks/pre-commit",
         "docs/commit-rules.csv",
@@ -18172,6 +18181,7 @@
         "node/test/scanner-changed.test.mjs",
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -18637,7 +18647,7 @@
       "path": "node/test/data-view-host.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/data-view.js",
@@ -18677,7 +18687,7 @@
       "path": "node/test/data-wireframe.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -19183,7 +19193,7 @@
       "path": "node/test/dead-family.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1300,
       "files": [
         "node/repo-root.mjs",
         "node/test/dead-family.test.mjs"
@@ -19198,7 +19208,7 @@
       "path": "node/test/dead-links-captures.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2200,
+      "elapsed_ms": 2300,
       "files": [
         "node/repo-root.mjs",
         "node/test/dead-links-captures.test.mjs"
@@ -19214,7 +19224,7 @@
       "path": "node/test/dead-links-skills.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         "node/repo-root.mjs",
         "node/test/dead-links-skills.test.mjs",
@@ -19245,7 +19255,7 @@
       "path": "node/test/deck-entry-parity.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/fab.js",
@@ -19377,7 +19387,7 @@
       "path": "node/test/default-bundle.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 800,
       "files": [
         "app/index.html",
         "docs/CONVERSATION.md",
@@ -19492,7 +19502,7 @@
       "path": "node/test/default-files-hint.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "node/repo-root.mjs",
         "node/test/default-files-hint.test.mjs",
@@ -19509,7 +19519,7 @@
       "path": "node/test/demonstration-pivot.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2200,
       "files": [
         "docs/examples/demonstration-workbooks.xlsx",
         "node/test/demonstration-pivot.test.mjs"
@@ -19528,7 +19538,7 @@
       "path": "node/test/derived-artifacts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4200,
+      "elapsed_ms": 4700,
       "files": [
         "node/repo-root.mjs",
         "node/test/derived-artifacts.test.mjs"
@@ -19543,7 +19553,7 @@
       "path": "node/test/derived-csv-merge.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3400,
+      "elapsed_ms": 4000,
       "files": [
         "docs/aims-reading.csv",
         "docs/doc-versions.csv",
@@ -19568,7 +19578,7 @@
       "path": "node/test/desktop-workflow.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         ".github/workflows/desktop.yml",
         "node/repo-root.mjs",
@@ -19582,7 +19592,7 @@
       "path": "node/test/diagram-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 1900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -19628,7 +19638,7 @@
       "path": "node/test/dictate-keeps.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 6600,
+      "elapsed_ms": 7000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -19726,7 +19736,7 @@
       "path": "node/test/dictate.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -19760,7 +19770,7 @@
       "path": "node/test/diff-tool-engine.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -19798,7 +19808,7 @@
       "path": "node/test/doc-authors.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         ".git",
         "lib/alpineComponents/fab.js",
@@ -19832,7 +19842,7 @@
       "path": "node/test/doc-catalog.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 400,
       "files": [
         "node/repo-root.mjs",
         "node/test/doc-catalog.test.mjs",
@@ -19895,7 +19905,7 @@
       "path": "node/test/doc-growth.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         "node/repo-root.mjs",
         "node/test/doc-growth.test.mjs",
@@ -19912,7 +19922,7 @@
       "path": "node/test/doc-hold-script.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 13300,
+      "elapsed_ms": 16000,
       "files": [
         "node/repo-root.mjs",
         "node/test/doc-hold-script.test.mjs",
@@ -19979,7 +19989,7 @@
       "path": "node/test/doc-overlap.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1100,
       "files": [
         "AGENTS.md",
         "CLAUDE.md",
@@ -20251,7 +20261,7 @@
       "path": "node/test/doc-reads-keep.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4300,
+      "elapsed_ms": 4500,
       "files": [
         "node/repo-root.mjs",
         "node/test/doc-reads-keep.test.mjs",
@@ -20302,7 +20312,7 @@
       "path": "node/test/doc-route.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 7000,
+      "elapsed_ms": 8900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -20327,7 +20337,7 @@
       "path": "node/test/doc-versions.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 6800,
+      "elapsed_ms": 9700,
       "files": [
         ".githooks/pre-merge-commit",
         "docs/commit-rules.csv",
@@ -20420,7 +20430,7 @@
       "path": "node/test/docs-held.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5500,
+      "elapsed_ms": 6300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/docs-held.js",
@@ -20577,7 +20587,7 @@
       "path": "node/test/docs-unified.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 6600,
+      "elapsed_ms": 7200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/docs-held.js",
@@ -20667,7 +20677,7 @@
       "path": "node/test/docx.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -20731,7 +20741,7 @@
       "path": "node/test/dome-loop.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 2100,
       "files": [
         "node/test/dome-loop.test.mjs",
         "node/test/scratch-git.mjs"
@@ -20747,7 +20757,7 @@
       "path": "node/test/drag-splitter-bounds.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -20781,7 +20791,7 @@
       "path": "node/test/drag-splitter-component.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/drag-splitter.js",
         "lib/alpineComponents/fab.js",
@@ -21555,7 +21565,7 @@
       "path": "node/test/dropped-reads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3200,
+      "elapsed_ms": 3400,
       "files": [
         "app/index.html",
         "docs/dropped-reads.csv",
@@ -22079,7 +22089,7 @@
       "path": "node/test/entities-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 1800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -22161,7 +22171,7 @@
       "path": "node/test/estate-activity-progress.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -22424,7 +22434,7 @@
       "path": "node/test/estate-chats-retry.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/chats-view.js",
@@ -22479,7 +22489,7 @@
       "path": "node/test/estate-created-lists.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3300,
+      "elapsed_ms": 3500,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -22574,7 +22584,7 @@
       "path": "node/test/estate-default-files.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -22738,7 +22748,7 @@
       "path": "node/test/estate-freshness.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -22793,7 +22803,7 @@
       "path": "node/test/estate-gemini.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -22849,7 +22859,7 @@
       "path": "node/test/estate-hub-lists.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -22930,7 +22940,7 @@
       "path": "node/test/estate-jots.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -22970,7 +22980,7 @@
       "path": "node/test/estate-lazy-panes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2300,
+      "elapsed_ms": 2500,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -23026,7 +23036,7 @@
       "path": "node/test/estate-list-detail.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 12800,
+      "elapsed_ms": 13600,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -23070,7 +23080,7 @@
       "path": "node/test/estate-list-edit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 1900,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -23110,7 +23120,7 @@
       "path": "node/test/estate-list-failures.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2400,
+      "elapsed_ms": 2700,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -23154,7 +23164,7 @@
       "path": "node/test/estate-lists-tabs.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1300,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -23218,7 +23228,7 @@
       "path": "node/test/estate-notes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -23260,7 +23270,7 @@
       "path": "node/test/estate-open-branches.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -23313,7 +23323,7 @@
       "path": "node/test/estate-open-row.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3000,
+      "elapsed_ms": 3400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -23372,7 +23382,7 @@
       "path": "node/test/estate-pane-search.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/chats-view.js",
@@ -23428,7 +23438,7 @@
       "path": "node/test/estate-parts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2200,
+      "elapsed_ms": 2300,
       "files": [
         "app/index.html",
         "dist/app.js",
@@ -23864,7 +23874,7 @@
       "path": "node/test/estate-ping.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -23947,7 +23957,7 @@
       "path": "node/test/estate-read-failure.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 2000,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/compactions.js",
@@ -24007,7 +24017,7 @@
       "path": "node/test/estate-rows.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -24063,7 +24073,7 @@
       "path": "node/test/estate-screen-words.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1500,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -24121,7 +24131,7 @@
       "path": "node/test/estate-search.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -24217,7 +24227,7 @@
       "path": "node/test/estate-session-hidden.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -24272,7 +24282,7 @@
       "path": "node/test/estate-session-list.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -24324,7 +24334,7 @@
       "path": "node/test/estate-session-rail.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3300,
+      "elapsed_ms": 3900,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -24379,7 +24389,7 @@
       "path": "node/test/estate-session-scope.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -24434,7 +24444,7 @@
       "path": "node/test/estate-session-table.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2500,
+      "elapsed_ms": 2800,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -24565,7 +24575,7 @@
       "path": "node/test/estate-sessions.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4100,
+      "elapsed_ms": 4900,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -24623,7 +24633,7 @@
       "path": "node/test/estate-snags.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -24664,7 +24674,7 @@
       "path": "node/test/estate-standing-sessions.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 3100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/estate.js",
@@ -24720,7 +24730,7 @@
       "path": "node/test/estate-todo-checkoff.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -24760,7 +24770,7 @@
       "path": "node/test/estate-unfiled.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -24888,7 +24898,7 @@
       "path": "node/test/fab-bottom.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4700,
+      "elapsed_ms": 5400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-matters.js",
@@ -24960,7 +24970,7 @@
       "path": "node/test/fab-capture.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -25093,7 +25103,7 @@
       "path": "node/test/fab-components.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -25157,7 +25167,7 @@
       "path": "node/test/fab-finds-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2200,
+      "elapsed_ms": 2400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-finds.js",
@@ -25232,7 +25242,7 @@
       "path": "node/test/fab-floor-body.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -25294,7 +25304,7 @@
       "path": "node/test/fab-floor-branches.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2800,
+      "elapsed_ms": 3600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -25365,7 +25375,7 @@
       "path": "node/test/fab-floor-dock.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2300,
+      "elapsed_ms": 2800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-finds.js",
@@ -25441,7 +25451,7 @@
       "path": "node/test/fab-floor-lists.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4700,
+      "elapsed_ms": 7800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-finds.js",
@@ -25521,7 +25531,7 @@
       "path": "node/test/fab-focus-zoom.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 0,
+      "elapsed_ms": 100,
       "files": [
         "lib/alpineComponents/fab.js",
         "node/repo-root.mjs",
@@ -25535,7 +25545,7 @@
       "path": "node/test/fab-guide.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2900,
+      "elapsed_ms": 4400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -25599,7 +25609,7 @@
       "path": "node/test/fab-inline-surface.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -25662,7 +25672,7 @@
       "path": "node/test/fab-kits.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5400,
+      "elapsed_ms": 7100,
       "files": [
         "app/index.html",
         "dist/app.js",
@@ -26097,7 +26107,7 @@
       "path": "node/test/fab-layers.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3700,
+      "elapsed_ms": 4100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -26160,7 +26170,7 @@
       "path": "node/test/fab-link-drop.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4900,
+      "elapsed_ms": 5100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -26224,7 +26234,7 @@
       "path": "node/test/fab-look-loops.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -26286,7 +26296,7 @@
       "path": "node/test/fab-menu.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 8600,
+      "elapsed_ms": 10000,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -26355,7 +26365,7 @@
       "path": "node/test/fab-newer.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 2800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27015,7 +27025,7 @@
       "path": "node/test/fab-pad.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5100,
+      "elapsed_ms": 5400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27079,7 +27089,7 @@
       "path": "node/test/fab-page-pill.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27144,7 +27154,7 @@
       "path": "node/test/fab-pages-review.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27211,7 +27221,7 @@
       "path": "node/test/fab-prompts-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3100,
+      "elapsed_ms": 3700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-prompts.js",
@@ -27285,7 +27295,7 @@
       "path": "node/test/fab-questions-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 2300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-questions.js",
@@ -27359,7 +27369,7 @@
       "path": "node/test/fab-radial.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5600,
+      "elapsed_ms": 6500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27423,7 +27433,7 @@
       "path": "node/test/fab-search-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3200,
+      "elapsed_ms": 3800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27491,7 +27501,7 @@
       "path": "node/test/fab-select.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3100,
+      "elapsed_ms": 3500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27557,7 +27567,7 @@
       "path": "node/test/fab-signals.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 3200,
       "files": [
         "docs/fab-signals.csv",
         "docs/favicons/fab/frisbee.svg",
@@ -27626,7 +27636,7 @@
       "path": "node/test/fab-stage-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2100,
       "files": [
         "lib/alpineComponents/drag-splitter.js",
         "lib/alpineComponents/drop-zone.js",
@@ -27705,7 +27715,7 @@
       "path": "node/test/fab-subject-actions.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27768,7 +27778,7 @@
       "path": "node/test/fab-text.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4700,
+      "elapsed_ms": 5600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27835,7 +27845,7 @@
       "path": "node/test/fab-threads-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 2400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-threads.js",
@@ -27906,7 +27916,7 @@
       "path": "node/test/fab-top-mode.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -27969,7 +27979,7 @@
       "path": "node/test/fab-toss.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3600,
+      "elapsed_ms": 4000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -28035,7 +28045,7 @@
       "path": "node/test/fab-tuck.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2800,
+      "elapsed_ms": 3200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -28099,7 +28109,7 @@
       "path": "node/test/failed-read-writes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -29244,7 +29254,7 @@
       "path": "node/test/file-correspondence.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -29294,7 +29304,7 @@
       "path": "node/test/file-deck.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4600,
+      "elapsed_ms": 4700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -29355,7 +29365,7 @@
       "path": "node/test/file-retrieval.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 700,
       "files": [
         "node/repo-root.mjs",
         "node/test/file-retrieval.test.mjs",
@@ -29374,7 +29384,7 @@
       "path": "node/test/file-review-card.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2200,
+      "elapsed_ms": 2500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/file-review.js",
@@ -29509,7 +29519,7 @@
       "path": "node/test/findings-answered-call.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "node/repo-root.mjs",
         "node/test/findings-answered-call.test.mjs",
@@ -29525,7 +29535,7 @@
       "path": "node/test/findings-shallow.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 1200,
       "files": [
         "node/repo-root.mjs",
         "node/test/findings-shallow.test.mjs",
@@ -29599,7 +29609,7 @@
       "path": "node/test/findings.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -29639,7 +29649,7 @@
       "path": "node/test/finds.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 2900,
       "files": [
         "node/repo-root.mjs",
         "node/test/finds.test.mjs"
@@ -29655,7 +29665,7 @@
       "path": "node/test/floor-anatomy-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2900,
+      "elapsed_ms": 3100,
       "files": [
         "docs/floor-anatomy.csv",
         "lib/alpineComponents/fab.js",
@@ -29695,7 +29705,7 @@
       "path": "node/test/floor-anatomy.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         ".git",
         "data/ui-units/codes.csv",
@@ -29864,7 +29874,7 @@
       "path": "node/test/floor-new-destinations.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -29932,7 +29942,7 @@
       "path": "node/test/floor-new-reads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3900,
+      "elapsed_ms": 4600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -30006,7 +30016,7 @@
       "path": "node/test/floor-page-reads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -30077,7 +30087,7 @@
       "path": "node/test/floor-parts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2300,
+      "elapsed_ms": 2400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-finds.js",
@@ -30157,7 +30167,7 @@
       "path": "node/test/floor-session.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1900,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -30246,7 +30256,7 @@
       "path": "node/test/floor-tab-reads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 2900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/floor-finds.js",
@@ -30330,7 +30340,7 @@
       "path": "node/test/form-fillings.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
@@ -30566,7 +30576,7 @@
       "path": "node/test/format-records.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         ".claude-plugin/marketplace.json",
         ".claude/settings.json",
@@ -30695,7 +30705,7 @@
       "path": "node/test/formats-registry.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         ".claude-plugin/marketplace.json",
         ".claude/settings.json",
@@ -32614,6 +32624,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -33213,6 +33224,7 @@
         "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr_cache.py",
         "skills/hooks/reading-column.py",
+        "skills/hooks/script_guide.py",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/standing-compact-window.py",
@@ -33261,7 +33273,7 @@
       "path": "node/test/generated-merge.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2000,
       "files": [
         "dist/app.js",
         "dist/budget-lens.js",
@@ -33687,7 +33699,7 @@
       "path": "node/test/gh-ago.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -33859,7 +33871,7 @@
       "path": "node/test/gh-boot-look.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "lib/gh-boot.js",
         "node/repo-root.mjs",
@@ -33874,7 +33886,7 @@
       "path": "node/test/gh-boot-page-loads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 2100,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -34357,7 +34369,7 @@
       "path": "node/test/gh-boot-pageboot.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 900,
       "files": [
         "README.md",
         "lib/gh-boot.js",
@@ -34379,7 +34391,7 @@
       "path": "node/test/gh-graphql-partial.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -34506,7 +34518,7 @@
       "path": "node/test/git-attributes-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 400,
       "files": [
         ".gitattributes",
         "lib/alpineComponents/fab.js",
@@ -34535,7 +34547,7 @@
       "path": "node/test/git-change.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -34564,7 +34576,7 @@
       "path": "node/test/git-gh.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 800,
       "files": [
         "lib/gh-api.js",
         "lib/gh-fetch.js",
@@ -34604,7 +34616,7 @@
       "path": "node/test/gitattributes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         ".git",
         "docs/commit-rules.csv",
@@ -34646,7 +34658,7 @@
       "path": "node/test/github-links.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 0,
+      "elapsed_ms": 100,
       "files": [
         "lib/kits/github-links.js",
         "lib/kits/repo-address.js",
@@ -34661,7 +34673,7 @@
       "path": "node/test/glossary.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 0,
+      "elapsed_ms": 100,
       "files": [
         "docs/CONSTELLATION.md",
         "docs/CONVERSATION.md",
@@ -34726,7 +34738,7 @@
       "path": "node/test/grid-detail.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -35371,7 +35383,7 @@
       "path": "node/test/headlines.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2500,
+      "elapsed_ms": 2600,
       "files": [
         ".git",
         "lib/alpineComponents/fab.js",
@@ -35450,7 +35462,7 @@
       "path": "node/test/held-doc.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -35488,7 +35500,7 @@
       "path": "node/test/held-edits-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -35557,7 +35569,7 @@
       "path": "node/test/held-edits.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3000,
+      "elapsed_ms": 3800,
       "files": [
         "node/repo-root.mjs",
         "node/test/held-edits.test.mjs",
@@ -35574,7 +35586,7 @@
       "path": "node/test/held-records-unread.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 10400,
+      "elapsed_ms": 10500,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/docs-held.js",
@@ -35687,7 +35699,7 @@
       "path": "node/test/here-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1300,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -36175,7 +36187,7 @@
       "path": "node/test/here-stored-size.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/here-view.js",
@@ -36212,7 +36224,7 @@
       "path": "node/test/hidden-text.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 0,
+      "elapsed_ms": 100,
       "files": [
         "node/render/hidden-text.mjs",
         "node/test/hidden-text.test.mjs"
@@ -36423,7 +36435,7 @@
       "path": "node/test/icon-families.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1400,
       "files": [
         ".web-tools.json",
         "data/checks-reading/explanations.csv",
@@ -36628,7 +36640,7 @@
       "path": "node/test/idea-board-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -36710,7 +36722,7 @@
       "path": "node/test/idle-prod.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 6600,
+      "elapsed_ms": 7400,
       "files": [
         "node/repo-root.mjs",
         "node/test/idle-prod.test.mjs",
@@ -36727,7 +36739,7 @@
       "path": "node/test/image-board-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -36769,7 +36781,7 @@
       "path": "node/test/in-flight.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4000,
+      "elapsed_ms": 4800,
       "files": [
         "node/repo-root.mjs",
         "node/test/in-flight.test.mjs",
@@ -36786,7 +36798,7 @@
       "path": "node/test/index-seeds.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "lib/kits/content-index.js",
         "lib/kits/doc-index.js",
@@ -36866,7 +36878,7 @@
       "path": "node/test/inquiries-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -36972,7 +36984,7 @@
       "path": "node/test/inquiry-check.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2800,
+      "elapsed_ms": 3000,
       "files": [
         "lib/kits/inquiry-records.js",
         "lib/kits/repo-address.js",
@@ -37018,7 +37030,7 @@
       "path": "node/test/inquiry-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2400,
+      "elapsed_ms": 2500,
       "files": [
         ".git",
         "lib/alpine-bundle.js",
@@ -37077,7 +37089,7 @@
       "path": "node/test/inquiry-pending-hook.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3700,
+      "elapsed_ms": 4000,
       "files": [
         "lib/kits/inquiry-records.js",
         "lib/kits/repo-address.js",
@@ -37140,7 +37152,7 @@
       "path": "node/test/inspection-board.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -37234,7 +37246,7 @@
       "path": "node/test/intents.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 0,
       "files": [
         "CLAUDE.md",
         "courier/README.md",
@@ -37273,7 +37285,7 @@
       "path": "node/test/invoke-default.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "docs/CONVERSATION.md",
         "docs/QUALIFIED-WRITING.md",
@@ -37296,7 +37308,7 @@
       "path": "node/test/invoke-session-logging.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 400,
       "files": [
         "node/repo-root.mjs",
         "node/test/invoke-session-logging.test.mjs",
@@ -37313,7 +37325,7 @@
       "path": "node/test/joined-reads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 600,
+      "elapsed_ms": 400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -37406,7 +37418,7 @@
       "path": "node/test/jsdom-window-close.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4700,
+      "elapsed_ms": 4900,
       "files": [
         "node/repo-root.mjs",
         "node/test/jsdom-window-close.test.mjs"
@@ -37421,7 +37433,7 @@
       "path": "node/test/json-explorer.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -37972,7 +37984,7 @@
       "path": "node/test/kept-days.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/traffic-view.js",
@@ -38016,7 +38028,7 @@
       "path": "node/test/kept-files.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2200,
+      "elapsed_ms": 2300,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -38434,7 +38446,7 @@
       "path": "node/test/kept-folders.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3100,
+      "elapsed_ms": 3200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -38464,7 +38476,7 @@
       "path": "node/test/kept-views.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3500,
+      "elapsed_ms": 3800,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/docs-held.js",
@@ -39909,6 +39921,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -40594,7 +40607,7 @@
       "path": "node/test/kits-register.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 1900,
       "files": [
         "app/index.html",
         "dist/app.js",
@@ -41022,7 +41035,7 @@
       "path": "node/test/land-parity.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -41055,7 +41068,7 @@
       "path": "node/test/land.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -41772,7 +41785,7 @@
       "path": "node/test/launcher-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         "bookmarklets/popup-launcher.js",
         "lib/alpineComponents/fab.js",
@@ -41816,7 +41829,7 @@
       "path": "node/test/lenovo-map-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1800,
       "files": [
         "lib/alpineComponents/diagram-map.js",
         "lib/alpineComponents/fab.js",
@@ -42285,7 +42298,7 @@
       "path": "node/test/lifetimes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 2200,
       "files": [
         "data/checks-reading/explanations.csv",
         "docs/CONVERSATION.md",
@@ -42380,7 +42393,7 @@
       "path": "node/test/lineup.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -42475,7 +42488,7 @@
       "path": "node/test/linked-swiper.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -42531,7 +42544,7 @@
       "path": "node/test/links-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2900,
+      "elapsed_ms": 2700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -42607,7 +42620,7 @@
       "path": "node/test/list-filter.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/find-pill.js",
@@ -42679,7 +42692,7 @@
       "path": "node/test/live-budget.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "node/render/api-tally.mjs",
         "node/render/live-budget.mjs",
@@ -42729,7 +42742,7 @@
       "path": "node/test/local-merge-refresh.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 700,
       "files": [
         ".githooks/pre-merge-commit",
         "lib/kits/csv.js",
@@ -42749,7 +42762,7 @@
       "path": "node/test/local-work.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/local-work.js",
@@ -42787,7 +42800,7 @@
       "path": "node/test/look-covered-target.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -42820,7 +42833,7 @@
       "path": "node/test/look-dock-floor.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -42882,7 +42895,7 @@
       "path": "node/test/look-framed.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -42915,7 +42928,7 @@
       "path": "node/test/look-link.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 11300,
+      "elapsed_ms": 11100,
       "files": [
         "app/index.html",
         "archive/PagePreview.html",
@@ -43249,7 +43262,7 @@
       "path": "node/test/look-navigate.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -43285,7 +43298,7 @@
       "path": "node/test/look-report.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -43318,7 +43331,7 @@
       "path": "node/test/look-source.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -43360,7 +43373,7 @@
       "path": "node/test/look-store.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2600,
+      "elapsed_ms": 2900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/looks.js",
@@ -43440,7 +43453,7 @@
       "path": "node/test/machine-paths.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 2000,
       "files": [
         "node/repo-root.mjs",
         "node/test/machine-paths.test.mjs",
@@ -43551,7 +43564,7 @@
       "path": "node/test/main-only-files.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 30300,
+      "elapsed_ms": 30700,
       "files": [
         ".claude-plugin/marketplace.json",
         ".claude/environment-setup.sh",
@@ -46088,6 +46101,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -46772,6 +46786,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
@@ -46831,6 +46846,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -46863,6 +46879,7 @@
         "skills/in-flight/in-flight-strings.csv",
         "skills/in-flight/in-flight.py",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -46961,7 +46978,7 @@
       "path": "node/test/manifest-registry.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 100,
       "files": [
         ".git",
         ".web-tools.json",
@@ -46987,7 +47004,7 @@
       "path": "node/test/map-classes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2200,
+      "elapsed_ms": 2100,
       "files": [
         "data/checks-reading/explanations.csv",
         "docs/CONVERSATION.md",
@@ -47081,7 +47098,7 @@
       "path": "node/test/map-configs-share.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 9500,
+      "elapsed_ms": 10100,
       "files": [
         ".web-tools.json",
         "docs/map-tabs.csv",
@@ -47168,7 +47185,7 @@
       "path": "node/test/map-connections.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 9800,
+      "elapsed_ms": 11100,
       "files": [
         ".web-tools.json",
         "docs/map-tabs.csv",
@@ -47259,7 +47276,7 @@
       "path": "node/test/map-context.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 13300,
+      "elapsed_ms": 14100,
       "files": [
         "data/checks-reading/explanations.csv",
         "docs/CONVERSATION.md",
@@ -47357,7 +47374,7 @@
       "path": "node/test/map-data-census.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 9900,
+      "elapsed_ms": 10100,
       "files": [
         "data/documents/paths.csv",
         "data/documents/tree.json",
@@ -47448,7 +47465,7 @@
       "path": "node/test/map-deployment.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1500,
       "files": [
         ".web-tools.json",
         "docs/credentials.csv",
@@ -47539,7 +47556,7 @@
       "path": "node/test/map-draws-once.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         ".web-tools.json",
         "data/ui-units/coded.csv",
@@ -47631,7 +47648,7 @@
       "path": "node/test/map-federated.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3300,
+      "elapsed_ms": 3600,
       "files": [
         ".web-tools.json",
         "archive/skills/archive.csv",
@@ -47817,7 +47834,7 @@
       "path": "node/test/map-frame.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 11000,
+      "elapsed_ms": 11200,
       "files": [
         ".web-tools.json",
         "docs/fab-signals.csv",
@@ -47917,7 +47934,7 @@
       "path": "node/test/map-names.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/map-aims.js",
@@ -47972,7 +47989,7 @@
       "path": "node/test/map-one-file.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 44700,
+      "elapsed_ms": 48600,
       "files": [
         ".claude-plugin/marketplace.json",
         ".claude/environment-setup.sh",
@@ -50509,6 +50526,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -51193,6 +51211,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
@@ -51252,6 +51271,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -51284,6 +51304,7 @@
         "skills/in-flight/in-flight-strings.csv",
         "skills/in-flight/in-flight.py",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -51507,7 +51528,7 @@
       "path": "node/test/map-opens-once.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 32400,
+      "elapsed_ms": 34900,
       "files": [
         ".web-tools.json",
         "archive/skills/archive.csv",
@@ -51634,7 +51655,7 @@
       "path": "node/test/map-overview.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4600,
+      "elapsed_ms": 4900,
       "files": [
         ".web-tools.json",
         "data/ui-units/codes.csv",
@@ -51726,7 +51747,7 @@
       "path": "node/test/map-part-state.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 15500,
+      "elapsed_ms": 17600,
       "files": [
         ".web-tools.json",
         "app/index.html",
@@ -51801,6 +51822,7 @@
         "lib/f000.js",
         "lib/f001.js",
         "lib/f003.js",
+        "lib/f077.js",
         "lib/f078.js",
         "lib/f079.js",
         "lib/f080.js",
@@ -51854,6 +51876,7 @@
         "lib/f000.js",
         "lib/f001.js",
         "lib/f003.js",
+        "lib/f077.js",
         "lib/f078.js",
         "lib/f079.js",
         "lib/f080.js",
@@ -51877,7 +51900,7 @@
       "path": "node/test/map-parts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 600,
       "files": [
         "app/index.html",
         "dist/app.js",
@@ -52307,7 +52330,7 @@
       "path": "node/test/map-research.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2400,
+      "elapsed_ms": 2600,
       "files": [
         ".web-tools.json",
         "data/documents/paths.csv",
@@ -52542,7 +52565,7 @@
       "path": "node/test/map-shows.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 11600,
+      "elapsed_ms": 11800,
       "files": [
         ".github/workflows/test.yml",
         ".web-tools.json",
@@ -52646,7 +52669,7 @@
       "path": "node/test/map-skills.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4300,
+      "elapsed_ms": 4200,
       "files": [
         ".web-tools.json",
         "docs/map-tabs.csv",
@@ -52741,7 +52764,7 @@
       "path": "node/test/map-tab-reads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 24000,
+      "elapsed_ms": 25900,
       "files": [
         ".github/workflows/test.yml",
         ".web-tools.json",
@@ -52869,7 +52892,7 @@
       "path": "node/test/map-tabs.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5900,
+      "elapsed_ms": 5800,
       "files": [
         ".gitattributes",
         ".github/workflows/scheduled-tasks.yml",
@@ -53017,7 +53040,7 @@
       "path": "node/test/map-test-execution.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5500,
+      "elapsed_ms": 6300,
       "files": [
         ".github/workflows/test.yml",
         ".web-tools.json",
@@ -53120,7 +53143,7 @@
       "path": "node/test/map-test-lenovo-jobs.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4000,
+      "elapsed_ms": 4900,
       "files": [
         "data/checks-reading/explanations.csv",
         "data/documents/paths.csv",
@@ -53307,7 +53330,7 @@
       "path": "node/test/map-ui-units.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 8500,
+      "elapsed_ms": 9300,
       "files": [
         ".web-tools.json",
         "data/ui-units/codes.csv",
@@ -53492,7 +53515,7 @@
       "path": "node/test/map-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 14200,
+      "elapsed_ms": 15400,
       "files": [
         ".web-tools.json",
         "app/index.html",
@@ -53672,7 +53695,7 @@
       "path": "node/test/map-watch.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2100,
       "files": [
         ".web-tools.json",
         "docs/machines.csv",
@@ -53789,7 +53812,7 @@
       "path": "node/test/markdown-sanitize.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -54370,7 +54393,7 @@
       "path": "node/test/markup-nesting.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2200,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -54938,7 +54961,7 @@
       "path": "node/test/matter-docket.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -54978,7 +55001,7 @@
       "path": "node/test/matter-shared-release.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 2200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/matter-brief.js",
@@ -55018,7 +55041,7 @@
       "path": "node/test/matters-store.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5700,
+      "elapsed_ms": 7100,
       "files": [
         ".git",
         "lib/alpineComponents/fab.js",
@@ -55062,7 +55085,7 @@
       "path": "node/test/mcp-link-safe.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         "docs/CONVERSATION.md",
         "node/repo-root.mjs",
@@ -55115,7 +55138,7 @@
       "path": "node/test/md-doc.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1100,
       "files": [
         "AGENTS.md",
         "CLAUDE.md",
@@ -55492,7 +55515,7 @@
       "path": "node/test/md-edit-editors.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2400,
+      "elapsed_ms": 2500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -55534,7 +55557,7 @@
       "path": "node/test/md-edit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4600,
+      "elapsed_ms": 4700,
       "files": [
         "docs/APP.md",
         "docs/README.md",
@@ -55617,7 +55640,7 @@
       "path": "node/test/md-redline.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -55653,7 +55676,7 @@
       "path": "node/test/md-surface.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 24000,
+      "elapsed_ms": 24700,
       "files": [
         "AGENTS.md",
         "CLAUDE.md",
@@ -56003,7 +56026,7 @@
       "path": "node/test/md-tracked-items.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -56084,7 +56107,7 @@
       "path": "node/test/md-unwrap.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "AGENTS.md",
         "CLAUDE.md",
@@ -56440,7 +56463,7 @@
       "path": "node/test/md-variants.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -56478,7 +56501,7 @@
       "path": "node/test/mention.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -56515,7 +56538,7 @@
       "path": "node/test/merge-gate.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3000,
+      "elapsed_ms": 3600,
       "files": [
         "node/repo-root.mjs",
         "node/test/merge-gate.test.mjs",
@@ -58248,6 +58271,7 @@
         "node/test/scanner-changed.test.mjs",
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -58819,6 +58843,7 @@
         "skills/hooks/reading-column-guard.sh",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
@@ -58898,7 +58923,7 @@
       "path": "node/test/notes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 3600,
       "files": [
         ".claude-plugin/marketplace.json",
         "docs/portable.csv",
@@ -58938,7 +58963,7 @@
       "path": "node/test/one-escape-helper.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents",
@@ -59671,7 +59696,7 @@
       "path": "node/test/outposts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         ".claude/environment-setup.sh",
         "docs/account-skills.csv",
@@ -59721,7 +59746,7 @@
       "path": "node/test/page-chain.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -59832,7 +59857,7 @@
       "path": "node/test/page-design-loop.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "node/repo-root.mjs",
         "node/test/page-design-loop.test.mjs",
@@ -61008,6 +61033,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -61707,7 +61733,7 @@
       "path": "node/test/pages-shots-select.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         ".git",
         "lib/kits/csv.js",
@@ -61732,7 +61758,7 @@
       "path": "node/test/pages-view-filter.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3000,
+      "elapsed_ms": 3100,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -61775,7 +61801,7 @@
       "path": "node/test/panel-tip-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -61807,7 +61833,7 @@
       "path": "node/test/partial-fetches.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1300,
       "files": [
         "node/repo-root.mjs",
         "node/test/partial-fetches.test.mjs",
@@ -61843,7 +61869,7 @@
       "path": "node/test/paste-session-branch.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 200,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -61893,7 +61919,7 @@
       "path": "node/test/path-picker.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -61930,7 +61956,7 @@
       "path": "node/test/pdf-find.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -62021,7 +62047,7 @@
       "path": "node/test/pdf-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -62054,7 +62080,7 @@
       "path": "node/test/peek.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 2800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -62106,7 +62132,7 @@
       "path": "node/test/persistence.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -62132,7 +62158,7 @@
       "path": "node/test/personas-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -62178,7 +62204,7 @@
       "path": "node/test/picture-scripts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4600,
+      "elapsed_ms": 5200,
       "files": [
         ".git",
         "lib/kits/csv.js",
@@ -62286,7 +62312,7 @@
       "path": "node/test/pip-steps.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         "node/repo-root.mjs",
         "node/test/pip-steps.test.mjs",
@@ -62319,7 +62345,7 @@
       "path": "node/test/plugin-setup-hooks.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "node/repo-root.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -62388,6 +62414,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
@@ -62430,6 +62457,7 @@
         "skills/inquiries/__pycache__",
         "skills/inquiries/__pycache__/inquiry_check.cpython-314.pyc",
         "skills/inquiries/__pycache__/inquiry_text.cpython-314.pyc",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -62902,7 +62930,7 @@
       "path": "node/test/powershell-match.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2000,
       "files": [
         "lib/kits/powershell-match.js",
         "lib/kits/powershell-units.js",
@@ -62917,7 +62945,7 @@
       "path": "node/test/powershell-outpost-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 11400,
+      "elapsed_ms": 11800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/powershell-file.js",
@@ -62962,7 +62990,7 @@
       "path": "node/test/powershell-outpost.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -62990,7 +63018,7 @@
       "path": "node/test/powershell-units.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 1900,
       "files": [
         "lib/kits/powershell-units.js",
         "node/repo-root.mjs",
@@ -63031,7 +63059,7 @@
       "path": "node/test/pr-cache.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         "node/repo-root.mjs",
         "node/test/pr-cache.test.mjs",
@@ -63049,7 +63077,7 @@
       "path": "node/test/pr-conflict-hint.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2500,
+      "elapsed_ms": 3000,
       "files": [
         "node/repo-root.mjs",
         "node/test/pr-conflict-hint.test.mjs",
@@ -63083,7 +63111,7 @@
       "path": "node/test/probe-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -63133,7 +63161,7 @@
       "path": "node/test/program-files.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 900,
       "files": [
         "node/repo-root.mjs",
         "node/test/program-files.test.mjs"
@@ -63584,7 +63612,7 @@
       "path": "node/test/program-reads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3100,
+      "elapsed_ms": 3000,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -63642,7 +63670,7 @@
       "path": "node/test/program-report.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 3400,
       "files": [
         "lib/kits/inquiry-records.js",
         "lib/kits/repo-address.js",
@@ -63662,7 +63690,7 @@
       "path": "node/test/program-session-search.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/program.js",
@@ -63708,7 +63736,7 @@
       "path": "node/test/program-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 6200,
+      "elapsed_ms": 6500,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -63843,7 +63871,7 @@
       "path": "node/test/progress-digest.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1500,
       "files": [
         "node/repo-root.mjs",
         "node/test/progress-digest.test.mjs",
@@ -63887,7 +63915,7 @@
       "path": "node/test/properties-registry.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 700,
       "files": [
         ".claude/environment-setup.sh",
         ".claude/hooks/session-githooks.sh",
@@ -65173,6 +65201,7 @@
         "node/test/run-methods.test.mjs",
         "node/test/scanner-changed.test.mjs",
         "node/test/scheduled-tasks.test.mjs",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -65747,6 +65776,7 @@
         "skills/docent/SKILL.md",
         "skills/document-visual-mapping/SKILL.md",
         "skills/documentation/SKILL.md",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/drop-link/SKILL.md",
         "skills/errands/SKILL.md",
@@ -65790,6 +65820,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -65821,6 +65852,7 @@
         "skills/in-flight/in-flight-strings.csv",
         "skills/in-flight/in-flight.py",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
@@ -65925,7 +65957,7 @@
       "path": "node/test/proposition-caption.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 8700,
+      "elapsed_ms": 9000,
       "files": [
         ".git",
         "docs/CONVERSATION.md",
@@ -66052,6 +66084,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
@@ -66126,6 +66159,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -66163,6 +66197,7 @@
         "skills/inquiries",
         "skills/inquiries/SKILL.md",
         "skills/inquiries/__pycache__",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -66471,7 +66506,7 @@
       "path": "node/test/propositions.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 40700,
+      "elapsed_ms": 47700,
       "files": [
         ".git",
         "lib/alpineComponents/fab.js",
@@ -66556,7 +66591,7 @@
       "path": "node/test/public-github-links.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 800,
       "files": [
         ".claude-plugin/marketplace.json",
         ".claude/environment-setup.sh",
@@ -69011,6 +69046,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -69695,6 +69731,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
@@ -69754,6 +69791,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -69786,6 +69824,7 @@
         "skills/in-flight/in-flight-strings.csv",
         "skills/in-flight/in-flight.py",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -69963,7 +70002,7 @@
       "path": "node/test/python-ls-files-z.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "archive/AlpineComponents/CommitDisplay.js",
         "archive/AlpineComponents/ContentDisplay.js",
@@ -71025,6 +71064,7 @@
         "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr_cache.py",
         "skills/hooks/reading-column.py",
+        "skills/hooks/script_guide.py",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/standing-compact-window.py",
@@ -71331,7 +71371,7 @@
       "path": "node/test/reception-link.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1100,
       "files": [
         "node/repo-root.mjs",
         "node/test/reception-link.test.mjs"
@@ -71375,7 +71415,7 @@
       "path": "node/test/record-deck.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -71465,7 +71505,7 @@
       "path": "node/test/ref-picker.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -71502,7 +71542,7 @@
       "path": "node/test/ref-switch.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/ref-switch.js",
@@ -71561,7 +71601,7 @@
       "path": "node/test/render-answers.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 600,
+      "elapsed_ms": 700,
       "files": [
         ".git",
         "lib/kits/page-thumbs.js",
@@ -71592,7 +71632,7 @@
       "path": "node/test/render-api-tally.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "no-such-file",
         "node/activity-crawl.mjs",
@@ -72600,6 +72640,7 @@
         "node/test/scanner-changed.test.mjs",
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -72961,7 +73002,7 @@
       "path": "node/test/render-commits.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 2400,
       "files": [
         "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
@@ -73053,7 +73094,7 @@
       "path": "node/test/rendered-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/looks.js",
@@ -73099,7 +73140,7 @@
       "path": "node/test/repo-activity-cache.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -73407,7 +73448,7 @@
       "path": "node/test/repo-config-editors.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 2600,
       "files": [
         "lib/alpineComponents/config.js",
         "lib/alpineComponents/fab.js",
@@ -73447,7 +73488,7 @@
       "path": "node/test/repo-folders.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/repo-folders.js",
@@ -73485,7 +73526,7 @@
       "path": "node/test/repo-mark.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 600,
       "files": [
         "app/index.html",
         "lib/alpineComponents/estate.js",
@@ -74541,6 +74582,7 @@
         "node/test/scanner-changed.test.mjs",
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -74878,7 +74920,7 @@
       "path": "node/test/repo-sessions-cache.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -74936,7 +74978,7 @@
       "path": "node/test/research-pane.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1500,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -74987,7 +75029,7 @@
       "path": "node/test/review-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 8800,
+      "elapsed_ms": 8200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/file-review.js",
@@ -75098,7 +75140,7 @@
       "path": "node/test/route-join.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2200,
+      "elapsed_ms": 2100,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -75370,7 +75412,7 @@
       "path": "node/test/scheduled-tasks.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2500,
+      "elapsed_ms": 2800,
       "files": [
         ".github/workflows/activity-cache.yml",
         ".github/workflows/browser-checks.yml",
@@ -75397,6 +75439,24 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync",
+        "subprocess:spawnSync"
+      ]
+    },
+    {
+      "path": "node/test/script-guides.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": 1100,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/python.mjs",
+        "node/test/script-guides.test.mjs"
+      ],
+      "directories": [
+        "skills"
+      ],
+      "missing": [],
+      "opaque": [
         "subprocess:spawnSync"
       ]
     },
@@ -75478,7 +75538,7 @@
       "path": "node/test/send-later-guard.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 900,
       "files": [
         "node/repo-root.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -75494,7 +75554,7 @@
       "path": "node/test/session-activity-hook.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3200,
+      "elapsed_ms": 4200,
       "files": [
         "node/test/session-activity-hook.test.mjs"
       ],
@@ -75508,7 +75568,7 @@
       "path": "node/test/session-archive.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -75550,7 +75610,7 @@
       "path": "node/test/session-board-cli.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "node/repo-root.mjs",
         "node/test/session-board-cli.test.mjs"
@@ -75565,7 +75625,7 @@
       "path": "node/test/session-branch-address.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 2000,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -75604,7 +75664,7 @@
       "path": "node/test/session-brief-unread.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 9300,
+      "elapsed_ms": 9100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -75744,7 +75804,7 @@
       "path": "node/test/session-calls-tab.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -75789,7 +75849,7 @@
       "path": "node/test/session-compaction.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/compactions.js",
         "lib/alpineComponents/fab.js",
@@ -75878,7 +75938,7 @@
       "path": "node/test/session-detail-caption.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 6000,
+      "elapsed_ms": 8900,
       "files": [
         "node/repo-root.mjs",
         "node/test/python.mjs",
@@ -75904,7 +75964,7 @@
       "path": "node/test/session-dispatch.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1900,
       "files": [
         "node/test/session-dispatch.test.mjs"
       ],
@@ -75918,7 +75978,7 @@
       "path": "node/test/session-evidence.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -76056,7 +76116,7 @@
       "path": "node/test/session-find.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/session-brief.js",
@@ -76153,7 +76213,7 @@
       "path": "node/test/session-lump-card.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -76216,7 +76276,7 @@
       "path": "node/test/session-marks.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/estate.js",
@@ -76362,7 +76422,7 @@
       "path": "node/test/session-place.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -76407,7 +76467,7 @@
       "path": "node/test/session-record-copies.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -76430,7 +76490,7 @@
       "path": "node/test/session-record-hook.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 1000,
       "files": [
         ".claude-plugin/marketplace.json",
         "lib/alpineComponents/fab.js",
@@ -76457,7 +76517,7 @@
       "path": "node/test/session-record.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -76518,7 +76578,7 @@
       "path": "node/test/session-render-links.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 2200,
       "files": [
         "node/repo-root.mjs",
         "node/test/python.mjs",
@@ -76535,7 +76595,7 @@
       "path": "node/test/session-render.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -76572,7 +76632,7 @@
       "path": "node/test/session-repos.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/session-repos.js",
@@ -76865,7 +76925,7 @@
       "path": "node/test/sessions-crawl.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2100,
       "files": [
         ".github/workflows/activity-cache.yml",
         "app/index.html",
@@ -76984,7 +77044,7 @@
       "path": "node/test/shared-setup.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -77026,7 +77086,7 @@
       "path": "node/test/sheet-modal.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/sheet-modal.js",
@@ -77163,7 +77223,7 @@
       "path": "node/test/shell-app-view-mark.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1200,
       "files": [
         "app/index.html",
         "apple-touch-icon.png",
@@ -77283,7 +77343,7 @@
       "path": "node/test/shell-errands.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -77337,7 +77397,7 @@
       "path": "node/test/shell-freshness.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 400,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -77496,7 +77556,7 @@
       "path": "node/test/shell-hidden.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 200,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -78201,7 +78261,7 @@
       "path": "node/test/shell-projects.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2900,
+      "elapsed_ms": 3100,
       "files": [
         "app/index.html",
         "lib/alpineComponents/estate.js",
@@ -78267,7 +78327,7 @@
       "path": "node/test/shell-repos.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1800,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -78381,7 +78441,7 @@
       "path": "node/test/shell-satellites.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "app/index.html",
         "lib/alpineComponents/fab.js",
@@ -78529,7 +78589,7 @@
       "path": "node/test/shortcut-errand-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2300,
+      "elapsed_ms": 2200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -78585,7 +78645,7 @@
       "path": "node/test/shortcut-log-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2300,
+      "elapsed_ms": 2600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -78710,7 +78770,7 @@
       "path": "node/test/shot-git-evidence.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 400,
       "files": [
         "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
@@ -78761,7 +78821,7 @@
       "path": "node/test/showing-pick.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 23700,
+      "elapsed_ms": 25500,
       "files": [
         "docs/showing-mechanisms.csv",
         "lib/kits/csv.js",
@@ -78802,7 +78862,7 @@
       "path": "node/test/sidecar-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -78845,7 +78905,7 @@
       "path": "node/test/skill-lab-exemplars.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1500,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -78885,7 +78945,7 @@
       "path": "node/test/skill-output-cli.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 1000,
       "files": [
         "node/repo-root.mjs",
         "node/test/python.mjs",
@@ -79051,7 +79111,7 @@
       "path": "node/test/small-helpers-one-owner.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2100,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -79626,7 +79686,7 @@
       "path": "node/test/source-bundles.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1400,
       "files": [
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
@@ -79645,7 +79705,7 @@
       "path": "node/test/source-no-nul.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         ".claude-plugin/marketplace.json",
         ".claude/environment-setup.sh",
@@ -82106,6 +82166,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -82789,6 +82850,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold-strings.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
@@ -82848,6 +82910,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -82880,6 +82943,7 @@
         "skills/in-flight/in-flight-strings.csv",
         "skills/in-flight/in-flight.py",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -83012,7 +83076,7 @@
       "path": "node/test/source-peek.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -83126,7 +83190,7 @@
       "path": "node/test/stage-parts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2600,
+      "elapsed_ms": 3000,
       "files": [
         "app/index.html",
         "dist/app.js",
@@ -83562,7 +83626,7 @@
       "path": "node/test/stage-set.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2500,
+      "elapsed_ms": 2700,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/drag-splitter.js",
@@ -83620,7 +83684,7 @@
       "path": "node/test/stage.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 8800,
+      "elapsed_ms": 10100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/drag-splitter.js",
@@ -83684,7 +83748,7 @@
       "path": "node/test/standing-compact-window.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 600,
       "files": [
         "node/repo-root.mjs",
         "node/test/scratch-git.mjs",
@@ -83701,7 +83765,7 @@
       "path": "node/test/standing-context.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2700,
+      "elapsed_ms": 3100,
       "files": [
         "node/repo-root.mjs",
         "node/test/python.mjs",
@@ -83719,7 +83783,7 @@
       "path": "node/test/standing-memory.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "node/repo-root.mjs",
         "node/test/scratch-git.mjs",
@@ -83780,7 +83844,7 @@
       "path": "node/test/standing-pass.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2200,
+      "elapsed_ms": 2900,
       "files": [
         "node/repo-root.mjs",
         "node/test/fixtures/standing-manifest.json",
@@ -83799,7 +83863,7 @@
       "path": "node/test/standing-sessions-hook.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1600,
       "files": [
         "node/repo-root.mjs",
         "node/test/fixtures/standing-manifest.json",
@@ -83817,7 +83881,7 @@
       "path": "node/test/standoff-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -83845,7 +83909,7 @@
       "path": "node/test/standoff-map.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -83877,7 +83941,7 @@
       "path": "node/test/stat-cards.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3100,
+      "elapsed_ms": 2900,
       "files": [
         "node/repo-root.mjs",
         "node/test/stat-cards.test.mjs"
@@ -83892,7 +83956,7 @@
       "path": "node/test/state-feeds.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1300,
       "files": [
         "app",
         "app/index.html",
@@ -85129,7 +85193,7 @@
       "path": "node/test/state-history.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -85168,7 +85232,7 @@
       "path": "node/test/state-pulse.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -85213,7 +85277,7 @@
       "path": "node/test/state-the-rule.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3400,
+      "elapsed_ms": 3900,
       "files": [
         "CLAUDE.md",
         "docs/CONVERSATION.md",
@@ -85241,7 +85305,7 @@
       "path": "node/test/state-titles.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "docs/app-routes.csv",
         "lib/alpine-bundle.js",
@@ -85286,7 +85350,7 @@
       "path": "node/test/state-view-groups.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1400,
       "files": [
         "app/index.html",
         "docs/app-routes.csv",
@@ -85388,7 +85452,7 @@
       "path": "node/test/state-view-reads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4100,
+      "elapsed_ms": 4500,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -85437,7 +85501,7 @@
       "path": "node/test/state-workday.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -85480,7 +85544,7 @@
       "path": "node/test/store-main.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 9300,
+      "elapsed_ms": 10300,
       "files": [
         "node/repo-root.mjs",
         "node/test/scratch-git.mjs",
@@ -85497,7 +85561,7 @@
       "path": "node/test/stranded-titles.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 600,
+      "elapsed_ms": 700,
       "files": [
         "node/repo-root.mjs",
         "node/test/python.mjs",
@@ -85515,7 +85579,7 @@
       "path": "node/test/stranded-triage.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1500,
       "files": [
         "node/test/scratch-git.mjs",
         "node/test/stranded-triage.test.mjs"
@@ -85531,7 +85595,7 @@
       "path": "node/test/strings-files.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1600,
       "files": [
         "docs/commit-rules.csv",
         "lib/alpineComponents/waiting.js",
@@ -85766,6 +85830,7 @@
         "skills/documentation/binding/runs.csv",
         "skills/documentation/binding/vocab.tsv",
         "skills/documentation/convert-propositions.py",
+        "skills/documentation/doc-hold-guide.csv",
         "skills/documentation/doc-hold.py",
         "skills/documentation/doc-release.py",
         "skills/documentation/matters.py",
@@ -85815,6 +85880,7 @@
         "skills/hooks/__pycache__/pr-conflict-hint.cpython-314.pyc",
         "skills/hooks/__pycache__/pr_cache.cpython-314.pyc",
         "skills/hooks/__pycache__/reading-column.cpython-314.pyc",
+        "skills/hooks/__pycache__/script_guide.cpython-314.pyc",
         "skills/hooks/__pycache__/session-activity.cpython-314.pyc",
         "skills/hooks/__pycache__/session-detail-caption.cpython-314.pyc",
         "skills/hooks/__pycache__/standing-pass.cpython-314.pyc",
@@ -85855,6 +85921,7 @@
         "skills/hooks/reading-column-strings.csv",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption-strings.csv",
@@ -85895,6 +85962,7 @@
         "skills/inquiries/__pycache__",
         "skills/inquiries/__pycache__/inquiry_check.cpython-314.pyc",
         "skills/inquiries/__pycache__/inquiry_text.cpython-314.pyc",
+        "skills/inquiries/inquiry-guide.csv",
         "skills/inquiries/inquiry.py",
         "skills/inquiries/inquiry_check.py",
         "skills/inquiries/inquiry_text.py",
@@ -86175,7 +86243,7 @@
       "path": "node/test/strip-one-owner.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 100,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -86802,7 +86870,7 @@
       "path": "node/test/swarm-ledger.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         "node/repo-root.mjs",
         "node/test/scratch-git.mjs",
@@ -86818,7 +86886,7 @@
       "path": "node/test/swipe-deck-count.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -86978,7 +87046,7 @@
       "path": "node/test/swipe-deck-keys.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 700,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -87010,7 +87078,7 @@
       "path": "node/test/swipe-deck-slide-chrome.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -87074,7 +87142,7 @@
       "path": "node/test/swipe-deck-start.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -87106,7 +87174,7 @@
       "path": "node/test/swipe-deck-strip.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -87202,7 +87270,7 @@
       "path": "node/test/table-stats.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -87235,7 +87303,7 @@
       "path": "node/test/tabular-explorer.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 2200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/app-switch.js",
@@ -87659,7 +87727,7 @@
       "path": "node/test/take-honesty.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -87692,7 +87760,7 @@
       "path": "node/test/temp-folder.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 600,
+      "elapsed_ms": 700,
       "files": [
         "node/repo-root.mjs",
         "node/test/temp-folder.test.mjs"
@@ -87707,7 +87775,7 @@
       "path": "node/test/tend-branches.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 2500,
       "files": [
         "node/repo-root.mjs",
         "node/test/scratch-git.mjs",
@@ -87753,7 +87821,7 @@
       "path": "node/test/tending-lifecycle.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4900,
+      "elapsed_ms": 6400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -87866,7 +87934,7 @@
       "path": "node/test/test-breaks.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         "node/repo-root.mjs",
         "node/test/scratch-git.mjs",
@@ -87884,7 +87952,7 @@
       "path": "node/test/test-habits.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4600,
+      "elapsed_ms": 5100,
       "files": [
         "node/repo-root.mjs",
         "node/test/action-icons.test.mjs",
@@ -88460,6 +88528,7 @@
         "node/test/run-methods.test.mjs",
         "node/test/scanner-changed.test.mjs",
         "node/test/scheduled-tasks.test.mjs",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -88737,7 +88806,7 @@
       "path": "node/test/test-observer.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1400,
       "files": [
         "node/test/test-observer.test.mjs"
       ],
@@ -88772,7 +88841,7 @@
       "path": "node/test/test-quick.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         "data/tests/reach.json",
         "lib/kits/csv.js",
@@ -88819,7 +88888,7 @@
       "path": "node/test/test-run-records.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1900,
+      "elapsed_ms": 2400,
       "files": [
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
@@ -88910,7 +88979,7 @@
       "path": "node/test/tests-registry.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "docs/tests-authored.csv",
         "docs/vocabularies.csv",
@@ -89556,6 +89625,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -89964,7 +90034,7 @@
       "path": "node/test/text-vocabulary-conformance.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2900,
+      "elapsed_ms": 2500,
       "files": [
         "docs/text-fields.csv",
         "node/repo-root.mjs",
@@ -90046,7 +90116,7 @@
       "path": "node/test/token-one-owner.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         "app/index.html",
         "lib/alpine-bundle.js",
@@ -90610,7 +90680,7 @@
       "path": "node/test/token-usage-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2400,
+      "elapsed_ms": 2600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/token-usage.js",
@@ -90694,7 +90764,7 @@
       "path": "node/test/tools-index.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         ".claude/environment-setup.sh",
         ".claude/hooks/session-githooks.sh",
@@ -91935,6 +92005,7 @@
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
         "node/test/scratch.gitconfig",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -92455,6 +92526,7 @@
         "skills/hooks/reading-column-guard.sh",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
@@ -92587,7 +92659,7 @@
       "path": "node/test/topic-context.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 7000,
+      "elapsed_ms": 9200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -92662,7 +92734,7 @@
       "path": "node/test/toss-inline-deps.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -92695,7 +92767,7 @@
       "path": "node/test/toss-inline-viewer.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -92730,7 +92802,7 @@
       "path": "node/test/toss-lib-ref.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/entry.js",
         "lib/start.js",
@@ -92753,7 +92825,7 @@
       "path": "node/test/toss-load-focus.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "node/test/toss-load-focus.test.mjs",
         "pages/toss-render.html"
@@ -92880,7 +92952,7 @@
       "path": "node/test/traffic-callers.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 300,
+      "elapsed_ms": 400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -92903,7 +92975,7 @@
       "path": "node/test/traffic-failures.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/traffic-view.js",
@@ -92939,7 +93011,7 @@
       "path": "node/test/traffic-openings.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/traffic-view.js",
@@ -93062,7 +93134,7 @@
       "path": "node/test/transform-workbench.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4100,
+      "elapsed_ms": 4400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/transform-workbench.js",
@@ -93195,7 +93267,7 @@
       "path": "node/test/turn-view.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -93282,7 +93354,7 @@
       "path": "node/test/ui-units-budget-drs.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 1800,
       "files": [
         "data/ui-units/README.md",
         "data/ui-units/codebook.md",
@@ -93314,7 +93386,7 @@
       "path": "node/test/ui-units-coverage.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 200,
+      "elapsed_ms": 300,
       "files": [
         "data/ui-units/coded.csv",
         "data/ui-units/codes.csv",
@@ -93967,6 +94039,7 @@
         "skills/hooks/reading-column-guard.sh",
         "skills/hooks/reading-column.py",
         "skills/hooks/refresh-plugin.sh",
+        "skills/hooks/script_guide.py",
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
@@ -95912,7 +95985,7 @@
       "path": "node/test/user-call-answered.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1700,
+      "elapsed_ms": 2200,
       "files": [
         "node/repo-root.mjs",
         "node/test/scratch-git.mjs",
@@ -95929,7 +96002,7 @@
       "path": "node/test/user-call-form-base.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -95970,7 +96043,7 @@
       "path": "node/test/user-call-form-doc.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2000,
+      "elapsed_ms": 2100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -96013,7 +96086,7 @@
       "path": "node/test/user-call-form-filed.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -96097,7 +96170,7 @@
       "path": "node/test/user-call-form-merge.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3100,
+      "elapsed_ms": 3200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -96140,7 +96213,7 @@
       "path": "node/test/user-call-form-new-doc.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -96181,7 +96254,7 @@
       "path": "node/test/user-call-form-review.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -96224,7 +96297,7 @@
       "path": "node/test/user-call-form-threads.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1400,
+      "elapsed_ms": 1500,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -96267,7 +96340,7 @@
       "path": "node/test/user-call-inquiry-record.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4000,
+      "elapsed_ms": 4900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -96295,7 +96368,7 @@
       "path": "node/test/user-call-list.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1500,
       "files": [
         "lib/kits/call-answer.js",
         "lib/kits/repo-address.js",
@@ -96315,7 +96388,7 @@
       "path": "node/test/user-call-materials.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -96357,7 +96430,7 @@
       "path": "node/test/user-call-matters.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 500,
+      "elapsed_ms": 600,
       "files": [
         "node/repo-root.mjs",
         "node/test/python.mjs",
@@ -96374,7 +96447,7 @@
       "path": "node/test/user-call-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/user-call-form.js",
@@ -96419,7 +96492,7 @@
       "path": "node/test/user-call-review.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 3500,
+      "elapsed_ms": 4100,
       "files": [
         "node/repo-root.mjs",
         "node/test/python.mjs",
@@ -96437,7 +96510,7 @@
       "path": "node/test/user-call-script.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 9500,
+      "elapsed_ms": 10700,
       "files": [
         "lib/kits/md-diff.js",
         "node/repo-root.mjs",
@@ -96498,7 +96571,7 @@
       "path": "node/test/user-calls-inquiry.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 0,
+      "elapsed_ms": 100,
       "files": [
         "lib/kits/user-calls.js",
         "node/repo-root.mjs",
@@ -96544,7 +96617,7 @@
       "path": "node/test/user-calls-unread.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5100,
+      "elapsed_ms": 5200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -96626,7 +96699,7 @@
       "path": "node/test/userscript-stubs.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 13100,
+      "elapsed_ms": 13300,
       "files": [
         "app/index.html",
         "bookmarklets/launcher.js",
@@ -98673,6 +98746,7 @@
         "node/test/scanner-changed.test.mjs",
         "node/test/scheduled-tasks.test.mjs",
         "node/test/scratch-git.mjs",
+        "node/test/script-guides.test.mjs",
         "node/test/search-groups.test.mjs",
         "node/test/search-unread.test.mjs",
         "node/test/send-later-guard.test.mjs",
@@ -99299,6 +99373,7 @@
         "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr_cache.py",
         "skills/hooks/reading-column.py",
+        "skills/hooks/script_guide.py",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/standing-compact-window.py",
@@ -99439,7 +99514,7 @@
       "path": "node/test/view-models.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 5000,
+      "elapsed_ms": 5400,
       "files": [
         "app/index.html",
         "dist/app.js",
@@ -99957,7 +100032,7 @@
       "path": "node/test/view-parts.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -99992,7 +100067,7 @@
       "path": "node/test/view-search-contract.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "app/index.html",
         "data/ui-units/coded.csv",
@@ -100190,7 +100265,7 @@
       "path": "node/test/viewer-host-modules.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -100238,7 +100313,7 @@
       "path": "node/test/viewer-kits.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1200,
+      "elapsed_ms": 1300,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -100288,7 +100363,7 @@
       "path": "node/test/viewer-location.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1200,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -100325,7 +100400,7 @@
       "path": "node/test/viewer-modes.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -100374,7 +100449,7 @@
       "path": "node/test/viewer-mount.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 4700,
+      "elapsed_ms": 4800,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -100468,7 +100543,7 @@
       "path": "node/test/viewer-readers.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2100,
+      "elapsed_ms": 2000,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -100660,7 +100735,7 @@
       "path": "node/test/viewer-text-info.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 800,
+      "elapsed_ms": 900,
       "files": [
         "lib/alpine-bundle.js",
         "lib/alpineComponents/fab.js",
@@ -100790,7 +100865,7 @@
       "path": "node/test/wake-quiet-hint.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         "node/repo-root.mjs",
         "node/test/wake-quiet-hint.test.mjs",
@@ -100828,7 +100903,7 @@
       "path": "node/test/walkthrough-page.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 1400,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -100868,7 +100943,7 @@
       "path": "node/test/walkthrough-run.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 900,
+      "elapsed_ms": 1000,
       "files": [
         "lib/kits/look.js",
         "node/render/api-tally.mjs",
@@ -100890,7 +100965,7 @@
       "path": "node/test/warn-governing-docs.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 400,
+      "elapsed_ms": 500,
       "files": [
         "node/repo-root.mjs",
         "node/test/warn-governing-docs.test.mjs"
@@ -101585,7 +101660,7 @@
       "path": "node/test/wsl-core.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 100,
+      "elapsed_ms": 200,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -101891,7 +101966,7 @@
       "path": "node/test/xlsx-as-excel.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 800,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -101956,7 +102031,7 @@
       "path": "node/test/xlsx-chart.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 1900,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -101990,7 +102065,7 @@
       "path": "node/test/xlsx-extract.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1500,
+      "elapsed_ms": 1600,
       "files": [
         "docs/envelopes/schemas/workbook-extract-v1.schema.json",
         "docs/envelopes/schemas/workbook-extract-v2.schema.json",
@@ -102027,7 +102102,7 @@
       "path": "node/test/xlsx-map.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1100,
+      "elapsed_ms": 1000,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -102061,7 +102136,7 @@
       "path": "node/test/xlsx-people.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1000,
+      "elapsed_ms": 1100,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -102095,7 +102170,7 @@
       "path": "node/test/xlsx-picker.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1600,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/xlsx-picker.js",
@@ -102202,7 +102277,7 @@
       "path": "node/test/xlsx-write.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 2400,
+      "elapsed_ms": 2300,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
@@ -102235,7 +102310,7 @@
       "path": "node/test/xlsx.test.mjs",
       "complete": true,
       "exit_code": 0,
-      "elapsed_ms": 1800,
+      "elapsed_ms": 1700,
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/gh-api.js",
