@@ -17398,6 +17398,9 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
  \n\
  \n\
+\n\
+\n\
+\n\
  \n\
 \n\
 \n\
@@ -17438,15 +17441,23 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
   const measure = (win) => {\n\
     const doc = win.document, out = [];\n\
+    const roots = [];\n\
     for (const region of ['row', 'detail']) {\n\
       const all = [...doc.querySelectorAll(`[data-props=\"${region}\"]`)].filter(e => shown(e.getBoundingClientRect()));\n\
       const root = all.find(e => e.getAttribute('aria-selected') === 'true') || (region === 'detail' ? all[0] : null);\n\
       if (!root) continue;\n\
+      roots.push({ region, root });\n\
+\n\
+      const at = root.getBoundingClientRect(), inside = (r) => { const mid = r.left + r.width / 2; return shown(r) && mid >= at.left && mid <= at.right; };\n\
+      const part = region === 'detail' && [...root.querySelectorAll('[data-props=\"part\"]')].find(e => inside(e.getBoundingClientRect()));\n\
+      if (part) roots.push({ region: 'part', root: part, name: part.dataset.propsName });\n\
+    }\n\
+    for (const { region, root, name } of roots) {\n\
       const R = root.getBoundingClientRect(), found = new Map();\n\
       const first = new Map();\n\
       for (const el of root.querySelectorAll('[data-prop]')) {\n\
         const r = placeOf(el), mid = r.left + r.width / 2;\n\
-        if (!shown(r) || mid < R.left || mid > R.right || el.querySelector('[data-prop]')) continue;\n\
+        if (!shown(r) || mid < R.left || mid > R.right || el.querySelector('[data-prop]') || el.closest('[data-props]') !== root) continue;\n\
         const key = el.dataset.prop, item = el.closest('[data-prop-each]'), set = item?.dataset.propEach || '';\n\
         let up = 0;\n\
         if (item) {\n\
@@ -17464,7 +17475,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
       const slots = [...found.values()], edge = Math.min(...slots.map(s => s.x));\n\
       for (const s of slots) s.x -= edge;\n\
-      if (slots.length) out.push({ region, w: Math.max(1, R.width - 2 * edge), slots, sets: Object.fromEntries([...first].map(([k, v]) => [k, v.items.size])) });\n\
+      if (slots.length) out.push({ region, name, w: Math.max(1, R.width - 2 * edge), slots, sets: Object.fromEntries([...first].map(([k, v]) => [k, v.items.size])) });\n\
     }\n\
     return out;\n\
   };\n\
@@ -17584,19 +17595,19 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
       const rest = Math.round(100 * (w - x) / w);\n\
       return `<div class=\"flex flex-wrap items-center gap-1\">${h}${rest > 3 ? `<span aria-hidden=\"true\" style=\"flex:${rest} 1 0\"></span>` : ''}</div>`;\n\
     };\n\
-    const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'] };\n\
+    const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'], part: ['ph-square-split-horizontal', 'Beside it'] };\n\
     const draw = () => {\n\
       if (dead) return;\n\
       regions = measure(win);\n\
       const it = item?.() || null;\n\
       slots = slotsFor(model(), it, filled);\n\
-      const next = JSON.stringify([it?.kind, it?.fill, slots, regions.map(r => [r.region, Math.round(r.w), r.sets, r.slots.map(s => [s.key, s.n, Math.round(s.x / 8), Math.round(s.y / 8), Math.round(s.w / 8), Math.round(s.h / 8)])])]);\n\
+      const next = JSON.stringify([it?.kind, it?.fill, slots, regions.map(r => [r.region, r.name, Math.round(r.w), r.sets, r.slots.map(s => [s.key, s.n, Math.round(s.x / 8), Math.round(s.y / 8), Math.round(s.w / 8), Math.round(s.h / 8)])])]);\n\
       if (next === sig) return;\n\
       sig = next;\n\
       const was = open; closeTip();\n\
       host.hidden = !regions.length;\n\
       host.innerHTML = regions.map(r => {\n\
-        const [icon, name] = REGION[r.region];\n\
+        const [icon, says] = REGION[r.region], name = esc(r.name || says);\n\
         let html = '', set = '';\n\
         for (const l of lines(r)) {\n\
           if (l.each !== set) { if (set) html += '</div></div>'; set = l.each;\n\
@@ -37203,6 +37214,284 @@ window.FabTuck = {\n\
   }\n\
 \n\
   window.HeldEdits = { mark, unmark, on, setOn, draft: state, forget };\n\
+})();\n\
+",
+  "lib/kits/idea-board-model.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  if (window.IdeaBoardModel) return;\n\
+\n\
+  const esc = s => window.esc(s);\n\
+  const token = () => window.GH.token();\n\
+  async function load() {\n\
+    const g = window.gh;\n\
+    if (!window.GuideRender) await g.load('kits/guide-render.js');\n\
+    await window.GuideRender.needMarked();\n\
+    if (!window.UserCalls) await g.load('kits/user-calls.js');\n\
+    if (!window.CallMarks) await g.load('kits/call-marks.js');\n\
+    if (!window.Dictate) await g.load('kits/dictate.js');\n\
+    if (!window.CallAnswer) await g.load('kits/call-answer.js');\n\
+  }\n\
+\n\
+\n\
+  const img = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(/xmlns=/.test(s) ? s : String(s).replace('<svg', '<svg xmlns=\"http://www.w3.org/2000/svg\"'));\n\
+\n\
+\n\
+  const clean = html => window.DOMPurify.sanitize(html, { FORBID_TAGS: ['form', 'style'] });\n\
+ \n\
+\n\
+  function read(B) {\n\
+    const num = n => { if (!Number.isInteger(+n) || n === '') throw new Error('An idea of this board is numbered ' + JSON.stringify(n)); return +n; };\n\
+    const drawn = d => /^\\s*<svg/i.test(d.sketch) ? { src: img(d.sketch), html: '' } : { src: '', html: clean(d.sketch) };\n\
+    return { ...B, ideas: B.ideas.map(d => ({ ...d, n: num(d.n), ...drawn(d) })),\n\
+      selection: { ...B.selection, pick: B.selection.pick.map(num), grafts: B.selection.grafts.map(([n, w]) => [num(n), w]) } };\n\
+  }\n\
+  async function readAt(spec) {\n\
+    const a = window.RepoAddress.parse(spec);\n\
+    if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);\n\
+    try { return JSON.parse((await new GH({ token: token(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }\n\
+    catch (e) { throw new Error(`Could not read ${spec}${token() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }\n\
+  }\n\
+  async function openCall(spec) {\n\
+    const c = window.RepoAddress.parse(spec);\n\
+    if (!c) throw new Error('#user-call= reads owner/repo[@ref]:path, and this is not one: ' + spec);\n\
+    const g = new GH({ token: token(), repo: c.repo, ...(c.ref ? { ref: c.ref } : {}) });\n\
+ \n\
+    let call, path = c.path;\n\
+    try { const f = await window.UserCalls.readAt(g, c.path, GH.FRESH); call = JSON.parse(f.text); path = f.path; }\n\
+    catch (e) { throw new Error(`Could not read the call ${spec}${token() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }\n\
+    const board = call.board?.ideas;\n\
+    if (!board) throw new Error('The call ' + spec + ' names no idea board (board.ideas)');\n\
+    const out = { call, board, at: { ...c, path, answers: window.CallAnswer.logPath(call, path) }, answers: [], sent: null, err: '' };\n\
+    try { out.answers = await window.UserCalls.answersAt(g, path, GH.FRESH); out.sent = out.answers.at(-1) || null; }\n\
+    catch (e) { out.err = 'Could not read the answers: ' + window.GH.why(e); }\n\
+    return out;\n\
+  }\n\
+  const idea = (B, n) => B.ideas.find(d => d.n === n);\n\
+ \n\
+  const role = (B, n) => B.selection.pick.includes(n) ? 'base' : (B.selection.grafts.find(([g]) => g === n) || [])[1] || '';\n\
+\n\
+\n\
+\n\
+\n\
+  const prose = t => String(t || '').trim().split(/\\n\\s*\\n/).map(p => '<p>' + window.markdownHtml.line(p, { code: 'rounded bg-base-200 px-1 font-mono text-[0.9em]' })\n\
+    .replace(/\\n/g, '<br>') + '</p>').join('');\n\
+\n\
+\n\
+\n\
+  const commentary = d => d.commentary != null ? d.commentary : [d.encounter, d.helps].filter(Boolean).join('\\n\\n');\n\
+ \n\
+\n\
+\n\
+  function briefParts(B) {\n\
+    const b = B.brief || {};\n\
+    if (b.background || b.methodology) return [['Background', b.background], ['Methodology', b.methodology]].filter(([, t]) => t);\n\
+    const musts = (b.musts || []).map(m => /^.[a-z]/.test(m) ? m.charAt(0).toLowerCase() + m.slice(1) : m);\n\
+    return [[null, [b.result, musts.length ? 'A concept must show ' + musts.join('; ') + '.' : ''].filter(Boolean).join(' ')]];\n\
+  }\n\
+ \n\
+\n\
+\n\
+  const KIND_TONE = {\n\
+    'information structure': ['bg-sky-100', 'text-sky-800'],\n\
+    'explanatory mechanism': ['bg-violet-100', 'text-violet-800'],\n\
+    'metaphor': ['bg-rose-100', 'text-rose-800'],\n\
+    'borrowed form': ['bg-orange-100', 'text-orange-800'],\n\
+  };\n\
+  const tone = kind => KIND_TONE[String(kind || '').toLowerCase()] || ['bg-base-200', 'text-base-content'];\n\
+\n\
+ \n\
+  const sketchHTML = (d, cls) => d.src ? `<img src=\"${d.src}\" alt=\"Sketch ${d.n}: ${esc(d.title)}\" class=\"block mx-auto w-auto max-w-full max-h-[55dvh] bg-white ${cls}\">` : `<div class=\"${cls}\">${d.html}</div>`;\n\
+\n\
+  const chipHTML = (B, n, { small = false, cls = '' } = {}) => `<span class=\"inline-grid place-items-center ${small ? 'min-w-5 h-5' : 'min-w-6 h-6'} px-1 rounded-md text-xs font-semibold tabular-nums ${tone(idea(B, n)?.kind).join(' ')}${cls && ' ' + cls}\">${n}</span>`;\n\
+\n\
+ \n\
+  const briefHTML = B => `${briefParts(B).map(([label, text]) => `<section class=\"grid gap-1\">${label ? `<h3 class=\"text-sm font-semibold text-sky-700\">${label}</h3>` : ''}<div class=\"grid gap-3\">${prose(text)}</div></section>`).join('')}\n\
+        <p class=\"text-sm flex items-center gap-1\"><i class=\"ph ph-calendar-blank\"></i>${esc(B.made)}</p>`;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  function proposedHTML(B) {\n\
+    const S = B.selection;\n\
+    const item = (n, icon, lends) => `<button data-go=\"${n}\" class=\"group grid grid-cols-[7rem_minmax(0,1fr)] @lg:grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-2 content-start text-left\">\n\
+          ${sketchHTML(idea(B, n), 'border border-base-300 rounded-box p-1 overflow-hidden max-h-48')}\n\
+          <span class=\"grid gap-1 content-start\">\n\
+            <span class=\"font-semibold group-hover:underline flex items-center gap-2\"><i class=\"ph ${icon} text-emerald-600\"></i>${chipHTML(B, n)}<span>${esc(idea(B, n).title)}</span></span>\n\
+            ${lends ? `<span>${esc(lends)}</span>` : ''}\n\
+          </span>\n\
+        </button>`;\n\
+    return `<div class=\"grid gap-4 @lg:grid-cols-3\">${S.pick.map(n => item(n, 'ph-anchor-simple')).join('')}${S.grafts.map(([n, w]) => item(n, 'ph-plus', w)).join('')}</div>\n\
+        <div class=\"grid gap-3\">${prose(S.rationale)}</div>\n\
+        <ul class=\"grid gap-2\">${S.assumptions.map(a => `<li class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-2\"><i class=\"ph ph-question text-sky-700 mt-1\"></i><span>${esc(a)}</span></li>`).join('')}</ul>`;\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+  const key = (addr, B) => 'idea-board:' + (addr.replace(/@[^:]*/, '') || B.title);\n\
+  const kept = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };\n\
+\n\
+  function keep(k, { picks, notes }) {\n\
+    try { localStorage.setItem(k, JSON.stringify({ picks, notes, at: new Date().toISOString() })); return ''; }\n\
+    catch (e) { return 'Your picks and notes are not kept in this browser: copy or send them before you leave.'; }\n\
+  }\n\
+ \n\
+ \n\
+  function start(B, sent, was) {\n\
+    const a = sent && !(was?.at > sent.at)\n\
+      ? { picks: (sent.picks || []).map(x => x.n), notes: Object.fromEntries((sent.notes || []).map(x => [x.n ?? 'selection', x.note])) }\n\
+      : { picks: was?.picks || [], notes: was?.notes || {} };\n\
+    return { ...a, picks: a.picks.filter(n => idea(B, n)) };\n\
+  }\n\
+  const toggled = (picks, n) => picks.includes(n) ? picks.filter(x => x !== n) : [...picks, n].sort((a, b) => a - b);\n\
+  const said = (a, k) => (a.notes[k] || '').trim();\n\
+  const has = a => a.picks.length > 0 || Object.values(a.notes).some(v => (v || '').trim());\n\
+  function text(B, addr, a) {\n\
+    const L = ['Idea board: ' + B.title, 'Board: ' + (addr || 'the sample (pages/demos/idea-board.json)')];\n\
+    L.push('Picked: ' + (a.picks.length ? a.picks.map(n => n + ' ' + idea(B, n).title).join(', ') : 'none'));\n\
+    for (const d of B.ideas) if (said(a, d.n)) L.push(d.n + ' ' + d.title + ': ' + said(a, d.n));\n\
+    if (said(a, 'selection')) L.push('Proposed: ' + said(a, 'selection'));\n\
+    return L.join('\\n');\n\
+  }\n\
+  const copyLabel = (a, copied) => copied ? 'Copied' : a.picks.length ? 'Copy ' + a.picks.length + ' picked' : has(a) ? 'Copy notes' : 'Copy';\n\
+\n\
+\n\
+\n\
+\n\
+  function answer(B, a) {\n\
+    const id = n => 'idea ' + n + ' ' + idea(B, n).title;\n\
+    const notes = B.ideas.filter(d => said(a, d.n)).map(d => ({ on: id(d.n), n: d.n, note: said(a, d.n) }));\n\
+    if (said(a, 'selection')) notes.push({ on: 'selection', note: said(a, 'selection') });\n\
+    return { answer: 'Picked', picks: a.picks.map(n => ({ id: id(n), href: '', n })), ...(notes.length ? { notes } : {}) };\n\
+  }\n\
+\n\
+  function sendState(c, B, a, sending) {\n\
+    const now = answer(B, a), same = (x, y) => JSON.stringify(x || []) === JSON.stringify(y || []);\n\
+    const sent = !!c?.sent && same(c.sent.picks?.map(x => x.n), now.picks.map(x => x.n)) && same(c.sent.notes?.map(x => x.note), now.notes?.map(x => x.note));\n\
+    const closed = !!c && (c.call.status === 'closed' || !!c.call.closed), pr = window.CallAnswer.prOf(c?.call.pr);\n\
+    return { closed, sent, can: !!c && !!token() && !sending && !sent && !closed && !!(now.picks.length || now.notes),\n\
+      label: closed ? 'Closed' : sending ? 'Sending' : sent ? 'Sent' : !token() ? 'No token' : c?.sent ? 'Send again' : 'Send',\n\
+      tip: closed ? 'This call is closed' : !token() ? 'Sending needs a stored GitHub token' : 'Send to the call' + (pr ? ' and ' + pr.label : '') };\n\
+  }\n\
+  async function send(c, B, a) {\n\
+    const { call, at } = c;\n\
+    const entry = { ...answer(B, a), board: call.board.ideas, at: new Date().toISOString() };\n\
+    const pr = window.CallAnswer.prOf(call.pr);\n\
+    const id = call.id || at.path.split('/').pop().replace(/\\.json$/, '');\n\
+    const comment = pr ? `**User call: ${call.question}**\\n\\nAnswer: **Picked**, ${entry.picks.length}\\n\\n`\n\
+      + entry.picks.map(x => '- ' + x.id).join('\\n')\n\
+      + (entry.notes ? '\\n\\n' + entry.notes.map(x => '> **' + (x.n ? 'Idea ' + x.n : 'Proposed') + ':** ' + x.note).join('\\n>\\n') : '')\n\
+      + `\\n\\n_${id}, sent from the idea board._` : '';\n\
+    return window.CallAnswer.postAnswer({ repo: at.repo, ref: at.ref || 'main',\n\
+      path: at.answers, entry, seen: c.answers.length, pr, comment, token: token() });\n\
+  }\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+  const NO_SR = 'This browser has no speech recognizer. On a phone, the keyboard\\'s microphone dictates into the box.';\n\
+  const noteBox = (ph, lead = '', { rows = 3, cls = '' } = {}) => `<div class=\"grid ${lead ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'} gap-x-2 items-start\">\n\
+      ${lead ? `<div class=\"flex flex-col\">${lead}</div>` : ''}\n\
+      <textarea data-note class=\"textarea w-full text-base${cls && ' ' + cls}\" rows=\"${rows}\" placeholder=\"${ph}\"></textarea>\n\
+      <button type=\"button\" data-mic class=\"btn btn-ghost btn-square text-xl\"></button>\n\
+      <p data-heard class=\"hidden ${lead ? 'col-start-2' : 'col-start-1'} mt-1 text-sm text-sky-700 italic\" aria-live=\"polite\"></p>\n\
+    </div>`;\n\
+ \n\
+\n\
+  function noteKeeper({ get, set }) {\n\
+    let dict = null;\n\
+    function put(k, v, from) {\n\
+      set(k, v);\n\
+      document.querySelectorAll(`[data-note=\"${k}\"]`).forEach(b => { if (b !== from) { b.value = v; b.scrollTop = b.scrollHeight; } });\n\
+    }\n\
+    function bind(el, k) {\n\
+      const box = el.querySelector('[data-note]'), mic = el.querySelector('[data-mic]');\n\
+      box.value = get(k) || '';\n\
+      box.dataset.note = k;\n\
+      box.oninput = () => put(k, box.value, box);\n\
+      mic.dataset.mic = k;\n\
+      el.querySelector('[data-heard]').dataset.heard = k;\n\
+      mic.onclick = () => dictate(k);\n\
+      paint(k);\n\
+    }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    function dictate(k) {\n\
+      if (!window.Dictate?.available()) return paint(k, '', NO_SR);\n\
+      const was = dict;\n\
+      if (was) { put(was.k, was.base + was.h.flush()); was.h.stop(); dict = null; paint(was.k); }\n\
+      if (was?.k === k) return;\n\
+      const base = (get(k) || '').replace(/\\s*$/, s => (get(k) || '').trim() ? ' ' : '');\n\
+      const h = window.Dictate.create({\n\
+        onText: t => { put(k, base + t); if (/[.!?]$/.test(t)) h.armCapital(true); },\n\
+        onInterim: t => paint(k, t),\n\
+        onState: () => { if (!h.listening && dict?.h === h) dict = null; paint(k); },\n\
+        onError: m => paint(k, '', 'Dictation stopped: ' + m),\n\
+      });\n\
+      dict = { k, h, base };\n\
+      if (!base.trim() || /[.!?]\\s*$/.test(base)) h.armCapital(true);\n\
+      h.start();\n\
+      paint(k);\n\
+    }\n\
+    function paint(k, heard = '', err = '') {\n\
+      const on = dict?.k === k, can = !!window.Dictate?.available();\n\
+      document.querySelectorAll(`[data-mic=\"${k}\"]`).forEach(b => {\n\
+        b.innerHTML = `<i class=\"ph ${on ? 'ph-fill ph-microphone text-error animate-pulse' : can ? 'ph-microphone' : 'ph-microphone-slash text-base-content/40'}\"></i>`;\n\
+        b.setAttribute('aria-pressed', on);\n\
+        b.setAttribute('aria-label', on ? 'Stop dictating' : can ? 'Dictate' : NO_SR);\n\
+        b.dataset.titleTip = on ? 'Stop dictating' : can ? 'Dictate' : 'No dictation in this browser';\n\
+      });\n\
+      document.querySelectorAll(`[data-note=\"${k}\"]`).forEach(b => { b.readOnly = on; });\n\
+      document.querySelectorAll(`[data-heard=\"${k}\"]`).forEach(p => {\n\
+        p.textContent = err || heard || (on ? 'Listening…' : '');\n\
+        p.classList.toggle('hidden', !p.textContent);\n\
+        p.classList.toggle('text-error', !!err);\n\
+      });\n\
+    }\n\
+    return { bind, dictate, stop: () => dict?.h.stop() };\n\
+  }\n\
+\n\
+  window.IdeaBoardModel = { load, read, readAt, openCall, idea, role, commentary, prose, tone, sketchHTML, chipHTML, briefHTML, proposedHTML, noteBox,\n\
+    key, kept, keep, start, toggled, has, text, copyLabel, answer, sendState, send, noteKeeper };\n\
 })();\n\
 ",
   "lib/kits/json-explorer.js": " \n\

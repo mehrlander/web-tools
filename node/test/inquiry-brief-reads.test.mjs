@@ -102,10 +102,12 @@ test('a tap on a touch screen marks a session, and a second clears it', async ()
 });
 
 test('Escape closes the panel with the focus on the icon that opened it', async () => {
-  const m = await card(sessionsPane);
-  const icon = await until(() => m.el.querySelector('[data-flair="sessions"]'), 'the icon');
+  const m = await card();
+  const icon = await until(() => m.el.querySelector('[data-row="research"]'), 'the icon');
+  icon.click();
+  await until(() => part(m, 'part-panel'), 'the panel');
   icon.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  assert.equal(m.data.pane, 'questions');
+  assert.equal(m.data.part, '');
   m.done();
 });
 
