@@ -530,8 +530,8 @@
    "path": "pages/session.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 435,
-   "bytes": 27130,
+   "lines": 438,
+   "bytes": 27318,
    "tests": 39,
    "boot": "prebuild",
    "reads": [
@@ -620,8 +620,8 @@
    "path": "pages/standing.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 390,
-   "bytes": 23820,
+   "lines": 393,
+   "bytes": 24560,
    "tests": 6,
    "boot": "prebuild",
    "reads": [
@@ -2781,17 +2781,17 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 3852,
-   "bytes": 241780,
+   "lines": 3617,
+   "bytes": 225658,
    "tests": 21,
    "bundle": {
     "app": {
-     "raw": 177896,
-     "gz": 42972
+     "raw": 165633,
+     "gz": 40220
     },
     "lib": {
-     "raw": 177896,
-     "gz": 42972
+     "raw": 165633,
+     "gz": 40220
     }
    },
    "reads": [
@@ -2853,6 +2853,20 @@
    "hears": [
     "path-pick"
    ]
+  },
+  {
+   "path": "lib/alpineComponents/standing-role.js",
+   "layer": "component",
+   "family": "alpineComponents/standing-role",
+   "lines": 238,
+   "bytes": 20699,
+   "tests": 1,
+   "bundle": {
+    "lib": {
+     "raw": 19353,
+     "gz": 6115
+    }
+   }
   },
   {
    "path": "lib/alpineComponents/state-view.js",
@@ -2948,7 +2962,7 @@
    "family": "alpineComponents/tools",
    "lines": 422,
    "bytes": 27676,
-   "tests": 138,
+   "tests": 139,
    "bundle": {
     "app": {
      "raw": 22512,
@@ -3008,17 +3022,17 @@
    "path": "lib/alpineComponents/user-call-form.js",
    "layer": "component",
    "family": "alpineComponents/user-call-form",
-   "lines": 2981,
-   "bytes": 216533,
+   "lines": 2979,
+   "bytes": 216387,
    "tests": 18,
    "bundle": {
     "app": {
-     "raw": 169337,
-     "gz": 41521
+     "raw": 169328,
+     "gz": 41520
     },
     "lib": {
-     "raw": 169337,
-     "gz": 41521
+     "raw": 169328,
+     "gz": 41520
     }
    },
    "reads": [
@@ -3054,17 +3068,17 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2097,
-   "bytes": 151489,
+   "lines": 2098,
+   "bytes": 151597,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 121853,
-     "gz": 29964
+     "raw": 121938,
+     "gz": 29987
     },
     "lib": {
-     "raw": 121853,
-     "gz": 29964
+     "raw": 121938,
+     "gz": 29987
     }
    },
    "reads": [
@@ -5169,16 +5183,16 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 998,
-   "bytes": 64603,
+   "bytes": 64735,
    "tests": 24,
    "bundle": {
     "app": {
-     "raw": 48932,
-     "gz": 15012
+     "raw": 49022,
+     "gz": 15031
     },
     "lib": {
-     "raw": 48932,
-     "gz": 15012
+     "raw": 49022,
+     "gz": 15031
     }
    },
    "reads": [
@@ -5312,17 +5326,17 @@
    "path": "lib/kits/link-route.js",
    "layer": "kit",
    "family": "kits/link-*",
-   "lines": 654,
-   "bytes": 38117,
+   "lines": 655,
+   "bytes": 38210,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 24673,
-     "gz": 6674
+     "raw": 24769,
+     "gz": 6678
     },
     "lib": {
-     "raw": 24673,
-     "gz": 6674
+     "raw": 24769,
+     "gz": 6678
     }
    }
   },
@@ -6343,18 +6357,18 @@
   {
    "path": "lib/kits/programs.js",
    "layer": "kit",
-   "family": "shared:app",
-   "lines": 591,
-   "bytes": 38869,
+   "family": "shared:both",
+   "lines": 595,
+   "bytes": 39274,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 24782,
-     "gz": 7650
+     "raw": 25073,
+     "gz": 7742
     },
     "lib": {
-     "raw": 24782,
-     "gz": 7650
+     "raw": 25073,
+     "gz": 7742
     }
    }
   },
@@ -8018,17 +8032,17 @@
    "path": "lib/kits/watch-feed.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 190,
-   "bytes": 11454,
+   "lines": 202,
+   "bytes": 12418,
    "tests": 16,
    "bundle": {
     "app": {
-     "raw": 7433,
-     "gz": 2677
+     "raw": 8152,
+     "gz": 2926
     },
     "lib": {
-     "raw": 7433,
-     "gz": 2677
+     "raw": 8152,
+     "gz": 2926
     }
    }
   },
@@ -11634,6 +11648,16 @@
    "head": "lib/alpineComponents/stage.js"
   },
   {
+   "key": "alpineComponents/standing-role",
+   "title": "standing-role",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/standing-role.js"
+   ],
+   "head": "lib/alpineComponents/standing-role.js"
+  },
+  {
    "key": "alpineComponents/state-view",
    "title": "state-view",
    "kind": "household",
@@ -12268,7 +12292,6 @@
     "lib/kits/load-timing.js",
     "lib/kits/pill-drag.js",
     "lib/kits/portable-align.js",
-    "lib/kits/programs.js",
     "lib/kits/pulls.js",
     "lib/kits/recent-renders.js",
     "lib/kits/record-deck.js",
@@ -12314,6 +12337,7 @@
     "lib/kits/peek.js",
     "lib/kits/persistence.js",
     "lib/kits/probe.js",
+    "lib/kits/programs.js",
     "lib/kits/proof.js",
     "lib/kits/propositions.js",
     "lib/kits/read-aloud.js",
@@ -15052,11 +15076,6 @@
    "from": "lib/alpineComponents/session-brief.js",
    "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/session-brief.js",
-   "to": "lib/alpineComponents/user-call-form.js",
-   "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/session-brief.js",
@@ -18380,13 +18399,13 @@
   },
   {
    "from": "pages/standing.html",
-   "to": "lib/alpineComponents/session-brief.js",
-   "kind": "mounts"
+   "to": "lib/alpineComponents/standing-role.js",
+   "kind": "loads"
   },
   {
    "from": "pages/standing.html",
-   "to": "lib/kits/chat-render.js",
-   "kind": "loads"
+   "to": "lib/alpineComponents/standing-role.js",
+   "kind": "mounts"
   },
   {
    "from": "pages/standing.html",
@@ -18395,17 +18414,27 @@
   },
   {
    "from": "pages/standing.html",
-   "to": "lib/kits/gz-payload.js",
+   "to": "lib/kits/drag-splitter.js",
    "kind": "loads"
   },
   {
    "from": "pages/standing.html",
-   "to": "lib/kits/session-export.js",
+   "to": "lib/kits/inquiry-records.js",
    "kind": "loads"
   },
   {
    "from": "pages/standing.html",
-   "to": "lib/kits/session-render.js",
+   "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/standing.html",
+   "to": "lib/kits/programs.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/standing.html",
+   "to": "lib/kits/repo-sessions-cache.js",
    "kind": "loads"
   },
   {
@@ -18416,6 +18445,11 @@
   {
    "from": "pages/standing.html",
    "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/standing.html",
+   "to": "lib/kits/title-tip.js",
    "kind": "loads"
   },
   {
