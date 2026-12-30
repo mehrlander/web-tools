@@ -340,9 +340,9 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1290,
-   "bytes": 91712,
-   "tests": 6,
+   "lines": 1459,
+   "bytes": 104618,
+   "tests": 7,
    "boot": "prebuild"
   },
   {
@@ -1547,17 +1547,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1569,
-   "bytes": 111943,
+   "lines": 1621,
+   "bytes": 117955,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 95767,
-     "gz": 24139
+     "raw": 101144,
+     "gz": 25276
     },
     "lib": {
-     "raw": 95767,
-     "gz": 24139
+     "raw": 101144,
+     "gz": 25276
     }
    },
    "reads": [
@@ -8531,8 +8531,8 @@
    "path": "node/build/build-pages-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 80,
-   "bytes": 4539,
+   "lines": 79,
+   "bytes": 4453,
    "tests": 1,
    "invocation": "npm:build:pages-css"
   },
@@ -9343,7 +9343,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 298,
+   "tests": 299,
    "invocation": "imported"
   },
   {
