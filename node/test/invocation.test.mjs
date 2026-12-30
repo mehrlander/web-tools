@@ -21,7 +21,7 @@ for (const [dir, body] of [['hooks', ''], ['writing-sprint', SPRINT], ['tend', '
   mkdirSync(path.join(PLUGIN, dir));
   if (body) writeFileSync(path.join(PLUGIN, dir, 'SKILL.md'), `---\nname: ${dir}\n---\n\n${body}\n`);
 }
-copyFileSync(path.join(repoRoot, 'skills/hooks/invocation.py'), HOOK);
+for (const f of ['invocation.py', 'strings_file.py', 'hook-strings.csv']) copyFileSync(path.join(repoRoot, 'skills/hooks', f), path.join(PLUGIN, 'hooks', f));
 const HOOKS_JSON = JSON.parse(
   readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
 
@@ -115,6 +115,13 @@ test('a pattern narrows an ordinary word: tend only at the start', () => within(
   assert.equal(run(dir, { prompt: 'sessions tend to drift' }), '');
   assert.match(context(run(dir, { prompt: 'tend the workspace' })), /tend: Tend\./);
 }));
+
+test('a match written as one phrase is that phrase, not its letters', () => {
+  const dir = root({ items: [{ id: 'a', text: 'dish', note: 'A briefing.', match: 'give me the dish' }] });
+  assert.equal(run(dir, { prompt: 'zebra' }), '');
+  assert.match(context(run(dir, { prompt: 'Give me the dish on it' })), /dish: A briefing\./);
+  rmSync(dir, { recursive: true, force: true });
+});
 
 test('a named skill adds its SKILL.md text without frontmatter', () => within(dir => {
   const msg = context(run(dir, { prompt: 'a writing sprint on this' }));

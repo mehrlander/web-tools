@@ -156,7 +156,7 @@ function harness(search = '') {
   const loads = [];
   const gh = { load: async name => { loads.push(name); } };
   // DOMPurify because guide-render's render() refuses to run without one.
-  const window = { marked, DOMPurify: createDOMPurify(dom.window) };
+  const notes = [], window = { marked, DOMPurify: createDOMPurify(dom.window), GH: RealGH, __note: (e, about) => notes.push(about.why) };
   window.self = window; window.top = window; window.TOKEN = '';
   for (const kit of ['guide-render', 'standoff', 'linked-swiper', 'read-aloud', 'md-diff']) loadKit(kit, { window });
   const doc = new Proxy(dom.window.document, {
@@ -172,7 +172,7 @@ function harness(search = '') {
     doc, Alpine, window, new URLSearchParams(location.search), location, history, gh);
   const model = factory();
   model.$nextTick = fn => fn();
-  return { model, window, location, loads };
+  return { model, window, location, loads, notes };
 }
 
 // home, as the contents API answers it: the folder, each piece's bytes and
@@ -195,12 +195,11 @@ const FILES = () => ({
 });
 const render = html => { const el = dom.window.document.createElement('div'); el.innerHTML = html; return el; };
 
-test('the page is the one list, with no panes, and ?exemplar= names the piece it opens on', () => {
+test('the page is the one list, and ?exemplar= names the piece it opens on', () => {
   const plain = harness().model;
-  assert.equal('PANES' in plain, false, 'one pane, so no pane switcher');
   assert.equal(plain.exemplarSel, '');
   assert.equal(harness('?exemplar=fixture').model.exemplarSel, 'fixture');
-  assert.doesNotMatch(SRC, /role="tablist" data-slot="frame:tabs"/, 'no tab strip of one tab');
+  assert.match(SRC, /x-ref="exemplarList" role="listbox"/, 'the rows are options, so what holds them is a listbox');
 });
 
 test('front matter parses as the pieces write it, escapes included', () => {
@@ -323,7 +322,6 @@ test('Text is the piece from the text proper on, with its focus marked over the 
   const reading = text.cloneNode(true);
   reading.querySelectorAll('[data-focus-context]').forEach(e => e.remove());
   assert.doesNotMatch(reading.textContent, /First: "plain"|The Press/, 'nothing about the piece is in the text itself');
-  assert.equal(card.querySelector('[data-exemplar-focus], [data-exemplar-source]'), null, 'no jump in the body and no panel-tip');
   assert.ok(h.model.exemplarOf('fixture').doc, 'the render is kept');
 });
 
@@ -465,7 +463,7 @@ test('one face for every card: the toggle switches each body', async () => {
   dom.window.document.body.replaceChildren();
 });
 
-test('the head holds the voice beside the counter, and no jump to the focus: the pad does that', async () => {
+test('the head holds the voice beside the counter', async () => {
   const h = harness();
   h.model.home = home(FILES());
   await h.model.loadExemplars();
@@ -476,8 +474,6 @@ test('the head holds the voice beside the counter, and no jump to the focus: the
   assert.deepEqual(kids.slice(0, 2), ['H2', 'BUTTON:voice'], 'after the title, before the counter and the door');
   assert.match(head.querySelector('h2').textContent, /Fixture$/, 'the head shows the short title');
   assert.ok(head.querySelector('[data-swipe-cards]'), 'the door stays');
-  assert.equal(head.querySelector('[data-exemplar-focus], .ph-bookmark-simple'), null, 'no focus button');
-  assert.doesNotMatch(SRC, /data-exemplar-focus|jumpToFocus|focusButton/, 'nor its code');
 });
 
 test('a ref from before `caption`, or a stale standoff, shows the whole body and says nothing in its place', async () => {
@@ -494,9 +490,49 @@ test('a ref from before `caption`, or a stale standoff, shows the whole body and
     assert.match(card.querySelector('[data-pane="text"] p').textContent, /^NOTICE/, `${why}: Text is the whole body`);
     assert.equal(card.querySelector('[aria-label="Caption"]'), null, `${why}: no caption in Context`);
     assert.doesNotMatch(card.textContent, /unmarked/);
-    if (why === 'stale') assert.equal(card.querySelector('[data-focus], [data-exemplar-focus]'), null, 'stale: nothing marked');
+    if (why === 'stale') assert.equal(card.querySelector('[data-focus]'), null, 'stale: nothing marked');
     else assert.equal(card.querySelectorAll('[data-focus]').length, 1, 'no caption label: the focus still marks');
   }
+});
+
+test('a file that cannot be read costs its own piece or its own marks, and is said', async () => {
+  const open = async (bad, body, search = '') => {
+    const files = FILES(), h = harness(search), all = home(files);
+    if (body) files[bad] = body;
+    const refuse = (read) => async (p) => {
+      if (!body && p.endsWith('/' + bad)) throw Object.assign(new Error('Server Error'), { status: 502 });
+      return read(p);
+    };
+    h.model.home = { ...all, bytes: refuse(all.bytes), get: refuse(all.get) };
+    await h.model.loadExemplars();
+    return h;
+  };
+  const text = await open('short.md');
+  assert.deepEqual([text.model.exemplarState, text.model.exemplarIds()], ['done', ['fixture']], 'the other piece is there');
+  assert.match(text.model.notice.text, /^1 piece could not be read: short\.md/);
+  assert.equal(text.notes.length, 1);
+
+  for (const [file, body, says] of [
+    ['fixture.standoff.json', '', /marks its passages could not be read/],
+    ['fixture.standoff.json', JSON.stringify({ ...standoff(PIECE, FOCUS, CAPTION), target: { bytes: 1 } }), /marks its passages is for another version/],
+    ['fixture.citations.standoff.json', 'not JSON', /lists its citations could not be read, so reading aloud speaks them/],
+  ]) {
+    const h = await open(file, body), card = render(h.model.exemplarCardHtml('fixture'));
+    assert.equal(h.model.exemplars.length, 2, file);
+    assert.match(card.querySelector('[aria-label="Source"]').parentElement.textContent, says);
+    assert.equal(h.notes.length, 1, file);
+  }
+
+  const all = harness();
+  all.model.home = { ...home(FILES()), req: async () => { throw Object.assign(new Error('x'), { status: 502 }); } };
+  await all.model.loadExemplars();
+  assert.match(all.model.exemplarError, /^The pieces could not be read: GitHub had a fault of its own \(502\)/);
+  all.model.home = home(FILES());
+  await all.model.loadExemplars();
+  assert.equal(all.model.exemplars.length, 2, 'and can be asked for again');
+
+  const gone = await open('', '', '?exemplar=gone');
+  assert.match(gone.model.notice.text, /^No piece named gone is here/);
 });
 
 test('the address keeps the open piece, and the deck keeps its place', async () => {
@@ -627,8 +663,6 @@ test('the pad steps through the passages, or the citations once chosen, on every
   h.model.home = home(FILES());
   await h.model.loadExemplars();
   assert.ok(h.loads.includes('kits/mark-pad.js'), 'the pad is the page\'s own, with no trial to ask for it');
-  assert.equal('marks' in h.model, false, 'the FAB\'s marks contract is gone');
-  assert.doesNotMatch(SRC, /marksMode|\?marks=|railDraw|citesControl/, 'and so are the trials');
   assert.deepEqual(h.model.padItems().map(m => m.label), ['caption', 'focus 1 of 1'], 'by default the passages, in file order');
   h.model.padKind = 'citations';
   assert.deepEqual(h.model.padItems().map(m => m.label), ['citation 1 of 2', 'citation 2 of 2'], 'then the citations, one at a time');
@@ -656,19 +690,4 @@ test('the pad steps through the passages, or the citations once chosen, on every
   assert.notEqual(h.model.padSig, sig);
   watched.padSig();
   assert.equal(refreshed, 1, 'the pad follows every change of piece or kind');
-});
-
-test('the header comment names the page, the pieces, their faces and the address', () => {
-  const head = SRC.slice(0, SRC.indexOf('-->'));
-  assert.match(head, /the Skill Lab, the Sessions program's workshop for skills/);
-  assert.match(head, /\n {4}exemplars {4}projects\/skill-lab\/exemplars\/pieces\//);
-  assert.match(head, /two faces\. Text is the piece/);
-  assert.match(head, /<slug>\.citations\.standoff\.json/);
-  assert.match(head, /\?exemplar=<slug> opens one piece\./);
-  assert.match(head, /\?deck=exemplars, with \?at=<n>/);
-  assert.doesNotMatch(head, /\?marks=/, 'no trials left to ask for');
-  assert.match(head, /A pad over the FAB \(kits\/mark-pad\.js\)/);
-  assert.match(head, /context and text, that swipes between them/);
-  assert.match(SRC, /x-ref="exemplarList" role="listbox"/);
-  assert.doesNotMatch(SRC, /tip\.kind === 'exemplar'/, 'Context holds what the panel-tip did');
 });

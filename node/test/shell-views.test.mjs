@@ -74,7 +74,7 @@ test('Docs reads its list and its document when it is shown, and the address fol
   try {
     assert.equal(gh.reads.length, 0, 'Files draws its own tree');
     v.shell.goProjectTab('docs');
-    await until(() => /one\.md/.test(v.sees()), 'the list');
+    await until(() => /docs\s*1/.test(v.sees()), 'the list, its folder closed');
     v.data.openProjectDoc('docs/one.md');
     assert.equal(v.shell.projectDocSel, 'docs/one.md', 'the shell, which stamps the address, holds it');
     await until(() => /The first document/.test(v.sees()), 'the document');

@@ -660,29 +660,20 @@ test('past the density threshold an agent draws its return and its shape, not it
   assert.match(md, /3 calls/, 'the shape shows: how many calls, how long, how much authored');
   assert.match(md, /3.9 KB authored/, 'and the total it wrote, which stands in for the fences');
   assert.match(md, /\*\*Wrote\*\* `out\/00\.json`/, 'and WHICH file, since a byte count answers less');
-  assert.doesNotMatch(md, /xxxxx/, 'but not the file itself, which is what overloaded the fold');
+  assert.ok(many.every(t => !/xxxxx/.test(t.md)), 'but not the file itself, which is what overloaded the fold, for any agent in the run');
   assert.ok(md.length < 400, `a scanned agent is a few lines, got ${md.length} chars`);
 });
 
 test('below the threshold nothing changes: a review panel arrives whole', () => {
   // Three agents writing 4 KB each is exactly what a reader wants on screen,
   // and for a structured fan-out the authored file IS the answer.
-  const few = foldsOf(agentRec(3)).find(b => b.tools?.[0]?.agent).tools;
+  // Thirty other calls beside them change nothing: agents are what is counted.
+  const rec = agentRec(3);
+  rec.calls.push(...Array.from({ length: 30 }, () => ({ name: 'Bash', at: at(36), arg: 'ls', body: '' })));
+  const few = foldsOf(rec).find(b => b.tools?.[0]?.agent).tools;
   const md = few[0].md;
   assert.match(md, /xxxxx/, 'the file content is inline');
   assert.match(md, /- `Bash` — python3 step0\.py/, 'and so is the call list');
-});
-
-test('the density is the record\'s, so a card does not switch register mid-scroll', () => {
-  // Built per turn, before the runs are grouped, and that is the truer unit: a
-  // session that dispatched a hundred agents is one a reader scans throughout.
-  const rec = agentRec(8);
-  const fan = foldsOf(rec).find(b => b.tools?.[0]?.agent).tools;
-  assert.ok(fan.every(t => !/xxxxx/.test(t.md)), 'every agent in the run reads the same way');
-  // It is the number of agents that decides, not of calls.
-  const busy = agentRec(3);
-  busy.calls.push(...Array.from({ length: 30 }, () => ({ name: 'Bash', at: at(36), arg: 'ls', body: '' })));
-  assert.match(foldsOf(busy).find(b => b.tools?.[0]?.agent).tools[0].md, /xxxxx/);
 });
 
 // ── The header's title, when the prompt arrived with attachments ─────────────
@@ -761,7 +752,7 @@ test('find uses term matching, not phrase order or regular expressions', () => {
 test('find path normalization agrees with SessionIndex with and without that kit loaded', () => {
   const w = loadKit('session-index.js');
   const r = findRecord([say('Read lib/kits/estate-search.js and .claude/uploads/ROW_V.', 0)]);
-  const shard = w.SessionIndex.buildShard({ sample: w.SessionIndex.tokens(w.SessionIndex.docText(r)) });
+  const shard = w.SessionIndex.buildShard({ sample: w.SessionIndex.tokens(Object.values(w.SessionIndex.turnsByMonth(r, '2026-11')).map(e => e.text).join('\n')) });
   for (const query of ['.claude/uploads/', 'SEARCH.JS', '/lib/kits/ row_v', '.js', '..', 'lib /', '(ROW_V),', '#estate-search']) {
     const fallback = find(r, query);
     window.SessionIndex = w.SessionIndex;

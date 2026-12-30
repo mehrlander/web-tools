@@ -11,14 +11,15 @@
      paste in; table-compress-multi.html's {name}_fn keys do not. The budget-drs
      app embeds the same file with its own loading and recipe registry around it. -->
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
-<script src="../lib/kits/app-css-probe.js"></script>
-<script>AppCssProbe.start()</script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables/dist/css/tabulator_simple.min.css" rel="stylesheet"/>
 <script src="https://cdn.jsdelivr.net/combine/npm/@phosphor-icons/web,npm/papaparse,npm/tabulator-tables"></script>
 <script type="module">
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-  await gh.load('vanilla-bundle.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
   await gh.load('kits/title-tip.js');   // the icon-only controls' labels
   await gh.load('alpineComponents/transform-workbench.js');
   // The markup goes in before Alpine starts and walks the page. persist keeps
@@ -28,13 +29,10 @@
   await gh.load('alpine-bundle.js');
 </script>
 </head>
-<body class="bg-base-100 min-h-screen p-4">
+<body class="bg-base-100 min-h-screen p-4 lg:h-dvh lg:pb-0">
 
-<div class="w-full flex flex-col gap-3 lg:h-[calc(100vh-2rem)]">
-  <div class="flex items-baseline justify-between shrink-0">
-    <h1 class="text-xl font-bold tracking-tight">Transform</h1>
-    <span class="text-base-content/40 text-xs">paste → tabs of rows ⇒ rows (with $name refs) → export or bundle</span>
-  </div>
+<div class="w-full flex flex-col gap-3 lg:h-full">
+  <h1 class="text-xl font-bold tracking-tight shrink-0">Transform</h1>
   <div id="twb-mount" class="lg:flex-1 lg:min-h-0"></div>
 </div>
 

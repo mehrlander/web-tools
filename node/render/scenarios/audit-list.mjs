@@ -12,59 +12,69 @@
 // read each authored ordinal into its own <ol start=N>. The document is rendered
 // once now and the <ol> is its own, so all of that is structurally impossible.
 //
-// What is checked instead is what a reader actually sees: one list, three
-// numbered items, and every unit's text inside the item it belongs to. That last
+// What is checked instead is what a reader actually sees: one list, one
+// item per number, and every unit's text inside the item it belongs to. That last
 // one is the same question one level up, and the answer no longer depends on the
 // grain at all.
+//
+// The list is found in the text and not by a phrase in it, so a refreshed
+// payload does not make this stale: it is the first `1. ` line through the
+// blank line that ends it, and its `N. ` lines say how many items to expect and
+// which one each unit belongs to.
+//
+// test:browser: pages/audit-render.html --width 900
 export default async function (page) {
   await page.waitForSelector('[x-ref="doc"] [data-uid]');
   const out = await page.evaluate(() => {
     const d = Alpine.$data(document.body);
-    const at = d.a.text.indexOf('ask three questions in order');
-    const units = d.units.filter(u => u.start > at && u.start < at + 460);
+    const text = d.a.text, at = text.search(/^1\. /m);
+    if (at < 0) return null;
+    const stop = text.indexOf('\n\n', at), end = stop < 0 ? text.length : stop;
+    const marks = [...text.slice(at, end).matchAll(/^\d+\. /gm)].map(m => at + m.index);
+    const units = d.units.filter(u => u.start >= at && u.start < end);
     // The <li> each unit's text landed in, by the piece rather than by a
     // per-unit element: a unit is several pieces now, and any of them answers.
     const liOf = (u) => document.querySelector(`[data-uid="${CSS.escape(u.uid)}"]`)?.closest('li');
     const lis = [...new Set(units.map(liOf).filter(Boolean))];
     const ol = lis[0]?.closest('ol');
     return {
-      units: units.map(u => ({ uid: u.uid, text: d.a.text.slice(u.start, u.start + 3),
-                               li: lis.indexOf(liOf(u)) })),
+      units: units.map(u => ({ uid: u.uid, text: text.slice(u.start, u.start + 3),
+                               li: lis.indexOf(liOf(u)),
+                               item: marks.filter(m => m <= u.start).length - 1 })),
+      marks: marks.length,
+      drawn: ol ? ol.children.length : 0,
       items: lis.length,
       oneList: lis.every(li => li.closest('ol') === ol),
-      ordinals: ol ? [...ol.children].map(li => getComputedStyle(li, '::marker').content
-                                              || String([...ol.children].indexOf(li) + 1)) : [],
       empties: lis.filter(li => !li.textContent.trim()).length,
       lefts: lis.map(li => Math.round(li.getBoundingClientRect().left)),
       section: at,
     };
   });
+  if (!out) throw new Error('the document has no numbered list, so there is nothing to check');
   console.log('LIST ' + JSON.stringify(out.units));
   console.log('SHAPE ' + JSON.stringify({ items: out.items, oneList: out.oneList,
                                           empties: out.empties, lefts: out.lefts }));
 
-  if (out.items !== 3) throw new Error(`expected 3 list items, saw ${out.items}`);
-  if (!out.oneList) throw new Error('the three items are not in one <ol>');
+  if (out.marks < 2) throw new Error(`the list has ${out.marks} item(s), too few to check`);
+  if (out.items !== out.marks || out.drawn !== out.marks)
+    throw new Error(`the text numbers ${out.marks} items; units landed in ${out.items}, the list draws ${out.drawn}`);
+  if (!out.oneList) throw new Error('the items are not in one <ol>');
   if (out.empties) throw new Error(`${out.empties} list item(s) render empty`);
   if (new Set(out.lefts).size !== 1)
     throw new Error(`the items sit at different indents: ${out.lefts}`);
 
-  // EVERY UNIT BETWEEN THE FIRST ITEM AND THE LAST IS INSIDE AN ITEM, including
+  // EVERY UNIT OF THE LIST IS INSIDE THE ITEM ITS TEXT BELONGS TO, including
   // the ones carrying no marker. That is the whole claim: text keeps the element
   // status it had in the document, whatever the annotation did to the boundaries
-  // around it. Bounded by the list's own extent rather than by a character
-  // window, since the prose after it is legitimately outside.
-  const first = out.units.findIndex(u => u.li >= 0);
-  const last = out.units.map(u => u.li >= 0).lastIndexOf(true);
-  const loose = out.units.slice(first, last + 1).filter(u => u.li < 0);
-  if (first < 0) throw new Error('no unit landed in a list item at all');
+  // around it.
+  const loose = out.units.filter(u => u.li !== u.item);
   if (loose.length)
-    throw new Error(`inside the list but outside any item: ` +
+    throw new Error(`in the list and not inside their own item: ` +
                     loose.map(u => `${u.uid} (${u.text})`).join(', '));
 
   await page.evaluate((at) => {
     const d = Alpine.$data(document.body);
-    const u = d.units.find(x => x.start > at);
+    const u = d.units.find(x => x.start >= at);
     document.querySelector(`[data-uid="${CSS.escape(u.uid)}"]`)
       ?.scrollIntoView({ block: 'center' });
   }, out.section);

@@ -94,13 +94,17 @@ test('the words of a new note are filed when another note is opened, and an edit
   assert.deepEqual([...A.items].map((i) => i.note), ['old, revised']);
 });
 
-test('a handoff carries the draft\'s own address, not the note selected before it', () => {
+test('a handoff carries the draft\'s own address, not the note selected before it', async () => {
   const first = A.add({ type: 'element', selector: '#two' }, 'one');
   A.select(first.id, { scroll: false });
   A.notePage({ listen: false });
   S.draft.target = { type: 'element', selector: 'main > p' };
   S.dict.text = 'two';
-  assert.match(A.handoffText(), new RegExp(`^On ${PAGE.replace(/[.]/g, '\\.')}\\n  main > p`));
+  const puts = [];
+  window.dictateHandoff = { put: (text) => { puts.push(text); return false; } };
+  await A.goDictate(doc.createElement('button'));
+  delete window.dictateHandoff;
+  assert.match(puts[0], new RegExp(`^On ${PAGE.replace(/[.]/g, '\\.')}\\n  main > p`));
 });
 
 test('a press on a card that is put away opens nothing on the next one', async (t) => {

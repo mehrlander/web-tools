@@ -217,10 +217,13 @@
     if (ref) implied[repo] = ref;
     if (lib && !implied[HUB]) implied[HUB] = lib;
 
+    // Nothing of a version the link chose runs until lib/own-version.js answers for it.
+    const refused = await import('../../lib/own-version.js').then(m => m.own([...m.inAddress(addr + location.hash), [repo, ref], [HUB, lib]])).then(() => '', e => e.message);
     const headers = { Accept: 'application/vnd.github.raw+json' };
     try { const t = localStorage.getItem('ghToken'); if (t && !t.includes('🎟')) headers.Authorization = 'Bearer ' + t.trim(); } catch {}
     const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}` + (ref ? '?ref=' + encodeURIComponent(ref) : ''), { headers });
-    if (!res.ok) fail(`${repo}@${ref}:${path} answered HTTP ${res.status}`);
+    if (refused) fail(refused);
+    else if (!res.ok) fail(`${repo}@${ref}:${path} answered HTTP ${res.status}`);
     else {
       let html = await res.text();
       // Raw media type, or the JSON envelope from a server that ignores it.

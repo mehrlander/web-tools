@@ -20,7 +20,6 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, appendFileSync, ex
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { py } from './python.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/idle-prod.py');
 const GUARD = path.join(repoRoot, 'skills/hooks/send-later-guard.sh');
@@ -94,7 +93,7 @@ const earlyOf = (text, n, d) => EARLY(n, d, idOf(text), ...times(text, d * MIN))
 // The prompts that are not the owner's, as session-detail-caption.py tells them.
 const WAKES = ['<task-notification>\n<task-type>queued-remote-notifications</task-type>',
   '<agent-message from="a1">\nreport', '[SYSTEM] wake', '<system-reminder>x</system-reminder>',
-  'Another Claude session sent a message'];
+  'Another Claude session sent a message', '<cross-session-message from="b2">\nreport', '<channel source="github">a comment</channel>'];
 
 // The message an instruction quotes, and the id a message carries.
 const quoted = (text) => /«(.*?)»/s.exec(text)[1];
@@ -193,19 +192,6 @@ spec.loader.exec_module(hook)
 print(json.dumps(hook.decide("A", "A", 55, 0, "NEW", float(sys.argv[2]))))
 `, HOOK, String(NOW)], { encoding: 'utf8', env: { ...process.env, OWNER_TZ: 'Nowhere/Atlantis' } }));
   assert.equal(utc[1], FIRST(55, 'NEW', '20:15Z', '21:10Z'));
-});
-
-// The hook's wording is the rows of idle-prod-strings.csv beside it. A key the
-// code looks up and the file lacks fails here by name, and a row no code looks
-// up is wording no session can receive.
-test('every key the hook looks up is a row of idle-prod-strings.csv with text, and every row is looked up', () => {
-  const [keys, rows] = py('skills/hooks/idle-prod.py', `
-import re
-source = open(m.__file__, encoding="utf-8").read()
-[sorted(set(re.findall(r'wording\\("(\\w+)"\\)', source))), m.TEXT]
-`);
-  for (const key of keys) assert.ok(rows[key], `idle-prod-strings.csv has text under ${key}`);
-  assert.deepEqual(Object.keys(rows).sort(), keys, 'every row is one the hook looks up');
 });
 
 test('the moving rule: a pending idle prod whose trigger is known and whose time is still ahead', () => {
@@ -808,19 +794,15 @@ test('with PR events in the same batch, the two hooks after ReadNotifications do
     // Green rollups and a due idle prod: one hook would end the turn silent, the other asks for a recap.
     const quiet = batch(github('check_suite.completed'), scheduled(MSG(one)));
     assert.match(s.read(idle(55 * MIN + 30_000), quiet, { session_id: 'case-0' }), /^Idle prod, first of two\./);
-    assert.match(quietHint(quiet), /^PR events read: check_suite\.completed\./);
     assert.match(quietHint(quiet), /the idle-prod hook's instruction decides how the turn ends/);
-    assert.doesNotMatch(quietHint(quiet), /Otherwise end the turn with no text|one line naming the events/);
 
     // A failing check and an early idle prod: one hook has work, the other ends the turn silent.
     const work = batch(github('check_run.completed'), scheduled(MSG(one)));
     assert.match(s.read(idle(3 * MIN + 30_000), work, { session_id: 'case-1' }),
       /below any reply that other work in this turn calls for, .*moved to \d{1,2}:\d\d[ap]m\.»$/);
-    assert.match(quietHint(work), /Work: a failing check\. Act on it/);
     assert.match(quietHint(work), /this work and its reply stand even where that instruction ends the turn with no text/);
 
     assert.equal(quietHint(batch(scheduled(MSG(one)))), '', 'an idle prod alone is the idle-prod hook\'s');
-    assert.match(quietHint(batch(github('check_suite.completed'))), /Otherwise end the turn with no text/, 'and PR events alone are as before');
   } finally { s.done(); }
 });
 

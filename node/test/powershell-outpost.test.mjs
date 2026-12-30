@@ -7,7 +7,7 @@
 // a form's two files read apart, and a locally known area stays local. Then
 // the guards: no path but an explicit row() with kind `installed` produces
 // that claim, every row is validated, and append() writes exactly one line
-// against the sha it read. When an adoption is pending, the observation and
+// on the commit it read. When an adoption is pending, the observation and
 // removal of that queue entry land together, or neither reaches the branch.
 
 import test from 'node:test';
@@ -201,9 +201,6 @@ test('a form\'s controller and XAML read apart, and repository-only material say
   assert.equal(K.derive(script, []).state, 'repo-only');
   assert.equal(K.derive(script, [rowOf({ path: script.path, blobSha: sha40('8') })]).state, 'repo-only',
     'a row on a file with no destination does not make it installed material');
-  assert.deepEqual(K.summary([K.derive(ctl, rows), K.derive(xaml, rows), K.derive(script, [])]),
-    { unknown: 1, reported: 1, verified: 0, changed: 0, differs: 0, 'differs-changed': 0, 'repo-only': 1,
-      'pending-new': 0, 'pending-changed': 0, partial: 0 });
 });
 
 test('a locally known area is carried as local, never as a repository folder', () => {
@@ -236,24 +233,6 @@ test('digest is SHA-256 over UTF-8, the same hash the correspondence check store
   assert.equal(await RealGH.sha256('Get-Item\r\n'), createHash('sha256').update('Get-Item\r\n', 'utf8').digest('hex'));
 });
 
-function ghStub({ text = CSV_HEAD, sha = sha40('c'), failFirstPut = false, missing = false } = {}) {
-  const calls = [];
-  let puts = 0;
-  return { calls, gh: {
-    ref: 'main',
-    async get(p, opts) {
-      calls.push(['get', p, opts?.cache]);
-      if (missing) { const e = new Error('Not Found'); e.status = 404; throw e; }
-      return { text, sha };
-    },
-    async req(p, opts) {
-      calls.push(['req', p, opts?.method, JSON.parse(opts.body)]);
-      if (failFirstPut && ++puts === 1) { const e = new Error('conflict'); e.status = 409; throw e; }
-      return { content: { sha: sha40('d') }, commit: { sha: sha40('9') } };
-    },
-  } };
-}
-
 test('a copy that differs only in whitespace a paste can change records as a match', () => {
   const github = '\ufeffparam($W)\r\n$x = 1\r\n';
   assert.ok(K.whitespaceOnly('param($W)  \n$x = 1\n\n', github), 'line endings, spaces at line ends, a BOM, blank lines at the ends');
@@ -267,41 +246,6 @@ test('a copy that differs only in whitespace a paste can change records as a mat
   assert.deepEqual([K.fromCheck(check)].map(r => [r.kind, r.match])[0], ['differs', 'none']);
   assert.throws(() => K.row({ ...check, kind: 'installed', sha256: 'c'.repeat(64), match: 'whitespace', method: 'reported' }), /blank for installed/);
 });
-test('append reads fresh, appends one line, and PUTs against the sha it read', async () => {
-  const { gh, calls } = ghStub({ text: CSV_HEAD + 'x,y\n' });
-  const r = rowOf({});
-  const out = await K.append({ gh, path: 'projects/wps/data/observations.csv', row: r });
-  assert.equal(calls[0][2], 'no-store', 'the read bypasses the HTTP cache');
-  const put = calls[1];
-  assert.equal(put[2], 'PUT'); assert.equal(put[3].sha, sha40('c')); assert.equal(put[3].branch, 'main');
-  assert.equal(Buffer.from(put[3].content, 'base64').toString('utf8'), CSV_HEAD + 'x,y\n' + K.line(r) + '\n');
-  assert.match(put[3].message, /Record PowerShell outpost observation: installed Forms.psm1 via Web Tools/);
-  assert.equal(out.commit, sha40('9')); assert.equal(out.line, K.line(r));
-});
-
-test('append creates a missing ledger, surfaces conflicts without retry, and refuses a pinned ref', async () => {
-  const missing = ghStub({ missing: true });
-  await K.append({ gh: missing.gh, path: 'p.csv', row: rowOf({}) });
-  const body = missing.calls[1][3];
-  assert.equal(body.sha, undefined);
-  assert.ok(Buffer.from(body.content, 'base64').toString('utf8').startsWith(CSV_HEAD));
-  const racy = ghStub({ failFirstPut: true });
-  await assert.rejects(K.append({ gh: racy.gh, path: 'p.csv', row: rowOf({}) }), /conflict/);
-  assert.deepEqual(racy.calls.map(c => c[0]), ['get', 'req'], 'a conflict needs fresh user review, not an automatic second write');
-  const pinned = ghStub(); pinned.gh.ref = sha40('a');
-  await assert.rejects(K.append({ gh: pinned.gh, path: 'p.csv', row: rowOf({}) }), /branch/);
-  const odd = ghStub({ text: 'date,path\n' });
-  await assert.rejects(K.append({ gh: odd.gh, path: 'p.csv', row: rowOf({}) }), /header/);
-  assert.equal(odd.calls.some(c => c[0] === 'req'), false);
-});
-
-test('a delayed confirmation cannot append before a newer observation through the single-file API', async () => {
-  const newer = rowOf({ date: '2026-09-14T10:05:00Z' });
-  const { gh, calls } = ghStub({ text: CSV_HEAD + K.line(newer) + '\n' });
-  await assert.rejects(K.append({ gh, path: LEDGER, row: rowOf({}) }), /newer observation.*Refresh.*prepare/);
-  assert.equal(calls.some(c => c[0] === 'req'), false, 'the reviewed timestamp is rejected before any write');
-});
-
 // The stub holds immutable files at the parent and publishes a complete tree
 // only when the ref update succeeds. Failure tests inspect that published
 // state rather than accepting success because the expected API was called.
@@ -460,6 +404,16 @@ test('a manifest without a matching pending entry stays byte-for-byte unchanged'
   assert.equal(result.adoptionClosed, false);
   assert.equal(s.files.get(MANIFEST_PATH), raw);
   assert.equal(s.calls.find(c => c.path === 'git/trees').body.tree.length, 1);
+  assert.equal(s.calls.find(c => c.path === 'git/commits').body.message,
+    'Record PowerShell outpost observation: installed Forms.psm1 via Web Tools', 'the message when the caller gives none');
+});
+
+test('recording refuses a pinned ref, or a workspace with no manifest, before any request', async () => {
+  const s = atomicStub();
+  await assert.rejects(s.append({ manifestPath: '' }), /manifest/);
+  s.gh.ref = sha40('a');
+  await assert.rejects(s.append(), /needs a branch/);
+  assert.deepEqual(s.calls, []);
 });
 
 test('a missing ledger can be created atomically while closing adoption', async () => {
@@ -469,10 +423,12 @@ test('a missing ledger can be created atomically while closing adoption', async 
   assert.deepEqual(JSON.parse(s.files.get(MANIFEST_PATH)).pending_adoption, []);
 });
 
-test('status is read from the repository, and neither that nor comparing a supplied copy writes to it', async () => {
+test('status is read from the repository, and neither that nor comparing a supplied copy writes to it', async (t) => {
   const source = 'function Import-Form { }\n', manifest = JSON.stringify(adoptionManifest()), ledger = CSV_HEAD + K.line(rowOf({ blobSha: blobSha(source) })) + '\n';
   const fake = fakeGH({ files: { [MANIFEST_PATH]: manifest, [LEDGER]: ledger, [FORMS]: source, [P + '/app/Profile.ps1']: 'profile\n' } });
-  const gh = new fake.GH({ repo: 'owner/work', ref: 'main' });
+  const gh = new fake.GH({ repo: 'owner/work', ref: 'main' }), was = win.GH;
+  // The kit is given no client here, so one it makes for itself is this one, and its write shows.
+  win.GH = fake.GH; t.after(() => { win.GH = was; });
   const read = K.manifest((await gh.get(MANIFEST_PATH)).text), rows = K.observations((await gh.get(read.observations)).text);
   const all = K.inventory({ tree: (await gh.req('git/trees/main?recursive=1')).tree, manifest: read, projectPath: P });
   assert.deepEqual(K.groups(all, read).filter(g => g.units.length).map(g => g.area), ['Profile', 'Modules']);
@@ -482,6 +438,7 @@ test('status is read from the repository, and neither that nor comparing a suppl
   assert.equal(K.isRecorded(check, rows), false);
   const row = K.fromCheck(check);
   assert.deepEqual([row.kind, row.match, K.isRecorded(check, [...rows, row])], ['verified', 'exact', true]);
+  await new Promise(done => setImmediate(done));   // a write nothing waits for has gone out by now
   assert.deepEqual(fake.writes, []); assert.ok(fake.requests.length && fake.requests.every(r => r.method === 'GET'));
   assert.deepEqual([fake.files[MANIFEST_PATH], fake.files[LEDGER]], [manifest, ledger]);
 });

@@ -11,7 +11,10 @@
 
   <script type="module">
     // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-    await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+    await import('https://mehrlander.github.io/web-tools/lib/entry.js').catch((e) => {
+      document.body.replaceChildren('This page could not start: ' + (e?.message || e));
+      throw e;
+    });
     await gh.load('kits/gz-payload.js');
     await gh.load('kits/url-params.js');
     await gh.load('kits/repo-address.js');
@@ -42,17 +45,17 @@
   <script>
     // Ledger kinds, as the page names them.
     const KINDS = { core: 'must keep', tactic: 'move', draft: 'draft', word: 'word swap' };
-    // What each role does, as a label beside its name.
+    // What each role does, beside its name where the rounds first show it.
     const ROLES = {
       distiller: 'names the must-keep facts', tactician: 'proposes structural moves',
       drafter: 'drafts shorter wording', challenger: 'rewrites the whole passage shorter',
       builder: 'combines drafts and votes', harvester: 'assembles the round’s result',
     };
     const TIER = {
-      repair: { dot: 'bg-blue-500', pill: 'bg-blue-100 text-blue-800', border: 'border-blue-500', on: 'bg-blue-600 text-white border-blue-600' },
-      green: { dot: 'bg-green-500', pill: 'bg-green-100 text-green-800', border: 'border-green-500', on: 'bg-green-600 text-white border-green-600' },
-      yellow: { dot: 'bg-yellow-400', pill: 'bg-yellow-100 text-yellow-800', border: 'border-yellow-400', on: 'bg-yellow-400 text-yellow-950 border-yellow-400' },
-      red: { dot: 'bg-red-500', pill: 'bg-red-100 text-red-800', border: 'border-red-500', on: 'bg-red-600 text-white border-red-600' },
+      repair: { dot: 'bg-blue-500', pill: 'bg-blue-100 text-blue-800', on: 'bg-blue-600 text-white border-blue-600' },
+      green: { dot: 'bg-green-500', pill: 'bg-green-100 text-green-800', on: 'bg-green-600 text-white border-green-600' },
+      yellow: { dot: 'bg-yellow-400', pill: 'bg-yellow-100 text-yellow-800', on: 'bg-yellow-400 text-yellow-950 border-yellow-400' },
+      red: { dot: 'bg-red-500', pill: 'bg-red-100 text-red-800', on: 'bg-red-600 text-white border-red-600' },
     };
     // A diff reads as GitHub's does: removed words struck on red, added words on green.
     const DEL = 'rounded-sm bg-red-100 text-red-800 line-through decoration-red-400 px-0.5';
@@ -61,19 +64,22 @@
     function swarmView() {
       return {
         led: null, k: 0, tab: 'compare', side: 'result', marks: false, tier: 'yellow', para: null, lsel: '0', tsel: null,
-        sel: null, kinds: { core: true, tactic: true, draft: true, word: true },
+        sel: null, litS: '', litE: [], kinds: { core: true, tactic: true, draft: true, word: true },
         src: '', err: '', loading: false, mdClass: '', srcHtml: '', resHtml: {},
         KINDS, ROLES, TIER, TIERS, ADD, DEL,
 
         async init() {
           this.src = UrlParams.get('src') || '';
           const gz = UrlParams.get('gz');
+          // Another ledger opened in this tab. One typed into the page is already on it.
+          addEventListener('hashchange', () => { if ((UrlParams.get('gz') || '') !== (gz || '') || (UrlParams.get('src') || '') !== this.src) location.reload(); });
           try {
             await GuideRender.needMarked();
             this.mdClass = GuideRender.bodyClass('page');
             if (gz) this.take(JSON.parse(await GzPayload.decode(gz)));
-            else if (this.src) await this.fetch();
-          } catch (e) { this.err = String(e?.message || e); }
+            else if (this.src) await this.fetch('arrival');
+          } catch (e) { this.err = GH.why(e); window.__note?.(e, { where: 'pages/swarm.html', why: 'The ledger is not shown' }); }
+          if (gz || this.src) window.__loadReady?.('swarm', 'content', this.led ? 'content' : 'failed');
           this.$watch('tab', t => { if (t === 'edits') this.$nextTick(() => this.mountLadder()); });
           addEventListener('keydown', (e) => {
             if (e.target.closest('input')) return;
@@ -82,19 +88,26 @@
             else if (e.key === 'Escape') this.sel = null;
           });
         },
-        async fetch() {
+        // Read the file `src` names: from GitHub, not from the last minute's answer, when
+        // asked for by hand, since a run in progress adds to it.
+        async fetch(cause = 'tap') {
+          if (!this.src || this.loading) return;
           this.loading = true; this.err = '';
           try {
             const spec = RepoAddress.parse(this.src);
-            const g = new GH({ token: window.TOKEN, repo: spec ? spec.repo : 'mehrlander/web-tools', ...(spec && spec.ref ? { ref: spec.ref } : {}) });
+            const g = new GH({ repo: spec ? spec.repo : 'mehrlander/web-tools', ...(spec && spec.ref ? { ref: spec.ref } : {}) });
             const atEnd = !this.led || this.k === this.R - 1;
-            this.take(JSON.parse((await g.get(spec ? spec.path : this.src)).text), atEnd);
-          } catch (e) { this.err = String(e?.message || e); }
+            await GH.job('Swarm: read the ledger', cause, async () =>
+              this.take(JSON.parse((await g.get(spec ? spec.path : this.src, cause === 'tap' ? GH.FRESH : {})).text), atEnd));
+            if (UrlParams.get('src') !== this.src) history.replaceState(null, '', '#' + UrlParams.withKey(UrlParams.withKey(location.hash.slice(1), 'gz', ''), 'src', this.src));
+          } catch (e) { this.err = GH.why(e); window.__note?.(e, { where: 'pages/swarm.html', why: this.led ? 'The ledger shown is an older one' : 'The ledger is not shown' }); }
           this.loading = false;
         },
         take(led, follow = true) {
-          this.led = led;
+          // Not by its schema: links already handed out hold ledgers with `kind` in its place.
+          if (typeof led?.source?.text !== 'string' || !(Array.isArray(led.rounds) || Array.isArray(led.blocks))) throw new Error('This file is not a swarm, ladder or dome ledger');
           led.rounds = led.rounds || [];
+          this.led = led;
           if (follow || this.k >= led.rounds.length) this.k = Math.max(0, led.rounds.length - 1);
           this.srcHtml = GuideRender.render(led.source.text).html;
           this.resHtml = {};
@@ -125,7 +138,7 @@
         get cur() { return this.led ? this.led.rounds[this.k] || null : null; },
         get n() { return this.cur ? this.cur.n : 0; },
         get h() { return this.cur ? this.cur.harvest || null : null; },
-        get last() { const hs = this.led ? this.led.rounds.filter(r => r.harvest) : []; return hs.length ? hs[hs.length - 1].harvest : null; },
+
         get heading() {
           if (!this.led) return 'Reduction swarm';
           const u = (this.led.units || [])[0];
@@ -145,10 +158,7 @@
           return p ? p.text : this.led.source.text;
         },
         get prevLabel() { return this.k > 0 ? 'round ' + this.led.rounds[this.k - 1].n : 'the original'; },
-        get dsegs() {
-          const md = (t) => t.replace(/^#+\s*/gm, '').replace(/\*\*|`/g, '');
-          return Diff.diffWords(md(this.prevText), md(this.h ? this.h.text : '')).map(p => ({ t: p.value, k: p.added ? 'add' : p.removed ? 'del' : '' }));
-        },
+
 
         // Rounds: who read, what each added, what the result came to.
         get table() {
@@ -159,6 +169,8 @@
             return row;
           });
         },
+        // Whether this is the first round a role read in: the table says what a role does there.
+        firstAs(r, i) { return !this.led.rounds.slice(0, i).some(x => x.readers.some(y => y.role === r.role)); },
         added(r) {
           const ids = new Set(r.entries), c = {};
           for (const e of this.led.entries) if (ids.has(e.id)) c[e.tag] = (c[e.tag] || 0) + 1;
@@ -300,10 +312,11 @@
           flush();
           return out;
         },
-        diffHtml(a, b) {
-          return this.diffRuns(a, b).map(r => r.k === 'add' ? '<span class="' + ADD + '">' + window.esc(r.t) + '</span>'
+        runsHtml(runs) {
+          return runs.map(r => r.k === 'add' ? '<span class="' + ADD + '">' + window.esc(r.t) + '</span>'
             : r.k === 'del' ? '<span class="' + DEL + '">' + window.esc(r.t) + '</span>' : window.esc(r.t)).join('');
         },
+        diffHtml(a, b) { return this.runsHtml(this.diffRuns(a, b)); },
         get shown() { return this.para ? this.steps.filter(s => s.blocks.includes(this.para)) : this.steps; },
         stepIds() { return ['0', ...this.shown.map(s => s.edit)]; },
         stepAt(id) {
@@ -353,9 +366,7 @@
               r.t.split(/\n\n+/).forEach((t, j) => { if (j) paras.push([]); if (t) paras[paras.length - 1].push({ k: '', t }); });
             } else paras[paras.length - 1].push(r);
           }
-          const html = p => p.map(r => r.k === 'add' ? '<span class="' + ADD + '">' + window.esc(r.t) + '</span>'
-            : r.k === 'del' ? '<span class="' + DEL + '">' + window.esc(r.t) + '</span>' : window.esc(r.t)).join('');
-          return paras.filter(p => p.some(r => r.k)).map(p => '<p>' + html(p) + '</p>').join('<p class="opacity-40 text-center">⋯</p>');
+          return paras.filter(p => p.some(r => r.k)).map(p => '<p>' + this.runsHtml(p) + '</p>').join('<p class="opacity-40 text-center">⋯</p>');
         },
         // A dome's list, each bout's edits under a row naming the bout.
         listHtml(ids) {
@@ -398,11 +409,11 @@
           const label = t => '<span class="font-mono text-xs opacity-70">' + window.esc(t) + '</span> ';
           const honour = (kind, sign) => rs.filter(r => this.won(r, kind)).map(r => line('', '<span class="font-bold">' + sign + ' ' + kind + '</span> <span class="opacity-70">' + window.esc(r.by + ': ' + this.won(r, kind).why) + '</span>')).join('');
           const saved = this.wc(prev) - s.words;
-          const who = e.aim === 'repair' ? 'reader, ' + e.kind : e.aim ? e.by + ', aiming ' + e.aim : e.by + ((e.ideas || []).length ? ', from ' + e.ideas.join(', ') : '');
+          const who = e.aim === 'repair' ? 'reader, ' + e.kind : e.aim ? e.by + ', aiming ' + e.aim : e.by + ((e.ideas || []).length ? ', from ' + [...new Set(e.ideas.map(x => (this.led.ideas || []).find(i => i.id === x)?.lens).filter(Boolean))].join(', ') : '');
           return '<div class="flex flex-col gap-3">'
             + '<div class="flex flex-wrap items-center gap-2"><span class="rounded-full px-2.5 py-0.5 text-sm font-semibold ' + TIER[s.risk].pill + '">' + s.risk + '</span>'
             + '<span class="font-mono text-xs opacity-80">' + window.esc(s.blocks.join('–') + ' · ' + s.confidence + '% confident · ' + (saved >= 0 ? '−' + saved : '+' + (-saved)) + (Math.abs(saved) === 1 ? ' word' : ' words')) + '</span></div>'
-            + line(box + TIER[s.risk].border, this.changedHtml(prev, s.text))
+            + line(box + 'border-base-300', this.changedHtml(prev, s.text))
             + (s.replaces ? line('', '<span class="font-bold">↺ replaces</span> <span class="opacity-70">' + window.esc(s.replaces.map(x => 'step ' + this.stepAt(x).i).join(', ') + ', which it overlaps') + '</span>') : '')
             + honour('brilliancy', '!!') + honour('brutality', '✂')
             + this.peeveHtml(e.peeve)
@@ -430,7 +441,7 @@
                 const ids = this.stepIds();
                 this._deck = swipeDeck.open({
                   count: ids.length, start: Math.max(0, ids.indexOf(this.lsel)), title: this.heading,
-                  render: (i, el) => { el.innerHTML = this.cardHtml(ids[i]); },
+                  render: (i, el) => { el.innerHTML = '<div class="text-xl leading-8">' + this.cardHtml(ids[i]) + '</div>'; },
                   onSlide: i => this._ls.pick(ids[i], 'deck'),
                   onClose: () => { this._deck = null; },
                 });
@@ -457,7 +468,22 @@
           }
           return { text: this.prevText, label: this.prevLabel };
         },
-        get rsegs() { return this.diffRuns(this.base.text, this.res ? this.res.text : ''); },
+        // The result as its document, with what changed marked in it. Each
+        // choice draws into a box of its own, so a slower draw of an earlier
+        // one lands in a box already taken away. The marks' bars stand in its
+        // side padding.
+        async drawMarks(host, was, now) {
+          const box = document.createElement('div');
+          box.className = 'px-4';
+          host.replaceChildren(box);
+          try {
+            await gh.load('kits/md-diff.js', { retry: true });
+            await mdDiff.redline(box, was, now);
+          } catch (e) {
+            window.__note?.(e, { where: 'pages/swarm.html', why: 'The changes are not marked' });
+            box.textContent = 'The changes are not marked: ' + GH.why(e);
+          }
+        },
 
         // Must keep: each fact against each round's result.
         get cores() { return this.led.entries.filter(e => e.tag === 'core' && e.round <= this.n); },
@@ -471,8 +497,10 @@
   </script>
 </head>
 
-<body class="bg-base-100 text-base-content [--fab-bottom:calc(env(safe-area-inset-bottom)+4.5rem)]">
-<div x-data="swarmView()" class="fixed inset-0 grid grid-rows-[auto_auto_minmax(0,1fr)_auto]">
+<!-- The launcher stands over the rounds, with the floor bar under them and without. -->
+<body class="bg-base-100 text-base-content [--fab-bottom:calc(env(safe-area-inset-bottom)+4.5rem)]
+             has-[[data-fab-standing-footer]]:[&_[data-fab-wrap]]:[--fab-bottom:calc(env(safe-area-inset-bottom)+6rem)]!">
+<div x-data="swarmView()" class="h-[calc(100dvh-var(--deck-bottom,0px))] grid grid-rows-[auto_auto_minmax(0,1fr)_auto]">
 
   <!-- header: what passage, where it lives, what it came to -->
   <header class="flex items-center gap-3 px-4 py-2 border-b border-base-300 min-w-0">
@@ -481,6 +509,7 @@
       <template x-if="led">
         <a class="link font-mono text-xs opacity-80" :href="led.source.url || '#'" target="_blank" rel="noopener" x-text="where"></a>
       </template>
+      <div class="text-error text-sm" x-show="!!err && !!led" x-text="'Not read again: ' + err"></div>
     </div>
     <button class="btn btn-ghost btn-sm btn-square" x-show="!!src" @click="fetch()" :disabled="!!loading" aria-label="Reload">
       <i class="ph ph-arrows-clockwise text-lg" :class="loading && 'animate-spin'"></i>
@@ -560,7 +589,8 @@
 
     <!-- reader tasks: each question against the original and each bout's text -->
     <template x-if="isDome && tab === 'tasks'">
-      <div class="p-4 flex flex-col gap-4">
+      <div class="h-full flex flex-col">
+        <div class="min-h-0 overflow-y-auto p-4">
         <table class="table text-base">
           <thead>
             <tr>
@@ -590,8 +620,9 @@
             </tr>
           </tbody>
         </table>
+        </div>
         <template x-if="tcell">
-          <div class="flex flex-col gap-1 border-l-4 border-base-300 pl-3">
+          <div class="flex max-h-[45dvh] shrink-0 flex-col gap-1 overflow-y-auto border-t border-base-300 px-4 py-3">
             <div class="font-mono text-xs opacity-80" x-text="tcell.t.id + ' · ' + (tcell.n ? 'after bout ' + tcell.n : 'the original') + ' · ' + tcell.c.status"></div>
             <div class="font-semibold" x-text="tcell.t.question"></div>
             <div><span class="opacity-70">the referee answered</span> <span x-text="tcell.c.answer"></span></div>
@@ -613,7 +644,7 @@
         <div class="flex-1 min-h-0 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <section class="min-h-0 overflow-y-auto px-4 pb-4 lg:border-r border-base-300" :class="side === 'original' ? 'block' : 'hidden lg:block'">
             <div class="text-xs font-mono opacity-70 py-2 hidden lg:block">Original</div>
-            <div :class="mdClass" class="text-base! leading-7 [&_code]:text-[0.9em]! [&_code]:px-[0.15em]! [&_h1]:text-xl! [&_h2]:text-lg! [&_h3]:text-base!" x-html="srcHtml"></div>
+            <div :class="mdClass" class="text-lg! leading-8 lg:text-xl! [&_code]:text-[0.9em]! [&_code]:px-[0.15em]! [&_h1]:text-2xl! [&_h2]:text-xl! [&_h3]:text-xl!" x-html="srcHtml"></div>
           </section>
           <section class="min-h-0 overflow-y-auto px-4 pb-4" :class="side === 'result' ? 'block' : 'hidden lg:block'">
             <div class="flex flex-wrap items-center gap-2 py-2 text-xs">
@@ -630,11 +661,8 @@
                 <span x-text="'changes from ' + base.label"></span>
               </label>
             </div>
-            <template x-if="res && !marks"><div :class="mdClass" class="text-base! leading-7 [&_code]:text-[0.9em]! [&_code]:px-[0.15em]! [&_h1]:text-xl! [&_h2]:text-lg! [&_h3]:text-base!" x-html="res.html"></div></template>
-            <template x-if="res && marks">
-              <div class="whitespace-pre-wrap break-words leading-7"><template x-for="(s, i) in rsegs" :key="i"><span
-                :class="s.k === 'add' ? ADD : s.k === 'del' ? DEL : ''" x-text="s.t"></span></template></div>
-            </template>
+            <template x-if="res && !marks"><div :class="mdClass" class="text-lg! leading-8 lg:text-xl! [&_code]:text-[0.9em]! [&_code]:px-[0.15em]! [&_h1]:text-2xl! [&_h2]:text-xl! [&_h3]:text-xl!" x-html="res.html"></div></template>
+            <template x-if="res && marks"><div :class="mdClass" class="-mx-4 text-lg! leading-8 lg:text-xl! [&_code]:text-[0.9em]! [&_code]:px-[0.15em]! [&_h1]:text-2xl! [&_h2]:text-xl! [&_h3]:text-xl!" x-effect="drawMarks($el, base.text, res.text)"></div></template>
           </section>
         </div>
       </div>
@@ -656,14 +684,12 @@
                 <td>
                   <template x-for="r in row.readers" :key="r.role">
                     <div>
-                      <span class="font-semibold" x-text="r.role"></span>
-                      <span class="opacity-70" x-text="(ROLES[r.role] || '') + (r.model ? ' (' + r.model + ')' : '')"></span>:
+                      <span class="font-semibold" x-text="r.role"></span><span class="opacity-70" x-text="[firstAs(r, row.i) ? ROLES[r.role] : '', r.model ? '(' + r.model + ')' : ''].filter(Boolean).map(t => ' ' + t).join('') + ':'"></span>
                       <span x-text="added(r)"></span>
                     </div>
                   </template>
                   <div x-show="!!row.h">
-                    <span class="font-semibold">harvester</span>
-                    <span class="opacity-70" x-text="ROLES.harvester"></span>:
+                    <span class="font-semibold">harvester</span><span class="opacity-70" x-text="(table.find(x => x.h).n === row.n ? ' ' + ROLES.harvester : '') + ':'"></span>
                     <span x-text="row.h && deid(row.h.note, row.n, 'kind')"></span>
                   </div>
                 </td>
@@ -698,7 +724,7 @@
           </li>
           <template x-for="u in led.units" :key="u.id">
             <li>
-              <button class="w-full text-left px-4 py-2 flex gap-3 items-baseline" :class="sel === u.id ? 'bg-base-200' : 'hover:bg-base-200'" @click="sel = sel === u.id ? null : u.id">
+              <button class="w-full text-left px-4 py-2 flex gap-3 items-baseline" :class="[sel === u.id || litE.includes(u.id) ? 'bg-base-200' : 'hover:bg-base-200']" @mouseenter="litS = u.id" @mouseleave="litS = ''" @click="sel = sel === u.id ? null : u.id">
                 <span class="font-mono text-xs opacity-60 w-7 shrink-0" x-text="u.id"></span>
                 <span class="flex-1 min-w-0 break-words" :class="[dropped(u) ? 'line-through opacity-50' : '', /^h\d/.test(u.kind) ? 'font-semibold' : '']" x-text="plain(u.text)"></span>
                 <span class="font-mono text-xs opacity-60 shrink-0" x-text="count(u) + ' notes'"></span>
@@ -711,7 +737,8 @@
             <div class="flex flex-col gap-2">
               <div class="text-xs font-mono opacity-70 border-b border-base-200 pb-1" x-text="'added in round ' + g.n + ' by ' + g.role + ' · ' + g.items.length + ' notes'"></div>
               <template x-for="e in g.items" :key="e.id">
-                <div class="pl-3 border-l-2" :class="e.round === n ? 'border-primary' : 'border-base-300'">
+                <div class="pl-3 border-l-2" :class="[e.round === n ? 'border-primary' : 'border-base-300', litS && e.anchors.includes(litS) && 'bg-base-200']"
+                  @mouseenter="litE = e.anchors" @mouseleave="litE = []">
                   <div class="flex flex-wrap items-center gap-x-2 text-xs font-mono opacity-80">
                     <span x-text="KINDS[e.tag]"></span>
                     <span class="opacity-70" x-text="anchorLabel(e)"></span>
@@ -771,12 +798,12 @@
   </main>
 
   <!-- footer: rounds -->
-  <footer class="flex items-center justify-center gap-3 px-4 py-2 border-t border-base-300" x-show="R > 1">
+  <footer class="flex items-center justify-center gap-3 max-sm:gap-1 px-4 max-sm:px-2 py-2 border-t border-base-300" x-show="R > 1">
     <button class="btn btn-ghost btn-sm btn-square" @click="step(-1)" :disabled="k === 0" aria-label="Previous round"><i class="ph ph-caret-left text-lg"></i></button>
     <div class="flex items-center gap-2">
-      <span class="text-xs opacity-70" x-text="tab === 'compare' ? 'result of' : tab === 'rounds' ? 'selected' : 'as of'"></span>
+      <span class="w-14 text-right text-xs opacity-70" x-text="tab === 'compare' ? 'result of' : tab === 'rounds' ? 'selected' : 'as of'"></span>
       <template x-for="(r, i) in led ? led.rounds : []" :key="r.n">
-        <button class="font-mono text-xs px-2 py-1 rounded" :class="i === k ? 'bg-primary text-primary-content' : 'opacity-60 hover:bg-base-200'" @click="k = i" x-text="'round ' + r.n"></button>
+        <button class="whitespace-nowrap font-mono text-xs px-2 max-sm:px-1.5 py-1 rounded" :class="i === k ? 'bg-primary text-primary-content' : 'opacity-60 hover:bg-base-200'" @click="k = i" x-text="'round ' + r.n"></button>
       </template>
     </div>
     <button class="btn btn-ghost btn-sm btn-square" @click="step(1)" :disabled="k === R - 1" aria-label="Next round"><i class="ph ph-caret-right text-lg"></i></button>

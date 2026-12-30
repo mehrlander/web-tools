@@ -127,3 +127,11 @@ test('a file that becomes a standoff, or stops being one, is seen on the next ru
   d.put({ 'runs/y/s.json': '{"kind": "other"}' });
   assert.equal(count(), 0, 'and again when it stops being one');
 });
+
+test('an annotation that could not be read is counted, so finding none is not read as there being none', () => {
+  const lone = repo('store3', { '.web-tools.json': '{"notes": "notes"}\n', 'notes/notes.jsonl': '{bad\n', 'runs/s.json': '{"kind": "standoff/1",' }, scratch('anchors-bad-'));
+  const r = runIn(lone);
+  assert.equal(r.status, 0);
+  assert.match(r.stderr, /could not read 2 place\(s\).*first a line of store3\/notes\/notes\.jsonl/);
+  assert.equal(run().stderr, '');
+});

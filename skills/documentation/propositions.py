@@ -388,8 +388,7 @@ def errors(p, matter_errors, hold_errors):
         return errs + ["documents is a list of entries, empty until wording is held"]
     # The matter's rules, on a record that names one release whatever the
     # proposition holds: it may have no document yet.
-    m = {**matter({**p, "documents": []}), "releases": [{"id": "00000000-any"}]}
-    m.pop("needs", None)
+    m = {**matter({**p, "documents": [], "needs": []}), "releases": [{"id": "00000000-any"}]}
     errs += matter_errors(m)
     needs = p.get("needs", [])
     if not isinstance(needs, list) or any(
@@ -401,8 +400,12 @@ def errors(p, matter_errors, hold_errors):
     if not isinstance(was, dict) or set(was) - {"matters", "holds"} or any(
             not isinstance(v, list) or any(not isinstance(x, str) for x in v) for v in was.values()):
         errs.append("was is {matters: [id], holds: [id]}")
-    for i, (d, r) in enumerate(zip(docs, holds(p)), 1):
+    # An entry whose edits are no list cannot be read as a hold, so it is read without them.
+    whole = [d if isinstance(d.get("edits", []), list) else {k: v for k, v in d.items() if k != "edits"} for d in docs]
+    for i, (d, r) in enumerate(zip(docs, holds({**p, "documents": whole})), 1):
         at = f"documents[{i}]"
+        if whole[i - 1] is not d:
+            errs.append(f"{at}.edits is a list of edits")
         if d.get("status") not in DOC_STATUSES:
             errs.append(f"{at}.status is held, released or closed")
         if not number(d.get("draft")):

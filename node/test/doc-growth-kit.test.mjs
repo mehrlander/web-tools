@@ -121,3 +121,80 @@ test('a bubble sits at its edits and its sessions, sized by its words; a mark dr
   assert.ok(Math.abs(at('chron/2026/10/note.md').y - at('docs/once.md').y) <= 24, 'presence alone leaves a file at zero, spread no more than its offsets');
   assert.ok(!pts.some(q => q.f.p === 'docs/gone.md'), 'a file gone at the sample is not drawn');
 });
+
+test('the hues go to the folders with the most files at the last sample, not the most that ever existed', () => {
+  const d = payload();
+  d.groups = ['docs', 'tracker'];
+  for (let i = 0; i < 9; i++) d.files.push(file('tracker/t' + i + '.md', [300, 300, null], [1, 0, 0], { g: 1 }));
+  assert.deepEqual(G.groups(G.join(d, null, '')), ['docs']);
+});
+
+test('with no session counts a host can place files by their words', () => {
+  const cv = { clientWidth: 400, clientHeight: 300, getContext: () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } }) };
+  const pts = G.draw(cv, G.join(payload(), null, ''), { t: 2, up: 'words' });
+  const y = p => pts.find(q => q.f.p === p).y;
+  assert.ok(y('docs/long.md') < y('docs/short.md') && y('docs/short.md') < y('chron/2026/10/note.md'));
+});
+
+// ── pages/doc-growth.html ──────────────────────────────────────────────────
+// The full-page chart's own state, over made-up answers.
+const PAGE = readFileSync(path.join(repoRoot, 'pages/doc-growth.html'), 'utf8');
+const pageScript = [...PAGE.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((c) => c.includes('function growth()'));
+function chart(answer, { search = '' } = {}) {
+  const frames = [];
+  const make = new Function('DocGrowth', 'window', 'location', 'localStorage', 'fetch', 'addEventListener', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance',
+    pageScript + '\nreturn growth();');
+  const page = make(G, {}, { search, hash: '' }, { getItem: () => 'made-up' }, async (url) => answer(String(url)), () => {}, (f) => frames.push(f), () => {}, { now: () => 0 });
+  Object.assign(page, { $nextTick: (f) => f(), $refs: {} });
+  return { page, frames };
+}
+const ok = (v) => ({ ok: true, status: 200, json: async () => v });
+
+test('the chart is drawn before the session counts, and says while they are awaited', async () => {
+  let come;
+  const { page } = chart((u) => /doc-reads/.test(u) ? new Promise((r) => { come = r; }) : ok({ ...payload(), repo: 'me/a' }));
+  const done = page.boot();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(page.data.files.length, 6);
+  assert.equal(page.readsSay, 'session counts still loading');
+  come(ok({ from: FROM, repos: { 'me/a': ROWS } }));
+  await done;
+  assert.equal(page.readsSay, '');
+  assert.equal(page.data.files[0].opened, 3);
+});
+
+test('session counts that could not be read are not told as none', async () => {
+  const { page } = chart((u) => /doc-reads/.test(u) ? { ok: false, status: 503 } : ok({ ...payload(), repo: 'me/a' }));
+  await page.boot();
+  assert.equal(page.readsSay, 'session counts could not be read: HTTP 503');
+});
+
+test('a data file that is not there is named with its status', async () => {
+  const { page } = chart((u) => /doc-reads/.test(u) ? ok({}) : { ok: false, status: 404, json: async () => { throw new Error('Unexpected token'); } }, { search: '?url=https://x.test/a.json' });
+  await page.boot();
+  assert.equal(page.err, 'Could not load data: https://x.test/a.json (HTTP 404)');
+});
+
+test('moving the slider stops the playback', async () => {
+  const { page, frames } = chart((u) => /doc-reads/.test(u) ? ok({}) : ok({ ...payload(), repo: 'me/a' }));
+  await page.boot();
+  page.toggle();
+  Object.assign(page, { playing: false, t: 0.5 });
+  frames.pop()(1000);
+  assert.equal(page.t, 0.5);
+  assert.equal(frames.length, 0);
+});
+
+test('on the page, a folder keeps its hue while another is taken out or put in', () => {
+  const page = readFileSync(new URL('../../pages/doc-growth.html', import.meta.url), 'utf8');
+  const src = page.slice(page.indexOf('function growth()'), page.indexOf('// The viewer\'s stored GitHub token'));
+  // own way: the page's own function, which no file of lib/ holds
+  const g = new Function('DocGrowth', src + 'return growth();')(G);
+  g.groups = ['skills', 'archive', 'docs'];
+  g.toggleGroup('skills');
+  assert.deepEqual([g.slot('archive'), g.slot('docs'), g.slot('skills')], [1, 2, -1]);
+  g.toggleGroup('evals');
+  assert.deepEqual([g.slot('evals'), g.slot('archive'), g.slot('docs')], [0, 1, 2]);
+  g.toggleGroup('pages');   // no slot is empty: it takes the oldest one's
+  assert.deepEqual([g.slot('evals'), g.slot('pages'), g.slot('docs'), g.slot('archive')], [0, 1, 2, -1]);
+});

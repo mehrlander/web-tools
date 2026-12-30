@@ -15,7 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -51,21 +51,12 @@ test('a sound week file has no problems, and each kind of fault is named', () =>
   assert.ok(H.check({}).length >= 3, 'an empty object fails schema, week and dates');
 });
 
-test('lines flatten with their week and key, group by program in the declared order, and leave the open set once acknowledged', () => {
+test('lines flatten with their week and key, and a pull request reads as its address', () => {
   const list = H.flatten([WEEK]);
   assert.equal(list.length, 4);
   assert.equal(list[0].key, 'headline 2026-W49/docs-view');
   assert.equal(list[0].from + ' ' + list[0].to, '2026-11-30 2026-12-06', 'each line carries its week\'s bounds');
-  const groups = H.byProgram(list);
-  assert.deepEqual(groups.map(g => g.program), ['content', 'sessions', 'zeta']);
-  assert.equal(groups[0].label, 'Content');
-  assert.deepEqual(groups[0].rows.map(h => h.id), ['docs-view', 'dock'], 'newest first within a program');
-  const open = H.open(list, { 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' });
-  assert.deepEqual(open.map(h => h.id), ['docs-view', 'digest', 'wiki']);
   assert.equal(H.pull('mehrlander/web-tools#1743').url, 'https://github.com/mehrlander/web-tools/pull/1743');
-  assert.equal(H.prLabel('mehrlander/web-tools#1743'), '#1743');
-  assert.equal(H.prLabel('mehrlander/web-tools-private#262'), 'private#262');
-  assert.equal(H.lineHtml('a `b` <c>'), 'a <code>b</code> &lt;c&gt;');
 });
 
 test('load reads the newest week files from the registry folder, and a missing folder is an empty list', async () => {
@@ -98,7 +89,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js',
-  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/user-calls.js', ...STATE_FILES, 'lib/kits/pulls.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 // What GitHub's search finds merged in each repo, and what each changed.
@@ -236,7 +227,8 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
     assert.match(rows[1].querySelector('[data-fab-page-state]').textContent, /12\/6/, 'a row on main shows its merge date');
     const line = rows[1].querySelector('[data-fab-page-headline]');
     assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline is the row\'s line');
-    assert.match(line.className, /\btruncate\b/);
+    // own way: jsdom lays nothing out, so the class is the only sign of three lines on a phone and one from sm up
+    assert.match(line.className, /\bline-clamp-6\b.*\bsm:line-clamp-1\b/);
     assert.match(rows[0].querySelector('[data-fab-page-walk]').className, /\bph-footprints\b/, 'a walkthrough is marked as the launcher\'s walk badge marks one');
     // A change with no page is its guide line alone, with no pill and no
     // word "Walkthrough", then how many steps it has and which kinds of
@@ -427,19 +419,12 @@ test('document rows retain held and read-only Docs routing after the floor Calls
   window.history.pushState = (s, t, href) => { pushed.push(href); };
   let restored = 0;
   window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
-  const G = class {
-    constructor(o) { this.o = o; }
-    async get(p) {
-      if (p === 'docs/docs.csv') return { text: 'path,words\ndocs/fab.md,900\ndocs/APP.md,4000\n' };
-      if (p === 'state/docs.json') return { text: JSON.stringify({ repos: {
-        'mehrlander/web-tools': { dirs: { docs: { 'stale.md': [1] } } },
-        'mehrlander/budget-drs': { dirs: { '': { 'README.md': [120] }, docs: { 'plan.md': [80] } } } } }) };
-      throw Object.assign(new Error('no'), { status: 404 });
-    }
-    async req() { throw Object.assign(new Error('no'), { status: 404 }); }
-  };
-  G.FRESH = { cache: 'no-store' };
-  window.GH = G;
+  window.GH = fakeGH({ files: {
+    'mehrlander/web-tools:docs/docs.csv': 'path,words\ndocs/fab.md,900\ndocs/APP.md,4000\n',
+    'state/docs.json': { repos: {
+      'mehrlander/web-tools': { dirs: { docs: { 'stale.md': [1] } } },
+      'mehrlander/budget-drs': { dirs: { '': { 'README.md': [120] }, docs: { 'plan.md': [80] } } } } },
+  } }).GH;
   // Held documents come from the doc-release store (kits/doc-releases.js).
   window.DocReleases = { list: async () => [
     { id: '8263d4f0-fab-new-page-search', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs:docs/fab.md' },

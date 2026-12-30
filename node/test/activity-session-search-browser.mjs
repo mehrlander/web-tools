@@ -77,7 +77,7 @@ function fixture(records, { metadata = false, fail = [], hold = [] } = {}) {
     ...Object.fromEntries(records.map(r => [kit.RepoSessionsCache.pathOf({ id: r.short, day: r.day }), JSON.stringify(r)])),
     ...Object.fromEntries(months.map(month => [
       kit.SessionIndex.shardPath(month), JSON.stringify(kit.SessionIndex.buildShard(Object.fromEntries(
-        records.filter(r => r.day.startsWith(month)).map(r => [r.short, kit.SessionIndex.tokens(kit.SessionIndex.docText(r))])))),
+        records.filter(r => r.day.startsWith(month)).map(r => [r.short, kit.SessionIndex.tokens(Object.values(kit.SessionIndex.turnsByMonth(r, month)).map(e => e.text).join('\n'))])))),
     ])),
   };
   const failed = new Set(fail), gates = new Map();
@@ -143,7 +143,9 @@ async function openPage(f, viewport, address) {
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (request.method() !== 'GET') {
-      f.writes.push(request.method() + ' ' + url.pathname);
+      // A GraphQL read is a POST too. Refused here, the page reads file by file.
+      const asks = url.pathname === '/graphql' && /^\s*(query\b|\{)/.test(request.postDataJSON()?.query || '');
+      if (!asks) f.writes.push(request.method() + ' ' + url.pathname);
       return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"fixture is read-only"}' });
     }
     if (url.origin === origin) return route.continue();

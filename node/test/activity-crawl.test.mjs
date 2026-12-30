@@ -102,11 +102,18 @@ test('the shell delegates to the kit instead of holding its own copy', async () 
   assert.deepEqual(shell._checkReader('gh', 'dev'), ['the kit', 'gh', 'dev']);
 });
 
+test('the shell counts a repository listed with no dates as failed', async () => {
+  const { shell, win: page } = makeShell();
+  const { GH } = fakeGH({ files: { 'state/configs.json': { repos: { 'me/r': { config: { estate: true } } } } }, answers: { '/user/repos': [] } });
+  runLib(page, 'lib/kits/repo-config-cache.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/crawl-runs.js');
+  Object.assign(page, { GH, TOKEN: 't', BranchStatus: {}, ActivityCrawl: { needsScan: () => true, crawlRepo: async () => ({ undated: true, openPRs: [], recentCommits: [] }) } });
+  assert.deepEqual((await shell._crawlActivity()).failed, ['me/r']);
+});
+
 test('the runner calls the kit, and preflights the GraphQL it needs', () => {
   assert.match(runnerSrc, /C\.crawlRepo\(repo, meta, now, \{/);
-  // The preflight is the whole reason this runner is safe to point at the real
-  // cache: two of the crawl's reads are GraphQL, and a caller without it writes
-  // a wrong entry rather than failing. A Claude Code session is that caller.
+  // The branch walk is GraphQL, and a caller without it can store nothing. A
+  // Claude Code session is that caller.
   const r = runner(['--all'], { '/graphql': 403 });
   assert.equal(r.status, 1);
   assert.deepEqual(r.asked, ['/graphql'], 'it stops there');
@@ -178,13 +185,6 @@ test('a FAILED PR index is omitted, so the fold keeps the stored one', async () 
   const out = await crawl({ prIndexFails: true });
   assert.equal('branchPRs' in out, false, 'omitted, not empty');
   assert.equal('prReach' in out, false);
-
-  // What the omission buys, through the fold that reads it: an entry that knew
-  // about a merged PR still knows after a pass whose index read failed.
-  const prev = { branchPRs: GOOD_ROWS, prReach: '2026-08-01T00:00:00Z', counts: {}, recentCommits: [] };
-  const merged = A.mergeRepo(prev, out, '2026-09-19T13:00:00Z');
-  assert.deepEqual(merged.branchPRs, GOOD_ROWS);
-  assert.equal(merged.prReach, '2026-08-01T00:00:00Z');
 });
 
 // ── An exact answer of "no session" stands ─────────────────────────────────

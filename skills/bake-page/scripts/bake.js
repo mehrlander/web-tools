@@ -22,9 +22,12 @@ const RUNTIME = {
 };
 
 // swap bucket: <i class="ph ph-name ..."></i> -> inline svg, carrying any extra attrs (e.g. :class) onto the svg
+// Attributes are read as quoted strings, since a condition can hold a >, and class
+// as a whole name, since :class holds a condition. An icon whose :class picks the
+// picture stays as it is, and the last lines printed name it.
 function swapIcons(html) {
-  return html.replace(/<i\s+([^>]*?)\s*><\/i>/g, (m, attrs) => {
-    const cm = attrs.match(/class="([^"]*\bph\b[^"]*)"/);
+  return html.replace(/<i\s+((?:[^>"']|"[^"]*"|'[^']*')*?)\s*><\/i>/g, (m, attrs) => {
+    const cm = attrs.match(/(?:^|\s)class="([^"]*\bph\b[^"]*)"/);
     if (!cm) return m;
     const toks = cm[1].split(/\s+/);
     const weight = toks.find(t => t in WEIGHT) || 'ph';
@@ -34,7 +37,7 @@ function swapIcons(html) {
     const name = nameTok.slice(3);
     const file = `${CORE}/${folder}/${name}${folder === 'regular' ? '' : '-' + folder}.svg`;
     const carry = toks.filter(t => t !== weight && !t.startsWith('ph-')).concat('inline-block', 'size-[1em]').join(' ');
-    const keep = attrs.replace(/class="[^"]*"/, `class="${carry}"`);
+    const keep = attrs.replace(/(^|\s)class="[^"]*"/, (_, gap) => `${gap}class="${carry}"`);
     return fs.readFileSync(file, 'utf8').trim().replace('<svg ', () => `<svg ${keep} `);
   });
 }
@@ -70,7 +73,8 @@ const { libs, unknown } = detectLibs(html);
 html = html
   .replace(/<script[^>]*src="https:\/\/cdn\.jsdelivr\.net\/combine\/[^"]*"[^>]*><\/script>\s*/g, '')
   .replace(/<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/combine\/[^"]*"[^>]*>\s*/g, '')
-  .replace(/<script[^>]*src="https:\/\/unpkg\.com\/alpinejs[^"]*"[^>]*><\/script>\s*/g, '');
+  // Alpine from any site, by its package's whole name: @alpinejs/sort and its like stay.
+  .replace(/<script[^>]*src="https:\/\/[^"]*\/alpinejs(?:[@/][^"]*)?"[^>]*><\/script>\s*/g, '');
 
 if (libs.has('@phosphor-icons/web')) html = swapIcons(html);
 
@@ -92,7 +96,7 @@ if (libs.has('tailwindcss')) {
     const themes = [root + ' --default', ...used.filter(t => t !== root)].join(', ');
     const plugin = libs.has('daisyui') ? `@plugin "daisyui" {\n  themes: ${themes};\n}\n` : '';
     fs.writeFileSync('_bake_in.css', `@import "tailwindcss" source(none);\n${plugin}@source "./_bake_src.html";\n`);
-    execSync('npx @tailwindcss/cli -i _bake_in.css -o _bake_out.css --minify', { stdio: 'ignore' });
+    execSync('npx @tailwindcss/cli -i _bake_in.css -o _bake_out.css --minify', { stdio: ['ignore', 'ignore', 'inherit'] });
     styles += `<style>\n${fs.readFileSync('_bake_out.css', 'utf8')}\n</style>\n`;
   } finally {
     for (const f of scratch) fs.rmSync(f, { force: true });
@@ -120,4 +124,11 @@ html = html.includes('<!--JS-->') ? html.replace('<!--JS-->', () => scripts) : h
 fs.writeFileSync(OUTPUT, html);
 console.log('baked:', [...libs].join(', '));
 if (unknown.size) console.log('NOT baked, add a recipe:', [...unknown].join(', '));
+// What the page still needs the network for, or shows as nothing. Ordinary links do not count.
+const page = html.replace(/<(script|style)\b((?:[^>"']|"[^"]*"|'[^']*')*)>[\s\S]*?<\/\1>/g, '<$1$2>');
+const remote = [...page.matchAll(/<(?:script|link|img)\b(?:[^>"']|"[^"]*"|'[^']*')*?\s(?:src|href)=["']((?:https?:)?\/\/[^"']+)["']/g)]
+  .filter(m => !/^<link\b[^>]*\brel=["']?(canonical|alternate|author|license|preconnect|dns-prefetch)/.test(m[0])).map(m => m[1]);
+if (remote.length) console.log('NOT baked, still fetched from the network:', [...new Set(remote)].join(', '));
+const icons = libs.has('@phosphor-icons/web') ? (page.match(/<i\b(?:[^>"']|"[^"]*"|'[^']*')*>/g) || []).filter(tag => /\bph-/.test(tag)) : [];
+if (icons.length) console.log(`NOT swapped, ${icons.length} icon(s) show as nothing without the icon font:`, icons.join(' '));
 console.log('bytes:', Buffer.byteLength(html));

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from '../repo-root.mjs';
+import { deriveComponents } from '../build/components-index.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
 const window = {};
 new Function('window', readFileSync(repoRoot + '/lib/kits/page-reach.js', 'utf8'))(window);
 const R = window.PageReach;
@@ -30,12 +32,6 @@ test('a file reaching one target is that target\'s own; one reaching several is 
   assert.equal(R.of(reach, 'docs/APP.md').kind, 'none');
 });
 
-test('a change lists each target\'s own files, and shared files once', () => {
-  const c = R.change(R.index(rows), ['lib/alpineComponents/local-work.js', 'lib/alpineComponents/fab.js', 'docs/APP.md']);
-  assert.deepEqual(c.own, { 'web-tools:view/local': ['lib/alpineComponents/local-work.js'] });
-  assert.deepEqual(c.shared, [{ path: 'lib/alpineComponents/fab.js', targets: 2 }]);
-});
-
 test('the registries keep the columns the index reads', () => {
   const text = readFileSync(repoRoot + '/docs/components.csv', 'utf8').split('\n');
   const head = text[0].split(',');
@@ -49,6 +45,9 @@ test('a walkthrough\'s page names its target, and a page-focused list groups cha
   assert.equal(R.ofPage('/app/index.html?view=calls'), 'web-tools:view/calls');
   assert.equal(R.ofPage('pages/turn.html#id=1'), 'web-tools:pages/turn.html');
   assert.equal(R.ofPage('docs/APP.md'), '');
+  const table = /OLD_VIEWS = (\{[^}]*\})/.exec(readFileSync(repoRoot + '/lib/kits/link-route.js', 'utf8'))[1];
+  for (const [old, now] of Object.entries(JSON.parse(table.replace(/(\w+):/g, '"$1":').replace(/'/g, '"').replace(/,\s*}/, '}'))))
+    assert.equal(R.ofPage('app/?view=' + old), 'web-tools:view/' + now, 'an older key names the view it opens');
   const out = R.targets(R.index(rows), [
     { number: 1, title: 'one', merged: '2026-12-01', files: ['lib/alpineComponents/local-work.js', 'lib/alpineComponents/fab.js'] },
     { number: 2, title: 'two', merged: '2026-12-02', files: ['lib/alpineComponents/fab.js'] },
@@ -81,4 +80,22 @@ test('a page\'s own files are the page and the registry files reaching it alone'
   assert.deepEqual(R.ownFiles(reach, 'web-tools:pages/turn.html'), ['lib/kits/turn-only.js', 'pages/turn.html']);
   assert.deepEqual(R.ownFiles(reach, 'web-tools:view/local'), ['lib/alpineComponents/local-work.js', 'lib/kits/local-work.js']);
   assert.ok(!R.ownFiles(reach, 'web-tools:pages/branch.html').includes('lib/alpineComponents/fab.js'), 'a shared file is no page\'s own');
+});
+
+test('a Map tab names the file that draws it, so its change list has files to read', () => {
+  // The committed components index is regenerated on main. Exercise the
+  // branch’s actual tab-to-file mapping before the new tab reaches main.
+  const reach = R.index(deriveComponents(repoRoot), parseCsv(readFileSync(repoRoot + '/docs/kits.csv', 'utf8')));
+  const src = readFileSync(repoRoot + '/lib/alpineComponents/map.js', 'utf8');
+  const parts = [...src.match(/const MAP_PARTS = \{([\s\S]*?)\n\s*\};/)[1].matchAll(/file: '([^']+)',.*?tabs: \[([^\]]*)\]/g)]
+    .map(m => ['lib/' + m[1], [...m[2].matchAll(/'([\w-]+)'/g)].map(t => t[1])]);
+  assert.ok(parts.length > 20, 'MAP_PARTS reads');
+  // A file drawing tabs of both the Map and the Context view is shared by the two.
+  const missing = parts.flatMap(([file, tabs]) => tabs.map(tab => {
+    const units = [R.unitAt('map', tab), R.unitAt('docs', tab)].filter(u => reach.get(file)?.has(u));
+    return units.length ? '' : file + ' ' + tab;
+  })).filter(Boolean);
+  assert.deepEqual(missing, [], 'refresh data/ui-units/units.csv: node node/ui-units.mjs --write --store public');
+  assert.equal(R.ownFiles(reach, 'web-tools:view/map', R.unitAt('map', 'tests'))[0], 'lib/alpineComponents/map-tests.js');
+  assert.ok(R.ownFiles(reach, 'web-tools:view/map').length > 8, 'with no tab, the whole Map');
 });

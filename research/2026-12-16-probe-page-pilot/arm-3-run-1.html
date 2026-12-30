@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html data-theme="winter">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drag probe</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧲</text></svg>">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" defer></script>
+</head>
+<body data-own-drop class="min-h-dvh bg-base-200 text-base-content p-4 lg:p-8" x-data="probe()"
+      @dragover.window.prevent @drop.window.prevent @paste.window="paste($event)">
+  
+  <header class="mb-6 flex flex-wrap items-center gap-3 border-b border-base-300 pb-4">
+    <h1 class="text-2xl font-bold">🧲 Drag probe checklist</h1>
+    <span class="badge badge-primary font-mono" x-text="'Window ' + win"></span>
+    <span x-show="framed" class="badge badge-secondary">In frame</span>
+    <span class="font-mono text-xs opacity-60" x-text="location.origin"></span>
+    <div class="flex-1"></div>
+    <button x-show="!framed" class="btn btn-primary" @click="copy()" x-text="copied ? 'Copied to Clipboard!' : 'Copy Log to Finish'"></button>
+  </header>
+
+  <main class="grid gap-6 lg:grid-cols-2">
+    <!-- Left Column: Steps -->
+    <div class="flex flex-col gap-6">
+      
+      <!-- Step 1 -->
+      <div x-show="!framed" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+        <h2 class="text-lg font-bold">Step 1: Setup</h2>
+        <p class="text-sm">This test requires two windows. Click the button to open a second window and place them side by side.</p>
+        <div>
+          <button class="btn btn-sm btn-outline" @click="window.open(location.href, '_blank', 'popup=1,width=1000,height=800')">Open Window 2</button>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+        <h2 class="text-lg font-bold">Step 2: Cross-window drags</h2>
+        <p class="text-sm">Drag each card below to the other window's <strong>Drop zone</strong>. Also drag any file from your computer to the Drop zone.</p>
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <template x-for="s in sources" :key="s.id">
+            <div>
+              <a x-show="s.href" :href="s.href" @dragstart="start($event, s)" @click.prevent
+                 class="flex h-full flex-col gap-1 rounded-box border border-base-300 bg-base-200 p-3 hover:border-primary cursor-grab">
+                <span class="font-mono font-bold" x-text="s.id"></span>
+                <span class="text-xs leading-tight" x-text="s.label"></span>
+              </a>
+              <div x-show="!s.href" draggable="true" @dragstart="start($event, s)"
+                   class="flex h-full flex-col gap-1 rounded-box border border-base-300 bg-base-200 p-3 hover:border-primary cursor-grab">
+                <span class="font-mono font-bold" x-text="s.id"></span>
+                <span class="text-xs leading-tight" x-text="s.label"></span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+        <h2 class="text-lg font-bold">Step 3: Clipboard</h2>
+        <p class="text-sm">Click a Copy button here. Then, in the other window, click <strong>Read clipboard</strong> and press <strong>Ctrl+V</strong>.</p>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-sm" @click="copyPdf('application/pdf')">Copy as PDF</button>
+          <button class="btn btn-sm" @click="copyPdf('web application/pdf')">Copy as web PDF</button>
+          <button class="btn btn-sm" @click="copyBase64()">Copy as base64</button>
+          <button class="btn btn-sm btn-secondary" @click="readClipboard()">Read clipboard</button>
+        </div>
+      </div>
+
+      <!-- Step 4 -->
+      <div class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+        <h2 class="text-lg font-bold">Step 4: Downloads</h2>
+        <p class="text-sm">Click a button below. When Chrome shows the download bubble, drag the file from the bubble into the other window's Drop zone.</p>
+        <div class="flex flex-wrap gap-2">
+          <a class="btn btn-sm" :href="blobUrl" download="probe.pdf" @click="push({ event: 'download', name: 'probe.pdf' })">Download</a>
+          <a class="btn btn-sm" :href="url || W3C" target="_blank" rel="noopener" @click="push({ event: 'open-viewer', url: url || W3C })">Open in viewer</a>
+        </div>
+      </div>
+
+      <!-- Step 5 -->
+      <div x-show="!framed" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+        <h2 class="text-lg font-bold">Step 5: Iframes</h2>
+        <p class="text-sm">Open a frame below. Drag a card (from Step 2) into its Drop zone, then drag a card from the frame back to this window's Drop zone.</p>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-sm" :class="probeFrame === 'same' && 'btn-active'" @click="openFrame('same')">Frame this page</button>
+          <button class="btn btn-sm" :class="probeFrame === 'sandboxed' && 'btn-active'" @click="openFrame('sandboxed')">Frame it sandboxed</button>
+          <button class="btn btn-sm btn-ghost" x-show="probeFrame" @click="probeFrame = ''">Close frame</button>
+        </div>
+      </div>
+      
+      <template x-if="probeFrame === 'same'">
+        <iframe :src="selfUrl" allow="clipboard-read; clipboard-write" class="h-[36rem] w-full rounded-box border-2 border-secondary bg-base-100 shadow-inner"></iframe>
+      </template>
+      <template x-if="probeFrame === 'sandboxed'">
+        <iframe :src="selfUrl" sandbox="allow-scripts allow-downloads allow-popups" allow="clipboard-read; clipboard-write"
+                class="h-[36rem] w-full rounded-box border-2 border-secondary bg-base-100 shadow-inner"></iframe>
+      </template>
+    </div>
+
+    <!-- Right Column: Targets -->
+    <div class="flex flex-col gap-6">
+      
+      <!-- Drop Zone -->
+      <div data-own-drop @dragenter.prevent="hover = true" @dragleave="hover = false"
+           @dragover.prevent.stop="over($event)" @drop.prevent.stop="drop($event)"
+           :class="hover ? 'border-primary bg-primary/10 scale-105' : 'border-base-300 bg-base-100'"
+           class="flex min-h-48 flex-col items-center justify-center gap-2 rounded-box border-4 border-dashed p-6 transition-all shadow-sm">
+        <span class="text-2xl font-bold">Drop zone</span>
+        <span class="text-sm">Drag items here, or press Ctrl+V</span>
+        <span class="font-mono text-xs opacity-60 mt-4" x-text="overTypes.length ? overTypes.join(' · ') : 'types appear here mid-drag'"></span>
+      </div>
+
+      <!-- Test Viewer -->
+      <div class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-lg font-bold">Test Viewer</h2>
+        </div>
+        <p class="text-xs opacity-70 mb-2">URLs and files dropped or pasted above will automatically be fetched and framed here to test URL handling.</p>
+        <iframe x-show="frameSrc" :src="frameSrc" @load="frameSrc && push({ event: 'frame-load', src: frameSrc.slice(0, 120) })"
+                class="h-[24rem] w-full rounded-box border border-base-300 bg-base-200"></iframe>
+        
+        <div class="mt-4 flex items-center justify-between">
+          <span class="font-semibold text-sm">Combined Log <span class="opacity-60 font-normal">(syncs across windows)</span></span>
+          <div class="flex gap-2 items-center">
+            <span class="badge badge-ghost tabular-nums" x-text="log.length"></span>
+            <button class="btn btn-xs btn-ghost" @click="log = []; if(bc) bc.postMessage({ clear: true })">Clear</button>
+          </div>
+        </div>
+        <pre class="h-40 overflow-auto whitespace-pre-wrap break-all rounded-box bg-base-200 p-3 font-mono text-xs" x-text="JSON.stringify(log, null, 1)"></pre>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const W3C = 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf';
+    const RAW = 'https://raw.githubusercontent.com/mozilla/pdf.js/master/examples/learning/helloworld.pdf';
+
+    function makePdf() {
+      const c = 'BT /F1 24 Tf 40 70 Td (Drag probe PDF) Tj ET';
+      const objs = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+        `<< /Length ${c.length} >>\nstream\n${c}\nendstream`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+      ];
+      let s = '%PDF-1.4\n';
+      const offs = objs.map((o, i) => { const at = s.length; s += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+      const x = s.length;
+      s += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+      s += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+      return new File([s], 'probe.pdf', { type: 'application/pdf' });
+    }
+
+    const clip = v => v.length > 300 ? v.slice(0, 300) + `… (${v.length})` : v;
+
+    function probe() {
+      const file = makePdf();
+      return {
+        W3C, win: Math.random().toString(36).slice(2, 6),
+        file, blobUrl: URL.createObjectURL(file),
+        sources: [
+          { id: 'A', label: 'Link: w3.org PDF', href: W3C },
+          { id: 'B', label: 'Link: raw.githubusercontent PDF', href: RAW },
+          { id: 'C', label: 'File via items.add' },
+          { id: 'D', label: 'DownloadURL → blob:' },
+          { id: 'E', label: 'DownloadURL → https + uri-list' }
+        ],
+        log: [], overTypes: [], hover: false, url: '', frameSrc: '', lastFile: null, copied: false,
+        framed: window !== top, probeFrame: '', selfUrl: location.pathname + '?framed', bc: null,
+
+        init() {
+          if (!this.framed) {
+            addEventListener('message', e => {
+              if (e.data?.probe) {
+                const entry = { ...e.data.probe, where: 'frame', origin: e.origin };
+                this.log.push(entry);
+                if (this.bc) this.bc.postMessage({ bc_log: entry });
+              }
+            });
+            this.bc = new BroadcastChannel('drag-probe');
+            this.bc.onmessage = e => {
+              if (e.data.bc_log) this.log.push(e.data.bc_log);
+              if (e.data.clear) this.log = [];
+            };
+          }
+        },
+
+        push(r) {
+          const entry = { at: new Date().toISOString().slice(11, 23), win: this.win, ...r };
+          this.log.push(entry);
+          if (this.framed) {
+            parent.postMessage({ probe: JSON.parse(JSON.stringify(entry)) }, '*');
+          } else if (this.bc) {
+            this.bc.postMessage({ bc_log: entry });
+          }
+        },
+
+        openFrame(kind) {
+          this.probeFrame = '';
+          this.$nextTick(() => { this.probeFrame = kind; });
+          this.push({ event: 'open-frame', kind });
+        },
+
+        async readClipboard() {
+          const r = { event: 'read-clipboard', items: [] };
+          try {
+            for (const item of await navigator.clipboard.read()) {
+              for (const type of item.types) {
+                const blob = await item.getType(type);
+                const head = await blob.slice(0, 8).text();
+                r.items.push({ type, size: blob.size, head });
+                if (head.startsWith('%PDF')) this.lastFile = new File([blob], 'clipboard.pdf', { type: 'application/pdf' });
+              }
+            }
+          } catch (x) { r.error = `${x.name}: ${x.message}`; }
+          this.push(r);
+          if (this.lastFile) this.frameFile();
+        },
+
+        start(e, s) {
+          const dt = e.dataTransfer, r = { event: 'dragstart', source: s.id, errors: [] };
+          const set = (t, v) => { try { dt.setData(t, v); } catch (x) { r.errors.push(`${t}: ${x.message}`); } };
+          set('application/x-probe', JSON.stringify({ win: this.win, source: s.id }));
+          if (s.id === 'C') {
+            try { r.added = !!dt.items.add(this.file); } catch (x) { r.errors.push(`items.add: ${x.message}`); }
+            set('text/plain', `probe.pdf from window ${this.win}`);
+          }
+          if (s.id === 'D') set('DownloadURL', `application/pdf:probe.pdf:${this.blobUrl}`);
+          if (s.id === 'E') { set('DownloadURL', `application/pdf:dummy.pdf:${W3C}`); set('text/uri-list', W3C); }
+          dt.effectAllowed = 'copy';
+          r.types = [...dt.types];
+          r.items = [...dt.items].map(i => `${i.kind}:${i.type}`);
+          if (!r.errors.length) delete r.errors;
+          this.push(r);
+        },
+
+        over(e) {
+          e.dataTransfer.dropEffect = 'copy';
+          const t = [...e.dataTransfer.types];
+          if (t.join() !== this.overTypes.join()) this.overTypes = t;
+        },
+
+        async drop(e) {
+          this.hover = false;
+          const dt = e.dataTransfer;
+          const r = { event: 'drop', types: [...dt.types], items: [...dt.items].map(i => `${i.kind}:${i.type}`), data: {} };
+          for (const t of dt.types) if (t !== 'Files') r.data[t] = clip(dt.getData(t));
+          const files = [...dt.files];
+          r.files = files.map(f => ({ name: f.name, size: f.size, type: f.type }));
+          const uri = (r.data['text/uri-list'] || '').split(/\r?\n/).find(l => l && !l.startsWith('#'));
+          const text = (r.data['text/plain'] || '').trim();
+          if (uri || /^https?:\/\//.test(text)) this.url = uri || text;
+          if (files[0]) {
+            this.lastFile = files[0];
+            r.files[0].head = await files[0].slice(0, 8).text();
+          }
+          this.push(r);
+          
+          if (this.url) {
+            this.frame(this.url);
+            await this.fetchUrl();
+          } else if (this.lastFile) {
+            this.frameFile();
+          }
+        },
+
+        async copyPdf(type) {
+          const r = { event: 'copy', type, supported: ClipboardItem.supports?.(type) ?? 'unknown' };
+          try { await navigator.clipboard.write([new ClipboardItem({ [type]: this.file })]); r.ok = true; }
+          catch (x) { r.error = `${x.name}: ${x.message}`; }
+          this.push(r);
+        },
+
+        async copyBase64() {
+          const b = new Uint8Array(await this.file.arrayBuffer());
+          const text = 'data:application/pdf;base64,' + btoa(String.fromCharCode(...b));
+          await navigator.clipboard.writeText(text);
+          this.push({ event: 'copy', type: 'base64 text', chars: text.length });
+        },
+
+        async paste(e) {
+          if (e.target.closest?.('input')) return;
+          const cd = e.clipboardData;
+          const r = { event: 'paste', types: [...cd.types], items: [...cd.items].map(i => `${i.kind}:${i.type}`), data: {} };
+          for (const t of cd.types) if (t !== 'Files') r.data[t] = clip(cd.getData(t));
+          const files = [...cd.files];
+          r.files = files.map(f => ({ name: f.name, size: f.size, type: f.type }));
+          const text = cd.getData('text/plain') || '';
+          if (!files[0] && text.startsWith('data:application/pdf;base64,')) {
+            const bin = atob(text.split(',')[1]);
+            files.push(new File([Uint8Array.from(bin, ch => ch.charCodeAt(0))], 'pasted.pdf', { type: 'application/pdf' }));
+            r.decoded = files[0].size;
+          }
+          if (files[0]) { this.lastFile = files[0]; r.head = await files[0].slice(0, 8).text(); }
+          this.push(r);
+          
+          if (this.lastFile) this.frameFile();
+        },
+
+        frame(src) { this.frameSrc = ''; this.$nextTick(() => { this.frameSrc = src; }); this.push({ event: 'frame', src: src.slice(0, 120) }); },
+        frameFile() { this.frame(URL.createObjectURL(this.lastFile)); },
+
+        async fetchUrl() {
+          const r = { event: 'fetch', url: this.url };
+          try {
+            const res = await fetch(this.url);
+            const buf = await res.arrayBuffer();
+            Object.assign(r, { status: res.status, type: res.headers.get('content-type'), bytes: buf.byteLength,
+              head: new TextDecoder().decode(buf.slice(0, 8)) });
+            if (r.head.startsWith('%PDF')) {
+              this.lastFile = new File([buf], this.url.split('/').pop() || 'fetched.pdf', { type: 'application/pdf' });
+              this.frameFile();
+            }
+          } catch (x) { r.error = `${x.name}: ${x.message}`; }
+          this.push(r);
+        },
+
+        async copy() {
+          const ua = navigator.userAgentData?.brands?.map(b => `${b.brand} ${b.version}`).join(', ') || navigator.userAgent;
+          await navigator.clipboard.writeText(JSON.stringify({ page: location.href, ua, log: this.log }, null, 1));
+          this.copied = true; setTimeout(() => { this.copied = false; }, 1500);
+        }
+      };
+    }
+  </script>
+</body>
+</html>

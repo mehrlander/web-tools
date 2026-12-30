@@ -19,8 +19,10 @@
 // here now says so and stops.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { loadKit } from './build/kit-shim.mjs';
+import { createGitBatch } from './git-gh.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 import { findRepositoryCheckout } from './workspace-paths.mjs';
 
@@ -38,7 +40,7 @@ if (argv.includes('--content')) {
 
 const win = {};
 for (const f of ['lib/kits/file-index.js', 'lib/kits/doc-index.js'])
-  new Function('window', readFileSync(path.join(root, f), 'utf8'))(win);
+  loadKit(root, f, win);
 const D = win.DocIndex;
 
 const files = JSON.parse(readFileSync(path.join(registry, 'state/files.json'), 'utf8'));
@@ -58,18 +60,20 @@ for (const [repo, e] of Object.entries(files.repos || {})) {
     const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/s.exec(line);
     return m && D.isDoc(m[2]) ? [{ blob: m[1], path: m[2] }] : [];
   });
-  // One cat-file process for the repo: "<sha> blob <size>\n<bytes>\n" per object.
-  const res = spawnSync('git', ['-C', dir, 'cat-file', '--batch'],
-    { input: blobs.map(b => b.blob).join('\n') + '\n', maxBuffer: 1 << 30 });
-  const buf = res.stdout;
-  let at = 0;
-  const docs = blobs.map(b => {
-    const nl = buf.indexOf(10, at);
-    const size = +buf.toString('latin1', at, nl).split(' ')[2];
-    const text = buf.toString('utf8', nl + 1, nl + 1 + size);
-    at = nl + 1 + size + 1;
-    return { path: b.path, blob: b.blob, words: D.countWords(text), text };
-  });
+  // A document stored with no words would keep them while its blob holds, so a
+  // repository git could not read to the end keeps the entry it has.
+  const docs = [], batch = createGitBatch(dir);
+  try {
+    for (const b of blobs) {
+      const read = await batch.read(b.blob);
+      if (!read) throw new Error('a document is not in this clone');
+      docs.push({ path: b.path, blob: b.blob, words: D.countWords(read.content) });
+    }
+  } catch (e) {
+    console.error(`${repo}: not read to the end, left to the crawl (${e.message})`);
+    process.exitCode = 1;
+    continue;
+  } finally { await batch.close(); }
   got[repo] = { sha, at: new Date().toISOString(), truncated: false, ...D.encode(docs),
     ...(prev?.repos?.[repo]?.authorship ? { authorship: prev.repos[repo].authorship } : {}) };
   console.log(`${repo}: ${got[repo].docs} documents, ${got[repo].words} words at ${sha.slice(0, 7)}${sha === e.sha ? '' : ' (the clone\'s tip)'}`);
@@ -78,6 +82,6 @@ for (const [repo, e] of Object.entries(files.repos || {})) {
 const scope = [...new Set([...Object.keys(prev?.repos || {}), ...Object.keys(got)])];
 const next = D.buildIndex(prev, got, scope, new Date().toISOString());
 if (prev?.runs) next.runs = prev.runs;
-if (!write) { console.log(`Dry run: would write ${path.relative(root, out)} (${Object.keys(next.repos).length} repos).`); process.exit(0); }
+if (!write) { console.log(`Dry run: would write ${path.relative(root, out)} (${Object.keys(next.repos).length} repos).`); process.exit(); }
 writeFileSync(out, D.serialize(next));
 console.log(`Wrote ${path.relative(root, out)}.`);

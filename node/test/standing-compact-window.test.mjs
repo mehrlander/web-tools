@@ -34,7 +34,7 @@ function run({ home, cwd }, { sid = 'cse_01AbcStanding', env = {}, input } = {})
   const out = execFileSync('python3', [HOOK], {
     input: input ?? JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', cwd, model: MODEL }),
     encoding: 'utf8',
-    env: { ...process.env, HOME: home, CLAUDE_PROJECT_DIR: cwd,
+    env: { ...process.env, HOME: home, TMPDIR: home, CLAUDE_PROJECT_DIR: cwd,
       CLAUDE_CODE_REMOTE_SESSION_ID: sid, STANDING_COMPACT_WINDOW: '', ...env },
   });
   return out;

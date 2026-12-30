@@ -33,14 +33,15 @@
     - drop a PDF anywhere on the stage
     - hover or tap a text box to read its own numbers, font, and cell
     - drag a rectangle to select, which re-runs the column detector on it
-    - keys: arrows page, p/s mode, c controls, +/- zoom, 0 reset, 1-6 layers
+    - keys: arrows page, p/s mode, c controls, +/- zoom, 0 reset, 1-8 layers
 
   Headless: npm run shot -- pages/pdf-inspect.html [--width 390] [--script ...]
 -->
 
 <style>
+  /* exempt(no-utility): Alpine's [x-cloak] attribute selector has no utility, and must hide before Tailwind compiles */
+  [x-cloak] { display: none !important; }
   .layer { position: absolute; inset: 0; pointer-events: none; }
-  .lbl { font: 9px/1 ui-monospace, monospace; }
 
   /* One rhythm for the whole panel. Sections declare themselves by a rule and a
      small caps heading rather than by boxes, so eight of them stack without the
@@ -91,7 +92,11 @@
 </head>
 <body class="bg-base-200 text-base-content overscroll-none">
 
-<div x-data="pdfInspect()" class="flex flex-col h-[100dvh] overflow-hidden">
+<!-- Outside the hidden page, and removed by init(), so the page always says
+     something: starting, or what failed. -->
+<p id="boot" class="p-4 text-base"><span class="loading loading-dots loading-md opacity-60"></span></p>
+
+<div x-data="pdfInspect()" x-cloak class="flex flex-col h-[100dvh] overflow-hidden">
 
   <!-- Toolbar: one row at every width, and it never scrolls. What cannot fit on
        a phone moves into the panel rather than wrapping into the layer list. -->
@@ -100,21 +105,22 @@
       <i class="ph ph-magnifying-glass text-primary"></i>PDF Inspect
     </span>
 
-    <button class="btn btn-sm lg:btn-xs btn-primary shrink-0 gap-1" @click="loadSample()"
-            data-title-tip="Load the built-in 12-page sample">
-      <i class="ph ph-file-dashed"></i><span>Sample</span>
-    </button>
-    <label class="btn btn-sm lg:btn-xs btn-ghost shrink-0 gap-1" data-title-tip="Open a PDF">
-      <i class="ph ph-folder-open"></i><span class="hidden sm:inline">Open</span>
+    <label class="btn btn-sm lg:btn-xs btn-primary shrink-0 gap-1" data-title-tip="Open a PDF">
+      <i class="ph ph-folder-open"></i><span>Open</span>
       <input type="file" accept="application/pdf,.pdf" class="hidden"
              @change="loadFile($event.target.files[0])">
     </label>
+    <!-- On a phone it is in the panel. -->
+    <button class="btn btn-sm lg:btn-xs btn-ghost shrink-0 gap-1 hidden sm:inline-flex" @click="loadSample()"
+            data-title-tip="Load the built-in 12-page sample">
+      <i class="ph ph-file-dashed"></i><span>Sample</span>
+    </button>
 
     <div class="join shrink-0" x-show="mode==='page'">
       <button class="btn btn-sm lg:btn-xs join-item px-2" @click="go(-1)" :disabled="pageNum<=1"
               data-title-tip="Previous page"><i class="ph ph-caret-left"></i></button>
       <span class="btn btn-sm lg:btn-xs join-item no-animation pointer-events-none font-mono whitespace-nowrap px-2"
-            x-text="`${pageNum}/${numPages||'-'}`"></span>
+            x-text="`${ofTotal(pageNum, numPages)}/${numPages||'-'}`"></span>
       <button class="btn btn-sm lg:btn-xs join-item px-2" @click="go(1)" :disabled="pageNum>=numPages"
               data-title-tip="Next page"><i class="ph ph-caret-right"></i></button>
     </div>
@@ -138,11 +144,13 @@
       <button class="btn btn-xs join-item px-2" @click="zoom(1)" data-title-tip="Zoom in"><i class="ph ph-plus"></i></button>
     </div>
 
-    <span class="text-xs opacity-55 font-mono truncate hidden xl:inline" x-text="status"></span>
+    <!-- What is open; an addressed document's own link names it instead. -->
+    <span x-show="docName && !address" class="text-sm truncate hidden lg:inline" x-text="docName"></span>
+    <span class="text-xs opacity-70 font-mono truncate hidden xl:inline" x-text="status"></span>
 
     <!-- Where an addressed document came from, linked to the file on GitHub.
          Absent for the sample and for a drop, which have no address to state. -->
-    <a x-show="address" x-cloak :href="addressUrl" target="_blank"
+    <a x-show="address" :href="addressUrl" target="_blank"
        class="text-xs font-mono truncate hidden lg:inline opacity-55 hover:opacity-100 hover:text-primary transition-opacity"
        :data-title-tip="address && (address.repo + (address.ref ? '@' + address.ref : '') + ':' + address.path)">
       <i class="ph ph-git-branch align-[-0.1em]"></i>
@@ -157,7 +165,7 @@
 
   <div class="flex-1 flex min-h-0 relative overflow-hidden">
     <!-- page -->
-    <main class="flex-1 overflow-auto p-3 sm:p-6 bg-base-200 min-w-0 relative grid place-items-center" id="scroll"
+    <main class="flex-1 overflow-auto p-3 sm:p-6 bg-base-200 min-w-0 relative grid justify-items-center" :class="mode === 'page' ? 'items-start' : 'items-center'" id="scroll"
           data-own-drop="files"
           @dragover="if ($event.dataTransfer.types.includes('Files')) { $event.preventDefault(); dropping = true }"
           @dragleave="if (!$el.contains($event.relatedTarget)) dropping = false"
@@ -170,10 +178,10 @@
              x-text="`yaw ${Math.round(yaw)}°  ·  pitch ${Math.round(pitch)}°  ·  spread ${spread}`"></div>
       </div>
       <div x-show="mode==='page'"
-           class="paper relative inline-block select-none touch-none shrink-0" id="stage"
+           class="paper relative inline-block select-none touch-none shrink-0 cursor-crosshair" id="stage"
            @pointerdown="pointerDown($event)" @pointermove="pointerMove($event)"
            @pointerup="pointerUp($event)" @pointercancel="pointerUp($event)"
-           @pointerleave="clearProbe()" @dblclick="dividerDblclick($event)">
+           @pointerleave="$event.pointerType === 'touch' || clearProbe()" @dblclick="dividerDblclick($event)">
         <canvas id="page" class="block"></canvas>
         <svg class="layer" id="ov" :width="W" :height="H"></svg>
         <div class="layer" id="probeMark"></div>
@@ -224,14 +232,19 @@
           <button class="link link-hover" @click="setAllLayers(false)">none</button>
         </span>
       </div>
-      <div class="text-sm font-mono opacity-55 mb-2 lg:hidden" x-text="status"></div>
+      <div class="flex items-center gap-2 mb-2 lg:hidden">
+        <span class="text-sm truncate min-w-0" x-text="address ? address.path.split('/').pop() : docName || status"></span>
+        <button class="btn btn-sm btn-ghost ml-auto shrink-0 gap-1 sm:hidden" @click="panel = false; loadSample()">
+          <i class="ph ph-file-dashed"></i>Sample</button>
+      </div>
       <template x-for="l in layerList" :key="l.key">
         <label class="flex items-center gap-3 lg:gap-2 cursor-pointer py-1.5 lg:py-1 rounded hover:bg-base-200 px-1 -mx-1">
           <input type="checkbox" class="checkbox checkbox-sm lg:checkbox-xs" x-model="layers[l.key]" @change="redraw()">
-          <span class="w-3 h-3 rounded-[3px] border shrink-0"
-                :style="`background:${l.color}44;border-color:${l.color}`"></span>
+          <!-- A stroke for a layer of lines, a box for a layer of boxes. -->
+          <span class="shrink-0" :class="[l.line ? 'w-4 border-t-2' : 'w-3 mx-0.5 h-3 rounded-[3px] border', l.dash && 'border-dashed']"
+                :style="`background:${l.line ? 'transparent' : l.color + '44'};border-color:${l.color}`"></span>
           <span class="text-sm leading-tight" x-text="l.label"></span>
-          <span class="ml-auto text-xs opacity-45 font-mono tabular-nums" x-text="counts[l.key] ?? ''"></span>
+          <span class="ml-auto text-xs opacity-70 font-mono tabular-nums" x-text="counts[l.key] ?? ''"></span>
         </label>
       </template>
       <div class="lg:hidden pt-2">
@@ -249,63 +262,13 @@
       </div>
     </div>
 
-    <!-- What the pointer is over. An inspector should answer "what is this box"
-         without a console, and this is the only place the item's own numbers,
-         font, and decoration are visible at all. -->
-    <div class="sec" x-show="mode==='page'">
-      <div class="sec-h"><i class="ph ph-crosshair-simple"></i>Under the pointer</div>
-      <template x-if="!probe">
-        <p class="text-sm opacity-50 leading-snug">Hover or tap a text box on the page.</p>
-      </template>
-      <template x-if="probe">
-        <div class="space-y-1.5">
-          <div class="text-sm font-medium break-words leading-snug" x-text="probe.str"></div>
-          <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs font-mono opacity-70 tabular-nums">
-            <span x-text="`x ${probe.x1} → ${probe.x2}`"></span>
-            <span x-text="`w ${probe.w}`"></span>
-            <span x-text="`base ${probe.base}`"></span>
-            <span x-text="`h ${probe.h}`"></span>
-          </div>
-          <div class="flex flex-wrap gap-1">
-            <span class="badge badge-sm badge-ghost font-mono" x-text="probe.font"></span>
-            <span class="badge badge-sm badge-ghost font-mono" x-text="probe.fontSize + 'pt'"></span>
-            <template x-if="probe.bold"><span class="badge badge-sm">bold</span></template>
-            <template x-if="probe.italic"><span class="badge badge-sm">italic</span></template>
-            <template x-if="probe.underline"><span class="badge badge-sm badge-error">underline</span></template>
-            <template x-if="probe.strikethrough"><span class="badge badge-sm badge-error">strike</span></template>
-            <template x-if="probe.cell"><span class="badge badge-sm badge-primary" x-text="probe.cell"></span></template>
-          </div>
-        </div>
-      </template>
-    </div>
-
-    <div class="sec" x-show="mode==='page'">
-      <div class="sec-h"><i class="ph ph-selection"></i>Selection
-        <span class="tail" x-text="sel.length ? sel.length + ' items' : ''"></span>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <div class="join">
-          <button class="btn btn-sm lg:btn-xs join-item" :class="selMode==='intersect' && 'btn-active'"
-                  @click="selMode='intersect'">touch</button>
-          <button class="btn btn-sm lg:btn-xs join-item" :class="selMode==='contain' && 'btn-active'"
-                  @click="selMode='contain'">enclose</button>
-        </div>
-        <button class="btn btn-sm lg:btn-xs btn-ghost gap-1 ml-auto" x-show="sel.length"
-                @click="copy(sel.join('\n'), 'selection')"><i class="ph ph-copy"></i></button>
-        <button class="btn btn-sm lg:btn-xs btn-ghost" x-show="sel.length" @click="clearSel()">clear</button>
-      </div>
-      <p class="text-sm opacity-50 leading-snug mt-2" x-show="!sel.length">
-        Drag a rectangle on the page. The region comes back in PDF coordinates
-        with the column detector re-run over just that selection.
-      </p>
-      <div class="text-xs font-mono opacity-65 mt-2" x-text="selInfo"></div>
-      <div class="max-h-40 overflow-auto text-sm lg:text-xs font-mono bg-base-200 rounded p-2 mt-1.5" x-show="sel.length">
-        <template x-for="(t,i) in sel.slice(0,60)" :key="i"><div class="truncate" x-text="t"></div></template>
-      </div>
-    </div>
-
-    <div class="sec flex-1" x-show="mode==='page'">
-      <div class="sec-h"><i class="ph ph-table"></i>Table, read two ways
+    <div class="sec" x-show="mode==='page' && (matrix.length || splitOn)">
+      <div class="sec-h"><i class="ph ph-table"></i>Table
+        <span x-show="!splitOn && tables > 1" class="join">
+          <button class="btn btn-xs join-item px-1.5" :disabled="tableAt === 0" @click="tableAt--; readTable(pageNum)" aria-label="Previous table"><i class="ph ph-caret-left"></i></button>
+          <span class="btn btn-xs join-item no-animation pointer-events-none font-mono" x-text="ofTotal(tableAt + 1, tables) + '/' + tables"></span>
+          <button class="btn btn-xs join-item px-1.5" :disabled="tableAt >= tables - 1" @click="tableAt++; readTable(pageNum)" aria-label="Next table"><i class="ph ph-caret-right"></i></button>
+        </span>
         <span class="tail">
           <button class="link link-hover" x-show="matrix.length"
                   @click="copy(matrix.map(r => r.join('\t')).join('\n'), 'table')">copy TSV</button>
@@ -327,26 +290,81 @@
           </div>
         </template>
       </div>
-      <p class="text-sm opacity-50 leading-snug mb-1.5" x-show="splitOn">
-        Tap the page to add a divider. Drag one to move it; drag it off the page,
-        double-click it or tap its badge to remove it.
-      </p>
-      <div class="text-xs mb-1.5 opacity-65 flex items-center gap-1">
-        <i class="ph text-sm" :class="agree ? 'ph-check-circle text-success' : 'ph-warning-circle text-warning'"
-           x-show="matrix.length && !splitOn"></i>
-        <span x-text="tableInfo"></span>
+      <p class="text-sm opacity-70 leading-snug mb-1.5" x-show="splitOn && !splits.length">Tap the page to add one</p>
+      <!-- The two readings of one ruled region, each with its size, and the
+           sign between them says whether they came out the same. -->
+      <div x-show="!splitOn && lattice" class="flex items-center gap-1.5 mb-1.5">
+        <template x-for="(k, i) in ['lattice', 'stream']" :key="k">
+          <span class="contents">
+            <span x-show="i" class="flex items-center gap-1 text-sm font-medium" :class="agree ? 'text-success' : 'text-warning'">
+              <i class="ph text-lg" :class="agree ? 'ph-equals' : 'ph-not-equals'"></i><span x-show="!agree" x-text="differ.size"></span></span>
+            <button class="btn btn-sm lg:btn-xs gap-1" :class="reading === k ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="reading = k; readTable(pageNum)">
+              <span class="capitalize" x-text="k"></span><span class="font-mono" x-text="sizes[k]"></span></button>
+          </span>
+        </template>
       </div>
+      <div class="text-xs mb-1.5 opacity-70" x-show="tableInfo" x-text="tableInfo"></div>
       <div class="overflow-auto max-h-72 rounded border border-base-300" x-show="matrix.length">
         <table class="table table-xs">
-          <tbody>
+          <tbody @pointerleave="$event.pointerType === 'touch' || clearProbe()">
             <template x-for="(row,r) in matrix" :key="r">
               <tr :class="r === 0 && 'bg-base-200 font-medium'">
-                <template x-for="(c,i) in row" :key="i"><td class="font-mono" x-text="c"></td></template>
+                <template x-for="(c,i) in row" :key="i"><td class="text-sm tabular-nums cursor-pointer" :class="[differ.has(r + ',' + i) && 'bg-warning/40', at === r + ',' + i && 'outline-2 -outline-offset-2 outline-primary']"
+                      @pointerenter="markCell(r, i)" @click="markCell(r, i, true)" x-text="c"></td></template>
               </tr>
             </template>
           </tbody>
         </table>
       </div>
+    </div>
+
+    <div class="sec" x-show="mode==='page'">
+      <div class="sec-h"><i class="ph ph-selection"></i>Selection
+        <span class="tail" x-text="sel.length ? sel.length + ' items' : ''"></span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <div class="join">
+          <button class="btn btn-sm lg:btn-xs join-item" :class="selMode==='intersect' && 'btn-active'"
+                  @click="selMode='intersect'">crossing</button>
+          <button class="btn btn-sm lg:btn-xs join-item" :class="selMode==='contain' && 'btn-active'"
+                  @click="selMode='contain'">inside</button>
+        </div>
+        <span class="ml-1 text-sm opacity-65" x-show="!sel.length"><span class="pointer-coarse:hidden">Drag on the page</span><span class="hidden pointer-coarse:inline">Hold, then drag</span></span>
+        <button class="btn btn-sm lg:btn-xs btn-ghost gap-1 ml-auto" x-show="sel.length"
+                @click="copy(sel.join('\n'), 'selection')"><i class="ph ph-copy"></i></button>
+        <button class="btn btn-sm lg:btn-xs btn-ghost" x-show="sel.length" @click="clearSel()">clear</button>
+      </div>
+      <div class="text-xs font-mono opacity-65 mt-2" x-text="selInfo"></div>
+      <div class="max-h-40 overflow-auto text-sm bg-base-200 rounded p-2 mt-1.5" x-show="sel.length">
+        <template x-for="(t,i) in sel.slice(0,60)" :key="i"><div class="truncate" x-text="t"></div></template>
+      </div>
+    </div>
+
+    <!-- What the pointer is over. An inspector should answer "what is this box"
+         without a console, and this is the only place the item's own numbers,
+         font, and decoration are visible at all. -->
+    <div class="sec flex-1" x-show="mode==='page' && probe">
+      <div class="sec-h"><i class="ph ph-crosshair-simple"></i>Under the pointer</div>
+      <template x-if="probe">
+        <div class="space-y-1.5">
+          <div class="text-sm font-medium break-words leading-snug" x-text="probe.str"></div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs font-mono opacity-70 tabular-nums">
+            <span x-text="`x ${probe.x1} → ${probe.x2}`"></span>
+            <span x-text="`w ${probe.w}`"></span>
+            <span x-text="`base ${probe.base}`"></span>
+            <span x-text="`h ${probe.h}`"></span>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <span class="badge badge-sm badge-ghost font-mono" x-text="probe.font"></span>
+            <span class="badge badge-sm badge-ghost font-mono" x-text="probe.fontSize + 'pt'"></span>
+            <template x-if="probe.bold"><span class="badge badge-sm">bold</span></template>
+            <template x-if="probe.italic"><span class="badge badge-sm">italic</span></template>
+            <template x-if="probe.underline"><span class="badge badge-sm badge-error">underline</span></template>
+            <template x-if="probe.strikethrough"><span class="badge badge-sm badge-error">strike</span></template>
+            <template x-if="probe.cell"><span class="badge badge-sm badge-primary" x-text="probe.cell"></span></template>
+          </div>
+        </div>
+      </template>
     </div>
 
     <!-- STACK MODE ------------------------------------------------------ -->
@@ -382,9 +400,15 @@
            whole reason this exists. -->
       <div class="sec-h mt-3 mb-1.5">Views
         <span class="tail">
-          <button class="link link-hover" @click="saveView()">＋ keep this one</button>
+          <button class="link link-hover" x-show="naming == null" @click="naming = suggestViewName(); $nextTick(() => $refs.viewName.select())">＋ keep this one</button>
         </span>
       </div>
+      <form class="join w-full mb-1.5" x-show="naming != null" @submit.prevent="saveView()">
+        <input class="input input-sm join-item flex-1 min-w-0" x-ref="viewName" x-model="naming" aria-label="Name of this view"
+               @keydown.escape.stop.prevent="naming = null">
+        <button class="btn btn-sm btn-primary join-item">Keep</button>
+        <button type="button" class="btn btn-sm join-item" @click="naming = null">Cancel</button>
+      </form>
       <div class="flex flex-wrap gap-1">
         <template x-for="v in presets" :key="v.name">
           <button class="btn btn-sm lg:btn-xs" :class="isCurrent(v) && 'btn-active'"
@@ -401,12 +425,6 @@
           </span>
         </template>
       </div>
-
-      <p class="text-xs opacity-50 leading-snug mt-2">
-        Dragging the stack orbits it. In a sheet or an in-app browser that
-        gesture can be taken as a swipe to dismiss, so the control above is the
-        one that always works.
-      </p>
     </div>
 
     <!-- The four hues carry meaning and nothing on the canvas says so. -->
@@ -433,10 +451,7 @@
       <div class="sec-h"><i class="ph ph-scissors"></i>Trim
         <span class="tail" x-text="trimMode"></span>
       </div>
-      <p class="text-xs opacity-55 leading-snug mb-2">
-        Six numbers, not a gesture: a depth cannot be dragged honestly in a
-        projection, so the cut planes are set here and drawn there.
-      </p>
+      <!-- Sliders, since a depth cannot be dragged truly in a projection. -->
       <template x-for="f in trimFields" :key="f.key">
         <label class="row text-sm lg:text-xs">
           <span class="k" x-text="f.label"></span>
@@ -460,15 +475,21 @@
                 data-title-tip="Copy the text the trim keeps"><i class="ph ph-copy"></i></button>
       </div>
       <div class="text-xs font-mono opacity-65 mt-2" x-text="trimInfo"></div>
-      <div class="max-h-40 overflow-auto text-xs font-mono bg-base-200 rounded p-2 mt-1.5" x-show="furniture.length">
+      <div class="max-h-40 overflow-auto text-sm bg-base-200 rounded p-2 mt-1.5" x-show="furniture.length">
         <template x-for="(f,i) in furniture.slice(0,40)" :key="i">
-          <div class="truncate" :class="!f.varies && 'text-success'"
-               x-text="`${String(Math.round(f.ratio*100)).padStart(3)}%  y${Math.round(f.base)}  ${f.varies?'~':'='}  ${f.samples[0]}`"></div>
+          <div class="flex items-baseline gap-2" :class="!f.varies && 'text-success'">
+            <span class="text-xs font-mono whitespace-pre shrink-0" x-text="`${String(Math.round(f.ratio*100)).padStart(3)}%  y${String(Math.round(f.base)).padEnd(4)} ${f.varies?'~':'='}`"></span>
+            <span class="truncate" x-text="f.samples[0]"></span>
+          </div>
         </template>
       </div>
     </div>
 
   </aside>
+</div>
+
+<div class="toast toast-top toast-center z-[95]" x-show="toast" x-transition.opacity role="status">
+  <div class="rounded-box bg-neutral px-4 py-2 text-sm text-neutral-content whitespace-normal" x-text="toast"></div>
 </div>
 </div>
 
@@ -477,13 +498,18 @@
   // gh-boot.js, which auto-loads gh-auth.js, gh-fetch.js, kits/console.js, and
   // vanilla-bundle.js, and mounts the FAB.
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-
-  await gh.load('kits/pdf.js');
-  await gh.load('kits/pdf-tables.js');
-  await gh.load('kits/persistence.js');
-  await gh.load('kits/repo-address.js');
-  await gh.load('alpine-bundle.js');
+  try {
+    await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+    await gh.load('kits/pdf.js');
+    await gh.load('kits/pdf-tables.js');
+    await gh.load('kits/persistence.js');
+    await gh.load('kits/repo-address.js');
+    await gh.load('alpine-bundle.js');
+  } catch (e) {
+    const boot = document.getElementById('boot');
+    if (boot) { boot.setAttribute('role', 'alert'); boot.textContent = 'This page did not start. ' + e.message; }
+    throw e;
+  }
 </script>
 
 <script>
@@ -493,7 +519,9 @@
 const LAYERS = [
   { key: 'items',   label: 'Text containers', color: '#38bdf8' },
   { key: 'glyphs',  label: 'Characters',      color: '#a78bfa' },
-  { key: 'rules',   label: 'Vector rules',    color: '#f97316' },
+  { key: 'rules',   label: 'Rules used',      color: '#f97316', line: true },
+  { key: 'unused',  label: 'Rules discarded', color: '#f97316', line: true, dash: true },
+  { key: 'decor',   label: 'Strikes and underlines', color: '#f43f5e', line: true },
   { key: 'columns', label: 'Columns (align)', color: '#22c55e' },
   { key: 'gutters', label: 'Gutters (space)', color: '#eab308' },
   { key: 'cells',   label: 'Lattice cells',   color: '#ef4444' },
@@ -515,7 +543,8 @@ const G = { pts: new Map(), pinch: null, spent: false, press: null, divider: nul
 
 // One hue per column the dividers make, cycled. The overlay fills each text
 // item with its column's hue, from the same `split` result the table reads.
-const COLUMN_HUES = ['#0ea5e9', '#f97316', '#22c55e', '#a855f7', '#ef4444', '#eab308', '#14b8a6', '#ec4899'];
+// None is a layer's hue, and no two neighbours share one.
+const COLUMN_HUES = ['#0f766e', '#1d4ed8', '#d946ef', '#78350f'];
 // How long a still finger must rest before it selects, and how far it may
 // wander while resting.
 const LONG_PRESS_MS = 400, LONG_PRESS_SLOP = 8;
@@ -542,13 +571,16 @@ const STACK_LEGEND = [
 document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => ({
   pageNum: 1, numPages: 0, scaleMode: 'fit', scale: 1.5, panel: false,
   mode: 'page', yaw: -32, pitch: 26, spread: 26, trimMode: 'keep', onlyFixed: false,
-  viewOpen: true, hud: false, _hudTimer: null,
+  hud: false, _hudTimer: null,
   trim: { x1: 0, x2: 612, y1: 0, y2: 792, pageFrom: 1, pageTo: 1 },
   trimFields: [], trimInfo: '', furniture: [],
   W: 0, H: 0, status: 'no document', layerList: LAYERS,
-  layers: { items: true, glyphs: false, rules: true, columns: false, gutters: false, cells: true },
+  layers: { items: true, glyphs: false, rules: true, unused: true, decor: true, columns: false, gutters: false, cells: true },
   counts: {}, sel: [], selMode: 'contain', selInfo: '', drag: null, dragStyle: '',
-  matrix: [], tableInfo: '', agree: false,
+  matrix: [], at: '', tableInfo: '', agree: false,
+  // The ruled tables on the page, the one shown, which reading of it, each
+  // reading's size, and the cells (`row,col`) where the two readings differ.
+  tables: 0, tableAt: 0, lattice: false, reading: 'lattice', sizes: {}, differ: new Set(),
   // Column dividers, as x in PDF units: stored in page space so a zoom keeps
   // them on the ink, converted to and from the pointer only through `S.v`.
   splitOn: false, splits: [],
@@ -559,13 +591,16 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     pitch:  { min: -85,  max: 85,  step: 1, nudge: 15, unit: '°' },
     spread: { min: 4,    max: 70,  step: 1, nudge: 4,  unit: '' },
   },
-  busy: false, error: '', dropping: false, probe: null, toast: '',
+  docName: '',
+  busy: false, error: '', dropping: false, probe: null, naming: null, toast: '',
   // The address this document came from, when it came from one. Null for the
   // sample and for anything dropped, which is what keeps the header honest:
   // a local file has no address and must not be shown wearing one.
   address: null,
 
   async init() {
+    document.getElementById('boot')?.remove();
+    this.loadViews();
     let t;
     addEventListener('resize', () => {
       clearTimeout(t);
@@ -574,7 +609,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // Keyboard, for the desktop half of the audience. Nothing here is the only
     // way to reach a function; every one of these has a control too.
     addEventListener('keydown', e => {
-      if (e.target.matches('input, select, textarea')) return;
+      if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       if (k === 'ArrowLeft') { this.go(-1); }
       else if (k === 'ArrowRight') { this.go(1); }
@@ -584,7 +619,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       else if (k === '+' || k === '=') { this.zoom(1); }
       else if (k === '-') { this.zoom(-1); }
       else if (k === '0') { this.mode === 'stack' ? this.applyView(PRESETS[1]) : (this.scaleMode = 'fit', this.redraw()); }
-      else if (k >= '1' && k <= '6') {
+      else if (k >= '1' && k <= '8') {
         const key = LAYERS[+k - 1]?.key;
         if (key) { this.layers[key] = !this.layers[key]; this.redraw(); }
       } else return;
@@ -596,7 +631,6 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // than reloading, and what makes a second link land where it says.
     addEventListener('hashchange', () => this.loadHash());
     if (!await this.loadHash()) await this.loadSample();
-    await this.loadViews();
   },
 
   // --- addressed documents -------------------------------------------------
@@ -608,8 +642,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // at the estate's own files: the DRS budget submittals it was built to read
   // sit in a repo it had no way to name.
   //
-  // Token-gated like every #gh= address, and honest when the token is missing:
-  // a 404 here usually means "not signed in", not "no such file".
+  // Token-gated like every #gh= address, and what a failed read says is GH.why's,
+  // since a 404 here usually means "not signed in", not "no such file".
   // The addressed file on GitHub. Blob rather than raw, since the point of the
   // header link is to reach the file where it lives, with its history beside it.
   get addressUrl() {
@@ -625,9 +659,9 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // present: it is the one a reader can see and edit.
   addressInHash() {
     const m = /[#&]gh=([^&]+)/.exec(location.hash || '');
-    const spec = m ? decodeURIComponent(m[1])
-                   : new URLSearchParams(location.search).get('src') || '';
-    return spec ? (window.RepoAddress?.parse(spec) || null) : null;
+    if (!m) return new URLSearchParams(location.search).get('src') || '';
+    // Not URLSearchParams, which reads the + of a file's name as a space.
+    try { return decodeURIComponent(m[1]); } catch { return m[1]; }
   },
 
   // WHICH PAGE the address asks for, in the same two spellings as the address
@@ -637,7 +671,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // opened on page 1 and the position was thrown away at the door. Silent
   // loss, since a link cannot report what it dropped.
   //
-  // Clamped after the document is parsed, not here: `numPages` is unknown
+  // Clamped after the document is parsed (take), not here: `numPages` is unknown
   // until then, and a page past the end should land on the last page rather
   // than fail the load.
   pageInHash() {
@@ -647,29 +681,21 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   async loadHash() {
-    const a = this.addressInHash();
-    if (!a) return false;
-    if (!/\.pdf$/i.test(a.path)) {
-      this.error = `${a.path} is not a PDF`;
+    const spec = this.addressInHash();
+    if (!spec) return false;
+    const a = window.RepoAddress.parse(spec);
+    if (!a || !/\.pdf$/i.test(a.path)) {
+      this.error = a ? `${a.path} is not a PDF` : `Not an address: ${spec}. Use owner/repo[@ref]:path.pdf`;
       return true;
     }
-    this.address = a;
     // A fresh GH rather than the page's own: this address names another repo.
     // gh-auth patches the prototype's headers getter, so the stored token
     // reaches every instance and a private repo resolves without passing it.
-    const want = this.pageInHash();
     await this.open(async () => {
       // An address with no ref follows the link's selection for that repo.
-      const { bytes } = await new GH({ repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).bytes(a.path);
+      const { bytes } = await new window.GH({ repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).bytes(a.path);
       return bytes;
-    }, `fetching ${a.path.split('/').pop()}`);
-    // After `parse`, which sets pageNum to 1 unconditionally, and only when
-    // the document actually loaded: a failed fetch leaves numPages at 0 and
-    // there is no page to go to.
-    if (want && this.numPages) {
-      const n = Math.min(want, this.numPages);
-      if (n !== this.pageNum) { this.pageNum = n; await this.redraw(); }
-    }
+    }, 'fetching', a.path.split('/').pop(), { address: a, page: this.pageInHash() });
     return true;
   },
 
@@ -711,18 +737,29 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // Failures here are never fatal: the page works without saved views, so a
   // blocked IndexedDB degrades to an in-memory list for the session.
 
-  async loadViews() {
-    try { this.views = (await window.persistence.load('pdfInspect.views')) ?? []; }
-    catch { this.views = []; }
+  // Read once and first, so that a view kept while a document is still coming is
+  // added to them. Resolves to whether they were read.
+  loadViews() {
+    return this._stored ||= window.persistence.load('pdfInspect.views').then(kept => {
+      this.views = [...(kept ?? []).filter(k => !this.views.some(v => v.name === k.name)), ...this.views];
+      return true;
+    }, e => { window.__note?.(e, { where: 'pages/pdf-inspect.html', why: 'The kept views are not shown' }); return false; });
   },
 
+  // Not written over views that could not be read.
   async persistViews() {
-    try { await window.persistence.save('pdfInspect.views', JSON.parse(JSON.stringify(this.views))); }
-    catch { this.flash('saved for this session only'); }
+    try {
+      if (await this.loadViews()) await window.persistence.save('pdfInspect.views', JSON.parse(JSON.stringify(this.views)));
+      else this.flash('kept for this session only');
+    } catch (e) {
+      window.__note?.(e, { where: 'pages/pdf-inspect.html', why: 'A view is not kept past this page' });
+      this.flash('kept for this session only');
+    }
   },
 
   saveView() {
-    const name = (prompt('Name this view', this.suggestViewName()) || '').trim();
+    const name = (this.naming || '').trim();
+    this.naming = null;
     if (!name) return;
     const v = { name, yaw: Math.round(this.yaw), pitch: Math.round(this.pitch), spread: this.spread };
     const at = this.views.findIndex(x => x.name === name);
@@ -730,6 +767,9 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     this.persistViews();
     this.flash(`kept "${name}"`);
   },
+
+  // A count padded to its total's digits, so the button after it stays put.
+  ofTotal(n, total) { return String(n).padStart(String(total || 1).length, '\u00a0'); },
 
   // A name that says where you are, so an unnamed save is still findable.
   suggestViewName() {
@@ -763,8 +803,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   async copy(text, what) {
-    try { await navigator.clipboard.writeText(text); this.flash(`copied ${what}`); }
-    catch { this.error = 'clipboard blocked in this context'; }
+    if (await window.copy.text(text)) this.flash(`copied ${what}`);
+    else this.error = 'The browser refused the copy.';
   },
 
   copyKept() {
@@ -841,8 +881,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   async loadSample() {
-    this.address = null;
-    await this.open(() => this.sampleBytes(), 'building sample');
+    await this.open(() => this.sampleBytes(), 'building', 'Sample');
   },
 
   async loadFile(f) {
@@ -851,32 +890,45 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       this.error = `${f.name} is not a PDF`;
       return;
     }
-    // A dropped file replaces whatever the hash named, so the address goes
-    // with it. Leaving it set would caption local bytes with a repo path.
-    this.address = null;
-    await this.open(() => f.arrayBuffer(), `reading ${f.name}`);
+    await this.open(() => f.arrayBuffer(), 'reading', f.name);
   },
 
   // One entry point for every source, so the busy state, the error surface, and
-  // the reset of per-document state cannot drift apart between them.
-  async open(source, what) {
-    this.busy = true; this.error = ''; this.status = what + '…'; this.clearProbe(); this.clearSel();
+  // the reset of per-document state cannot drift apart between them. The one asked
+  // for last is the one shown, and the document on screen keeps its name and its
+  // link until another has taken its place. A local file has no address.
+  async open(source, doing, name, { address = null, page = 0 } = {}) {
+    const n = this._opens = (this._opens || 0) + 1, late = () => n !== this._opens;
+    if (n > 1) window.__loadAsk?.('pdf');
+    this.busy = true; this.error = ''; this.status = `${doing} ${name}…`;
+    window.pdf.loadPdfjs().catch(() => {});   // beside the file, not after it; pdf.open says if it failed
     try {
-      const bytes = await source();
-      this.status = 'parsing…';
-      await this.parse(bytes);
+      await window.GH.job('PDF: open ' + name, async () => {
+        const bytes = await source();
+        if (late()) return;
+        this.status = 'parsing…';
+        const doc = await window.pdf.open(bytes);
+        if (late()) return;
+        S.doc = doc;
+        Object.assign(this, { docName: name, address });
+        await this.take(page);
+      });
     } catch (e) {
-      this.error = `could not open: ${e.message}`;
-      this.status = 'no document';
-    } finally {
-      this.busy = false;
+      window.__note?.(e, { where: 'pages/pdf-inspect.html', why: 'A document is not opened' });
+      if (late()) return;
+      this.error = `Could not open ${name}: ${window.GH.why(e)}`;
+      this.status = S.doc ? '' : 'no document';
     }
+    if (late()) return;
+    this.busy = false;
+    window.__loadReady?.('pdf', 'content', this.error ? 'failed' : 'content');
   },
 
-  async parse(bytes) {
-    S.doc = await window.pdf.open(bytes);
+  async take(page) {
+    this.clearProbe(); this.clearSel();
     this.numPages = S.doc.numPages;
-    this.pageNum = 1;
+    this.pageNum = Math.min(Math.max(1, page), this.numPages);
+    this.tableAt = 0;
     const box = S.doc.pages[0].getViewport({ scale: 1 });
     this.trim = { x1: 0, x2: Math.round(box.width), y1: 0, y2: Math.round(box.height),
                   pageFrom: 1, pageTo: this.numPages };
@@ -895,7 +947,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   go(d) {
     const n = Math.min(this.numPages, Math.max(1, this.pageNum + d));
     if (n === this.pageNum) return;
-    this.pageNum = n; this.clearSel(); this.clearProbe(); this.redraw();
+    this.pageNum = n; this.tableAt = 0; this.clearSel(); this.clearProbe(); this.redraw();
   },
 
   async redraw() {
@@ -911,8 +963,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
 
   async render() {
-    const n = this.pageNum;
-    const page = S.doc.pages[n - 1];
+    const n = this.pageNum, doc = S.doc;
+    const page = doc.pages[n - 1];
     // 'fit' is the default because the first thing a phone showed was a page
     // squeezed into a sliver beside a panel that could not be closed.
     if (this.scaleMode === 'fit') {
@@ -929,14 +981,21 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // blank canvas mid-render. The pinch depends on this: it holds its CSS
     // transform until the swap and drops it in the same task, which is the
     // only way the sharp page replaces the blurry one without a flash.
+    // Drawn at the screen's own density, as the stack is, and sized in CSS
+    // pixels, which W, H and the overlay are in. An iPhone draws nothing on a
+    // canvas over 16.7 million pixels, which a page pinched to 3x at double
+    // density passes, so there the density gives way.
+    const dpr = Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(16e6 / (w * h))));
     const off = document.createElement('canvas');
-    off.width = w; off.height = h;
+    off.width = Math.round(w * dpr); off.height = Math.round(h * dpr);
     const octx = off.getContext('2d');
-    octx.fillStyle = '#fff'; octx.fillRect(0, 0, w, h);
-    await page.render({ canvasContext: octx, viewport: vp }).promise;
+    octx.fillStyle = '#fff'; octx.fillRect(0, 0, off.width, off.height);
+    await page.render({ canvasContext: octx, viewport: vp, ...(dpr !== 1 && { transform: [dpr, 0, 0, dpr, 0, 0] }) }).promise;
+    if (doc !== S.doc) return;   // another document came meanwhile, and is drawn next
     this.W = w; this.H = h;
     const canvas = document.getElementById('page');
-    canvas.width = w; canvas.height = h;
+    canvas.width = off.width; canvas.height = off.height;
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     canvas.getContext('2d').drawImage(off, 0, 0);
 
     // Every coordinate below comes from the kit's projection. Nothing here
@@ -946,7 +1005,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     S.projected = S.v.items(S.items);
     this.drawOverlay(n);
     this.readTable(n);
-    this.status = `${S.items.length} items · ${S.doc.paths.h.filter(l => l.page === n).length}h ${S.doc.paths.v.filter(l => l.page === n).length}v rules`;
+    this.status = '';
   },
 
   drawOverlay(n) {
@@ -973,16 +1032,16 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     const cols = window.pdf.stream.columns(S.items);
     const guts = window.pdf.stream.gutters(S.items);
 
-    counts.items = S.projected.length;
-    counts.glyphs = S.projected.reduce((a, p) => a + p.glyphs.length, 0);
-    counts.rules = lines.h.length + lines.v.length;
+    // Counted as drawn, so without the blank ones.
+    counts.items = S.projected.filter(p => p.str.trim()).length;
+    counts.glyphs = S.projected.reduce((a, p) => a + p.glyphs.filter(g => g.char.trim()).length, 0);
     counts.columns = cols.length;
     counts.gutters = guts.length;
     counts.cells = grids.reduce((s, g) => s + g.cells.length, 0);
 
     // Painted back to front, so the fine detail is never buried.
     if (this.layers.gutters) for (const g of guts) {
-      const b = S.v.box({ x1: g.x1, y1: 0, x2: g.x2, y2: 792 });
+      const b = S.v.box({ x1: g.x1, y1: 0, x2: g.x2, y2: this.H / this.scale });
       rect(b, 'none', c.gutters + '22');
     }
     let colLabel = 0;
@@ -993,7 +1052,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       // Stagger the labels down a short ladder: adjacent columns are routinely
       // a few points apart (a 60pt body margin beside a 66pt cell inset), and
       // at that spacing the captions overprint into an unreadable smear.
-      add('text', { x: b.left + 3, y: 12 + (colLabel++ % 4) * 11, fill: c.columns, class: 'lbl' })
+      add('text', { x: b.left + 3, y: 14 + (colLabel++ % 4) * 14, fill: c.columns, class: 'text-xs font-mono' })
         .textContent = `${Math.round(col.at)} ${col.edge} ×${col.count}`;
     }
     if (this.layers.cells) for (const g of grids) for (const cell of g.cells) {
@@ -1002,32 +1061,30 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       // or a header split. Solid means every side traces to ink.
       const r = rect(b, c.cells, c.cells + '18', 1);
       if (cell.inferred) r.setAttribute('stroke-dasharray', '4 3');
-      add('text', { x: b.left + 2, y: b.top + 9, fill: c.cells, class: 'lbl' })
+      // Its label, where the space above the cell's text holds one.
+      const first = Math.min(b.top + b.h, ...S.projected.filter(p => p.str.trim() && p.left < b.left + b.w && p.left + p.w > b.left
+        && p.top < b.top + b.h && p.top + p.h > b.top).map(p => p.top));
+      if (first - b.top >= 11) add('text', { x: b.left + 2, y: b.top + 11, fill: c.cells, class: 'text-xs font-mono' })
         .textContent = `${cell.row},${cell.col}` + (cell.colspan > 1 || cell.rowspan > 1 ? `+${cell.colspan}x${cell.rowspan}` : '');
     }
-    if (this.layers.rules) {
-      // Three states, three treatments, because "what was extracted" and "what
-      // the lattice walks" are different sets and the gap between them is the
-      // whole white-rule story. Solid: a rule that survives geom.usable and
-      // will be walked. Dashed and faint: extracted but discarded, because it
-      // is the page colour or too short. Rose: a rule the kit resolved as
-      // decoration, which is how underline detection becomes visible instead of
-      // staying a boolean in a console dump.
-      const rawH = S.doc.paths.h.filter(l => l.page === n);
-      const rawV = S.doc.paths.v.filter(l => l.page === n);
-      const keptH = new Set(window.pdf.geom.usable(rawH, 'h').map(l => l.id));
-      const keptV = new Set(window.pdf.geom.usable(rawV, 'v').map(l => l.id));
-      counts.rules = `${keptH.size + keptV.size}/${rawH.length + rawV.length}`;
-      const draw = (l, kept) => {
-        const role = l.source.role;
-        add('line', { x1: l.left, y1: l.top, x2: l.right, y2: l.bottom,
-                      stroke: role ? '#f43f5e' : c.rules,
-                      'stroke-width': role ? 2.5 : 1.5,
-                      'stroke-dasharray': kept ? 'none' : '3 3',
-                      'stroke-opacity': kept ? 0.85 : 0.35 });
-      };
-      for (const l of lines.h) draw(l, keptH.has(l.source.id));
-      for (const l of lines.v) draw(l, keptV.has(l.source.id));
+    // Three kinds of rule, a layer each, because "what was extracted" and "what
+    // the lattice walks" are different sets. Used, solid: a rule that survives
+    // geom.usable and will be walked. Discarded, dashed and faint: the page
+    // colour, or too short. Rose: a rule the kit resolved as a strike or an
+    // underline, whichever of the two it would otherwise be.
+    const usable = (ls, o) => new Set(window.pdf.geom.usable(ls.map(l => l.source), o).map(l => l.id));
+    const kept = new Set([...usable(lines.h, 'h'), ...usable(lines.v, 'v')]);
+    // A dot of a leader row can pass for a strike, so a role needs some length.
+    const kind = l => l.source.role && l.source.x2 - l.source.x1 >= 3 ? 'decor' : kept.has(l.source.id) ? 'rules' : 'unused';
+    counts.rules = counts.unused = counts.decor = 0;
+    for (const l of [...lines.h, ...lines.v]) {
+      const k = kind(l);
+      counts[k]++;
+      if (!this.layers[k]) continue;
+      add('line', { x1: l.left, y1: l.top, x2: l.right, y2: l.bottom, stroke: c[k],
+                    'stroke-width': k === 'decor' ? 2.5 : 1.5,
+                    'stroke-dasharray': k === 'unused' ? '3 3' : 'none',
+                    'stroke-opacity': k === 'unused' ? 0.5 : 0.85 });
     }
     if (this.layers.items) for (const p of S.projected) {
       if (!p.str.trim()) continue;
@@ -1293,36 +1350,46 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // table by construction and says nothing. Scoped to the ruled area, the two
   // readings are actually answerable against each other.
   readTable(n) {
+    this.clearProbe();   // its cell and its mark are the last reading's
+    this.agree = this.lattice = false; this.differ = new Set(); this.tableInfo = '';
     if (this.splitOn) {
       S.split = window.pdf.stream.split(S.items, this.splits);
       this.matrix = S.split.map(r => r.cells);
-      this.agree = false;
-      const k = Math.max(1, this.splits.length);
-      this.tableInfo = `${this.splits.length} dividers · ${S.split.length} rows × ${k} columns · as coloured on the page`;
+      S.table = { rows: S.split };
       return;
     }
     const grids = S.doc.grids(n);
     const items = S.doc.page(n);
+    this.tables = grids.length;
+    this.tableAt = Math.max(0, Math.min(this.tableAt, grids.length - 1));
     if (!grids.length) {
       const cols = window.pdf.stream.columns(items).map(c => c.x1);
-      this.matrix = window.pdf.stream.split(items, cols).map(r => r.cells);
-      this.agree = false;
-      this.tableInfo = `no ruled table · stream only, ${this.matrix.length} rows`;
+      const rows = window.pdf.stream.split(items, cols);
+      this.matrix = rows.map(r => r.cells);
+      S.table = { rows };
+      this.tableInfo = 'Stream only: no ruled table';
       return;
     }
-    const g = grids[0];
+    const g = grids[this.tableAt];
     const inside = items.filter(i =>
       i.x1 >= g.x1 - 1 && i.x2 <= g.x2 + 1 && i.base >= g.y1 - 1 && i.base <= g.y2 + 1);
     const cols = window.pdf.stream.columns(inside).map(c => c.x1);
-    const streamRows = window.pdf.stream.split(inside, cols).map(r => r.cells);
-    this.matrix = g.matrix;
-    this.agree = JSON.stringify(g.matrix) === JSON.stringify(streamRows);
+    const rows = window.pdf.stream.split(inside, cols);
+    const stream = rows.map(r => r.cells);
+    this.lattice = true;
+    this.agree = JSON.stringify(g.matrix) === JSON.stringify(stream);
+    const differ = new Set();
+    for (let r = 0; r < Math.max(g.matrix.length, stream.length); r++)
+      for (let k = 0; k < Math.max(g.matrix[r]?.length || 0, stream[r]?.length || 0); k++)
+        if (g.matrix[r]?.[k] !== stream[r]?.[k]) differ.add(r + ',' + k);
+    this.differ = differ;
+    this.sizes = { lattice: `${g.rows}×${g.cols}`, stream: `${stream.length}×${cols.length}` };
+    this.matrix = this.reading === 'stream' ? stream : g.matrix;
+    S.table = this.reading === 'stream' ? { rows } : { cells: g.cells };
     // An edge placed from text is the evidence stream reads, so agreement over
     // it is weaker than agreement over drawn rules; say which edges those are.
     const inferred = (g.inferred ?? []).map(e => `${e.edge} (${e.basis})`);
-    this.tableInfo = `lattice ${g.rows}×${g.cols} · stream ${streamRows.length}×${cols.length} ` +
-      `over the same region · ${this.agree ? 'agree' : 'DIFFER'}` +
-      (inferred.length ? ` · inferred: ${inferred.join(', ')}` : '');
+    if (inferred.length) this.tableInfo = `Edges inferred from text: ${inferred.join(', ')}`;
   },
 
   // Page-stage pointers. A mouse or pen drag selects at once. On touch, one
@@ -1397,9 +1464,11 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       clearTimeout(p.timer); G.press = null;
       if (p.mode === 'select' && e.type !== 'pointercancel') this.dragEnd(e);
       else {
-        // A tap, with the dividers on, places one where the finger landed.
-        if (p.mode === 'wait' && e.type !== 'pointercancel')
-          this.addDivider(p.x - p.stage.getBoundingClientRect().left);
+        // A tap reads what is under it or, with the dividers on, places one.
+        if (p.mode === 'wait' && e.type !== 'pointercancel') {
+          if (this.splitOn) this.addDivider(p.x - p.stage.getBoundingClientRect().left);
+          else this.hover(e);
+        }
         this.drag = null;
       }
     } else if (G.pinch && G.pts.size < 2) this.pinchEnd();
@@ -1498,14 +1567,8 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     // is most of the reason to hover something in the first place.
     const cell = (S.doc.grids(this.pageNum)[0]?.cells ?? [])
       .find(c => it.x1 >= c.x1 - 1 && it.x2 <= c.x2 + 1 && it.base >= c.y1 - 1 && it.base <= c.y2 + 1);
-    const mark = document.getElementById('probeMark');
-    mark.innerHTML = '';
-    Object.assign(mark.appendChild(document.createElement('div')).style, {
-      position: 'absolute', left: hit.left + 'px', top: hit.top + 'px',
-      width: Math.max(hit.w, 2) + 'px', height: Math.max(hit.h, 2) + 'px',
-      outline: '2px solid oklch(var(--p))', outlineOffset: '1px',
-      background: 'oklch(var(--p) / 0.12)', borderRadius: '2px',
-    });
+    this.mark([hit]);
+    this.at = this.tableCell(it);
     this.probe = {
       str: it.str, x1: it.x1, x2: it.x2, w: it.w, h: it.h, base: it.base,
       font: it.fontName || 'unknown', fontSize: it.fontSize,
@@ -1515,8 +1578,38 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     };
   },
 
+  // Boxes tinted on the page, over every layer.
+  mark(boxes) {
+    document.getElementById('probeMark').replaceChildren(...boxes.map(b => {
+      const el = document.createElement('div');
+      el.className = 'absolute outline-2 outline-offset-1 outline-primary bg-primary/15 rounded-sm';
+      Object.assign(el.style, { left: b.left + 'px', top: b.top + 'px', width: Math.max(b.w, 2) + 'px', height: Math.max(b.h, 2) + 'px' });
+      return el;
+    }));
+  },
+  // The table's cell and its text on the page mark each other. A lattice cell
+  // is its ruled box; a stream or divider cell is the items `split` put in it.
+  tableCell(it) {
+    const { rows, cells } = S.table ?? {};
+    const c = cells?.find(c => it.x1 >= c.x1 - 1 && it.x2 <= c.x2 + 1 && it.base >= c.y1 - 1 && it.base <= c.y2 + 1);
+    if (c) return c.row + ',' + c.col;
+    for (const [r, row] of (rows ?? []).entries()) {
+      const k = row.parts.findIndex(col => col.some(ch => ch.items.includes(it)));
+      if (k >= 0) return r + ',' + k;
+    }
+    return '';
+  },
+  markCell(r, k, show) {
+    const { rows, cells } = S.table ?? {};
+    const c = cells?.find(c => c.row === r && c.col === k);
+    const held = new Set((rows?.[r]?.parts[k] ?? []).flatMap(ch => ch.items));
+    this.mark(c ? [S.v.box(c)] : S.projected.filter(p => held.has(p.source) && p.str.trim()));
+    this.at = r + ',' + k;
+    if (show) document.getElementById('probeMark').firstChild?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  },
+
   clearProbe() {
-    this.probe = null;
+    this.probe = null; this.at = '';
     const m = document.getElementById('probeMark');
     if (m) m.innerHTML = '';
   },

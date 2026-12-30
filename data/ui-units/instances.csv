@@ -7,20 +7,20 @@ web-tools:map/data,list,list,no kit draws this code,list 1; group 16; meta 268; 
 web-tools:map/dimensions,list,list,no kit draws this code,list 1; group 6; meta 124; links 6; summary 6; item 60; title 60,,,holds: 60 items shown,tabs;subtabs;lede;count-chips,,,9a538b571eff
 web-tools:map/distribution,list,list,no kit draws this code,list 1; group 5; meta 355; summary 101; item 96; title 96; actions 96; links 96,,,holds: 96 items shown,tabs;lede;search,,,9a538b571eff
 web-tools:map/docs,list,list,no kit draws this code,list 1; item 79; title 79; meta 237; actions 79; summary 79,,,holds: 79 items shown,tabs;subtabs;lede;search;count-chips;rail-filter,,,9a538b571eff
+web-tools:map/estate,card-grid,card-grid,no kit draws this code,list 1; group 1; meta 10; actions 3; item 2; title 2; links 5; summary 2,,,holds: 2 items shown,,,,9a538b571eff
 web-tools:map/fab,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 10; detail 1,,,no promise checked for this code,tabs;subtabs,lede,,d39160c3725a
 web-tools:map/forms,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 45; detail 1,,,no promise checked for this code,tabs;subtabs;toolbar;count-chips,,toolbar,d39160c3725a
 web-tools:map/growth,figure,figure,,,,figure is not a code with parts,no promise checked for this code,tabs;subtabs;lede;dial,selector,,d70d400790a7
 web-tools:map/harness,list,list,no kit draws this code,list 1; item 3; meta 10; title 3; summary 3; actions 3,,,holds: 3 items shown,tabs;subtabs;lede;count-chips;rail-filter,,,9a538b571eff
-web-tools:map/kits,list,list,no kit draws this code,list 1; item 107; meta 429; title 107; summary 107; actions 107; links 22,,,holds: 107 items shown,tabs;lede;count-chips,,,9a538b571eff
-web-tools:map/outposts,card-grid,card-grid,no kit draws this code,list 1; item 4; meta 8; title 4; links 4; summary 4; body 5,,,holds: 4 items shown,tabs;lede,,,9a538b571eff
+web-tools:map/kits,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 268; meta 832; title 268; links 268; detail 1,,,no promise checked for this code; the unit also shows a declared figure,tabs;subtabs;toolbar;filters;search (hidden),count-chips,subtabs;toolbar;filters,7b3cc22a20f5
+web-tools:map/outposts,list,list,no kit draws this code,list 1; item 4; title 4; links 6; summary 4; meta 8; body 4; actions 4,,,holds: 4 items shown,tabs;subtabs,,subtabs,7b3cc22a20f5
 web-tools:map/policy,card-grid,card-grid,no kit draws this code,list 1; item 284; meta 1181; title 284; summary 284; body 287; links 272,,,holds: 284 items shown,tabs;subtabs;lede;search;count-chips;rail-filter,,,9a538b571eff
 web-tools:map/registries,card-grid,card-grid,no kit draws this code,list 1; group 2; meta 259; summary 48; item 46; title 46; actions 46; body 184; links 82,,,holds: 46 items shown,tabs;lede,,,9a538b571eff
 web-tools:map/showing,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 37; detail 1,,,no promise checked for this code,tabs;subtabs,lede,,d39160c3725a
-web-tools:view/docs/skills,card-grid,card-grid,no kit draws this code,list 1; group 8; meta 153; summary 140; item 133; title 133; links 22,,,holds: 133 items shown,tabs;lede;search;count-chips,,,9a538b571eff
 web-tools:map/tests,list,list,no kit draws this code,list 1; group 5; summary 391; item 386; meta 1245; title 386; actions 386,,,holds: 386 items shown,tabs;subtabs;lede;count-chips,,,9a538b571eff
 web-tools:map/themes,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 62; detail 1,,,no promise checked for this code,tabs;subtabs;toolbar;dial,lede,toolbar,d39160c3725a
 web-tools:map/units,card-grid,card-grid,no kit draws this code,list 1; group 12; meta 126; summary 12; actions 12; item 57; body 57; title 57,,,holds: 57 items shown,tabs;subtabs;lede;count-chips;contents-rail,,,9a538b571eff
-web-tools:map/views,list,list,no kit draws this code,list 1; group 3; meta 66; item 24; title 24; summary 24; actions 24,,,holds: 24 items shown,tabs;subtabs;lede,,,9a538b571eff
+web-tools:map/views,linked-swiper,linked-swiper,none of swipe-deck (core),,,,"unchecked: declared, but not shown at this address",tabs;subtabs;toolbar,,toolbar,7b3cc22a20f5
 web-tools:pages/approve.html,deck-page,,,,,,,,,,9a538b571eff
 web-tools:pages/branch.html,header-swiper,header-swiper,,,,header-swiper is not a code with parts,no promise checked for this code,,,,9a538b571eff
 web-tools:pages/idea-board.html,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 10; detail 1,,,no promise checked for this code,,,,d39160c3725a
@@ -34,9 +34,11 @@ web-tools:pages/text-lab.html,list,list,no kit draws this code,list 1; group 3; 
 web-tools:view/app,host,host,,,,host is not a code with parts,no promise checked for this code,,,,9a538b571eff
 web-tools:view/atlas,figure,figure,,,,figure is not a code with parts,no promise checked for this code,selector;search;rail-filter,,,9a538b571eff
 web-tools:view/branches,list,list,no kit draws this code,list 1; item 3; title 3; summary 3; actions 3,,,holds: 3 items shown,tabs;search;count-chips;filter-switch,,,9a538b571eff
+web-tools:view/calls,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; detail 1,item,,no promise checked for this code,tabs,,,d39160c3725a
 web-tools:view/chats,list,list,no kit draws this code,,,,"unchecked: declared, but not shown at this address",tabs;search;count-chips (hidden),,,9a538b571eff
 web-tools:view/compactions,linked-swiper,,none of swipe-deck (core),,,,,tabs,,,d39160c3725a
 web-tools:view/config,tool,tool,,,,tool is not a code with parts,no promise checked for this code,,,,9a538b571eff
+web-tools:view/docs/skills,card-grid,card-grid,no kit draws this code,list 1; group 8; meta 153; summary 140; item 133; title 133; links 22,,,holds: 133 items shown,tabs;lede;search;count-chips,,,9a538b571eff
 web-tools:view/files,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 91; detail 1,,,no promise checked for this code,,,,d39160c3725a
 web-tools:view/here/page,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 6; detail 1,,,no promise checked for this code,tabs,,,d39160c3725a
 web-tools:view/here/stored,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 7; detail 1,,,no promise checked for this code,tabs,,,d39160c3725a
@@ -50,7 +52,6 @@ web-tools:view/project/outpost,list-detail,list-detail,no kit draws this code,li
 web-tools:view/project/overview,document,document,,,,document is not a code with parts,no promise checked for this code,tabs;subtabs (hidden),,,e6ddd80861f0
 web-tools:view/project/pages,card-grid,card-grid,no kit draws this code,list 1; item 3; body 3; title 3; links 3; summary 3,,,holds: 3 items shown,tabs;subtabs (hidden),,,e6ddd80861f0
 web-tools:view/public,list-detail,list-detail,no kit draws this code,list 1; item 2770; title 2770; meta 2770; detail 1,,,holds: the pick changed the detail; the selection moved to it,selector;search,,,9a538b571eff
-web-tools:map/estate,card-grid,card-grid,no kit draws this code,list 1; group 1; meta 10; actions 3; item 2; title 2; links 5; summary 2,,,holds: 2 items shown,,,,9a538b571eff
 web-tools:view/sessions,list,list,no kit draws this code,list 1; item 6; meta 64; title 6; summary 6; actions 8; body 6,,,holds: 6 items shown,tabs;search;subtabs;count-chips;contents-rail,,,d70d400790a7
 web-tools:view/shell,host,host,,,,host is not a code with parts,no promise checked for this code,tabs,,,9a538b571eff
 web-tools:view/stage,tool,tool,,,,tool is not a code with parts,no promise checked for this code,panel-toggle;subtabs;rail-filter (hidden);search (hidden),,,9a538b571eff
@@ -58,5 +59,4 @@ web-tools:view/stage/errands,list-detail,list-detail,no kit draws this code,list
 web-tools:view/state,list,list,no kit draws this code,list 1; group 3; meta 21; item 8; title 8; actions 8; summary 1; body 2; links 2,,,holds: 8 items shown,tabs,,,9a538b571eff
 web-tools:view/tending,list,list,no kit draws this code,list 1; item 3; meta 6; title 3; body 4; links 3,,,holds: 3 items shown,tabs,,,9a538b571eff
 web-tools:view/tools,card-grid,card-grid,no kit draws this code,list 1; item 5; body 5; actions 5; title 5; links 5; summary 5,,,holds: 5 items shown,,,,9a538b571eff
-web-tools:view/calls,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; detail 1,item,,no promise checked for this code,tabs,,,d39160c3725a
 web-tools:view/writes,list,,no kit draws this code,,,,,tabs;search,count-chips,,9a538b571eff

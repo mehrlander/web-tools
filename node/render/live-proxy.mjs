@@ -12,26 +12,19 @@
 // dropped, so a fixture token set in localStorage never reaches GitHub.
 //
 // Reads only: GET, HEAD, and a POST to /graphql whose body is a query, not a
-// mutation. Anything else is answered 409 locally and never leaves the sandbox:
+// mutation (isLiveRead, cdn.mjs). Anything else is answered 409 locally and never leaves the sandbox:
 // not 403, which the app reads as a bad token and answers with its token view.
 
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { proxyDispatcher } from './live-budget.mjs';
 import { gitReader } from './git-reads.mjs';
 import { reclassify, noteRate } from './api-tally.mjs';
+import { isLiveRead } from './cdn.mjs';
 
 const DROP = new Set(['authorization', 'host', 'cookie', 'origin', 'referer', 'content-length']);
-
-export function isLiveRead(method, url, body) {
-  const u = new URL(url);
-  if (u.hostname !== 'api.github.com') return false;
-  if (method === 'GET' || method === 'HEAD') return true;
-  if (method !== 'POST' || u.pathname !== '/graphql') return false;
-  try { return !/^\s*mutation\b/.test(String(JSON.parse(body || '{}').query || '')); } catch { return false; }
-}
 
 // Returns { status, headers, body } for route.fulfill. `guard` is a
 // live-budget.mjs budgetGuard: once it trips, reads are answered 404 here and
@@ -45,22 +38,40 @@ const fromGit = gitReader();
 // What GitHub answered last time, kept on disk under its ETag. The next read
 // sends the ETag, and a 304 spends nothing, so a second run of the same page
 // costs only what changed. Bodies come from the owner's private repositories:
-// the folder is outside every checkout.
+// the folder is outside every checkout. What no run has read for a week goes.
 const KEPT = path.join(os.homedir(), '.cache', 'web-tools-live-reads');
 const keptAt = (url, accept) => path.join(KEPT, createHash('sha1').update(accept + ' ' + url).digest('hex'));
-function recall(file) {
+const WEEK = 7 * 864e5;
+let pruned = false, unkept = false;
+function prune() {
+  pruned = true;
   try {
-    const buf = readFileSync(file), cut = buf.indexOf(10);
+    for (const name of readdirSync(KEPT)) {
+      const file = path.join(KEPT, name);
+      if (Date.now() - statSync(file).mtimeMs > WEEK) rmSync(file, { force: true });
+    }
+  } catch { /* no folder yet, or another run took the file first */ }
+}
+/** What keep() left at `file`, marked as read now, or null. */
+export function recall(file) {
+  if (!pruned) prune();
+  try {
+    const buf = readFileSync(file), cut = buf.indexOf(10), now = new Date();
+    utimesSync(file, now, now);
     return { ...JSON.parse(buf.subarray(0, cut)), body: buf.subarray(cut + 1) };
   } catch { return null; }
 }
-function keep(file, headers, body) {
+/** Keep an answer in one file, put in place whole, so a run stopped midway leaves none by halves. */
+export function keep(file, headers, body) {
   try {
-    mkdirSync(KEPT, { recursive: true, mode: 0o700 });
+    mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     const part = file + '.' + process.pid;
     writeFileSync(part, Buffer.concat([Buffer.from(JSON.stringify({ headers }) + '\n'), body]));
     renameSync(part, file);
-  } catch { /* a full disk costs the next run a read */ }
+  } catch (e) {   // the next run spends a read on it
+    if (!unkept) console.error(`live-proxy: could not keep an answer in ${path.dirname(file)}: ${e.message}`);
+    unkept = true;
+  }
 }
 export async function liveFetch(method, url, headers, body, guard = null) {
   if (!isLiveRead(method, url, body)) {
@@ -81,7 +92,8 @@ export async function liveFetch(method, url, headers, body, guard = null) {
   const file = method === 'GET' && !Object.keys(h).some(k => /^if-/i.test(k)) ? keptAt(url, accept) : null;
   const last = file && recall(file);
   if (last) h['if-none-match'] = last.headers.etag;
-  const res = await fetch(url, { method, headers: h, body: method === 'POST' ? body : undefined, dispatcher: proxyDispatcher() });
+  const res = await fetch(url, { method, headers: h, body: method === 'POST' ? body : undefined, dispatcher: proxyDispatcher(),
+    signal: AbortSignal.timeout(60000) });
   reclassify(url, last && res.status === 304 ? 'local' : 'live-proxy');
   noteRate(res.headers);
   guard?.note(res.headers);

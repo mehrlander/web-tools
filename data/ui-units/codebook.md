@@ -155,7 +155,9 @@ cell, takes list-detail's parts.
   as its count, its sentence, a door to its notes or a "show more". A part may
   sit inside another (a link inside an actions row, a date inside a title).
   What describes the whole list (its count line, filter, pager or empty state)
-  is the frame's, coded on the frame axis, and carries no part.
+  is the frame's, coded on the frame axis, and carries no part. The
+  exception is the `FLOOR_ANATOMY` declarations for the tabs of the FAB's floor
+  panel, which name it `Frame`.
 - **Nesting.** An item may hold a declared pattern of its own (a session's
   branch tiles), and its parts belong to that inner pattern. Nested group
   headings are all `group`; the levels are not told apart.

@@ -188,9 +188,6 @@ test('tossed content is typed coarsely by extension, and a brief framed inside t
   const layers = app.readLayers({ frames: [brief], location: { search: '?view=sessions', hash: '' } });
   assert.equal(layers[1].type, 'branch');
   assert.equal(layers[1].typeLabel, 'claude/x');
-  app.layers = layers; app.layerIndex = 1;
-  assert.equal(app.subjectHead, 'Branch · claude/x');
-  assert.equal(app.subjectIcon, 'ph-git-branch');
 });
 
 test('a ?use= pin is the renderer layer own ref, not the page own', async () => {

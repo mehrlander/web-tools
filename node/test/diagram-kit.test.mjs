@@ -5,6 +5,7 @@
 // Loaded via the bootstrap's loadKit, so what is tested is what pages run.
 
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { loadKit } from './bootstrap.mjs';
 
@@ -217,4 +218,15 @@ test('a tip is a title-tip a phone can open, never an SVG <title>', () => {
     assert.equal(m[1], m[2]);
   }
   assert.doesNotMatch(Diagram.flow(nodes, [{ from: 'a', to: 'b' }], { width: 600 }).svg, /data-title-tip|stroke="transparent"/);
+});
+
+test('a tap in a box reads the keyed line nearest it, and no line by the title or far off', () => {
+  const { document } = new JSDOM('').window;
+  const node = { key: 'k', title: 'Claude', sub: '2 files', lines: ['Start · 1', 'Stop · 2'], lineKeys: ['Start', 'Stop'] };
+  document.body.innerHTML = '<svg>' + Diagram.box(node, 0, 0, 200, { h: 200 }).svg + '</svg>';
+  const box = document.querySelector('[data-node]');
+  for (const t of box.querySelectorAll('text')) { const y = +t.getAttribute('y'); t.getBoundingClientRect = () => ({ top: y - 10, bottom: y + 2 }); }
+  const y = k => +box.querySelector('[data-line="' + k + '"]').getAttribute('y') - 4, at = clientY => Diagram.lineAt({ target: box, clientY });
+  assert.deepEqual([at(y('Start')), at(y('Stop')), at(y('Stop') + 15)], ['Start', 'Stop', 'Stop']);
+  assert.deepEqual([at(12), at(190), Diagram.lineAt({ target: box }), Diagram.lineAt({ target: document.body, clientY: 5 })], ['', '', '', '']);
 });

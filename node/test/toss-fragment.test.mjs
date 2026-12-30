@@ -133,6 +133,17 @@ test('tokenHref points to This browser (?view=here) and carries the toss address
   );
 });
 
+test('the token link sends no text that came in the fragment to the server', () => {
+  // own way: one function of the page's inline script
+  const back = (hash) => decodeURIComponent(new Function('location', tokenHrefBlock[0] + '\n  return tokenHref;')({ search: '', hash })().split('&next=')[1]);
+  const TEXT = 'H4sIAAAAAAAAA8tIzcnJVyjPL8pJAQCFEUoNCwAAAA';
+  for (const hash of ['#gz=' + TEXT, '#html=' + TEXT, '#data=inline#gz=' + TEXT, '#data=inline%23gz=' + TEXT, '#url=' + TEXT])
+    assert.equal(back(hash), 'pages/toss-render.html', hash);
+  for (const own of ['#gz=' + TEXT, '%23gz=' + TEXT, '?text=' + TEXT, '&d=' + TEXT])
+    assert.equal(back('#gh=o/r@main:pages/a.html' + own), 'pages/toss-render.html#gh=o/r@main:pages/a.html', own);
+  assert.equal(back('#audit=o/r:a.json'), 'pages/toss-render.html#audit=o/r:a.json', 'a route is an address too');
+});
+
 test('explainAddressFailure distinguishes no token, rejected token, missing repo scope, and a real 404', async () => {
   const makeExplain = (token, userRes) => new Function(
     'localStorage', 'fetch',
@@ -168,6 +179,16 @@ test('explainAddressFailure distinguishes no token, rejected token, missing repo
   })(res404);
   assert.equal(real404.tokenHint, false);
   assert.match(real404.why, /saved token …XV4W has repo access; check the repository, ref, or path/);
+
+  // 5. GitHub asks for a pause, or fails itself: the token is not the matter
+  const pause = { status: 403, headers: { get: () => '4321' }, json: async () => ({ message: 'You have exceeded a secondary rate limit' }) };
+  for (const res of [pause, { status: 429, headers: { get: () => '4321' } }, { status: 503, headers: { get: () => null } }]) {
+    const said = await makeExplain('ghp_' + 'a'.repeat(32) + 'XV4W', null)(res);
+    assert.equal(said.tokenHint, false, String(res.status));
+    assert.match(said.why, res.status === 503 ? /fault of its own \(503\)/ : /too many requests at once/);
+  }
+  const used = await makeExplain('ghp_' + 'a'.repeat(32) + 'XV4W', null)({ status: 429, headers: { get: () => '0' } });
+  assert.match(used.why, /hourly rate limit reached/);
 });
 
 test("a walkthrough's keys joined with & are the address's fragment, not its path", () => {

@@ -19,12 +19,16 @@ const { window } = makeWindow({
 const frames = () => new Promise(r => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
 let DATED_FAILS = false;
 let CALLS = [];
+let GONE = '';     // a repo neither read can list
+let HELD = null;   // a read waits on this while it is set
 class FakeGH {
   constructor(conf = {}) { this.token = conf.token; this.repo = conf.repo || ''; this.ref = 'main'; }
   async branchesDated() {
     CALLS.push(['dated', this.repo]);
-    await frames();
-    if (DATED_FAILS) throw new Error('graphql down');
+    const { repo } = this;
+    await (HELD || frames());
+    if (DATED_FAILS || repo === GONE) throw new Error('graphql down');
+    if (repo === 'me/home') return [{ name: 'only-at-home', ago: '1d', subject: '' }];
     return [
       { name: 'claude/newer', ago: '2h', subject: 'newest work' },
       { name: 'main', ago: '3d', subject: 'the default' },
@@ -33,6 +37,7 @@ class FakeGH {
   }
   async branches() {
     CALLS.push(['rest', this.repo]);
+    if (this.repo === GONE) throw new Error('404 Not Found');
     return [{ name: 'claude/older' }, { name: 'claude/newer' }, { name: 'main' }];
   }
 }
@@ -125,6 +130,31 @@ test('a GraphQL failure degrades to the REST list and says so, rather than error
   assert.deepEqual([...CALLS.map(c => c[0])], ['dated', 'rest']);
   assert.ok(p.matches.length);
   DATED_FAILS = false; p.open = false;
+});
+
+test('a repo that cannot be listed offers no branch of the repo before it', async () => {
+  await scan();
+  host.repo = GONE = 'me/gone';
+  p.toggle();
+  await until(() => /Could not list branches/.test(readerSees(el)), 'the failure, said');
+  assert.doesNotMatch(readerSees(el), /newer|older/);
+  assert.equal(p.matches.length, 0);
+  p.toggle();
+  host.repo = 'me/tools'; GONE = '';
+  await p.load();
+  assert.deepEqual([p.error, ...p.matches.map(b => b.name)], ['', 'claude/newer', 'claude/older'], 'back on a repo that lists, the failure goes');
+});
+
+test('an answer that lands after the host moved is not the list of where it moved to', async () => {
+  p.loadedFor = '';
+  let land; HELD = new Promise(r => { land = r; });
+  const first = p.load();
+  host.repo = 'me/home';
+  HELD = null; land();
+  await first;
+  await until(() => p.loadedFor === 'me/home', 'the read of me/home');
+  assert.deepEqual([...p.matches.map(b => b.name)], ['only-at-home']);
+  host.repo = 'me/tools';
 });
 
 test('a branch prefix is dimmed rather than dropped, since two can share a tail', async () => {

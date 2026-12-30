@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadKit, repoRoot } from './bootstrap.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 
 const FIX = path.join(repoRoot, 'node/test/fixtures/session-shards');
 const REL = 'sessions/2026/11/2026-11-29-abcdef12.json';
@@ -72,12 +73,46 @@ test('an op out of range is refused', () => {
   assert.deepEqual(R.applyOps({ calls: [1, 2, 3] }, { calls: [{ at: 1, del: 1, rows: ['b'] }, { at: 3, del: 0, rows: [4] }] }), { calls: [1, 'b', 3, 4] });
 });
 
+// ── A changed agent as a patch of its row ──────────────────────────────────
+// fixtures/session-patches is prepare over four Stops, the last two with
+// patches on: a longer list, then an agent inserted before a patched one, with
+// keys dropped, added and reordered.
+
+const PATCHED = path.join(repoRoot, 'node/test/fixtures/session-patches');
+const patchedFile = (p) => readFileSync(path.join(PATCHED, p));
+const patchedHead = JSON.parse(patchedFile('sessions/2026/12/2026-12-12-fedcba98.json'));
+const patchedShard = (n) => JSON.parse(patchedFile(patchedHead.shards[n].path));
+
+test('a session of whole-row and patch shards assembles byte for byte', async () => {
+  const parts = patchedHead.shards.map((s, n) => (patchedShard(n).ops.agents || []).flatMap(op => Object.keys(op.patch || { rows: 1 })));
+  assert.deepEqual(parts[1], ['rows']);
+  assert.deepEqual([...new Set(parts[2].concat(parts[3]))].sort(), ['drop', 'keys', 'lists', 'rows', 'set']);
+  const rec = await R.assemble(patchedHead, async (p) => patchedFile(p));
+  assert.equal(JSON.stringify(rec, null, 2) + '\n', patchedFile('whole.json').toString('utf8'));
+  assert.equal(createHash('sha256').update(JSON.stringify(rec, null, 2) + '\n').digest('hex'), patchedHead.record_sha256);
+});
+
+test('an op or a patch this reader does not know, or that does not fit, is refused', () => {
+  const row = { id: 'a', n: 1, calls: [1, 2] };
+  const patch = (p, more) => ({ at: 0, id: 'a', patch: p, ...more });
+  for (const [op, says] of [
+    [{ at: 0, del: 0 }, /an op on agents with at, del, which this page does not know\. Reload/],
+    [{ at: 0, del: 0, rows: [], more: 1 }, /does not know/], [patch({ move: 1 }), /a patch on agents a with move, which this page does not know/],
+    [patch({}, { id: 'b' }), /does not find row b/], [patch({}, { at: 1 }), /does not find/], [patch({ drop: ['x'] }), /drops x/],
+    [patch({ lists: { n: [[0, 0, [1]]] } }), /not a list/], [patch({ lists: { calls: [[1, 2, []]] } }), /out of range on agents a\.calls/],
+    [patch({ keys: ['id', 'n'] }), /orders keys/],
+  ]) {
+    const state = { agents: [row] };
+    assert.throws(() => R.applyOps(state, { agents: [op] }), says);
+    assert.deepEqual(state, { agents: [{ id: 'a', n: 1, calls: [1, 2] }] });
+  }
+});
+
 test('shard paths are never record paths', async () => {
   const win = { GH: (await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href)).default };
   for (const f of ['lib/kits/csv.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js'])
     new Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(win);
   for (const p of files.keys()) if (p.startsWith('sessions/shards/')) {
-    assert.equal(R.isShardPath(p), true);
     assert.equal(win.RepoSessionsCache.isRecordPath(p), false, p);
   }
   assert.equal(win.RepoSessionsCache.isRecordPath(REL), true);
@@ -158,6 +193,22 @@ test('doc-reads.py counts a sharded record and skips one whose shard is bad', ()
     assert.equal(r.doc.sessions, 1);
     assert.match(r.stderr, /skipped unreadable record sessions\/2026\/11\/2026-11-29-abcdef12\.json: .*sha256/);
   } finally { rmSync(store, { recursive: true, force: true }); }
+});
+
+test('doc-reads.py reads a session of patches, and skips one with an op it does not know', () => {
+  const REC = 'sessions/2026/12/2026-12-12-fedcba98.json', last = patchedHead.shards[3].path;
+  const store = scratchRepo({ files: Object.fromEntries([REC, ...patchedHead.shards.map(s => s.path)].map(p => [p, patchedFile(p)])) });
+  const out = path.join(store.dir, 'out.json');
+  const run = () => spawnSync('python3', [path.join(repoRoot, 'python/doc-reads.py'), store.dir, '--ref', 'main',
+    '--repo', 'mehrlander/fixture=' + store.dir, '-o', out], { encoding: 'utf8', env: GIT_ENV });
+  const read = run();
+  assert.equal(read.status, 0, read.stderr);
+  assert.equal(JSON.parse(readFileSync(out, 'utf8')).sessions, 1);
+  assert.doesNotMatch(read.stderr, /skipped/);
+  const later = patchedFile(last).toString('utf8').replace('"patch":', '"later":'), h = structuredClone(patchedHead);
+  h.shards[3].sha256 = createHash('sha256').update(later).digest('hex');
+  store.commit('A later op', { [last]: later, [REC]: h });
+  assert.match(run().stderr, /skipped unreadable record .*fedcba98\.json: unknown op on agents: at, id, later/);
 });
 
 test('a shard whose bytes are not UTF-8 is refused even when its sha256 matches', async () => {

@@ -26,8 +26,9 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { parseCsv, writeCsv } from './registries-load.mjs';
+import { behind } from './commit-rules.mjs';
 
 
 // Every doc that ships inside the default skill. A doc added here must also be
@@ -48,20 +49,23 @@ const COPIES = [
   ['skills/hooks/doc-versions.csv', () => versions(parseCsv(readFileSync(at('docs/doc-versions.csv'), 'utf8')))],
 ];
 
-const check = process.argv.includes('--check');
-const behind = [];
+// Only as a script: a test imports VENDORED and versions, and must not repair
+// the copies that another test is there to judge.
+if (isMain(import.meta.url)) {
+  const check = process.argv.includes('--check');
+  const stale = [];
 
-for (const [copy, text] of COPIES) {
-  const want = text();
-  let have = null;
-  try { have = readFileSync(at(copy), 'utf8'); } catch { /* not vendored yet */ }
-  if (have === want) continue;
-  if (check) { behind.push(copy); continue; }
-  writeFileSync(at(copy), want);
-}
+  for (const [copy, text] of COPIES) {
+    const want = text();
+    let have = null;
+    try { have = readFileSync(at(copy), 'utf8'); } catch { /* not vendored yet */ }
+    if (have === want) continue;
+    if (check) { stale.push(copy); continue; }
+    writeFileSync(at(copy), want);
+  }
 
-if (check && behind.length) {
-  console.error('vendored copies behind docs/: ' + behind.join(', ') +
-    "\nrun 'npm run vendor-docs' and commit the result");
-  process.exit(1);
+  if (check && stale.length) {
+    console.error(behind(stale));
+    process.exit(1);
+  }
 }
