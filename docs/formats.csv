@@ -32,7 +32,7 @@ local-evidence-chunk/1,pages/session.html,desktop/worker/local_session_codec.py,
 local-evidence-gzip/1,pages/session.html,desktop/worker/local_session_codec.py,,format,desktop/worker/local_session_codec.py,no,"a local session's technical evidence, compressed losslessly and stored inline or as referenced chunks"
 matter/1,pages/matter.html#id,skills/documentation/matters.py,,schema,skills/documentation/doc-release.py,no,"why a set of held documentation edits was made: its condition, spot and placements, its status, and the releases and edits it covers"
 note,app/?view=lists,skills/notes/SKILL.md,,none,skills/notes/note.py,no,"one short, signed, dated observation about a subject, a line of the notes store"
-page-log/1,,node/test/page-log.test.mjs,,schema,none,no,"what one page is for, the direction of its latest changes, and its visible changes, a line each; samples dictate.json, inquiry.json, inspection.json"
+page-log/1,,node/test/page-log.test.mjs,,schema,none,no,"what one page is for, the direction of its latest changes, and its visible changes; samples dictate.json, inquiry.json, inspection.json"
 passage-reading/1,pages/passage-reader.html?src,docs/envelopes/passage-reading.md,docs/envelopes/schemas/passage-reading-v1.schema.json,schema,skills/passage-reading/SKILL.md,yes,"a passage read sentence by sentence, with each sentence's references, terms and claims"
 peek/1,,lib/kits/peek.js,,schema,lib/kits/peek.js,no,"the element under the pointer and the elements that contain it, copied out"
 progress-digest/1,app/?view=program&tab=progress,python/progress-digest.py,,schema,python/progress-digest.py,no,"what moved in a day or a week: each pull request, tracker record, user call and note, with the programs it is attributed to and why"
