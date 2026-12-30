@@ -96,7 +96,7 @@ lib/kits/file-deck.js,fileDeck,"a changeset's files, read one at a time.",481,no
 lib/kits/file-index.js,FileIndex,"the estate's file names, kept in the private registry so the sidebar finder can match a name in every repo on the first keystroke.",191,app,no,2,app/index.html;lib/kits/fab-search.js,yes
 lib/kits/filed-times.js,FiledTimes,"which parts of the app are slow to open, by device and day, from the files each browser leaves once a day (window.FiledTimes).",254,no,no,3,lib/alpineComponents/here-view.js;lib/alpineComponents/program.js;lib/kits/program-measures.js,yes
 lib/kits/findings.js,Findings,"what a tending pass concluded, kept as notes that carry a `finding` object: {""id"":""n…"",""at"":""…"",""author"":""…"",""about"":""<first subject>"",""text"":""<title>"",…",150,app,no,3,app/index.html;lib/alpineComponents/tending.js;lib/alpineComponents/waiting.js,yes
-lib/kits/format-id.js,FormatId,Reads the format id a JSON document writes under its row's id_key in docs/formats.csv.,64,no,no,2,lib/kits/shell-intake.js;pages/open.html,yes
+lib/kits/format-id.js,FormatId,Reads the format id a JSON document writes under its row's id_key in docs/formats.csv.,68,no,no,2,lib/kits/shell-intake.js;pages/open.html,yes
 lib/kits/git-attributes.js,GitAttributes,".gitattributes, resolved in the browser as git resolves it.",174,no,no,2,lib/alpineComponents/map-attributes.js;pages/repo-atlas.html,yes
 lib/kits/git-change.js,GitChange,"pure browser-capable Git bundle & packfile unpacker, delta patch resolver, and git-change/1 envelope validator.",620,no,no,2,lib/alpineComponents/stage.js;lib/kits/stage-change.js,yes
 lib/kits/github-links.js,GithubLinks,"the GitHub destinations for one repo, as menu rows.",81,app,no,2,app/index.html;lib/kits/fab-refs.js,yes
@@ -206,7 +206,7 @@ lib/kits/session-usage.js,SessionUsage,a session record as what each prompt cost
 lib/kits/sessions-crawl.js,SessionsCrawl,"The sessions crawl as a kit: the pass that folds the per-session records under sessions/ in the private registry into state/sessions.json, its phone copy…",467,app,no,1,app/index.html,yes
 lib/kits/shell-crawls.js,ShellCrawls,"the crawls behind the registry's stored copies (window.ShellCrawls): every repository's manifest (state/configs.json), and, on a Refresh, the estate's commits…",405,no,no,1,app/index.html,yes
 lib/kits/shell-dock.js,ShellDock,"what goes into the dock and what it holds (window.ShellDock): a header tab, a tab of a view's own strip or a link dragged onto one of the two pads, and the…",267,no,no,1,app/index.html,no
-lib/kits/shell-intake.js,ShellIntake,"what the app does with a thing handed to it (window.ShellIntake): a drop, a paste, a link and a copy of a repository's file.",580,no,no,1,app/index.html,no
+lib/kits/shell-intake.js,ShellIntake,"what the app does with a thing handed to it (window.ShellIntake): a drop, a paste, a link and a copy of a repository's file.",581,no,no,1,app/index.html,no
 lib/kits/shell-mark.js,ShellMark,"a promoted page's own mark and title in the browser's tab, a bookmark and a home-screen tile (window.ShellMark), while it is the view on screen.",98,no,no,1,app/index.html,no
 lib/kits/shell-menu.js,ShellMenu,"the menu of a repository and of its kin (window.ShellMenu): what can be done to one, its places on GitHub, the switchers among the repositories, the projects…",238,no,no,1,app/index.html,no
 lib/kits/shell-swipe.js,ShellSwipe,"on a touch screen, a horizontal swipe over the open view steps along the header's own views (window.ShellSwipe).",129,no,no,1,app/index.html,no

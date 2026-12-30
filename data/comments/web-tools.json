@@ -66949,11 +66949,14 @@
 ["comment","Formats that write no id, matched on the fields their contracts require.",[],[]],
 
 ["comment",[
-"The row's toss route (a #<route>= key of pages/toss-render.html), else its `opens` page.",
+"The row's `page`, opened on the file at `addr`. `routes` is the rows of",
+"docs/routes-routes.csv: a page one of them names opens through that toss",
+"route (pages/toss-render.html#<key>=). A `page` that ends in no parameter",
+"shows the format but takes no file's address, so it gives null.",
 "A page that reads its record from its own store by name (`#id=`, `#at=`:",
 "pages/matter.html, pages/compactions.html) takes the file's name without",
 "`.json`, not the address."
-],[],[]]
+],["docs/routes-routes.csv"],[]]
 ]],
 ["lib/kits/git-attributes.js",[
 ["header",[
@@ -106921,9 +106924,10 @@
 "Every word in a file is the skill's; the generator adds none. The one lane",
 "is the skill itself, since a Process section names no actors.",
 "",
-"data/skill-flows/index.json lists the skills drawn and, under `undrawn`,",
-"each skill that has a Process section and no file, with the reason, so a",
-"later edit to the skill can name its steps:",
+"data/skill-flows/index.json (skill-flows/1) lists under `drawn` each skill",
+"with a file, its path and its steps' labels, and under `undrawn` each skill",
+"that has a Process section and no file, with the reason, so a later edit to",
+"the skill can name its steps:",
 "  unnamed     a numbered list in which at least one item opens without a bold name",
 "  unnumbered  a Process section with no numbered list",
 "",
@@ -136497,7 +136501,7 @@
 ],[],[]]
 ]],
 ["node/test/format-id.test.mjs",[
-["header","lib/kits/format-id.js and the `opens` column of docs/formats.csv.",["docs/formats.csv"],[]],
+["header","lib/kits/format-id.js and the `page` column of docs/formats.csv.",["docs/formats.csv"],[]],
 
 ["comment",[
 "The ids a document writes, read here rather than by the kit, so a key the kit",
@@ -136532,8 +136536,7 @@
 "docs/formats.csv: the JSON formats web-tools defines or renders, one row per",
 "format, keyed by the id its documents write (`user-call/1`) or by a bare",
 "name where they write none. The properties gate checks the columns' domains",
-"and that each route is a key of docs/routes-routes.csv; this holds the rows",
-"to the tree.",
+"and format-id.test.mjs the `page` column; this holds the rows to the tree.",
 "",
 "The check that derives is the scan: every versioned id a tracked file writes",
 "under schema, kind, format, profile or envelope must have a row, with that",
@@ -136541,11 +136544,9 @@
 "here. A path in another repository (owner/repo:path) is checked where that",
 "checkout sits beside this one and holds its own origin/main, and skipped",
 "where it does not (CI), a stale checkout named in a skipped test."
-],["docs/formats.csv","docs/routes-routes.csv"],[]],
+],["docs/formats.csv"],[]],
 
 ["comment","owner/repo:path names a file in a sibling checkout; anything else is a path here.",[],[]],
-
-["comment","A comment that mentions the schema is not a test that reads it.",[],[]],
 
 ["comment",[
 "Ids a test writes on purpose to see a reader refuse them. The list is exact",
@@ -168215,7 +168216,7 @@
 ["pages/console-playground.html",[
 ["header",[
 "console-playground.html — the console suite's guide AND its fixtures, in one",
-"dependency-free page. The suite (console/suite.js) is loaded at the bottom, so",
+"page that needs only the pages' shared stylesheet. The suite (console/suite.js) is loaded at the bottom, so",
 "help() opens this page and you can work the loop against the fixtures below.",
 "",
 "Two layers share the page:",
@@ -172954,6 +172955,10 @@
 "down as columns and &o=h across as rows, the steps left to right; without",
 "either they run across, and down on a screen under 40rem.",
 "",
+"Flows kept in web-tools: data/skill-flows/ holds one per skill, written by",
+"node/build/skill-flows.mjs, and skills/inquiries/workflow.flow.json is",
+"written by hand.",
+"",
 "Each step is one slide of a swipeDeck.core track (kits/swipe-deck.js); the",
 "map, the arrows, the keys and the dots drive the same track. The map sits",
 "over the step at every width, a list over its detail, so the page fits one",
@@ -174735,10 +174740,11 @@
 ["header",[
 "open.html: #src=owner/repo[@ref]:path (or ?src=). Reads the document, finds",
 "its row of docs/formats.csv with kits/format-id.js, and replaces itself with",
-"that row's page. A document it cannot place is shown with the ids it writes.",
-"?use=<ref>, or refs=mehrlander/web-tools@<ref>, pins the code and the registry.",
+"that row's page, by its toss route where docs/routes-routes.csv has one. A",
+"document it cannot place is shown with the ids it writes.",
+"?use=<ref>, or refs=mehrlander/web-tools@<ref>, pins the code and both lists.",
 "The next page receives both."
-],["docs/formats.csv"],[]],
+],["docs/formats.csv","docs/routes-routes.csv"],[]],
 
 ["comment","A row with no name is a sentence; the others are addresses and ids.",[],[]],
 
@@ -183382,15 +183388,18 @@
 "the edge stays in the index and unresolved.csv lists it, as the record asks).",
 "",
 "Writes to <private>/state/connected-web/:",
-"  explore.json         Map snapshot with node labels, numbered links, isolated files, and",
-"                       apart from the links the folder README of each isolated file",
+"  explore.json         Map snapshot with the commit each repository was read at, node",
+"                       labels, numbered links, a thread's introduction where it has one,",
+"                       isolated files, and apart from the links the folder README of each",
+"                       isolated file",
 "  edges.csv            tier, field, source, source_kind, target, target_kind, resolution,",
 "                       reason, clause; one row per occurrence, sorted",
 "  backlinks/inquiry.json  per inquiry id, the records and files that link to it, one entry",
-"                       per source and field with its count, label, clause and address",
+"                       per source and field with its count, tier, label, clause and address",
 "  backlinks/proposition.json  the same per proposition number",
 "  unresolved.csv       every missing target, with its field, edge count and first sources",
-"  summary.json         the commit each repository was read at, and counts per tier and field",
+"  summary.json         the commit each repository was read at, and counts per tier, field and",
+"                       resolution",
 "",
 "The output depends only on the checkouts' tracked files, so a rerun at the same commits",
 "writes the same bytes. A repository whose checkout is absent is skipped and named in",
@@ -185157,9 +185166,9 @@
 "    python3 python/form-fillings.py --repo home=/elsewhere/home --write",
 "",
 "A filling registers itself: it is a tracked .json file whose format id has a row in",
-"docs/formats.csv naming the page that opens it, by `opens` or by `route`",
-"(docs/routes-routes.csv). A new form joins when its format gets that row. The FAB",
-"sidebar's Other examples section (lib/kits/fab-guide.js) reads the list.",
+"docs/formats.csv whose `page` ends in the parameter that takes a file's address.",
+"A new form joins when its format gets that row. The FAB sidebar's Other examples",
+"section (lib/kits/fab-guide.js) reads the list.",
 "",
 "The id is looked for under every key a format may write it in, not only the row's id_key:",
 "half the stored inspection/1 files write `kind` where the row says `schema`. An idea board",
@@ -185171,7 +185180,7 @@
 "`added` is the date in the file's path, else the one the file gives, else the one the last",
 "index gave, else the day this script first saw it. A repository with no checkout, and a",
 "tracked file the checkout does not hold, keep the last index's rows; both are counted."
-],["docs/formats.csv","docs/routes-routes.csv"],[]],
+],["docs/formats.csv"],[]],
 
 ["comment","pages that take a record's name, as format-id.js has it",[],[]],
 
