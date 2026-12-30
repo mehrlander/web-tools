@@ -98,3 +98,64 @@ test('each tab\'s list is drawn at its first opening, and a file\'s lines when i
   await until(() => /me@example\.com[\s\S]*1 line[\s\S]*home[\s\S]*a\.md/.test(readerSees(of('names').querySelector('[data-part="detail"]'))), 'its card');
   m.done();
 });
+
+const assessmentKey = REGISTRY + ':data/design/concerns.json';
+const sample = (id, concern) => ({
+  id, name: 'Sample ' + id, scenario: '<b>Example</b>', concerns: [concern], paths: ['ping'],
+  loss: 'Loss', depends: 'Input', starts: 'Event', authority: 'Read', cause: 'Mistake', impact: 'Delay',
+  evidence: 'Example evidence', detect: 'Check', limit: 'Limit', response: 'Proposal', recover: 'Restore', question: 'What next?',
+});
+const assessment = {
+  schemaVersion: 1, date: '2025-01-01',
+  concerns: [{ id: 'a', name: 'First', question: 'First question?' }, { id: 'b', name: 'Second', question: 'Second question?' }],
+  capabilities: [sample('one', 'a'), sample('two', 'b')],
+};
+
+test('Concerns works without a scan, filters branches, escapes text and opens only related paths', async () => {
+  const m = await open('concerns', { host: '', token: true,
+    files: { [assessmentKey]: assessment, [REGISTRY + ':data/design/triggers.csv']: triggers } });
+  const branches = () => [...m.el.querySelectorAll('[data-capability]')];
+  await until(() => branches().length === 2, 'both capabilities');
+  const select = m.el.querySelector('[data-at="concerns"] select');
+  select.value = 'b';
+  select.dispatchEvent(new window.Event('change'));
+  await until(() => branches().length === 1, 'one match');
+  assert.match(m.sees(), /Second question\?/);
+  const branch = branches()[0];
+  assert.equal(branch.dataset.capability, 'two');
+  assert.equal(branch.querySelector('b'), null);
+  assert.match(branch.textContent, /<b>Example<\/b>/);
+  branch.querySelector('summary').click();
+  assert.ok(branch.open);
+  assert.match(branch.textContent, /Proposed response[\s\S]*Proposal/);
+  let deck;
+  window.swipeDeck = { open: opts => { deck = opts; } };
+  branch.querySelector('button').click();
+  await until(() => deck, 'related paths');
+  assert.equal(deck.count, 1);
+  assert.equal(deck.index(0).title, 'A ping errand');
+  delete window.swipeDeck;
+  window.TOKEN = '';
+  window.__app.hasToken = () => false;
+  window.__app._authState = 'public';
+  await until(() => !branches().length && /Sign in/.test(m.sees()), 'private rows removed on sign-out');
+  assert.deepEqual(problems, []);
+  m.done();
+});
+
+test('Concerns requests authentication, handles an unknown reference and can retry', async () => {
+  const m = await open('concerns', { host: '', files: {
+    [assessmentKey]: { ...assessment, capabilities: [sample('one', 'missing')] },
+  } });
+  await until(() => /Sign in/.test(m.sees()), 'sign-in message');
+  window.TOKEN = 'gh_test';
+  window.__app.hasToken = () => true;
+  window.__app._authState = 'auth';
+  await until(() => /Assessment load failed/.test(m.sees()), 'load error');
+  assert.equal(m.el.querySelector('[data-capability]'), null);
+  gh.files[assessmentKey] = assessment;
+  m.el.querySelector('[data-at="concerns"] button').click();
+  await until(() => m.el.querySelector('[data-capability]'), 'retry');
+  assert.deepEqual(problems, []);
+  m.done();
+});

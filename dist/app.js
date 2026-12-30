@@ -35637,6 +35637,10 @@ function registerMapIcons() {\n\
       init() { this.$watch('workSources', () => this.iconsReg && this.loadIconAlts([])); },\n\
       tabLeft() { this.closeIconTip(); },\n\
 \n\
+      readerChanged(){\n\
+        this.iconOutposts = [];\n\
+        if (this.mapTab === 'icons') this.loadIcons();\n\
+      },\n\
       tabReads() { return this.loadIcons(); },\n\
 \n\
       tabSources({ add, config }) {\n\
@@ -35911,10 +35915,15 @@ function registerMapIcons() {\n\
         const wanted = rows.filter(f => !this.ICON_READERS[f.family] && !this.iconRead[f.family]);\n\
 \n\
  \n\
+        const previous = this.iconOutposts;\n\
         const named = this.readEach(['pages/pages.csv', 'docs/outposts.csv'].filter(() => !this.iconOutposts.length), async p => [p, await csv(p)]);\n\
         const { got } = await this.readEach(wanted, async f => [f.family, await this.iconMembers(gh, f, Object.fromEntries((await named).got)['pages/pages.csv'] || [])],\n\
           { what: 'icon family', id: f => f.source });\n\
-        this.iconOutposts = Object.fromEntries((await named).got)['docs/outposts.csv'] || this.iconOutposts;\n\
+        const base = Object.fromEntries((await named).got)['docs/outposts.csv'];\n\
+        if (base) {\n\
+          const [items] = await this.deploymentRows([['docs/outposts.csv', 'id', base]]);\n\
+          if (previous === this.iconOutposts) this.iconOutposts = items;\n\
+        }\n\
         this.iconRead = { ...this.iconRead, ...Object.fromEntries(wanted.map(f => [f.family, null])), ...Object.fromEntries(got) };\n\
         const marks = Object.values(this.iconRead).flat().filter(m => m?.icon?.endsWith('.svg') && !m.repo);\n\
         await Promise.all([docs, this.loadIconSvgs(marks.map(m => m.icon)), this.loadIconAlts(marks)]);\n\
@@ -39218,6 +39227,14 @@ function registerMapReach() {\n\
 \n\
     return {\n\
       init() { this.partOpened('reach', this); },\n\
+      readerChanged(){\n\
+        this.readAgain('outpostsReg', 'outposts');\n\
+        this.readAgain('reachRepos', 'reach');\n\
+        this.readAgain('accountObs', 'accountObs');\n\
+        this.outpostRead = {};\n\
+        this.outpostOpen = {};\n\
+        if (['reach', 'outposts'].includes(this.mapTab)) this.tabReads(this.mapTab);\n\
+      },\n\
  \n\
       tokenReads() { if (this.outpostsReg) { this.loadOutpostReadings(); return this.loadAccountObserved(); } },\n\
 \n\
@@ -39237,11 +39254,11 @@ function registerMapReach() {\n\
       tabSources({ add, config }) {\n\
         switch (this.mapTab) {\n\
           case 'reach':\n\
-            add(SET_MANIFEST); add(OUTPOSTS_MANIFEST); config(); break;\n\
+            add(SET_MANIFEST); this.deploymentSource(add, OUTPOSTS_MANIFEST); add(OUTPOSTS_MANIFEST); config(); break;\n\
           case 'distribution':\n\
             add(SET_MANIFEST); add('docs/CONSTELLATION.md', 'Reference'); add('docs/MARKETPLACE.md', 'Installation'); break;\n\
           case 'outposts':\n\
-            add(OUTPOSTS_MANIFEST); add(ACCOUNT_SKILLS_MANIFEST, 'Declarations'); add(OUTPOSTS_DOC, 'Reference'); add(ACCOUNT_OBSERVED, 'Observations', 'Private account observation', this.registry()); break;\n\
+            this.deploymentSource(add, OUTPOSTS_MANIFEST); add(OUTPOSTS_MANIFEST); add(ACCOUNT_SKILLS_MANIFEST, 'Declarations'); add(OUTPOSTS_DOC, 'Reference'); add(ACCOUNT_OBSERVED, 'Observations', 'Private account observation', this.registry()); break;\n\
         }\n\
       },\n\
 \n\
@@ -39404,13 +39421,14 @@ function registerMapReach() {\n\
 \n\
 \n\
 \n\
-          <section x-show=\"mapTab==='outposts'\">\n\
+          <section x-show=\"mapTab==='outposts'\" data-at=\"outpost-list\">\n\
             ${mapToolbar(``)}\n\
 \n\
             <div x-show=\"outpostsLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"outpostsErr\" class=\"text-base text-error font-mono\" x-text=\"outpostsErr\"></div>\n\
+            <p x-show=\"outpostsReg\" class=\"text-sm text-base-content/70 mb-2\" x-text=\"outpostsReg?.publicOnly ? 'Public definitions only' : 'Includes private deployment records'\"></p>\n\
             <template x-if=\"outpostsReg\">\n\
 \n\
 \n\
@@ -39862,9 +39880,11 @@ function registerMapReach() {\n\
  \n\
       async loadOutposts(){\n\
         await this.readOnce('outpostsReg', 'outposts', 'Outposts registry', async () => {\n\
-          const [outposts, declared] = await this.hubRows(OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST);\n\
+          const [base, declared] = await this.hubRows(OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST);\n\
+          let publicOnly = !this.hasToken();\n\
+          const [outposts] = await this.deploymentRows([[OUTPOSTS_MANIFEST, 'id', base]], () => { publicOnly = true; });\n\
           if (!outposts.length) throw new Error('no outpost rows');\n\
-          return { outposts, declared: Object.fromEntries(declared.map(r => [r.name, r])) };\n\
+          return { outposts, publicOnly, declared: Object.fromEntries(declared.map(r => [r.name, r])) };\n\
         });\n\
         this.loadAccountObserved();\n\
         this.loadOutpostReadings();\n\
@@ -39917,11 +39937,14 @@ function registerMapReach() {\n\
 \n\
       async loadOutpostReadings(){\n\
         if (!this.hasToken()) return;\n\
-        for (const o of this.outpostsReg?.outposts || []) {\n\
+        const source = this.outpostsReg;\n\
+        for (const o of source?.outposts || []) {\n\
+          if (this.outpostsReg !== source) return;\n\
           const m = String(o.record || '').match(/^([\\w.-]+\\/[\\w.-]+):(.+)\\/$/);\n\
           if (!m || o.id in this.outpostRead) continue;\n\
           try {\n\
             const files = await new window.GH({ token: window.TOKEN, repo: m[1], ref: 'main' }).req('contents/' + m[2] + '?ref=main');\n\
+            if (this.outpostsReg !== source) return;\n\
             const days = files.map(f => f.name.match(/^\\d{4}-\\d{2}-\\d{2}/)?.[0]).filter(Boolean).sort();\n\
             this.outpostRead = { ...this.outpostRead, [o.id]: days.at(-1) || '' };\n\
           } catch (e) { this.noteOf(e, 'The last reading of ' + o.id + ' is left out'); }\n\
@@ -40407,6 +40430,7 @@ function registerMapRegistries() {\n\
                         <span class=\"font-semibold\" x-text=\"reg.title\"></span>\n\
                         <span class=\"badge badge-sm\" :class=\"reg.membership === 'computed' ? 'badge-success' : 'badge-info'\" x-text=\"reg.membership\"></span>\n\
                         <span x-show=\"reg.inherits\" class=\"badge badge-sm badge-ghost\" x-text=\"'inherits ' + reg.inherits\"></span>\n\
+                        <span x-show=\"reg.layer\" class=\"badge badge-sm badge-outline\" x-text=\"reg.layer\"></span>\n\
                         <span x-show=\"reg.span === 'estate'\" class=\"badge badge-sm badge-accent\">estate</span>\n\
                       </div>\n\
                       <p class=\"text-base-content/75\" x-text=\"reg.gloss\"></p>\n\
@@ -41291,7 +41315,7 @@ function registerMapSet() {\n\
     } = window.MapUi;\n\
 \n\
 \n\
-\n\
+ \n\
     const WRITERS_CSV = 'docs/writers.csv';\n\
     const INTENTS_CSV = 'docs/intents.csv';\n\
     const DIRECT_TO_MAIN = 'docs/direct-to-main.csv';\n\
@@ -41347,12 +41371,19 @@ function registerMapSet() {\n\
         this.$watch('writersIntent', () => this.syncSetAddress());\n\
         this.partOpened('set', this);\n\
       },\n\
+      readerChanged(){\n\
+        this.readAgain('writersReg', 'writers');\n\
+        this.writersMain = this.writersMachines = this.writersCredentials = this.writersIntents = [];\n\
+        this.writersPick = this.writersIntent = '';\n\
+        if (this.mapTab === 'set') this.loadWriters();\n\
+      },\n\
 \n\
       addressed({ setintent }) { this.writersIntent = setintent || ''; },\n\
 \n\
       tabReads() { return Promise.all([this.loadWriters(), this.loadPropsReg()]); },\n\
 \n\
       tabSources({ add }) {\n\
+        for (const p of [WRITERS_CSV, INTENTS_CSV, DIRECT_TO_MAIN, MACHINES_CSV, CREDENTIALS_CSV]) this.deploymentSource(add, p);\n\
         add(WRITERS_CSV); add(INTENTS_CSV, 'How-to questions'); add(DIRECT_TO_MAIN, 'Paths set on main'); add(MACHINES_CSV, 'Machines'); add(CREDENTIALS_CSV, 'Credentials'); add(PROPS_VOCAB, 'Vocabulary'); add('docs/machines.md', 'Reference');\n\
       },\n\
 \n\
@@ -41361,12 +41392,13 @@ function registerMapSet() {\n\
 \n\
 \n\
 \n\
-          <section x-show=\"mapTab==='set'\">\n\
+          <section x-show=\"mapTab==='set'\" data-at=\"writer-list\">\n\
             ${mapToolbar('')}\n\
             <div x-show=\"writersLoading && !writersReg\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <p x-show=\"writersErr\" class=\"text-base text-error font-mono\" x-text=\"writersErr\"></p>\n\
+            <p x-show=\"writersReg\" class=\"text-sm text-base-content/70 mb-2\" x-text=\"writersPublic ? 'Public definitions only' : 'Includes private deployment records'\"></p>\n\
 \n\
 \n\
 \n\
@@ -41453,6 +41485,7 @@ function registerMapSet() {\n\
 \n\
       writersReg: null,\n\
       writersLoading: false,\n\
+      writersPublic: true,\n\
       writersErr: '',\n\
       writersPick: '',\n\
       writersIntents: [],\n\
@@ -41473,12 +41506,20 @@ function registerMapSet() {\n\
         agent: 'ph-chat-circle-dots', process: 'ph-gear-six', person: 'ph-user',\n\
       },\n\
       loadWriters(){\n\
-        return this.readOnce('writersReg', 'writers', 'Writers', async gh => {\n\
+        return this.readOnce('writersReg', 'writers', 'Writers', async (gh, current) => {\n\
  \n\
           const [[f, dtm], more] = await Promise.all([this.hubTexts([WRITERS_CSV, DIRECT_TO_MAIN], gh),\n\
             this.readEach([INTENTS_CSV, MACHINES_CSV, CREDENTIALS_CSV], async p => { const t = await window.GH.found(this.hubTexts([p], gh)); return t && [p, window.Csv.rows(t[0])]; })]);\n\
           const got = Object.fromEntries(more.got);\n\
-          const rows = window.Csv.rows(f).map(r => ({\n\
+          let publicOnly = !this.hasToken();\n\
+          const [writers, paths, machines, credentials, intents] = await this.deploymentRows([\n\
+            [WRITERS_CSV, 'writer', window.Csv.rows(f)], [DIRECT_TO_MAIN, 'process', window.Csv.rows(dtm)],\n\
+            [MACHINES_CSV, 'machine', got[MACHINES_CSV] || []], [CREDENTIALS_CSV, 'credential', got[CREDENTIALS_CSV] || []],\n\
+            [INTENTS_CSV, 'intent', got[INTENTS_CSV] || []],\n\
+          ], () => { publicOnly = true; });\n\
+          if (!current()) return;\n\
+          this.writersPublic = publicOnly;\n\
+          const rows = writers.map(r => ({\n\
             ...r,\n\
             starts: window.Csv.list(r.starts),\n\
             started_by_writer: window.Csv.list(r.started_by_writer),\n\
@@ -41489,14 +41530,14 @@ function registerMapSet() {\n\
             polls: r.polls === 'yes',\n\
           }));\n\
           if (!rows.length) throw new Error('no writers');\n\
-          this.writersMain = window.Csv.rows(dtm.replace(/^\\uFEFF/, ''))\n\
+          this.writersMain = paths\n\
             .map(d => ({ ...d, writers: window.Csv.list(d.writer) }));\n\
  \n\
-          this.writersMachines = got[MACHINES_CSV] || [...new Set(rows.map(r => r.machine).filter(Boolean))].map(machine => ({ machine }));\n\
+          this.writersMachines = machines.length ? machines : [...new Set(rows.map(r => r.machine).filter(Boolean))].map(machine => ({ machine }));\n\
  \n\
-          this.writersCredentials = got[CREDENTIALS_CSV] || [];\n\
+          this.writersCredentials = credentials;\n\
 \n\
-          this.writersIntents = (got[INTENTS_CSV] || []).map(r => ({ ...r, steps: window.Csv.list(r.path) }));\n\
+          this.writersIntents = intents.map(r => ({ ...r, steps: window.Csv.list(r.path) }));\n\
 \n\
           if (innerWidth >= 1280 && !this.writersIntent && !this.writersPick) this.writersPick = rows[0].writer || '';\n\
           return rows;\n\
@@ -41506,7 +41547,7 @@ function registerMapSet() {\n\
 \n\
  \n\
         if (property === 'machine') {\n\
-          if (!value) return field === 'label' ? 'In a browser' : field === 'gloss' ? 'A page, which runs in whatever browser opens it.' : '';\n\
+          if (!value) return field === 'label' ? 'Browser or unspecified' : field === 'gloss' ? 'A browser action or a writer without an assigned machine.' : '';\n\
           const v = this.writersMachines.find(x => x.machine === value);\n\
           return v?.[field] || (field === 'label' ? value : '');\n\
         }\n\
@@ -47796,6 +47837,50 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 \n\
 \n\
 function registerMapWatch() {\n\
+  window.ViewDeclarations?.declare?.('map', { model: {}\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ });\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
       esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff, mapStickGroup, memo,\n\
@@ -47806,6 +47891,7 @@ function registerMapWatch() {\n\
  \n\
  \n\
     const WATCH_TRIGGERS = 'data/design/triggers.csv';\n\
+    const WATCH_CONCERNS = 'data/design/concerns.json';\n\
     const WATCH_SCAN = 'state/watch.json';\n\
     const WATCH_BUILDER = 'sessions/tools/watch_scan.py';\n\
  \n\
@@ -47815,15 +47901,25 @@ function registerMapWatch() {\n\
 \n\
     return {\n\
       init() { this.partOpened('watch', this); },\n\
+      readerChanged(){\n\
+        this.readAgain('concernData', 'concern');\n\
+        this.readAgain('watchScan', 'watch');\n\
+        this.watchMachines = [];\n\
+        this.watchTriggers = null;\n\
+        this.concernPick = this.concernMissing = '';\n\
+        if (['watch', 'names', 'public', 'concerns'].includes(this.mapTab)) this.tabReads();\n\
+      },\n\
 \n\
 \n\
       watchSeen: {},\n\
-      tabReads() { this.watchSeen[this.mapTab] = true; return this.loadWatch(); },\n\
+      tabReads() { this.watchSeen[this.mapTab] = true; return this.mapTab === 'concerns' ? this.loadConcerns() : this.loadWatch(); },\n\
 \n\
       tabSources({ add }) {\n\
         switch (this.mapTab) {\n\
+          case 'concerns':\n\
+            add(WATCH_CONCERNS, 'Private assessment', 'Requires a token', this.registry(), ctxPrivRef()); break;\n\
           case 'watch':\n\
-            add(WATCH_TRIGGERS, 'Private registry', 'Requires a token', this.registry(), ctxPrivRef()); add(MACHINES_CSV, 'Machines'); break;\n\
+            add(WATCH_TRIGGERS, 'Private registry', 'Requires a token', this.registry(), ctxPrivRef()); add(MACHINES_CSV, 'Machines'); this.deploymentSource(add, MACHINES_CSV); break;\n\
           case 'public':\n\
           case 'names':\n\
             add(WATCH_SCAN, 'Private scan', 'Requires a token', this.registry(), ctxPrivRef());\n\
@@ -47832,6 +47928,69 @@ function registerMapWatch() {\n\
       },\n\
 \n\
       template: `\n\
+          <section x-show=\"mapTab==='concerns'\" data-at=\"concerns\">\n\
+            <div class=\"pb-12\">\n\
+              <p x-show=\"concernLoading\" role=\"status\">Reading the assessment…</p>\n\
+              <div x-show=\"concernErr\" role=\"alert\">\n\
+                <p x-text=\"concernErr\"></p>\n\
+                <button type=\"button\" class=\"btn btn-sm mt-2\" x-show=\"hasToken()\" @click=\"loadConcerns()\">Retry</button>\n\
+              </div>\n\
+              <template x-if=\"concernData && mapTab==='concerns'\">\n\
+                <div>\n\
+                  <div class=\"flex flex-wrap items-center justify-between gap-2\">\n\
+                    <label class=\"flex gap-2 items-center\">\n\
+                      <span class=\"text-sm font-medium\">Concern</span>\n\
+                      <select class=\"select select-sm w-auto\" x-model=\"concernPick\">\n\
+                        <option value=\"\">All concerns</option>\n\
+                        <template x-for=\"c in concernData.concerns\" :key=\"c.id\">\n\
+                          <option :value=\"c.id\" x-text=\"c.name\"></option>\n\
+                        </template>\n\
+                      </select>\n\
+                    </label>\n\
+                    <span class=\"text-sm text-base-content/70\" x-text=\"'Draft · ' + concernData.date\"></span>\n\
+                  </div>\n\
+                  <p class=\"my-3\" x-text=\"concernQuestion\"></p>\n\
+                  <h3 class=\"font-semibold flex items-center gap-2\">\n\
+                    <i class=\"ph ph-tree-structure text-primary\"></i>Capabilities\n\
+                    <span class=\"font-mono text-sm text-base-content/60\" x-text=\"concernBranches.length\"></span>\n\
+                  </h3>\n\
+                  <div class=\"ml-2\">\n\
+                    <template x-for=\"b in concernBranches\" :key=\"b.id\">\n\
+                      <details class=\"relative border-l border-base-300 pl-5 group last:border-transparent\" :data-capability=\"b.id\">\n\
+                        <summary class=\"list-none cursor-pointer py-2.5 flex items-start gap-2\">\n\
+                          <span class=\"absolute -left-px top-0 w-4 h-6 border-l border-b rounded-bl-lg border-base-300\"></span>\n\
+                          <span class=\"flex-1 min-w-0\">\n\
+                            <span class=\"block font-semibold text-primary\" x-text=\"b.name\"></span>\n\
+                            <span class=\"block text-sm text-base-content/80\" x-text=\"b.scenario\"></span>\n\
+                          </span>\n\
+                          <i class=\"ph ph-caret-down group-open:rotate-180 mt-1\"></i>\n\
+                        </summary>\n\
+                        <div class=\"pb-4 text-sm\">\n\
+                          <div class=\"flex flex-wrap gap-1.5 mb-2\">\n\
+                            <template x-for=\"c in concernData.concerns.filter(c => b.concerns.includes(c.id))\" :key=\"c.id\">\n\
+                              <span class=\"badge badge-soft badge-sm\" x-text=\"c.name\"></span>\n\
+                            </template>\n\
+                          </div>\n\
+                          <dl class=\"space-y-2.5 leading-relaxed\">\n\
+                            <template x-for=\"f in concernFields\" :key=\"f[0]\">\n\
+                              <div>\n\
+                                <dt class=\"font-semibold\" x-text=\"f[1]\"></dt>\n\
+                                <dd x-text=\"b[f[0]]\"></dd>\n\
+                              </div>\n\
+                            </template>\n\
+                          </dl>\n\
+                          <button type=\"button\" class=\"btn btn-sm btn-ghost mt-2\" x-show=\"b.paths?.length\" @click=\"concernPaths(b)\">\n\
+                            <i class=\"ph ph-door-open\"></i>Related ways in\n\
+                          </button>\n\
+                          <p role=\"alert\" x-show=\"concernMissing===b.id\">Some paths are unavailable. Check Ways in for the current list.</p>\n\
+                        </div>\n\
+                      </details>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+              </template>\n\
+            </div>\n\
+          </section>\n\
 \n\
           <section x-show=\"mapTab==='watch'\">\n\
             ${mapToolbar('', { show: \"watchTriggers\", html: `<div class=\"flex items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Response\" data-slot=\"frame:selector\">\n\
@@ -48026,17 +48185,71 @@ function registerMapWatch() {\n\
       ],\n\
       WATCH_MARK_ICON: { repo: 'ph-git-fork', 'session-link': 'ph-terminal-window', 'session-record': 'ph-file-text',\n\
         'chat-link': 'ph-chat-circle', email: 'ph-at', 'machine-path': 'ph-desktop' },\n\
+ \n\
+      concernData: null,\n\
+      concernLoading: false,\n\
+      concernErr: '',\n\
+      concernPick: '',\n\
+      concernMissing: '',\n\
+      concernFields: [\n\
+        ['evidence', 'Evidence so far'], ['response', 'Proposed response'], ['question', 'Open question'],\n\
+        ['cause', 'How trouble starts'], ['impact', 'What could follow'], ['detect', 'How to check'],\n\
+        ['limit', 'Existing limits'], ['recover', 'How to recover'], ['loss', 'If switched off'],\n\
+        ['depends', 'Depends on'], ['starts', 'What starts the work'], ['authority', 'What the work can do'],\n\
+      ],\n\
+      get concernBranches(){\n\
+        return (this.concernData?.capabilities || []).filter(b => !this.concernPick || b.concerns.includes(this.concernPick));\n\
+      },\n\
+      get concernQuestion(){\n\
+        return this.concernData?.concerns.find(c => c.id === this.concernPick)?.question\n\
+          || 'Choose a capability to see the evidence and proposed response.';\n\
+      },\n\
+      loadConcerns(){\n\
+        if (!this.hasToken()) {\n\
+          this.concernErr = 'Sign in to read the private assessment.';\n\
+          return;\n\
+        }\n\
+        return this.readOnce('concernData', 'concern', 'Assessment', async () => {\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
+          const data = JSON.parse((await reg.get(WATCH_CONCERNS)).text);\n\
+          const valid = rows => Array.isArray(rows) && rows.length && rows.every(r => r?.id && r.name)\n\
+            && new Set(rows.map(r => r.id)).size === rows.length;\n\
+          if (data?.schemaVersion !== 1 || !data.date || !valid(data.concerns) || !valid(data.capabilities)\n\
+            || data.concerns.some(c => !c.question) || data.capabilities.some(b => !b.scenario\n\
+              || !Array.isArray(b.concerns) || !b.concerns.length || b.concerns.some(id => !data.concerns.some(c => c.id === id))\n\
+              || this.concernFields.some(([key]) => !b[key]) || (b.paths && !Array.isArray(b.paths)))) {\n\
+            throw new Error('Incomplete assessment or unknown format.');\n\
+          }\n\
+          return Object.freeze(data);\n\
+        });\n\
+      },\n\
+      async concernPaths(b){\n\
+        const data = this.concernData;\n\
+        this.concernMissing = '';\n\
+        try {\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
+          const rows = window.Csv.rows((await reg.get(WATCH_TRIGGERS)).text).filter(r => b.paths.includes(r.id));\n\
+          if (data !== this.concernData || this.mapTab !== 'concerns') return;\n\
+          if (rows.length !== b.paths.length) this.concernMissing = b.id;\n\
+          if (rows.length) await this.openWatch(rows[0].id, rows);\n\
+        } catch (e) {\n\
+          this.concernMissing = b.id;\n\
+          this.noteOf(e, 'Related ways in did not load');\n\
+        }\n\
+      },\n\
       async loadWatch(){\n\
         if (!this.hasToken()) {\n\
           this.watchErr = 'Watch reads ' + this.registry() + ', which only a token reads.';\n\
           return;\n\
         }\n\
         if (this.mapTab === 'public') this.loadWatchTree();\n\
-        await this.readOnce('watchScan', 'watch', 'Watch', async () => {\n\
+        await this.readOnce('watchScan', 'watch', 'Watch', async (gh, current) => {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
           const [rows, scan, machines] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN),\n\
             this.hubRows(MACHINES_CSV).catch(e => { this.noteOf(e, 'Machines show by their keys'); return [[]]; })]);\n\
-          this.watchMachines = machines[0];\n\
+          const [joined] = await this.deploymentRows([[MACHINES_CSV, 'machine', machines[0]]]);\n\
+          if (!current()) return;\n\
+          this.watchMachines = joined;\n\
           this.watchTriggers = window.Csv.rows(rows.text);\n\
           return Object.freeze(JSON.parse(scan.text));\n\
         });\n\
@@ -48896,6 +49109,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
       watch: [\n\
         { k: 'watch', n: 'Ways in', i: 'ph-door-open' },\n\
+        { k: 'concerns', n: 'Concerns', i: 'ph-tree-structure' },\n\
         { k: 'public', n: 'Public', i: 'ph-globe-simple' },\n\
         { k: 'names', n: 'Emails', i: 'ph-at' },\n\
       ],\n\
@@ -48978,7 +49192,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     skills: { file: 'alpineComponents/map-skills.js', data: 'mapSkills', tabs: ['skills', 'agents'] },\n\
     tools: { file: 'alpineComponents/map-tools.js', data: 'mapTools', tabs: ['tools'] },\n\
     set: { file: 'alpineComponents/map-set.js', data: 'mapSet', tabs: ['set'] },\n\
-    watch: { file: 'alpineComponents/map-watch.js', data: 'mapWatch', tabs: ['watch', 'public', 'names'] },\n\
+    watch: { file: 'alpineComponents/map-watch.js', data: 'mapWatch', tabs: ['watch', 'concerns', 'public', 'names'] },\n\
     context: { file: 'alpineComponents/map-context.js', data: 'mapContext', tabs: ['context'] },\n\
     lifetimes: { file: 'alpineComponents/map-lifetimes.js', data: 'mapLifetimes', tabs: ['lifetimes'] },\n\
     icons: { file: 'alpineComponents/map-icons.js', data: 'mapIcons', tabs: ['icons'] },\n\
@@ -49451,6 +49665,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
 \n\
         this.$watch(() => window.__app && window.__app._authState, (s) => {\n\
+          this.eachPart(part => part.readerChanged?.());\n\
           if (s === 'auth') this.load();\n\
           this.rereadDeclarations();\n\
         });\n\
@@ -49727,7 +49942,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           this[stem + 'Err'] = '';\n\
           this.asksAgain(stem + 'Err');\n\
           try {\n\
-            const got = await read(this.hubGh());\n\
+            const got = await read(this.hubGh(), now);\n\
             if (now()) this[into] = got;\n\
           } catch (e) {\n\
             if (now()) this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
@@ -49745,6 +49960,38 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async hubRows(...paths){ return (await this.hubTexts(paths)).map(window.Csv.rows); },\n\
 \n\
       readAgain(into, stem){ reading.delete(into); this[stem + 'Loading'] = false; this[into] = null; },\n\
+ \n\
+\n\
+ \n\
+      deploymentSource(add, path){\n\
+        if (this.hasToken()) add('data/design/' + path.split('/').pop(), 'Deployment', 'Private registry', this.registry(), window.MapUi.ctxPrivRef());\n\
+      },\n\
+      async deploymentRows(tables, fallback){\n\
+        if (!this.hasToken()) return tables.map(([, , rows]) => rows);\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: window.MapUi.ctxPrivRef() });\n\
+\n\
+ \n\
+        try {\n\
+          return await Promise.all(tables.map(async ([path, key, rows]) => {\n\
+            const file = 'data/design/' + path.split('/').pop();\n\
+            const { text } = await gh.get(file);\n\
+            const overlay = window.Csv.rows(text);\n\
+            if (!overlay.length) throw new Error('Empty deployment table ' + file);\n\
+            const ids = new Set();\n\
+            const merged = new Map(rows.map(row => [row[key], row]));\n\
+            for (const row of overlay) {\n\
+              if (!row[key] || ids.has(row[key])) throw new Error('Missing or repeated key in ' + file);\n\
+              ids.add(row[key]);\n\
+              merged.set(row[key], row);\n\
+            }\n\
+            return [...merged.values()];\n\
+          }));\n\
+        } catch (e) {\n\
+          fallback?.();\n\
+          this.noteOf(e, 'Private deployment unavailable. Showing public definitions only.');\n\
+          return tables.map(([, , rows]) => rows);\n\
+        }\n\
+      },\n\
  \n\
  \n\
  \n\
@@ -189001,6 +189248,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/map-tests.js");
   await window.gh.load("alpineComponents/map-tools.js");
   await window.gh.load("alpineComponents/map-views.js");
+  await window.gh.load("alpineComponents/map-watch.js");
   await window.gh.load("alpineComponents/map.js");
   await window.gh.load("alpineComponents/matter-brief.js");
   await window.gh.load("alpineComponents/path-picker.js");
