@@ -58,14 +58,16 @@
     #branch=claude/some-branch-ab12  that branch's LATEST session
     #gz=<base64url>                  a gzipped record, for a reader with no token
 
-  Any of the four takes `pane=calls|overview|turns|outline|views|files|record`
+  Any of the four takes `pane=overview|turns|outline|views|files|record`
   and `card=<n>`, which say where in the session to land: `card` opens the deck
   on one exchange, the session's answer to branch.html's `file=`. `turn=<n>`
   (1-based) selects that exchange's card in the Turns tab without the deck,
   which is where turn.html's ✕ returns; `file=<i>` with it opens that card on
-  its i-th changed file rather than the discussion. The tabs that
+  its i-th changed file rather than the discussion. `at=<instant>` selects the
+  turn holding that instant, as a user call's link to its session does. The tabs that
   went on 2026-11-17 still land: `log`, `raw` and `schema` on the Record tab,
-  `cost` on the Overview with the cost panel open. `find=<text>` opens the
+  `cost` on the Overview with the cost panel open, and `calls` on the Overview.
+  `find=<text>` opens the
   search in the header with that text.
 
   `#branch=` is the address a phone can produce. The Claude app copies the branch
@@ -248,6 +250,7 @@
                           'calls', 'views', 'files'].includes(pane) ? { pane } : {}),
                      ...(Number.isInteger(card) ? { start: card } : {}),
                      ...(turn >= 1 ? { turn, ...(file >= 1 ? { file } : {}) } : {}),
+                     ...(pick('at') ? { at: pick('at') } : {}),
                      ...(find ? { find } : {}),
                      ...(nowRef ? { nowRef } : {}) };
         const gz = pick('gz');
