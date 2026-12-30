@@ -24223,7 +24223,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
     flairHtml(kind, icon, n, label, warn = false) {\n\
-      return `<button type=\"button\" data-row-card=\"${kind}\" data-prop=\"calls\" aria-label=\"${esc(label)}\"`\n\
+      return `<button type=\"button\" data-row-card=\"${kind}\" aria-label=\"${esc(label)}\" data-prop=\"calls\"`\n\
         + ` class=\"flex flex-none cursor-pointer items-center gap-0.5 font-mono text-sm tabular-nums hover:text-primary ${warn ? 'text-amber-600' : 'text-base-content/60'}\">`\n\
         + `<i class=\"${warn ? 'ph-fill' : 'ph'} ${icon} text-base${warn ? '' : ' opacity-70'}\" aria-hidden=\"true\"></i>${n}</button>`;\n\
     },\n\
@@ -24238,7 +24238,7 @@ document.addEventListener('alpine:init', function () {\n\
       for (const s of states) if (s) n[s] = (n[s] || 0) + 1;\n\
       const label = window.plural(states.length, 'question')\n\
         + (rec ? ': ' + Object.keys(R.QSTATE).filter((s) => n[s]).map((s) => n[s] + ' ' + R.QSTATE[s].label).join(', ') : '');\n\
-      return `<button type=\"button\" data-row-card=\"questions\" data-prop=\"questions\" aria-label=\"${esc(label)}\" class=\"flex h-6 flex-none cursor-pointer items-center gap-1 rounded px-1 -ml-1 hover:bg-base-200\">`\n\
+      return `<button type=\"button\" data-row-card=\"questions\" aria-label=\"${esc(label)}\" data-prop=\"questions\" class=\"flex h-6 flex-none cursor-pointer items-center gap-1 rounded px-1 -ml-1 hover:bg-base-200\">`\n\
         + states.map((s) => `<span class=\"size-2.5 flex-none rounded-full border-[1.5px] ${(R.QSTATE[s] || R.QSTATE.open).mark}\"></span>`).join('') + `</button>`;\n\
     },\n\
 \n\
