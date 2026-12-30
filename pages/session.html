@@ -5,67 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Session</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>💬</text></svg>">
-<!-- Typography rides along, as it does on chat-results.html: chat-render's
-     prose runs are markdown, and Tailwind's preflight strips list markers, so
-     without it a bulleted reply renders as unmarked lines that read as
-     separate paragraphs. -->
-<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
-<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
-
-<!--
-  session.html — one recorded session as a readable conversation.
-
-  The sibling of branch.html, and the same argument: every session surface was
-  a LIST (the app's Sessions pane, search.py's rows), and each ended in a
-  summary because there was nowhere of ours to go. 🌿 is where you read a
-  branch; this is where you read the session that made it.
-
-  Address grammar, fragment preferred and query accepted:
-
-    #gh=owner/repo:sessions/2026/08/2026-08-07-abc12345.json
-                                     read on main, where every record is written
-    #id=abc12345                     the short id, resolved against the store
-    #branch=claude/some-branch-ab12  that branch's LATEST session
-    #gz=<base64url>                  a gzipped record, for a reader with no token
-
-  Any of the four takes `pane=calls|overview|turns|outline|views|files|record`
-  and `card=<n>`, which say where in the session to land: `card` opens the deck
-  on one exchange, the session's answer to branch.html's `file=`. `turn=<n>`
-  (1-based) selects that exchange's card in the Turns tab without the deck,
-  which is where turn.html's ✕ returns; `file=<i>` with it opens that card on
-  its i-th changed file rather than the discussion. The tabs that
-  went on 2026-11-17 still land: `log`, `raw` and `schema` on the Record tab,
-  `cost` on the Overview with the cost panel open. `find=<text>` opens the
-  search in the header with that text.
-
-  `#branch=` is the address a phone can produce. The Claude app copies the branch
-  a Claude Code session is on and nothing else about it, so this page takes that
-  string and finds the session behind it; shortcut-tools' `Choose-Claude` is the
-  caller, off the double back tap. The walk it costs, and the tie it settles, are
-  in alpineComponents/session-brief.js at resolveBranch.
-
-  The record is web-tools-private/sessions/**.json (its README is the schema).
-  The store is private, so #gh= and #id= read through the viewer's stored token
-  and a tokenless browser gets nothing; #gz= is the fallback that needs none.
-
-  What the page is NOT: a transcript. A record is a bounded capture, and the
-  bounds are real (prompts at 400 characters, prose at 8 KB a turn, result
-  bodies at 1 to 2 KB, receipts and Reads dropped by policy). session-render.js
-  states each gap in the deck's first card rather than letting an absence read
-  as a quiet session. Nothing here reconstructs what was never captured.
-
-  ?use=<branch|tag|sha> pins this page's own lib chain to a ref, fetched from
-  raw.githubusercontent. The blob import passes the module cache and no-store the
-  HTTP one: without them a branch, which moves, shows an earlier push's bundle.
--->
-<!--
-  The ready gate: importing the pre-build boots Alpine as part of the import, so
-  this page's own gh.load calls below have not run by the time a component's
-  init() does. The promise is created here, above the module, because a
-  component that starts during the import would otherwise find it undefined.
-  Full account in pages/branch.html, where the failure was first measured.
--->
 <script>
   // #id=<short id>&user-call=<slug> (or `call`) names a user call, which the
   // app answers: a documentation call in the Docs view, any other in Calls.
@@ -87,58 +26,68 @@
     to.search = new URLSearchParams([['view', 'props'], ['item', id], ['session', sid], ...[...q].filter(([k]) => k === 'use' || k === 'refs')]).toString();
     location.replace(to.href);
   })();
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
 </script>
-<script type="module">
-  // Alpine removes x-cloak, and only that shows this page, so a throw anywhere here
-  // has to remove it and say what failed. In inline styles: the stylesheet may have
-  // failed for the same reason.
-  const bootFailed = (e) => {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;'
-      + 'border:1px solid #d9dee3;border-radius:.75rem;background:#fff;'
-      + 'font:14px/1.55 system-ui,sans-serif;color:#1f2937';
-    const h = document.createElement('div');
-    h.style.cssText = 'font-weight:600;margin-bottom:.4rem';
-    h.textContent = 'This page could not start.';
-    const why = document.createElement('div');
-    why.textContent = e?.message || String(e);
-    const hint = document.createElement('div');
-    hint.style.cssText = 'margin-top:.6rem;opacity:.7';
-    // The ref is echoed because a MISTYPED one is the common case and it is the
-    // one thing the reader can check without a console.
-    hint.textContent = ref
-      ? 'The ?use= ref this link carries is "' + ref + '". If that commit does not '
-        + 'exist or is not pushed, drop ?use= to run the deployed code instead.'
-      : 'Reload, or open the page without any query string.';
-    box.append(h, why, hint);
-    document.body?.replaceChildren(box);
-  };
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js',
+    'kits/session-export.js']);
+</script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<!-- Typography rides along, as it does on chat-results.html: chat-render's
+     prose runs are markdown, and Tailwind's preflight strips list markers, so
+     without it a bulleted reply renders as unmarked lines that read as
+     separate paragraphs. -->
+<link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
-  try {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-    // swipe-deck owns the track and the takeover; chat-render renders a turn;
-    // session-render sits on both, and session-export reads session-render, so
-    // the chain is strictly ordered from the bottom up.
-    try {
-      await gh.load('kits/gz-payload.js');   // the #gz= codec
-      await gh.load('kits/swipe-deck.js');
-      await gh.load('kits/chat-render.js');
-      await gh.load('kits/session-render.js');
-      await gh.load('kits/session-export.js');
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;                 // and the console still gets the stack
-  }
-</script>
+<!--
+  session.html — one recorded session as a readable conversation.
+
+  The sibling of branch.html, and the same argument: every session surface was
+  a LIST (the app's Sessions pane, search.py's rows), and each ended in a
+  summary because there was nowhere of ours to go. 🌿 is where you read a
+  branch; this is where you read the session that made it.
+
+  Address grammar, fragment preferred and query accepted:
+
+    #gh=owner/repo:sessions/2026/08/2026-08-07-abc12345.json
+                                     read on main, where every record is written
+    #id=abc12345                     the short id, resolved against the store
+    #branch=claude/some-branch-ab12  that branch's LATEST session
+    #gz=<base64url>                  a gzipped record, for a reader with no token
+
+  Any of the four takes `pane=overview|turns|outline|views|files|record`
+  and `card=<n>`, which say where in the session to land: `card` opens the deck
+  on one exchange, the session's answer to branch.html's `file=`. `turn=<n>`
+  (1-based) selects that exchange's card in the Turns tab without the deck,
+  which is where turn.html's ✕ returns; `file=<i>` with it opens that card on
+  its i-th changed file rather than the discussion. `at=<instant>` selects the
+  turn holding that instant, as a user call's link to its session does. The tabs that
+  went on 2026-11-17 still land: `log`, `raw` and `schema` on the Record tab,
+  `cost` on the Overview with the cost panel open, and `calls` on the Overview.
+  `find=<text>` opens the
+  search in the header with that text.
+
+  `#branch=` is the address a phone can produce. The Claude app copies the branch
+  a Claude Code session is on and nothing else about it, so this page takes that
+  string and finds the session behind it; shortcut-tools' `Choose-Claude` is the
+  caller, off the double back tap. The walk it costs, and the tie it settles, are
+  in alpineComponents/session-brief.js at resolveBranch.
+
+  The record is web-tools-private/sessions/**.json (its README is the schema).
+  The store is private, so #gh= and #id= read through the viewer's stored token
+  and a tokenless browser gets nothing; #gz= is the fallback that needs none.
+
+  What the page is NOT: a transcript. A record is a bounded capture, and the
+  bounds are real (prompts at 400 characters, prose at 8 KB a turn, result
+  bodies at 1 to 2 KB, receipts and Reads dropped by policy). session-render.js
+  states each gap in the deck's first card rather than letting an absence read
+  as a quiet session. Nothing here reconstructs what was never captured.
+
+  ?use=<branch|tag|sha> chooses the version of the library (lib/start.js).
+-->
 <style>
   [x-cloak]{display:none!important}
 </style>
@@ -171,6 +120,11 @@
     <div class="alert alert-warning" x-text="err"></div>
   </div>
 
+  <div x-show="noToken && !target && !busy" role="alert" class="m-4 alert alert-warning text-base">
+    <span>The session store is private; this browser has no GitHub token saved.</span>
+    <a class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+  </div>
+
   <div x-show="!target && !busy && recent.length" class="flex flex-col py-2" data-at="recent">
     <span class="px-4 pb-1 text-sm font-semibold">Newest sessions</span>
     <template x-for="s in recent" :key="s.id">
@@ -200,14 +154,12 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('sessionPage', () => ({
-      input: '', target: null, busy: true, err: '', shown: '', left: '', deck: null, recent: [],
+      input: '', target: null, busy: true, err: '', shown: '', left: '', deck: null, recent: [], noToken: false,
       // Whether this PAGE sits in an iframe (a toss). Not handed to the brief;
       // it decides only whether a named session opens in the takeover.
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
       async init(){
-        // Before anything reads window.sessionRender: Alpine booted inside the
-        // pre-build's import, so this page's own chain has not run yet.
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/session', { model: /* view-model */ {
           shape: 'record', row: "One recorded session, the one the page's address names, with its exchanges, topics, calls, branches and files.",
@@ -243,11 +195,17 @@
         const t = this.resolve();
         if (!t) {
           this.busy = false;
-          this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/session.html', why: 'The newest sessions are not listed' }); return []; });
-          return;
+          // A token saved in another tab comes without a reload (lib/gh-auth.js).
+          addEventListener('web-tools:token-changed', () => { if (this.noToken) this.list(); });
+          return this.list();
         }
         this.input = t.label || '';
         await this.open(t);
+      },
+      async list(){
+        this.noToken = !window.GH.token();
+        if (this.noToken) return;
+        this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/session.html', why: 'The newest sessions are not listed' }); return []; });
       },
 
       // What names the session on screen, so a new address can be told apart
@@ -292,6 +250,7 @@
                           'calls', 'views', 'files'].includes(pane) ? { pane } : {}),
                      ...(Number.isInteger(card) ? { start: card } : {}),
                      ...(turn >= 1 ? { turn, ...(file >= 1 ? { file } : {}) } : {}),
+                     ...(pick('at') ? { at: pick('at') } : {}),
                      ...(find ? { find } : {}),
                      ...(nowRef ? { nowRef } : {}) };
         const gz = pick('gz');

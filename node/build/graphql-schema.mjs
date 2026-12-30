@@ -22,6 +22,7 @@
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { isMain, repoRoot as root } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 import {
   parse, buildSchema, validate, print,
   TypeInfo, visit, visitWithTypeInfo, getNamedType,
@@ -217,7 +218,7 @@ async function main() {
   const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
   if (check) {
     if (current === text) { console.log(`up to date: ${path.relative(root, OUT)}`); return; }
-    die(`${path.relative(root, OUT)} is behind lib/gh-fetch.js. Run: npm run graphql-schema`);
+    die(behind(path.relative(root, OUT), { sources: ['lib/gh-fetch.js', SCHEMA_URL], command: 'npm run graphql-schema' }));
   }
   mkdirSync(path.dirname(OUT), { recursive: true });
   writeFileSync(OUT, text);

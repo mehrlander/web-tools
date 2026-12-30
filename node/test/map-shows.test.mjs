@@ -229,10 +229,10 @@ claude-code|Fetch|connector|Gets a page|2.0|2026-01-05|changelog-mention|https:/
   'docs/harness-limits.csv': table(`harness|name|subject|summary|arrived|checked|retired|basis|evidence|prose
 claude-code|big-output|Bash|A long output is cut|2025-05-01|2025-06-01||observed|docs/a.md|docs/a.md#cut
 claude-code|slow-start|Bash|It starts slowly|2025-02-01|2025-02-01|2025-09-01|observed|docs/a.md|`) });
-const TYPES = { ...hub({ 'docs/document-types.csv': table(`type|kind|zone|title|gloss|unit|properties|held_in|contract|check
+const CLASSES = { ...hub({ 'docs/document-classes.csv': table(`class|family|zone|title|gloss|unit|properties|held_in|contract|check
 memo|talk||Memo|Says one thing.|file|to;from|||
 map|place||Map|Shows a place.|file||||
-log|talk|stream|Log|One line a day.|entry||||`), 'docs/document-kinds.csv': 'kind,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
+log|talk|stream|Log|One line a day.|entry||||`), 'docs/document-families.csv': 'family,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
   [REGISTRY + ':data/documents/tree.json']: 404, [REGISTRY + ':data/documents/paths.csv']: 404 };
 const GLOSS = hub({ 'docs/glossary/terms.csv': table(`term|general|variants|cf|note
 kiln|qualify|oven;stove|clay|Hot.
@@ -309,9 +309,9 @@ attic|The attic|up the stairs|mehrlander/den:a.json|a list|outpost|daily|mehrlan
   'docs/account-skills.csv': 'name,origin\n', 'skills/manifest.csv': 'name,group,description\nant,web,Carries a crumb.\n' }),
   [REGISTRY + ':state/configs.json']: { repos: { [HOME]: { config: { estate: true, order: 1, note: 'Where it is kept.', projects: [{ path: 'projects/shed', label: 'Shed' }], research: [{ path: 'research/gold.md', label: 'Gold', kind: 'probe' }], landing: 'index.html' }, align: { marketplace: true, plugins: ['portable@web-tools'], conventionsWired: false, verdict: 'partly' } },
     'mehrlander/yard': { config: { estate: true, order: 1 }, align: { marketplace: false, plugins: [], conventionsWired: true, verdict: 'behind' } } } } };
-const PLACED = { ...TYPES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,type\na/*,memo\nb/*,map\n',
+const PLACED = { ...CLASSES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,class\na/*,memo\nb/*,map\n',
   [REGISTRY + ':data/documents/tree.json']: { repos: ['web-tools', 'home'], near: { talk: { example: 'a note to a friend', near_miss: 'a chart of the hall (Places)' } },
-    types: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
+    classes: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
 test('Peeves lists the active ones by area, the area with most sessions first, and a merged one counts in the entry it joined', async () => {
   const m = await see('peeves', PEEVES);
   await m.reads(`4 peeves and 1 more marked guidance [Peeves by area, each as wide as its sessions] ... Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions] ... Code [Slow start, ~3 sessions] [Zebra order, ~3 sessions]
@@ -547,7 +547,13 @@ test('Registries counts its gaps and groups the tables by what their key is, eac
   await m.done();
   const d = await see('data', REGS);
   await d.reads(`6 tables Registries 4 ... All columns 16 ... id 2 label 1 locator 3 ... value 3 ... undeclared 7
-    docs 4 tables docs.csv ... glaze.csv ... kiln.csv ... pots.csv ... data 2 tables csv-census.csv 4 rows not a registry path rows columns bytes headers loose.csv 7 rows not a registry only`);
+    docs 4 tables docs.csv ... glaze.csv ... kiln.csv ... pots.csv ... data 2 tables csv-census.csv 4 rows not a registry path rows columns bytes headers [The other 2 columns] +2 loose.csv 7 rows not a registry only`);
+  // A narrow pane shows the key and what fits beside it, and the count unfolds the rest.
+  const census = d.part.tableAll.find((t) => t.name === 'csv-census.csv'), folded = () => [...d.part.tableFold(census)].map((i) => census.cols[i].name);
+  assert.deepEqual(folded(), ['bytes', 'headers']);
+  d.el.querySelector('[data-table="' + census.path + '"] [data-cols-more]').click();
+  await until(() => !folded().length, 'the columns unfolded');
+  await d.reads('headers [Fewer columns] fewer');
   d.type('threw');
   await d.reads('1 of 6 table ... pots.csv');
   await d.done();
@@ -555,12 +561,19 @@ test('Registries counts its gaps and groups the tables by what their key is, eac
 
 test('Watch shows each way in by machine, the public files by their marks and the addresses by domain', async () => {
   const m = await see('watch', WATCH, { token: true });
-  await m.reads(`All 2 undecided 1 accepted 1 ... Lenovo Anyone Text that reaches it: A note A ping errand Any command accepted Fine by me ... GitHub's runners undecided 1 A stranger A fork A wasted hour`);
+  await m.reads(`All 2 undecided 1 accepted 1 ... Local computer Anyone Text that reaches it: A note A ping errand Any command accepted Fine by me ... GitHub-hosted runner undecided 1 A stranger A fork A wasted hour`);
   await m.done();
   const p = await see('public', WATCH, { token: true });
   await p.reads(`2 files web-tools, scanned 3 days ago at main Marked 2 Private repo 1 Address 1 Last 30 days 2 Images 1 All 4 docs 2 ... a.md not on main now [Private repo] home, den, lab +1 ... old.md not on main now [Address] Ann@x.test`);
+  const docs = () => p.el.querySelector('[data-watch-folder="docs"] button');
+  docs().click();
+  await until(() => docs().getAttribute('aria-expanded') === 'false', 'the folder closed');
+  p.type('old');
+  await until(() => docs().getAttribute('aria-expanded') === 'true', 'a search opens every folder, one the reader closed too');
+  p.type('');
   await p.button('All');
   await p.reads('4 files ... (root) 1 ... docs 3');
+  assert.equal(docs().getAttribute('aria-expanded'), 'false', 'All opens on its folders');
   await p.done();
   const n = await see('names', WATCH, { token: true });
   await n.reads(`3 addresses Scanned 3 days ago [Repository] All 3 home 3 web-tools 1 [Domains] x.test [2 addresses] 2 [Public] web-tools home a.test [1 address] 1 home
@@ -654,12 +667,16 @@ test('Pages puts the coded pages in sections by job, and a code or a warning lea
 });
 test('Writers draws each writer by its machine, and a pick or a question says what starts it and where its changes go', async () => {
   const m = await see('set', SET);
-  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box ... You, An event, A page, The clock Local copy In a browser [Person] A page The clock Working branch, main`);
+  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box ... You, An event, A page, The clock Local copy Browser or unspecified [Person] A page The clock Working branch, main`);
   await m.tap('[data-part="item"]', 'The clock');
   await m.reads(`The clock [Code decided what the commit contains, with no model deciding.] Process Claude docs/clock.md Ticks once a day. Writes with The one key, committing as Keyholder Starts A page , A box ... In the Writes view Authored, the residual`);
   await m.reads('Changes on main directly (docs/direct-to-main.csv) ticks ticks/*.md');
   await m.button('A box');
   await m.reads('A box ... Agent docs/box.md Works in a box. ... Started by A page , The clock');
+  // The ends are the columns' heads, and a strip of chips where there are no columns.
+  m.el.querySelector('[data-at="set-ends"] button:last-child').click();
+  await until(() => m.part.writersPick === 'dest:main', 'the writers that land on main');
+  assert.deepEqual(m.all('[data-part="item"]').filter((r) => !/max-3xl:hidden/.test(r.className)).map((r) => words(r).match(/The clock|A box|A page/)[0]).sort(), ['A page', 'The clock']);
   await m.tap('[data-intent="late"]');
   await m.reads('The clock ... only at night');
   // own way: a step off the path is dimmed, and nothing else on the row says so.
@@ -697,7 +714,7 @@ test('Projects, Probes, Routes, Distribution and Outposts tell what each reposit
   await r.reads(`web-tools Plugin package 2 skills 1 directory Enabled in 1 repositories Fetched live 2 documents Adopt once 1 document On demand 1 script Plugin enabled · 1 home [Private] Plugin not enabled · 1 yard [Private] No record · 1 den [Private]
     Plugin package Copied with the installed plugin. A skill is typed as /portable:<name>. Open in Distribution 2 skills zebra ant 1 directory Hooks`);
   await r.tap('[data-reach-route="live"]');
-  await r.reads('No record · 1 den [Private] Fetched live Read from the hub when the convention is needed. Open in Distribution 2 documents docs/STYLE.md Live');
+  await r.reads('No record · 1 den [Private] Fetched live Read from the hub when the convention is needed. Takers not recorded Open in Distribution 2 documents docs/STYLE.md Live');
   await r.done();
   const d = await see('distribution', CONFIGS, { token: true });
   await d.reads(`7 artifacts [Artifact type] Document 3 Skill 2 Directory 1 Script 1 ... Plugin package [Plugin package, Skill, 2] [Plugin package, Directory, 1] 3 ... Fetched live [Fetched live, Document, 2] 2 ... Adopt once [Adopt once, Document, 1] 1 ... On demand [On demand, Script, 1] 1
@@ -706,13 +723,13 @@ test('Projects, Probes, Routes, Distribution and Outposts tell what each reposit
   await d.reads('3 of 7 artifacts ... Fetched live 2 ... Adopt once 1');
   await d.done();
   const o = await see('outposts', CONFIGS, { token: true });
-  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] out the back [The home repository] home Last reading [Not compared here] Not read you report weekly Declared home:projects/shed/data/o.json Observed a copy pasted in Check lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
-    The attic ... up the stairs [The den repository] den Last reading [Not compared here] Not read reports itself daily Declared den:a.json`);
+  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] Last reading [Not compared here] Not read out the back [The home repository] home [Not compared here] Not read you report weekly Declared, Observed, Check, Record Declared home:projects/shed/data/o.json Observed a copy pasted in Check lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
+    The attic ... up the stairs [The den repository] den [Not compared here] Not read reports itself daily Declared, Observed, Check, Record Declared den:a.json`);
   await o.done();
 });
 
-test('Types counts the documents of each type by repository, and a pick lists them, the archived ones last', async () => {
-  const m = await see('types', PLACED, { host: 'docs', token: true });
+test('Classes counts the documents of each class by repository, and a pick lists them, the archived ones last', async () => {
+  const m = await see('classes', PLACED, { host: 'docs', token: true });
   await m.reads(`Garden ... Places Where things are. Map Shows a place. ... Talk What was said. Memo [archived] 1 Says one thing. [Memo in web-tools: 2] 2 [Memo in home: 0] 2 1 Log One line a day. [Log in web-tools: 0] [Log in home: 1] 1 1
     ... Beside the tree Unsorted [Unsorted in web-tools: 1] 1 [Unsorted in home: 0] 1`);
   await m.button('Talk');
@@ -935,35 +952,66 @@ const MANY = Array.from({ length: 30 }, (_, i) => String(30 - i).padStart(2, '0'
 const LISTS = { ...UFILES, [HUB + ':data/ui-units/units.csv']: csv([...UNITS, ...MANY.map((n) => ['web-tools:pages/n' + n, 'aaa1111', 'web-tools', '3', '', 'page', '', 'Note ' + n, '', 'pages/n' + n + '.html'])]),
   [HUB + ':data/ui-units/coded.csv']: csv([...CODED, ...MANY.map((n) => ['web-tools:pages/n' + n, 'tabs;lede', 'list', 'same', 'make', '', '', '', '', 'house', '', '', '', ''])]) };
 
-test('Model draws a page and what it holds, and a mark says what it is, its parts and the pages coded with it', async () => {
+test('Model lists its terms as a tree over their cards: a tap, a swipe and full screen move both', async () => {
   const m = await see('model', LISTS, { app: { goMapTab(t) { this.mapTab = t; } } });
-  await m.reads('Page [Also called chrome: how the reader chooses what the body shows] [Frame] Frame ... Collection a run of items › [one entry of the list] [Item] Item an object');
-  // The phone's list of the same marks, each with its sketch.
-  const phone = () => m.all('[data-at="model-list"] [data-part="item"]');
-  assert.deepEqual(phone().map((r) => r.textContent.replace(/\s+/g, ' ').trim().replace(/ 0$/, '')), ['Frame', 'Body', 'Object', 'Figure', 'Document', 'Fields', 'Tool',
-    'Collection', 'List', 'Card grid', 'Grid', 'Deck page', 'Item', 'Arrangement', 'List and detail', 'Header over swiper', 'Linked list and swiper', 'Source beside claim', 'Stacked lists', 'App split', 'Host']);
-  assert.deepEqual(phone().filter((r) => !r.querySelector('svg')?.childElementCount && !r.querySelector('span[aria-hidden="true"]')).map(words), [], 'a mark without its sketch');
-  const pressed = () => [...new Set(m.all('[data-node][aria-pressed="true"]').map((e) => e.getAttribute('aria-label')))];
-  const pick = (key) => m.tap(`[data-diagram] [data-node="${key}"]`);
+  await m.reads('Shell bars and buttons around a page Page has one pattern Pattern parts, arranged Single object List and detail ... Host Part objects, arranged Frame eleven controls List Detail ... Object in or over the page Simple Figure Document Fields Tool Collection of objects List Card grid Grid Deck page');
+  const root = await until(() => m.el.querySelector('[data-model-root]'), 'the strip');
+  const strip = await until(() => m.frame.stripAt(root), 'the cards');
+  // The rows in reading order: each has a card, and each card a row.
+  assert.deepEqual(m.all('[data-model-root] [data-row]').map((r) => r.dataset.row), [...strip.slides()].map((c) => c.id));
+  assert.deepEqual(m.all('[data-model-root] [data-row]:not([data-row^="level:"])').filter((r) => !r.querySelector('svg')?.childElementCount).map(words), [], 'a named term without its sketch');
+  const picked = () => m.all('[data-model-root] [aria-selected="true"]').map((r) => r.dataset.row);
+  const label = m.all('[role="treeitem"]').find((r) => words(r).startsWith('Shell'));
+  assert.deepEqual([label.hasAttribute('data-row'), label.getAttribute('aria-disabled')], [false, 'true'], 'Shell is a label');
+  const card = () => [...m.el.querySelectorAll('[data-model-card]')].find((c) => c.dataset.modelCard === m.part.modelSel);
+  const shows = async (key, text) => {
+    await until(() => m.part.modelSel === key && card(), key + ' picked');
+    await m.reads(text, card);
+    await until(() => picked().join() === key, key + ' marked alone in the tree');
+  };
+  const pick = (key) => m.tap(`[data-model-root] [data-row="${key}"]`);
+  await shows('level:pattern', 'the setup of a whole page');
+  assert.equal(m.address().term, undefined, 'the first card leaves the address alone');
   await pick('dim:frame');
-  await m.reads('Frame ... Dimension ... Tabs 32 ... Lede 31 Search box 1 Count chips 0');
-  assert.deepEqual(pressed(), ['Frame']);
-  await pick('part:item');
-  await m.reads('Part one entry of the list List 32 Card grid 0 List and detail 1 Linked list and swiper 0');
+  await shows('dim:frame', 'Eleven parts how the reader chooses ... Controls pages and tabs with it Tabs ... Lede ... Test: it names the rows ... 31 Search box ... 1 Count chips ... 0');
+  assert.equal(m.address().term, 'dim:frame');
+  await pick('level:collection');
+  await shows('level:collection', 'a run of items, each an object Items Object each item ... List 32 Card grid 0');
+  const lit = () => m.all('[data-model-root] [data-lit]').map((e) => e.dataset.row || e.dataset.modelGo);
+  const over = (el) => el.dispatchEvent(Object.assign(new window.Event('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
+  over(card().querySelector('[data-model-go="body:grid"]'));
+  assert.deepEqual([...new Set(lit())], ['body:grid'], 'the row and the chip of the term under the mouse');
+  assert.ok(lit().length > 1);
+  (await until(() => card().querySelector('[data-model-go="body:list"]'), 'the chip List')).click();
+  await shows('body:list', `Collection rows or entries, read by scanning
+    ... 32 pages and tabs hold this object alone Show on the Pages tab Map: Two Note 01 Note 02 Note 03 ... Note 23 and 8 more`);
+  // A swipe, once the strip has come to the card picked.
+  const track = card().closest('section').parentElement, at = strip.slides().findIndex((c) => c.id === 'body:list');
+  await until(() => track.scrollLeft === at * track.clientWidth, 'the strip at List');
+  track.scrollTo({ left: (at + 1) * track.clientWidth });
+  await shows('body:card-grid', 'one card per item ... 0 pages and tabs hold this object alone');
+  assert.equal(card().querySelector('[data-model-units]'), null, 'no way to pages there are none of');
+  // Full screen: a slide moves the list, and closing leaves the last card read.
+  m.el.querySelector('[data-model-root] [data-swipe-cards]').click();
+  await deckReads('Card grid');
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await until(() => picked().join() === 'body:grid', 'the row of the card slid to');
+  await deckShut();
+  await shows('body:grid', 'column headers');
   await pick('body:list');
-  await m.reads(`List ... Body rows or entries, read by scanning ... list the element that holds the items item one entry of the list group ... (optional) title
-    ... 32 pages and tabs coded with it Show on the Pages tab Map: Two Note 01 Note 02 Note 03 ... Note 23 and 8 more`);
-  assert.deepEqual(pressed(), ['List']);
-  await pick('body:figure');
-  await m.reads('Figure ... 0 pages and tabs coded with it');
-  await until(() => !/Show on the Pages tab/.test(words(m.el)), 'no way to pages there are none of');
-  await pick('body:list');
-  await m.button('Show on the Pages tab');
+  await shows('body:list', 'Show on the Pages tab');
+  card().querySelector('[data-model-units]').click();
   await m.reads('Job All 32');
+  // A link made to a term the tree had before opens the one that took its place.
   window.__app.mapTab = 'model';
-  await pick('dim:frame');
-  await m.tap('[data-at="model-code-frame:lede"]');
-  await m.button('Show on the Pages tab');
+  m.part.addressed({ term: 'part:item' });
+  await shows('level:collection', 'a run of items');
+  // A link to a control of the frame opens Frame's card at it.
+  window.__app.mapTab = 'model';
+  m.part.addressed({ term: 'frame:lede' });
+  await shows('dim:frame', 'Lede');
+  assert.match(words(await until(() => card().querySelector('[data-model-at]'), 'the control named')), /^Lede/);
+  card().querySelector('[data-model-units="frame:lede"]').click();
   await m.reads('Job All 31');
   await m.done();
 });
@@ -1008,6 +1056,13 @@ ready|k|w|session-start|x|||observe||none|on`), [REGISTRY + ':data/design/schedu
   assert.equal(task('often').querySelectorAll('path').length, 2, 'a tick at each start');
   await mark(m, chart, 'task:often');
   await markTip(m, 'often ... Lenovo · on ... Show in the list');
+  // A press between dots takes the nearest, and its card names the others in reach.
+  const at = (id, left) => task(id).querySelectorAll('circle').forEach((c) => { c.getBoundingClientRect = () => ({ left, top: 0, width: 20, height: 20 }); });
+  at('dawn', 0); at('weekly', 14);
+  task('weekly').dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: 14, clientY: 10 }));
+  await markTip(m, 'dawn ... weekly ... Show in the list');
+  m.el.querySelector('[data-node-near]').click();
+  await markTip(m, 'weekly ... dawn ... Show in the list');
   // A Tuesday: the weekly task leaves the chart, its key and the list.
   m.part.schedDate = '2026-12-29';
   await m.reads('Tuesday, 3 tasks ... on 3 ... GitHub Actions 1');
@@ -1085,6 +1140,15 @@ snow|yes|||`), 'docs/glossary/stats.csv': 'term,uses,files,areas,marked,importan
   await g.reads('kiln [beside] bowl clay rain [beside] snow');
   assert.deepEqual(g.all('[data-diagram="map-glossary-beside"] [role="group"] > div').map(words), ['kiln [beside] bowl clay', 'rain [beside] snow'], 'each term with those to read beside it');
   assert.match(await scrollsTo(() => mark(g, 'map-glossary-beside', 'clay')), /clay .*wet earth/);
+  // On a phone the same tap leaves that box's terms, the one tapped first, until its chip is pressed.
+  const wide = window.innerWidth, terms = () => g.all('[data-gloss-term]').map((e) => e.dataset.glossTerm);
+  Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+  try {
+    await mark(g, 'map-glossary-beside', 'clay');
+    await until(() => terms().join() === 'clay,kiln,bowl', 'the box alone').catch(() => assert.deepEqual(terms(), ['clay', 'kiln', 'bowl']));
+    await g.tap('[data-gloss-set]');
+    await until(() => terms().length === 5, 'every term again');
+  } finally { Object.defineProperty(window, 'innerWidth', { value: wide, configurable: true }); }
   await g.done();
 });
 
@@ -1122,4 +1186,34 @@ test('a policy backed by the writing rules draws each rule of the document in th
   await until(figure, 'the figure');
   assert.match(one([...figure().querySelectorAll('text')].map((e) => e.textContent).join(' ')), /Reach 1 Name it 2 Hold on Weight 3 Weigh it$/);
   await m.done();
+});
+
+// jsdom lays nothing out, so each box is given its place: a pane 700px tall
+// whose content ends in 32px of padding, and a strip `over` px down it.
+test('A strip takes what the pane has left under a notice that arrives late, down to the pane\'s end', async () => {
+  const seen = [], RO = window.ResizeObserver;
+  window.ResizeObserver = class { constructor(fn) { this.fn = fn; } observe(el) { seen.push([el, this.fn]); } disconnect() {} };
+  const m = await see('peeves', PEEVES);
+  try {
+    const pane = document.body.appendChild(document.createElement('div'));
+    pane.dataset.mapPane = '';
+    pane.innerHTML = '<div style="padding-bottom: 32px"><section><div></div></section></div>';
+    const root = pane.querySelector('section > div');
+    let over = 100;
+    root.getBoundingClientRect = () => ({ top: over });
+    root.getClientRects = () => [1];
+    Object.defineProperty(pane, 'clientHeight', { value: 700 });
+    const now = () => [root.style.height, root.style.marginBottom];
+    m.frame.fitOnResize(root, 320);
+    assert.deepEqual(now(), ['600px', '-32px'], 'to the end of the pane, over its padding');
+    const heard = seen.filter(([el]) => el === pane || pane.contains(el));
+    assert.ok(heard.some(([el]) => el === pane.firstElementChild), 'what the pane holds is watched');
+    over = 196;
+    heard[0][1]();
+    await until(() => now()[0] === '504px', 'the notice to take its height from the strip');
+    over = 500;
+    heard[0][1]();
+    await until(() => now()[0] === '320px', 'the least height it takes');
+    pane.remove();
+  } finally { window.ResizeObserver = RO; await m.done(); }
 });

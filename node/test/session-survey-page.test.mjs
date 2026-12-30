@@ -169,6 +169,13 @@ test('a step card lists the items it closes, each one a link to its card', async
   assert.ok(card.querySelector('a[href="https://github.com/o/r/pull/1"]'), 'the action keeps its link');
 });
 
+test('a row under the pointer marks the links to it in the card', async () => {
+  const link = doc.querySelector('#detail [data-card="N1"] [data-goto="I3"]'), row = list().querySelector('[data-row="I3"]');
+  const over = (type) => row.dispatchEvent(new window.MouseEvent(type, { bubbles: true }));
+  over('mouseover'); assert.ok(link.hasAttribute('data-hot'));
+  over('mouseout'); assert.ok(!link.hasAttribute('data-hot'));
+});
+
 test('the grading control toggles on the card and saves nothing', async () => {
   click(list().querySelector('[data-row="I1"]'));
   await shown('I1');

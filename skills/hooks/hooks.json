@@ -161,6 +161,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/partial-fetches.py\"",
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PreToolUse": [

@@ -79,13 +79,6 @@
     return (await from.get(a ? a.path : spec)).text;
   };
 
-  const PROVIDERS = {
-    claude:  'badge-primary',
-    chatgpt: 'badge-success',
-    gemini:  'badge-info',
-    kimi:    'badge-warning',
-  };
-
   window.app = () => ({
     env: null, error: '', q: '', active: [], copied: false, example: false, saved: [],
 
@@ -136,8 +129,6 @@
           .map(f => ({ name: f.name.replace(/\.json$/, '').replace(/-/g, ' '), href: `?src=${encodeURIComponent(`${at}@main:${f.path}`)}` }));
       } catch (e) { noted(e, 'The saved searches are not listed'); }
     },
-
-    providerBadge: p => PROVIDERS[String(p || '').toLowerCase()] || 'badge-ghost',
 
     // ── filtering: facet chips ∩ search text ──
     // Chips of one kind widen the list and the two kinds narrow each other. A
@@ -240,7 +231,7 @@
   await gh.load('alpine-bundle.js');
 </script>
 </head>
-<body class="min-h-screen bg-base-200">
+<body class="min-h-dvh bg-base-200">
 <div x-data="app()" class="mx-auto px-4 py-8">
 
   <!-- error. GitHub answers 404 (not 401) for a private repo fetched with
@@ -267,9 +258,8 @@
             <a :href="s.href" class="btn btn-sm font-normal shrink-0" x-text="s.name"></a>
           </template>
         </div>
-        <p class="text-xs mb-1 flex items-center gap-2"><span class="opacity-70">Chat search</span>
-          <span x-show="example" class="badge badge-warning badge-sm text-base-content">Example, not from the archive</span></p>
-        <h1 class="text-[1.35rem] leading-tight font-bold tracking-tight" x-text="env.query || 'Results'"></h1>
+        <span x-show="example" class="badge badge-warning badge-sm mb-1 text-base-content">Example, not from the archive</span>
+        <h1 class="text-xl leading-tight font-bold tracking-tight" x-text="env.query || 'Results'"></h1>
         <p class="text-xs opacity-70 mt-1" x-show="env.generated && !example" x-text="env.generated"></p>
       </header>
 
@@ -278,37 +268,40 @@
         <div x-init="mountNarrative($el)"></div>
       </section>
 
-      <!-- filter bar -->
-      <div class="flex flex-wrap items-center gap-2 mb-3">
-        <label class="input input-sm input-bordered flex items-center gap-2 flex-1 min-w-52 bg-base-100">
+      <!-- filter bar, which stays while the cards pass under it: the words, the
+           count and the copies, then a line of chips for each kind of facet -->
+      <div data-filters class="sticky top-0 z-20 -mx-4 mb-3 bg-base-200 px-4 py-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="input input-sm input-bordered flex items-center gap-2 flex-1 min-w-52 max-sm:min-w-32 bg-base-100">
           <i class="ph ph-magnifying-glass opacity-40"></i>
           <input type="search" class="grow text-sm" placeholder="Filter these results…" x-model="q">
         </label>
-        <span class="font-mono text-xs opacity-70 tabular-nums whitespace-nowrap"
+        <span class="font-mono text-xs opacity-70 tabular-nums whitespace-nowrap text-right"
+              :style="`min-width:${2 * String((env.results||[]).length).length + 10}ch`"
               x-text="`${results.length} of ${(env.results||[]).length} chats`"></span>
         <!-- copy-out: serialize the filtered set to markdown. The point of a
              search result is something to carry off, not just browse. -->
         <div class="flex items-center gap-1">
-          <button class="btn btn-sm btn-ghost gap-1.5" @click="doCopy()" :disabled="!results.length"
+          <button class="btn btn-sm btn-ghost gap-1.5 max-sm:btn-square" @click="doCopy()" :disabled="!results.length"
                   :data-title-tip="`Copy ${window.plural(results.length, 'chat')} as markdown`">
             <i class="ph text-[15px]" :class="copied ? 'ph-check text-success' : 'ph-copy'"></i>
-            <span x-text="copied ? 'Copied' : 'Copy'"></span>
+            <span class="max-sm:sr-only sm:w-12 sm:text-left" x-text="copied ? 'Copied' : 'Copy'"></span>
           </button>
-          <button class="btn btn-sm btn-ghost gap-1.5" @click="download()" :disabled="!results.length"
+          <button class="btn btn-sm btn-ghost gap-1.5 max-sm:btn-square" @click="download()" :disabled="!results.length"
                   data-title-tip="Download the filtered set as markdown">
             <i class="ph ph-download-simple text-[15px]"></i>
-            <span>.md</span>
+            <span class="max-sm:sr-only">.md</span>
           </button>
         </div>
       </div>
 
       <!-- facet chips -->
-      <div x-show="facetRows.length" class="flex flex-wrap gap-x-6 gap-y-1.5 mb-5">
+      <div x-show="facetRows.length" class="mt-2 grid gap-1.5">
         <template x-for="g in facetRows" :key="g.label">
-          <div data-facet-row class="flex flex-wrap items-center gap-1.5">
-            <span class="text-sm opacity-70" x-text="g.label"></span>
+          <div data-facet-row class="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+            <span class="w-16 shrink-0 text-sm opacity-70" x-text="g.label"></span>
             <template x-for="f in g.facets" :key="f.id">
-              <button class="btn btn-sm sm:btn-xs gap-1.5 font-normal" :aria-pressed="String(active.includes(f.id))"
+              <button class="btn btn-sm sm:btn-xs shrink-0 gap-1.5 font-normal" :aria-pressed="String(active.includes(f.id))"
                       :class="active.includes(f.id) ? 'btn-neutral' : 'btn-ghost bg-base-100 border border-base-300'"
                       :data-title-tip="f.note || ''"
                       @click="toggleFacet(f.id)">
@@ -319,6 +312,7 @@
           </div>
         </template>
       </div>
+      </div>
 
       <!-- result cards -->
       <div class="space-y-4">
@@ -328,9 +322,9 @@
               <!-- Read keeps the card's top right corner, whatever the title's length. -->
               <div class="flex items-start gap-2">
                 <div class="grow min-w-0">
-                  <h2 class="font-semibold text-[0.98rem] leading-snug" x-text="r.title"></h2>
+                  <h2 class="font-semibold text-base leading-snug" x-text="r.title"></h2>
                   <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-sm">
-                    <span class="badge badge-sm" :class="providerBadge(r.provider)" x-text="r.provider"></span>
+                    <span class="badge badge-sm badge-ghost" x-text="r.provider"></span>
                     <span class="tabular-nums" x-text="r.date"></span>
                     <span x-show="example" class="badge badge-warning badge-sm text-base-content">example</span>
                   </div>
@@ -345,10 +339,10 @@
                 <a x-show="blobUrl(r)" :href="blobUrl(r)" target="_blank" rel="noopener"
                    class="btn btn-ghost btn-sm shrink-0 px-1.5 opacity-70"
                    data-title-tip="Source in the archive" aria-label="Source in the archive">
-                  <i class="ph ph-github-logo text-sm"></i>
+                  <i class="ph ph-arrow-square-out text-sm"></i>
                 </a>
               </div>
-              <p class="text-[0.83rem] opacity-70 mt-1" x-show="r.relevance" x-text="r.relevance"></p>
+              <p class="text-sm mt-1" x-show="r.relevance" x-text="r.relevance"></p>
               <div class="flex flex-wrap gap-1 mt-1.5" x-show="(r.tags||[]).length">
                 <template x-for="t in r.tags" :key="t">
                   <button class="btn btn-xs max-sm:btn-sm font-normal hover:text-primary" @click="q = t" :aria-label="'Filter by ' + t"><i class="ph ph-funnel opacity-60"></i><span x-text="t"></span></button>

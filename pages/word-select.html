@@ -136,15 +136,6 @@ button:disabled { color: var(--muted); opacity: .5; cursor: default; }
   button:not(:disabled):hover { background: var(--hover); border-color: var(--accent); }
 }
 
-.hint {
-  flex: 0 0 auto;
-  padding: 5px max(12px, env(safe-area-inset-left));
-  border-bottom: 1px solid var(--line);
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.hint[hidden] { display: none; }
-
 /* ---- reading pane ------------------------------------------------------- */
 
 .pane {
@@ -164,8 +155,8 @@ button:disabled { color: var(--muted); opacity: .5; cursor: default; }
   margin: 0;
   padding: 12px max(14px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   max-width: 46rem;
-  font-size: 17px;
-  line-height: 1.75;
+  font-size: 20px;
+  line-height: 1.6;
   hyphens: none;
 }
 #doc p { margin: 0 0 .85em; }
@@ -242,12 +233,10 @@ button:disabled { color: var(--muted); opacity: .5; cursor: default; }
 
 <header class="bar">
   <h1>Word Select</h1>
-  <span class="stat" id="stat">no selection</span>
+  <span class="stat" id="stat">Tap a word, or hold and drag</span>
   <button id="copy" disabled>Copy</button>
   <button id="clear" disabled>Clear</button>
 </header>
-
-<div class="hint" id="hint">Tap a word to select it. Hold and drag to extend. Drag a pin to adjust.</div>
 
 <main class="pane" id="pane">
   <div class="content" id="content">
@@ -285,7 +274,6 @@ const pane = document.getElementById('pane');
 const content = document.getElementById('content');
 const pinLayer = document.getElementById('pins');
 const menu = document.getElementById('menu');
-const hint = document.getElementById('hint');
 const statEl = document.getElementById('stat');
 const copyBtn = document.getElementById('copy');
 const clearBtn = document.getElementById('clear');
@@ -417,7 +405,7 @@ function paintStat() {
     if (i === 0 || owner[i - 1] !== owner[i]) spans++;
   }
   statEl.textContent = n === 0
-    ? 'no selection'
+    ? 'Tap a word, or hold and drag'
     : `${n} word${n === 1 ? '' : 's'} in ${spans} span${spans === 1 ? '' : 's'}`;
   copyBtn.disabled = clearBtn.disabled = ranges.length === 0;
 }
@@ -504,7 +492,6 @@ function beginDrag(anchor, focus, pinEdge) {
   drag = { anchor, focus, pin: pinEdge || null };
   pane.classList.add('dragging');
   hideMenu();
-  hint.hidden = true;
   if (!pinEdge && navigator.vibrate) navigator.vibrate(8);
   paint();
   autoScroll();
@@ -638,7 +625,6 @@ function tap(e) {
     showMenu(ri, words[i]);             // an existing selection offers actions, unchanged
   } else {
     hideMenu();
-    hint.hidden = true;
     addRange({ a: i, b: i });
     paint();
   }

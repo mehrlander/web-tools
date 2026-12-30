@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stepwise</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js',
+    'kits/guide-render.js', 'kits/md-diff.js', 'kits/csv.js', 'kits/title-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
@@ -88,30 +95,6 @@
   takes them back to the start and brings them in one at a time; the arrows
   there, a swipe on the detail and the arrow keys move by step.
 -->
-<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  try {
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-  } catch (e) {
-    // The library says what else did not load (lib/gh-auth.js), once it is here.
-    document.body.innerHTML = '<p role="alert" class="mx-4 my-8 font-sans text-base"> <button onclick="location.reload()">Reload</button></p>';
-    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
-    throw e;
-  }
-  try {
-    await gh.load('kits/gz-payload.js');    // the #gz= codec
-    await gh.load('kits/swipe-deck.js');    // the track
-    await gh.load('kits/drag-splitter.js');    // the seams between list and detail
-    await gh.load('kits/linked-swiper.js'); // the list over the detail
-    await gh.load('kits/guide-render.js');  // Markdown to HTML
-    await gh.load('kits/md-diff.js');       // the redline
-    await gh.load('kits/csv.js');           // skills/peeves/peeves.csv
-    await gh.load('kits/title-tip.js');     // a peeve pill's name and sentence
-  } finally { window.__depsDone(); }
-</script>
 <script>
 document.addEventListener('alpine:init', () => {
   const tokenNow = () => window.GH.token();
@@ -144,12 +127,12 @@ document.addEventListener('alpine:init', () => {
     panel: { badge: 'badge-neutral', icon: 'ph-users-three', dot: 'bg-neutral' },
   };
   // A panel's speakers, each a hue of its own in roster order: theme hues the
-  // critic, the proxy and the owner do not hold.
+  // critic, the proxy, the owner and a changed answer do not hold.
   const VOICES = [
     { av: 'bg-primary text-primary-content', say: 'bg-primary/10', edge: 'border-primary' },
     { av: 'bg-accent text-accent-content', say: 'bg-accent/10', edge: 'border-accent' },
-    { av: 'bg-success text-success-content', say: 'bg-success/10', edge: 'border-success' },
     { av: 'bg-neutral text-neutral-content', say: 'bg-base-200', edge: 'border-neutral' },
+    { av: 'border border-base-content', say: 'border border-base-300', edge: 'border-base-content' },
   ];
   // A panel step's payload: a roster of `- **TW**, role: what they do` lines,
   // then turns, each a paragraph opening `**TW:**`.
@@ -502,7 +485,7 @@ document.addEventListener('alpine:init', () => {
     // someone else.
     quotation(owner) {
       const fig = h('figure', 'rounded-box border-l-4 border-info bg-base-200 py-3');
-      const host = h('div', 'prose !max-w-none [--rl-wash:8%] px-4 text-base-content/80');
+      const host = h('div', PROSE + ' px-4 text-base-content/80');
       fig.append(icon('ph-quotes text-lg text-info px-4 block'), host);
       if (owner) {
         const cap = h('figcaption', 'px-4 pt-1 flex items-center gap-1.5 text-sm text-base-content/70');
@@ -515,7 +498,7 @@ document.addEventListener('alpine:init', () => {
     folded(st, body) {
       const d = h('details', 'group mx-4 sm:mx-8 mb-4 rounded-box border border-base-300');
       const sum = h('summary', 'list-none [&::-webkit-details-marker]:hidden cursor-pointer px-4 py-2 flex items-center gap-2 text-sm text-base-content/70');
-      sum.append(icon('ph-caret-right transition-transform group-open:rotate-90'), icon(STAGE[st].icon), STAGE[st].label);
+      sum.append(icon('ph-caret-down transition-transform group-open:rotate-180'), icon(STAGE[st].icon), STAGE[st].label);
       const inner = h('div', 'border-t border-base-300 p-2');
       inner.append(body);
       d.append(sum, inner);
@@ -567,11 +550,28 @@ document.addEventListener('alpine:init', () => {
         b.append(icon(a.icon), a.label);
         meta.append(b);
       }
-      box.append(meta, h('p', 'm-0! text-lg leading-7', c.payload || ''));
+      box.append(meta, h('p', 'm-0! text-xl leading-8', c.payload || ''));
       if (c.rationale) {
-        // Two lines at rest; a tap reads the rest.
-        const why = h('p', 'm-0! text-lg leading-7 text-base-content/60 line-clamp-2 cursor-pointer', c.rationale);
-        why.addEventListener('click', () => why.classList.toggle('line-clamp-2'));
+        // Two lines at rest; the caret, shown where there is more, reads the rest.
+        const why = h('button', 'grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-2 text-left text-xl leading-8 text-base-content/60');
+        const text = h('span', 'line-clamp-2', c.rationale), caret = icon('ph-caret-down invisible pb-1.5 text-base');
+        why.type = 'button'; why.tabIndex = -1;
+        why.append(text, caret);
+        let open = false;
+        new ResizeObserver(() => {
+          const more = open || text.scrollHeight > text.clientHeight + 1;
+          caret.classList.toggle('invisible', !more);
+          for (const k of ['cursor-pointer', 'hover:text-primary']) why.classList.toggle(k, more);
+          why.tabIndex = more ? 0 : -1;
+          if (more) why.setAttribute('aria-expanded', open); else why.removeAttribute('aria-expanded');
+        }).observe(text);
+        why.addEventListener('click', () => {
+          if (!why.hasAttribute('aria-expanded')) return;
+          open = !open;
+          text.classList.toggle('line-clamp-2', !open);
+          caret.classList.replace(...(open ? ['ph-caret-down', 'ph-caret-up'] : ['ph-caret-up', 'ph-caret-down']));
+          why.setAttribute('aria-expanded', open);
+        });
         box.append(why);
       }
       return box;
@@ -709,7 +709,7 @@ document.addEventListener('alpine:init', () => {
         node.classList.add('my-3', 'hidden');
         built.push({ c, node, marks });
         node.addEventListener('click', e => {
-          if (e.target.closest('a, [data-title-tip]') || !marks.length) return;
+          if (e.target.closest('a, [aria-expanded], [data-title-tip]') || !marks.length) return;
           marks[0].scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
           flash(marks, review(c).on);
         });
@@ -770,7 +770,7 @@ document.addEventListener('alpine:init', () => {
         const r = roster.find(x => x.who === t.who) || { who: t.who };
         const v = voice(t.who), last = k === turns.length - 1 && turns.length > 1;
         const line = h('div', 'grid grid-cols-[auto_minmax(0,1fr)] gap-2 items-start hidden');
-        const say = h('div', `${PROSE.replace('prose-xl', 'prose-lg')} ${v.say} rounded-box rounded-tl-sm px-3 py-2` + (last ? ` border-2 ${v.edge}` : ''));
+        const say = h('div', `${PROSE} ${v.say} rounded-box rounded-tl-sm px-3 py-2` + (last ? ` border-2 ${v.edge}` : ''));
         say.innerHTML = this.html(t.text);
         line.append(avatar(r, 'w-8 h-8'), say);
         talk.append(line);
@@ -835,7 +835,7 @@ document.addEventListener('alpine:init', () => {
 </script>
 </head>
 <body class="bg-base-100 text-base-content">
-<div x-data="stepwise()" class="fixed inset-x-0 top-0 bottom-[var(--deck-bottom,0px)] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+<div x-data="stepwise()" class="h-[calc(100dvh-var(--deck-bottom,0px))] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
 
   <header class="border-b border-base-300 px-4 py-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
     <i class="ph ph-stairs text-xl"></i>

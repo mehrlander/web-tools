@@ -99,6 +99,10 @@ test('Release keeps what an earlier line of the hold decided, shown and unshown'
   m.done();
 });
 
+test('an inquiry among the materials opens its page, whichever form its path names', () => {
+  for (const x of ['md', 'json']) assert.match(window.UserCallForm.linkOf({ kind: 'file', ref: 'mehrlander/web-tools-private@main:inquiries/tiles-ab12cd.' + x }).href, /pages\/inquiry\.html#id=tiles-ab12cd$/, x);
+});
+
 test('a material asked for twice at once is one read both wait for; one that fails says so and is read again', async () => {
   const F = window.UserCallForm, peek = F.linkOf({ kind: 'file', ref: 'me/widget@main:notes.txt' }).peek;
   gh.files['me/widget:notes.txt'] = 500;

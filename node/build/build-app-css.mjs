@@ -38,12 +38,13 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { isMain, repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 import { readLf } from './bundle-text.mjs';
 import { compile, __unstable__loadDesignSystem as loadDesignSystem } from 'tailwindcss';
 
 const require = createRequire(path.join(repoRoot, 'package.json'));
 
-const SOURCES = ['dist/app.js', 'app/index.html'];
+const SOURCES = ['dist/app.js', 'dist/app-later.js', 'app/index.html'];
 const OUT_CSS = 'dist/app.css';
 const OUT_JSON = 'dist/app-css.json';
 
@@ -233,7 +234,7 @@ if (isMain(import.meta.url)) {
   const read = (f) => { try { return readFileSync(path.join(repoRoot, f), 'utf8'); } catch { return null; } };
   if (process.argv.includes('--check')) {
     const stale = [[OUT_CSS, css], [OUT_JSON, json]].filter(([f, s]) => read(f) !== s).map(([f]) => f);
-    if (stale.length) { console.error(`${stale.join(' and ')} stale: run npm run build:app-css`); process.exit(1); }
+    if (stale.length) { console.error(behind(stale)); process.exit(1); }
   } else {
     mkdirSync(path.join(repoRoot, 'dist'), { recursive: true });
     writeFileSync(path.join(repoRoot, OUT_CSS), css);

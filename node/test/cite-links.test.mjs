@@ -20,7 +20,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), 'cite-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 function citeBeside(name, files = {}) {
   const at = path.join(scratch, name, 'repos');
-  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/documentation/propositions.py']) {
+  for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/hooks/strings_file.py', 'skills/documentation/propositions.py', 'skills/inquiries/inquiry_text.py']) {
     cpSync(path.join(repoRoot, f), path.join(at, 'web-tools', f));
   }
   for (const [f, data] of Object.entries(files)) {
@@ -98,6 +98,8 @@ const NO_GITHUB = gh(mkdtempSync(path.join(scratch, 'gh-')), {});
 test('cite.py cites an inquiry and a user call by glyph and italic name, both in the link', () => {
   const env = gh(mkdtempSync(path.join(scratch, 'names-')), {
     'inquiries/names-abc123.md': '---\nid: names-abc123\ntitle: "Which [name] wins"\nstatus: open\n---\n# Another heading\n',
+    'inquiries/data-abc123.json': JSON.stringify({ id: 'data-abc123', title: 'The # of it', status: 'open' }),
+    'inquiries/data-abc123.md': '---\nid: data-abc123\ntitle: Its older form\n---\n',
     'inquiries/untitled-abc123.md': '---\nid: untitled-abc123\n---\n',
     'user-calls/one.json': JSON.stringify({ question: 'Merge `a_b` now?' }),
   });
@@ -105,6 +107,8 @@ test('cite.py cites an inquiry and a user call by glyph and italic name, both in
   const url = (kind, fields) => fill(byKind.get(kind).template, fields);
   const inquiry = (id) => url('inquiry', { id }), call = url('user-call', { repo: 'mehrlander/web-tools-private', path: 'user-calls/one.json' });
   assert.equal(cite('inquiry', 'names-abc123').stdout, `[🎫 *Which \\[name\\] wins*](${inquiry('names-abc123')})\n`);
+  for (const id of ['data-abc123', 'inquiries/data-abc123.json', 'data-abc123.md'])
+    assert.equal(cite('inquiry', id).stdout, `[🎫 *The # of it*](${inquiry('data-abc123')})\n`, id);
   assert.equal(cite('user-call', 'user-calls/one.json').stdout, `[⚖️ *Merge \`a_b\` now?*](${call})\n`);
   assert.equal(cite('inquiry', 'names-abc123', '--text', 'Given').stdout, `[🎫 *Given*](${inquiry('names-abc123')})\n`);
   for (const [id, why] of [['gone-abc123', /Not Found/], ['untitled-abc123', /states no title/]]) {

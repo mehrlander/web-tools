@@ -1,0 +1,22 @@
+key,when,text
+then_go,"answers, after an answer whose next step is go",make the change and carry on
+then_return,"answers, after an answer whose next step is return",draft the change and file a new call before acting
+documentation_elsewhere,"add of a documentation call, refused",a documentation change is not a user call; hold it in doc-holds/ with skills/documentation/doc-hold.py
+merge_elsewhere,"add of a merge call, refused","a merge is not a call; list the pull requests ready to merge in the reply, each linked to its branch view"
+tasks_retired,"add of a new call that names tracker tasks, refused; {tasks} is three of them at most","tracker tasks are retired: name the inquiry record the call answers in inquiry_record, and wait on a PR or another call (names {tasks})"
+answered_before,"add of a call filed before and answered since, refused","{call} already has {n} answer(s), the latest {answer}, which would read as the answer to this call. File it under another slug, or pass --keep-answers where they still answer it"
+closed_before,"close of a call that is closed, refused","{call} is already {status}: {answer} ({by} {at}). To correct that, leave a note on the call (skills/notes/note.py)"
+store_is_root,"any command whose --store is a whole checkout, refused",--store {store} is the checkout's root; pass its user-calls folder
+store_undeclared,"any command where no checkout nearby declares a store, refused","no checkout declares a user-call store (.web-tools.json ""user-calls""); attach the store repo or pass --store"
+edits_by_line,review --spans on a document: the first line of the block for the critic's prompt,"The edits to {path}, as lines of the file as you read it:"
+edits_by_entry,the same line for a list,"The edits to {path}, one entry each, by id:"
+entries_follow,the line above the entries in the block for a list,"The entries, each its term in bold and then its note:"
+tag_trips,the end of either block; {source} is file or entry,"Tag each trip with its edit, as P<id> · E<n> · <where> · ""<quote>"" · <clause>, and a trip outside every edit with E-. Quote the words exactly as the {source} has them. End with `Verdict: PASS` when no trip falls inside an edit, and `Verdict: FAIL` otherwise."
+edits_missing,"review --spans on a draft with no edits, refused","the draft holds no edits: give it a base, as ""base"": ""main"", or its edits"
+edits_unplaced,"review --spans where the document lacks the text of an edit, refused","edit {edits} is not in {path} as it stands: give the draft its base, or refresh its edits"
+file_is_new,"review of a document its base lacks, refused, after the words that say it could not be read","it is new there, so the call is ""new"": true"
+settle_wrapping,"review before the critic's first run, after a warning on how an edit is wrapped","settle the wrapping before the critic's first run: a later rewrap is reflow, and it makes a whole paragraph read as changed"
+answers_unsaid,"review, under the changes after a run, where one is not said to answer a trip; {change} is that change and the trips it quotes",record what each answers: doc-hold.py review DRAFT --answers {change}
+next_run_first,"review --answers where no run has changes after it, refused",no run has changes after it yet: record the next run first
+critic_run_again,a fault in a draft's critic runs: the text changed after the last,{run} has changes after it: run the critic again on the text as filed
+trip_unanswered,"a fault in a draft's critic runs: a trip in an edit with no answer; {n} is its number, as 1.2","{trip} ({peeve}) has no answer: changed, or kept with why (doc-hold.py review DRAFT --kept {n} WHY)"

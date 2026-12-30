@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flow</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/md-diff.js',
+    'kits/source-peek.js', 'kits/call-marks.js', 'kits/panel-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
@@ -54,35 +61,16 @@
   down as columns and &o=h across as rows, the steps left to right; without
   either they run across, and down on a screen under 40rem.
 
+  Flows kept in web-tools: data/skill-flows/ holds one per skill, written by
+  node/build/skill-flows.mjs, and skills/inquiries/workflow.flow.json is
+  written by hand.
+
   Each step is one slide of a swipeDeck.core track (kits/swipe-deck.js); the
   map, the arrows, the keys and the dots drive the same track. The map sits
   over the step at every width, a list over its detail, so the page fits one
   takeover; the seam between them is kits/drag-splitter.js, its height kept in
   this browser and reset by a double-click.
 -->
-<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  try {
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-  } catch (e) {
-    // The library says what else did not load (lib/gh-auth.js), once it is here.
-    document.body.innerHTML = '<p role="alert" class="mx-4 my-8 font-sans text-base"> <button onclick="location.reload()">Reload</button></p>';
-    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
-    throw e;
-  }
-  try {
-    await gh.load('kits/gz-payload.js');   // the #gz= codec
-    await gh.load('kits/swipe-deck.js');   // the track
-    await gh.load('kits/drag-splitter.js');   // the seam between map and step
-    await gh.load('kits/md-diff.js');      // a changed sentence's change container
-    await gh.load('kits/source-peek.js');
-    await gh.load('kits/call-marks.js');   // the background mark on a change
-    await gh.load('kits/panel-tip.js');    // and the tip it opens  // a file's peek card, from its icon in a node or its link on a card
-  } finally { window.__depsDone(); }
-</script>
 <script>
 document.addEventListener('alpine:init', () => {
   const tokenNow = () => window.GH.token();
@@ -146,6 +134,18 @@ document.addEventListener('alpine:init', () => {
     // lacks leaves a gap in the other. No change colors; a changed step or
     // branch carries a book mark that opens what the change does.
     get cmp() { return this.v === 'compare' && this.variants.length > 1; },
+    // On a narrow screen two maps with their lanes across show a step and a half
+    // each, so Compare is a list there: a row per step, a column per version, and
+    // a gap where a version lacks the step.
+    get paired() { return this.cmp && this.narrow; },
+    get pairs() { return this.paired ? this.vis.map((s, i) => ({ s, i, cells: this.variants.map((x, bi) => ({ s, i, bi, blk: x.id, in: this.inV(s, x.id) })) })) : []; },
+    // A step's branches in a version, by label and the number of the step each goes to.
+    exitsOf(s, vid) {
+      return (s.exits || []).filter(x => this.inV(x, vid)).flatMap(x => {
+        const j = this.vis.findIndex(y => y.id === x.to && this.inV(y, vid)), back = j <= this.vis.indexOf(s);
+        return j < 0 ? [] : [{ back, text: (x.label || (back ? 'loop' : 'branch')) + ' ' + (back ? '↺ ' : '→ ') + this.no(this.vis[j], vid) }];
+      });
+    },
     pickedV: '',   // in Compare, the version whose map the selected step was picked from
     gutters: [],   // in Compare, the loop lanes under each map
     get vis() { return this.F ? this.F.steps.filter(s => this.shows(s)) : []; },
@@ -166,7 +166,7 @@ document.addEventListener('alpine:init', () => {
       return [...ids].reverse().find(id => !s || this.inV(s, id)) || ids[0];
     },
     // The maps drawn: one, or in Compare one per version.
-    get blocks() { return this.cmp ? this.variants.map(x => x.id) : [null]; },
+    get blocks() { return this.paired ? [] : this.cmp ? this.variants.map(x => x.id) : [null]; },
     // Each node drawn, with the map it sits in.
     get cells() {
       return this.blocks.flatMap((blk, bi) => this.vis.map((s, i) => ({ s, i, blk, bi })).filter(c => !c.blk || this.inV(c.s, c.blk)));
@@ -453,6 +453,7 @@ document.addEventListener('alpine:init', () => {
     draw() {
       const map = this.$refs.map;
       if (!this.F || !map) return;
+      if (this.paired) { this.svg = ''; return; }
       const box = id => { const el = map.querySelector(`[data-step="${CSS.escape(id)}"]`); return el && { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }; };
       const grid = this.$refs.grid;
       const H_ = this.o === 'h';
@@ -633,7 +634,7 @@ document.addEventListener('alpine:init', () => {
     // edit carries it.
     bookEl(text, host) {
       if (!text) return null;
-      const b = h('button', 'inline-grid place-items-center opacity-60 hover:opacity-100');
+      const b = h('button', 'inline-grid cursor-pointer place-items-center opacity-60 hover:text-primary hover:opacity-100');
       b.type = 'button'; b.setAttribute('aria-label', 'Background'); b.dataset.flowTip = '';
       b.innerHTML = window.CallMarks?.svg('background', { size: 15 }) || '';
       let panel = null, fade = 0, wired = null;
@@ -642,7 +643,7 @@ document.addEventListener('alpine:init', () => {
         if (panel) { clearTimeout(fade); if (!hover && !panel._hover) close(); else if (!hover) panel._hover = false; return; }
         // Fixed and placed by the kit (PanelTip.place) under the mark, or
         // over it where there is more room, inside the window.
-        panel = h('div', 'fixed z-30 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
+        panel = h('div', 'fixed z-30 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto cursor-default rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-base font-normal leading-6 text-base-content shadow-md');
         panel._hover = hover;
         panel.append(inline(h('p'), text));
         panel.addEventListener('click', ev => { ev.stopPropagation(); close(); });
@@ -662,7 +663,7 @@ document.addEventListener('alpine:init', () => {
     render(i, el) {
       el.replaceChildren();
       const s = this.vis[i];
-      const root = h('article', 'grid gap-3 text-base leading-6');
+      const root = h('article', 'grid gap-3 text-lg leading-7 lg:text-xl lg:leading-8');
       const ch = this.both ? this.change(s) : null;
       const CK = { edited: { name: 'Edited', badge: 'badge-warning', hue: 'warning', icon: 'ph-pencil-simple-line' },
                    added: { name: 'Added', badge: 'badge-success', hue: 'success', icon: 'ph-plus-circle' },
@@ -691,7 +692,7 @@ document.addEventListener('alpine:init', () => {
       if (ch) {
         const [a, b] = this.variants.map(x => this.inV(s, x.id) ? gloss(x.id) : '');
         const c0 = CK[ch.kind];
-        const slot = h('div', 'relative min-w-0 mt-2');
+        const slot = h('div', 'relative min-w-0 mt-2 [&_.guide-body]:text-lg! [&_.guide-body]:leading-7! lg:[&_.guide-body]:text-xl! lg:[&_.guide-body]:leading-8!');
         const pill = h('span', `badge ${c0.badge} badge-sm gap-1 absolute -top-2.5 left-2 z-10`);
         pill.append(icon(c0.icon), document.createTextNode(c0.name));
         const mark = book(ch.gloss, slot);
@@ -726,7 +727,7 @@ document.addEventListener('alpine:init', () => {
         exits.forEach(x => {
           const j = this.vis.findIndex(y => y.id === x.to), back = j <= i;
           const hue = this.both && x.in && x.in.length < this.variants.length ? this.hue(x.in[0]) : null;
-          const b = h('button', `w-full text-left grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-2 py-1.5 hover:bg-base-200 ${hue ? hue.band.replace('pl-3', 'pl-2') : ''}`);
+          const b = h('button', `w-full text-left grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-2 py-1.5 cursor-pointer hover:bg-base-200 ${hue ? hue.band.replace('pl-3', 'pl-2') : ''}`);
           b.type = 'button';
           b.append(icon(back ? 'ph-arrow-u-up-left' : 'ph-arrow-bend-down-right', 'self-start mt-1'));
           const lab = h('span', 'badge badge-neutral badge-sm gap-1', x.label || (back ? 'loop' : 'branch'));
@@ -778,16 +779,19 @@ document.addEventListener('alpine:init', () => {
   <header class="border-b border-base-300 px-4 py-2 grid gap-1">
     <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
       <i class="ph ph-flow-arrow text-xl"></i>
-      <h1 class="font-semibold text-lg leading-6 line-clamp-2 sm:line-clamp-1" x-text="F ? F.title : 'Flow'"></h1>
+      <div class="flex min-w-0 items-center gap-2">
+        <h1 class="font-semibold text-lg leading-6 line-clamp-2 sm:line-clamp-1" x-text="F ? F.title : 'Flow'"></h1>
+        <!-- Beside the title, so the first loop taken does not move the lane switch. -->
+        <span x-show="passes" class="badge badge-ghost shrink-0 gap-1"><i class="ph ph-arrow-u-up-left"></i><span class="tabular-nums" x-text="passes"></span></span>
+      </div>
       <span x-show="F" class="flex items-center gap-2 text-sm text-base-content/70 tabular-nums">
         <span class="inline-flex" data-at="flow-gloss" x-effect="if (F?.gloss && !$el.firstChild) $el.append(bookEl(F.gloss, document.body))"></span>
         <a x-show="F?.source?.path" :href="sourceHref" :data-peek="sourcePeek" target="_blank" rel="noopener" class="flex items-center text-lg hover:text-primary"
-           :aria-label="sourceTip" :data-title-tip="sourceTip"><i class="ph ph-file-text"></i></a>
+           :aria-label="sourceTip" :data-title-tip="sourceTip"><i class="ph ph-arrow-square-out"></i></a>
 <nav x-show="F && !cmp" aria-label="Lanes" class="join shrink-0">
       <button type="button" class="btn btn-xs join-item" :class="o === 'h' ? 'btn-neutral' : 'btn-ghost'" @click="setO('h')" aria-label="Lanes across"><i class="ph ph-rows text-sm"></i></button>
       <button type="button" class="btn btn-xs join-item" :class="o === 'v' ? 'btn-neutral' : 'btn-ghost'" @click="setO('v')" aria-label="Lanes down"><i class="ph ph-columns text-sm"></i></button>
     </nav>
-        <span x-show="passes" class="badge badge-ghost gap-1 min-w-[4ch]"><i class="ph ph-arrow-u-up-left"></i><span x-text="passes"></span></span>
         <!-- Not over both versions, merged or compared: the cards then number each version's steps, and this counts the merged list. -->
         <span x-show="!both && !cmp" class="min-w-[7ch] text-right" x-text="(cur + 1) + ' / ' + n"></span>
       </span>
@@ -797,7 +801,7 @@ document.addEventListener('alpine:init', () => {
         Changes <span class="tabular-nums opacity-70" x-text="changed"></span>
       </button>
       <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="v === 'compare' ? 'btn-neutral' : 'btn-ghost'" @click="setV('compare')">
-        <i class="ph ph-rows"></i> Compare
+        <i class="ph ph-git-diff"></i> Compare
       </button>
       <template x-for="(x, k) in variants" :key="x.id">
         <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="v === x.id ? 'btn-neutral' : 'btn-ghost'" @click="setV(x.id)">
@@ -819,7 +823,38 @@ document.addEventListener('alpine:init', () => {
     <section x-show="F" x-ref="map" aria-label="Map" class="relative min-h-0 overflow-auto [scrollbar-gutter:stable]">
       <!-- Lanes down: a backdrop under the lane heads, the map's full width, so an edge scrolled beneath them stays hidden. -->
       <div x-show="o === 'v'" class="sticky top-0 z-[5] h-[2.75rem] -mb-[2.75rem] bg-base-100"></div>
-      <div x-ref="grid" class="grid" :class="o === 'h' ? 'w-max gap-x-6 gap-y-3 p-3 pl-0' : 'gap-x-3 gap-y-6 px-3 pb-3'" :style="gridStyle">
+      <template x-if="paired">
+        <div class="grid gap-x-2 gap-y-2 px-3 pb-3" data-at="flow-pairs" :style="`grid-template-columns: repeat(${variants.length}, minmax(0, 1fr))`">
+          <template x-for="x in variants" :key="x.id">
+            <div class="sticky top-0 z-10 bg-base-100 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-base-content/60 [overflow-wrap:anywhere]" x-text="x.label"></div>
+          </template>
+          <template x-for="c in pairs.flatMap(p => p.cells)" :key="nodeKey(c.s, c.blk)">
+            <div class="grid">
+              <template x-if="c.in">
+                <button type="button" :data-step="nodeKey(c.s, c.blk)" @click="pick(c)" :aria-current="c.i === cur ? 'step' : null"
+                        class="relative scroll-my-14 content-start text-left rounded-box border px-2 py-1.5 text-sm leading-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5"
+                        :class="nodeClass(c.i)" :style="nodeStyle(c.i)">
+                  <span class="tabular-nums text-xs opacity-60 pt-px" x-text="no(c.s, c.blk)"></span>
+                  <span class="grid gap-0.5">
+                    <span class="min-w-0 [overflow-wrap:anywhere]" x-text="c.s.label"></span>
+                    <span class="flex items-center gap-1 text-xs opacity-70"><i class="ph shrink-0 text-sm" :class="actorOf(c.s).icon"></i><span class="min-w-0 [overflow-wrap:anywhere]" x-text="actorOf(c.s).label"></span></span>
+                    <template x-for="(e, k) in exitsOf(c.s, c.blk)" :key="k"><span class="text-xs opacity-70" x-text="e.text"></span></template>
+                    <span x-show="files(c.s).length || changedNote(c.s)" class="flex gap-0.5">
+                      <template x-if="changedNote(c.s)">
+                        <span class="inline-flex" x-init="$el.append(bookEl(changedNote(c.s), $el.closest('[data-step]')))"></span>
+                      </template>
+                      <template x-for="f in files(c.s)" :key="f.k">
+                        <i class="ph text-sm" :class="f.icon + ' ' + f.color" :data-peek="f.addr" :aria-label="f.name"></i>
+                      </template>
+                    </span>
+                  </span>
+                </button>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+      <div x-ref="grid" x-show="!paired" class="grid" :class="o === 'h' ? 'w-max gap-x-6 gap-y-3 p-3 pl-0' : 'gap-x-3 gap-y-6 px-3 pb-3'" :style="gridStyle">
         <!-- Each lane is a band the height of its steps, headed above by a medallion and a name, so who does a step is read from where it sits. -->
         <template x-for="(blk, bi) in blocks" :key="'blk-' + bi + v">
           <div class="contents">

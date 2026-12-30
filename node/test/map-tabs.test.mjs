@@ -79,7 +79,7 @@ const GROUPS = [
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['set', 'Writers'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes'], ['processes', 'Processes']]],
-  ['Watch', [['watch', 'Ways in'], ['public', 'Public'], ['names', 'Emails']]],
+  ['Watch', [['watch', 'Ways in'], ['concerns', 'Concerns'], ['public', 'Public'], ['names', 'Emails']]],
 ];
 
 test('an address drawn inside a subview is routable and names a host on the strip', () => {
@@ -201,7 +201,7 @@ test('a phone holds only the navigation and the current group heading', () => {
 // none is still a Map address.
 test('the Docs view\'s sections are the component\'s DOCS list, and no longer Map addresses', () => {
   assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['skills', 'Skills'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
-    ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning'], ['types', 'Types']]);
+    ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning'], ['classes', 'Classes']]);
   assert.deepEqual(DOCS_SECTIONS, DOCS.map(d => d.k), 'the shell names the same sections in the same order');
   for (const d of DOCS) {
     assert.ok(!MAP_ROUTES.includes(d.k), `${d.k} is not a Map route`);

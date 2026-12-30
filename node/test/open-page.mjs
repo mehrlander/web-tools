@@ -19,6 +19,9 @@ import path from 'node:path';
 import { repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 
 export const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
+// lib/start.js as a page's own script has it, with the library found here.
+const START = `const { start } = await (async () => {\n${readFileSync(path.join(repoRoot, 'lib/start.js'), 'utf8').replace(/^export /gm, '')
+  .replace("import('../dist/web-tools.js')", 'window.__bundle()')}\nreturn { start }; })();`;
 const loaded = new WeakMap();   // window -> the library files it has
 const heard = new WeakMap();    // window -> takes back what the page before listened for
 
@@ -81,7 +84,8 @@ export async function openPage(window, name, { gh, search = '', hash = '', token
   const scripts = [...src.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].sort((a, b) => module(a[1]) - module(b[1]));
   for (const [, attrs, code] of scripts) {
     if (/\bsrc=/.test(attrs) || !code.trim() || /type="(?!module|text\/javascript)/.test(attrs)) continue;
-    const run = code.replace(/await import\('https:\/\/mehrlander[^']*entry\.js'\)/g, 'await null').replace("await import('../dist/web-tools.js')", 'await window.__bundle()');
+    if (code.includes('modulepreload')) continue;   // fetches the library ahead, which is found here
+    const run = code.replace(/await import\('https:\/\/mehrlander[^']*entry\.js'\)/g, 'await null').replace(/^\s*import \{ start \} from '[^']*';/m, () => START);
     if (module(attrs)) await new window.Function('return (async () => {' + run + '\n})()')();
     else runs(window, run);
   }

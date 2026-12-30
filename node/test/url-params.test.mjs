@@ -109,7 +109,7 @@ test('the chat renderer draws the results its address carries: a packed payload 
   const drawn = async (hash, search) => {
     const window = { chatRender, DEMO_ENVELOPE: { query: 'demo' }, GzPayload: { decode: async s => JSON.stringify({ query: 'gz ' + s }) }, RepoAddress: { parse: () => null }, GH: { job: (name, why, run) => run(), why: e => e.message } };
     const UrlParams = { get: key => get(key, loc(hash, search)) };
-    new Function('window', 'chatRender', 'UrlParams', 'document', 'gh', lift(page, 'noted', 'fetchText', 'PROVIDERS', 'window.app'))(
+    new Function('window', 'chatRender', 'UrlParams', 'document', 'gh', lift(page, 'noted', 'fetchText', 'window.app'))(
       window, chatRender, UrlParams, {}, { get: async p => ({ text: JSON.stringify({ query: 'file ' + p }) }) });
     const app = Object.assign(window.app(), { listSaved() {} });
     await app.open();

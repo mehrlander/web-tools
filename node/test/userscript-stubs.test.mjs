@@ -636,9 +636,8 @@ test('Bridge visit registration reaches Web Tools through closure GM without a s
     await flush();
     assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
     assert.equal(offSiteMount.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null, 'ordinary third-party pages do not receive a registration attribute');
-    const trioLinks = Array.from(offSiteMount.root.querySelectorAll('.dock-trio .dock-link'));
-    assert.equal(trioLinks.length, 3, 'all three AI tools must render as labeled dock-link tiles');
-    assert.deepEqual(trioLinks.map(el => el.querySelector('span')?.textContent), ['Claude Code', 'Codex', 'Gemini']);
+    const dock = Array.from(offSiteMount.root.querySelectorAll('.dock .dock-link'));
+    assert.deepEqual(dock.map(el => el.querySelector('span')?.textContent), ['Tools', 'Bridge', 'Antigravity', 'Claude Code', 'Codex', 'Gemini'], 'every link wears its name');
   } finally {
     offSiteMount.dom.window.close();
   }
@@ -1033,6 +1032,280 @@ test('the bookmarklet is not told to update a wrapper it does not have', async (
 });
 
 const BRIDGE = 'https://box.fixture.ts.net/';
+
+const awake = window => Object.defineProperty(window.document, 'hidden', { value: false, configurable: true });
+const settleStrip = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('the launcher keeps subscription readings private and switches one detail above the dock', async () => {
+  const now = Date.now(), requests = [];
+  const period = (durationMinutes, usedPercent, left, label = 'All models') => ({
+    durationMinutes, usedPercent, label, resetsAt: new Date(now + left * 60000).toISOString(),
+  });
+  const usage = [
+    { provider: 'claude', observedAt: new Date(now).toISOString(), status: 'available',
+      windows: [period(300, 22, 100), period(10080, 99, 3000, 'Model'), period(10080, 62, 3000)] },
+    { provider: 'codex', observedAt: new Date(now - 900000).toISOString(), status: 'available',
+      windows: [period(300, 0, 100)] },
+    { provider: 'gemini', status: 'available', observedAt: new Date(now).toISOString(),
+      windows: [period(300, 70, -4), period(300, 101, 20)] },
+  ];
+  const { dom, window, root } = mountLauncherInJsdom(ARTICLE, {
+    before: awake, gmStore: new Map([['wt_bridge_url', BRIDGE]]), xhr: opts => { requests.push(opts); },
+  });
+  try {
+    await settleStrip();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, BRIDGE + 'api/v1/now');
+    const host = root.querySelector('[data-wt-allowances]');
+    assert.ok(host.nextElementSibling.matches('[data-wt-dock]'));
+    assert.equal(host.shadowRoot, null);
+    const box = launcherRoots.get(host), panel = box.querySelector('.panel');
+    requests[0].onload({ status: 200, responseText: JSON.stringify({ usage, items: [{ title: 'private thread' }] }) });
+    const [claude, codex, gemini] = box.querySelectorAll('.meter');
+    assert.equal(claude.querySelector('strong').textContent, '62%');
+    assert.ok(claude.querySelector('.tick'));
+    assert.equal(codex.querySelector('strong').textContent, 'Stale');
+    assert.equal(codex.querySelector('.rail'), null);
+    assert.equal(codex.querySelector('.tick'), null);
+    assert.equal(gemini.querySelector('.fill'), null);
+    assert.equal(panel.hidden, true);
+    claude.click();
+    assert.equal(panel.querySelectorAll('.info').length, 3);
+    assert.match(panel.textContent, /22% used/);
+    codex.click();
+    assert.match(panel.textContent, /Codex allowance.*Last reading/);
+    assert.equal(claude.getAttribute('aria-expanded'), 'false');
+    codex.click();
+    assert.ok(panel.hidden);
+    gemini.click();
+    assert.match(panel.textContent, /Waiting for a new reading/);
+    gemini.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    assert.ok(panel.hidden);
+    assert.equal(host.hidden, false);
+    assert.doesNotMatch(box.textContent, /private thread/);
+    assert.doesNotMatch(window.document.body.textContent, /62%/);
+    openDrawer(window);
+    assert.ok(host.hidden);
+    assert.doesNotMatch(box.textContent, /62%/);
+  } finally { dom.window.close(); }
+});
+
+test('the app requests allowances only on open and ignores a response after close', async () => {
+  const calls = [];
+  const { dom, window } = mountLauncherInJsdom('<html data-wt-bridge-url="https://wrong.fixture.ts.net/"><body></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/', before: awake,
+    gmStore: new Map([['wt_bridge_url', BRIDGE]]), xhr: req => { calls.push(req); },
+  });
+  try {
+    await settleStrip();
+    const slot = window.document.createElement('div');
+    slot.setAttribute('data-fab-allowances', '');
+    window.document.body.append(slot);
+    const toggle = active => {
+      slot.toggleAttribute('data-active', active);
+      window.dispatchEvent(new window.Event('wt:allowance-drawer'));
+    };
+    assert.equal(calls.length, 0);
+    toggle(true);
+    assert.equal(calls[0].url, BRIDGE + 'api/v1/now');
+    toggle(false);
+    calls[0].onload({ status: 200, responseText: '{"usage":[]}' });
+    assert.ok(slot.hidden);
+    toggle(true);
+    calls[1].onerror();
+    const box = launcherRoots.get(slot);
+    assert.equal(box.querySelector('.retry').hidden, false);
+    box.querySelector('.retry').click();
+    calls[2].onload({ status: 200, responseText: '{"usage":[]}' });
+    assert.equal(box.querySelectorAll('.meter').length, 3);
+    assert.equal(box.querySelector('.fill'), null);
+    assert.equal(slot.shadowRoot, null);
+    assert.equal(slot.textContent, '');
+  } finally { dom.window.close(); }
+});
+
+test('a bookmarklet, non-tailnet shortcut or imitation app cannot request allowances', async () => {
+  for (const [url, saved] of [['https://example.org/', null], ['https://example.org/', 'https://other.example/'],
+    ['https://fake.example/web-tools/', BRIDGE]]) {
+    const calls = [];
+    const { dom } = mountLauncherInJsdom(saved === BRIDGE
+      ? '<body><div data-web-tools-fab><div data-fab-allowances data-active></div></div></body>' : ARTICLE, {
+      url, before: awake, localBridgeUrl: BRIDGE, gmStore: saved ? new Map([['wt_bridge_url', saved]]) : null,
+      xhr: req => { calls.push(req.url); },
+    });
+    try {
+      await settleStrip();
+      assert.ok(!calls.some(path => path.endsWith('/api/v1/now')));
+    } finally { dom.window.close(); }
+  }
+});
+
+test('launcher embeds into header plaque on open, yields to native allowances, and falls back to account-usage.json', async () => {
+  const token = 'ghp_testtoken1234567890abcdefghij';
+  const now = new Date().toISOString();
+  const reset = new Date(Date.now() + 3600000).toISOString();
+  const calls = [];
+  const away = mountLauncherInJsdom(ARTICLE, {
+    before: awake,
+    gmStore: new Map([['wt_gh_token', token]]),
+    xhr: req => {
+      calls.push(req);
+      if (req.url.includes('state/account-usage.json')) {
+        req.onload({
+          status: 200,
+          responseText: JSON.stringify({
+            schema: 1,
+            observedAt: now,
+            providers: [
+              { provider: 'claude', status: 'stale', notice: 'Sign in to Claude Code on the Lenovo to connect usage.',
+                observedAt: new Date(Date.now() - 86400000).toISOString(),
+                windows: [{ id: 'five_hour', label: 'All models', usedPercent: 41, resetsAt: new Date(Date.now() - 60000).toISOString(), durationMinutes: 300 }] },
+              { provider: 'codex', status: 'available', observedAt: now, windows: [{ id: 'codex:primary', label: 'Codex', usedPercent: 12, resetsAt: reset, durationMinutes: 300 }] },
+              { provider: 'gemini', status: 'available', observedAt: now, windows: [{ id: 'gemini-weekly', label: 'Gemini', usedPercent: 60, resetsAt: reset, durationMinutes: 10080 }] },
+            ],
+          }),
+        });
+      }
+    },
+  });
+  try {
+    assert.doesNotMatch(away.window.sheet, /padding:\s*\.3rem\s+5\.25rem/, 'dock removes reserved corner gutter');
+    await settleStrip();
+    assert.ok(away.root.querySelector('.wrap').classList.contains('embedded'), 'wrap embeds on open');
+    assert.ok(away.root.querySelector('.btn').classList.contains('embedded'), 'button switches to embedded state');
+    assert.ok(away.root.querySelector('.plaque').classList.contains('hosted'), 'plaque hides duplicate glyph');
+    assert.ok(calls.some(r => r.url.includes('state/account-usage.json')), 'falls back to published account-usage.json');
+    const host = away.root.querySelector('[data-wt-allowances]');
+    assert.equal(host.hidden, false);
+    const box = launcherRoots.get(host);
+    const claude = box.querySelector('.meter');
+    assert.match(claude.textContent, /Sign in/);
+    assert.equal(claude.querySelector('.rail'), null);
+    claude.click();
+    assert.match(box.querySelector('.panel').textContent, /Sign in to Claude Code on the Lenovo.*Last reading/);
+    assert.doesNotMatch(box.textContent, /41%/);
+    assert.match(box.textContent, /12%/);
+    away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerdown'));
+    away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerup'));
+    assert.equal(away.root.querySelector('.wrap').classList.contains('embedded'), false, 'wrap unembeds on close');
+  } finally { away.dom.window.close(); }
+
+  const nativeCalls = [];
+  const hub = mountLauncherInJsdom('<body><div data-web-tools-fab><div data-fab-allowances data-native="1" data-active></div></div></body>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+    before: w => { w.localStorage.setItem('ghToken', token); },
+    gmStore: new Map([['wt_bridge_url', BRIDGE]]),
+    xhr: req => { nativeCalls.push(req.url); },
+  });
+  try {
+    await settleStrip();
+    hub.window.dispatchEvent(new hub.window.Event('wt:allowance-drawer'));
+    await settleStrip();
+    assert.equal(hub.window.document.querySelector('[data-fab-allowances]').shadowRoot, null, 'yields to native allowance slot');
+    assert.ok(!nativeCalls.some(u => u.endsWith('/api/v1/now')), 'does not attach competing Bridge strip on native slot');
+  } finally { hub.dom.window.close(); }
+});
+
+test('GitHub document propositions surface badge, minimal icon-led slide, surgical redline preview, and keep token private', async () => {
+  const token = 'ghp_testtoken1234567890abcdefghij';
+  const propDoc = {
+    schema: 'proposition/1',
+    n: 108,
+    animal: '🐰',
+    role: 'background',
+    title: 'Job placement rule',
+    why: 'Keep placement concise.',
+    status: 'open',
+    needs: [{ pull: 'mehrlander/web-tools#2500' }],
+    documents: [{
+      status: 'held',
+      draft: 2,
+      file: 'mehrlander/web-tools:docs/machines.md',
+      base: 'main',
+      summary: 'Clarify Lenovo daemon placement.',
+      edits: [{
+        from: [
+          '- First bullet stays identical in the rendered document.',
+          '- The Lenovo daemon polls `main`: errands and scheduled rows wait while asleep.',
+          '- No machine is the default for unattended work today.',
+          '- Last bullet also stays completely untouched.',
+        ].join('\n'),
+        to: [
+          '- First bullet stays identical in the rendered document.',
+          '- The Lenovo daemon polls `main`: errands and the scheduled jobs it runs wait while asleep.',
+          '- Choose the `runner` in order ([Reserved decisions](WORKING-MANDATE.md#reserved-decisions)).',
+          '- Added guidance bullet for future jobs.',
+          '- Last bullet also stays completely untouched.',
+        ].join('\n'),
+        why: 'Matches current practice.',
+      }],
+    }],
+  };
+  const ghHtml = [
+    '<!doctype html><html><head><title>machines.md</title></head><body><article class="markdown-body"><ul>',
+    '<li>First bullet stays identical in the rendered document.</li>',
+    '<li>The Lenovo daemon polls <code>main</code>: errands and scheduled rows wait while asleep.</li>',
+    '<li>No machine is the default for unattended work today.</li>',
+    '<li>Last bullet also stays completely untouched.</li>',
+    '</ul></article></body></html>',
+  ].join('');
+  const away = mountLauncherInJsdom(ghHtml, {
+    url: 'https://github.com/mehrlander/web-tools/blob/main/docs/machines.md',
+    gmStore: new Map([['wt_gh_token', token]]),
+    xhr: req => {
+      if (req.url.includes('/git/trees/main:propositions')) {
+        req.onload({ status: 200, responseText: JSON.stringify({ tree: [{ type: 'blob', path: '108.json', sha: 'sha108' }] }) });
+      } else if (req.url.includes('/git/blobs/sha108')) {
+        req.onload({ status: 200, responseText: JSON.stringify(propDoc) });
+      } else {
+        req.onload({ status: 404, responseText: '' });
+      }
+    },
+  });
+  try {
+    await until(() => away.root.querySelector('.fab-prop-badge') && !away.root.querySelector('.fab-prop-badge').hidden, 'prop badge visible');
+    assert.equal(away.root.querySelector('.fab-prop-badge').textContent, '1');
+    assert.doesNotMatch(JSON.stringify({ ...away.window.localStorage }), /ghp_testtoken/, 'token never enters github.com localStorage');
+    openDrawer(away.window);
+    await settleStrip();
+    const slide = away.root.querySelector('.props-body');
+    assert.match(slide.textContent, /#108 · Job placement rule/);
+    assert.equal(slide.querySelector('.props-diff-wrap'), null, 'sidebar omits inline diff box');
+    const hrefs = [...slide.querySelectorAll('a')].map(a => a.getAttribute('href') || '');
+    assert.ok(hrefs.some(h => h.includes('view=props&item=108-1')), 'Web Tools diff link');
+    assert.ok(hrefs.some(h => h.includes('pages/matter.html#id=108')), 'Web Tools matter link');
+    assert.ok(hrefs.some(h => h.includes('propositions/108.json')), 'GitHub record JSON link');
+    assert.ok(hrefs.some(h => h.includes('/pull/2500')), 'GitHub coupled PR link');
+
+    const docRef = away.window.document;
+    const origItems = [...docRef.querySelectorAll('article li')].map(li => li.textContent);
+    slide.querySelector('[data-prop-preview="108-1"]').click();
+    assert.ok(docRef.getElementById('wt-prop-preview-style'), 'preview stylesheet mounts');
+    const liveLis = [...docRef.querySelectorAll('article ul > li')];
+    assert.equal(liveLis[0].hasAttribute('data-wt-prop-preview'), false, 'unchanged first bullet left untouched');
+    assert.equal(liveLis[liveLis.length - 1].hasAttribute('data-wt-prop-preview'), false, 'unchanged last bullet left untouched');
+    assert.ok(docRef.querySelector('del.wt-rl-del'), 'word-level deletion rendered');
+    assert.ok(docRef.querySelector('ins.wt-rl-ins'), 'word-level insertion rendered');
+    assert.deepEqual([...docRef.querySelectorAll('del.wt-rl-del')].map(el => el.textContent.trim()), ['rows'], 'only changed word struck');
+    assert.deepEqual([...docRef.querySelectorAll('ins.wt-rl-ins')].map(el => el.textContent.trim()), ['the', 'jobs it runs'], 'only inserted words highlighted while keeping scheduled equal');
+    assert.ok(docRef.querySelector('li.wt-rl-removed'), 'rewritten bullet marked removed');
+    const addedLis = [...docRef.querySelectorAll('li.wt-rl-added')];
+    assert.equal(addedLis.length, 2, 'two added bullets rendered as native list items');
+    assert.equal(addedLis[0].querySelector('code')?.textContent, 'runner', 'added bullet renders inline code');
+    assert.equal(
+      addedLis[0].querySelector('a')?.getAttribute('href'),
+      'https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#reserved-decisions',
+      'relative link resolves against GitHub file URL'
+    );
+    assert.ok(docRef.querySelector('.wt-rl-pill'), 'quiet Web Tools pill attached');
+
+    away.root.querySelector('[data-prop-preview="108-1"]').click();
+    assert.equal(docRef.querySelector('[data-wt-prop-preview="108-1"]'), null, 'restore reverts DOM');
+    assert.equal(docRef.querySelector('.wt-rl-pill'), null, 'restore removes pill');
+    assert.equal(docRef.getElementById('wt-prop-preview-style'), null, 'restore removes stylesheet');
+    assert.deepEqual([...docRef.querySelectorAll('article li')].map(li => li.textContent), origItems, 'exact original list restored');
+  } finally { away.dom.window.close(); }
+});
 // Everything the page itself can read of the launcher and the Bridge address.
 const pageSees = ({ document, localStorage }) => {
   const host = document.getElementById('wt-launcher');

@@ -30,6 +30,7 @@ import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import { MAP_FILES } from './map-source.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
 // A declaration outside web-tools-private is ignored with one console warning
@@ -178,7 +179,7 @@ const csvs = {
 // one another program's.
 const inq = (id, title, status, program) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n\n# ${title}\n`;
 const inquiries = { 'a.md': inq('a', 'A', 'draft', 'surfacing'), 'b.md': inq('b', 'B', 'closed', 'surfacing'),
-  'c.md': inq('c', 'C', 'open', 'app'), 'e.md': inq('e', 'Draft the page', 'open', 'surfacing') };
+  'c.md': inq('c', 'C', 'open', 'app'), 'e.json': print(toData(inq('e', 'Draft the page', 'open', 'surfacing'))) };
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
@@ -1121,7 +1122,8 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.match(top.textContent, /Both files at once/);
   assert.doesNotMatch(top.textContent, /Body/, 'the subject line only');
   assert.equal(top.querySelector('a').getAttribute('href'), 'https://github.com/' + hub + '/commit/c3c3c3c3c3');
-  assert.equal(top.querySelector('a').textContent, 'c3c3c3c');
+  assert.equal(top.querySelector('a').textContent, 'Both files at once', 'the subject opens the commit');
+  assert.equal(top.querySelector('[data-part="meta"]').textContent, 'c3c3c3c');
   assert.deepEqual([...data.commitsOf(p).rows[0].paths], ['docs/CONVERSATION.md', 'python/showing.py']);
   const reads = asked.filter(a => a.file.startsWith('commits?') && !new URLSearchParams(a.file.slice(8)).get('since'));
   assert.ok(reads.length && reads.every(a => a.repo === hub && new URLSearchParams(a.file.slice(8)).get('per_page') === '5'),
@@ -1134,7 +1136,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   const tasks = [...page.querySelectorAll('[data-program-task]')];
   assert.deepEqual(tasks.map(t => t.querySelector('a').textContent), ['Draft the page', 'A'], 'titles, open first');
   assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
-  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.md'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
+  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.json'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
   assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'),
     'https://mehrlander.github.io/web-tools/app/?use=codex/program-preview&view=inquiries&program=surfacing', 'in the version this page runs at');
 

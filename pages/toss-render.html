@@ -119,7 +119,7 @@
 </div>
 
 <!-- Input panel (empty state). -->
-<div id="empty" class="hidden h-full w-full flex-col items-center justify-center gap-4 p-8 text-center">
+<div id="empty" class="hidden h-full w-full flex-col items-center gap-4 overflow-y-auto px-8 pt-[14dvh] pb-8 text-center">
   <!-- THE FRISBEE, not ph-disc, and it is the chat convention's own mark:
        CONVERSATION.md writes a render link as 🥏, so the page a reader lands on
        from one now opens with the same glyph rather than with a disc that only
@@ -128,11 +128,11 @@
   <div class="text-5xl leading-none" aria-hidden="true">🥏</div>
 
   <button id="paste-btn" class="btn btn-primary gap-2"><i class="ph ph-clipboard-text"></i>Paste &amp; render</button>
-  <div class="text-xs text-base-content/40 max-w-xs">See what is on the clipboard: a page, a link, an image, a CSV, JSON, markdown, a log. It renders straight away, in whichever way suits it.</div>
+  <div class="text-sm text-base-content/70">page · link · image · CSV · JSON · Markdown · log</div>
 
   <div class="flex items-center gap-2 w-full max-w-sm">
     <div class="flex-1 h-px bg-base-300"></div>
-    <span class="text-[10px] uppercase tracking-wide text-base-content/30">or a GitHub file</span>
+    <span class="text-xs uppercase tracking-wide text-base-content/60">or a GitHub file</span>
     <div class="flex-1 h-px bg-base-300"></div>
   </div>
   <form id="addr-form" class="flex w-full max-w-sm gap-2">
@@ -141,12 +141,9 @@
     <button class="btn btn-sm" type="submit">Open</button>
   </form>
 
-  <p id="empty-msg" class="text-error text-xs max-w-md font-mono"></p>
-  <a id="empty-token" class="link link-primary text-xs hidden"
+  <p id="empty-msg" class="text-error text-base max-w-md [overflow-wrap:anywhere]"></p>
+  <a id="empty-token" class="link link-primary text-sm hidden"
      href="../app/?view=here">Set or check the GitHub token in This browser</a>
-  <p class="text-[10px] text-base-content/30 max-w-md leading-relaxed">
-    URL forms: <code>#gh=owner/repo@ref:path?a=1&amp;b=2</code> (the whole ?query reaches the page), <code>#gz=</code>/<code>#html=</code> base64 HTML, <code>#url=</code> base64 URL. Add <code>?w=390</code> to render at that width, <code>?lib=ref</code> to run another Web Tools version, <code>?refs=owner/repo@ref</code> (repeatable, or <code>@ref:path</code> for one file) to read a repository at another version.
-  </p>
 </div>
 
 <!-- The one page action, "Link", is surfaced through the FAB's take grid via
@@ -433,7 +430,15 @@
   // of the address input the reader is typing in. The empty panel's own field
   // is a different case and needs no guard, since the reveal hides the panel
   // and the browser blurs it a moment before this runs.
+  //
+  // NOR FROM THE PAGE AROUND THIS ONE. A renderer in a frame, such as a preview on
+  // the app's Pages view, would pull the keyboard out of whatever the reader is
+  // typing in, seen or not. It waits (`owed`) until the keyboard comes to it, by a
+  // click or by an outer renderer, and hands it on then.
+  let owed = false;
   function focusFrame() {
+    if (window.parent !== window && !document.hasFocus()) { owed = true; return; }
+    owed = false;
     const a = document.activeElement;
     if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') || a.isContentEditable)) return;
     try { frame.focus(); } catch (e) {}
@@ -458,7 +463,7 @@
   window.addEventListener('blur', () => { frameHasKeys = document.activeElement === frame; });
   window.addEventListener('focus', () => {
     frameHasKeys = false;
-    if (document.activeElement === frame && performance.now() - passedOver < 1000) refocusFrame();
+    if (owed || document.activeElement === frame && performance.now() - passedOver < 1000) refocusFrame();
   });
   function refocusFrame() {
     const a = document.activeElement;
@@ -1580,7 +1585,7 @@ document.addEventListener('click',function(e){
     // Inspect the page before the address prelude: its selection can name a
     // loader or bundle as data without the page actually loading that file.
     const scripts = source.match(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi) || [];
-    const boots = scripts.some(s => /(?:lib\/(?:entry|gh-api)\.js|dist\/(?:app|web-tools)\.js|window\.(?:__ghBlobBoot|gh)\s*=)/.test(s));
+    const boots = scripts.some(s => /(?:lib\/(?:entry|start|gh-api)\.js|dist\/(?:app|web-tools)\.js|window\.(?:__ghBlobBoot|gh)\s*=)/.test(s));
     const ownsFab = /\bx-data\s*=\s*["']\s*fab(?:\s*\(|\s*["'])/.test(source);
     const optedOut = /<(?:html|body)\b[^>]*\bdata-no-fab(?:\s|=|>)/i.test(source);
     let tags = '';
@@ -2105,6 +2110,9 @@ document.addEventListener('click',function(e){
       applyWidth();
       await dataHost.ready;
       if (sequence !== dataSequence) return;
+      // A link to an inquiry record's Markdown, now kept as data, opens the record's page.
+      if (/404/.test(dataHost.state.error) && /^(?:tracker\/)?inquiries\/[^/]+\.md$/.test(parse(address)?.path || ''))
+        return window.__tossNavigate(DATA_VIEWER_REPO + ':pages/inquiry.html#gh=' + address);
       if (dataHost.state.error) return showEmpty(dataHost.state.error, /404|401|403/.test(dataHost.state.error));
       // A read refused once the document is up, such as its repository's file list,
       // costs what it would have drawn and not the page (gh-auth.js, the token form).

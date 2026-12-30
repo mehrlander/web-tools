@@ -173,8 +173,9 @@ def first_depth(repo):
 
     A shallow clone starts with no commit of background, so a plain fetch receives the
     branch's whole history (about 160 MB on 2026-12-22, against 77 MB for its tip). Each
-    fetch cut off at git()'s timeout leaves a tmp_pack_* file that nothing removes. Later
-    fetches start from BASE_REF. A full clone is left alone: --depth would make it shallow.
+    fetch cut off at git()'s timeout leaves a tmp_pack_* file, which partial-fetches.py
+    deletes at a later session start. Later fetches start from BASE_REF. A full clone is
+    left alone: --depth would make it shallow.
     """
     if git(repo, "rev-parse", "--is-shallow-repository").strip() != b"true":
         return []

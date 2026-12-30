@@ -57,6 +57,7 @@ export default async function (page) {
   say(!sees.includes('fixture.ts.net'), 'the page cannot read the Bridge address');
 
   await drawer();
+  say(await run(() => { const at = root.querySelector('.btn').getBoundingClientRect().x; return [...root.querySelectorAll('.dock-link')].every(a => a.getBoundingClientRect().right <= at); }), 'the links at the foot of the drawer are clear of the button');
   await click('.deck-tab[data-slide-id="meta"]');
   await page.waitForTimeout(1200);
   say(!(await run(() => asked.length || root.querySelector('.snap-img').hasAttribute('src'))), 'a tap on Details draws no slide on the way');

@@ -20,7 +20,7 @@
 // two branches that share no source file would still both change its output. The
 // hook leaves such a rule alone, and .github/workflows/refresh-derived.yml runs
 // it on main after each push. A branch then holds main's copy as it stood when
-// the branch last took main in. node/test/derived-artifacts.test.mjs runs the
+// the branch last took main in. node/test/main-only-files.test.mjs runs the
 // main-only rules on a copy of the tree, so a branch learns before it merges
 // that one would fail. A branch whose change needs a new column in such a file
 // runs the rule's command itself and commits the result.
@@ -121,6 +121,19 @@ function reaches(out, spec) {
   }
   const re = new RegExp('^' + spec.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
   return re.test(out);
+}
+
+// What a script's --check says when the generated files `files` are not what
+// their sources give: the files, the sources and the command that writes them,
+// the last two from the rules that write the files. `sources` and `command` are
+// for a file no rule writes, and `note` is what else the script found.
+export function behind(files, { sources = [], command = '', note = '' } = {}) {
+  files = [files].flat().map(f => f.replaceAll('\\', '/'));
+  const rules = readRules().filter(r => r.outputs.some(o => files.some(f => under(f, o.replace(/\/$/, '')))));
+  const from = rules.length ? [...new Set(rules.flatMap(r => r.sources))].filter(s => !files.includes(s)) : sources;
+  const run = rules.length ? [...new Set(rules.map(r => r.command))].join(' and ') : command;
+  const named = files.length > 5 ? `${files.slice(0, 4).join(', ')} and ${files.length - 4} more` : files.join(', ');
+  return `${named} ${files.length > 1 ? 'are behind their' : 'is behind its'} sources (${from.join(', ')})${note && ': ' + note}. Run ${run} and commit the result.`;
 }
 
 // What a rule reads: its sources, and the sources of every rule that runs the

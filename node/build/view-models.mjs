@@ -48,6 +48,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isMain, repoRoot } from '../repo-root.mjs';
 import { writeCsv, parseCsv } from './registries-load.mjs';
+import { behind } from './commit-rules.mjs';
 import { FAB, floorViews, floorFiles, readDeclaration } from './floor-anatomy.mjs';
 
 export const OUT = 'docs/view-models.csv';
@@ -179,6 +180,7 @@ export function deriveJson(root = repoRoot) {
       tab: t.tab || '', ...(d.part ? { file: d.file } : {}), ...(t.label ? { label: t.label } : {}), shape: t.shape || '', row: t.row || '', key: t.key || '',
       sources: (t.sources || []).map(s => ({ source: s.source, kind: s.kind, role: s.role,
         ...(s.on ? { on: s.on } : {}), ...(s.cache ? { cache: s.cache } : {}) })),
+      ...(t.slots ? { slots: t.slots } : {}),
     }));
     if (d.part && out[d.id]) out[d.id].tabs.push(...tabs);
     else out[d.id] = { ...(d.part ? { part: true } : { file: d.file }), ...(d.default == null ? {} : { default: String(d.default) }), tabs };
@@ -193,7 +195,7 @@ if (isMain(import.meta.url)) {
     for (const [rel, bytes] of want) {
       let current = null;
       try { current = readFileSync(path.join(repoRoot, rel), 'utf8'); } catch { /* absent counts as stale */ }
-      if (current !== bytes) { console.error(rel + ' is behind the views\' declarations; run: npm run view-models'); process.exit(1); }
+      if (current !== bytes) { console.error(behind(rel)); process.exit(1); }
     }
     process.exit(0);
   }

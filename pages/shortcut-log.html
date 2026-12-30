@@ -190,17 +190,16 @@
                 <span x-show="!item.unread" class="badge badge-sm badge-ghost font-mono" x-text="item.verb"></span>
               </div>
               <div class="text-xs font-mono text-base-content/50" x-text="fullTime(item)"></div>
-              <p x-show="sentenceOf(item)" class="mt-1" :class="anomaly(item) && 'text-warning'" x-text="sentenceOf(item)" data-sentence></p>
+              <p x-show="sentenceOf(item)" class="mt-1 text-warning" x-text="sentenceOf(item)" data-sentence></p>
             </div>
             <a :href="fileUrl(item)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm btn-square" aria-label="Open on GitHub"><i class="ph ph-github-logo text-lg"></i></a>
           </div>
 
-          <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 items-baseline" data-facts>
+          <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 items-baseline text-sm" data-facts>
             <template x-for="f in facts(item)" :key="f.k">
               <div class="contents">
-                <dt class="text-xs font-mono uppercase tracking-wider text-base-content/50" x-text="f.k"></dt>
+                <dt class="text-xs font-mono uppercase tracking-wider text-base-content/50"><i x-show="f.icon" class="text-base" :class="f.icon"></i><span x-text="f.k"></span></dt>
                 <dd class="min-w-0 break-all flex flex-wrap items-center gap-x-1.5">
-                  <i x-show="f.icon" :class="f.icon"></i>
                   <template x-if="f.href"><a :href="f.href" target="_blank" rel="noopener" class="link link-hover font-mono" x-text="f.v"></a></template>
                   <template x-if="!f.href"><span :class="f.mono && 'font-mono'" x-text="f.v"></span></template>
                   <span x-show="f.note" class="text-xs font-mono text-base-content/50" x-text="f.note"></span>
@@ -236,7 +235,7 @@
                     <p x-show="s.note" class="text-xs font-mono text-base-content/50" x-text="s.note"></p>
                     <p x-show="s.err" class="text-sm text-error flex flex-wrap items-center gap-2"><span x-text="s.err"></span>
                       <button @click="readSketch(s)" class="btn btn-sm">Try again</button></p>
-                    <pre x-show="s.lines.length" class="bg-base-200 rounded-box p-2 text-xs overflow-x-auto max-h-[60dvh] overflow-y-auto"><template x-for="(l, i) in s.lines" :key="i"><div :class="l.t === '+' ? 'bg-success/15' : l.t === '-' ? 'bg-error/15 line-through opacity-70' : l.t === '…' ? 'text-base-content/40 italic' : ''" x-text="l.s"></div></template></pre>
+                    <pre x-show="s.lines.length" class="bg-base-200 rounded-box p-2 text-sm overflow-x-auto max-h-[60dvh] overflow-y-auto"><template x-for="(l, i) in s.lines" :key="i"><div :class="l.t === '+' ? 'bg-success/15' : l.t === '-' ? 'bg-error/15 line-through opacity-70' : l.t === '…' ? 'text-base-content/40 italic' : ''" x-text="l.s"></div></template></pre>
                   </div>
                 </div>
               </template>
@@ -573,26 +572,17 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
     for (const e of rows) { const k = e.install ? 'install' : e.op === 'dump' ? 'dump' : 'run'; c[k] = (c[k] || 0) + 1; }
     return ['install', 'dump', 'run'].filter(k => c[k]).map(k => `${c[k]} ${k}${c[k] > 1 ? 's' : ''}`).join(', ');
   },
-  // What the title does not say: where an install came from, and what a dump
-  // zipped. A plain run has nothing to add, and the log does not record who
-  // started it.
+  // What the title and the facts under it do not say: an entry that could not
+  // be read, and a dump that took more than it was given.
   sentenceOf(e) {
     if (e.unread) return 'This entry could not be read: ' + e.unread + '.';
-    if (e.install) {
-      const from = e.source ? (this.base[e.source.ref]?.kind === 'pr' ? `PR #${this.base[e.source.ref].pr}` : 'main') : '';
-      return `Installed${from ? ' from ' + from : ''} through ${e.installer?.name || 'a paste'}.`;
-    }
-    if (e.op === 'dump') {
-      const f = e.fields.found, n = e.fields.names;
-      const warn = this.anomaly(e) ? ` It was given ${window.plural(+n, 'name')}, so it matched more than it should have.` : '';
-      return `Zipped ${f ? window.plural(+f, 'shortcut') : 'shortcuts'} into ${e.fields.file || 'a zip'}.${warn}`;
-    }
+    if (this.anomaly(e)) return `Given ${window.plural(+e.fields.names, 'name')}, it matched ${window.plural(+e.fields.found, 'shortcut')}.`;
     return '';
   },
   iconOf(e) {
     if (e.unread) return 'ph-warning';
     if (this.scheduled(e)) return 'ph-clock';
-    if (e.install) return 'ph-download-simple';
+    if (e.install) return 'ph-stack-plus';
     if (e.op === 'dump') return 'ph-archive';
     if (!e.name) return 'ph-note';
     return 'ph-play';
@@ -725,7 +715,7 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
     if (v) {
       const against = v.against.kind === 'pr' ? `PR #${v.against.pr}` : 'main';
       const title = v.against.kind === 'pr' ? Object.values(this.base).find(b => b && b.pr === v.against.pr)?.title : '';
-      out.push({ k: 'verdict', v: v.state === 'current' ? `current with ${against}` : `behind ${against}`,
+      out.push({ k: '', v: v.state === 'current' ? `current with ${against}` : `behind ${against}`,
                  icon: this.stateIcon(v), note: title || '' });
       out.push({ k: 'build', v: v.build, mono: true, note: v.inferred ? `as published at ${short(v.ref)}` : '' });
       if (v.state === 'stale') out.push({ k: against, v: v.target, mono: true, note: 'publishes' });
@@ -738,7 +728,7 @@ document.addEventListener('alpine:init', () => Alpine.data('shortcutLog', () => 
                  href: window.RepoAddress.github.blob(TOOLS, e.source.ref, `${e.source.dir}/${e.source.file}`),
                  note: b && b.kind === 'pr' ? `PR #${b.pr}` : '' });
     }
-    if (e.installer && e.installer.build) out.push({ k: 'by', v: `${e.installer.name} ${e.installer.build}`, mono: true });
+    if (e.installer?.name) out.push({ k: 'by', v: [e.installer.name, e.installer.build].filter(Boolean).join(' '), mono: true });
     const skip = e.install ? ['from', 'target', 'build'] : ['build'];
     for (const [k, x] of Object.entries(e.fields)) {
       if (skip.includes(k)) continue;

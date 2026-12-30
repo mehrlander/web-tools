@@ -99,8 +99,8 @@ SKIP_DIRS = {'node_modules', '.git', 'dist', 'archive'}
 # A file reaches the registration one of two ways: it carries the @theme block
 # itself, or it boots through the hub, which injects one. Shared with
 # python/dead-opacity.py.
-REACHES = re.compile(r'@theme inline|lib/entry\.js|gh-api\.js|gh-boot|dist/web-tools\.js'
-                     r'|dist/app\.js|dist/dictate\.js')
+REACHES = re.compile(r'@theme inline|lib/(?:entry|start)\.js|gh-api\.js|gh-boot|dist/web-tools\.js'
+                     r'|dist/app(?:-later)?\.js|dist/dictate\.js')
 # research/ keeps an inquiry's specimens with their original bytes
 # (docs/CONSTELLATION.md, "Projects and research"); a page built there by a
 # test agent is a capture, not a page we ship.

@@ -133,6 +133,7 @@ const held = (file = 'docs/a.md', more = {}) => ({ status: 'held', draft: 1, ses
   created: T0, summary: 'S', edits: [{ from: 'a', to: 'b' }, { from: 'c', to: 'd' }], ...more });
 const prop = (n, more = {}) => ({ schema: 'proposition/1', n, title: 'Title ' + n, why: 'W', pairs: [], status: 'open', created: T0, updated: T0,
   sessions: ['f701fa79'], documents: [held()], ...more });
+const data = (program, status = 'open') => JSON.stringify({ id: 'x-aaaaaa', title: 'X: y', status, program }, null, 2);
 const inquiry = (program, status = 'open') => `---\nid: x-aaaaaa\ntitle: "X: y"\nprogram: ${program}\nstatus: ${status}\n---\n\n# X\n\nprogram: other\n`;
 // The scratch archive as a repository whose origin/main holds what land() puts.
 function landing(s) {
@@ -198,15 +199,18 @@ test('a session holding a role is counted by the role, a program with its open i
     land({ 'propositions/1.json': prop(1), 'propositions/2.json': prop(2, { role: 'testing', documents: other }), 'propositions/3.json': prop(3, { role: 'testing' }),
       'propositions/4.json': prop(4, { role: 'bach', documents: other }), 'propositions/5.json': prop(5, { role: 'testing-more' }),
       'inquiries/a.md': inquiry('testing'), 'inquiries/b.md': inquiry('testing', 'closed'), 'inquiries/c.md': inquiry('testing-more'), 'inquiries/d.md': inquiry('bach'),
-      'inquiries/README.md': 'program: testing\n' });
+      'inquiries/README.md': 'program: testing\n',
+      // As data: one open, one that is the Markdown record above, one closed whose Markdown twin says open, and one broken.
+      'inquiries/a.json': data('testing'), 'inquiries/e.json': data('testing'), 'inquiries/f.json': data('testing', 'closed'),
+      'inquiries/f.md': inquiry('testing'), 'inquiries/g.json': '{\n  "program": "testing",\n' });
     const program = as('01Abc');
-    assert.deepEqual(counts(program), [ROLE(2, 'testing'), INQ(1, 'testing')], 'whoever wrote them; the session\'s own without the role are not counted');
+    assert.deepEqual(counts(program), [ROLE(2, 'testing'), INQ(2, 'testing')], 'whoever wrote them; the session\'s own without the role are not counted');
     assert.ok(program.endsWith(' [🛡️](' + APP + '?view=program&program=testing)'), program);
     const cast = as('01Cast');
     assert.deepEqual(counts(cast), [ROLE(1, 'bach')], 'the cast has no inquiries of its own');
     assert.ok(cast.endsWith(' ' + MARK), 'and closes on the Sessions program');
     assert.deepEqual(counts(as('01Nobody')), [MINE(3)], 'no role: by the session');
-    land({ 'propositions/2.json': null, 'propositions/3.json': null, 'inquiries/a.md': null });
+    land({ 'propositions/2.json': null, 'propositions/3.json': null, 'inquiries/a.md': null, 'inquiries/a.json': null, 'inquiries/e.json': null });
     assert.deepEqual(counts(as('01Abc')), [], 'zeros are left off');
   } finally { s.done(); }
 });
@@ -527,6 +531,25 @@ test('a program\'s standing session closes on its program\'s emoji, linking its 
   } finally { s.done(); }
 });
 
+test('a session holding a cast role closes on the role\'s emoji, linking the role\'s page', () => {
+  const s = scratch();
+  try {
+    const declared = path.join(s.dir, 'declared.json');
+    writeFileSync(declared, JSON.stringify({ programs: [SESSIONS, { name: 'testing', emoji: '🛡️', session: 'session_01Abc' }],
+      standing: [{ name: 'ranganathan', emoji: '📇', session: 'session_01Cast', page: 'personas/ranganathan/role.md' },
+        { name: 'shortcuts', emoji: '📲', session: 'session_01Subject', page: 'programs/domain/subject-sessions.md' },
+        { name: 'bach', emoji: '🎼', session: 'session_01Bare' },
+        { name: 'both', emoji: '🎭', session: 'session_01Abc', page: 'personas/both/role.md' }] }));
+    const as = (remote) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
+      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: declared }))
+      .hookSpecificOutput.additionalContext.split('\n')[0];
+    assert.ok(as('cse_01Cast').endsWith(' [📇](https://mehrlander.github.io/web-tools/app/?view=personas&persona=ranganathan)'), 'a cabinet member closes on its persona');
+    assert.ok(as('cse_01Subject').endsWith(' [📲](https://mehrlander.github.io/web-tools/app/?view=program&program=domain)'), 'a role page in a program\'s folder closes on that program');
+    assert.ok(as('cse_01Bare').endsWith(` ${MARK}`), 'a role with no page closes on the Sessions program');
+    assert.ok(as('cse_01Abc').endsWith(' [🛡️](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), 'a program session keeps its program');
+  } finally { s.done(); }
+});
+
 for (const [folder, schema] of [['doc-releases', 'doc-release/1'], ['doc-holds', 'doc-hold/1']])
 test(`a decision on a hold in archive/${folder} is named at the next prompt`, () => {
   const s = scratch();
@@ -629,6 +652,11 @@ m.fetch_bound(lambda *a: subprocess.run(["git", "-C", args["at"], *a], capture_o
   assert.equal(git('rev-parse', 'origin/main'), repo.git('rev-parse', 'main'));
   assert.ok(git('merge-base', 'HEAD', 'origin/main'), 'the checkout\'s own commit still has its place on main');
   assert.throws(() => git('cat-file', '-e', repo.git('rev-parse', 'side~250')), 'the side\'s oldest commits did not come');
+  // A deeper read of main that the checkout's own history no longer meets.
+  git('checkout', '-q', '--orphan', 'apart'); git('commit', '-q', '-m', 'apart');
+  git('fetch', '-q', '--depth=260', 'origin', 'main');
+  assert.ok(Number(git('rev-list', '--count', 'HEAD..origin/main')) > 200, 'main holds more than the margin');
+  assert.deepEqual(bound(), ['--depth=200'], 'commits that share nothing with main are not counted as behind it');
   git('fetch', '-q', '--unshallow', 'origin');
   assert.deepEqual(bound(), [], 'a full checkout is not made shallow');
 });

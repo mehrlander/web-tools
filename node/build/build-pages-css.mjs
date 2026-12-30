@@ -29,29 +29,29 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { isMain, repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 import { readLf } from './bundle-text.mjs';
 import { compile } from 'tailwindcss';
 import { tokens, SAFELIST, derived, input, variants, loadModule, loadStylesheet, rewriteHasClassAttr } from './build-app-css.mjs';
 
 const OUT_CSS = 'dist/pages.css';
 export const THEMES = 'light --default, winter, emerald';
-export const sources = () => ['dist/web-tools.js',
+export const sources = () => ['dist/web-tools.js', 'dist/web-tools-later.js',
   ...readdirSync(path.join(repoRoot, 'pages')).filter((f) => f.endsWith('.html')).sort().map((f) => `pages/${f}`)];
 
 // Classes a page assembles at run time, derived from its source as the app's
 // DERIVED are, so an edit there reaches the build.
 const PAGE_DERIVED = [
   // pages/inspection.html fillOf: a passage's fill and its line, in each tone
-  // a passage can take (TONE's hues, neutral drawn as base-content), for the
-  // own output and another's, as a first or only passage and as a later one.
+  // a passage can take (TONE's hues, neutral drawn as base-content), as a
+  // first or only passage and as a later one.
   ['pages/inspection.html', (src) => {
     const tone = src.match(/  const TONE = (\{[\s\S]*?\n  \});\n/);
-    const fill = src.match(/  const fillOf = (\(mine, role, c\) => \{[\s\S]*?\n  \});\n/);
+    const fill = src.match(/  const fillOf = (\(role, c\) => \{[\s\S]*?\n  \});\n/);
     if (!tone || !fill) throw new Error('build-pages-css: TONE or fillOf not found in pages/inspection.html');
     const { TONE, fillOf } = vm.runInNewContext(`({ TONE: ${tone[1]}, fillOf: ${fill[1]} })`);
     const hues = Object.keys(TONE).map((k) => (k === 'neutral' ? 'base-content' : k));
-    return hues.flatMap((c) => [true, false].flatMap((mine) => ['first', 'again', 'only']
-      .flatMap((role) => fillOf(mine, role, c).split(' '))));
+    return hues.flatMap((c) => ['first', 'again', 'only'].flatMap((role) => fillOf(role, c).split(' ')));
   }],
 ];
 export const pageDerived = () => PAGE_DERIVED.flatMap(([f, fn]) => fn(readFileSync(path.join(repoRoot, f), 'utf8')));
@@ -70,7 +70,7 @@ if (isMain(import.meta.url)) {
   let have = null;
   try { have = readFileSync(path.join(repoRoot, OUT_CSS), 'utf8'); } catch {}
   if (process.argv.includes('--check')) {
-    if (have !== css) { console.error(`${OUT_CSS} stale: run npm run build:pages-css`); process.exit(1); }
+    if (have !== css) { console.error(behind(OUT_CSS)); process.exit(1); }
   } else {
     mkdirSync(path.join(repoRoot, 'dist'), { recursive: true });
     writeFileSync(path.join(repoRoot, OUT_CSS), css);

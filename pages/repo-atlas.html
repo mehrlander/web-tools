@@ -17,6 +17,7 @@
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
   await gh.load('kits/git-attributes.js');
   await gh.load('kits/treemap.js');
+  await gh.load('kits/panel-tip.js');
   } catch (e) { say('ph-warning', 'This page could not start: ' + (e?.message || e), () => location.reload()); throw e; }
   ghAuth.bootDone();   // no Alpine here to say the page has started
   start();
@@ -61,7 +62,6 @@
   .typerow:hover { background: rgba(0,0,0,0.05); }
   .typerow.off { opacity: 0.38; }
   .filerow { cursor: pointer; border-radius: 6px; }
-  .filerow:hover { background: rgba(0,0,0,0.05); }
   #tooltip {
     position: fixed; pointer-events: none; z-index: 50; color: var(--ink);
     background: rgba(252,252,251,0.96); border: 1px solid rgba(11,11,11,0.16);
@@ -105,16 +105,17 @@
     </div>
     <div class="relative min-w-0 max-w-full" data-slot="frame:search">
       <i class="ph ph-magnifying-glass absolute left-2 top-1/2 -translate-y-1/2 text-sm" style="color:var(--ink-3)"></i>
-      <input id="searchInput" type="search" class="field w-52 max-w-full" style="padding-left:28px" placeholder="filter files…" spellcheck="false">
+      <input id="searchInput" type="search" class="field w-60 max-w-full" style="padding-left:28px; padding-right:92px" placeholder="filter files…" spellcheck="false">
+      <!-- In the box, whose right end is kept for it, so a filter moves nothing. -->
+      <span id="matchChip" class="hidden num pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" style="color:var(--ink-2)"></span>
     </div>
-    <div id="matchChip" class="chip hidden num" style="color:var(--ink-2)"></div>
     <div class="grow"></div>
     <div id="statChips" class="flex items-center gap-1.5 text-xs num" style="color:var(--ink-3)"></div>
-    <div class="relative">
-      <button type="button" id="helpBtn" class="chip cursor-pointer hover:border-black/20 inline-flex items-center gap-1 max-md:hidden">
+    <div>
+      <button type="button" id="helpBtn" aria-expanded="false" aria-controls="helpPop" class="chip cursor-pointer hover:border-black/20 inline-flex items-center gap-1 max-md:hidden">
         <i class="ph ph-keyboard"></i>Keys
       </button>
-      <div id="helpPop" class="hidden absolute right-0 top-8 z-40 w-72 rounded-lg p-3 text-sm leading-relaxed"
+      <div id="helpPop" class="hidden fixed z-40 w-72 overflow-y-auto rounded-lg p-3 text-sm leading-relaxed"
            style="background:rgba(252,252,251,0.98); border:1px solid rgba(11,11,11,0.16); box-shadow:0 4px 24px rgba(0,0,0,0.18)">
         <table class="w-full" style="color:var(--ink-2)">
           <tr><td class="pr-3 align-top whitespace-nowrap text-[var(--ink)]">Tab, arrows</td><td>move between tiles</td></tr>
@@ -129,9 +130,9 @@
   <!-- Breadcrumbs -->
   <!-- Wraps on a phone, so a tab is never cut to make room for the controls. -->
   <div class="flex items-center gap-2 px-1 text-sm shrink-0 min-h-6 max-md:flex-wrap" id="crumbBar">
-    <div id="constTabs" class="hidden flex shrink-0 items-center gap-1" role="tablist" focusgroup="tablist nomemory" aria-label="Constellation views">
-      <button type="button" id="tabMap" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="true" focusgroupstart>Map</button>
-      <button type="button" id="tabHygiene" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="false">Hygiene</button>
+    <div id="constTabs" class="hidden flex shrink-0 items-center gap-0.5 rounded-lg bg-base-300/60 p-0.5" role="tablist" focusgroup="tablist nomemory" aria-label="Constellation views">
+      <button type="button" id="tabMap" class="flex-none cursor-pointer rounded-md px-2.5 py-0.5 text-xs font-medium text-base-content/60 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-[var(--cat-code)] aria-selected:shadow-sm" role="tab" aria-selected="true" focusgroupstart>Map</button>
+      <button type="button" id="tabHygiene" class="flex-none cursor-pointer rounded-md px-2.5 py-0.5 text-xs font-medium text-base-content/60 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-[var(--cat-code)] aria-selected:shadow-sm" role="tab" aria-selected="false">Hygiene</button>
     </div>
     <span id="constTabsSep" class="hidden text-[var(--grid)]">|</span>
     <span id="crumbs" class="flex items-center gap-1 flex-wrap"></span>
@@ -146,12 +147,12 @@
       <button type="button" id="wFiles" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="false">Files</button>
     </span>
     <button type="button" id="genBtn" class="chip cursor-pointer hover:border-black/20 hidden num whitespace-nowrap text-[var(--ink-3)] aria-pressed:text-[var(--ink)]" aria-pressed="true"></button>
-    <span id="exportBtn" class="chip cursor-pointer hover:border-black/20" data-title-tip="Download the map as PNG">
+    <button type="button" id="exportBtn" class="chip cursor-pointer hover:border-black/20" aria-label="Download the map as PNG" data-title-tip="Download the map as PNG">
       <i class="ph ph-download-simple"></i>
-    </span>
-    <span id="upBtn" class="chip cursor-pointer hover:border-black/20 hidden" data-title-tip="Up one level (Backspace)">
+    </button>
+    <button type="button" id="upBtn" class="chip cursor-pointer hover:border-black/20 hidden" data-title-tip="Up one level (Backspace)">
       <i class="ph ph-arrow-elbow-left-up"></i> up
-    </span>
+    </button>
     <button type="button" id="railBtn" class="max-md:hidden chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
       <i class="ph ph-sidebar-simple"></i> details
     </button>
@@ -171,17 +172,18 @@
     </div>
 
     <div id="rail" class="invisible w-72 shrink-0 flex flex-col gap-2 min-h-0 max-md:hidden max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(18rem,88%)] max-md:overflow-y-auto max-md:rounded-lg max-md:shadow-xl" data-slot="frame:rail-filter">
-      <div id="viewPanel" class="hidden panel rounded-lg p-3">
+      <div id="viewPanel" class="hidden panel rounded-lg p-3 max-md:shrink-0">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">This view</div>
         <div id="viewStats" class="text-sm flex flex-col gap-1 num"></div>
       </div>
-      <div class="panel rounded-lg p-3">
+      <div class="panel rounded-lg p-3 max-md:shrink-0">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">File types</div>
         <div id="typeRows" class="flex flex-col gap-0.5"></div>
       </div>
-      <div class="panel rounded-lg p-3 grow min-h-0 flex flex-col">
+      <!-- On a phone the rail scrolls as a whole, so this list keeps its full height. -->
+      <div class="panel rounded-lg p-3 grow min-h-0 flex flex-col max-md:shrink-0">
         <div id="bigFilesTitle" class="text-[11px] uppercase tracking-wider mb-2 shrink-0" style="color:var(--ink-3)">Largest files here</div>
-        <div id="bigFiles" class="flex flex-col gap-0.5 overflow-y-auto"></div>
+        <div id="bigFiles" class="flex flex-col gap-0.5 overflow-y-auto max-md:overflow-visible"></div>
       </div>
       <div class="panel rounded-lg p-3 hidden" id="selPanel"></div>
     </div>
@@ -434,6 +436,10 @@ function bindKit() {
       }
     },
   });
+  // Each paint marks the hovered tile's row too.
+  const drawMap = VIEW.paint;
+  VIEW.paint = () => { drawMap(); lightRows(); };
+  window.PanelTip.wire($('helpPop'), { onClose: () => showKeys(false), except: ['#helpBtn'], stale: 'geometry', label: 'keys' });
 }
 function nodeVisible(n) {
   // search / category filters — a file "matches" if it passes both
@@ -550,7 +556,7 @@ function renderViewStats() {
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Clone</span><span class="text-[var(--ink)]">${esc(cloneKind)}</span></div>
         ${packRow}
         <button type="button" id="openLiveRepoBtn" class="chip mt-1.5 inline-flex items-center justify-center gap-1 cursor-pointer hover:border-black/20 text-[var(--ink)]">
-          <i class="ph ph-map-trifold"></i> Open live Repo Atlas
+          <i class="ph ph-arrow-right"></i> Open live Repo Atlas
         </button>`;
       $('openLiveRepoBtn').onclick = () => loadRepo(v.fullName);
       return;
@@ -617,7 +623,7 @@ function renderBigFiles() {
       .slice(0, 12);
     $('bigFiles').innerHTML = repos.map((r, i) => {
       const topCat = r.children[0]?.cat || 'other';
-      return `<div class="filerow flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}">
+      return `<div class="filerow hover:bg-black/5 data-[lit]:bg-blue-600/10 flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}">
         <span class="inline-block w-2 h-2 rounded-sm shrink-0" style="background:${CATS[topCat].color}"></span>
         <span class="truncate text-[var(--ink)]" data-title-tip="${esc(r.fullName)}">${esc(r.name)}</span>
         <span class="grow"></span>
@@ -625,7 +631,7 @@ function renderBigFiles() {
       </div>`;
     }).join('') || `<div class="text-xs text-[var(--ink-3)]">no repos</div>`;
     $('bigFiles').querySelectorAll('.filerow').forEach(el => {
-      const repo = repos[+el.dataset.i];
+      const repo = el.shows = repos[+el.dataset.i];
       el.onclick = () => setViewRoot(repo);
       el.onmouseenter = () => {
         const rect = VIEW.scene.rects.get(repo);
@@ -640,7 +646,7 @@ function renderBigFiles() {
   const row = (i, color, path, figure) => {
     const cut = path.lastIndexOf('/') + 1;
     return `
-    <div class="filerow flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}" data-title-tip="${esc(path)}">
+    <div class="filerow hover:bg-black/5 data-[lit]:bg-blue-600/10 flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}" data-title-tip="${esc(path)}">
       ${color ? `<span class="inline-block w-2 h-2 rounded-sm shrink-0" style="background:${color}"></span>` : ''}
       <span class="flex grow min-w-0"><span class="min-w-0 truncate text-[var(--ink-3)]">${esc(path.slice(0, cut))}</span><span class="shrink-0 max-w-full truncate text-[var(--ink)]">${esc(path.slice(cut))}</span></span>
       <span class="num shrink-0 text-[var(--ink-3)]">${figure}</span>
@@ -652,7 +658,7 @@ function renderBigFiles() {
     $('bigFiles').innerHTML = dirs.map((d, i) => row(i, '', d.node.path, d.own.toLocaleString())).join('')
       || `<div class="text-sm text-[var(--ink-3)]">no folders</div>`;
     $('bigFiles').querySelectorAll('.filerow').forEach(el => {
-      const d = dirs[+el.dataset.i].node;
+      const d = el.shows = dirs[+el.dataset.i].node;
       el.onclick = () => setViewRoot(d);
       el.onmouseenter = () => {
         const rect = VIEW.scene.rects.get(d);
@@ -667,6 +673,7 @@ function renderBigFiles() {
   $('bigFiles').innerHTML = files.map((f, i) => row(i, CATS[f.cat].color, f.path, weightText(f))).join('')
     || `<div class="text-sm text-[var(--ink-3)]">no files</div>`;
   $('bigFiles').querySelectorAll('.filerow').forEach(el => {
+    el.shows = files[+el.dataset.i];
     el.onclick = () => selectFile(files[+el.dataset.i]);
     // locate on hover: ride the hover ring the map already paints
     el.onmouseenter = () => {
@@ -675,6 +682,15 @@ function renderBigFiles() {
     };
     el.onmouseleave = () => { VIEW.hover = null; paint(); };
   });
+}
+
+// The rows of the list that show what is hovered or selected on the map. A tile
+// of the constellation lies in its repo's row. Called by every paint.
+function lightRows() {
+  const on = [VIEW.hover?.node, S.selected].filter(Boolean);
+  for (const el of $('bigFiles').children) {
+    el.toggleAttribute('data-lit', !!el.shows && on.some(n => n === el.shows || (el.shows.isRepo && isInside(n, el.shows))));
+  }
 }
 
 // The selection has one panel: at the foot of the rail on a wide window, in the
@@ -708,10 +724,10 @@ function renderSelection() {
       </div>
       <div class="flex flex-wrap gap-1.5">
         <button type="button" id="selLiveRepoBtn" class="chip inline-flex items-center gap-1 cursor-pointer hover:border-black/20 text-[var(--ink)]">
-          <i class="ph ph-map-trifold"></i> live atlas
+          <i class="ph ph-arrow-right"></i> live atlas
         </button>
         <a class="chip inline-flex items-center gap-1 hover:border-black/20 text-[var(--ink)]" target="_blank" rel="noopener"
-           href="${esc(treeHref)}"><i class="ph ph-github-logo"></i> GitHub</a>
+           href="${esc(treeHref)}"><i class="ph ph-arrow-square-out"></i> GitHub</a>
       </div>`;
     $('selLiveRepoBtn').onclick = () => loadRepo(f.repoFullName, '', f.folderPath);
     return;
@@ -719,7 +735,7 @@ function renderSelection() {
   const link = S.source === 'github'
     ? `<a class="chip shrink-0 inline-flex items-center gap-1 hover:border-black/20 text-[var(--ink)]" target="_blank"
          href="${esc(ghUrl('blob', f.path))}">
-         <i class="ph ph-github-logo"></i> open on GitHub</a>`
+         <i class="ph ph-arrow-square-out"></i> open on GitHub</a>`
     : '';
   p.classList.remove('hidden');
   p.innerHTML = `
@@ -758,6 +774,7 @@ function refresh() {
   renderTypes();
   renderGenerated();
   renderBigFiles();
+  lightRows();
   renderSelection();
   renderMatchChip();
   updateUrl();
@@ -862,12 +879,15 @@ $('genBtn').onclick = () => {
   S.want = S.viewRoot?.path || '';
   show(repoTree());
 };
-$('helpBtn').onclick = ev => { ev.stopPropagation(); $('helpPop').classList.toggle('hidden'); };
-document.addEventListener('click', ev => {
-  if (!$('helpPop').classList.contains('hidden') && !$('helpPop').contains(ev.target)) {
-    $('helpPop').classList.add('hidden');
-  }
-});
+// The keys, as a panel-tip: opened and closed by its button, with kits/panel-tip.js
+// placing it and owning its other ways out. A click opens it, so the pointer
+// may leave it.
+function showKeys(on) {
+  $('helpPop').classList.toggle('hidden', !on);
+  $('helpBtn').setAttribute('aria-expanded', String(on));
+  if (on) window.PanelTip.place($('helpBtn'), $('helpPop'), { align: 'end', apply: true });
+}
+$('helpBtn').onclick = () => showKeys($('helpPop').classList.contains('hidden'));
 $('exportBtn').onclick = () => {
   const base = S.source === 'github'
     ? S.repo.replace('/', '-')
@@ -887,7 +907,7 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (ev.key === 'Backspace' && S.viewRoot?.parent) { ev.preventDefault(); setViewRoot(S.viewRoot.parent); }
-  if (ev.key === 'Escape') {
+  if (ev.key === 'Escape' && !ev.defaultPrevented) {   // the keys panel spends the one that closes it
     const hadFilters = S.search || S.catFilter;
     S.search = ''; $('searchInput').value = ''; S.catFilter = null; S.selected = null;
     if (hadFilters) refresh();

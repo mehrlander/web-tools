@@ -23,6 +23,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { writeCsv } from './registries-load.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 import { SHOT_REPO, pageShot } from './shot-store.mjs';
 
 // Fixed here so a regeneration cannot reorder the file.
@@ -523,15 +524,15 @@ const csvText = writeCsv(cards, PAGE_COLS);
 const outputs = [[mdPath, md], [htmlPath, html], [csvPath, csvText]];
 
 if (process.argv.includes('--check')) {
-  let stale = false;
+  const stale = [];
   for (const [p, want] of outputs) {
     const cur = await readFile(p, 'utf8').catch(() => '');
-    if (cur !== want) {
-      console.error(`pages-index: ${path.relative(repoRoot, p)} is stale — run \`npm run pages-index\`.`);
-      stale = true;
-    }
+    if (cur !== want) stale.push(path.relative(repoRoot, p));
   }
-  if (stale) process.exit(1);
+  if (stale.length) {
+    console.error(behind(stale));
+    process.exit(1);
+  }
   console.log('pages-index: pages/README.md and pages/index.html are up to date.');
 } else {
   for (const [p, want] of outputs) await writeFile(p, want);

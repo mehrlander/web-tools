@@ -393,27 +393,78 @@ test('Components full screen follows the list, and its header changes the pane o
 });
 
 // ── Model ──────────────────────────────────────────────────────────────────
-test('Model draws each body pattern with its regions named, lists a mark\'s codes, and opens the pages coded with one', async () => {
+test('Model draws each pattern and object with its regions named, says what a part holds, and opens the pages coded with one', async () => {
   const m = await units('model', { app: goes });
-  const pick = async (term, re) => { m.part.modelSel = term; return until(() => re.test(m.sees().replace(/\s+/g, ' ')) && m.sees().replace(/\s+/g, ' '), term); };
-  // The words on a pattern's drawing, and how many shapes stand on it besides its frame.
+  const root = await until(() => m.el.querySelector('[data-model-root]'), 'the tree');
+  const strip = await until(() => m.frame.stripAt(root), 'the cards');
+  const card = (term) => root.querySelector(`[data-model-card="${term}"]`);
+  const says = (term) => card(term) ? plain(card(term)).replace(/\s+/g, ' ') : '';
+  const pick = async (term, re) => { strip.pick(term); await until(() => re.test(says(term)), term).catch(() => assert.match(says(term), re)); };
+  // The words on each drawing, and how many shapes stand on it besides its frame.
   const drawn = {
-    figure: ['chart, legend', 7], document: ['prose', 6], fields: ['label, value', 6], tool: ['input, output', 2], list: ['list, item, item, item', 4], 'card-grid': ['list' + ', item'.repeat(6), 7],
-    grid: ['column headers, row', 4], 'deck-page': ['card', 5], 'list-detail': ['list, item, item, item, detail', 5], 'linked-swiper': ['list, strip, card', 8], 'header-swiper': ['fixed region, strip, card', 4],
-    'source-beside': ['reader, material', 7], 'list-stack': ['list, list, list', 6], 'app-split': ['view, view', 2], host: ['held page', 1],
+    'body:figure': ['chart, legend', 7], 'body:document': ['prose', 6], 'body:fields': ['label, value', 6], 'body:tool': ['input, output', 2], 'body:list': ['item, item, item', 4], 'body:card-grid': [Array(6).fill('item').join(', '), 7],
+    'body:grid': ['column headers, item, item, item', 4], 'body:deck-page': ['item', 6], 'pattern:single': ['Main region', 1], 'body:list-detail': ['List, Detail', 6], 'body:linked-swiper': ['List, Detail', 7], 'body:header-swiper': ['Header, Strip', 4],
+    'body:source-beside': ['Reader, Material', 7], 'body:list-stack': ['List, List, List', 6], 'body:app-split': ['Pane, Pane', 2], 'body:host': ['Pane', 1],
   };
-  assert.deepEqual([...m.part.patReg.codes].filter((c) => c.axis === 'body').map((c) => c.code).sort(), Object.keys(drawn).sort());
-  for (const [code, want] of Object.entries(drawn)) {
-    m.part.modelSel = 'body:' + code;
-    const got = () => { const svg = m.el.querySelector('[data-diagram="map-model-pattern"] svg'); return svg && [[...svg.querySelectorAll('text')].map((t) => t.textContent).join(', '), svg.querySelectorAll('rect, circle').length - 1]; };
-    await until(() => got()?.join() === want.join(), code + ' drawn as ' + want).catch(() => assert.deepEqual(got(), want, code));
+  assert.deepEqual([...m.part.patReg.codes].filter((c) => c.axis === 'body').map((c) => 'body:' + c.code).concat('pattern:single').sort(), Object.keys(drawn).sort());
+  for (const [term, want] of Object.entries(drawn)) {
+    strip.pick(term);
+    assert.equal(m.part.modelSel, term, 'a row and a card for it');
+    const got = () => { const svg = card(term)?.querySelector('[data-diagram="map-model-pattern"] svg'); return svg && [[...svg.querySelectorAll('text')].map((t) => t.textContent).join(', '), svg.querySelectorAll('rect, circle').length - 1]; };
+    await until(() => got()?.join() === want.join(), term + ' drawn as ' + want).catch(() => assert.deepEqual(got(), want, term));
+    // A pattern's drawing shows the parts its card lists, bar the optional ones.
+    const parts = [...card(term).querySelectorAll('li > [data-model-go^="part:"]')].map(plain);
+    if (parts.length) assert.deepEqual([...new Set(want[0].split(', '))], parts, term);
   }
-  await pick('family:object', /Body patterns one object, drawn whole; the Body patterns that draw one Figure 0 Document 0 Fields 0 Tool 2/);
-  await pick('dim:body', /Dimension the unit's main layout.*Test: the region that would remain if every control were removed List 2 Grid 1/);
-  await pick('part:item', /Part one entry of the list List 2 Card grid 0 List and detail 1/);
-  (await until(() => m.el.querySelector('[data-at="model-code-body:list"]'), 'the code List')).click();
-  await until(() => /List .*Body rows or entries, read by scanning.*item one entry of the list.*2 pages and tabs coded with it.*Map: Two Three/.test(m.sees().replace(/\s+/g, ' ')), 'what a List is and where');
-  (await until(() => [...m.el.querySelectorAll('button')].find((b) => /Show on the Pages tab/.test(b.textContent)), 'the way to them')).click();
+  await pick('level:simple', /one object, not made of items .* Figure 0 Document 0 Fields 0 Tool 2/);
+  await pick('level:pattern', /its parts and their arrangement.*Position.*Link.*Order.*Single object 5 List and detail 1 .*Host 1/);
+  await pick('part:list', /Part the element that holds the items Objects Collection .* In these patterns List and detail Linked list and swiper Stacked lists$/);
+  await pick('part:header', /Part proposed name .* Document the guide or the question Tool\? where the reader answers .* Position Document over Tool/);
+  card('part:header').querySelector('[data-model-go="body:tool"]').click();
+  await until(() => m.part.modelSel === 'body:tool', 'the member tapped');
+  await pick('body:list', /Collection rows or entries, read by scanning.*2 pages and tabs hold this object alone.*Map: Two Three/);
+  card('body:list').querySelector('[data-model-units]').click();
   await until(() => m.frame.mapTab === 'units' && [...m.el.querySelectorAll('[data-pat-card]')].map((c) => c.dataset.unit).sort().join() === 'web-tools:map/two,web-tools:view/three', 'the two pages alone');
+  m.done();
+});
+
+test('Model draws a picked pattern as a page that works, and the parts against the patterns with the pages of each', async () => {
+  const m = await units('model', { app: goes });
+  const q = (sel) => m.el.querySelector('[data-model-figure] ' + sel), tap = async (sel) => (await until(() => q(sel), sel)).click();
+  const panel = (re) => until(() => re.test(plain(q('[data-model-panel]'))), String(re)).catch(() => assert.match(plain(q('[data-model-panel]')), re));
+  (await until(() => m.el.querySelector('[data-at="model-fig-page"]'), 'the figures')).click();
+  const inside = (part) => plain(q(`[data-model-region="${part}"]`));
+  await until(() => /Item 1/.test(inside('part:detail')), 'List and detail first');
+  // A pick in the list redraws the detail; a step of the swiper moves the pick.
+  await tap('[data-model-region="part:list"] [data-model-do="a:2"]');
+  await until(() => /Item 3/.test(inside('part:detail')), 'the detail redrawn');
+  await tap('[data-model-cell="body:linked-swiper|"]');
+  await tap('[data-model-region="part:detail"] [aria-label="Next"]');
+  await until(() => plain(q('[data-model-region="part:list"] [aria-pressed="true"][data-model-do]')) === 'Item 2', 'the pick moved');
+  // Stacked lists have no link: a pick in one leaves the others.
+  await tap('[data-model-cell="body:list-stack|"]');
+  await tap('[data-model-do="b:1"]');
+  await until(() => [...m.el.querySelectorAll('[data-model-region="part:list"] [aria-pressed="true"][data-model-do]')].map(plain).join() === 'Item 1,Item 2,Item 1', 'each on its own');
+  // Every pattern draws the parts its setup lists, and no other.
+  for (const p of [...m.el.querySelectorAll('[data-model-cell$="|"]')].map((b) => b.dataset.modelCell.slice(0, -1))) {
+    await tap(`[data-model-cell="${p}|"]`);
+    await panel(/Parts/);
+    const drawn = new Set([...m.el.querySelectorAll('[data-model-region]')].map((r) => r.dataset.modelRegion));
+    const listed = new Set([...q('[data-model-panel]').querySelectorAll('[data-model-cell]')].map((b) => b.dataset.modelCell.split('|')[1]));
+    assert.deepEqual([...drawn].sort(), [...listed].sort(), p);
+  }
+  // The grid: a cell picks a control in a pattern, and the pages follow.
+  m.el.querySelector('[data-at="model-fig-grid"]').click();
+  await tap('[data-model-cell="body:list-detail|frame:tabs"]');
+  await panel(/Tabs in List and detail .* 1 of 1 pages and tabs .* Map: Set › One/);
+  assert.equal(q('[data-model-cell="body:list-detail|part:strip"]'), null, 'no cell where the pattern lacks the part');
+  // A row's name keeps the pattern that has the part, else goes to the first that has.
+  await tap('[data-model-cell="|part:detail"]');
+  assert.deepEqual([m.part.modelPattern, m.part.modelPart], ['body:list-detail', 'part:detail']);
+  await tap('[data-model-cell="|part:reader"]');
+  assert.deepEqual([m.part.modelPattern, m.part.modelPart], ['body:source-beside', 'part:reader']);
+  await tap('[data-model-cell="body:list-detail|frame:tabs"]');
+  await tap('[data-model-pages]');
+  await until(() => m.frame.mapTab === 'units' && [...new Set([...m.el.querySelectorAll('[data-pat-card]')].map((c) => c.dataset.unit))].join() === 'web-tools:map/one', 'the page with both');
   m.done();
 });

@@ -116,3 +116,31 @@ test('icon sets that could not be read are counted, not called an empty search',
   assert.ok(!p.shows('Nothing found.'));
   assert.equal(p.notes.length, 2);
 });
+
+test('the box that posts on a pull request says when its repository is public', async () => {
+  const label = () => document.getElementById('post')?.closest('label').textContent.trim().replace(/\s+/g, ' ');
+  for (const [repo, says] of [[{ private: false }, 'Post on #12 public'], [{ private: true }, 'Post on #12']]) {
+    let read = 0;
+    await open(fakeGH({ files: { [CALL]: { id: 'a', question: 'Which?', pr: 'me/shown#12', board: { q: ['gem'], src: 'icons' } } },
+      answers: { '/user': { login: 'me' }, '/repos/me/shown': () => { read++; return repo; } } }), { hash: HASH });
+    await until(() => read, 'the repository to have been read');
+    await tile('iconify a:one');
+    await until(() => label() === says, says);
+  }
+});
+
+test('a pick in the row says that it is removed, and is marked with its tile', async () => {
+  window.localStorage.clear();
+  await open(store(), { hash: '#q=gem' });
+  (await tile('iconify a:one')).click();
+  await until(() => document.querySelector('#act [data-id]'), 'the row of picks');
+  const pick = () => document.querySelector('#act [data-id="iconify a:one"]');
+  assert.equal(pick().getAttribute('aria-label'), 'Remove one');
+  const over = (type) => document.querySelector('#grid [data-id="iconify a:one"]').dispatchEvent(new window.Event(type, { bubbles: true }));
+  over('pointerover');
+  assert.ok(pick().hasAttribute('data-same'));
+  over('pointerout');
+  assert.ok(!pick().hasAttribute('data-same'));
+  pick().click();
+  await until(() => !pick(), 'the pick to go');
+});

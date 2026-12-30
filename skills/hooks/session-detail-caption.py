@@ -63,7 +63,9 @@ mark left off says that nothing waits.
 THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
 program declaration in the archive's .web-tools.json names as its `session`,
 closes on that program's emoji, linking that program's page rather than the
-Sessions program's; the line carries no program name. The cloud id is
+Sessions program's; the line carries no program name. A session that holds a role of the owner's cast,
+an entry of `standing` with a `page`, closes on the role's emoji, linking the
+persona's page in the app, or the program whose folder holds that `page`. The cloud id is
 CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 `session_<id>` by the part after the first underscore; it is the id a claude.ai
 link carries, which a /clear does not change. The declarations are read from
@@ -154,6 +156,11 @@ import re
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import strings_file  # noqa: E402
+
+wording = strings_file.read("session-detail-caption-strings.csv")
 
 # The owner's time zone, the one setting the printed time reads.
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
@@ -253,9 +260,22 @@ def standing(environ, group="programs"):
     return None
 
 
+# A standing role's `page` with a page in the Web Tools app: a cabinet member's
+# role page, or a document in a program's folder.
+ROLE_PAGE = re.compile(r"(?:personas/(?P<persona>[\w-]+)/role\.md|programs/(?P<program>[\w-]+)/.+)")
+
+
 def closing(environ):
-    """The closing link: the emoji of the program it links, else `‹⋯›`."""
+    """The closing link: the emoji of the program it links, else `‹⋯›`. A
+    session holding a role of the owner's cast closes on the role's emoji,
+    linking the persona's page, or the program whose folder holds the role
+    page."""
     program = standing(environ)
+    role = None if program else standing(environ, "standing")
+    page = ROLE_PAGE.fullmatch(str(role.get("page") or "")) if role else None
+    if page:
+        emoji = str(role.get("emoji") or "").strip()
+        return f"[{emoji or '`‹⋯›`'}]({cite(page.lastgroup, name=page[page.lastgroup])})"
     name = program["name"] if program else "sessions"
     if not program:
         program = next((p for p in declarations(environ) if p.get("name") == name), {})
@@ -573,6 +593,16 @@ def propositions():
     return module
 
 
+def inquiry_text():
+    """skills/inquiries/inquiry_text.py, which reads a record's Markdown or JSON."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("inquiry_text", os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), os.pardir, "inquiries", "inquiry_text.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def front_value(text, key):
     """A key of a Markdown record's frontmatter, unquoted, or ""."""
     head = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)
@@ -609,17 +639,19 @@ def open_items(store, short, role="", program=False):
         return subprocess.run(["git", "-c", "gc.auto=0", "-C", store, *args], input=data, capture_output=True,
                               timeout=2, check=False)
     word = role or short
-    asks = ["-e", f'"{"role" if role else "session"}": *"{word}"'] + (["-e", f"^program: *[\"']?{word}"] if program else [])
+    asks = ["-e", f'"{"role" if role else "session"}": *"{word}"'] + (["-e", f"^program: *[\"']?{word}", "-e", f'^ *"program": *"{word}"'] if program else [])
     try:
-        found = git("grep", "-lzE", *asks, ref, "--", ":(glob)propositions/*.json", *([":(glob)inquiries/*.md"] if program else []))
+        found = git("grep", "-lzE", *asks, ref, "--", ":(glob)propositions/*.json", *([":(glob)inquiries/*.md", ":(glob)inquiries/*.json"] if program else []))
         if found.returncode > 1:   # 1 is that no file has it
             return ([], []) if git("rev-parse", "-q", "--verify", ref).returncode else None
         paths = [h.partition(":")[2] for h in found.stdout.decode("utf-8", "replace").split("\0") if h]
         numbers = [m.group(1) for p in paths if (m := re.fullmatch(r"propositions/(\d+)\.json", p))]
-        records = [p for p in paths if p.startswith("inquiries/")]
+        # A record's JSON file is read in place of its Markdown one, where it has both.
+        records = sorted({p.rpartition(".")[0] for p in paths if p.startswith("inquiries/")})
         if not numbers and not records:
             return [], []
-        want = [".web-tools.json", *(f"propositions/{n}{end}" for n in numbers for end in (".json", ".decisions.jsonl")), *records]
+        want = [".web-tools.json", *(f"propositions/{n}{end}" for n in numbers for end in (".json", ".decisions.jsonl")),
+                *(r + end for r in records for end in (".json", ".md"))]
         text = batch(git("cat-file", "--batch", data="".join(f"{ref}:{p}\n" for p in want).encode()).stdout, want)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -640,9 +672,14 @@ def open_items(store, short, role="", program=False):
         docs = [d for d in docs if re.split(r"[@#:]", str(d.get("file") or ""))[0] not in hidden]
         if docs and (p.get("role") == role if role else any(d.get("session") == short for d in docs)):
             waiting.append(int(n))
-    inquiries = [p[len("inquiries/"):-3] for p in records
-                 if [front_value(text.get(p, ""), k) for k in ("program", "status")] == [role, "open"]
-                 and front_value(text[p], "id")]
+    inquiries, IT = [], inquiry_text() if records else None
+    for r in records:
+        try:
+            record = IT.as_markdown(text.get(r + ".json") or text.get(r + ".md", ""))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if [front_value(record, k) for k in ("program", "status")] == [role, "open"] and front_value(record, "id"):
+            inquiries.append(r[len("inquiries/"):])
     return sorted(waiting), sorted(inquiries)
 
 
@@ -657,10 +694,14 @@ def fetch_bound(git):
     gigabytes, cut off by the 90 s limit at each try, each try leaving its part
     in .git/objects/pack. The depth is the commits the checkout is behind its
     last fetched main and a margin for those since, so its own commits keep their
-    place on main. --shallow-since does not serve: it cuts at that merge itself."""
+    place on main. --shallow-since does not serve: it cuts at that merge itself.
+    Where the checkout's history and main's no longer meet, its commits have no
+    place to keep, and the count would be the whole of main's history: the margin
+    alone is the depth."""
     if git("rev-parse", "--is-shallow-repository").strip() != b"true":
         return []
-    behind = git("rev-list", "--count", "HEAD..origin/main").decode().strip()
+    met = git("merge-base", "HEAD", "origin/main").strip()
+    behind = git("rev-list", "--count", "HEAD..origin/main").decode().strip() if met else ""
     return [f"--depth={(int(behind) if behind.isdigit() else 0) + FETCH_MARGIN}"]
 
 
@@ -755,11 +796,9 @@ def heard(store, short, state, now):
     state["heard"], state["heard_at"] = seen, until
     msgs = []
     if news:
-        msgs.append("Your user calls changed since the last prompt: " + "; ".join(news)
-                    + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
+        msgs.append(wording("calls").format(news="; ".join(news)))
     if rel_news:
-        msgs.append("Your propositions changed since the last prompt: " + "; ".join(rel_news)
-                    + ". Read them with doc-hold.py decisions <id>.")
+        msgs.append(wording("propositions").format(news="; ".join(rel_news)))
     return " ".join(msgs)
 
 
@@ -902,9 +941,7 @@ def main():
     save(path, state)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": event,
-        "additionalContext": joined([f"`{clock(now)}`"] + parts)
-                             + "\nClose the reply with that line, unchanged, as its session detail caption."
-                             + (f"\n{news}" if news else ""),
+        "additionalContext": joined([f"`{clock(now)}`"] + parts) + "\n" + wording("close") + (f"\n{news}" if news else ""),
     }}))
 
 

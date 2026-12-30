@@ -1,0 +1,312 @@
+{
+  "schema": "inspection/1",
+  "title": "Three rules, each summarized twice",
+  "labels": {
+    "input": "Summarized",
+    "outputs": "Summary"
+  },
+  "fields": [
+    {
+      "field": "title",
+      "label": "Title"
+    },
+    {
+      "field": "asks",
+      "label": "What it asks"
+    },
+    {
+      "field": "example",
+      "label": "Example given"
+    }
+  ],
+  "variants": [
+    {
+      "variant": "full",
+      "label": "Full"
+    },
+    {
+      "variant": "brief",
+      "label": "Brief"
+    }
+  ],
+  "runs": [
+    {
+      "id": "rule-2",
+      "title": "Rule 2",
+      "meta": "30 words",
+      "source": {
+        "blocks": [
+          {
+            "id": "r1",
+            "label": "Rule 1",
+            "text": "No stat cards. A row of cards, each a label over a big number, spends the page's best space on figures with no comparison, baseline, denominator, or movement. Show a count with the content or controls that give it context. Filter pills can be especially effective to associate counts with the categories and units that they speak to."
+          },
+          {
+            "id": "rule",
+            "label": "Rule 2",
+            "text": "No explanatory prose. GitHub doesn't explain and neither should we. Use structure, labels, and controls to show relationships: a range control starting at 2015 says the data starts in 2015."
+          },
+          {
+            "id": "r3",
+            "label": "Rule 3",
+            "text": "No reading column, no balanced lines. Leave out text-balance and text-pretty. max-w-prose, max-w-2xl, max-w-3xl, max-w-4xl, container mx-auto, and a prose class without !max-w-none (typography's unlayered CSS beats a plain max-w-none) all cap the text, with or without mx-auto. So does an arbitrary value: any ch cap, such as max-w-[64ch], and an absolute cap from 42rem to 64rem, such as max-w-[920px]. The page's own layout sets the width. Where a measure is needed, take it from a grid track (lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)], min-w-0 on the wide track), which lets copy fill the page when the tracks stack. The reading-column hook refuses these at edit time and npm run reading-column lists them; modal-box sizing is exempt, and an exception takes a reading-column-ok comment on the line or the line above."
+          },
+          {
+            "id": "r4",
+            "label": "Rule 4",
+            "text": "Give browsing the whole view. A deck, gallery, diff, or result set uses the frame below, built on a standalone page as fixed inset-0 grid grid-rows-[auto_1fr_auto]. Over another page, use the Swipe Deck takeover, which fills the window on a phone and the content pane on a wide screen."
+          }
+        ],
+        "input": "rule"
+      },
+      "outputs": [
+        {
+          "id": "title-full-0",
+          "field": "title",
+          "variant": "full",
+          "text": "No explanatory prose"
+        },
+        {
+          "id": "title-brief-1",
+          "field": "title",
+          "variant": "brief",
+          "text": "No prose"
+        },
+        {
+          "id": "2-both",
+          "field": "asks",
+          "text": "Said by both: let the page's structure explain it."
+        },
+        {
+          "id": "asks-full-2",
+          "field": "asks",
+          "variant": "full",
+          "text": "Use structure, labels and controls to show relationships.",
+          "anchor": {
+            "block": "rule",
+            "start": 68,
+            "end": 125
+          }
+        },
+        {
+          "id": "asks-brief-3",
+          "field": "asks",
+          "variant": "brief",
+          "text": "Show, do not explain."
+        },
+        {
+          "id": "example-full-4",
+          "field": "example",
+          "variant": "full",
+          "text": "A range control starting at 2015.",
+          "anchor": {
+            "block": "rule",
+            "start": 127,
+            "end": 189
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule-9",
+      "title": "Rule 9",
+      "meta": "32 words",
+      "source": {
+        "blocks": [
+          {
+            "id": "r6",
+            "label": "Rule 6",
+            "text": "Do not shrink type to fit. Fix the layout instead. Decks and documents run text-xl or larger with leading-8; dense working surfaces run smaller, one size for content (rule 7)."
+          },
+          {
+            "id": "r7",
+            "label": "Rule 7",
+            "text": "Content has one size. Keep text-xs and monospace for labels, counters, and timestamps."
+          },
+          {
+            "id": "r8",
+            "label": "Rule 8",
+            "text": "Content starts at the top. Do not center a slide vertically: across a deck it moves the first line on every card."
+          },
+          {
+            "id": "rule",
+            "label": "Rule 9",
+            "text": "Use color to communicate. Assign color by semantic role. In a comparison, keep each side's color the same in every view. Leave ordinary items neutral, so the ones that differ stand out."
+          },
+          {
+            "id": "r10",
+            "label": "Rule 10",
+            "text": "Build tooltips from the kits. Prefer text on the page. Do not use a title: touch screens and screenshots omit it. One line the page implies is a title-tip (kits/title-tip.js); anything tapped, scrolled, or sourced is a panel-tip (kits/panel-tip.js). A panel-tip about one figure opens from an icon beside that figure. Pass the control that opens a panel-tip, a drop-down menu included, to PanelTip.place as the anchor. Do not use daisyUI's tooltip, data-tip, or cursor-help. See references/mechanics.md; npm run stranded-titles lists facts parked in a title."
+          },
+          {
+            "id": "r11",
+            "label": "Rule 11",
+            "text": "Keep the list visible while browsing details. Pair the list with swipeable cards that follow its selection, using the Linked Swiper in the table above. Closing the takeover (rule 4) returns to the last item viewed."
+          }
+        ],
+        "input": "rule"
+      },
+      "outputs": [
+        {
+          "id": "title-full-0",
+          "field": "title",
+          "variant": "full",
+          "text": "Color communicates"
+        },
+        {
+          "id": "title-brief-1",
+          "field": "title",
+          "variant": "brief",
+          "text": "Color"
+        },
+        {
+          "id": "asks-full-2",
+          "field": "asks",
+          "variant": "full",
+          "text": "Assign color by role.",
+          "anchor": {
+            "block": "rule",
+            "start": 26,
+            "end": 56
+          }
+        },
+        {
+          "id": "asks-full-3",
+          "field": "asks",
+          "variant": "full",
+          "text": "Keep each side of a comparison one color.",
+          "anchor": {
+            "block": "rule",
+            "start": 57,
+            "end": 120
+          }
+        },
+        {
+          "id": "asks-full-4",
+          "field": "asks",
+          "variant": "full",
+          "text": "Leave ordinary items neutral.",
+          "anchor": {
+            "block": "rule",
+            "start": 121,
+            "end": 149
+          }
+        },
+        {
+          "id": "asks-brief-5",
+          "field": "asks",
+          "variant": "brief",
+          "text": "One role, one color; the rest neutral."
+        }
+      ]
+    },
+    {
+      "id": "rule-14",
+      "title": "Rule 14",
+      "meta": "20 words",
+      "source": {
+        "blocks": [
+          {
+            "id": "r11",
+            "label": "Rule 11",
+            "text": "Keep the list visible while browsing details. Pair the list with swipeable cards that follow its selection, using the Linked Swiper in the table above. Closing the takeover (rule 4) returns to the last item viewed."
+          },
+          {
+            "id": "r12",
+            "label": "Rule 12",
+            "text": "No modal dialogs or accordions. Use a panel-tip, a strip under the list (rule 11), or the Swipe Deck takeover (rule 4) instead."
+          },
+          {
+            "id": "r13",
+            "label": "Rule 13",
+            "text": "Show the source. Present the publisher's own document, not a conversion. Quote text exactly, adding only highlighting. Show a change inline in the document it changes."
+          },
+          {
+            "id": "rule",
+            "label": "Rule 14",
+            "text": "Keep the reader's context. A link to a row scrolls to it and keeps the rows around it in view."
+          },
+          {
+            "id": "r15",
+            "label": "Rule 15",
+            "text": "Keep the layout stable. Reserve space for scrollbars and content of varying lengths. For counters, use tabular-nums and reserve room for extra digits. Keep repeated card controls in one place: the header, or a footer on the card's bottom edge."
+          },
+          {
+            "id": "r16",
+            "label": "Rule 16",
+            "text": "Highlight an item and its counterparts together. Where one item appears in two or more places on a page, hovering or tapping any of them marks the others."
+          }
+        ],
+        "input": "rule"
+      },
+      "outputs": [
+        {
+          "id": "title-full-0",
+          "field": "title",
+          "variant": "full",
+          "text": "Keep the reader's context"
+        },
+        {
+          "id": "title-brief-1",
+          "field": "title",
+          "variant": "brief",
+          "text": "Keep context"
+        },
+        {
+          "id": "asks-full-2",
+          "field": "asks",
+          "variant": "full",
+          "text": "Keep the rows around a linked row in view.",
+          "anchor": {
+            "block": "rule",
+            "start": 61,
+            "end": 93
+          }
+        },
+        {
+          "id": "asks-brief-3",
+          "field": "asks",
+          "variant": "brief",
+          "text": "Show the row among its neighbors."
+        }
+      ]
+    }
+  ],
+  "source": {
+    "blocks": [
+      {
+        "id": "instruction",
+        "label": "Instruction",
+        "text": "Summarize the rule twice. Full: a title, each thing it asks, and any example it gives, each resting on the words it came from. Brief: a title and one line."
+      }
+    ]
+  },
+  "method": {
+    "inputs": [
+      {
+        "icon": "ph-list-checks",
+        "label": "Instruction",
+        "tip": "The same for every rule"
+      },
+      {
+        "icon": "ph-file-text",
+        "label": "One rule",
+        "tip": "The rules around it are shown for context"
+      }
+    ],
+    "agent": {
+      "icon": "ph-robot",
+      "label": "assistant"
+    },
+    "outputs": [
+      {
+        "icon": "ph-article",
+        "label": "Full"
+      },
+      {
+        "icon": "ph-text-aa",
+        "label": "Brief"
+      }
+    ]
+  }
+}

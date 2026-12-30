@@ -11,6 +11,7 @@ import { renameSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { GIT_ENV, git, scratch, scratchRepo } from './scratch-git.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const SCRIPT = join(repoRoot, 'skills/programs/program.py');
 // The registry tables every reporting repository holds.
@@ -66,7 +67,7 @@ test('the report counts watched commits per entry and lists the latest', () => {
 });
 
 test('the report renders tabular and flat-object measures and lists the open inquiries of the program and its former name', () => {
-  const base = scratch('program-report-inquiries-');
+  const base = scratch('program-report-inquiries-'), data = (md) => print(toData(md));
   const inq = (id, status, program, title, next) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n# ${title}\n\n## Progress log\n\n- 2026-12-01: Opened.${next ? ' Next: ' + next + '.' : ''}\n`;
   const { dir: work } = scratchRepo({ at: join(base, 'work'), origin: true, files: {
     'notes/notes.jsonl': ['docs/forms/x.md', 'docs/other.md'].map((p) => JSON.stringify({ at: '2026-12-02T00:00:00Z', author: 'me', about: `${basename(base)}/work:${p}`, text: 'On ' + p })).join('\n'),
@@ -94,6 +95,8 @@ test('the report renders tabular and flat-object measures and lists the open inq
     }),
     'inquiries/i-open-aaaaaa.md': inq('i-open-aaaaaa', 'open', 'demo', 'Open record', 'the owner answers a | b'),
     'inquiries/i-old-aaaaaa.md': inq('i-old-aaaaaa', 'draft', 'legacy', 'Former program name', ''),
+    'inquiries/i-data-aaaaaa.json': data(inq('i-data-aaaaaa', 'open', 'demo', 'Kept as data', 'the owner reads it')),
+    'inquiries/i-data-aaaaaa.md': inq('i-data-aaaaaa', 'open', 'demo', 'Its older form', ''),
     'inquiries/i-done-aaaaaa.md': inq('i-done-aaaaaa', 'closed', 'demo', 'Closed record', ''),
     'inquiries/i-other-aaaaaa.md': inq('i-other-aaaaaa', 'open', 'other', 'Another program', ''),
     'tracker/tasks/t-proj.md': '---\nid: t-proj\nstatus: backlog\nproject: demo\n---\nA retired task.\n'
@@ -107,6 +110,8 @@ test('the report renders tabular and flat-object measures and lists the open inq
   assert.match(out, /\| files \| copies_edited \| sources_ahead \|\r?\n\| --- \| --- \| --- \|\r?\n\| 17 \| 4 \| 0 \|/);
   assert.match(out, /## Open inquiries/);
   assert.match(out, /\| i-open-aaaaaa \| open \| the owner answers a \/ b\. \| Open record \|/);
+  assert.match(out, /\| i-data-aaaaaa \| open \| the owner reads it\. \| Kept as data \|/);
+  assert.doesNotMatch(out, /Its older form/);
   assert.match(out, /\| i-old-aaaaaa \| draft \|  \| Former program name \|/);
   assert.match(out, / · On docs\/forms\/x\.md/, 'a note on a file under a watched folder');
   assert.doesNotMatch(out, /i-done|i-other|t-proj|Open tasks|On docs\/other/);

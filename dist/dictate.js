@@ -782,18 +782,18 @@ class GH {
     return bytes;
   }
 
-  // A FILE'S TEXT IN ONE READ, at any size up to the raw cap (100 MB). `get`
-  // asks for the JSON envelope, which carries no body over 1 MB and then
+  // A FILE'S BYTES, OR ITS TEXT, IN ONE READ, at any size up to the raw cap (100 MB).
+  // `get` asks for the JSON envelope, which carries no body over 1 MB and then
   // needs a second read by blob sha; the estate's index shards are mostly
   // over that line (measured 2026-12-11: 7 of 14 content shards, every
-  // recent sessions shard). For a caller that needs the text alone: no sha,
+  // recent sessions shard). For a caller that needs the content alone: no sha,
   // size or url.
   //
   // ITS OWN URL, &media=raw, which GitHub ignores, for the reason _blobBytes
   // gives: one URL per shape, so the browser cache never hands the raw copy
   // to a JSON reader of the same address or the reverse. Anything not ok
-  // falls back to get(), so a failure reads exactly as it always has.
-  async rawText(path, opts = {}) {
+  // falls back to bytes(), so a failure reads exactly as it always has.
+  async rawBytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
@@ -801,9 +801,10 @@ class GH {
       res = await this._send(url, `contents/${path}`, 'GET',
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);
     } catch { res = null; }
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;
-    return res.text();
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;
+    return new Uint8Array(await res.arrayBuffer());
   }
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }
 
   // `run: true` says the caller will run the text rather than show it. Here it
   // changes nothing; under a pre-build it is what lets the build answer from
@@ -1628,6 +1629,7 @@ return (async () => {\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      if (kind === 'content') window.dispatchEvent(new CustomEvent('web-tools:content', { detail: view }));\n\
       if (row.cold) loadSoon();\n\
       else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
         keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
@@ -1770,8 +1772,11 @@ return (async () => {\n\
       const cold = LT.views.filter((r) => r.cold && !r.frame);\n\
       for (const r of cold) at[r.outcome || r.kind] ??= r.at;\n\
       const paint = LT.paint['largest-contentful-paint'] ?? LT.paint['first-contentful-paint'];\n\
-      // A page that marks nothing was left waiting only where it had drawn nothing, or still loads.\n\
-      const waited = () => looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen);\n\
+      // A page that marks nothing was left waiting only where it had drawn nothing, or still\n\
+      // loads. One that shows another page in a frame has drawn that, and the framed page\n\
+      // keeps a load of its own.\n\
+      const framing = () => inSight(document, 'iframe').some((f) => { try { return seen(f) && f.contentDocument?.readyState !== 'loading'; } catch (e) { return true; } });\n\
+      const waited = () => !framing() && (looking.size || paint == null || (LT.alpine == null && document.querySelector('[x-data]')) || inSight(document, '.loading').some(seen));\n\
       const left = leaving && !cold.some((r) => r.kind === 'content') && !!(cold.length ? looking.get('view')?.opening : waited());\n\
       if (left) at.left = Math.round(clock());\n\
       else if (!cold.length) { if (paint == null) return null; at.painted = paint; }\n\
@@ -2744,7 +2749,7 @@ return (async () => {\n\
   // The reader's own unsaved words, and what they quote, by the key each page keeps\n\
   // them under. There is no other copy, so no page that empties the token deletes\n\
   // them. A control that signs out says that they stay, and offers to (signOut).\n\
-  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:)/;\n\
+  const DRAFTS = /^(dictate:(draft$|aside$|file:)|diffTool\\.v2$|mdEdit:.+@|map:call-answer:|sidecar-draft-|inspection:draft:|turn-notes:|shortcut-errand:|links:|audit:edits)/;\n\
   const signOut = () => {\n\
     let drafts = [];\n\
     try { drafts = Object.keys(localStorage).filter((k) => DRAFTS.test(k)); } catch {}\n\
@@ -2836,9 +2841,12 @@ return (async () => {\n\
       const by = e.submitter?.name;\n\
       if (by === 'close') { closed = true; close(); return; }\n\
       const t = by === 'clear' ? '' : f.querySelector('[name=t]').value.trim();\n\
-      if (touched) heldFrames(t);\n\
+      if (touched && !t && readSaved()) heldFrames();\n\
       if (!writeSaved(t) && t) { says.textContent = NOT_SAVED; return; }\n\
       if (!touched) { location.reload(); return; }\n\
+      form.changed(t);\n\
+    };\n\
+    form.changed = (t) => {\n\
       f.innerHTML = `\n\
         <h2 class=\"font-semibold text-lg mb-2\">${t ? 'Token saved' : 'Token removed'}</h2>\n\
         <p class=\"text-base mb-4\">The page is as you left it. Save or open again what was refused. Reloading loses what is not saved yet.</p>\n\
@@ -2855,9 +2863,9 @@ return (async () => {\n\
     if (held && form.showModal) form.showModal(); else form.setAttribute('open', '');\n\
   };\n\
   // A page in a frame keeps its edits only while the pages around it stay: each\n\
-  // hears the change of token (`storage`, below), and is told that it came from here.\n\
-  const heldFrames = (token) => {\n\
-    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__tokenFromFrame = token; } } catch { /* another site's page */ }\n\
+  // hears that the token went (`storage`, below), and is told that it was from here.\n\
+  const heldFrames = () => {\n\
+    try { for (let w = window; w !== w.parent;) { w = w.parent; w.__signedOutInFrame = true; } } catch { /* another site's page */ }\n\
   };\n\
 \n\
   // opts.quiet keeps the form away for that one request: callers\n\
@@ -2925,20 +2933,23 @@ return (async () => {\n\
   window.addEventListener('error', (ev) => uncaught(ev.error));\n\
   window.addEventListener('unhandledrejection', (ev) => uncaught(ev.reason));\n\
 \n\
-  // A token changed in another same-origin tab is the same account boundary.\n\
-  // Reload atomically rather than trying to enumerate every mounted private\n\
-  // component and every in-flight request that could repaint from the old one.\n\
+  // The token changed in another same-origin tab. One saved there does not reload\n\
+  // this page, whose edits would go: it goes on with the new token (`replaced`), and\n\
+  // a form standing here says that it is saved. One removed there is a sign-out, and\n\
+  // the page reloads rather than trying to enumerate every mounted private component\n\
+  // and every in-flight request that could repaint from the old one.\n\
   // key === null is another tab calling localStorage.clear(), which takes the\n\
   // saved token with it. Reading the value back covers both shapes without\n\
   // trusting the event to carry it.\n\
   window.addEventListener('storage', (e) => {\n\
     if (e.key !== null && e.key !== 'ghToken') return;\n\
-    const token = readSaved(), held = window.__tokenFromFrame === token;\n\
-    delete window.__tokenFromFrame;\n\
+    const token = readSaved(), held = window.__signedOutInFrame;\n\
+    delete window.__signedOutInFrame;\n\
     if (e.oldValue && e.oldValue.trim() !== token.trim()) replaced.add(e.oldValue.trim());\n\
     replaced.delete(token.trim());\n\
     announceToken(token);\n\
-    if (!held) location.reload();\n\
+    if (token) { closed = false; form?.changed(token); }\n\
+    else if (!held) location.reload();\n\
   });\n\
 \n\
   window.ghAuth = {\n\
@@ -3392,7 +3403,7 @@ return (async () => {\n\
   const sessionEmoji = (key) => (key ? '⛺' : '');\n\
 \n\
   // WHAT AN ASK TURNED UP, ONE ROW PER THING (`hits`, which\n\
-  // skills/find-session/finds.py writes and prints as the block a reply\n\
+  // skills/find/finds.py writes and prints as the block a reply\n\
   // carries). Each hit is { kind, url, title, glyph? }, and a row is drawn by\n\
   // kind exactly as finds.py's row() draws it, so the list and the reply\n\
   // cannot disagree: a session takes its `glyph` (a standing session's seat\n\
@@ -5983,6 +5994,8 @@ return (async () => {\n\
 //\n\
 //   PanelTip.wire(el, { onClose, except, stale, label })  -> { detach() }\n\
 //   PanelTip.place(anchor, tip, opts)   // -> { left, top, width, maxHeight, above, style }\n\
+//   PanelTip.put(anchor, menu, opts)  // a drop-down menu, placed once by `place`\n\
+//   PanelTip.hold(menu, anchor, opts) // and kept placed while it shows\n\
 //   PanelTip.coarse()                   // no hover available on this screen\n\
 //   PanelTip.closeHTML(pinned)          // '' always; kept so existing callers still run\n\
 //\n\
@@ -6300,7 +6313,114 @@ return (async () => {\n\
     return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
   }\n\
 \n\
-  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
+  // ── A MENU, PLACED AT THE CONTROL THAT OPENS IT ─────────────────────────\n\
+  //\n\
+  // `put` places a drop-down menu once, by `place`, and settles what a menu\n\
+  // brings with it: it is `fixed`, so no row or pane clips it; offsets, margins\n\
+  // and scaling its own classes set are cleared; a menu taller than the room\n\
+  // scrolls inside; and under an ancestor that `fixed` is measured from (a\n\
+  // transform, a filter, a size container) the difference is taken off.\n\
+  //\n\
+  // `hold` keeps a menu so placed while it shows, for a menu that shows and\n\
+  // hides itself: Alpine's x-show or x-if, a `hidden` class. It places the menu\n\
+  // when it appears, when its content changes size, when the window does, and\n\
+  // when its control scrolls. `anchor` is the control, or a function that finds\n\
+  // it. A daisyUI `.dropdown` needs no call: the listeners below place each one\n\
+  // that opens at its own control. In Alpine markup, write x-menu\n\
+  // (alpine-bundle.js).\n\
+  //\n\
+  //   PanelTip.put(anchor, el, opts)    opts as for `place`, gutter 8 by default;\n\
+  //   PanelTip.hold(el, anchor, opts)   `match: true` gives the anchor's width.\n\
+  //                                     hold returns { place, detach }\n\
+  const STILL = { position: 'fixed', right: 'auto', bottom: 'auto', margin: '0', translate: 'none', scale: 'none', transitionProperty: 'opacity' };\n\
+  function put(anchor, el, { match = false, ...opts } = {}) {\n\
+    if (!anchor || !el) return null;\n\
+    const s = el.style;\n\
+    Object.assign(s, STILL, { left: '0px', top: '0px', maxHeight: '' });\n\
+    if (match) s.width = Math.round(rectOf(anchor).width) + 'px';\n\
+    // Its own classes may cap the height; the cap is read, then lifted to\n\
+    // measure the whole menu.\n\
+    const own = window.getComputedStyle(el), cap = own.maxHeight;\n\
+    if (own.flexWrap === 'wrap') s.flexWrap = 'nowrap';\n\
+    s.maxHeight = 'none';\n\
+    const at = place(anchor, el, { gutter: 8, ...(/px$/.test(cap) ? { maxHeight: parseFloat(cap) } : {}), ...opts, apply: true });\n\
+    if (own.overflowY === 'visible' && el.scrollHeight > at.maxHeight + 1) s.overflowY = 'auto';\n\
+    const r = el.getBoundingClientRect();\n\
+    if (r.width) {\n\
+      if (Math.abs(r.left - at.left) > 0.5) s.left = 2 * at.left - r.left + 'px';\n\
+      if (Math.abs(r.top - at.top) > 0.5) s.top = 2 * at.top - r.top + 'px';\n\
+    }\n\
+    return at;\n\
+  }\n\
+  const holds = new WeakMap();\n\
+  function hold(el, anchor, opts = {}) {\n\
+    if (!el) return { place() {}, detach() {} };\n\
+    holds.get(el)?.detach();\n\
+    const find = () => { const a = typeof anchor === 'function' ? anchor() : anchor; return a?.nodeType && !a.isConnected ? null : a; };\n\
+    const showing = () => el.isConnected && el.getClientRects().length > 0;\n\
+    let size = '', above = false;\n\
+    const placeNow = () => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      const a = find();\n\
+      if (!a) return;\n\
+      // Measuring lifts the height, which would scroll the menu and any list in\n\
+      // it back to the top. A menu that opened above stays there as it shortens.\n\
+      const scrolled = [el, ...el.querySelectorAll('*')].filter((n) => n.scrollTop).map((n) => [n, n.scrollTop]);\n\
+      const o = typeof opts === 'function' ? opts() : opts;\n\
+      above = !!put(a, el, above ? { ...o, prefer: 'above' } : o)?.above;\n\
+      for (const [n, top] of scrolled) if (n.scrollTop !== top) n.scrollTop = top;\n\
+      size = el.offsetWidth + ' ' + el.offsetHeight;\n\
+    };\n\
+    // Placing can change the menu's height, and an observer told of its own\n\
+    // change reports an error, so it stops watching for the frame.\n\
+    const sizes = window.ResizeObserver ? new window.ResizeObserver(() => {\n\
+      if (!showing()) { size = ''; above = false; return; }\n\
+      if (size === el.offsetWidth + ' ' + el.offsetHeight) return;\n\
+      sizes.disconnect();\n\
+      placeNow();\n\
+      requestAnimationFrame(() => { if (holds.get(el) === held) sizes.observe(el); });\n\
+    }) : null;\n\
+    sizes?.observe(el);\n\
+    const onScroll = (e) => {\n\
+      if (!showing()) return;\n\
+      const a = find();\n\
+      if (!a?.nodeType || (e.target.contains?.(a) && !el.contains(e.target))) placeNow();\n\
+    };\n\
+    document.addEventListener('scroll', onScroll, true);\n\
+    window.addEventListener('resize', placeNow);\n\
+    const held = {\n\
+      place: placeNow,\n\
+      detach() {\n\
+        sizes?.disconnect();\n\
+        document.removeEventListener('scroll', onScroll, true);\n\
+        window.removeEventListener('resize', placeNow);\n\
+        if (holds.get(el) === held) holds.delete(el);\n\
+      },\n\
+    };\n\
+    holds.set(el, held);\n\
+    placeNow();\n\
+    return held;\n\
+  }\n\
+\n\
+  // daisyUI's dropdown: <details> opens by its summary, the other form by\n\
+  // focus. dropdown-end, -center and -top keep their meaning.\n\
+  let openDrop = null;\n\
+  const drop = (box) => {\n\
+    const menu = box?.querySelector('.dropdown-content');\n\
+    if (!menu || menu.closest('.dropdown') !== box) return;\n\
+    if (openDrop && openDrop.menu !== menu) { openDrop.held.detach(); openDrop = null; }\n\
+    const has = (c) => box.classList.contains('dropdown-' + c);\n\
+    openDrop ||= { menu, held: hold(menu, () => box.querySelector(':scope > summary') || box.firstElementChild,\n\
+      () => ({ align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('top') ? 'above' : '' })) };\n\
+    openDrop.held.place();\n\
+  };\n\
+  document.addEventListener('toggle', (e) => { if (e.target.open && e.target.matches?.('details.dropdown')) drop(e.target); }, true);\n\
+  document.addEventListener('focusin', (e) => {\n\
+    const box = e.target.closest?.('.dropdown');\n\
+    if (box && !box.matches('details')) drop(box);\n\
+  });\n\
+\n\
+  window.PanelTip = { closeHTML, wire, coarse, place, screenBottom, put, hold };\n\
 })();\n\
 ",
   "lib/kits/title-tip.js": "// title-tip.js — the TITLE-TIP of the house popup rule: `data-title-tip=\"…\"` in place of\n\
@@ -6807,7 +6927,7 @@ return (async () => {\n\
 //   rowMenu.grid(el, config, opts) -> Tabulator    a new grid with a header menu\n\
 //                                                  on every column and the row menu\n\
 //   rowMenu.headerDefaults(opts)  -> columnDefaults  the header menu alone\n\
-//   rowMenu.open({ x, y, items, square }) -> close()   the menu alone, for any host\n\
+//   rowMenu.open({ x, y, items, square, anchor, align }) -> close()   the menu alone, for any host\n\
 //   rowMenu.tsv(columns, rows)    -> string        the copy format, exported\n\
 //\n\
 // THE GESTURE THE OTHER TWO KITS DECLINED TO IMPOSE. record-deck's header says\n\
@@ -6907,12 +7027,20 @@ return (async () => {\n\
   // Placed after it is in the document, because its size is not known until it\n\
   // has been laid out and the clamp needs the size. Hidden for that one frame\n\
   // so the reader never sees it at the origin first.\n\
-  function place(el, x, y) {\n\
+  // At the pointer, or at the control named by `anchor`, by kits/panel-tip.js\n\
+  // where the page has it.\n\
+  function place(el, x, y, anchor, align) {\n\
     el.style.visibility = 'hidden';\n\
     el.style.left = '0px';\n\
     el.style.top = '0px';\n\
     document.body.append(el);\n\
+    if (window.PanelTip?.put) {\n\
+      window.PanelTip.put(anchor || { x, y }, el, { gap: anchor ? 4 : 0, align });\n\
+      el.style.visibility = '';\n\
+      return;\n\
+    }\n\
     const r = el.getBoundingClientRect();\n\
+    if (anchor) { const a = anchor.getBoundingClientRect(); x = align === 'end' ? a.right - r.width : a.left; y = a.bottom + 4; }\n\
     const w = window.innerWidth, hgt = window.innerHeight;\n\
     el.style.left = Math.round(Math.min(Math.max(8, x), Math.max(8, w - r.width - 8))) + 'px';\n\
     el.style.top = Math.round(Math.min(Math.max(8, y), Math.max(8, hgt - r.height - 8))) + 'px';\n\
@@ -6928,7 +7056,7 @@ return (async () => {\n\
   // The phone hit target stays, since a mis-tap there costs an action.\n\
   // `dense`: rows a third shorter, for a long list of short choices (a\n\
   // filter's values); the phone target drops to 32px, about a fingertip.\n\
-  function open({ x = 0, y = 0, items = [], mark = null, square = false, dense = false } = {}) {\n\
+  function open({ x = 0, y = 0, anchor = null, align = 'start', items = [], mark = null, square = false, dense = false } = {}) {\n\
     close();\n\
     if (!items.length) return () => {};\n\
     const el = h('div', {\n\
@@ -6982,7 +7110,7 @@ return (async () => {\n\
     const onDoc = (e) => { if (!el.contains(e.target)) close(); };\n\
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };\n\
     const onMove = () => close();\n\
-    place(el, x, y);\n\
+    place(el, x, y, anchor, align);\n\
     // THE ROW IS TINTED while its menu is up, so the reader can see what\n\
     // \"this row\" is. The cells carry the tint, not the row: Tabulator's\n\
     // stylesheet paints the row outside Tailwind's layers, so a utility on\n\
@@ -7491,6 +7619,12 @@ return (async () => {\n\
 // All three are loaded on demand.\n\
 (() => {\n\
   if (window.mdDiff) return;\n\
+\n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    patch_reply: \"To propose another version, send this block back with its + lines rewritten.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
 \n\
   const DIFF_JS = 'https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js';\n\
   const ABSORB = 4;        // an equal run this short between two changes is noise\n\
@@ -8241,7 +8375,7 @@ return (async () => {\n\
       ...lines(chg.new || '', '+'),\n\
       '```',\n\
       '',\n\
-      'To propose another version, send this block back with its + lines rewritten.',\n\
+      wording('patch_reply'),\n\
     ].join('\\n');\n\
   }\n\
   // True when the clipboard took it, which `glyph` shows for a moment.\n\
@@ -8525,7 +8659,7 @@ return (async () => {\n\
         await window.gh.load('kits/row-menu.js').catch((e) => window.__note?.(e, { where: 'A change\\'s menu', why: 'the diff is copied without it' }));\n\
       }\n\
       const r = more.getBoundingClientRect();\n\
-      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, items });\n\
+      if (window.rowMenu) window.rowMenu.open({ x: Math.max(8, r.right - 220), y: r.bottom + 4, anchor: more, align: 'end', items });\n\
       else copyText(diff, more.firstElementChild);\n\
     });\n\
     box.append(more);\n\
@@ -10336,6 +10470,11 @@ return (async () => {\n\
     let authored = 0, inferred = 0;\n\
     for (const a of root.querySelectorAll('a[href]')) {\n\
       const target = repoPath(file, a.getAttribute('href'));\n\
+      // A link to an inquiry record's Markdown reaches the data that replaced it.\n\
+      if (target && !known.has(target.path) && window.RepoAddress?.inquiryId(target.path)) {\n\
+        const now = target.path.replace(/\\.md$/, '.json');\n\
+        if (known.has(now)) target.path = now;\n\
+      }\n\
       // With a known set, only re-aim a path the repository says exists.\n\
       // Without one, leave resolution to the browser rather than manufacture\n\
       // certainty this renderer does not have. Unsupported files still need\n\
@@ -10373,7 +10512,7 @@ return (async () => {\n\
   // names the file and so replaces linkRepoFiles' title-tip. Inside a toss\n\
   // the frame cannot navigate the top window, so the toss re-routes itself.\n\
   // No GH client or no relative link: no change.\n\
-  const TOSS = 'https://mehrlander.github.io/web-tools/pages/toss-render.html';\n\
+  const SITE = 'https://mehrlander.github.io/web-tools/', TOSS = SITE + 'pages/toss-render.html';\n\
   async function linkInRepo(root, { repo, ref, path } = {}) {\n\
     if (!root || !repo || !ref || !path || !window.GH) return 0;\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
@@ -10389,11 +10528,15 @@ return (async () => {\n\
     const folders = new Set(tree.tree.filter((t) => t.type === 'tree').map((t) => t.path));\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
+    const record = (p) => (/\\.json$/.test(p) && window.RepoAddress.inquiryId(p) ? 'pages/inquiry.html#gh=' + at(p) : '');\n\
     linkRepoFiles(root, {\n\
       path, paths,\n\
-      // The data view reads a file, so a folder opens on GitHub.\n\
-      href: (p, hash) => folders.has(p) ? window.RepoAddress.github.tree(repo, ref, p) : TOSS + '#data=' + at(p) + (hash || ''),\n\
+      // The data view reads a file, so a folder opens on GitHub, and an\n\
+      // inquiry record kept as data opens as its page.\n\
+      href: (p, hash) => record(p) ? SITE + record(p) : folders.has(p) ? window.RepoAddress.github.tree(repo, ref, p) : TOSS + '#data=' + at(p) + (hash || ''),\n\
       open: ({ path: p, hash }) => {\n\
+        try { if (record(p) && window.top.__tossNavigate) return window.top.__tossNavigate('mehrlander/web-tools:' + record(p)); } catch { /* cross-origin top */ }\n\
+        if (record(p)) { location.href = SITE + record(p); return; }\n\
         try { if (window.top.__tossRoute) return window.top.__tossRoute('data', at(p) + (hash || '')); } catch { /* cross-origin top */ }\n\
         location.href = TOSS + '#data=' + at(p) + (hash || '');\n\
       },\n\
@@ -10809,6 +10952,69 @@ return (async () => {\n\
     return tools;\n\
   }\n\
 \n\
+  // ── Footnotes ─────────────────────────────────────────────────────────────\n\
+  // marked has no notion of GitHub's footnotes. It showed `[^id]` in the text as\n\
+  // written, and ran the notes together as one paragraph, their line breaks gone.\n\
+  // Here each reference becomes a raised, bracketed number and the notes a\n\
+  // numbered list at the end, in the order the text first cites them, a note\n\
+  // nothing cites last. A reference without a note stays as written.\n\
+  //\n\
+  // DONE ON THE MOUNTED BOX, not in html(): a caller of html() may map the drawn\n\
+  // text onto its source (kits/md-surface.js), which a number is not in.\n\
+  //\n\
+  // BUTTONS, NOT `#` LINKS: a page that routes on its hash would reload, and\n\
+  // linkInRepo takes a bare fragment for a link into the file.\n\
+  const NOTE_AT = /^ {0,3}\\[\\^([^\\]\\s]+)\\]:/;\n\
+  function footnotes(box, src) {\n\
+    if (!/^ {0,3}\\[\\^[^\\]\\s]+\\]:/m.test(src) || !window.marked?.lexer || box.querySelector('[data-md-notes]')) return;\n\
+    const notes = new Map();\n\
+    // A note that is a bare address reads to marked as a link's definition.\n\
+    for (const tok of window.marked.lexer(src)) {\n\
+      if ((tok.type !== 'paragraph' && tok.type !== 'def') || !NOTE_AT.test(tok.raw)) continue;\n\
+      for (const raw of tok.raw.split(/\\n(?= {0,3}\\[\\^[^\\]\\s]+\\]:)/)) {\n\
+        const id = NOTE_AT.exec(raw)[1];\n\
+        if (!notes.has(id)) notes.set(id, raw.replace(NOTE_AT, '').trim());\n\
+      }\n\
+    }\n\
+    if (!notes.size) return;\n\
+    for (const p of box.querySelectorAll(':scope > p')) if (NOTE_AT.test(p.textContent)) p.remove();\n\
+    for (const a of box.querySelectorAll('a')) if (a.textContent[0] === '^' && notes.has(a.textContent.slice(1))) a.replaceWith('[' + a.textContent + ']');\n\
+    box.normalize();\n\
+\n\
+    const seen = [], from = new Map(), rows = new Map();\n\
+    const go = (to) => {\n\
+      to.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
+      to.focus({ preventScroll: true });\n\
+    };\n\
+    const walk = document.createTreeWalker(box, 4), texts = [];\n\
+    while (walk.nextNode()) if (walk.currentNode.data.includes('[^') && !walk.currentNode.parentElement.closest('pre, code, a')) texts.push(walk.currentNode);\n\
+    for (const node of texts) {\n\
+      const parts = node.data.split(/\\[\\^([^\\]\\s]+)\\]/);\n\
+      node.replaceWith(...parts.map((part, i) => {\n\
+        if (i % 2 === 0) return part;\n\
+        if (!notes.has(part)) return '[^' + part + ']';\n\
+        if (!seen.includes(part)) seen.push(part);\n\
+        const n = seen.indexOf(part) + 1;\n\
+        const b = el('button', { type: 'button', class: 'cursor-pointer text-primary', 'data-md-note-ref': n, 'aria-label': 'Note ' + n, text: '[' + n + ']' });\n\
+        b.addEventListener('click', () => { from.set(part, b); go(rows.get(part)); });\n\
+        if (!from.has(part)) from.set(part, b);\n\
+        return el('sup', {}, b);\n\
+      }));\n\
+    }\n\
+    const list = el('ol', { 'data-md-notes': '' });\n\
+    for (const id of [...seen, ...[...notes.keys()].filter((k) => !seen.includes(k))]) {\n\
+      const li = el('li', { tabindex: '-1', class: 'rounded outline-offset-4', html: window.markdownHtml(notes.get(id), { inline: true }) });\n\
+      if (from.has(id)) {\n\
+        const back = el('button', { type: 'button', class: 'cursor-pointer text-primary ml-1', 'aria-label': 'Back to the text', text: '↩' });\n\
+        back.addEventListener('click', () => go(from.get(id)));\n\
+        li.append(back);\n\
+      }\n\
+      rows.set(id, li);\n\
+      list.append(li);\n\
+    }\n\
+    box.append(list);\n\
+  }\n\
+\n\
   // ENHANCE takes markup SOMEBODY ELSE produced and does the rest: contain it,\n\
   // stamp its headings, declare its source. It exists because this kit is not\n\
   // the only markdown renderer in the estate and should not have to be:\n\
@@ -10826,6 +11032,7 @@ return (async () => {\n\
   function enhance(box, source, o = {}) {\n\
     if (!box) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
+    footnotes(box, src);\n\
     contain(box, o);\n\
     const full = String(o.full ?? o.edit?.full ?? src);\n\
     const above = full.endsWith(src) ? full.slice(0, full.length - src.length).split('\\n').length - 1 : 0;\n\
@@ -12009,12 +12216,12 @@ return (async () => {\n\
 // the caret rather than words in the flow: splicing it into the rendered tree\n\
 // would re-render on every partial result.\n\
 //\n\
-// WHAT A CHANGE COSTS, measured 2026-09-24 in headless Chromium on a desktop\n\
-// CPU: 12ms on docs/CONVERSATION.md (6k characters), about 80ms on docs/loader.md\n\
-// (37k) and 210ms on docs/SNAGS.md (160k), mostly layout of the whole document.\n\
-// A phone is slower by a factor not measured. The next step, if it is needed,\n\
-// is re-rendering only the blocks that changed; content-visibility:auto was\n\
-// tried and measured the caret a line off (see pages/dictate.html ensureMd).\n\
+// AND THEN ONLY THE BLOCKS THAT CHANGED, where it is drawn block by block\n\
+// (`track`; see renderTracked). A text drawn whole is redrawn whole: with marks\n\
+// off, or without jsdiff. node/render/scenarios/dictate-typing.mjs times a key on\n\
+// pages/dictate.html, and compares the page with a full drawing after random\n\
+// edits. content-visibility:auto was tried and measured the caret a line off\n\
+// (see pages/dictate.html ensureMd).\n\
 //\n\
 // Reads window.mdDoc (the render), window.Standoff (the map), window.Dictate\n\
 // (the pins), window.marked and window.esc (raw blocks), all loaded by the caller.\n\
@@ -12025,10 +12232,12 @@ return (async () => {\n\
   // A fence's language tag is text the source does not hold in that place.\n\
   // Mapped, its search would run ahead to a later match and every node after\n\
   // it would go unstamped, so it is set aside for the mapping and put back.\n\
-  const map = (root, text, from, skip) => {\n\
+  // A block drawn alone is looked for in its own source (`to` is its end): a word\n\
+  // the source writes another way must not take a later block's copy of it.\n\
+  const map = (root, text, from, skip, to = text.length) => {\n\
     const tags = [...root.querySelectorAll('.md-fence-lang')].map((t) => [t, t.parentNode]);\n\
     for (const [t] of tags) t.remove();\n\
-    window.Standoff.mapText(root, text, from, skip ? { skip } : {});\n\
+    window.Standoff.mapText(root, to < text.length ? text.slice(0, to) : text, from, skip ? { skip } : {});\n\
     for (const [t, p] of tags) p.appendChild(t);\n\
   };\n\
 \n\
@@ -12041,13 +12250,21 @@ return (async () => {\n\
   // where the item starts in it; without them it draws at the outer level.\n\
   const ITEM = /^( *)([-*+]|\\d{1,9}[.)])(?:[ \\t]|$)/;\n\
   const DEPTH = ['', 'pl-6', 'pl-12', 'pl-18', 'pl-24'];\n\
+  // The whole lines above an offset, nearest first, read only as far as asked.\n\
+  const linesAbove = function* (whole, at) {\n\
+    for (let e = whole.lastIndexOf('\\n', at - 1); at > 0 && e >= 0;) {\n\
+      const s = e > 0 ? whole.lastIndexOf('\\n', e - 1) : -1;\n\
+      yield whole.slice(s + 1, e);\n\
+      e = s;\n\
+    }\n\
+  };\n\
   const depthAt = (whole, at) => {\n\
     let ind = (ITEM.exec(whole.slice(at)) || ['', ''])[1].length, d = 0;\n\
-    const lines = whole.slice(0, at).split('\\n');\n\
-    for (let k = lines.length - 1; k >= 0 && ind > 0; k--) {\n\
-      const l = lines[k], li = l.length - l.trimStart().length;\n\
+    if (ind) for (const l of linesAbove(whole, at)) {\n\
+      const li = l.length - l.trimStart().length;\n\
       if (!l.trim()) continue;\n\
       if (ITEM.test(l) && li < ind) { d++; ind = li; } else if (li === 0) break;\n\
+      if (!ind) break;\n\
     }\n\
     return d;\n\
   };\n\
@@ -12058,11 +12275,9 @@ return (async () => {\n\
   // the items' own 2px is the gap. `!` because guide-body's rules are not in\n\
   // a layer and would win over a utility.\n\
   const listAbove = (whole, at) => {\n\
-    const lines = whole.slice(0, at).split('\\n');\n\
-    lines.pop();\n\
-    for (let k = lines.length - 1; k >= 0; k--) {\n\
-      if (!lines[k].trim()) return false;\n\
-      if (ITEM.test(lines[k])) return true;\n\
+    for (const l of linesAbove(whole, at)) {\n\
+      if (!l.trim()) return false;\n\
+      if (ITEM.test(l)) return true;\n\
     }\n\
     return false;\n\
   };\n\
@@ -12071,37 +12286,41 @@ return (async () => {\n\
   // never sees that line, so the link drew as literal brackets. Each block is\n\
   // drawn with the document's definitions after it; marked draws a definition\n\
   // as nothing, so the map, which stamps rendered text, is untouched. Held\n\
-  // for one text at a time, since every block of a paint shares it.\n\
-  let defs = { whole: null, tail: '' };\n\
+  // for the two texts of a paint, since every block of it shares them.\n\
+  const defs = [];\n\
   const defsTail = (whole) => {\n\
     if (whole == null) return '';\n\
-    if (defs.whole !== whole) {\n\
-      const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:[ \\t]*\\S.*$/gm) || [];\n\
-      defs = { whole, tail: d.length ? '\\n\\n' + d.join('\\n') + '\\n' : '' };\n\
+    let held = defs.find((d) => d.whole === whole);\n\
+    if (!held) {\n\
+      // An address and at most a title, or it is text: a footnote (`[^1]: As said`)\n\
+      // or a line of code (`[Net.Dns]::Resolve(\"x\")`) was drawn after every block.\n\
+      const d = whole.match(/^ {0,3}\\[[^\\]\\n]+\\]:(?!:)[ \\t]*(?:<[^>\\n]*>|[^\\s<]\\S*)(?:[ \\t]+(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\([^)\\n]*\\)))?[ \\t]*$/gm) || [];\n\
+      defs.unshift(held = { whole, tail: d.length ? '\\n\\n' + d.join('\\n') + '\\n' : '' });\n\
+      defs.length = Math.min(defs.length, 2);\n\
     }\n\
-    return defs.tail;\n\
+    return held.tail;\n\
   };\n\
   // Set by paint for the length of one paint, so every block it draws is drawn\n\
   // the same way. One host per page draws through here.\n\
   let RAW = false;\n\
-  const rawHtml = (src, whole, at) => {\n\
-    const body = src.replace(/\\s+$/, '');\n\
-    const after = src.slice(body.length) + (whole != null && at != null ? whole.slice(at + src.length) : '\\n\\n');\n\
-    const gap = /^[ \\t]*\\r?\\n[ \\t]*\\r?\\n/.test(after);\n\
-    // The Source face's type (pages/dictate.html), so Raw · changes and Raw ·\n\
-    // after differ only by the cards.\n\
-    return '<div data-md-raw class=\"whitespace-pre-wrap break-words leading-[1.65] tracking-[-0.01em]'\n\
-      + (gap ? ' mb-[1.1em]' : '') + '\">' + window.esc(body) + '</div>';\n\
+  const gapAfter = (src, whole, at) => {\n\
+    const after = /\\s*$/.exec(src)[0] + (whole != null && at != null ? whole.slice(at + src.length) : '\\n\\n');\n\
+    return /^[ \\t]*\\r?\\n[ \\t]*\\r?\\n/.test(after) ? ' mb-[1.1em]' : '';\n\
   };\n\
+  // The Source face's type (pages/dictate.html), so Raw · changes and Raw ·\n\
+  // after differ only by the cards.\n\
+  const rawHtml = (src, cls) => '<div data-md-raw class=\"whitespace-pre-wrap break-words leading-[1.65] tracking-[-0.01em]'\n\
+    + cls + '\">' + window.esc(src.trimEnd()) + '</div>';\n\
   // What a block reads as, for comparing old and new: its rendered words, or\n\
   // under RAW the source itself.\n\
   const textOf = (src) => (RAW ? src : window.mdDiff._textOf(src));\n\
-  const blockHtml = (src, whole, at) => {\n\
-    if (RAW) return rawHtml(src, whole, at);\n\
-    const m = ITEM.exec(src);\n\
-    if (!m) return window.mdDoc.html(src + defsTail(whole), { proseClass: '' });\n\
-    const n = m[1].length;\n\
-    const body = n ? src.split('\\n').map((l) => l.replace(new RegExp('^ {0,' + n + '}'), '')).join('\\n') : src;\n\
+  // WHAT A BLOCK TAKES FROM THE TEXT AROUND IT, as the classes it is drawn in:\n\
+  // an item's depth and its neighbours in the list, or in Raw the blank line\n\
+  // after it. A block is drawn from this, its source and the document's\n\
+  // definitions, and from nothing else (renderTracked keeps one by these).\n\
+  const setting = (src, whole, at) => {\n\
+    if (RAW) return gapAfter(src, whole, at);\n\
+    if (!ITEM.test(src)) return '';\n\
     const known = whole != null && at != null;\n\
     const cls = [DEPTH[Math.min(known ? depthAt(whole, at) : 0, DEPTH.length - 1)]];\n\
     if (known) {\n\
@@ -12109,14 +12328,30 @@ return (async () => {\n\
       if (listAbove(whole, at)) cls.push('[&>ul]:mt-0! [&>ol]:mt-0!');\n\
       if (nl >= 0 && ITEM.test(whole.slice(nl + 1))) cls.push('[&>ul]:mb-0! [&>ol]:mb-0!');\n\
     }\n\
-    return '<div data-md-item class=\"' + cls.join(' ').trim() + '\">' + window.mdDoc.html(body + defsTail(whole), { proseClass: '' }) + '</div>';\n\
+    return cls.join(' ').trim();\n\
+  };\n\
+  // A FENCE'S LANGUAGE COMES OFF THE CODE (the label reads it from the <pre>).\n\
+  // Prism colours every `language-` element on the page once, as it arrives, and\n\
+  // writes the code anew without the offsets: a tap in a file just opened put the\n\
+  // caret at the end of the paragraph above. Drawn by a later edit the code was\n\
+  // plain, so it is plain from the start.\n\
+  const drawn = (md) => window.mdDoc.html(md, { proseClass: '' }).replace(/<code class=\"language-[^\"]*\"/g, '<code');\n\
+  const blockHtml = (src, whole, at) => {\n\
+    const cls = setting(src, whole, at);\n\
+    if (RAW) return rawHtml(src, cls);\n\
+    const m = ITEM.exec(src);\n\
+    if (!m) return drawn(src + defsTail(whole));\n\
+    const n = m[1].length;\n\
+    const body = n ? src.split('\\n').map((l) => l.replace(new RegExp('^ {0,' + n + '}'), '')).join('\\n') : src;\n\
+    return '<div data-md-item class=\"' + cls + '\">' + drawn(body + defsTail(whole)) + '</div>';\n\
   };\n\
 \n\
   const render = (host, text) => {\n\
-    host.innerHTML = RAW ? rawHtml(text) : window.mdDoc.html(text, { proseClass: '' });\n\
+    host.innerHTML = RAW ? rawHtml(text, gapAfter(text)) : drawn(text);\n\
     map(host, text, 0);\n\
     host.__cards = [];\n\
     host.__units = [];\n\
+    host.__drawn = null;\n\
   };\n\
 \n\
   // ── TRACKED: the edit as cards in the document ───────────────────────────\n\
@@ -12334,29 +12569,50 @@ return (async () => {\n\
   const marked = (draw) => {\n\
     try { draw(); } catch (e) { window.__note?.(e, { where: 'kits/md-surface.js', why: 'A card shows its words without all its marks' }); }\n\
   };\n\
+  // What the drawing of one run reads, as a string: where two are the same, so\n\
+  // are the drawings, but for the offsets and the numbers in them.\n\
+  const drawnFrom = (r, text, base, mode) => {\n\
+    if (!Array.isArray(r)) {\n\
+      const src = text.slice(r.newRange.start, r.newRange.end);\n\
+      return setting(src, text, r.newRange.start) + '\\n' + src;\n\
+    }\n\
+    const side = (whole, key) => {\n\
+      const rs = r.map((e) => e[key]), own = rs.filter(Boolean);\n\
+      if (!own.length) return null;\n\
+      const a = Math.min(...own.map((x) => x.start)), b = Math.max(...own.map((x) => x.end));\n\
+      return [whole.slice(a, b), rs.map((x) => x && [x.start - a, x.end - a, setting(whole.slice(x.start, x.end), whole, x.start)])];\n\
+    };\n\
+    return JSON.stringify([mode, side(base, 'oldRange'), side(text, 'newRange')]);\n\
+  };\n\
+  // A drawn run told its number and its card's, wherever it says them.\n\
+  const number = (wrap, u, i) => {\n\
+    wrap.dataset.mdUnit = u;\n\
+    if (i == null) { wrap.dataset.mdBlock = u; return; }\n\
+    wrap.dataset.mdCard = i;\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-badge]')) { b.dataset.mdCardBadge = i; b.firstChild.data = i + 1; }\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-read]')) b.dataset.mdCardRead = i + ':' + b.dataset.mdCardRead.split(':')[1];\n\
+    for (const b of wrap.querySelectorAll('[data-md-card-bar]')) b.dataset.mdCardBar = i;\n\
+  };\n\
+  // AN EDIT REDRAWS THE BLOCKS IT CHANGED AND KEEPS THE REST. The two texts are\n\
+  // cut into blocks and lined up whole at every edit, which is a small part of\n\
+  // the cost, so a letter that opens a fence, joins a list or parts a paragraph\n\
+  // needs no rule of its own: the blocks it changed come out different. A run\n\
+  // whose drawing would read what it read last time (drawnFrom) keeps its\n\
+  // element, with its offsets moved and its numbers set. node/test/md-surface.test.mjs\n\
+  // compares the result with a drawing made from nothing, over random edits.\n\
   const renderTracked = (host, text, base, actions) => {\n\
     const doc = host.ownerDocument;\n\
     const readings = host.__readings || (host.__readings = {});\n\
-    host.innerHTML = '';\n\
-    const runs = runsOf(base, text);\n\
+    const runs = runsOf(base, text), placed = [];\n\
     const cards = [], keys = [];\n\
-    for (const [u, r] of runs.entries()) {\n\
+    const drawBlock = (r) => {\n\
       const wrap = doc.createElement('div');\n\
-      wrap.dataset.mdUnit = u;\n\
-      if (!Array.isArray(r)) {\n\
-        wrap.innerHTML = blockHtml(text.slice(r.newRange.start, r.newRange.end), text, r.newRange.start);\n\
-        map(wrap, text, r.newRange.start);\n\
-        // An unchanged block says so, so a host can find the one under a\n\
-        // point or the caret the way it finds a card.\n\
-        wrap.dataset.mdBlock = u;\n\
-        host.appendChild(wrap);\n\
-        continue;\n\
-      }\n\
-      const i = cards.length;\n\
-      cards.push(r);\n\
-      keys.push(keyOf(r, i));\n\
-      const modes = modesOf(r);\n\
-      const mode = modes.includes(readings[keys[i]]) ? readings[keys[i]] : 'inline';\n\
+      wrap.innerHTML = blockHtml(text.slice(r.newRange.start, r.newRange.end), text, r.newRange.start);\n\
+      map(wrap, text, r.newRange.start, '', r.newRange.end);\n\
+      return wrap;\n\
+    };\n\
+    const drawCard = (r, i, modes, mode) => {\n\
+      const wrap = doc.createElement('div');\n\
       // THE CARD'S EDGE SAYS WHICH READING IS ON SCREEN, in the Changes view's\n\
       // vocabulary (kits/md-diff.js): red for the original, green for the new\n\
       // text, neutral for the marked reading, whose marks carry the colour. A\n\
@@ -12375,12 +12631,11 @@ return (async () => {\n\
         }\n\
       };\n\
       wrap.className = CARD + ' ' + EDGE(hue(mode), mode === 'inline' ? 30 : 70);\n\
-      wrap.dataset.mdCard = i;\n\
       wrap.style.touchAction = 'pan-y';           // a sideways drag is the card's, not the page's\n\
       const badge = doc.createElement('button');\n\
       badge.className = PILL + ' left-1 px-2.5 py-[3.5px] font-medium tabular-nums cursor-pointer';\n\
-      badge.textContent = String(i + 1);\n\
-      badge.dataset.mdCardBadge = i;\n\
+      badge.textContent = '0';\n\
+      badge.dataset.mdCardBadge = '';\n\
       badge.dataset.mdUi = '';\n\
       wrap.appendChild(badge);\n\
       if (modes.length > 1) {\n\
@@ -12393,7 +12648,7 @@ return (async () => {\n\
           const b = doc.createElement('button');\n\
           b.className = stopCls(m, m === mode);\n\
           b.textContent = m;\n\
-          b.dataset.mdCardRead = i + ':' + m;\n\
+          b.dataset.mdCardRead = ':' + m;\n\
           b.dataset.mdUi = '';\n\
           stops.appendChild(b);\n\
         }\n\
@@ -12409,7 +12664,7 @@ return (async () => {\n\
           + 'rounded-full border border-amber-400 bg-base-100 '\n\
           + 'transition-[opacity,scale] duration-200 ease-[cubic-bezier(.34,1.56,.64,1)] motion-reduce:transition-none '\n\
           + 'text-[13px] leading-none select-none whitespace-nowrap';\n\
-        bar.dataset.mdUi = ''; bar.dataset.mdCardBar = i;\n\
+        bar.dataset.mdUi = ''; bar.dataset.mdCardBar = '';\n\
         actions.forEach((a, k) => {\n\
           if (k) bar.appendChild(Object.assign(doc.createElement('span'), { className: 'w-px h-3 bg-amber-300' }));\n\
           const b = doc.createElement('button');\n\
@@ -12480,7 +12735,7 @@ return (async () => {\n\
             const body = layer.appendChild(doc.createElement('div'));\n\
             body.innerHTML = newHtml[k];\n\
             for (const c of B.closed) if (c.k === k) marked(() => seamAt(body, c.n + 1));\n\
-            if (live) map(body, text, e.newRange.start, '[data-md-ui]');\n\
+            if (live) map(body, text, e.newRange.start, '[data-md-ui]', e.newRange.end);\n\
           });\n\
         } else if (!nws.length) {\n\
           for (const e of r) {\n\
@@ -12505,10 +12760,9 @@ return (async () => {\n\
           const was = olds.map((e) => e.old).join('\\n\\n');\n\
           marked(() => window.mdDiff.mark(layer, window.mdDiff.runs(was ? textOf(was) : '', layer.textContent)));\n\
           for (const c of B.closed) marked(() => seamAt(bodies[c.k], c.n + 1, 'closed'));\n\
-          if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]'));\n\
+          if (live) bodies.forEach((body, k) => map(body, text, nws[k].newRange.start, 'del, [data-md-ui]', nws[k].newRange.end));\n\
         }\n\
       }\n\
-      host.appendChild(wrap);\n\
       // The track opens on the card's reading, and a scroll that comes to\n\
       // rest on another one names it: a `md-card-reading` event on the host,\n\
       // { i, mode }, for the page to set and repaint. Settled by a quiet\n\
@@ -12530,11 +12784,9 @@ return (async () => {\n\
       const open = () => {\n\
         if (!held && !shown && !stage.__asked && at > 0 && stage.scrollLeft < 1) stage.scrollLeft = at * stage.clientWidth;\n\
       };\n\
-      open();\n\
       const win = doc.defaultView;\n\
       const raf = win.requestAnimationFrame ? (f) => win.requestAnimationFrame(f) : (f) => win.setTimeout(f, 16);\n\
-      raf(() => { open(); raf(open); });\n\
-      win.setTimeout(open, 150);\n\
+      placed.push(() => { open(); raf(() => { open(); raf(open); }); win.setTimeout(open, 150); });\n\
       const others = (hide) => { shown = !hide; for (const l of stage.querySelectorAll('[data-md-off]')) l.classList.toggle('invisible', hide); };\n\
       // THE RELEASE GLIDES, SHORT. The platform's snap after a finger lifts\n\
       // coasts for half a second or more on iOS, with no way to shorten it,\n\
@@ -12551,7 +12803,7 @@ return (async () => {\n\
       const take = (k) => {\n\
         clearTimeout(quiet);\n\
         if (modes[k] !== lit) light(lit = modes[k]);\n\
-        if (modes[k] !== mode) host.dispatchEvent(new doc.defaultView.CustomEvent('md-card-reading', { detail: { i, mode: modes[k] } }));\n\
+        if (modes[k] !== mode) host.dispatchEvent(new doc.defaultView.CustomEvent('md-card-reading', { detail: { i: +wrap.dataset.mdCard, mode: modes[k] } }));\n\
         else others(true);\n\
       };\n\
       const glide = () => {\n\
@@ -12607,7 +12859,52 @@ return (async () => {\n\
       }, { passive: true });\n\
       stage.addEventListener('touchend', () => { held = false; if (!glide()) settle(); }, { passive: true });\n\
       stage.addEventListener('touchcancel', () => { held = false; settle(); }, { passive: true });\n\
+      return wrap;\n\
+    };\n\
+\n\
+    // What every run's drawing reads beside its own. Where it changed, or the\n\
+    // host was drawn whole or emptied, nothing on screen is kept.\n\
+    const shared = JSON.stringify([RAW, defsTail(text), defsTail(base), actions || null]);\n\
+    const had = host.__drawn, kept = had && had.shared === shared && had.runs.length === host.childElementCount\n\
+      && had.runs.every((d) => d.wrap.parentNode === host) ? had.runs : [];\n\
+    host.__drawn = null;                       // until this is done, there is no telling\n\
+    const next = runs.map((r) => {\n\
+      if (!Array.isArray(r)) return { r, i: null, at: r.newRange.start, from: drawnFrom(r, text, base) };\n\
+      const i = cards.length, modes = modesOf(r), first = r.find((e) => e.newRange);\n\
+      cards.push(r);\n\
+      keys.push(keyOf(r, i));\n\
+      const mode = modes.includes(readings[keys[i]]) ? readings[keys[i]] : 'inline';\n\
+      return { r, i, modes, mode, at: first ? first.newRange.start : 0, from: drawnFrom(r, text, base, mode) };\n\
+    });\n\
+    // From both ends, then what stands between, in order.\n\
+    let a = 0, z = 0;\n\
+    while (a < kept.length && a < next.length && kept[a].from === next[a].from) next[a].was = kept[a++];\n\
+    while (z < kept.length - a && z < next.length - a && kept[kept.length - 1 - z].from === next[next.length - 1 - z].from) {\n\
+      next[next.length - 1 - z].was = kept[kept.length - 1 - z]; z++;\n\
     }\n\
+    for (let n = a, k = a; n < next.length - z; n++) {\n\
+      const j = kept.findIndex((d, x) => x >= k && x < kept.length - z && d.from === next[n].from);\n\
+      if (j >= 0) { next[n].was = kept[j]; k = j + 1; }\n\
+    }\n\
+    const stay = new Set(next.map((d) => d.was));\n\
+    if (!kept.length) host.textContent = '';\n\
+    for (const d of kept) if (!stay.has(d)) d.wrap.remove();\n\
+    let after = host.firstChild;\n\
+    next.forEach((d, u) => {\n\
+      if (d.was) {\n\
+        d.wrap = d.was.wrap;\n\
+        const by = d.at - d.was.at;\n\
+        if (by) for (const sp of d.wrap.querySelectorAll('[data-src]')) sp.dataset.src = +sp.dataset.src + by;\n\
+        after = d.wrap.nextSibling;\n\
+      } else {\n\
+        d.wrap = d.i == null ? drawBlock(d.r) : drawCard(d.r, d.i, d.modes, d.mode);\n\
+        host.insertBefore(d.wrap, after);\n\
+      }\n\
+      if (!d.was || d.was.u !== u || d.was.i !== d.i) number(d.wrap, u, d.i);\n\
+      d.u = u;\n\
+    });\n\
+    for (const f of placed) f();\n\
+    host.__drawn = { shared, runs: next.map(({ wrap, from, at, u, i }) => ({ wrap, from, at, u, i })) };\n\
     host.__cards = cards;\n\
     host.__cardKeys = keys;\n\
     // Which two texts they were taken from, so a host can tell them current.\n\
@@ -12733,15 +13030,15 @@ return (async () => {\n\
     RAW = !!o.raw;\n\
     const key = (RAW ? 'raw\\u0000' : '') + text + '\\u0000' + (track ? o.base + '\\u0000' + JSON.stringify(host.__readings || {}) : '');\n\
     if (host.__mdKey !== key) {\n\
-      // THE HEIGHT IS HELD WHILE THE BLOCKS ARE REBUILT. The rebuild empties\n\
-      // the host first, and anything that reads layout mid-rebuild (a card's\n\
-      // track measuring its width) lays out a document one screen tall, so\n\
-      // the scroller holding it clamps its scroll to the top and stays there.\n\
-      // Settling a card's swipe rebuilds, and sent the reader to the top.\n\
-      const hold = host.offsetHeight;\n\
-      if (hold) host.style.minHeight = hold + 'px';\n\
+      // THE PLATFORM'S SELECTION IS LET GO, wherever it stands: its ends name\n\
+      // words by element, and elements that stay while the text moves would name\n\
+      // other offsets than the host set. The host writes its own again.\n\
+      const sel = doc.getSelection && doc.getSelection();\n\
+      if (sel && sel.rangeCount && (host.contains(sel.anchorNode) || host.contains(sel.focusNode))) sel.removeAllRanges();\n\
+      // NOTHING MEASURES UNTIL THE WHOLE DOCUMENT IS IN (`placed` above). A\n\
+      // card's track measured its width with the host half filled, the page laid\n\
+      // out one screen tall, and the scroller holding it went to the top.\n\
       if (track) renderTracked(host, text, o.base, o.cardActions); else render(host, text);\n\
-      host.style.minHeight = '';\n\
       host.__mdKey = key; host.__mdText = text; host.__index = null;\n\
     }\n\
     const r = o.range;\n\
@@ -13137,6 +13434,13 @@ return (async () => {\n\
 // Reads window.mdDiff (kits/md-diff.js) for rebase only. Attaches\n\
 // window.DictateRecord, loaded via gh.load('kits/dictate-record.js').\n\
 (() => {\n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    dictate_changes: \"Here are changes and notes on `{path}` in {repo}{branch}, made against blob {blob}.\",\n\
+    dictate_apply: \"A change marked accepted is one the reader confirmed. Apply the accepted changes on a new branch, weigh the others, act on the notes where they ask for something, and open a PR for anything you change.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const CTX = 32;\n\
   const KIND = 'dictate/1';\n\
   const ALPHA = '0123456789abcdefghijklmnopqrstuvwxyz';\n\
@@ -13407,10 +13711,8 @@ return (async () => {\n\
   // accepted means, and the record's markdown.\n\
   const prompt = (rec) => {\n\
     const t = rec.target || {};\n\
-    return 'Here are changes and notes on `' + t.path + '` in ' + t.repository + (t.ref ? ' (branch ' + t.ref + ')' : '')\n\
-      + ', made against blob ' + String(t.blob || '').slice(0, 7) + '. A change marked accepted is one the reader confirmed.'\n\
-      + ' Apply the accepted changes on a new branch, weigh the others, act on the notes where they ask for something,'\n\
-      + ' and open a PR for anything you change.\\n\\n' + markdown(rec);\n\
+    return wording('dictate_changes', { path: t.path, repo: t.repository, branch: t.ref ? ' (branch ' + t.ref + ')' : '', blob: String(t.blob || '').slice(0, 7) })\n\
+      + ' ' + wording('dictate_apply') + '\\n\\n' + markdown(rec);\n\
   };\n\
 \n\
   window.DictateRecord = { KIND, newId, stamp, quote, make, place, refresh, rebase, refind, build, markdown, prompt };\n\
@@ -13665,6 +13967,37 @@ return (async () => {\n\
 \n\
         Alpine.interceptInit?.(el => el.classList?.contains('scroll-strip') && scrollStrip.watch(el))\n\
 \n\
+        // x-menu[.end|.center|.above|.match]=\"[control]\"  — a drop-down menu,\n\
+        // placed at the control that opens it while it shows\n\
+        // (kits/panel-tip.js, `hold`). The control is the nearest button\n\
+        // before the menu; an expression names another, and an empty one\n\
+        // leaves the menu where its classes put it. `.end` and `.center`\n\
+        // align the edges, `.above` prefers over, `.match` takes the\n\
+        // control's width.\n\
+        Alpine.directive('menu', (el, { expression, modifiers }, { evaluateLater, effect, cleanup }) => {\n\
+            const before = () => {\n\
+                for (let n = el.previousElementSibling; n; n = n.previousElementSibling) {\n\
+                    const b = n.matches('button') ? n : n.querySelector('button')\n\
+                    if (b) return b\n\
+                }\n\
+                return null\n\
+            }\n\
+            const has = (m) => modifiers.includes(m)\n\
+            const opts = { align: has('end') ? 'end' : has('center') ? 'center' : 'start', prefer: has('above') ? 'above' : '', match: has('match') }\n\
+            let anchor = null, held = null, gone = false\n\
+            const place = () => {\n\
+                if (gone) return\n\
+                if (!held) held = window.PanelTip?.hold?.(el, () => (expression ? anchor : before()), opts)\n\
+                else held.place()\n\
+            }\n\
+            if (expression) {\n\
+                const read = evaluateLater(expression)\n\
+                effect(() => read(v => { anchor = v; place() }))\n\
+            }\n\
+            Promise.resolve(window.PanelTip?.hold || !window.gh?.load || window.gh.load('kits/panel-tip.js')).then(place, () => {})\n\
+            cleanup(() => { gone = true; held?.detach() })\n\
+        })\n\
+\n\
         // x-lines.<gap-N>  — flex column container; default gap-0.\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
             el.classList.add('flex', 'flex-col')\n\
@@ -13863,6 +14196,8 @@ return (async () => {\n\
     // data-title-tip where they once wrote title. Delegated and guarded against\n\
     // a second copy, so a late or duplicate load costs nothing.\n\
     if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')\n\
+    // And the panel-tip kit, which places every drop-down menu at its control.\n\
+    if (!window.PanelTip && window.gh?.load) window.gh.load('kits/panel-tip.js')\n\
 \n\
     // Pinned, so each address is one cacheable answer rather than a redirect\n\
     // to revalidate, and inserted together with async off, so both download at\n\
@@ -14391,7 +14726,8 @@ window.loadAsset = (url) => {\n\
 //   await markdownHtml.load()            -> loads them, where they are not\n\
 //   markdownHtml.line('**a** `b`')       -> a line's few marks, with neither library\n\
 //\n\
-// `src` is text, or an array of marked's own tokens. `config` is DOMPurify's.\n\
+// `src` is text, or an array of marked's own tokens. `config` is DOMPurify's. A\n\
+// <style> in the text is always dropped: it would style the page around it.\n\
 // `marked` and `DOMPurify` are for a caller outside a page. The libraries are\n\
 // large and few pages render Markdown, so the caller asks for them.\n\
 window.markdownHtml = (src, o = {}) => {\n\
@@ -14403,7 +14739,7 @@ window.markdownHtml = (src, o = {}) => {\n\
   }\n\
   const text = tokens ? '' : String(src ?? '')\n\
   const html = tokens ? marked.parser(src) : o.inline ? marked.parseInline(text) : marked.parse(text)\n\
-  return purify.sanitize(html, o.config || {})\n\
+  return purify.sanitize(html, { ...o.config, FORBID_TAGS: [...(o.config?.FORBID_TAGS || []), 'style'] })\n\
 }\n\
 window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
 window.markdownHtml.load = () => Promise.all([\n\
@@ -15291,6 +15627,15 @@ window.copy.text = (text) => {\n\
     return best;\n\
   }\n\
 \n\
+  // AN INQUIRY RECORD is one file in web-tools-private: inquiries/<id>.json, or\n\
+  // <id>.md where the record is still Markdown, and tracker/inquiries/ in older\n\
+  // links. A link that names either opens the record as it is now kept, so a\n\
+  // surface asks here for its id, '' where there is none: inquiryId of a path,\n\
+  // inquiryAt of an address, which must be the registry's at main.\n\
+  const REGISTRY = 'mehrlander/web-tools-private';\n\
+  const inquiryId = (path) => (/^(?:tracker\\/)?inquiries\\/(?!README\\.)([^/]+)\\.(?:md|json)$/.exec(String(path || '')) || [])[1] || '';\n\
+  const inquiryAt = (a) => (a && a.repo === REGISTRY && (!a.ref || a.ref === 'main') ? inquiryId(a.path) : '');\n\
+\n\
   // What a manifest's path names: the address it is, for a page kept in another\n\
   // repository, or a file of the repository that wrote it.\n\
   const from = (raw, repo, ref = '') => parse(raw) || { repo, ref, path: raw };\n\
@@ -15488,7 +15833,7 @@ window.copy.text = (text) => {\n\
   // A repo-relative path: no scheme, drive, query or climb.\n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, inquiryId, inquiryAt, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
@@ -15523,7 +15868,7 @@ window.copy.text = (text) => {\n\
     { id: 'skills', title: 'Skills', one: 'skill', icon: 'ph-sparkle', tone: 'primary', byDir: true, word: 'skill',\n\
       test: /(?:^|\\/)([^/]+)\\/SKILL\\.md$/i, name: m => m[1] },\n\
     { id: 'inquiries', title: 'Inquiries', one: 'inquiry', icon: 'ph-seal-question', tone: 'warning',\n\
-      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.md$/, name: m => m[1] },\n\
+      test: /^(?:tracker\\/)?inquiries\\/([^/]+)\\.(?:md|json)$/, name: m => m[1] },\n\
     { id: 'tasks', title: 'Tasks', one: 'task', icon: 'ph-check-square', tone: 'success',\n\
       test: /(?:^|\\/)tracker\\/tasks\\/([^/]+)\\.md$/, name: m => m[1] },\n\
     { id: 'calls', title: 'User calls', one: 'user call', icon: 'ph-scales', tone: 'error',\n\
@@ -15590,7 +15935,7 @@ window.copy.text = (text) => {\n\
 // Until 2026-12-03 each had its own recognizer in app/index.html, and they\n\
 // disagreed: the drop took this app's address and pages/*.html, the paste took\n\
 // addresses, toss links, session ids and branches but not pages. This kit is\n\
-// the one rule list both call (inquiries/app-link-drop-jur75f.md in\n\
+// the one rule list both call (inquiries/app-link-drop-jur75f.json in\n\
 // web-tools-private, question 7). docs/routes-paste.csv records each rule as a\n\
 // row, and node/test/link-route.test.mjs holds the two in step.\n\
 //\n\
@@ -15625,7 +15970,7 @@ window.copy.text = (text) => {\n\
 // it (PLACES, below). place(path) names that tab for any path, and the Map's\n\
 // distOwner reads it; mapSearch(repo, path, hub) gives the Map address of the\n\
 // entry, or '' where the Map holds none, for a document page to link to\n\
-// (inquiries/record-addresses-j78nq4.md in web-tools-private,\n\
+// (inquiries/record-addresses-j78nq4.json in web-tools-private,\n\
 // question 6).\n\
 //\n\
 // Attaches to window.LinkRoute, loaded via gh.load('kits/link-route.js').\n\
@@ -15724,7 +16069,8 @@ window.copy.text = (text) => {\n\
   // at no ref or main, since the Map reads the hub at the build's own ref. A\n\
   // link pinned to another ref, another repo's file, or a path with no entry\n\
   // declines to the next rule, which keeps the document page; that page links\n\
-  // to the entry (mapSearch, through toss-render's data view).\n\
+  // to the entry (mapSearch, through toss-render's data view). An inquiry\n\
+  // record, by any of these or a bare address, opens in the Inquiries view.\n\
   function addrOf(s) {\n\
     let t = String(s || '');\n\
     try { t = decodeURIComponent(t); } catch (e) {}\n\
@@ -15765,9 +16111,15 @@ window.copy.text = (text) => {\n\
   function documentLink(u, loc, ctx) {\n\
     const doc = docOf(u, loc, ctx);\n\
     if (!doc || (doc.ref && doc.ref !== 'main')) return null;\n\
-    const search = mapSearch(doc.repo, doc.path, ctx.hub);\n\
+    return docHref(doc, loc, ctx);\n\
+  }\n\
+  // An inquiry record has a place of its own, the Inquiries view, whichever\n\
+  // extension the link names it by.\n\
+  function docHref(doc, loc, ctx) {\n\
+    const id = window.RepoAddress?.inquiryAt(doc);\n\
+    const search = id ? '?view=inquiries&item=' + encodeURIComponent(id) : mapSearch(doc.repo, doc.path, ctx.hub);\n\
     if (!search) return null;\n\
-    // The app's current ?use= rides along, so the Map opens in this build.\n\
+    // The app's current ?use= rides along, so the entry opens in this build.\n\
     const use = pin(loc.search);\n\
     const href = dirs(loc).appDir + search + (use ? '&use=' + encodeURIComponent(use) : '');\n\
     return { kind: 'app', href, here: true };\n\
@@ -15956,6 +16308,7 @@ window.copy.text = (text) => {\n\
     if (page === 'pages/session.html') {\n\
       if (only('id', 'branch'))\n\
         return { kind: 'session-short', id: id.toLowerCase(), report: false, fallback: framed };\n\
+      if (only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
       if (only('id', 'branch', 'pane') && SESSION_PANES.includes(f.get('pane'))) return sessionsAt(loc, id, f.get('pane'), '');\n\
     }\n\
     if (page === 'pages/turn.html' && only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
@@ -16071,7 +16424,11 @@ window.copy.text = (text) => {\n\
     const u = isUrl ? urlOf(text, loc) : null;\n\
     const same = !!u && !!originOf(loc) && u.origin === originOf(loc);\n\
     const read = {\n\
-      'document': () => u ? documentLink(u, loc, c) : null,\n\
+      'document': () => {\n\
+        if (u) return documentLink(u, loc, c);\n\
+        const a = window.RepoAddress?.parse(text);\n\
+        return a && window.RepoAddress.inquiryAt(a) ? docHref(a, loc, c) : null;\n\
+      },\n\
       'app-address': () => same ? appAddress(u, loc, c) : null,\n\
       'repo-page': () => same ? repoPage(u, loc, c) : null,\n\
       'toss-link': () => u ? tossLink(u, loc, c, text) : null,\n\
@@ -16090,7 +16447,7 @@ window.copy.text = (text) => {\n\
 \n\
   // ── describe ─────────────────────────────────────────────────────────────\n\
   // WHAT THE ADDRESS ALONE SAYS, for the reception card a drop on the FAB's\n\
-  // disc opens in the floor panel (inquiries/drop-reception-ty6mwn.md\n\
+  // disc opens in the floor panel (inquiries/drop-reception-ty6mwn.json\n\
   // in web-tools-private, question 2 (A)). It reads the route resolve() gave\n\
   // for the same text, so the card and the drop cannot disagree about where\n\
   // the link goes, and reads the link's own shape only for what the route\n\
@@ -16191,7 +16548,11 @@ window.copy.text = (text) => {\n\
     Object.assign(out, whereOf(r.href, loc, c.hub));\n\
     if (r.rule === 'github') return out;\n\
     if (KIND_OF_RULE[r.rule]) out.kind = KIND_OF_RULE[r.rule];\n\
-    if (r.rule === 'document') { if (u) set(docOf(u, loc, c)); return out; }\n\
+    if (r.rule === 'document') {\n\
+      if (u) set(docOf(u, loc, c));\n\
+      if (/[?&]view=inquiries&/.test(r.href)) out.kind = 'app address';   // the record, not its file\n\
+      return out;\n\
+    }\n\
     // The page an app address frames, or the page itself beside the app.\n\
     const h = urlOf(r.href, loc);\n\
     const q = h ? h.searchParams : new URLSearchParams();\n\
@@ -16495,6 +16856,19 @@ window.copy.text = (text) => {\n\
     return repo + (ref ? '@' + ref : '') + ':' + path;\n\
   }\n\
 \n\
+  // An inquiry record is peeked at as its title, status, goal and next step,\n\
+  // whether the link names its Markdown or the data that replaced it.\n\
+  // Its kit is loaded by a name held here, so that a page's offline build\n\
+  // (node/build/graph.mjs) does not take in every kit that one loads in turn.\n\
+  const RECORDS = 'kits/inquiry-records.js';\n\
+  async function inquiry(gh, path) {\n\
+    if (!window.InquiryRecords) await window.gh.load(RECORDS);\n\
+    const { text } = await window.InquiryRecords.get(gh, path), r = window.InquiryRecords.read(text);\n\
+    if (!r.isData) return text;\n\
+    const next = r.next?.next;\n\
+    return [`# ${r.title}`, `Status: ${r.status}`, r.goal && `Goal: ${r.goal}`, r.intro, next && `Next: ${next}`].filter(Boolean).join('\\n\\n');\n\
+  }\n\
+\n\
   async function read(addr) {\n\
     const hit = cache.get(addr);\n\
     if (hit) return hit;\n\
@@ -16504,6 +16878,7 @@ window.copy.text = (text) => {\n\
       try {\n\
         // An address with no ref reads where the page's selection puts the file.\n\
         const gh = new window.GH({ token: window.TOKEN, repo: parsed.repo, ...(parsed.ref ? { ref: parsed.ref } : {}) });\n\
+        if (window.RepoAddress.inquiryId(parsed.path)) return { text: await inquiry(gh, parsed.path), kind: 'markdown' };\n\
         const res = await gh.get(parsed.path);\n\
         if (typeof res.text !== 'string') throw new Error('no text (binary?)');\n\
         return { text: res.text };\n\
@@ -16652,6 +17027,7 @@ window.copy.text = (text) => {\n\
   }\n\
 \n\
   function place(el) {\n\
+    if (window.PanelTip?.put) { window.PanelTip.put(el, card, { gap: 6 }); return; }\n\
     const r = el.getBoundingClientRect();\n\
     const c = card.getBoundingClientRect();\n\
     const pad = 6;\n\
@@ -17836,7 +18212,7 @@ window.copy.text = (text) => {\n\
 // again: the branch takeover (alpineComponents/branch-brief.js, both its own\n\
 // header and the deck header it moves into) and the Activity list's branch\n\
 // row (alpineComponents/estate.js). Settled in the inquiry\n\
-// inquiries/branch-sessions-kwcu6s.md.\n\
+// inquiries/branch-sessions-kwcu6s.json.\n\
 //\n\
 // The session list is the branch's own, newest first, as BranchStatus.sessionsIn\n\
 // returns it: claude.ai URLs and nothing more. What names an entry comes from the\n\
@@ -18519,9 +18895,10 @@ window.copy.text = (text) => {\n\
 //   declare(id, {     (a view's route key, or page/<name> for pages/<name>.html)\n\
 //     search:  { kind: 'filter'|'find'|'query'|'none', prefix: [...], inline,\n\
 //                title, icon, sub, go(S) },\n\
-//     refresh: [{ label, kind, run, last?, default? }],\n\
-//     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }] }\n\
-//              or { default?, tabs: [{ tab, label?, shape, row, key, sources }] },\n\
+//     refresh: [{ label, kind, run, last?, default?, remounts? }],\n\
+//     model:   { shape, row, key, sources: [{ source, kind, role, on?, cache?, note? }], slots? }\n\
+//              or { default?, tabs: [{ tab, label?, shape, row, key, sources, slots? }] },\n\
+//     item:    () => ({ kind, fill, has }),   the item on screen, for a model with slots\n\
 //   })\n\
 //\n\
 // A second declare for the same id MERGES: a `search` or a `model` given\n\
@@ -18547,6 +18924,10 @@ window.copy.text = (text) => {\n\
 // default with no entry is a tab that shows no rows). A tab written '{name}'\n\
 // stands for every tab the model does not name; without one, a tab the model\n\
 // does not name has no model.\n\
+//\n\
+// `slots` says which property fills each place on the page, so the Data tab can\n\
+// draw the page with the properties' names in place of their values\n\
+// (kits/data-wireframe.js, which gives a slot's form and the page's marks).\n\
 //\n\
 // A view whose tabs live in files of their own declares its model in parts:\n\
 // each file declares the same id with `part: true` and its own `tabs`, and a\n\
@@ -18578,7 +18959,9 @@ window.copy.text = (text) => {\n\
 // 'recompute' and 'retry' stay with the view. The shortcut takes the first\n\
 // re-read (or the one marked `default`); a view with none leaves the key to\n\
 // the browser. A second press within RELOAD_MS, or Shift with it, is also left\n\
-// to the browser, so a real reload is always one more press away.\n\
+// to the browser, so a real reload is always one more press away. One marked\n\
+// `remounts` mounts its view anew, and what is typed there goes. The app runs the\n\
+// others by itself after a token is saved (tokenSaved, app/index.html).\n\
 //\n\
 // A page outside the app registers the same way. A page that declares before\n\
 // this file has loaded can push [id, entry] pairs onto\n\
@@ -18597,7 +18980,7 @@ window.copy.text = (text) => {\n\
   const MODEL_ROLES = ['base', 'joined'];\n\
   const MODELS = 'dist/view-models.json';\n\
   const RELOAD_MS = 1500;\n\
-  const views = new Map(), fills = new Map();\n\
+  const views = new Map(), fills = new Map(), records = new Map();\n\
   // The models read from MODELS, by view id; null until loadModels() has run.\n\
   // `failed` once a read of MODELS has failed: no read follows it unasked.\n\
   let built = null, loading = null, failed = false;\n\
@@ -18627,6 +19010,7 @@ window.copy.text = (text) => {\n\
         role: MODEL_ROLES.includes(s.role) ? s.role : 'base',\n\
         on: String(s.on || ''), cache: String(s.cache || ''), note: String(s.note || ''),\n\
       })),\n\
+      slots: [].concat(t?.slots || []).filter(s => s && s.key && s.from),\n\
     })).filter(t => t.row && t.sources.length);\n\
     return tabs.length ? { default: m.default == null ? null : String(m.default), file: String(m.file || ''), part: !!m.part, tabs } : null;\n\
   };\n\
@@ -18764,6 +19148,7 @@ window.copy.text = (text) => {\n\
       id = String(id || 'page');\n\
       const held = views.get(id) || { id, search: null, refresh: [], model: null, at: 0 };\n\
       if (entry.search !== undefined) held.search = normSearch(entry.search);\n\
+      if (entry.item !== undefined) held.item = entry.item;\n\
       if (entry.model !== undefined) {\n\
         const m = normModel(entry.model);\n\
         held.model = m?.part && held.model?.part ? withPart(held.model, m) : m;\n\
@@ -18780,6 +19165,10 @@ window.copy.text = (text) => {\n\
       emit();\n\
       return held;\n\
     },\n\
+    // The record a page shows, as kits/record-models.js counts it: what it\n\
+    // holds and what it is tied to. The Data tab draws it above the files read.\n\
+    showRecord(id, model) { if (model) records.set(String(id), model); else records.delete(String(id)); emit(); },\n\
+    record(id = api.modelId()) { return records.get(String(id)) || null; },\n\
     // Drop one refresh (a view's component leaving) or the whole entry.\n\
     forget(id, label) {\n\
       const held = views.get(String(id));\n\
@@ -18836,6 +19225,9 @@ window.copy.text = (text) => {\n\
       if (want) return exact(want) || m.tabs.find(x => /^\\{.*\\}$/.test(x.tab)) || null;\n\
       return m.default != null ? exact(m.default) : m.part ? null : m.tabs[0];\n\
     },\n\
+    // The item on screen, as the view's own `item` gives it; null where none is.\n\
+    itemOf(id = api.modelId()) { try { return views.get(String(id))?.item?.() || null; } catch { return null; } },\n\
+    filled: filledIn,\n\
     // What the page put in its sources' placeholders (THE MODEL, above).\n\
     fill(id, values) {\n\
       const at = fills.get(String(id)) || {};\n\
@@ -19312,6 +19704,12 @@ window.copy.text = (text) => {\n\
 (() => {\n\
   if (window.Look && window.Look.start) return;\n\
 \n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    walkthrough_failed: \"A walkthrough step failed and needs fixing: the walkthrough could not show its target.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const KEYS = ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'];\n\
   const MAX_STEPS = 50;\n\
   const MAX_SAY = 500;\n\
@@ -19556,7 +19954,10 @@ window.copy.text = (text) => {\n\
     if (at.startsWith('component:')) return component(at.slice(10), doc);\n\
     // Compared, not selected: an anchor needs no escaping to be a name.\n\
     const named = [...doc.querySelectorAll('[data-at]')].filter(e => e.getAttribute('data-at') === at);\n\
-    return prefer(named) || doc.getElementById(at);\n\
+    const el = prefer(named) || doc.getElementById(at);\n\
+    // `id:card` and `at:card` are not anchors, but saved links hold them: read\n\
+    // as the name after the prefix, once no element has the whole as its name.\n\
+    return el || !/^(?:id|at):./.test(at) ? el : findIn(at.slice(3), doc);\n\
   }\n\
   // This document first, then the frames it shows (docs): the first match\n\
   // drawn on screen, else the first match at all.\n\
@@ -20164,7 +20565,7 @@ window.copy.text = (text) => {\n\
     const waited = r.sought ? (((r.missed || Date.now()) - r.sought) / 1000).toFixed(1) : '?';\n\
     const since = r.missed ? ((Date.now() - r.missed) / 1000).toFixed(1) : '0';\n\
     return [\n\
-      'A walkthrough step failed and needs fixing: the walkthrough could not show its target.',\n\
+      wording('walkthrough_failed'),\n\
       `Why: ${missOf(r)}`,\n\
       `Walkthrough: ${r.look ? 'look=' + r.look : 'steps carried in the link'}`,\n\
       `Step: ${r.i + 1} of ${n}`,\n\
@@ -21854,7 +22255,26 @@ window.copy.text = (text) => {\n\
       // In the target's own document, which for a framed target is not this one.\n\
       const doc = el.ownerDocument;\n\
       doc.addEventListener('click', onTap, true);\n\
-      r.unbind = () => doc.removeEventListener('click', onTap, true);\n\
+      // A control that cancels its touches gets no click: the launcher does, to\n\
+      // hold a drag. Its tap is read from the touch, short and still.\n\
+      let press = null;\n\
+      const onTouch = (e) => {\n\
+        const t = e.changedTouches?.[0];\n\
+        press = t && e.touches.length < 2 ? { e, at: e.timeStamp, detail: 1, target: e.target, clientX: t.clientX, clientY: t.clientY } : null;\n\
+      };\n\
+      const onLift = (e) => {\n\
+        const t = e.changedTouches?.[0], p = press;\n\
+        press = null;\n\
+        if (p && t && p.e.defaultPrevented && e.timeStamp - p.at < 700\n\
+          && Math.hypot(t.clientX - p.clientX, t.clientY - p.clientY) < 10) onTap(p);\n\
+      };\n\
+      doc.addEventListener('touchstart', onTouch, { capture: true, passive: true });\n\
+      doc.addEventListener('touchend', onLift, { capture: true, passive: true });\n\
+      r.unbind = () => {\n\
+        doc.removeEventListener('click', onTap, true);\n\
+        doc.removeEventListener('touchstart', onTouch, true);\n\
+        doc.removeEventListener('touchend', onLift, true);\n\
+      };\n\
     } else {\n\
       // A tint laid over the element, unblended: the layer is a stacking context,\n\
       // so a blend would have no page beneath it.\n\
@@ -22991,18 +23411,18 @@ export default class GH {\n\
     return bytes;\n\
   }\n\
 \n\
-  // A FILE'S TEXT IN ONE READ, at any size up to the raw cap (100 MB). `get`\n\
-  // asks for the JSON envelope, which carries no body over 1 MB and then\n\
+  // A FILE'S BYTES, OR ITS TEXT, IN ONE READ, at any size up to the raw cap (100 MB).\n\
+  // `get` asks for the JSON envelope, which carries no body over 1 MB and then\n\
   // needs a second read by blob sha; the estate's index shards are mostly\n\
   // over that line (measured 2026-12-11: 7 of 14 content shards, every\n\
-  // recent sessions shard). For a caller that needs the text alone: no sha,\n\
+  // recent sessions shard). For a caller that needs the content alone: no sha,\n\
   // size or url.\n\
   //\n\
   // ITS OWN URL, &media=raw, which GitHub ignores, for the reason _blobBytes\n\
   // gives: one URL per shape, so the browser cache never hands the raw copy\n\
   // to a JSON reader of the same address or the reverse. Anything not ok\n\
-  // falls back to get(), so a failure reads exactly as it always has.\n\
-  async rawText(path, opts = {}) {\n\
+  // falls back to bytes(), so a failure reads exactly as it always has.\n\
+  async rawBytes(path, opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
     const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;\n\
     let res = null;\n\
@@ -23010,9 +23430,10 @@ export default class GH {\n\
       res = await this._send(url, `contents/${path}`, 'GET',\n\
         { ...rest, headers: { ...this.headers, Accept: 'application/vnd.github.raw' } }, true);\n\
     } catch { res = null; }\n\
-    if (!res?.ok || typeof res.text !== 'function') return (await this.get(path, opts)).text;\n\
-    return res.text();\n\
+    if (!res?.ok || typeof res.arrayBuffer !== 'function') return (await this.bytes(path, opts)).bytes;\n\
+    return new Uint8Array(await res.arrayBuffer());\n\
   }\n\
+  async rawText(path, opts) { return new TextDecoder().decode(await this.rawBytes(path, opts)); }\n\
 \n\
   // `run: true` says the caller will run the text rather than show it. Here it\n\
   // changes nothing; under a pre-build it is what lets the build answer from\n\
@@ -24196,19 +24617,30 @@ if (boot) {\n\
     else delete root.dataset.deckOpen;\n\
   };\n\
 \n\
+  // A menu kept at its control by kits/panel-tip.js, loaded where a page has the\n\
+  // deck without it. Until that kit is there the menu stands under its control.\n\
+  const holdAt = (el, btn, opts) => {\n\
+    let held = null, gone = false;\n\
+    const go = () => { if (!gone) held = window.PanelTip?.hold?.(el, btn, opts); };\n\
+    if (window.PanelTip?.hold) { go(); return { detach() { gone = true; held?.detach(); } }; }\n\
+    const r = btn.getBoundingClientRect();\n\
+    el.style.top = r.bottom + 4 + 'px';\n\
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + 'px';\n\
+    if (window.gh?.load) window.gh.load('kits/panel-tip.js').then(go, () => {});\n\
+    return { detach() { gone = true; held?.detach(); } };\n\
+  };\n\
+\n\
   // ── A MENU UNDER A HEADER ACTION ─────────────────────────────────────\n\
   //\n\
-  // The kit's, not the caller's, because placing it is the one part only the\n\
-  // kit can answer: the popover hangs from the action cluster, inside the\n\
-  // header's own stacking context and above the track. A caller that built\n\
-  // its own would be guessing at both.\n\
+  // The kit's, not the caller's: the menu stands in the header, whose stacking\n\
+  // context is above the track, and opens at the button that raised it.\n\
   //\n\
   // Rows are { label, icon, href | onClick, active }. An href opens in a new\n\
   // tab and closes the menu; an onClick closes it first, so a row that\n\
   // rebuilds the header is not removing the element it is running inside.\n\
   // The outside click is captured rather than bubbled and armed a tick late,\n\
   // or the same tap that opened the menu closes it again.\n\
-  // `under` is the header the menu hangs below: the takeover's own, or a\n\
+  // `under` is the header the menu stands in: the takeover's own, or a\n\
   // linked-swiper head row (kits/linked-swiper.js) that shows a slide's chrome.\n\
   //\n\
   // One is open at a time: its own button closes it, and so does Escape, before\n\
@@ -24223,12 +24655,12 @@ if (boot) {\n\
     if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
     // The width is the caller's: a menu of view modes wants less than one of\n\
     // file destinations, and neither is the kit's business beyond placing it.\n\
-    // Which SIDE it opens from is the kit's, and is measured below.\n\
-    const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
+    const box = h('ul', { class: 'sd-hdr-menu menu fixed z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
     const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
     const close = () => {\n\
+      held?.detach();\n\
       box.remove();\n\
       document.removeEventListener('click', away, true);\n\
       if (openMenu?.box === box) openMenu = null;\n\
@@ -24252,66 +24684,11 @@ if (boot) {\n\
       a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
-    // A header ACTION sits in a `display: contents` wrapper (actionWrap), which\n\
-    // has no box: measured, it reads as the viewport's left edge, and the\n\
-    // menu opened there rather than under its button (seen 2026-09-24 on the\n\
-    // PowerShell file deck at desktop width). Hang it from the row that\n\
-    // wrapper's children lay out in, offset to the button's own left edge.\n\
-    let host = btn.parentElement, dx = 0;\n\
-    if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {\n\
-      host = host.parentElement;\n\
-      dx = btn.getBoundingClientRect().left - host.getBoundingClientRect().left;\n\
-    }\n\
-    if (host && getComputedStyle(host).position === 'static') host.style.position = 'relative';\n\
-    (host || btn).append(box);\n\
-    // ── WHERE IT OPENS, MEASURED ─────────────────────────────────────────\n\
-    //\n\
-    // A hardcoded right-0 is correct for an anchor in the header's right-hand\n\
-    // cluster and wrong for one anywhere else: a mark beside the title opens\n\
-    // its menu leftward across the whole header, away from the thing it\n\
-    // belongs to. The caller cannot declare the side either, since the anchor\n\
-    // moves with the title's length and the room depends on the viewport and\n\
-    // on whether the deck is docked.\n\
-    //\n\
-    // SO IT SLIDES RATHER THAN FLIPS. Opening from the anchor's own left edge\n\
-    // is the intent; where that runs off the right, shift back by exactly the\n\
-    // overflow, which keeps the menu under its mark instead of throwing it to\n\
-    // the far side. Flipping is no better than a hardcoded side: at phone\n\
-    // widths a menu is usually WIDER than the room beside its mark (measured:\n\
-    // a 224px menu on a mark at x=180 has 202px), so it flips every time and\n\
-    // still opens well to the LEFT of its mark.\n\
-    //\n\
-    // Appended before measuring because the width is a class, not a number\n\
-    // this can compute.\n\
-    //\n\
-    // AND MEASURED AGAIN ON THE NEXT FRAME. A page on the Tailwind browser\n\
-    // build writes a class's CSS only after the class first appears in the\n\
-    // DOM, so the first menu a session opens can be measured before `absolute`\n\
-    // and its width exist. Measured 2026-09-24 on the budget-drs request\n\
-    // viewer at 1320px: the first open read an overflow of about 8px against\n\
-    // a real 82px and hung 74px off the right edge; the second open, with the\n\
-    // CSS in place, was correct. The second read settles on the real box.\n\
-    const place = () => {\n\
-      if (!box.isConnected) return;\n\
-      const anchor = (host || btn).getBoundingClientRect();\n\
-      // BELOW THE HEADER, not below the anchor. top-full hangs the box off\n\
-      // whatever it is nested in, which for a mark inside the h1 is the title\n\
-      // TEXT: the menu then started mid-header and covered the crumb under it.\n\
-      // The header is the thing a header menu belongs under, and only the kit\n\
-      // knows where that ends.\n\
-      box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';\n\
-      box.style.left = dx + 'px';\n\
-      const r = box.getBoundingClientRect();\n\
-      const over = r.right - (window.innerWidth - 8);\n\
-      if (over > 0) {\n\
-        // Never past the viewport's left edge: a menu wider than the room\n\
-        // beside its anchor is pinned rather than hung off the side, since\n\
-        // half a menu on screen is worse than one that is not aligned.\n\
-        box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';\n\
-      }\n\
-    };\n\
-    place();\n\
-    requestAnimationFrame(place);\n\
+    // In the header, for its stacking context, and at the button: under it,\n\
+    // from its left edge, slid back where that runs off the right\n\
+    // (kits/panel-tip.js, `hold`, which also places it again on a resize).\n\
+    under.append(box);\n\
+    const held = holdAt(box, btn);\n\
     setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
@@ -24768,10 +25145,19 @@ if (boot) {\n\
     };\n\
     const prevB = circle('ph-arrow-left', 'Previous', () => deck.step(-1));\n\
     const nextB = circle('ph-arrow-right', 'Next', () => deck.step(1));\n\
-    const center = h('div', { class: 'flex items-center justify-center gap-2' });\n\
+    // DOTS WHERE THEY FIT, A BAR WHERE THEY DO NOT. A deck of 25 or fewer draws\n\
+    // both and shows one: the count alone cannot choose, since the same 20\n\
+    // slides fit a desktop's footer and push Next off a phone's. The column has\n\
+    // `min-w-0`, so its width is the footer's and never its content's, which is\n\
+    // what lets the observer below read it. The footer's own grid class stays\n\
+    // the one a page's prebuilt stylesheet (Budget Lens's app.css) already\n\
+    // holds. A column with no width yet keeps the dots.\n\
+    const center = h('div', { class: 'flex min-w-0 items-center justify-center gap-2' });\n\
     const useDots = total <= 25;\n\
     const dots = [];\n\
-    let barFill = null;\n\
+    const barFill = h('div', { class: 'h-1.5 rounded-full bg-primary transition-all duration-200', style: 'width:0%' });\n\
+    const bar = h('div', { class: 'h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-base-content/10' }, barFill);\n\
+    center.append(bar);\n\
     if (useDots) {\n\
       // THE PAGER AS A PICTURE OF THE SHAPE, not only of the length. Where the\n\
       // labeler puts slides in groups, the dots cluster by group: a run of five\n\
@@ -24782,7 +25168,8 @@ if (boot) {\n\
       // A GAP RATHER THAN A COLOUR: the current dot is already the primary\n\
       // colour, and a tint per group would need a palette the kit has no\n\
       // business choosing. Space says a boundary in any theme.\n\
-      const groups = [];\n\
+      const groups = [], row = h('div', { class: 'flex items-center gap-2', 'data-deck-dots': 'yes' });\n\
+      let gaps = 0;\n\
       for (let i = 0; i < total && indexOf; i++) {\n\
         let g;\n\
         try { const l = indexOf(i); g = l && typeof l === 'object' ? l.group : undefined; } catch { g = undefined; }\n\
@@ -24790,13 +25177,26 @@ if (boot) {\n\
       }\n\
       for (let i = 0; i < total; i++) {\n\
         const d = h('button', { class: 'h-1.5 rounded-full transition-all duration-200', 'aria-label': `Go to ${i + 1}` });\n\
-        if (i && groups[i] !== undefined && groups[i] !== groups[i - 1]) d.style.marginLeft = '0.75rem';\n\
+        if (i && groups[i] !== undefined && groups[i] !== groups[i - 1]) { d.style.marginLeft = '0.75rem'; gaps++; }\n\
         d.addEventListener('click', () => deck.go(i));\n\
-        dots.push(d); center.append(d);\n\
+        dots.push(d); row.append(d);\n\
       }\n\
-    } else {\n\
-      barFill = h('div', { class: 'h-1.5 rounded-full bg-primary transition-all duration-200', style: 'width:0%' });\n\
-      center.append(h('div', { class: 'h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-base-content/10' }, barFill));\n\
+      center.append(row);\n\
+      // In rem, as the classes are: a dot, the current one's extra width, the\n\
+      // gap between two, and the margin where a group starts.\n\
+      const need = total * 0.375 + 1.375 + (total - 1) * 0.5 + gaps * 0.75;\n\
+      const fit = () => {\n\
+        const w = center.clientWidth, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;\n\
+        const dotsFit = !w || need * rem <= w;\n\
+        row.classList.toggle('hidden', !dotsFit);\n\
+        bar.classList.toggle('hidden', dotsFit);\n\
+      };\n\
+      fit();\n\
+      if (typeof ResizeObserver === 'function') {\n\
+        const ro = new ResizeObserver(fit);\n\
+        ro.observe(center);\n\
+        dockWatch.push(() => ro.disconnect());\n\
+      }\n\
     }\n\
     const footer = h('div', { class: 'row-start-4 grid grid-cols-[2.75rem_1fr_2.75rem] items-center gap-4 border-t border-base-300 bg-base-100 px-4 py-3 sm:px-6' },\n\
       prevB, center, nextB);\n\
@@ -24983,7 +25383,7 @@ if (boot) {\n\
     //\n\
     // A list of every slide, over the track, opened from the mark. It earns its\n\
     // place where the footer stops helping: the pager draws dots only while\n\
-    // they stay countable and a bare progress bar past that, which says where\n\
+    // they stay countable and fit, and a bare progress bar past that, which says where\n\
     // the reader is and nothing about what the rest of the deck holds.\n\
     //\n\
     // IT TAKES A HISTORY ENTRY, for the same reason the deck itself does: on a\n\
@@ -25018,7 +25418,7 @@ if (boot) {\n\
     // itself, and leaves the page it belongs to visible behind it, which is\n\
     // also what makes tapping away an obvious way out. Height is capped rather\n\
     // than fitted: 47 rows and 3 both want a panel that ends before the footer.\n\
-    const sheet = h('div', { class: 'sd-index absolute z-20 w-80 max-w-[calc(100%-1rem)] '\n\
+    const sheet = h('div', { class: 'sd-index fixed z-20 w-80 max-w-[calc(100%-1rem)] '\n\
       + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '\n\
       + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });\n\
     // `section` is a heading for a run of rows: printed once, above the first\n\
@@ -25083,19 +25483,13 @@ if (boot) {\n\
       if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;\n\
       closeIndex();\n\
     };\n\
+    let indexHeld = null;\n\
     const openIndex = () => {\n\
       if (indexOpen || !indexOf) return;\n\
       indexOpen = true;\n\
       const cur = buildIndex();\n\
       panel.append(sheet);\n\
-      // Hung off the mark, measured on every open: the header is one line at\n\
-      // every width today, but a number written down here would be a second\n\
-      // copy of a padding class nobody would think to look at, and the mark\n\
-      // moves with the ✕ beside it.\n\
-      const box = overlay.getBoundingClientRect();\n\
-      const r = mark.getBoundingClientRect();\n\
-      sheet.style.top = (r.bottom - box.top + 6) + 'px';\n\
-      sheet.style.left = Math.max(8, r.left - box.left) + 'px';\n\
+      indexHeld = holdAt(sheet, mark, { gap: 6 });\n\
       // Open ON the reader, not at the top. In a long set the row they are\n\
       // standing on is the one row they are certain to want.\n\
       try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}\n\
@@ -25108,6 +25502,7 @@ if (boot) {\n\
       if (!indexOpen) return;\n\
       indexOpen = false;\n\
       document.removeEventListener('pointerdown', awayFromIndex, true);\n\
+      indexHeld?.detach();\n\
       sheet.remove();\n\
       paintMark();\n\
       if (!pop) return;\n\
@@ -25208,9 +25603,9 @@ if (boot) {\n\
       curEl.textContent = cur + 1;\n\
       prevB.classList.toggle('invisible', cur <= 0);\n\
       nextB.classList.toggle('invisible', cur >= total - 1);\n\
-      if (useDots) dots.forEach((d, i) => d.className = 'h-1.5 rounded-full transition-all duration-200 '\n\
+      dots.forEach((d, i) => d.className = 'h-1.5 rounded-full transition-all duration-200 '\n\
         + (i === cur ? 'w-7 bg-primary' : 'w-1.5 bg-base-content/20 hover:bg-base-content/30'));\n\
-      else barFill.style.width = ((cur + 1) / total * 100) + '%';\n\
+      barFill.style.width = ((cur + 1) / total * 100) + '%';\n\
       if (o.onSlide) o.onSlide(cur);\n\
     };\n\
     deck.onSlide(sync);\n\
@@ -26117,6 +26512,12 @@ if (boot) {\n\
 (() => {\n\
   if (window.mdEdit) return;\n\
 \n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    section_review: \"Review this edit to the section named below. Does the new text read better, stay consistent with the rest of the document, and keep every fact? Point to specific lines.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
   // Literal paths, so the build walker sees each one (docs/loader.md).\n\
   const needStore = () => (window.GH && window.GH.prototype.save) ? Promise.resolve()\n\
@@ -26314,9 +26715,7 @@ if (boot) {\n\
 \n\
   // ── Pure: what a reviewer gets, and what the checks say ───────────────────\n\
 \n\
-  const REVIEW = 'Review this edit to the section named below. Does the new text read '\n\
-               + 'better, stay consistent with the rest of the document, and keep every '\n\
-               + 'fact? Point to specific lines.';\n\
+  const REVIEW = wording('section_review');\n\
 \n\
   function fenceFor(text) {\n\
     const runs = String(text ?? '').match(/`{3,}/g) || [];\n\
@@ -27399,7 +27798,7 @@ if (boot) {\n\
 // its blob sha, and an index naming each file's sha and when it was last\n\
 // current, with the answers and listings above beside them. One turn on the\n\
 // index writes both, so two tabs cannot part them. Past MOST characters the\n\
-// files longest unread go. The registry's three crawl files take 7.4 million\n\
+// files longest unread go. The registry's four crawl files take 11 million\n\
 // (kits/state-files.js) and its lists 2.5. Storage that fails is an empty one.\n\
 //\n\
 // WHAT IS KEPT BELONGS TO ONE TOKEN, named by its last four characters in the\n\
@@ -27620,8 +28019,8 @@ if (boot) {\n\
 ",
   "lib/kits/state-files.js": "// kits/state-files.js: the registry's large crawl files, one parsed copy of each for the whole page (window.StateFiles).\n\
 //\n\
-// state/configs.json, state/activity.json and state/sessions.json are 2 to 3 MB\n\
-// each, and most views of the app draw from one or more. Here each is drawn from\n\
+// state/configs.json, state/activity.json, state/sessions.json and state/docs.json\n\
+// are 2 to 4 MB each, and most views of the app draw from one or more. Here each is drawn from\n\
 // this device's last copy (kits/kept-files.js) and then as GitHub holds it, and\n\
 // every reader on the page shares the copy, the read and its answer.\n\
 //\n\
@@ -28470,13 +28869,15 @@ if (boot) {\n\
         update();\n\
       }, ms);\n\
     };\n\
+    let atChip;\n\
     const openChecks = () => {\n\
       checksOpen = true;\n\
       sheet.className = wide\n\
-        ? 'absolute right-2 top-full z-30 mt-1 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
+        ? 'fixed z-30 max-h-[60vh] w-[22rem] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl'\n\
         : 'absolute inset-x-0 bottom-0 z-40 max-h-[70%] overflow-y-auto rounded-t-box border-t border-base-300 bg-base-100 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl';\n\
       (wide ? head : root).append(sheet);\n\
       sheet.hidden = false;\n\
+      if (wide) atChip = window.PanelTip?.hold(sheet, chip, { align: 'end' });\n\
       scrim.hidden = wide;\n\
       chip.setAttribute('aria-expanded', 'true');\n\
       paintChecks();\n\
@@ -28486,6 +28887,9 @@ if (boot) {\n\
     const closeChecks = () => {\n\
       if (!checksOpen) return;\n\
       checksOpen = false;\n\
+      atChip?.detach();\n\
+      atChip = null;\n\
+      sheet.removeAttribute('style');\n\
       sheet.hidden = scrim.hidden = true;\n\
       chip.setAttribute('aria-expanded', 'false');\n\
       clearTimeout(asyncT);\n\
@@ -29759,7 +30163,8 @@ if (boot) {\n\
 // Each repo's default branch, files of the KINDS below. Left out: the repos in\n\
 // SKIP, the paths in EXCLUDE_ALL and EXCLUDE, and any file over its size cap\n\
 // (DATA_CAP for CSV and JSON, SIZE_CAP for the rest; Markdown has no cap, as\n\
-// it had none when the index held Markdown alone). HTML is read as text: tags\n\
+// it had none when the index held Markdown alone, nor has an inquiry record,\n\
+// which is prose kept as JSON). HTML is read as text: tags\n\
 // and their names go, and so do the values of class, style and SVG geometry\n\
 // attributes and any data: URI, while scripts, styles and the other attribute\n\
 // values stay, since an Alpine binding or a title is something a person types.\n\
@@ -29804,7 +30209,7 @@ if (boot) {\n\
 (() => {\n\
   const MANIFEST = 'state/content-index.json';\n\
   const SHARD_DIR = 'state/content-index';\n\
-  const RULES = 3;               // 1 was Markdown alone, 2 a 128 KB cap; bump when what is indexed changes\n\
+  const RULES = 4;               // 1 was Markdown alone, 2 a 128 KB cap, 3 capped inquiry records; bump when what is indexed changes\n\
   const READ = 1;                // how a file becomes terms; rules 2 read this way, without saying so\n\
   const BUCKET_DOCS = 1000;\n\
   const BUCKET_POSTINGS = 400000;\n\
@@ -29844,7 +30249,8 @@ if (boot) {\n\
     const stem = m[1];\n\
     return /(^|[-_.])data$/i.test(stem) || /[a-z0-9]Data$/.test(stem) || /^data[-_]/i.test(stem);\n\
   };\n\
-  const capOf = (kind, path = '') => (kind === 'md' ? Infinity\n\
+  const RECORD = /^inquiries\\/[^/]+\\.json$/;\n\
+  const capOf = (kind, path = '') => (kind === 'md' || RECORD.test(path) ? Infinity\n\
     : KINDS[kind]?.group === 'data' || (kind === 'js' && isDataScript(path)) ? DATA_CAP : SIZE_CAP);\n\
 \n\
   // Repos the index leaves out, each with its reason.\n\
@@ -30036,7 +30442,7 @@ if (boot) {\n\
     const statement = 'Searches the words in ' + list(Object.values(KINDS).map(d => d.label)) + ' files, '\n\
       + 'at each repo\\'s default branch only. '\n\
       + 'Left out: CSV, JSON and data-bundle scripts (data.js, *-data.js) over ' + DATA_CAP_SAYS + ' and other files over ' + SIZE_CAP_SAYS\n\
-      + ' (Markdown has no size cap); ' + list([...new Set(EXCLUDE_ALL.map(([, what]) => what))]) + '; '\n\
+      + ' (Markdown and inquiry records have no size cap); ' + list([...new Set(EXCLUDE_ALL.map(([, what]) => what))]) + '; '\n\
       + perRepo.join('; ') + '; and the ' + list(Object.keys(SKIP).map(short)) + ' repos. '\n\
       + (files ? files.toLocaleString('en-US') + ' files in ' + entries.length + (entries.length === 1 ? ' repo. ' : ' repos. ') : '')\n\
       + (nowISO ? 'Built ' + when(nowISO) + '.' : '');\n\
@@ -30992,6 +31398,12 @@ if (boot) {\n\
 //   UserCalls.fromTree(entries, { text, store }) -> list's assembly from a tree\n\
 //   UserCalls.memStore()                          -> an in-memory sha store\n\
 (() => {\n\
+  // <agent-prompts from lib/kits/agent-prompts-strings.csv>\n\
+  const wording = (key, blanks) => ({\n\
+    call_review: \"Use the notes skill to leave a signed comment on {call}. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged.\",\n\
+  })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
+  // </agent-prompts>\n\
+\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const DIR = 'user-calls';\n\
   const CLOSED = DIR + '/closed';\n\
@@ -31277,8 +31689,7 @@ if (boot) {\n\
     const at = window.RepoAddress.app({ view: 'calls', tab: 'comment', item: c.id });\n\
     return [...new Set([invitee.to + ', please review ' + (c.name || c.question), c.question, c.brief,\n\
       c.consultation.request, invitee.question, at,\n\
-      'Use the notes skill to leave a signed comment on ' + c._repo + ':' + c._path +\n\
-      '. Include your recommendation, reasons and any concerns. Please leave the call open and the proposal unchanged.'].filter(Boolean))].join('\\n\\n');\n\
+      wording('call_review', { call: c._repo + ':' + c._path })].filter(Boolean))].join('\\n\\n');\n\
   }\n\
 \n\
   async function addInvite(c, to, question) {\n\
@@ -31347,11 +31758,20 @@ if (boot) {\n\
 // READING ONE. `read(repo, path)` is the record whole, by whichever of the\n\
 // above it needs, with its packed evidence decoded (kits/session-evidence.js).\n\
 //\n\
+// WHAT IS NOT READ UNASKED. A long session's shards can pass 2 GB, which a phone\n\
+// cannot hold, and nearly all of it is its subagents' own work. A shard that holds\n\
+// `agents` rows alone says so in the head (`fields`). Where those pass AGENTS_BYTES\n\
+// they are left out: `agents` is empty and the record has `_left`, their bytes. A\n\
+// record whose other shards pass MOST_BYTES is refused, with an error that has\n\
+// `large`, the bytes of all of them, and `head`, which a page can draw. Once the\n\
+// reader asks, `allow(repo, path)` has `read` read everything.\n\
+//\n\
 // Attaches to window.SessionRecord, loaded via gh.load('kits/session-record.js').\n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
-  const POOL = 4;   // shards read at once\n\
+  const POOL = 8;   // shards read at once\n\
   const TTL_MS = 60000;   // how long a read is kept\n\
+  const AGENTS_BYTES = 8e6, MOST_BYTES = 60e6;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
 \n\
@@ -31363,16 +31783,55 @@ if (boot) {\n\
     throw new Error('Session shard ' + path + ' did not read as text or bytes.');\n\
   }\n\
 \n\
+  const OP = 'at,del,rows', PATCH_OP = 'at,id,patch', PATCH_PARTS = ['drop', 'set', 'lists', 'keys'];\n\
+  const keysOf = (o) => Object.keys(o || {}).sort().join();\n\
+  const newer = (what) => new Error(`Session shard has ${what}, which this page does not know. Reload the page for the current reader.`);\n\
+\n\
+  function splice(rows, at, del, add, where) {\n\
+    if (!Number.isInteger(at) || !Number.isInteger(del) || at < 0 || del < 0 || at + del > rows.length)\n\
+      throw new Error(`Session shard op out of range on ${where}: at ${at} del ${del} of ${rows.length}`);\n\
+    rows.splice(at, del, ...add);\n\
+  }\n\
+\n\
+  // A new row: `row` with its patch applied, in the order shards.py states:\n\
+  // the keys dropped, the values set, the splices on its nested lists, then the\n\
+  // order of the keys.\n\
+  function patched(row, patch, where) {\n\
+    const unknown = Object.keys(patch).filter((k) => !PATCH_PARTS.includes(k));\n\
+    if (unknown.length) throw newer(`a patch on ${where} with ${unknown.join(', ')}`);\n\
+    let out = { ...row };\n\
+    for (const k of patch.drop || []) {\n\
+      if (!Object.hasOwn(out, k)) throw new Error(`Session shard patch on ${where} drops ${k}, which the row lacks`);\n\
+      delete out[k];\n\
+    }\n\
+    Object.assign(out, patch.set);\n\
+    for (const [k, ops] of Object.entries(patch.lists || {})) {\n\
+      const rows = Object.hasOwn(out, k) ? out[k] : [];\n\
+      if (!Array.isArray(rows)) throw new Error(`Session shard patch on ${where} edits ${k}, which is not a list`);\n\
+      out[k] = [...rows];\n\
+      for (const [at, del, add] of ops) splice(out[k], at, del, add, where + '.' + k);\n\
+    }\n\
+    if (patch.keys) {\n\
+      if ([...patch.keys].sort().join() !== keysOf(out)) throw new Error(`Session shard patch on ${where} orders keys the row does not have`);\n\
+      out = Object.fromEntries(patch.keys.map((k) => [k, out[k]]));\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
   // A field's ops in the order listed, each against the list as the previous\n\
-  // op left it. Mutates `state`.\n\
+  // op left it: a splice of rows, or a patch of the one row it names. Any other\n\
+  // op is refused. Mutates `state`.\n\
   function applyOps(state, ops) {\n\
     for (const [field, fieldOps] of Object.entries(ops || {})) {\n\
       const rows = (state[field] ||= []);\n\
       for (const op of fieldOps) {\n\
-        const { at, del } = op;\n\
-        if (!Number.isInteger(at) || !Number.isInteger(del) || at < 0 || del < 0 || at + del > rows.length)\n\
-          throw new Error(`Session shard op out of range on ${field}: at ${at} del ${del} of ${rows.length}`);\n\
-        rows.splice(at, del, ...(op.rows || []));\n\
+        const kind = keysOf(op);\n\
+        if (kind === OP) splice(rows, op.at, op.del, op.rows, field);\n\
+        else if (kind === PATCH_OP) {\n\
+          if (!rows[op.at] || rows[op.at].id !== op.id)\n\
+            throw new Error(`Session shard patch on ${field} at ${op.at} of ${rows.length} does not find row ${op.id}`);\n\
+          rows[op.at] = patched(rows[op.at], op.patch, field + ' ' + op.id);\n\
+        } else throw newer(`an op on ${field} with ${kind.replaceAll(',', ', ')}`);\n\
       }\n\
     }\n\
     return state;\n\
@@ -31386,16 +31845,18 @@ if (boot) {\n\
     return rec;\n\
   }\n\
 \n\
-  async function assemble(head, read, { pool = POOL } = {}) {\n\
+  // `agents: false` leaves the subagents' rows out: a shard of theirs alone is not\n\
+  // read, and one that holds both, from an older writer, gives the rest.\n\
+  async function assemble(head, read, { pool = POOL, agents = true } = {}) {\n\
     if (!isSharded(head)) return head;\n\
-    const entries = head.shards;\n\
+    const entries = agents ? head.shards : head.shards.filter((e) => !agentsAlone(e));\n\
     const raws = new Array(entries.length);\n\
     let i = 0;\n\
     const worker = async () => {\n\
       while (i < entries.length) {\n\
         const n = i++, e = entries[n];\n\
         let got;\n\
-        try { got = await read(e.path); }\n\
+        try { got = await read(e.path, e); }\n\
         catch (err) {\n\
           if (err?.status === 404) got = null;\n\
           else throw new Error('Session shard ' + e.path + ' could not be read: ' + (err?.message || err));\n\
@@ -31409,10 +31870,25 @@ if (boot) {\n\
     await Promise.all(Array.from({ length: Math.min(Math.max(1, pool), entries.length) }, worker));\n\
     const state = {};\n\
     for (let n = 0; n < raws.length; n++) {\n\
-      applyOps(state, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n])).ops);\n\
+      const { ops } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raws[n]));\n\
+      if (!agents) delete ops.agents;\n\
+      applyOps(state, ops);\n\
       raws[n] = null;\n\
     }\n\
     return fullRecord(head, state);\n\
+  }\n\
+\n\
+  const bytesOf = (entries) => entries.reduce((n, e) => n + (e.bytes || 0), 0);\n\
+  const agentsAlone = (e) => Array.isArray(e.fields) && e.fields.length === 1 && e.fields[0] === 'agents';\n\
+  // The record of a head as `read` gives it: whole once allowed, else as WHAT IS NOT READ says.\n\
+  async function rowsOf(head, client, key) {\n\
+    if (!isSharded(head) || ALLOWED.has(key)) return assemble(head, fromClient(client));\n\
+    const all = bytesOf(head.shards), agents = bytesOf(head.shards.filter(agentsAlone));\n\
+    if (all - agents > MOST_BYTES) {\n\
+      throw Object.assign(new Error(`This session's record is ${window.Traffic.fmtBytes(all)}, too much to read without asking.`), { large: all, head: mark(ownerText(head), '__v_skip', true) });\n\
+    }\n\
+    if (agents <= AGENTS_BYTES) return assemble(head, fromClient(client));\n\
+    return mark(await assemble(head, fromClient(client), { agents: false }), '_left', agents);\n\
   }\n\
 \n\
   const REQUEST = /^\\s*<USER_REQUEST>([\\s\\S]*?)<\\/USER_REQUEST>/;\n\
@@ -31438,7 +31914,8 @@ if (boot) {\n\
 \n\
   // A read through a GH client: contents by path, falling back to the blob by\n\
   // sha over the contents cap (GH.prototype.bytes), at the client's ref.\n\
-  const fromClient = (client) => async (path) => (await client.bytes(path)).bytes;\n\
+  // One request for each: `bytes` makes two for a file over 1 MB.\n\
+  const fromClient = (client) => async (path, entry) => entry?.bytes > 1e6 && client.rawBytes ? client.rawBytes(path) : (await client.bytes(path)).bytes;\n\
 \n\
   // The day and short id an address carries: `4ffa8342`, `2026-10-01-4ffa8342`\n\
   // or a record's path. A path that is not a record's names nothing.\n\
@@ -31482,6 +31959,15 @@ if (boot) {\n\
   const listing = (repo = STORE) => window.GH.once(LISTS, repo, async () => (await filesOf(repo))\n\
     .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path), { ttl: TTL_MS });\n\
 \n\
+  // The same for one month's folder, 0.2 MB where the list above is 5 MB.\n\
+  const inMonth = (repo, month) => window.GH.once(LISTS, repo + ' ' + month, async () => {\n\
+    const dir = 'sessions/' + month, tree = await window.GH.found(asJob('files of ' + dir, () => clientOf(repo).req('git/trees/main:' + dir)));\n\
+    return tree?.truncated ? [] : (tree?.tree || []).filter((n) => n.type === 'blob').map((n) => dir + '/' + n.path);\n\
+  }, { ttl: TTL_MS });\n\
+  // Where a session most likely is: the month its address names, else this month and the last.\n\
+  const monthsOf = (day) => day ? [day.slice(0, 7).replace('-', '/')]\n\
+    : [0, 1].map((back) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7).replace('-', '/'); });\n\
+\n\
   // The archive's records by identity path. One read per page: the tree is\n\
   // about 0.9 MB of JSON. Its compactions/ and evidence/ files do not match.\n\
   const HELD = /^[^/]+\\/(\\d{4}\\/\\d{2}\\/\\d{4}-\\d{2}-\\d{2}-[0-9a-f]+\\.json)(\\.gz)?$/;\n\
@@ -31512,15 +31998,22 @@ if (boot) {\n\
   async function locate(idOrPath, { repo = STORE, archive = true } = {}) {\n\
     const name = nameOf(idOrPath);\n\
     if (!name.short) return null;\n\
-    const hit = match(await listing(repo), name);\n\
-    if (hit.path) return { repo, path: hit.path, source: hit.path, archived: false };\n\
-    if (hit.many || !archive || repo !== STORE || !/^[0-9a-f]{6,}$/i.test(name.short)) return null;\n\
-    let map;\n\
-    try { map = await archived(); }\n\
-    catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
-    const place = map.get(match([...map.keys()], name).path) || null;\n\
-    if (place) ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place });\n\
-    return place;\n\
+    // A whole short id on file is the answer; a prefix is weighed against every record.\n\
+    // An address that names its day has had its month read, so the archive comes next, and\n\
+    // every record last, for a session filed under another month than its address says.\n\
+    const files = (await Promise.all(monthsOf(name.day).map((m) => inMonth(repo, m)))).flat();\n\
+    const everywhere = async () => match(await listing(repo), name);\n\
+    let hit = match(name.day ? files : files.filter((p) => p.endsWith(`-${name.short}.json`)), name);\n\
+    if (!hit.path && !name.day) hit = await everywhere();\n\
+    if (!hit.path && !hit.many && archive && repo === STORE && /^[0-9a-f]{6,}$/i.test(name.short)) {\n\
+      let map;\n\
+      try { map = await archived(); }\n\
+      catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
+      const place = map.get(match([...map.keys()], name).path);\n\
+      if (place) { ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place }); return place; }\n\
+    }\n\
+    if (!hit.path && !hit.many && name.day) hit = await everywhere();\n\
+    return hit.path ? { repo, path: hit.path, source: hit.path, archived: false } : null;\n\
   }\n\
 \n\
   // An archived record, whole. Read by blob id, so a large file is one raw\n\
@@ -31535,7 +32028,7 @@ if (boot) {\n\
       if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');\n\
       bytes = await window.GzPayload.gunzipBytes(bytes);\n\
     }\n\
-    const rec = await assemble(JSON.parse(new TextDecoder().decode(bytes)), fromClient(g));\n\
+    const rec = await rowsOf(JSON.parse(new TextDecoder().decode(bytes)), g, keyOf(STORE, place.path));\n\
     mark(rec, '_archive', place);\n\
     if (!place.gzip) mark(rec, '_blob', place.sha);\n\
     if (place.size) mark(rec, '_size', place.size);\n\
@@ -31552,7 +32045,7 @@ if (boot) {\n\
   // __v_skip, which Alpine's reactivity leaves alone: nothing writes into a\n\
   // record, and a proxy for each object read out of the largest was hundreds of\n\
   // thousands of them.\n\
-  const RECORDS = new Map(), ARCHIVED = new Map();\n\
+  const RECORDS = new Map(), ARCHIVED = new Map(), ALLOWED = new Set();\n\
   const keyOf = (repo, path) => JSON.stringify([repo, path]);\n\
   const mark = (rec, k, value) => { if (rec && typeof rec === 'object' && !Object.hasOwn(rec, k) && Object.isExtensible(rec)) Object.defineProperty(rec, k, { value }); return rec; };\n\
   const kept = (repo, path) => { const a = ARCHIVED.get(keyOf(repo, path)); return a && Date.now() - a.at < TTL_MS ? a.place : null; };\n\
@@ -31567,7 +32060,7 @@ if (boot) {\n\
       if (!at) throw e;\n\
       return readStored(repo, at.path, false);\n\
     }\n\
-    const head = JSON.parse(file.text), rec = await assemble(head, fromClient(g));\n\
+    const head = JSON.parse(file.text), rec = await rowsOf(head, g, keyOf(repo, path));\n\
     // What its topics file compares itself with: the stored blob, which for a\n\
     // sharded record is the head's, and the whole record's size.\n\
     if (file.sha) mark(rec, '_blob', file.sha);\n\
@@ -31592,6 +32085,8 @@ if (boot) {\n\
     catch (e) { RECORDS.delete(key); throw e; }\n\
   }\n\
 \n\
+  const allow = (repo, path) => { ALLOWED.add(keyOf(repo, path)); RECORDS.delete(keyOf(repo, path)); };\n\
+\n\
   // What a page says while it reads one.\n\
   const archiveLine = (place) => 'Reading from the archive'\n\
     + (place?.size ? ', ' + window.Traffic.fmtBytes(place.size) : '');\n\
@@ -31600,7 +32095,7 @@ if (boot) {\n\
 \n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, applyOps, assemble, fromClient,\n\
                            requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
-                           whole, read };\n\
+                           whole, read, allow };\n\
 })();\n\
 ",
   "lib/kits/gz-payload.js": "// The `#gz=` payload, in one place: text gzipped, then base64url, so a page,\n\

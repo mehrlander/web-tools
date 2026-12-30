@@ -208,7 +208,7 @@ await withPage(token, async (page, errors) => {
   ok('a scheduled run says so', r.some(x => /Probe-Unattended/.test(x.text) && /scheduled/.test(x.text)), r.map(x => x.text).join(' | '));
   const i = r.findIndex(x => /zipped 1/.test(x.text));
   await page.locator('[data-row]').nth(i).click();
-  ok('the detail says what happened in a sentence', /^Zipped 1 shortcut into/.test(await page.textContent('[data-sentence]')));
+  ok('the facts say what was zipped, and no sentence repeats them', /found 1/i.test((await page.innerText('[data-facts]')).replace(/\s+/g, ' ')) && !await page.isVisible('[data-sentence]'));
   await page.getByRole('button', { name: 'Open the zip' }).click();
   await page.waitForSelector('[data-zip-row]', { timeout: 8000 }).catch(() => {});
   const zr = await page.$$eval('[data-zip-row]', els => els.map(e => e.innerText.replace(/\s+/g, ' ')));

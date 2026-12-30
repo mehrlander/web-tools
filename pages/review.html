@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Review</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔍</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/review-target.js', 'kits/cm6-merge.js', 'alpineComponents/file-review.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -47,40 +53,8 @@
   patches, capped) for pasting into an LLM session — the return path from a
   review to a working session.
 
-  ?use=<branch|tag|sha> pins this page's own lib chain to a ref (the repo's
-  standard preview mechanism). The reffed bundle loads by fetch + blob-import
-  from raw.githubusercontent, not jsDelivr's /gh/ CDN whose branch-tip listing
-  lags a fresh push ~12h. The fetch sets `cache: 'no-store'`, since a branch
-  ref moves and the HTTP cache is keyed by URL alone (2026-08-07).
+  ?use=<branch|tag|sha> chooses the version of the library (lib/start.js).
 -->
-<!--
-  The ready gate: importing the pre-build boots Alpine as part of the import, so
-  this page's own gh.load calls below have not run by the time a component's
-  init() does. The promise is created here, above the module, because a
-  component that starts during the import would otherwise find it undefined.
-  Full account in pages/branch.html, where the failure was first measured.
--->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  try {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-  } catch (e) {
-    document.body.removeAttribute('x-cloak');
-    document.body.innerHTML = '<p role="alert" class="m-4 text-base text-error"></p>';
-    document.body.firstChild.textContent = 'This page could not start: ' + (e?.message || e);
-    throw e;
-  }
-  try {
-    await gh.load('kits/review-target.js');
-    await gh.load('kits/cm6-merge.js');
-    await gh.load('alpineComponents/file-review.js');
-  } finally { window.__depsDone(); }
-</script>
 <style>
   [x-cloak]{display:none!important}
   /* CM6 merge views render inside the card scroller; let them size naturally. */
@@ -100,7 +74,7 @@
       <a :href="window.RepoAddress.github.repo(repo)" target="_blank" class="link link-hover text-primary truncate" x-text="repo"></a>
       <span class="opacity-70 truncate" x-text="rangeLabel"></span>
     </div>
-    <details x-show="mode === 'file'" class="dropdown dropdown-start min-w-0 flex-1 max-sm:static" x-ref="fileActions"
+    <details x-show="mode === 'file'" class="dropdown dropdown-start min-w-0 flex-1" x-ref="fileActions"
              @click.outside="$el.open = false" @keydown.escape="$el.open = false">
       <summary class="flex h-12 min-w-0 items-center gap-1 rounded px-1 cursor-pointer hover:bg-base-200"
                aria-label="File and review actions">
@@ -111,7 +85,7 @@
         </div>
         <i class="ph ph-caret-down text-sm shrink-0" aria-hidden="true"></i>
       </summary>
-      <ul class="dropdown-content menu menu-sm z-30 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-lg max-sm:left-2 max-sm:top-full">
+      <ul class="dropdown-content menu menu-sm z-30 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
         <li class="menu-title"><span class="font-mono text-xs break-all" x-text="repo + '@' + head + ':' + path"></span></li>
         <li><button type="button" @click="copyLink()" :aria-label="copyWords(linkCopied, 'Copy review link')">
           <i class="ph text-base" :class="copyIcon(linkCopied, 'ph-link')" aria-hidden="true"></i>
@@ -133,7 +107,7 @@
     </details>
     <div x-show="mode === 'file' && card && !['image', 'pdf', 'binary'].includes(card.kind)"
          data-review-controls class="flex items-center gap-1 shrink-0">
-      <details class="dropdown dropdown-end max-sm:static" x-ref="fileCompare"
+      <details class="dropdown dropdown-end" x-ref="fileCompare"
                @click.outside="$el.open = false" @keydown.escape="$el.open = false">
         <summary class="btn btn-ghost btn-sm h-9 gap-1 px-1 max-w-40 flex-nowrap font-mono text-sm sm:max-w-md" aria-label="Compare against"
                  :data-title-tip="card?.compareOff ? 'No comparison' : (card?.baseName || base) + (card?.identical ? ' has the same text as ' : ' compared with ') + head">
@@ -142,7 +116,7 @@
           <span class="min-w-0 truncate font-semibold" x-text="shortRef(head)"></span>
           <i class="ph ph-caret-down text-sm shrink-0" aria-hidden="true"></i>
         </summary>
-        <ul class="dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg max-sm:right-2 max-sm:left-auto max-sm:top-full">
+        <ul class="dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
           <template x-for="choice in (card?.compareChoices || [])" :key="choice.key">
             <li><button type="button" :class="choice.on && 'menu-active'"
                         @click="$refs.fileCompare.open = false; card.pickCompare(choice)" x-text="choice.label"></button></li>
@@ -161,7 +135,7 @@
       </div>
     </div>
     <div x-show="mode !== 'file'" class="grow"></div>
-    <button x-show="mode === 'changeset'" @click="copyLink()" class="btn btn-ghost btn-xs gap-1">
+    <button x-show="mode === 'changeset'" @click="copyLink()" class="btn btn-ghost btn-xs min-w-[6.5rem] justify-start gap-1">
       <i class="ph text-base" :class="copyIcon(linkCopied, 'ph-link')" aria-hidden="true"></i><span x-text="copyWords(linkCopied, 'Copy link')"></span>
     </button>
     <a x-show="githubUrl && mode !== 'file'" :href="githubUrl" target="_blank" class="btn btn-ghost btn-xs gap-1" aria-label="Open on GitHub">
@@ -325,9 +299,6 @@ function reviewApp() { return {
   ],
 
   async init() {
-    // Before boot(), which reads window.reviewTarget: Alpine booted inside the
-    // pre-build's import, so this page's own gh.load chain has not run yet.
-    // See the gate above the module script.
     await window.__depsReady;
     window.ViewDeclarations?.declare?.('page/review', { model: /* view-model */ {
       shape: 'collection', row: "One changed file in a comparison of two refs, or the one file the page's address names.",

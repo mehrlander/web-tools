@@ -102,11 +102,11 @@ test('GitHub publication binds the target branch and does not print credentials 
   assert.match(calls[0].url, /ref=background/);
 });
 
-test('public reach retains dependencies and provenance without per-run timings', async () => {
+test('public reach retains dependencies, provenance and the time of each file to the tenth of a second', async () => {
   const run = record(), held = store('main');
   const snapshot = reachSnapshot(run);
   assert.deepEqual(snapshot.tests[0].files, ['lib/one.js']);
-  assert.equal(snapshot.tests[0].elapsed_ms, null);
+  assert.equal(snapshot.tests[0].elapsed_ms, 400);
   assert.equal(snapshot.wall_ms, undefined);
   assert.equal(snapshot.source.checkout_sha, run.source.checkout_sha);
   assert.equal((await publishReach(run, held)).published, true);
@@ -126,7 +126,7 @@ test('external module misses survive private captures and public reach projectio
   assert.equal((await publishReach(run, publicStore)).published, true);
   const published = read(publicStore, 'data/tests/reach.json');
   assert.deepEqual(published.tests[0].module_misses, module_misses);
-  assert.equal(published.tests[0].elapsed_ms, null);
+  assert.equal(published.tests[0].elapsed_ms, 400);
   assert.equal(Object.hasOwn(reachSnapshot(record()).tests[0], 'module_misses'), false);
 });
 

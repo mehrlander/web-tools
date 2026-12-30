@@ -41,6 +41,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import strings_file  # noqa: E402
+
 # The sizes rule 3 names. Held to the skill's text by
 # node/test/reading-column.test.mjs.
 COLUMN_SIZES = ['prose', '2xl', '3xl', '4xl']
@@ -74,34 +77,6 @@ CLASS_ATTR = re.compile(
 SKIP_DIRS = {'.git', 'node_modules', 'dist', 'archive', '.preview', 'thumbs'}
 EXTENSIONS = {'.html', '.js', '.mjs'}
 
-MESSAGE = (
-    '{cls} narrows text to a reading column and is not allowed '
-    '(html-style rule 3): the page\'s own layout sets the width. Note that a '
-    'reading column is a common tell for explanatory prose (rule 2), and the '
-    'fix is often to improve structural clarity so that the text can be removed.'
-)
-
-ARBITRARY_MESSAGE = (
-    '{cls} is a reading column written as a value rather than a name '
-    '(html-style rule 3), and a size list cannot see it: {why}. The page\'s '
-    'own layout sets the width, so take the measure from a grid track or a '
-    'flex basis instead of capping the element.'
-)
-
-ARBITRARY_CH = 'a `ch` cap measures characters, so it is a text measure whatever the number'
-ARBITRARY_BAND = (
-    'at {px:.0f}px it falls in the band the named sizes cover, 2xl (672px) up to '
-    '5xl (1024px), where a cap is a reading column rather than a component or a '
-    'page shell'
-)
-
-PROSE_MESSAGE = (
-    'a `prose` class run with no `!max-w-none` keeps Tailwind\'s own 65ch '
-    'reading column, which is rule 3 in a form no max-w-* grep finds. Add '
-    '`!max-w-none`: the plain utility is layered and loses to typography\'s '
-    'own unlayered `.prose{max-width:65ch}`, whatever the source order.'
-)
-
 
 def _class_runs(line):
     """Every class-attribute value on the line."""
@@ -134,20 +109,20 @@ def scan_text(text, path):
             if {'container', 'mx-auto'} <= set(re.split(EDGE + '+', run)):
                 caps.append('container mx-auto')
             for cls in caps:
-                out.append((path, i, cls, MESSAGE.format(cls=cls)))
+                out.append((path, i, cls, strings_file.refusal("reading-column-strings.csv", "named", cls=cls)))
             if PROSE.search(run) and '!max-w-none' not in run:
-                out.append((path, i, 'prose', PROSE_MESSAGE))
+                out.append((path, i, 'prose', strings_file.refusal("reading-column-strings.csv", "prose")))
             for m in ARBITRARY.finditer(run):
                 value, unit = float(m.group(1)), m.group(2)
                 if unit == 'ch':
-                    why = ARBITRARY_CH
+                    why = strings_file.refusal("reading-column-strings.csv", "value_ch")
                 else:
                     px = value * PX_PER[unit]
                     if not (BAND_MIN <= px < BAND_MAX):
                         continue
-                    why = ARBITRARY_BAND.format(px=px)
+                    why = strings_file.refusal("reading-column-strings.csv", "value_band", px=f"{px:.0f}")
                 out.append((path, i, m.group(0),
-                            ARBITRARY_MESSAGE.format(cls=m.group(0), why=why)))
+                            strings_file.refusal("reading-column-strings.csv", "value", cls=m.group(0), why=why)))
     return out
 
 

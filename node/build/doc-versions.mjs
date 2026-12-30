@@ -23,7 +23,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isMain, repoRoot } from '../repo-root.mjs';
 import { parseCsv, writeCsv } from './registries-load.mjs';
-import { gitOut } from './commit-rules.mjs';
+import { behind, gitOut } from './commit-rules.mjs';
 
 const FILE = 'docs/doc-versions.csv';
 const COLS = ['document', 'version', 'date', 'propositions'];
@@ -100,7 +100,7 @@ if (isMain(import.meta.url)) {
     const have = new Set(read(repoRoot, FILE).map((r) => r.document));
     const none = indexed().filter((d) => !have.has(d));
     if (none.length) {
-      console.error(`${FILE} has no row for ${none.join(', ')}; run npm run doc-versions`);
+      console.error(behind(FILE, { note: `it has no row for ${none.join(', ')}` }));
       process.exit(1);
     }
   } else {

@@ -192,6 +192,9 @@ import re
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import strings_file  # noqa: E402
+
 FLOOR = 150_000  # context tokens below which no idle prod follows the action recap
 RECAP = 10       # minutes from a session's last response to its action recap
 RECAP_DUE = 5    # minutes of idleness from which an idle prod read counts as due for the recap
@@ -215,31 +218,8 @@ READ = re.compile("^[ \\t]*\u23f1\ufe0f? (?:idle-prod|check-in) ([\\w:-]+)\\.", 
 TRIGGER = re.compile(r"trigger_id\W+(trig_[\w-]+)")
 OWNER_FIRST = re.compile(r"\s*(?:the )?owner\b", re.I)
 
-# Every word the hook sends a session is a row of idle-prod-strings.csv, beside
-# this file, under a key; wording(key) returns it. A blank in braces is filled by
-# the code below. The file is read once, at import; where it cannot be read the
-# table is empty, and the KeyError the first lookup raises leaves the hook
-# silent, as any failure does. Under the tests a missing key fails the case and
-# names the key.
-STRINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "idle-prod-strings.csv")
-
-
-def read_strings(path):
-    """The rows of `path` as {key: text}, or {} where it cannot be read."""
-    import csv
-    try:
-        with open(path, encoding="utf-8", newline="") as fh:
-            return {row["key"]: row["text"] for row in csv.DictReader(fh)}
-    except (OSError, ValueError, KeyError, csv.Error):
-        return {}
-
-
-TEXT = read_strings(STRINGS)
-
-
-def wording(key):
-    """The registry's string under `key`."""
-    return TEXT[key]
+# Every word the hook sends a session is a row of idle-prod-strings.csv.
+wording = strings_file.read("idle-prod-strings.csv")
 
 
 # ── The rules ───────────────────────────────────────────────────────────────

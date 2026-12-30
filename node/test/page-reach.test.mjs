@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from '../repo-root.mjs';
+import { deriveComponents } from '../build/components-index.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 const window = {};
 new Function('window', readFileSync(repoRoot + '/lib/kits/page-reach.js', 'utf8'))(window);
@@ -82,7 +83,9 @@ test('a page\'s own files are the page and the registry files reaching it alone'
 });
 
 test('a Map tab names the file that draws it, so its change list has files to read', () => {
-  const reach = R.index(parseCsv(readFileSync(repoRoot + '/docs/components.csv', 'utf8')), parseCsv(readFileSync(repoRoot + '/docs/kits.csv', 'utf8')));
+  // The committed components index is regenerated on main. Exercise the
+  // branch’s actual tab-to-file mapping before the new tab reaches main.
+  const reach = R.index(deriveComponents(repoRoot), parseCsv(readFileSync(repoRoot + '/docs/kits.csv', 'utf8')));
   const src = readFileSync(repoRoot + '/lib/alpineComponents/map.js', 'utf8');
   const parts = [...src.match(/const MAP_PARTS = \{([\s\S]*?)\n\s*\};/)[1].matchAll(/file: '([^']+)',.*?tabs: \[([^\]]*)\]/g)]
     .map(m => ['lib/' + m[1], [...m[2].matchAll(/'([\w-]+)'/g)].map(t => t[1])]);

@@ -119,10 +119,13 @@ log.git('mv', 'old.txt', 'new.txt'); log.git('rm', '-q', 'gone.txt');
 log.commit('change', { 'added.txt': 'y\n', 'same.txt': 'z\n' }, '2026-01-02T00:00:00Z');
 log.commit('later', { 'same.txt': 'zz\n' }, '2026-01-03T00:00:00Z');
 
-test('page 2 of a commit list is the second page, by either rule', async () => {
+test('a commit list pages and dates its commits the same by either rule', async () => {
   for (const env of [{}, { SHOT_GIT_API: '1' }]) await withEnv(env, () => {
     const page = (n) => JSON.parse(text(resolveCdn(`${API}${REPO}/commits?sha=main&per_page=2&page=${n}`, log.dir, null))).map(c => c.commit.message);
     assert.deepEqual([page(1), page(2), page(3)], [['later', 'change'], ['seed'], []], JSON.stringify(env));
+    // The sidebar's Recent list reads the author's date.
+    const [first] = JSON.parse(text(resolveCdn(`${API}${REPO}/commits?sha=main&per_page=1`, log.dir, null)));
+    assert.equal(Date.parse(first.commit.author.date), Date.parse('2026-01-03T00:00:00Z'), JSON.stringify(env));
   });
 });
 

@@ -6,6 +6,11 @@
 //       [--query <k=v&...>] [--hash <fragment>] [--out <png>] [--width N]
 //       [--height N] [--wait MS] [--full] [--touch] [--scale N] [--script <file>]
 //       [--eval <js>] [--measure] [--clip <selector>] [--now <ISO time>]
+//       [--fab]
+//
+// The floating button (the FAB) is left out of the picture, since a page keeps
+// no room for it and need not be judged with it on top. --fab shows it. So does
+// a page, --script or --clip that names it, which is a picture of the button.
 //
 // --now starts the page's clock at that time, and it runs on from there: two
 // pictures of one page then show the same time, whenever each was taken.
@@ -63,6 +68,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
+import { NO_FAB } from './no-fab.mjs';
 import { inside, isWrite, relayLiveReads, resolveCdn, typeFor } from './cdn.mjs';
 import { liveFetch } from './live-proxy.mjs';
 import { budgetGuard } from './live-budget.mjs';
@@ -72,11 +78,12 @@ import { repoRoot } from '../repo-root.mjs';
 
 
 function parseArgs(argv) {
-  const o = { full: false, touch: false, build: false, measure: false, scale: 0, width: 1280, height: 800, wait: 2500, ref: null, query: null, hash: null, out: null, script: null, eval: null, clip: null };
+  const o = { fab: false, full: false, touch: false, build: false, measure: false, scale: 0, width: 1280, height: 800, wait: 2500, ref: null, query: null, hash: null, out: null, script: null, eval: null, clip: null };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--full') o.full = true;
+    if (a === '--fab') o.fab = true;
+    else if (a === '--full') o.full = true;
     else if (a === '--touch') o.touch = true;
     else if (a === '--build') o.build = true;
     else if (a === '--measure') o.measure = true;
@@ -110,6 +117,11 @@ if (!existsSync(pageAbs)) {
   process.exit(2);
 }
 
+// Whether the picture shows the floating button (--fab in the header).
+const scriptText = opts.script ? await readFile(path.resolve(repoRoot, opts.script), 'utf8').catch(() => '') : '';
+const ofFab = opts.fab || [opts.page, opts.script, scriptText, opts.clip].some(s => /fab/i.test(s || ''));
+const style = ofFab ? undefined : NO_FAB;
+
 const baseName = path.basename(opts.page, path.extname(opts.page));
 const outDir = path.join(repoRoot, 'node', '.preview');
 await mkdir(outDir, { recursive: true });
@@ -136,9 +148,9 @@ function transformPage(html) {
 // from the page's own source, since that is what decides which code runs, and
 // it is the precondition for the staleness warning built after the render.
 // Which pre-build, if any: the app imports its walked build (dist/app.js),
-// other pre-build pages the whole library (dist/web-tools.js).
+// other pre-build pages the whole library (dist/web-tools.js, by lib/start.js).
 const pageSrcText = await readFile(pageAbs, 'utf8');
-const preBuildPage = pageSrcText.includes('dist/app.js') ? 'app' : pageSrcText.includes('dist/web-tools.js') ? 'lib' : '';
+const preBuildPage = pageSrcText.includes('dist/app.js') ? 'app' : /lib\/start\.js|dist\/web-tools\.js/.test(pageSrcText) ? 'lib' : '';
 
 // Loopback static server rooted at the repo. The target page is transformed in
 // flight; every other path is served raw from disk (lets dist/<page>.js and any
@@ -278,11 +290,11 @@ try {
       const b = await all.nth(i).boundingBox().catch(() => null);
       if (b && b.width >= 8 && b.height >= 8 && await all.nth(i).isVisible()) el = all.nth(i);
     }
-    if (el) { await el.screenshot({ path: pngPath }); made = true; console.log('clip:', JSON.stringify(await el.boundingBox())); }
+    if (el) { await el.screenshot({ path: pngPath, style }); made = true; console.log('clip:', JSON.stringify(await el.boundingBox())); }
     else console.log('clip: none');
-  } else { await page.screenshot({ path: pngPath, fullPage: opts.full }); made = true; }
+  } else { await page.screenshot({ path: pngPath, fullPage: opts.full, style }); made = true; }
   if (opts.measure && made) measures = await measure(page, { repoRoot, pagePath: opts.page, pngPath,
-    phonePng: pngPath.replace(/\.png$/, '.phone.png') });
+    phonePng: pngPath.replace(/\.png$/, '.phone.png'), style });
 } catch (e) {
   errorLines.push(`[fatal] ${e.message}`);
 } finally {

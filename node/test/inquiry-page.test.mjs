@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, runLib, mount, until, tick, repoRoot } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, startAlpine, runLib, mount, until, tick, repoRoot, readerSees } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
 
@@ -76,11 +76,14 @@ const gh = fakeGH({
 });
 const PAGE = 'https://mehrlander.github.io/web-tools/pages/inquiry.html';
 const { window } = makeWindow({ html: src('pages/inquiry.html'), url: PAGE + '#id=sample-abc123&q=1&pane=timeline' });
+fakeLayout(window, { width: 1024 });
 window.localStorage.setItem('ghToken', 't');
 window.TOKEN = 't';
 window.ResizeObserver = class { observe() {} disconnect() {} };
 window.GH = gh.GH;
 window.gh = { load: async (p) => { runLib(window, 'lib/' + p); } };
+let ready;
+window.__depsReady = new Promise((r) => { ready = r; });   // as lib/start.js does
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/inquiry-brief.js']);
 // Run in this realm, so its lists compare with the ones written here.
 new Function('window', src('lib/kits/inquiry-records.js'))(window);
@@ -178,7 +181,7 @@ const words = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 
 test('the page owns the address and mounts inquiryBrief behind its ready gate', async () => {
   assert.equal(gh.requests.length, 0, 'nothing is read before the gate opens');
-  window.__depsDone();
+  ready();
   await until(() => part('timeline'), 'the timeline');
   for (const name of ['head', 'next', 'questions', 'timeline']) assert.ok(part(name), name);
   assert.equal(document.title, 'A sample inquiry · Inquiry');
@@ -203,7 +206,6 @@ test('the page owns the address and mounts inquiryBrief behind its ready gate', 
 });
 
 test('a link to another question or panel of the record already open turns to it', async () => {
-  for (const m of ['scrollTo', 'scrollIntoView']) window.Element.prototype[m] ??= () => {};
   const mounted = document.getElementById('mount'), brief = window.Alpine.$data(mounted);
   const follow = async (hash) => { window.history.replaceState(null, '', PAGE + hash); window.dispatchEvent(new window.Event('hashchange')); await tick(); };
   await follow('#id=sample-abc123&q=4&pane=sessions');
@@ -279,15 +281,111 @@ test('the frame has a measured height, and the list and the open question each s
   const brief = window.Alpine.$data(document.getElementById('mount'));
   assert.ok(brief.fit > 0);
   assert.equal(part('frame').style.height, brief.fit + 'px');
-  assert.ok(part('lines').classList.contains('@3xl:overflow-y-auto'), 'the list scrolls by itself');
-  const title = [...$('[data-row="q1"]').children].find((el) => words(el) === 'First');
+  assert.ok(part('questions').classList.contains('overflow-y-auto'), 'the list scrolls by itself');
+  const title = $('[data-row="q1"] [data-part="question-title"]');
+  assert.equal(words(title), 'First');
   // own way: jsdom lays nothing out, so the class is what says how many lines
   assert.ok(title.classList.contains('line-clamp-2'), 'a question takes two lines at most in the list');
   const after = (a, b) => Boolean(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.ok(after($('[data-part="frame"] aside'), part('next')) && !part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
-  const open = part('detail'), body = part('detail-body');
-  for (const el of [part('numbers'), $('h2', open)]) assert.ok(after(el, body) && !body.contains(el), 'every question\'s number, and the title, stay above what scrolls');
+  assert.ok(!part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
+  const open = $('[data-part="detail"] [data-key="q1"]'), body = $('[data-part="detail-body"]', open), head = $('[data-ls="head"]');
+  assert.ok(after(head, body) && !body.contains(head) && words(head).includes('1/' + brief.rows().length), 'the title and the count stay above what scrolls');
   for (const el of [part('options'), part('position'), ...[/Which one/, /Please proceed/].map((re) => [...open.querySelectorAll('*')].findLast((x) => re.test(x.textContent)))]) assert.ok(body.contains(el));
+});
+
+// Owner, 2026-12-27, of the panels: "I want the placement of drop downs not to
+// do that kind of thing where it's thrown off into some other part of the page."
+test('a part\'s panel is placed from the icon that opens it, and starts with the part\'s name', async () => {
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  const place = window.PanelTip.place, from = [], width = [];
+  window.PanelTip.place = (el, tip, opts) => { from.push(el.dataset.row); width.push(opts.width); return place(el, tip, opts); };
+  brief.pane = 'questions';
+  for (const name of ['landing', 'related']) {
+    $(`[data-part="parts"] [data-row="${name}"]`).click();
+    await until(() => from.at(-1) === name && /top:\s*\d/.test(part('part-panel')?.style.cssText || ''), name + ' placed');
+    assert.match(words(part('part-title')).toLowerCase(), new RegExp('^' + name));
+    assert.equal(brief.at().key, 'q1', 'the question open keeps its place');
+  }
+  assert.ok(width.every((w) => w <= 360));
+  const root = document.getElementById('mount'), before = from.length;
+  Object.defineProperty(root, 'clientWidth', { configurable: true, value: 900 });
+  window.dispatchEvent(new window.Event('resize'));
+  await until(() => brief.across === 900 && from.length > before, 'placed again at the new width');
+  delete root.clientWidth;
+  window.dispatchEvent(new window.Event('resize'));
+  await until(() => brief.across === 1024, 'the width put back');
+  $('[data-part="parts"] [data-row="related"]').click();
+  await until(() => !part('part-panel'), 'a second tap closes it');
+  window.PanelTip.place = place;
+});
+
+test('the tabs show one thing at a time in the list\'s place', async () => {
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  for (const name of ['sessions', 'timeline']) {
+    $(`[data-flair="${name}"]`).click();
+    await until(() => part('panel') && part(name).style.display !== 'none', name);
+    assert.deepEqual([...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map((t) => t.dataset.flair), [name]);
+    assert.ok(part('list-detail').parentElement.contains(part('panel')), 'over the list, clear of the head and Next');
+  }
+  $('[data-flair="questions"]').click();
+  await until(() => !part('panel'), 'back to the questions');
+  assert.equal(brief.at().key, 'q1', 'on the question left open');
+});
+
+// Owner, 2026-12-29: "Possibly we should give some more information along with
+// the question ... do we have a position on these questions and that sort of thing?"
+test('a question\'s row gives its words, what it waits on and who has answered', () => {
+  const row = (n) => readerSees($(`[data-row="q${n}"]`)), brief = window.Alpine.$data(document.getElementById('mount'));
+  for (const n of [1, 2]) {
+    const who = [...document.querySelectorAll(`[data-row="q${n}"] [data-who]`)].map((el) => el.dataset.who);
+    assert.ok(who.length && /Search/.test(row(n)), 'the sessions that answered question ' + n);
+    assert.equal(who.join(), brief.answerers(n).map((c) => c.key).join(), 'marked with their chips on the card');
+    assert.ok(row(n).includes(brief.wordsOf(brief.rec.questions.find((q) => q.n === n))));
+  }
+  assert.match(row(3), /No position yet/);
+  assert.match(row(2), /Landed/);
+  assert.equal($('[data-row="q2"] [data-part="waits"]'), null);
+});
+
+// Owner, 2026-12-25: "If it's a list detail concept it shouldn't need to use the
+// takeover. It should have a panel bottom half for viewing each item, and then
+// opportunity to break that out into takeover if desired."
+test('on a phone an open row\'s card stands under the list, opens full screen in the deck, and Back undoes each step', async () => {
+  const brief = window.Alpine.$data(document.getElementById('mount'));
+  const was = { q: brief.q, part: brief.part, wide: brief.wide };
+  const shows = () => [!part('questions').classList.contains('hidden'), !part('detail').classList.contains('hidden!'), !!deck()];
+  const deck = () => [...document.querySelectorAll('[data-part="card"]')].find((el) => !document.getElementById('mount').contains(el));
+  const head = () => words($('[data-ls="head"]'));
+  // The key open, then the list, the card and the deck: shown or not.
+  const is = (key, ...want) => until(() => brief.at().key === key && shows().join() === want.join(), key + ' open, showing ' + want);
+  const high = window.innerHeight;
+  const size = async (h, short) => { window.innerHeight = h; window.dispatchEvent(new window.Event('resize')); await until(() => brief.short === short, 'the frame measured'); brief.wide = false; };
+  brief.wide = false;
+  brief.shut();
+  await is('', true, false, false);
+  $('#q2').click();
+  await is('q2', true, true, false);
+  await until(() => head().includes('2/' + brief.rows().length), 'the card counted among all of them, as full screen counts');
+  $('[data-row="landing"]').click();
+  await until(() => part('part-panel'), 'a part over it');
+  await is('q2', true, true, false);
+  brief.closePart();
+  $('[data-part="detail"] [data-swipe-cards]').click();
+  await is('q2', true, true, true);
+  window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await is('q3', true, true, true);
+  window.history.back();   // to the list, on the question read last
+  await is('q3', true, true, false);
+  assert.match(window.location.hash, /q=3/, 'and the address names it');
+  window.history.back();
+  await is('', true, false, false);
+  await size(400, true);   // too low for the list and a card
+  $('#q2').click();
+  await is('q2', false, true, false);
+  $('[data-part="panel-close"]').click();
+  await is('', true, false, false);
+  await size(high, false);
+  Object.assign(brief, was);
 });
 
 const withPositions = (qs, positions, decisions = '') => R.read(`---
@@ -442,9 +540,23 @@ test('Compare has a column a session and says whether their picks agree', () => 
   assert.ok(!b.flairs().some((x) => x.key === 'compare'), 'no table on a phone');
   b.wide = true;
   assert.ok(b.flairs().some((x) => x.key === 'compare'));
-  assert.equal(b.columns(), false);
-  b.roomy = true;
-  assert.equal(b.columns(), true, 'the answers stand beside the question where there is room');
+  const [q1] = b.rec.questions;
+  assert.deepEqual([b.columns({ qu: q1 }, 700), b.columns({ qu: q1 }, 720), b.columns({ qu: null }, 720)], [false, true, false], 'the answers stand beside the question where its card has room');
+});
+
+test('an answer\'s first words keep what it holds and mark what is cut', () => {
+  const b = briefOf(R.read(RECORD));
+  assert.equal(b.opening('**Keep** all of lib/*.js and docs/*.md. The rest goes.'), 'Keep all of lib/*.js and docs/*.md. …');
+  assert.equal(b.opening('Yes.'), 'Yes.');
+});
+
+test('Next shows the record\'s own words, with what it points back to before them', () => {
+  const next = (n) => Object.assign(briefOf(R.read(RECORD)), { rec: { questions: [], next: n } });
+  const plain = next({ next: 'the owner decides the names.', text: '', lead: '' });
+  assert.equal(plain.nextWords(), 'the owner decides the names.');
+  const back = next({ next: 'the owner answers those two.', text: 'An aside. Two points are open. Both are small.', lead: '' });
+  assert.equal(back.nextWords(), 'Two points are open. Both are small. … the owner answers those two.');
+  assert.match(back.nextHtml(), /data-part="next-lead">Two points are open\. Both are small\.<\/div>the owner answers those two\./);
 });
 
 test('every record on disk draws each answer once and loses none', { skip: !dir && privateSkip(R.DIR) }, () => {

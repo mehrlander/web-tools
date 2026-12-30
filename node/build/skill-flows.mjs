@@ -11,9 +11,10 @@
 // Every word in a file is the skill's; the generator adds none. The one lane
 // is the skill itself, since a Process section names no actors.
 //
-// data/skill-flows/index.json lists the skills drawn and, under `undrawn`,
-// each skill that has a Process section and no file, with the reason, so a
-// later edit to the skill can name its steps:
+// data/skill-flows/index.json (skill-flows/1) lists under `drawn` each skill
+// with a file, its path and its steps' labels, and under `undrawn` each skill
+// that has a Process section and no file, with the reason, so a later edit to
+// the skill can name its steps:
 //   unnamed     a numbered list in which at least one item opens without a bold name
 //   unnumbered  a Process section with no numbered list
 //
@@ -25,6 +26,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { isMain, repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const OUT = 'data/skill-flows';
 const HUB = 'mehrlander/web-tools';
@@ -191,17 +193,17 @@ if (isMain(import.meta.url)) {
   const { files, drawn, undrawn } = build();
   const dir = path.join(repoRoot, OUT);
   const have = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.json')).map(f => `${OUT}/${f}`) : [];
-  const stale = have.filter(f => !files.has(f));
-  const behind = [...files].filter(([f, text]) => !existsSync(path.join(repoRoot, f)) || readFileSync(path.join(repoRoot, f), 'utf8') !== text).map(([f]) => f);
+  const extra = have.filter(f => !files.has(f));
+  const stale = [...files].filter(([f, text]) => !existsSync(path.join(repoRoot, f)) || readFileSync(path.join(repoRoot, f), 'utf8') !== text).map(([f]) => f);
   if (process.argv.includes('--check')) {
-    if (behind.length || stale.length) {
-      console.error(`${OUT}/ is behind the skills' Process sections: ${[...behind, ...stale].join(', ')}\nrun 'npm run skill-flows' and commit the result`);
+    if (stale.length || extra.length) {
+      console.error(behind([...stale, ...extra]));
       process.exit(1);
     }
     process.exit(0);
   }
   mkdirSync(dir, { recursive: true });
-  for (const f of behind) writeFileSync(path.join(repoRoot, f), files.get(f));
-  for (const f of stale) unlinkSync(path.join(repoRoot, f));
+  for (const f of stale) writeFileSync(path.join(repoRoot, f), files.get(f));
+  for (const f of extra) unlinkSync(path.join(repoRoot, f));
   console.log(`skill-flows: ${drawn.length} processes drawn, ${undrawn.length} undrawn (${undrawn.map(u => `${u.skill}: ${u.reason}`).join('; ')})`);
 }

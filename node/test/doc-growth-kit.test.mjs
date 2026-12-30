@@ -184,3 +184,17 @@ test('moving the slider stops the playback', async () => {
   assert.equal(page.t, 0.5);
   assert.equal(frames.length, 0);
 });
+
+test('on the page, a folder keeps its hue while another is taken out or put in', () => {
+  const page = readFileSync(new URL('../../pages/doc-growth.html', import.meta.url), 'utf8');
+  const src = page.slice(page.indexOf('function growth()'), page.indexOf('// The viewer\'s stored GitHub token'));
+  // own way: the page's own function, which no file of lib/ holds
+  const g = new Function('DocGrowth', src + 'return growth();')(G);
+  g.groups = ['skills', 'archive', 'docs'];
+  g.toggleGroup('skills');
+  assert.deepEqual([g.slot('archive'), g.slot('docs'), g.slot('skills')], [1, 2, -1]);
+  g.toggleGroup('evals');
+  assert.deepEqual([g.slot('evals'), g.slot('archive'), g.slot('docs')], [0, 1, 2]);
+  g.toggleGroup('pages');   // no slot is empty: it takes the oldest one's
+  assert.deepEqual([g.slot('evals'), g.slot('pages'), g.slot('docs'), g.slot('archive')], [0, 1, 2, -1]);
+});

@@ -42,10 +42,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import swarm  # noqa: E402  (shared: load, save, where, git, words, gz)
+import swarm  # noqa: E402  (shared: load, save, where, git, words, gz, wording)
 from ladder import sections, listed, loose, QW, peeves, peeves_md, check_peeve  # noqa: E402
 
 words = swarm.words
+wording = swarm.wording
 MAX_EDITS = 3
 MODELS = {'tasker': 'sonnet', 'referee': 'sonnet', 'fighter': 'haiku'}
 WAITING = 3  # next's exit status while an action's agents have not all written
@@ -128,7 +129,7 @@ def text_md(head, text):
 
 def tasks_md(led):
     return ['## What a reader must still be able to answer', '',
-            'A reader with only the paragraph must be able to answer each question; an answer needs every fact listed.', ''] + [
+            wording('tasks_rule'), ''] + [
         f'- **{t["id"]}** {t["question"]} Facts: {"; ".join(t["expected"])}.' for t in live(led)] + ['']
 
 
@@ -142,8 +143,8 @@ def findings_md(led, n):
         if c and c['status'] == 'fail':
             lost.append(f'- **{t["id"]}** {t["question"]} Missing: {c.get("missing", "")}')
     if not lost:
-        return ["## The referee's findings", '', f'After bout {n - 1}, a reader of the paragraph alone could answer every question.', '']
-    return ["## The referee's findings", '', f'After bout {n - 1}, a reader of the paragraph alone could not answer:', ''] + lost + ['']
+        return ["## The referee's findings", '', wording('findings_none', n=n - 1), '']
+    return ["## The referee's findings", '', wording('findings_lost', n=n - 1), ''] + lost + ['']
 
 
 def agent(run, name, model, ctx, out, lines):
@@ -177,7 +178,7 @@ def fighter(run, led, n, name):
     L = [f'# Dome, bout {n}: {name}', '', fill(br['dome'], led), '',
          '## Your temperament', '', f'**{name}**: {temper[name]}', ''] + paths_md(run, run / out)
     L += text_md('The original', orig)
-    L += ['## The paragraph now', '', 'It is still the original: this is the first bout.', ''] if cur == orig else text_md('The paragraph now', cur)
+    L += ['## The paragraph now', '', wording('first_bout'), ''] if cur == orig else text_md('The paragraph now', cur)
     L += (tasks_md(led) if live(led) else []) + findings_md(led, n)
     L += ['## The Qualified writing rules', '', QW.read_text(encoding='utf-8').split('---', 1)[-1].strip(), ''] + peeves_md()
     models = led.get('brief', {}).get('models', MODELS)
@@ -214,7 +215,7 @@ def bout_of(out):
 def task_problems(ls):
     errs, seen = [], set()
     if not 1 <= len(ls) <= 8:
-        errs.append(f'{len(ls)} tasks; write three to six')
+        errs.append(wording('task_count', n=len(ls)))
     for i, o in ls:
         if '_bad' in o:
             errs.append(f'line {i}: not JSON ({o["_bad"]})'); continue
@@ -251,13 +252,13 @@ def referee_problems(led, out, ls):
     errs = answer_problems(led, ls)
     sealed = sealed_of(out)
     if not sealed.exists():
-        return errs + ['run the reveal command before grading']
+        return errs + [wording('reveal_first')]
     seal = json.loads(sealed.read_text(encoding='utf-8'))
     for i, o in ls:
         if '_bad' in o:
             continue
         if o.get('task') in seal and o.get('answer') != seal[o['task']]:
-            errs.append(f'line {i}: the answer changed after the reveal; restore it')
+            errs.append(f'line {i}: ' + wording('answer_changed'))
         if o.get('status') not in ('pass', 'fail'):
             errs.append(f'line {i}: "status" must be pass or fail')
         elif o['status'] == 'fail' and not (isinstance(o.get('missing'), str) and o['missing'].strip()):
@@ -316,9 +317,9 @@ def reveal(run, out):
         print(f'{Path(out).name}:\n  ' + '\n  '.join(errs)); return False
     answers = {o['task']: o['answer'] for _, o in ls}
     if sealed.exists() and json.loads(sealed.read_text(encoding='utf-8')) != answers:
-        print(f'{Path(out).name}: the answers were sealed already and have changed since; restore them'); return False
+        print(f'{Path(out).name}: ' + wording('answers_changed')); return False
     sealed.write_text(json.dumps(answers, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    print('Sealed. The facts each answer must contain:')
+    print(wording('facts'))
     for t in live(led):
         print(f'- {t["id"]}: {"; ".join(t["expected"])}')
     return True
@@ -435,7 +436,7 @@ def decide(led):
     if not led['brief']['tasks']:
         return 'write_tasks', None, 'the run has no reader tasks yet'
     if not live(led):
-        return 'present', None, 'the original fails every task; the tasks need rewriting'
+        return 'present', None, wording('tasks_fail')
     if 0 not in done:
         return 'run_check', 0, 'calibrate the tasks on the original'
     if n and n not in done:
@@ -469,7 +470,7 @@ def next_(run, force=False):
             for o in outs:
                 if o not in ready:
                     print(f'{o.name}: ' + ('not written yet' if not o.exists() else '; '.join(problems(run, o))))
-            print(f'{act["id"]} {act["op"]}: waiting' + (' (`next --force` smashes the bout without them)' if ready and act['op'] == 'bout' else ''))
+            print(f'{act["id"]} {act["op"]}: waiting' + (f" ({wording('force')})" if ready and act['op'] == 'bout' else ''))
             return WAITING
         fold(run, act, ready)
         led = swarm.load(run)
@@ -498,7 +499,7 @@ def next_(run, force=False):
     swarm.save(run, led)
     label = {'write_tasks': 'write the tasks', 'run_check': f'check {"the original" if n == 0 else f"bout {n}"}', 'bout': f'bout {n}'}[op]
     print(f'{act["id"]} {label}: {why}. Agent jobs: {used} of {al["jobs"]} used, {len(agents)} now.')
-    print('Start one agent per line, in parallel, each told to read its context file and follow it:')
+    print(wording('start_agents'))
     for a in agents:
         print(f'  {a["model"]:<7} {run / a["context"]}')
     print(f'Then: python3 {HERE / "dome.py"} next {run}')

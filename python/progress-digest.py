@@ -55,6 +55,8 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'skills', 'programs'))
 import watches  # noqa: E402  (skills/programs/watches.py, a declaration's watched paths)
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'skills', 'inquiries'))
+import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
 
 TZ = ZoneInfo('America/Los_Angeles')
 REPOS = ['mehrlander/web-tools', 'mehrlander/web-tools-private']
@@ -332,7 +334,7 @@ def gather(w, hub, private, prs):
         _JOINS[(hub, private)] = (programs, *load_sessions(private, programs))
     programs, by_session, short_to_session = _JOINS[(hub, private)]
     at = Attributor(programs, by_session, short_to_session)
-    items, unread = [], {'user calls': 0, 'notes': 0}
+    items, unread = [], {'inquiries': 0, 'user calls': 0, 'notes': 0}
 
     def add(kind, when, title, url, hits, repo, **extra):
         items.append({'kind': kind, 'at': when, 'repo': repo, 'title': title, 'url': url,
@@ -352,8 +354,13 @@ def gather(w, hub, private, prs):
     # older folder is read only where the store has no inquiries/ yet.
     inq = 'inquiries' if os.path.isdir(os.path.join(private, 'inquiries')) else os.path.join('tracker', 'inquiries')
     for folder, noun in ((os.path.join('tracker', 'tasks'), 'task'), (inq, 'inquiry')):
-        for f in sorted(glob.glob(os.path.join(private, folder, '*.md'))):
-            text = open(f).read()
+        files = glob.glob(os.path.join(private, folder, '*.*'))
+        for f in inquiry_text.chosen(files) if noun == 'inquiry' else sorted(f for f in files if f.endswith('.md')):
+            try:
+                text = inquiry_text.as_markdown(open(f).read())
+            except (KeyError, TypeError, ValueError):
+                unread['inquiries'] += 1
+                continue
             meta, rel = front(text), os.path.relpath(f, private)
             title = meta.get('title') or os.path.basename(f)
             hits = merge(at.key(meta.get('program', ''), 'program key'),

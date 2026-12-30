@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Shortcut errand</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🛵</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/repo-address.js', 'kits/gz-payload.js', 'kits/errands.js', 'gh-store.js',
+    'kits/persistence.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -25,7 +32,6 @@
     &registry=owner/repo          another registry than web-tools-private
     #gz=<base64url gzip>          the request inline, for a reader with no
                                   token; submitting still needs one
-  A ?use=<ref> loads that ref's bundle, as on every page.
 
   Answers are kept in this browser until submit, because opening a Shortcuts
   link leaves Safari and iOS may reload the tab on the way back: the words in
@@ -37,24 +43,6 @@
   top navigation, so the tap does nothing. The page says so and links the
   direct address.
 -->
-<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
-<script type="module">
-  try {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-  } catch (e) {
-    document.body.removeAttribute('x-cloak');
-    document.body.innerHTML = '<p role="alert" class="m-4 text-base text-error"></p>';
-    document.body.firstChild.textContent = 'This page could not start: ' + (e?.message || e);
-    throw e;
-  }
-  try {
-    await gh.load('kits/repo-address.js'); await gh.load('kits/gz-payload.js');
-    await gh.load('kits/errands.js'); await gh.load('gh-store.js'); await gh.load('kits/persistence.js');
-  } finally { window.__depsDone(); }
-</script>
 <style>[x-cloak]{display:none!important}</style>
 </head>
 <body class="min-h-dvh bg-base-200 text-base-content flex flex-col" x-data="stepErrand()" x-cloak
@@ -102,12 +90,11 @@
 
         <div x-show="step.action" class="flex flex-col gap-1">
           <a :href="step.action" @click="mark('opened', true)" target="_blank" rel="noopener"
-             class="btn btn-primary self-start gap-2 text-base">
+             class="btn btn-primary self-start max-w-full gap-2 text-base">
             <i class="ph" :class="isShortcut(step.action) ? 'ph-lightning' : 'ph-arrow-square-out'"></i>
-            <span x-text="isShortcut(step.action) ? 'Run shortcut' : 'Open page'"></span>
+            <span class="min-w-0 truncate" x-text="actionLabel(step.action)"></span>
             <i x-show="ans.opened" class="ph ph-check"></i>
           </a>
-          <span class="font-mono text-sm opacity-60 break-all" x-text="step.action"></span>
         </div>
 
         <div x-show="step.expect" class="flex gap-2 text-xl leading-8">
@@ -136,7 +123,7 @@
             <div class="flex items-start gap-1">
               <img :src="ans.screenshot" alt="Screenshot for this step" class="max-h-64 rounded border border-base-300">
               <button type="button" @click="mark('screenshot', null)" aria-label="Remove the screenshot"
-                      class="btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary"><i class="ph ph-x"></i></button>
+                      class="btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary"><i class="ph ph-minus-circle"></i></button>
             </div>
           </template>
         </div>
@@ -148,7 +135,7 @@
 
   <div x-show="sent" class="alert alert-success">
     <i class="ph ph-check-circle"></i>
-    <span>Submitted: <a :href="resultUrl" target="_blank" rel="noopener" class="link font-mono break-all" x-text="resultPath"></a></span>
+    <span>Submitted, with <a :href="resultUrl" target="_blank" rel="noopener" class="link">the result</a></span>
   </div>
 </main>
 
@@ -213,6 +200,14 @@ document.addEventListener('alpine:init', () => {
     },
 
     isShortcut(u) { return /^shortcuts:/i.test(String(u || '')); },
+    // The shortcut a step runs, or the site its page is on. Only a run link's
+    // `name` is a shortcut it runs; an import link's is one it adds.
+    actionLabel(u) {
+      let at = null;
+      try { at = new URL(u); } catch {}
+      if (this.isShortcut(u)) return 'Run ' + (/run-shortcut\b/i.test(u) && at?.searchParams.get('name') || 'shortcut');
+      return 'Open ' + (at?.host || 'page');
+    },
     typing(ev) { return /^(TEXTAREA|INPUT)$/.test(ev.target?.tagName || ''); },
     go(d) { this.i = Math.max(0, Math.min(this.steps.length - 1, this.i + d)); window.scrollTo(0, 0); },
 

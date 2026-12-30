@@ -16,13 +16,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { py } from './python.mjs';
-import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python/showing.py');
 const ZERO = '0'.repeat(40);
@@ -816,4 +816,12 @@ test('a page with a space in its name gives an address that holds none', () => {
   const declared = branch({ 'pages/a b.html': 'x\n' },
     { seed: { '.web-tools.json': { pages: [{ path: 'pages/a b.html', appView: true }] } } }).show();
   assert.match(declared, /\]\(\S+\/app\/\?app=\S+pages\/a%20b\.html\)/);
+});
+
+test('a copy fetched alone, without its strings file or the reader, still prints its link', () => {
+  const alone = path.join(scratch('showing-alone-'), 'showing.py');
+  copyFileSync(SCRIPT, alone);
+  const out = execFileSync('python3', ['-B', alone, '--files', 'docs/a.md', '--query', 'refs=o/r@x'], { cwd: repoRoot, encoding: 'utf8' });
+  assert.match(out, /^🥏 \[docs\/a\.md\]/);
+  assert.match(out, /\n! refs_misplaced: this copy came without showing-strings\.csv/);
 });

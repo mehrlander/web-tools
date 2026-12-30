@@ -654,6 +654,15 @@ test('the floor\'s search keys round-trip beside a view, and a retired Search vi
   assert.equal(u.repo, 'me/a'); assert.equal(u.ref, 'dev'); assert.equal(u.file, 'docs/x.md');
 });
 
+test('a ?file= address naming an inquiry\'s Markdown opens the record', async () => {
+  for (const [ref, want] of [['', 'inquiries/tiles-ab12cd'], ['&ref=claude/x', '']]) {
+    const { shell: s } = makeShell({ search: '?repo=mehrlander/web-tools-private&file=inquiries/tiles-ab12cd.md' + ref, browserStore: { repo: '' } });
+    s.syncUrl = () => {}; s.openRepo = s.goFiles = s.goRepo = async () => {};
+    await s.routeFromUrl(s.parseUrl()).catch(() => {});
+    assert.equal(s.view === 'inquiries' ? s.view + '/' + s.inquiriesItem : '', want, ref);
+  }
+});
+
 // ?view=files carries a scope of its own: the folder the tree opens on.
 test('?view=files opens the tree on its ?path= folder', () => {
   const files = makeShell({ search: '?repo=mehrlander/home&view=files&path=docs',
@@ -906,6 +915,7 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     // Categories became Zoning on 2026-12-17; its old address still opens it.
     ['?view=map&tab=categories', 'zoning', {}],
     ['?view=context&tab=categories', 'zoning', {}],
+    ['?view=context&tab=types', 'classes', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
     // Skills left Map › Harness for the Context view on 2026-12-16.
     ['?view=map&tab=skills', 'skills', {}],

@@ -14,7 +14,7 @@
 # 0 silently.
 set -uo pipefail
 
-HOOK_PAYLOAD="$(cat)" python3 <<'PY' 2>/dev/null || exit 0
+HOOK="${BASH_SOURCE[0]}" HOOK_PAYLOAD="$(cat)" python3 <<'PY' 2>/dev/null || exit 0
 import json, os, sys
 
 try:
@@ -25,13 +25,11 @@ except Exception:
 if d.get("tool_name") != "WrapUp":
     sys.exit(0)
 
+sys.path.insert(0, os.path.dirname(os.environ["HOOK"]))
+import strings_file
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": (
-        "WrapUp is refused in this estate. Close the reply with its closing state "
-        "instead, as docs/CONVERSATION.md says, and ask any question in prose. "
-        "Do not retry this call."
-    ),
+    "permissionDecisionReason": strings_file.refusal("hook-strings.csv", "wrapup_guard"),
 }}))
 PY

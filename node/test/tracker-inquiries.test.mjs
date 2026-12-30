@@ -15,7 +15,7 @@ import { privateDir, privateRoot, privateSkip } from '../private-root.mjs';
 // inquiries/ at the store's root; tracker/inquiries/ until that move lands.
 const dir = privateDir('inquiries') || privateDir('tracker/inquiries');
 const skip = !dir && privateSkip('inquiries');
-const files = dir ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
+const files = dir ? readdirSync(dir).filter((f) => /\.(?:md|json)$/.test(f)).sort() : [];
 const STATUS = new Set(['seed', 'draft', 'open', 'closed', 'dropped']);
 const PROGRAMS = (() => {
   try { return new Set(JSON.parse(readFileSync(path.join(privateRoot, '.web-tools.json'), 'utf8')).programs.map((p) => p.name)); }
@@ -23,6 +23,7 @@ const PROGRAMS = (() => {
 })();
 
 const front = (text) => {
+  if (/^\s*\{/.test(text)) return JSON.parse(text);
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) return null;
   return Object.fromEntries(m[1].split('\n').filter((l) => l.includes(':'))
@@ -35,7 +36,7 @@ test('every inquiry file meets the record contract', { skip }, () => {
     const text = readFileSync(path.join(dir, f), 'utf8');
     const k = front(text);
     if (!k) { bad.push(`${f}: no frontmatter`); continue; }
-    if (k.id !== f.replace(/\.md$/, '')) bad.push(`${f}: id ${k.id} does not match the filename`);
+    if (k.id !== f.replace(/\.\w+$/, '')) bad.push(`${f}: id ${k.id} does not match the filename`);
     if (!/^[a-z0-9-]+-[0-9a-z]{6}$/.test(k.id || '')) bad.push(`${f}: id is not <slug>-<rrrrrr>`);
     if (!k.title) bad.push(`${f}: no title`);
     if (!STATUS.has(k.status)) bad.push(`${f}: status ${k.status} is not one of ${[...STATUS].join(', ')}`);
@@ -45,6 +46,7 @@ test('every inquiry file meets the record contract', { skip }, () => {
     else if (PROGRAMS && !PROGRAMS.has(k.program)) bad.push(`${f}: program ${k.program} is not a programs[] name in .web-tools.json`);
     if (['closed', 'dropped'].includes(k.status) && !k.closed) bad.push(`${f}: ${k.status} without closed:`);
     if (text.includes('—')) bad.push(`${f}: em dash`);
+    if (f.endsWith('.json')) { if (!Array.isArray(k.log)) bad.push(`${f}: no log`); continue; }
     const heads = text.split('\n').filter((l) => l.startsWith('## '));
     if (heads.at(-1) !== '## Progress log') bad.push(`${f}: ## Progress log is not the last section`);
   }

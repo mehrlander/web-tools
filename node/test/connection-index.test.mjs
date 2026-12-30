@@ -38,6 +38,7 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
   assert.equal(model.isolated[0].key,'home:alone.csv');
   assert.equal(model.byKey.get(b.key), b);
   assert.match(url(a.key,a.kind), /view=inquiries&item=example$/);
+  assert.match(url(a.key.replace('.md', '.json'),a.kind), /view=inquiries&item=example$/);
   assert.match(url('home:notes/a & b.md','file:md'),/file=notes%2Fa%20%26%20b.md/);
   assert.equal(url('javascript:bad','external'),'');
 });

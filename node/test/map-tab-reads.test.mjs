@@ -459,6 +459,11 @@ test('Patterns draws a square per page, checked pages first, and a square opens 
   const opened = []; m.part.openPatternDeck = (units, at, name) => opened.push([units[at].unit, name]);
   m.el.querySelectorAll('[data-pat-page="3"]')[rows.indexOf(list)].click();
   assert.deepEqual(opened, [[list.units[3].unit, 'List']]);
+  // A press between two squares takes the nearer; one on the name takes the first page.
+  const box = m.el.querySelectorAll('[data-pat-pages]')[rows.indexOf(list)];
+  [...box.querySelectorAll('[data-pat-page]')].forEach((s, i) => { s.getBoundingClientRect = () => ({ left: i * 15, top: 0, width: 12, height: 12 }); });
+  assert.equal(m.part.patPageAt({ target: box, clientX: 43, clientY: 6 }), 2);
+  assert.equal(m.part.patPageAt({ target: box.closest('button'), clientX: 43, clientY: 6 }), 0);
   m.done();
 });
 
@@ -522,14 +527,13 @@ test('an icon\'s card goes when its tab is left or its glyph is looked for in th
 });
 
 // ── Model ──────────────────────────────────────────────────────────────────
-test('Model draws the page and its kinds with each mark under its name, and a tap says what one is', async () => {
+test('Model draws the page as a tree of named rows, and a tap says what one is', async () => {
   const m = await open('model', { host: '', files: committed(...UI) });
-  const kinds = () => [...m.el.querySelectorAll('[data-diagram="map-model-kinds"] [data-model-term]')];
-  await until(() => kinds().length > 10, 'the figures');
-  assert.match(words(m.el.querySelector('[data-diagram="map-model-tree"]')), /^Shell.*Page.*Frame.*Body.*Object.*Collection.*Item.*Overlay/);
-  for (const g of kinds()) assert.equal(words(g).replace(/^Arrangements/, 'Arrangement'), g.getAttribute('aria-label') + '›', 'a sketch holds shapes alone, and its name stands beside it');
-  kinds().find(g => g.dataset.modelTerm === 'body:source-beside').dispatchEvent(new window.Event('click', { bubbles: true }));
-  await until(() => m.part.modelSel === 'body:source-beside', 'the mark tapped');
+  const rows = () => [...m.el.querySelectorAll('[data-diagram="map-model-tree"] [data-row]')];
+  await until(() => rows().length > 20, 'the tree');
+  assert.match(words(m.el.querySelector('[data-diagram="map-model-tree"]')), /^Shell.*Page.*Pattern.*Single object.*Host.*Part.*Frame.*Pane.*Object.*Simple.*Tool.*Collection.*Deck page$/);
+  rows().find(r => r.dataset.row === 'body:source-beside').click();
+  await until(() => m.part.modelSel === 'body:source-beside', 'the row tapped');
   m.done();
 });
 

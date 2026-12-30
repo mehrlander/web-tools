@@ -35,8 +35,10 @@ from pathlib import Path
 HERE = str(Path(__file__).resolve().parent)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import strings_file  # noqa: E402
 import pr_cache  # noqa: E402
 
+wording = strings_file.read("hook-strings.csv")
 DEFAULT_INTERVAL = 300
 RETRY = 60     # seconds before a read that gave no answer is tried again
 TIMEOUT = 5
@@ -156,8 +158,7 @@ def main():
         if announced.exists() and announced.read_text().strip() == sha:
             return None
         announced.write_text(sha)
-        return (f"PR #{number} in {owner}/{repo} (branch {branch}) conflicts with its base "
-                f"at {sha[:8]}. GitHub will not run CI on it until the conflict is gone.")
+        return wording("pr_conflict_one").format(number=number, owner=owner, repo=repo, branch=branch, sha=sha[:8])
 
     found = checkouts(root)
     lines = []
@@ -171,10 +172,7 @@ def main():
                 lines.append(fut.result())
     if not lines:
         return
-    msg = (" ".join(lines) + " Merge the base into the branch locally and push, unless the owner "
-           "has said to leave it. A local merge runs the repository's merge drivers. GitHub does "
-           "not, and may report generated files as conflicted when they merge cleanly here. "
-           "Mention the conflict and what you did in one line of this reply.")
+    msg = wording("pr_conflict").format(conflicts=" ".join(lines))
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "UserPromptSubmit",
         "additionalContext": msg,

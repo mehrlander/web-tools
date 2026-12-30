@@ -21,6 +21,7 @@
 <script src="../lib/kits/table-stats.js"></script>
 <script src="../lib/kits/row-menu.js"></script>
 <script src="../lib/kits/title-tip.js"></script>
+<script src="../lib/kits/panel-tip.js"></script>
 </head>
 <body class="bg-base-100 text-base-content">
 <div class="h-dvh grid grid-rows-[auto_auto_auto_minmax(0,1fr)] grid-cols-[minmax(0,1fr)]">
@@ -53,7 +54,7 @@
 <!-- Where the dragged pill will land. -->
 <div id="caret" class="hidden fixed z-[79] pointer-events-none w-0.5 rounded-full bg-primary"></div>
 <!-- A field's card, from the caret on its pill. -->
-<div id="card" class="hidden fixed z-[75] w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-xl text-sm" role="dialog"></div>
+<div id="card" class="hidden fixed z-[75] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-xl text-sm" role="dialog"></div>
 
 <script>
 (() => {
@@ -180,6 +181,8 @@
     const placed = role && role !== 'tray';
     const num = SCAN.isNum[field];
     const sel = st.sel && st.sel.field === field && st.sel.from === from;
+    // The same field's other pill, as a filter beside its shelf.
+    const twin = st.sel && st.sel.field === field && !sel;
     const ex = st.excluded[field]?.size;
     const seg = 'inline-flex items-center self-stretch border-l border-base-content/10';
     const g = st.ranges[field], ranged = role === 'filters' && g && (g.lo != null || g.hi != null);
@@ -191,12 +194,12 @@
     // inner pill does not step.
     const isValue = role === 'value' && from === 'value' && st.value === field;
     const agg = isValue
-      ? `<span data-agg class="inline-flex items-center justify-center self-center h-5.5 w-10 ml-0.5 rounded-full bg-base-100 border border-base-300 text-[11px] font-sans text-base-content/70" aria-label="Summary: ${st.agg}, tap for the next">${SHORT[st.agg]}</span>` : '';
-    return `<button type="button" data-pill data-field="${esc(field)}" data-from="${from}"
-      class="inline-flex items-stretch h-7 max-w-full shrink-0 rounded-full border overflow-hidden font-mono text-[13px] leading-none touch-none select-none [-webkit-touch-callout:none]
+      ? `<span data-agg class="inline-flex items-center justify-center self-center h-5.5 w-10 ml-0.5 rounded-full bg-base-100 border border-base-300 text-xs font-sans text-base-content/70" aria-label="Summary: ${st.agg}, tap for the next">${SHORT[st.agg]}</span>` : '';
+    return `<button type="button" data-pill data-field="${esc(field)}" data-from="${from}" ${twin ? 'data-twin' : ''}
+      class="inline-flex items-stretch h-7 cursor-pointer max-w-full shrink-0 rounded-full border overflow-hidden font-mono text-[13px] leading-none touch-none select-none [-webkit-touch-callout:none]
         ${placed ? 'bg-primary/10 border-primary/40' : 'bg-base-100 border-base-300'} ${num ? 'text-secondary' : 'text-base-content'}
-        ${sel ? 'ring-2 ring-[var(--color-primary)] ring-offset-1 ring-offset-base-100' : ''} ${cls}">
-      ${agg}<span class="inline-flex items-center gap-1 ${isValue ? 'pl-1.5' : 'pl-2.5'} pr-1.5 min-w-0">${roleIcon && placed ? `<i class="ph ${ICON[role]} text-xs opacity-70"></i>` : ''}<span class="truncate" ${tipAttrs(field)}>${esc(label ?? field)}</span></span>${kept}<span data-info class="${seg} px-1.5 text-base-content/50" aria-label="About ${esc(field)}"><i class="ph ph-caret-down text-[10px]"></i></span></button>`;
+        ${sel ? 'ring-2 ring-[var(--color-primary)] ring-offset-1 ring-offset-base-100' : twin ? 'outline-2 outline-[color-mix(in_oklab,var(--color-primary)_50%,transparent)]' : ''} ${cls}">
+      ${agg}<span class="inline-flex items-center gap-1 ${isValue ? 'pl-1.5' : 'pl-2.5'} pr-1.5 min-w-0">${roleIcon && placed ? `<i class="ph ${ICON[role]} text-xs opacity-70"></i>` : ''}<span class="truncate" ${tipAttrs(field)}>${esc(label ?? field)}</span></span>${kept}<span data-info class="${seg} px-1.5 text-base-content/50" aria-label="About ${esc(field)}"><i class="ph ph-caret-down text-xs"></i></span></button>`;
   }
   const empty = (zone, text) => `<span class="text-xs text-base-content/40 italic px-1" data-empty="${zone}">${text}</span>`;
 
@@ -215,7 +218,7 @@
     shelves: {
       label: 'Shelves', icon: 'ph-rows',
       html: () => `<div class="flex flex-col gap-2">
-        <div class="flex flex-wrap gap-1.5" data-zone="tray">${FIELDS.filter(f => !roleOf(f)).map(f => pill(f, 'tray')).join('') || empty('tray', 'every field is placed')}</div>
+        <div class="flex flex-wrap items-center gap-1.5 min-h-7" data-zone="tray">${FIELDS.filter(f => !roleOf(f)).map(f => pill(f, 'tray')).join('') || empty('tray', 'every field is placed')}</div>
         <div class="rounded-box border border-base-300 overflow-hidden">
           ${['rows', 'cols', 'value'].map(shelfLine).join('')}
         </div></div>`,
@@ -225,7 +228,7 @@
       // The three roles as labelled groups on one wrapping line: as many rows
       // as the pills need, rather than one per role.
       html: () => `<div class="flex flex-col gap-2">
-        <div class="flex flex-wrap gap-1.5" data-zone="tray">${FIELDS.filter(f => !roleOf(f)).map(f => pill(f, 'tray')).join('') || empty('tray', 'every field is placed')}</div>
+        <div class="flex flex-wrap items-center gap-1.5 min-h-7" data-zone="tray">${FIELDS.filter(f => !roleOf(f)).map(f => pill(f, 'tray')).join('') || empty('tray', 'every field is placed')}</div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${['rows', 'cols', 'value'].map(z => `<div class="inline-flex flex-wrap items-center gap-1 min-h-10 rounded-full bg-base-200/60 p-1" data-zone="${z}">
             ${list(z).length ? list(z).map(f => pill(f, z)).join('') : `<span class="px-2 text-xs text-base-content/50 flex items-center gap-1"><i class="ph ${ICON[z]}"></i>${ROLE[z]}</span>`}</div>`).join('')}
@@ -257,7 +260,7 @@
       label: 'In-table', icon: 'ph-table',
       // No builder of its own: the tray, and the result's header as the drop
       // targets (see grid()).
-      html: () => `<div class="flex flex-wrap gap-1.5" data-zone="tray">${FIELDS.filter(f => !roleOf(f)).map(f => pill(f, 'tray')).join('') || empty('tray', 'every field is placed')}</div>`,
+      html: () => `<div class="flex flex-wrap items-center gap-1.5 min-h-7" data-zone="tray">${FIELDS.filter(f => !roleOf(f)).map(f => pill(f, 'tray')).join('') || empty('tray', 'every field is placed')}</div>`,
     },
   };
 
@@ -286,17 +289,17 @@
         const id = path.join('\u0001'), group = d < depth, shut = st.collapsed.has(id);
         body.push(`<tr class="${group ? 'bg-base-200/60 font-semibold' : ''}">
           <th class="sticky left-0 z-[5] ${group ? 'bg-base-200' : 'bg-base-100'} px-2 py-1 text-left font-normal whitespace-nowrap max-w-44 truncate" style="padding-left:${0.5 + (d - 1) * 0.9}rem">
-            ${group ? `<button type="button" class="inline-flex items-center gap-1 font-semibold" data-fold="${esc(id)}"><i class="ph ${shut ? 'ph-caret-right' : 'ph-caret-down'} text-xs"></i>${esc(n.label)}</button>` : esc(n.label)}</th>
-          ${keys.map(k => `<td class="px-2 py-1 text-right font-mono tabular-nums whitespace-nowrap ${group ? '' : tint(n.cells[k] ?? '', max)}">${num(n.cells[k] ?? '', dec)}</td>`).join('')}
-          <td class="px-2 py-1 text-right font-mono tabular-nums whitespace-nowrap font-semibold ${!keys.length && !group ? tint(n.value, max) : ''}">${num(n.value, dec)}</td></tr>`);
+            ${group ? `<button type="button" class="inline-flex items-center gap-1 font-semibold cursor-pointer hover:text-primary" data-fold="${esc(id)}"><i class="ph ${shut ? 'ph-caret-down' : 'ph-caret-up'} text-xs"></i>${esc(n.label)}</button>` : esc(n.label)}</th>
+          ${keys.map(k => `<td class="px-2 py-1 text-right tabular-nums whitespace-nowrap ${group ? '' : tint(n.cells[k] ?? '', max)}">${num(n.cells[k] ?? '', dec)}</td>`).join('')}
+          <td class="px-2 py-1 text-right tabular-nums whitespace-nowrap font-semibold ${!keys.length && !group ? tint(n.value, max) : ''}">${num(n.value, dec)}</td></tr>`);
         if (group && shut) return;
       }
       n.children.forEach(c => walk(c, d + 1, [...path, c.label]));
     })(res.tree, 0, []);
     const t = res.tree;
     const foot = `<tr class="font-bold"><th class="sticky left-0 bottom-0 z-20 bg-base-300 px-2 py-1.5 text-left">Total</th>
-      ${keys.map(k => `<td class="sticky bottom-0 bg-base-300 px-2 py-1.5 text-right font-mono tabular-nums">${num(t.cells[k] ?? '', dec)}</td>`).join('')}
-      <td class="sticky bottom-0 bg-base-300 px-2 py-1.5 text-right font-mono tabular-nums">${num(t.value, dec)}</td></tr>`;
+      ${keys.map(k => `<td class="sticky bottom-0 bg-base-300 px-2 py-1.5 text-right tabular-nums">${num(t.cells[k] ?? '', dec)}</td>`).join('')}
+      <td class="sticky bottom-0 bg-base-300 px-2 py-1.5 text-right tabular-nums">${num(t.value, dec)}</td></tr>`;
     return `<table class="text-sm border-separate border-spacing-0 min-w-full"><thead>${band}${head}</thead><tbody>${body.join('')}</tbody><tfoot>${foot}</tfoot></table>`;
   }
 
@@ -307,9 +310,9 @@
     if (!cfg.rows.length) return `<div class="p-4">${grid({ cfg, res })}</div>`;
     const card = (n) => `<article class="rounded-box border border-base-300 p-3 flex flex-col gap-2">
       <header class="flex items-baseline gap-2"><h2 class="font-semibold grow min-w-0 truncate">${esc(n.label)}</h2>
-        <span class="font-mono tabular-nums font-semibold">${num(n.value, dec)}</span></header>
-      ${keys.length ? `<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm">${keys.map(k => `<dt class="font-mono text-xs text-base-content/60 self-center">${esc(k)}</dt><dd class="font-mono tabular-nums text-right">${num(n.cells[k] ?? '', dec)}</dd>`).join('')}</dl>` : ''}
-      ${n.children.length ? `<ul class="flex flex-col text-sm border-t border-base-200 pt-1">${n.children.map(c => `<li class="flex gap-2 py-0.5"><span class="grow min-w-0 truncate">${esc(c.label)}</span><span class="font-mono tabular-nums">${num(c.value, dec)}</span></li>`).join('')}</ul>` : ''}
+        <span class="tabular-nums font-semibold">${num(n.value, dec)}</span></header>
+      ${keys.length ? `<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm">${keys.map(k => `<dt class="font-mono text-xs text-base-content/60 self-center">${esc(k)}</dt><dd class="tabular-nums text-right">${num(n.cells[k] ?? '', dec)}</dd>`).join('')}</dl>` : ''}
+      ${n.children.length ? `<ul class="flex flex-col text-sm border-t border-base-200 pt-1">${n.children.map(c => `<li class="flex gap-2 py-0.5"><span class="grow min-w-0 truncate">${esc(c.label)}</span><span class="tabular-nums">${num(c.value, dec)}</span></li>`).join('')}</ul>` : ''}
     </article>`;
     return `<div class="p-4 grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]">${res.tree.children.map(card).join('')}</div>`;
   }
@@ -342,14 +345,14 @@
         ${st.agg === 'list' ? `<div class="flex items-center gap-1 text-xs"><span class="text-base-content/60 pr-1">joined by</span>${[', ', ' | ', '; '].map(x => `<button type="button" data-card-sep="${esc(x)}" class="btn btn-xs font-mono font-normal ${st.sep === x ? 'btn-primary' : 'btn-ghost border border-base-300'}">${esc(x.trim())}</button>`).join('')}</div>` : ''}</div>` : ''}
       ${st.filters.includes(field) ? filterControls(field) : ''}
       <div class="pb-2.5"></div>`;
-    const a = anchor.getBoundingClientRect();
     card.classList.remove('hidden');
-    const w = card.offsetWidth, h = card.offsetHeight;
-    card.style.left = Math.max(8, Math.min(a.left, innerWidth - w - 8)) + 'px';
-    card.style.top = (a.bottom + h + 8 < innerHeight ? a.bottom + 6 : Math.max(8, a.top - h - 6)) + 'px';
+    card.style.maxHeight = '';
+    window.PanelTip.place(anchor, card, { gutter: 8, gap: 6, apply: true });
   }
   const closeCard = () => $('card').classList.add('hidden');
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#card, [data-info]')) closeCard(); }, true);
+  // A press outside and Escape close it, by the panel-tip kit. Not its other
+  // guards: a phone's keyboard, up for a bound, resizes the window.
+  window.PanelTip.wire(document.getElementById('card'), { onClose: closeCard, except: ['[data-info]'], stale: false });
   // Placed against the window, so a scroll of the page closes it, and one of its own list does not.
   document.addEventListener('scroll', (e) => { if (!e.target.closest?.('#card')) closeCard(); }, true);
 
@@ -419,7 +422,7 @@
 
   // ── menus ───────────────────────────────────────────────────────────────────
   // The estate's own (kits/row-menu.js), so a pill's menu looks like a grid's.
-  const at = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4 }; };
+  const at = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4, anchor: el }; };
   // A filter's values to tick, and the way out. Dense, since the list is long
   // and every row is one short value.
   // A FILTER'S CONTROLS live in its card. A text field: its values to tick,
@@ -458,7 +461,7 @@
       place(f, zone, i >= 0 ? i : Infinity);
     } }))];
     if (zone === 'value' && st.value) items.push({ icon: 'ph-hash', label: 'count of rows', run: () => remove(st.value) });
-    if (cur && zone !== 'value') items.push({ icon: 'ph-x', label: 'Remove ' + cur, run: () => remove(cur, zone) });
+    if (cur && zone !== 'value') items.push({ icon: 'ph-minus-circle', label: 'Remove ' + cur, run: () => remove(cur, zone) });
     window.rowMenu.open({ ...at(el), items, dense: true });
   }
   const cycle = (f) => {
@@ -618,7 +621,13 @@
     g[t.dataset.range] = Number.isFinite(v) ? v : null;
     render();
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCard(); if (st.sel) { st.sel = null; render(); } } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.sel) { st.sel = null; render(); } });
+  // Over one of a field's two pills, the other is outlined too.
+  document.addEventListener('pointerover', (e) => {
+    const p = !drag && e.target.closest('[data-pill]');
+    for (const x of document.querySelectorAll('[data-pill]:not([data-twin])'))
+      for (const c of ['outline-2', 'outline-[color-mix(in_oklab,var(--color-primary)_50%,transparent)]']) x.classList.toggle(c, !!p && x !== p && x.dataset.field === p.dataset.field);
+  });
 
   render();
 })();

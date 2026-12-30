@@ -1,8 +1,13 @@
 // Scenario: toss-render address mode with the fab's toss integration.
 // Tosses pages/index.html (which mounts its own fab) through __tossNavigate,
 // proves the singleton guard suppressed the inner fab, then opens the shell
-// fab's Render tab over a canned branchesForPath so the branch scan renders
-// deterministically (differs / same / no-file rows) for the screenshot.
+// fab's Render tab over a canned branchesForPath and its branch dropdown, and
+// reads each row's verdict: the baseline and the branches that differ at first,
+// the unchanged and the ones with no copy once the rest are asked for.
+//
+//   npm run shot -- pages/toss-render.html --script node/render/scenarios/fab-toss.mjs
+//
+// test:browser: pages/toss-render.html
 export default async (page) => {
   // @main, not the working branch: the local resolver serves every ref from
   // the working tree anyway, and its jsDelivr matcher can't parse a slashed
@@ -40,9 +45,31 @@ export default async (page) => {
     });
   });
 
-  // Open the shell fab's drawer and its Render tab.
+  // Open the shell fab's drawer and its Render tab. The tabs are icons, so the
+  // name is the button's label and not its text.
   await page.click('[aria-label="Web-tools panel"]');
-  await page.waitForTimeout(400);
-  await page.click('header button:has-text("Render")');
-  await page.waitForTimeout(800);
+  await page.click('[role="tab"][aria-label="Render"]');
+
+  // The scan is the dropdown's, read when the branch name is tapped.
+  await page.click('[data-ref-toggle]');
+  const rows = () => page.evaluate(() => {
+    const menu = [...document.querySelectorAll('[data-ref-bar] ~ div')]
+      .find(e => (e.getAttribute('x-show') || '') === 'refMenu');
+    return [...menu.querySelectorAll('button')]
+      .filter(b => (b.getAttribute('@click') || '').startsWith('goToRef') && b.getClientRects().length)
+      .map(b => `${b.querySelector('span').textContent}: ${b.lastElementChild.textContent}`);
+  });
+  const expectRows = async (what, want) => {
+    let got = [];
+    for (let i = 0; i < 40; i++) {
+      got = await rows();
+      if (got.join('|') === want.join('|')) return console.log(`${what} ok: ${got.join(', ')}`);
+      await page.waitForTimeout(100);
+    }
+    throw new Error(`${what}: expected ${want.join(', ')}; got ${got.join(', ') || 'no rows'}`);
+  };
+  const changed = ['main: baseline', 'claude/fab-render-toss-render-ua6p3p: differs', 'claude/catalog-regroup-x1y2z3: differs'];
+  await expectRows('first rows', changed);
+  await page.click('button:has-text("+ 2 more")');
+  await expectRows('every row', [...changed, 'claude/lib-only-work-q9r8s7: same', 'scratch/pre-catalog: no file']);
 };

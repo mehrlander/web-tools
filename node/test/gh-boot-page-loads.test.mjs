@@ -140,8 +140,8 @@ test('a page that names a kit loads it, or boots with it', () => {
   const lost = [];
   for (const page of pages) {
     const t = at(page);
-    if (reads[page] === null || !/gh\.load\(|lib\/entry\.js/.test(t)) continue;
-    const have = new Set([...booted, ...literals(t), ...(/dist\/[\w-]+\.js/.test(t) ? prebuilt : [])]);
+    if (reads[page] === null || !/gh\.load\(|lib\/(entry|start)\.js/.test(t)) continue;
+    const have = new Set([...booted, ...literals(t), ...(/lib\/start\.js|dist\/[\w-]+\.js/.test(t) ? prebuilt : [])]);
     for (const name of new Set([...t.matchAll(/window\.([A-Za-z]\w+)/g)].map((m) => m[1])))
       if (kitOf.has(name) && !have.has(kitOf.get(name)) && !(reads[page] || []).includes(name) && !new RegExp('window\\.' + name + ' *= *[^=]').test(t)) lost.push(page + ': ' + name);
   }

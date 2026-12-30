@@ -34,12 +34,12 @@ test('prs() lists the open PRs of every repo, the newest push first', () => {
 });
 
 test('every file docs/commit-rules.csv says the hook writes is a generated file to the kit', () => {
-  const outputs = win.Csv.rows(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8')).flatMap(row => win.Csv.list(row.outputs));
+  // A hand-kept file whose marked regions a rule writes (node/build/
+  // toss-inline.mjs, agent-prompts.mjs) is still recent work when it changes.
+  const rules = win.Csv.rows(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8')).filter(r => !['toss-inline', 'agent-prompts'].includes(r.rule));
+  const outputs = rules.flatMap(row => win.Csv.list(row.outputs));
   assert.ok(outputs.length > 5, 'the outputs column was read');
-  // A hand-kept page whose marked regions a rule writes (node/build/
-  // toss-inline.mjs) is still recent work when it changes.
-  const REGIONS = new Set(['pages/toss-render.html']);
-  for (const o of outputs.filter(o => !REGIONS.has(o))) {
+  for (const o of outputs) {
     const probe = o.endsWith('/') || !/\.\w+$/.test(o) ? o.replace(/\/?$/, '/x.md') : o;
     assert.ok(R.GENERATED.test(probe), o + ' is written by the commit hook but would list as recent work');
   }

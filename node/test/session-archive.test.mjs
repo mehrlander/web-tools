@@ -2,14 +2,14 @@
 // mehrlander/session-histories: the kit that finds it, and the two readers
 // that open it (the session panel and pages/turn.html). GitHub is a fetch stub
 // over both repositories, under the real client, so each request is counted.
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadKit, makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
+import { loadKit, makeWindow, repoRoot, startAlpine, until } from './bootstrap.mjs';
 
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const STORE = 'mehrlander/web-tools-private', ARCHIVE = 'mehrlander/session-histories';
@@ -32,6 +32,7 @@ const files = {
                ['codex/' + at('2026-12-03', 'cccc3333cccccccc')]: json(rec('cccc3333cccccccc', '2026-12-03')),
                'compactions/2026/10/2026-10-01-dddd4444-20261001T135820Z.json': json({}) },
 };
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T12:00:00Z') });
 const shaOf = (b) => createHash('sha1').update(b).digest('hex');
 let log = [], archiveStatus = 200;
 const asked = (re) => log.filter((l) => re.test(l)).length;
@@ -43,6 +44,11 @@ globalThis.fetch = async (url) => {
   log.push(repo + ' ' + rest);
   const held = files[repo];
   if (!held || (repo === ARCHIVE && archiveStatus !== 200)) return reply({ message: 'Not Found' }, held ? archiveStatus : 404);
+  const dir = /^git\/trees\/main:(.*)$/.exec(rest)?.[1] + '/';   // one folder, its names alone
+  if (rest.startsWith('git/trees/main:')) {
+    const there = Object.keys(held).filter((p) => p.startsWith(dir) && !p.slice(dir.length).includes('/'));
+    return there.length ? reply({ tree: there.map((p) => ({ path: p.slice(dir.length), type: 'blob' })) }) : reply({ message: 'Not Found' }, 404);
+  }
   if (rest.startsWith('git/trees/main')) return reply({ tree: Object.entries(held).map(([p, b]) => ({ path: p, type: 'blob', sha: shaOf(b), size: b.length })) });
   if (rest.startsWith('git/blobs/')) {
     await new Promise((r) => setTimeout(r, 30));   // long enough to see the loading line
@@ -50,9 +56,10 @@ globalThis.fetch = async (url) => {
     return b ? reply(b) : reply({ message: 'Not Found' }, 404);
   }
   const p = rest.replace(/^contents\//, '').replace(/\?.*/, ''), b = held[p];
-  return b ? reply({ content: b.toString('base64'), sha: shaOf(b), size: b.length }) : reply({ message: 'Not Found' }, 404);
+  return b && /media=raw/.test(rest) ? reply(b) : b ? reply({ content: b.toString('base64'), sha: shaOf(b), size: b.length }) : reply({ message: 'Not Found' }, 404);
 };
-const fresh = (status = 200) => { log = []; archiveStatus = status; GH.memoClear(); };
+// Two minutes on, so that nothing kept for one is still held.
+const fresh = (status = 200) => { mock.timers.setTime(Date.now() + 120000); log = []; archiveStatus = status; GH.memoClear(); };
 const kit = () => {
   const w = { GH, TOKEN: 't', Traffic: { fmtBytes: (n) => n + ' B' } };
   w.gh = { load: async (k) => loadKit(k.replace('kits/', ''), { window: w }) };
@@ -65,7 +72,10 @@ test('a session on main is found without a request to the archive, even when the
   fresh();
   const R = kit(), place = await R.locate('bbbb2222');
   assert.deepEqual([place.path, place.archived], ['sessions/2026/12/2026-12-02-bbbb2222.json', false]);
-  assert.deepEqual(log, [STORE + ' git/trees/main?recursive=1']);
+  assert.deepEqual(log.sort(), [STORE + ' git/trees/main:sessions/2026/11', STORE + ' git/trees/main:sessions/2026/12'], 'this month and the last, and not every file in the store');
+  log = [];
+  assert.equal((await R.locate('2026-12-01-aaaa1111')).path, 'sessions/2026/12/2026-12-01-aaaa1111.json');
+  assert.deepEqual(log, [], 'and the month it has read answers for the next');
 });
 
 test('an archived session answers by short id, prefix, stem and path, over one read of the archive tree', async () => {
@@ -80,6 +90,16 @@ test('an archived session answers by short id, prefix, stem and path, over one r
   assert.equal((await R.locate('2026-08-14-e901e06a')).path, 'sessions/2026/08/2026-08-14-e901e06a.json', 'the day settles a repeated id');
   assert.equal(await R.locate('dddd4444'), null, 'a compaction file is no record');
   assert.equal(asked(/session-histories git\/trees/), 1);
+});
+
+test('an address with a day asks for its month, then the archive, and for every record last', async () => {
+  const [month, archive, every] = [STORE + ' git/trees/main:sessions/2026/10', ARCHIVE + ' git/trees/main?recursive=1', STORE + ' git/trees/main?recursive=1'];
+  fresh();
+  await kit().locate('2026-10-01-4ffa8342');
+  assert.deepEqual(log, [month, archive], 'the archive has it');
+  fresh();
+  assert.equal((await kit().locate('2026-10-31-aaaa1111')).path, 'sessions/2026/12/2026-12-01-aaaa1111.json', 'filed under another month than its address says');
+  assert.deepEqual(log, [month, archive, every]);
 });
 
 test('an ambiguous prefix, a name that is no id, and another store never reach the archive', async () => {
@@ -126,7 +146,7 @@ const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/alpineCom
 globalThis.Alpine = Alpine;
 
 let mounts = 0;
-async function panel(opts) {
+async function panel(opts, { stay } = {}) {
   const key = '__m' + (++mounts), box = window.document.createElement('div');
   window[key] = { repo: STORE, framed: true, ...opts };
   box.setAttribute('x-data', `sessionBrief(window.${key})`);
@@ -137,8 +157,9 @@ async function panel(opts) {
     if (s && !lines.includes(s)) lines.push(s);
     await new Promise((r) => setTimeout(r, 2));
   }
-  Alpine.destroyTree(box); box.remove();
-  return { d, lines };
+  const end = () => { Alpine.destroyTree(box); box.remove(); };
+  if (stay) stay.after(end); else end();
+  return { d, lines, box };
 }
 
 test('the session panel opens a session on main with the requests it always made', async () => {
@@ -146,7 +167,7 @@ test('the session panel opens a session on main with the requests it always made
   const { d } = await panel({ id: 'aaaa1111' });
   assert.equal(d.record.short, 'aaaa1111');
   const reads = log.filter((l) => !/background|user-calls|\.now\.|web-tools\.json/.test(l));
-  assert.deepEqual(reads, [STORE + ' git/trees/main?recursive=1', STORE + ' contents/sessions/2026/12/2026-12-01-aaaa1111.json?ref=main']);
+  assert.deepEqual(reads, [STORE + ' git/trees/main:sessions/2026/12', STORE + ' git/trees/main:sessions/2026/11', STORE + ' contents/sessions/2026/12/2026-12-01-aaaa1111.json?ref=main']);
 });
 
 test('the session panel opens an archived session by id and by its old path, under its sessions/ path', async () => {
@@ -202,11 +223,11 @@ test('turn.html heads a turn with the time on the reader\'s clock', () => {
     p.record = { short: 'abc12345' };
     p.turn = { from: '2026-11-02T02:05:09Z' };
     // In the words of whatever language the machine is set to.
-    assert.equal(p.title, 'abc12345 · ' + new Date(p.turn.from).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }));
+    assert.equal(p.title, new Date(p.turn.from).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }));
     p.turn = {};
-    assert.equal(p.title, 'abc12345');
+    assert.equal(p.title, 'abc12345', 'the id alone where nothing else names the turn');
     p.record.repos = [{ name: 'web-tools' }];
-    assert.equal(p.title, 'web-tools · abc12345');
+    assert.equal(p.title, 'web-tools');
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
 
@@ -219,13 +240,13 @@ test('turn.html still offers a reload for a turn just asked, without reading the
 });
 
 test('turn.html draws the turn on the page when the deck does not open, and records why', async () => {
-  const noted = [], drawn = [], was = window.__note;
+  const noted = [], drawn = [], was = window.__note, render = window.sessionRender;
   Object.assign(window, { __note: (e, about) => noted.push(about.why), TurnView: { mount: (el, o) => drawn.push(o.n) },
     sessionRender: { open: async () => { throw new Error('marked did not load'); } } });
   try {
     const p = Object.assign(make(), { framed: false, record: { short: 'abc12345' }, turn: { n: 1, files: [] }, $refs: { view: {} } });
     await p.mountView();
-  } finally { window.__note = was; }
+  } finally { window.__note = was; window.sessionRender = render; }
   assert.deepEqual([drawn, noted], [[1], ['A turn is shown on the page, not in the deck']]);
 });
 
@@ -235,4 +256,52 @@ test('a list of files that GitHub cut short does not say a session has no record
   window.GH.prototype.req = async function (p, o) { const got = await send.call(this, p, o); return /recursive=1/.test(p) ? { ...got, truncated: true } : got; };
   try { await assert.rejects(R.locate('4ffa8342'), /cut the list of files in .* short/); }
   finally { window.GH.prototype.req = send; }
+});
+
+// A sharded record on main. Each part: { fields?, bytes, ops }; `bytes` is what the
+// head says, which need not be what the test's shard weighs.
+function sharded(short, parts) {
+  const day = '2026-12-04', stem = day + '-' + short, dir = 'sessions/shards/2026/12/' + stem + '/';
+  const { prompts, replies, calls, ...head } = rec(short, day, { agents_total: 1 });
+  const shards = parts.map(({ ops, ...e }, i) => {
+    const file = dir + String(i + 1).padStart(4, '0') + '.json', b = json({ ops });
+    files[STORE][file] = b;
+    return { seq: i + 1, path: file, ...e, sha256: createHash('sha256').update(b).digest('hex') };
+  });
+  files[STORE]['sessions/2026/12/' + stem + '.json'] = json({ ...head, format: 'sharded/1', keys: [...Object.keys(head), 'prompts', 'agents'], shards });
+  return dir;
+}
+const ROWS = { prompts: [{ at: 0, del: 0, rows: [{ at: '2026-12-04T10:00:00Z', text: 'Ask' }] }] }, AGENTS = { agents: [{ at: 0, del: 0, rows: [{ id: 'a1', calls: [] }] }] };
+
+test('the subagents\' own work is left out where it is large, and read when the reader asks', async (t) => {
+  const dir = sharded('dddd0001', [{ bytes: 4e6, ops: ROWS }, { bytes: 2e9, fields: ['agents'], ops: AGENTS }, { bytes: 1e6, ops: { prompts: [{ at: 1, del: 0, rows: [{ text: 'Next' }] }],
+    agents: [{ at: 1, del: 0, rows: [{ id: 'a2', calls: [] }] }] } }]);   // both kinds, as an older writer leaves them
+  fresh();
+  const { d, box } = await panel({ id: 'dddd0001' }, { stay: t });
+  assert.deepEqual([d.err, d.record.prompts.length, d.record.agents.length, asked(/0002\.json/)], ['', 2, 0, 0]);
+  assert.deepEqual(log.filter((l) => l.includes(dir + '0001')), [`${STORE} contents/${dir}0001.json?ref=main&media=raw`], 'one request for a piece over 1 MB');
+  const line = box.querySelector('[data-at="left"]');
+  assert.match(line.textContent, /not read: 1\.9 GB/);
+  line.querySelector('button').click();
+  await until(() => d.record?.agents.length, 'the subagents\' rows');
+  assert.deepEqual([d.record.agents.map((a) => a.id).join(), d.record._left, asked(new RegExp(dir + '0002'))], ['a1,a2', undefined, 1]);
+
+  fresh();
+  sharded('dddd0002', [{ bytes: 4e6, ops: ROWS }, { bytes: 7e6, fields: ['agents'], ops: AGENTS }, { bytes: 9e6, ops: {} }]);
+  assert.equal((await panel({ id: 'dddd0002' })).d.record.agents.length, 1, 'a small one comes with the rest, and so does a shard that names no fields');
+});
+
+test('a record too large to read says its size, shows what its head holds, and reads on asking', async (t) => {
+  sharded('dddd0003', [{ bytes: 70e6, ops: ROWS }]);
+  fresh();
+  const { d, box } = await panel({ id: 'dddd0003' }, { stay: t });
+  assert.deepEqual([d.err, d.record, d.rec.agents_total, asked(/sessions\/shards/)], ['', null, 1, 0]);
+  assert.match(box.querySelector('[data-at="large"]').textContent, /66\.8 MB/);
+  const p = await turn({ id: 'dddd0003' });
+  assert.deepEqual([p.err, p.large, p.turn ?? null], ['', 70e6, null]);
+  await p.readAll();
+  assert.deepEqual([p.large, p.turn.n, p.record.prompts.length], [0, 1, 1]);
+  box.querySelector('[data-at="large"] button').click();
+  await until(() => d.record, 'the record');
+  assert.deepEqual([d.record.prompts.length, d.large], [1, null]);
 });

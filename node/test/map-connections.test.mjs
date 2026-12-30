@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runLib, until } from './bootstrap.mjs';
 import { mapPage, REGISTRY } from './map-page.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const { window, gh, problems, shown, open } = await mapPage();
 runLib(window, 'lib/kits/traffic.js', 'lib/alpineComponents/connections-map.js');
@@ -11,7 +12,7 @@ window.document.dispatchEvent(new window.CustomEvent('alpine:init'));
 Object.defineProperty(window.document, 'scrollingElement', { value: window.document.documentElement });
 
 const Q = 'web-tools-private:inquiries/', T = 'home:chron/threads/', INDEX = REGISTRY + ':state/connected-web/explore.json';
-const alpha = Q + 'alpha-aaa111.md', beta = Q + 'beta-bbb222.md', gamma = Q + 'gamma-ccc333.md', old = Q + 'old-ddd444.md';
+const alpha = Q + 'alpha-aaa111.md', beta = Q + 'beta-bbb222.json', gamma = Q + 'gamma-ccc333.md', old = Q + 'old-ddd444.md';
 const tools = T + 'tools.md', other = T + 'other.md', third = T + 'third.md', lab = 'home:projects/lab/README.md', den = 'home:projects/den/README.md';
 const script = 'web-tools:lib/a.js', table = 'web-tools:data/x.csv', session = 'session:28cc5a0f', charter = 'web-tools-private:programs/Code/README.md';
 const docs = Array.from({ length: 28 }, (_, i) => `home:docs/d${String(i + 10)}.md`);
@@ -41,7 +42,7 @@ const SNAPSHOT = { schema: 'connected-web-map/1', nodes: NODES, links: LINKS, is
   subjects: { [tools]: 'What the tools do' }, skipped: ['home:big.bin'] };
 const record = (id, title, program, status = 'open') => `---\nid: ${id}\ntitle: ${title}\n${program ? 'program: ' + program + '\n' : ''}status: ${status}\nopened: 2026-12-01\n---\n# ${title}\n`;
 const RECORDS = {
-  [REGISTRY + ':inquiries/alpha-aaa111.md']: record('alpha-aaa111', '"Alpha question"', 'Code'), [REGISTRY + ':inquiries/beta-bbb222.md']: record('beta-bbb222', 'Beta question', 'Testing'),
+  [REGISTRY + ':inquiries/alpha-aaa111.md']: record('alpha-aaa111', '"Alpha question"', 'Code'), [REGISTRY + ':inquiries/beta-bbb222.json']: print(toData(record('beta-bbb222', 'Beta question', 'Testing'))),
   [REGISTRY + ':inquiries/gamma-ccc333.md']: record('gamma-ccc333', 'Gamma question', ''), [REGISTRY + ':inquiries/old-ddd444.md']: record('old-ddd444', 'Old question', 'Code', 'closed'),
 };
 
@@ -103,6 +104,24 @@ test('Programs hold their inquiries, and a program, a pair of programs and the c
   await until(() => m.all('[data-pair]').length === 1, 'the pair');
   assert.equal(blocks().length, 0);
   await m.tap('All programs');
+  // Under a finger the first touch names the pair, and the button opens it.
+  const media = window.matchMedia;
+  window.matchMedia = (q) => ({ ...media.call(window, q), matches: q === '(hover: none)' });
+  try {
+    await until(() => blocks().length === 3, 'every program');
+    m.root.querySelector('[data-cell="Code+Testing"]').click();
+    await until(() => words(m.root.querySelector('[data-cell-at]')) === 'Open 1 related pairs between Code program and Testing', 'the pair named');
+    assert.equal(blocks().length, 3, 'and nothing opened');
+    m.root.querySelector('[data-cell-at] button').click();
+    await until(() => m.all('[data-pair]').length === 1, 'the pair opened');
+    await m.tap('All programs');
+    // A mark goes with the grid it was made in.
+    await until(() => blocks().length === 3, 'every program again');
+    m.root.querySelector('[data-cell="Code+Testing"]').click();
+    await until(() => window.Alpine.$data(m.root.querySelector('[data-cell-at]')).cellAt, 'a cell marked');
+    window.Alpine.$data(m.root.querySelector('[data-cell-at]')).navigate({ nearby: '' });
+    assert.equal(window.Alpine.$data(m.root.querySelector('[data-cell-at]')).cellAt, null);
+  } finally { window.matchMedia = media; }
 
   (await until(() => m.root.querySelector(`[data-inquiry="${alpha}"]`), 'the inquiry')).click();
   await until(() => words(m.root.querySelector('[data-picked]')) === 'Alpha question', 'the inquiry in the middle');

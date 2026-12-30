@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Passage reader</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>📖</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/url-params.js', 'kits/repo-address.js', 'kits/swipe-deck.js',
+    'kits/title-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -46,27 +53,6 @@
   draws an arrow to the words it stands for, and the sentence's own words stay
   as written.
 -->
-<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  try {
-    if (ref) await import('../lib/own-version.js').then(m => m.runAt(ref, 'dist/web-tools.js'));
-    else await import('../dist/web-tools.js');
-  } catch (e) {
-    // The library says what else did not load (lib/gh-auth.js), once it is here.
-    document.body.innerHTML = '<p role="alert" class="mx-4 my-8 font-sans text-base"> <button onclick="location.reload()">Reload</button></p>';
-    document.body.firstChild.prepend('This page could not start: ' + (e?.message || e));
-    throw e;
-  }
-  try {
-    await gh.load('kits/gz-payload.js');   // the #gz= codec
-    await gh.load('kits/url-params.js');
-    await gh.load('kits/repo-address.js');
-    await gh.load('kits/swipe-deck.js');
-    await gh.load('kits/title-tip.js');
-  } finally { window.__depsDone(); }
-</script>
 <script>
 document.addEventListener('alpine:init', () => {
   const SAMPLE = { repo: 'mehrlander/web-tools', path: 'skills/passage-reading/references/skill-prefs-description.json' };
@@ -119,7 +105,7 @@ document.addEventListener('alpine:init', () => {
   // An entity's number on a mention, off the top-right corner of its last
   // piece, overlapping the corner only, so it covers none of the words. Square, where a
   // sentence's number is round.
-  const NUM = 'place-items-center min-w-[14px] h-[14px] px-[2px] rounded-[3px] text-[9px] leading-none font-bold tabular-nums text-white select-none';
+  const NUM = 'place-items-center min-w-[15px] h-[15px] px-[2px] rounded-[3px] text-[11px] leading-none font-bold tabular-nums text-white select-none';
   const shortest = (x, y) => (x.b - x.a) - (y.b - y.a);
   // The badges go on the text's last character, held in its own span: a
   // badge placed against a phrase that wraps would take the first line's corner.
@@ -232,7 +218,7 @@ document.addEventListener('alpine:init', () => {
   }
 
   Alpine.data('passageReader', () => ({
-    R: null, X: null, src: null, err: '', cur: 0, about: false, strip: null, deck: null, wide: false, gapOpen: null, hot: null, traced: [], arrows: true, KIND,
+    R: null, X: null, src: null, err: '', cur: 0, about: false, strip: null, deck: null, wide: false, _dotX: null, _dotDrag: false, gapOpen: null, hot: null, traced: [], arrows: true, KIND,
     get N() { return this.R.sentences.length; },
     get s() { return this.R.sentences[this.cur]; },
 
@@ -317,11 +303,27 @@ document.addEventListener('alpine:init', () => {
       this.$nextTick(() => { this.revealLit(); this.drawArrows(); });
     },
     step(d) { this.sync(Math.max(0, Math.min(this.N - 1, this.cur + d)), 'list'); },
+    // A drag along the dots picks the sentence under the finger, since a
+    // finger covers three of them. The click that ends a drag picks nothing.
+    dragDots(e) {
+      if (!e.buttons || this._dotX == null) return;
+      const dots = [...e.currentTarget.querySelectorAll('button')], off = b => { const r = b.getBoundingClientRect(); return Math.abs(e.clientX - (r.left + r.right) / 2); };
+      if (!this._dotDrag && Math.abs(e.clientX - this._dotX) < 6) return;
+      this._dotDrag = true;
+      const i = dots.indexOf(dots.reduce((a, b) => (off(b) < off(a) ? b : a)));
+      if (i !== this.cur) this.sync(i, 'list');
+    },
+    tapDot(i, e) { if (!this._dotDrag || !e.detail) this.sync(i, 'list'); },
     go(n) { const i = this.R.sentences.findIndex(s => s.n === n); if (i >= 0) this.sync(i, 'list'); },
     // On a phone, the passage takes the screen and the strip folds to its
     // counter row, which stays as the way back and still moves the sentence.
     toggleWide() {
       this.wide = !this.wide;
+      // The counter row is then at the foot of the screen, and the floating button stands over it.
+      // A property and not a class, which the browser's Tailwind compiles only after the event below is answered.
+      if (this.wide && matchMedia('(max-width: 63.99rem)').matches) document.body.style.setProperty('--fab-bottom', '4.5rem');
+      else document.body.style.removeProperty('--fab-bottom');
+      window.dispatchEvent(new Event('web-tools:foot'));
       this.$nextTick(() => { if (!this.wide && this.strip) this.strip.go(this.cur, 'instant'); this.revealLit(); this.drawArrows(); });
     },
     // The strip's takeover, opened at the card in view: the same card over the
@@ -330,7 +332,7 @@ document.addEventListener('alpine:init', () => {
       if (this.deck) return;
       const head = i => ({ title: this.kindOf(i), subtitle: this.R.title, icon: 'ph-book-open-text' });
       this.deck = swipeDeck.open({
-        count: this.N, start: this.cur, render: (i, el) => this.render(i, el), innerClass: 'w-full',
+        count: this.N, start: this.cur, render: (i, el) => this.render(i, el, true), innerClass: 'w-full',
         ...head(this.cur), index: head,
         onClose: () => { this.deck = null; this.$nextTick(() => { this.revealLit(); this.drawArrows(); }); },
       });
@@ -609,7 +611,7 @@ document.addEventListener('alpine:init', () => {
     // only leaves it out carries the gap's raised question mark.
     appears(k, n) {
       const where = [...(this.X.where[k] || [])].sort((a, b) => a - b);
-      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60">Mentioned in ${where.map(w => `<span class="inline-flex items-start">${this.num(w, this.side(w, n), `Sentence ${w}`)}${this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : ''}</span>`).join('')}</span>` : '';
+      return where.length ? `<span class="flex flex-wrap items-center gap-1 pt-0.5 text-sm text-base-content/60" role="group" aria-label="Mentioned in">${where.map(w => `<span class="inline-flex items-start">${this.num(w, this.side(w, n), `Sentence ${w}`)}${this.X.by[w].mentions.filter(m => m.e === k).every(m => m.form === 'ellipsis') ? `<span class="${GAP.base} ${GAP.idle}" aria-label="left out" data-title-tip="Left out of sentence ${w}, for the reader to supply">?</span>` : ''}</span>`).join('')}</span>` : '';
     },
     // An entity's tip: its label as the lead, its gloss, and any further lines.
     entityTip(k, more = []) {
@@ -730,7 +732,8 @@ document.addEventListener('alpine:init', () => {
     // The card: the sentence alone under its bar, a rule, then its atoms and
     // each list, each under a heading; a list's heading carries a key naming
     // the parts present.
-    render(i, el) {
+    // `big` is the takeover's reading size; the strip's card shares the passage's.
+    render(i, el, big) {
       const n = this.R.sentences[i].n;
       const all = this.items(n), active = [...all.entities, ...all.links];
       el._items = Object.fromEntries(Object.values(all).flat().map(it => [it.id, it]));
@@ -738,10 +741,10 @@ document.addEventListener('alpine:init', () => {
       const key = g => LEGEND[g.key].filter(([t]) => all[g.key].some(it => it.tone === t))
         .map(([t, label]) => `<span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full ${TONE[t].dot}"></span>${label}</span>`).join('');
       const head = g => `<div class="flex flex-wrap items-baseline gap-x-4 gap-y-1"><h3 class="text-sm font-semibold text-base-content/60">${g.label}</h3>`
-        + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/60">${key(g)}</span></div>`;
+        + `<span class="flex flex-wrap gap-x-3 text-sm text-base-content/60">${key(g)}${g.key === 'entities' ? '<span class="inline-flex items-center gap-1.5"><i class="ph ph-number-circle-one text-base"></i>Mentioned in</span>' : ''}</span></div>`;
       const list = its => `<ul class="grid">${its.map(it => this.row(it)).join('')}</ul>`;
       const atoms = all.atoms.length ? `<section class="grid gap-1"><h3 class="text-sm font-semibold text-base-content/60">Atoms</h3>${list(all.atoms)}</section>` : '';
-      el.innerHTML = `<article class="grid gap-4 text-lg">
+      el.innerHTML = `<article class="grid gap-4 ${big ? 'text-xl [&_li>div]:leading-8' : 'text-lg'}">
         <p class="leading-8 border-l-4 border-primary pl-4">${this.sentenceHtml(n, active)}</p>
         <hr class="border-base-300">
         ${atoms}
@@ -841,11 +844,11 @@ document.addEventListener('alpine:init', () => {
                class="overflow-y-auto overscroll-contain border-b lg:border-b-0 lg:border-r border-base-300 px-4 py-4 sm:px-6 grid gap-4 content-start">
         <div x-show="R.gist" class="hidden lg:grid gap-1">
           <h2 class="text-sm font-semibold text-base-content/60">Gist</h2>
-          <p class="text-lg leading-8" x-text="R.gist"></p>
+          <p class="text-xl leading-8" x-text="R.gist"></p>
         </div>
         <div x-ref="pwrap" class="relative">
           <div x-ref="arrows" class="absolute inset-0 pointer-events-none" aria-hidden="true"></div>
-          <p x-ref="ptext" class="relative text-lg leading-8" data-part="list" x-html="passageHtml" @click="pick($event)" @pointerover="gapOver($event); passageOver($event)" @pointerout="gapOut($event); passageOut($event)"></p>
+          <p x-ref="ptext" class="relative text-lg leading-8 sm:text-xl" data-part="list" x-html="passageHtml" @click="pick($event)" @pointerover="gapOver($event); passageOver($event)" @pointerout="gapOut($event); passageOut($event)"></p>
         </div>
       </section>
 
@@ -854,11 +857,11 @@ document.addEventListener('alpine:init', () => {
           <button class="btn btn-ghost btn-sm btn-square" @click="step(-1)" :disabled="cur === 0" aria-label="Previous sentence"><i class="ph ph-caret-left text-lg"></i></button>
           <div class="items-center gap-2 px-1" :class="N <= 12 ? 'hidden' : N <= 25 ? 'flex sm:hidden' : 'flex'">
             <progress class="progress progress-primary w-20 sm:w-32" :value="cur + 1" :max="N"></progress>
-            <span class="tabular-nums text-sm text-base-content/60" x-text="(cur + 1) + ' / ' + N"></span>
+            <span class="tabular-nums text-right text-sm text-base-content/60" :style="{ minWidth: 2 * String(N).length + 2 + 'ch' }" x-text="(cur + 1) + ' / ' + N"></span>
           </div>
-          <div class="items-center" :class="N <= 12 ? 'flex' : N <= 25 ? 'hidden sm:flex' : 'hidden'">
+          <div class="items-center touch-pan-y select-none" @pointerdown="_dotX = $event.clientX; _dotDrag = false" @pointermove="dragDots($event)" @pointerup.window="_dotX = null" :class="N <= 12 ? 'flex' : N <= 25 ? 'hidden sm:flex' : 'hidden'">
             <template x-for="(t, i) in R.sentences" :key="t.n">
-              <button class="px-[2px] py-3 sm:px-[3px]" @click="sync(i, 'list')" :aria-label="'Sentence ' + t.n + (i !== cur && linked.has(t.n) ? ', connected' : '')" :aria-current="i === cur ? 'true' : 'false'">
+              <button class="px-[2px] py-3 sm:px-[3px]" @click="tapDot(i, $event)" :aria-label="'Sentence ' + t.n + (i !== cur && linked.has(t.n) ? ', connected' : '')" :aria-current="i === cur ? 'true' : 'false'">
                 <span class="block size-2 sm:size-2.5 rounded-full" :class="i === cur ? 'bg-primary' : linked.has(t.n) ? (t.n < s.n ? 'bg-warning' : 'bg-info') : 'bg-base-300'"></span>
               </button>
             </template>

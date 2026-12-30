@@ -56,6 +56,14 @@ export default async (page) => {
   console.log('CLOSED ' + JSON.stringify(await said()));
   await press(OUT); await press(AT);
   console.log('AGAIN  ' + JSON.stringify(await said()));
+  // PIVOT_EXPLORE=1 opens the pivot's source rows and leaves them in the shot.
+  if (process.env.PIVOT_EXPLORE) {
+    await page.locator('[data-pivot-explore]').click();
+    await page.waitForSelector('[data-sheet="explore"] .tabular-explorer', { timeout: 20000 });
+    await page.waitForTimeout(1200);
+    console.log('EXPLORE ' + JSON.stringify(await page.evaluate(() => document.querySelector('[data-sheet="explore"]').innerText.replace(/\s*\n\s*/g, ' | ').slice(0, 900))));
+    return;
+  }
   // PIVOT_FIELD=rows:0 leaves that field's settings open in the shot.
   if (process.env.PIVOT_FIELD) {
     const field = page.locator(`[data-pivot-open="${process.env.PIVOT_FIELD}"]`);

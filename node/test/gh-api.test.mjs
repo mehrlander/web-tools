@@ -357,7 +357,7 @@ test('rawText reads the raw media type in one call, at a URL of its own', async 
   const asked = [];
   const text = await withFetch(async (url, init) => {
     asked.push([url.replace('https://api.github.com/repos/o/r/', ''), init.headers.Accept]);
-    return typed('application/vnd.github.raw; charset=utf-8', BIG);
+    return rawBody('application/vnd.github.raw; charset=utf-8', BIG);
   }, () => gh.rawText('state/big.json'));
   assert.equal(text, BIG);
   assert.deepEqual(asked, [['contents/state/big.json?ref=main&media=raw', 'application/vnd.github.raw']],
