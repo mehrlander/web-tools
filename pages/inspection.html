@@ -17,20 +17,42 @@
     ?src=owner/repo[@ref]:path   a committed inspection/1 payload, read and saved
                                  through the viewer's token (also #src=)
     #gz=<base64url>              a gzipped payload carried in the link
+    #user-call=owner/repo[@ref]:path
+                                 a pick call, whose saved idea board opens here
     (neither)                    the embedded sample
 
-  A list of runs beside, or over, a strip of their cards, a run's outputs its
-  row's tabs and places in its card (html-style rule 11, linked-swiper's
-  sub-items as places), and under both the selected output with its note. The
-  card's door opens the same cards as a deck, each holding its output. A card
-  is the run's input, scrolled to the passage its output rests on; each turn's
-  label is a badge at the start of its words, and runs of quiet turns, which
-  no output rests on, fold into one row as a diff folds unchanged lines. A
-  move to another output of the run stays on the card: the input glides to
-  that output's passage. Every passage carries its output's number, as on the
-  output's tab, in a disc on its top-left corner that takes no room in the
-  line; the card's own are tinted primary, the others quieter, and a tap on
-  one goes to it. A passage and its tab light together (rule 16).
+  Either address may name a saved idea board (docs/idea-board.md) in place of a
+  payload. It is read as runs, an idea to each, and drawn by the section "idea
+  boards" below: every idea a thumbnail in the list, its sketch on the card, its
+  commentary and the board's brief behind a button each, and the board's own
+  selection as the last card. Its stars and notes are the idea board's own
+  (lib/kits/idea-board-model.js).
+
+  A list beside, or over, a strip of cards (html-style rule 11, linked-swiper),
+  whose door opens the same cards as a deck. What a run's outputs are to each
+  other decides the card:
+
+    records  the payload declares `fields`. A run is one record and its outputs
+             fill its fields, so the list is a row a run and the card holds
+             every field, in the declared order, one with nothing in it saying
+             so. `variants` sets readings of the same record side by side, or
+             under one another where the card is narrow. The input is the
+             record's context: its blocks in order, in one scroll that opens at
+             the block `source.input` names. The payload's `method` and its
+             shared `source`, the instruction word for word, open from a button
+             under the page's header.
+    peers    any other payload whose outputs rest on passages. Each output is
+             an item of its own under its run in the list, and the card holds
+             that one: its words, its passages with a little of what stands
+             around them, its verdict and its note.
+
+  Either way the run's input opens from the button in the card's head: in a
+  column beside the outputs where the card is wide, else as a deck of its own.
+  In it every passage is marked, a peer's with its letter in a disc on the
+  top-left corner that takes no room in the line, and runs of quiet turns,
+  which no output rests on, fold into one row as a diff folds unchanged lines.
+  An output and its passages light together (rule 16); a tap on an output goes
+  to its passage, and one on a passage to its output.
 
   As versions, a run's card is a row of tabs over one pane: an output to a
   tab, first and open, its picture (a sketch or an image) over its words, and
@@ -93,50 +115,43 @@
   })();
 
   const TONE = {
-    success: { btn: 'btn-success', mark: 'bg-success/30', bar: 'bg-success', tag: 'border-success/60 bg-success/35', text: 'text-success' },
-    error: { btn: 'btn-error', mark: 'bg-error/25', bar: 'bg-error', tag: 'border-error/60 bg-error/30', text: 'text-error' },
-    warning: { btn: 'btn-warning', mark: 'bg-warning/40', bar: 'bg-warning', tag: 'border-warning/70 bg-warning/45', text: 'text-warning' },
-    info: { btn: 'btn-info', mark: 'bg-info/25', bar: 'bg-info', tag: 'border-info/60 bg-info/30', text: 'text-info' },
-    neutral: { btn: 'btn-neutral', mark: 'bg-base-content/20', bar: 'bg-base-content/50', tag: 'border-base-300 bg-base-100', text: 'text-base-content/60' },
+    success: { btn: 'btn-success', mark: 'bg-success/30', bar: 'bg-success', tag: 'border-success/60 bg-success/35', text: 'text-success', edge: 'border-success/60' },
+    error: { btn: 'btn-error', mark: 'bg-error/25', bar: 'bg-error', tag: 'border-error/60 bg-error/30', text: 'text-error', edge: 'border-error/60' },
+    warning: { btn: 'btn-warning', mark: 'bg-warning/40', bar: 'bg-warning', tag: 'border-warning/70 bg-warning/45', text: 'text-warning', edge: 'border-warning/60' },
+    info: { btn: 'btn-info', mark: 'bg-info/25', bar: 'bg-info', tag: 'border-info/60 bg-info/30', text: 'text-info', edge: 'border-info/60' },
+    neutral: { btn: 'btn-neutral', mark: 'bg-base-content/20', bar: 'bg-base-content/50', tag: 'border-base-300 bg-base-100', text: 'text-base-content/60', edge: 'border-base-content/30' },
   };
   // A tag's colour: its own tone, else its stance's; any other tag is neutral.
   const STANCE = { like: 'success', dislike: 'error' };
   const toneOf = o => P.tagOf[o.tag]?.tone || STANCE[o.tag];
   const hueOf = o => TONE[toneOf(o)] && toneOf(o) !== 'neutral' ? toneOf(o) : 'base-content';
   // A passage's fill, in its output's tag's tone (hueOf), by its place in its
-  // output (adopt) and whose it is: the card's own output's deeper, another's
-  // lighter; the own output's number disc is primary (badgeTone). An output's
-  // only passage and the first of several are filled; the first of several and
-  // each later one carry a line at the foot, so a later one is the line alone.
-  // A passage under the pointer, and its counterparts, deepen (data-hot).
-  const fillOf = (mine, role, c) => {
-    const [f, h, g, l] = mine ? [40, 55, 20, 100] : [25, 38, 15, 70];
-    const line = `shadow-[inset_0_-1.5px_0_color-mix(in_oklab,var(--color-${c})_${l}%,transparent)]`;
-    return role === 'again' ? `bg-transparent data-hot:bg-${c}/${g} ${line}` : `bg-${c}/${f} data-hot:bg-${c}/${h}${role === 'first' ? ' ' + line : ''}`;
+  // output (adopt). An output's only passage and the first of several are
+  // filled; the first of several and each later one carry a line at the foot,
+  // so a later one is the line alone. The picked output's passages (data-cur),
+  // and those under the pointer with their counterparts (data-hot), deepen.
+  const fillOf = (role, c) => {
+    const line = `shadow-[inset_0_-1.5px_0_color-mix(in_oklab,var(--color-${c})_80%,transparent)]`;
+    return role === 'again' ? `bg-transparent data-hot:bg-${c}/20 data-cur:bg-${c}/20 ${line}` : `bg-${c}/25 data-hot:bg-${c}/55 data-cur:bg-${c}/55${role === 'first' ? ' ' + line : ''}`;
   };
-  // A passage's number: a 14px disc on its top-left corner, out of the line,
-  // between the caps under it and the line over it. The input pane's leading
-  // (INPUT) and the gap between turns (TURN.gap) leave it that room, in the
-  // strip and in the deck.
+  // An output's letter. On a passage it is a 14px disc on the top-left corner,
+  // out of the line, between the caps under it and the line over it: the input's
+  // leading (INPUT) and the gap between turns (TURN.gap) leave it that room.
   // Its tap area reaches past it, over the words it stands by.
   const BADGE = 'relative before:absolute before:-inset-x-2 before:-inset-y-3 grid h-3.5 min-w-3.5 cursor-pointer place-items-center rounded-full border px-[2px] font-mono text-[11px] leading-none font-semibold tabular-nums';
   const DISCS = 'absolute -top-[9px] -left-[9px] flex gap-px select-none';
   const INPUT = { strip: 'leading-7.5', deck: 'leading-8.5' };
-  // A turn: its label's number, bold in the folds' grey at three quarters of
-  // the words' size, raised to sit centred on their capitals, 6px before
-  // them, the whole label in its tip; a disc of a passage that starts the
-  // words sits close over the number's corner. Turns are parted by a gap; a
-  // run of quiet ones is a fold, an outlined tag and a dashed rule, that opens
-  // in place.
-  // A turn's tag: the number its label ends with, else the whole label.
-  const turnNo = b => (b.label || b.id).match(/(\d+)$/)?.[1] ?? (b.label || b.id);
+  // A turn: its label, on a line of its own over long turns and starting the
+  // words of short ones. Turns are parted by a gap; a run of quiet ones is a
+  // fold, an outlined tag and a dashed rule, that opens in place.
   // An output resting on passages is lettered, since its passages' turns are
   // numbered; a version keeps its number.
   const letter = j => (j > 25 ? String.fromCharCode(96 + Math.floor(j / 26)) : '') + String.fromCharCode(97 + j % 26);
   const markOf = (r, o) => P.versions ? r.outputs.indexOf(o) + 1 : letter(r.outputs.indexOf(o));
   const TURN = {
     gap: 'space-y-2',
-    badge: 'inline-block relative -top-[0.18em] mr-1.5 text-[0.75em] font-bold tabular-nums text-base-content/80',
+    over: 'text-sm leading-6 font-semibold tabular-nums text-base-content/65',
+    lead: 'mr-2 text-sm font-semibold tabular-nums text-base-content/65',
     fold: 'group flex w-full cursor-pointer items-center gap-1.5',
     chip: 'inline-flex shrink-0 items-center gap-1 rounded-sm border border-base-content/30 h-[18px] px-1.5 text-xs leading-none font-medium tabular-nums text-base-content/80 group-hover:border-base-content/60 group-hover:text-base-content',
     rule: 'flex-1 border-t border-dashed border-base-content/25 group-hover:border-base-content/50',
@@ -148,7 +163,8 @@
   const HOT = ['ring-1', 'ring-primary'];
 
   // ── the payload ─────────────────────────────────────────────────────────
-  const srcSpec = window.UrlParams.get('src') || '';
+  const callSpec = window.UrlParams.get('user-call') || '';
+  const srcSpec = callSpec ? '' : window.UrlParams.get('src') || window.UrlParams.get('gh') || '';
   const gz = window.UrlParams.get('gz') || '';
   const src = srcSpec ? window.RepoAddress.parse(srcSpec) : null;
   const S = { p: null, err: '', saving: false, saveErr: '', readErr: '', keepErr: '', savedAt: 0, savedN: 0, target: null };
@@ -171,11 +187,12 @@
   function adopt(p) {
     // Versions: no output rests on a passage, so each is a whole text, such
     // as a rewrite of its input, and the card shows them side by side.
-    p.versions = p.runs.every(r => r.outputs.every(o => !o.anchor && !o.anchors?.length));
+    p.versions = !p.fields?.length && p.runs.every(r => r.outputs.every(o => !o.anchor && !o.anchors?.length));
     for (const r of p.runs) {
       // A run's own input is optional. As versions the shared one stands
       // alone; with passages, a run without its own rests on the shared one.
-      r.source ||= (!p.versions && p.source) || { blocks: [] };
+      // A record never does: there the shared one is the instruction.
+      r.source ||= (!p.versions && !p.fields?.length && p.source) || { blocks: [] };
       for (const o of r.outputs) o.picture = pictureOf(o);
       r.blockOf = Object.fromEntries(r.source.blocks.map(b => [b.id, b]));
       const order = Object.fromEntries(r.source.blocks.map((b, i) => [b.id, i]));
@@ -194,10 +211,28 @@
         // A passage's place in its output: alone, first of several, or later.
         o.spans.forEach((s, i) => { s.role = o.spans.length === 1 ? 'single' : i ? 'again' : 'first'; });
       }
+      // The whole blocks an output points at. One resting on more than half of
+      // the input, or on part of an input of two blocks, points at none, and
+      // the block that is a context's input says nothing by itself.
+      const all = r.source.blocks.length;
+      for (const o of r.outputs) {
+        const whole = [...new Set((o.anchors || (o.anchor ? [o.anchor] : [])).filter(a => r.blockOf[a.block] && !Number.isInteger(a.start)).map(a => a.block))];
+        o.blocks = all > 2 && whole.length <= all / 2 && whole.some(b => b !== r.source.input) ? whole : [];
+      }
+      // Labels stand over the turns where there are few, or they run long.
+      r.over = all <= 4 || r.source.blocks.reduce((n, b) => n + b.text.length, 0) / all > 150;
       // The blocks some output rests on, with a span or as a whole; the
       // rest are quiet.
       r.loud = new Set(r.outputs.flatMap(o => (o.anchors || (o.anchor ? [o.anchor] : [])).map(a => a.block)));
     }
+    // Records: an output fills the field it names, or the one its tag does. A
+    // field in use that is not declared stands after those that are.
+    if (p.fields?.length) {
+      for (const r of p.runs) for (const o of r.outputs) {
+        o.in = o.field ?? o.tag ?? '';
+        if (!p.fields.some(f => f.field === o.in)) p.fields.push({ field: o.in, label: (p.tags || []).find(t => t.tag === o.in)?.label || o.in || 'Other' });
+      }
+    } else p.fields = null;
     // Shared assignments: as versions, every run holds the same outputs by id,
     // each an assignment every run took. Named by its id, asked by its title.
     const sig = r => r.outputs.map(o => o.id).sort().join('\n');
@@ -206,16 +241,17 @@
       : null;
     p.verdictOf = Object.fromEntries((p.verdicts || []).map(v => [v.verdict, v]));
     p.tagOf = Object.fromEntries((p.tags || []).map(t => [t.tag, t]));
-    // The tags' one width, so every output's text starts at one edge (rule 15).
-    p.tagCh = Math.max(0, ...p.runs.flatMap(r => r.outputs.map(o => (p.tagOf[o.tag]?.label || o.tag || '').length)));
-    // Whether any output has flair, which then shares the note's row.
-    p.flairy = p.runs.some(r => r.outputs.some(o => o.flair?.length));
     // Groups: a run's badge in its group's colour and icon, and a filter over
     // the list. A run without its own model takes the payload's.
     p.groupOf = Object.fromEntries((p.groups || []).map(g => [g.id, g]));
     for (const r of p.runs) r.model ||= p.model || '';
     return p;
   }
+
+  // An idea board as runs, one to an idea: its sketch is the run's one output,
+  // its kind the run's meta. The rest of the board stays with it.
+  const boardRuns = B => ({ title: B.title, question: B.subject, board: B, runs: B.ideas.map(d => ({ id: String(d.n), idea: d, title: d.title, meta: d.kind,
+    outputs: [{ id: 'sketch', title: 'Sketch ' + d.n, text: window.IdeaBoardModel.commentary(d), sketch: d.sketch }] })) });
 
   function targetOf(p) {
     const a = p.answers && window.RepoAddress.parse(p.answers);
@@ -272,24 +308,37 @@
   const same = (a, b) => (a?.verdict || '') === (b?.verdict || '') && (a?.note || '').trim() === (b?.note || '').trim();
   const dirtyKeys = () => [...cur.keys()].filter(k => !same(cur.get(k), saved.get(k)));
 
+  // The pick call a board was opened on, or null.
+  let CALL = null;
   try {
     await window.GH.job('Inspection: read the payload', 'arrival', async () => {
-      if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
+      const kits = async () => { for (const k of ['kits/call-marks.js', 'kits/idea-board-model.js']) await window.gh.load(k); await window.IdeaBoardModel.load(); };
+      if (callSpec) { await kits(); CALL = await window.IdeaBoardModel.openCall(callSpec); S.p = await window.IdeaBoardModel.readAt(CALL.board); }
+      else if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
       else if (src) S.p = JSON.parse((await client(src).get(src.path)).text);
       else if (srcSpec) throw new Error('the link names no file: ' + srcSpec);
       else S.p = SAMPLE;
+      if (Array.isArray(S.p?.ideas) && S.p.selection) {
+        await kits();
+        // The splitter is loaded before the list is attached, which draws one only then.
+        await window.gh.load('kits/drag-splitter.js');
+        S.p = boardRuns(window.IdeaBoardModel.read(S.p));
+        return;
+      }
       // Its producer, in mehrlander/home, still writes `kind`.
       if ((S.p?.schema ?? S.p?.kind) !== 'inspection/1') throw new Error('not an inspection/1 payload');
     });
     if (S.p.runs.some(r => r.outputs.some(o => typeof o.sketch === 'string' && o.sketch.trim() && !isSvg(o.sketch))))
       await window.markdownHtml.load().catch(e => window.__note?.(e, { where: WHERE, why: 'An HTML picture is left out' }));
     adopt(S.p);
-    S.target = targetOf(S.p);
-    await window.GH.job('Inspection: read the answers', 'arrival', readAnswers);
-    for (const [k, v] of Object.entries(draft())) cur.set(k, v);
+    if (!S.p.board) {
+      S.target = targetOf(S.p);
+      await window.GH.job('Inspection: read the answers', 'arrival', readAnswers);
+      for (const [k, v] of Object.entries(draft())) cur.set(k, v);
+    }
   } catch (e) {
     S.p = null;
-    S.err = src ? 'Could not read ' + srcSpec + ': ' + whyNot(e) : 'Could not read the payload: ' + window.GH.why(e);
+    S.err = callSpec ? e.message : src ? 'Could not read ' + srcSpec + ': ' + whyNot(e) : 'Could not read the payload: ' + window.GH.why(e);
     window.__note?.(e, { where: WHERE, why: 'The payload is not shown' });
   }
 
@@ -302,7 +351,9 @@
   // The groups the filter holds open; none open shows every run.
   const GROUPS = new Set();
   const shown = () => runs().filter(r => !GROUPS.size || GROUPS.has(r.group));
-  const ids = () => [...(shared ? [SHARED] : []), ...shown().map(r => r.id)];
+  // An idea board's own selection, its last row and card.
+  const BOARD = P?.board || null, PROPOSED = '#proposed';
+  const ids = () => [...(shared ? [SHARED] : []), ...shown().map(r => r.id), ...(BOARD ? [PROPOSED] : [])];
   // A group's colour: the payload names a daisyUI one, drawn in a Tailwind
   // shade that reads on white and stands apart from the others, which the
   // theme's own pale info and success do not. The icon's tip is its label.
@@ -310,21 +361,19 @@
   const groupIcon = (g, cls = '') => `<i class="ph-fill ${esc(g.icon || 'ph-circle')} ${HUES[g.color] || 'text-base-content/60'} ${cls}"
     data-title-tip="${esc(g.label || g.id)}" aria-label="${esc(g.label || g.id)}"></i>`;
   const runOf = id => P.runs.find(r => r.id === id);
-  const sharedName = () => ORIG ? ORIG.label || 'Original' : 'Shared input';
+  const sharedName = () => BOARD ? 'Proposed' : ORIG ? ORIG.label || 'Original' : 'Shared input';
   // The open one of the shared assignments, from #asg= or the first.
   const ASSIGNED = P?.assignments || null;
   let A = ASSIGNED && (ASSIGNED.find(a => a.id === window.UrlParams.get('asg')) || ASSIGNED[0]);
   const outOf = (run, out) => runOf(run)?.outputs.find(o => o.id === out) || null;
   const tone = v => TONE[P.verdictOf[v]?.tone] || TONE.neutral;
-  // A badge's colours: primary on the card's own output, as its tab and the
-  // head's pill are, else its verdict's, as the stance tag takes its stance's.
-  // A later passage's badge is the same colour in outline.
-  const badgeTone = (run, out, own, role) => {
-    const v = !own && stateOf(keyOf(run, out)).verdict;
-    if (role === 'again') return own ? 'border-primary bg-base-100 text-primary'
-      : v ? tone(v).tag.split(' ')[0] + ' bg-base-100 text-base-content' : 'border-base-content/50 bg-base-100 text-base-content/75';
-    if (own) return 'border-primary bg-primary text-primary-content';
-    return v ? tone(v).tag + ' text-base-content' : 'border-transparent bg-base-content/55 text-base-100';
+  // A badge's colours: primary on the picked output, as its tab is, else its
+  // verdict's. A later passage's badge is the same colour in outline.
+  const badgeCls = (run, out, role) => {
+    const v = stateOf(keyOf(run, out)).verdict;
+    return BADGE + ' ' + (role === 'again'
+      ? `${v ? tone(v).tag.split(' ')[0] + ' text-base-content' : 'border-base-content/50 text-base-content/75'} bg-base-100 data-cur:border-primary data-cur:text-primary`
+      : `${v ? tone(v).tag + ' text-base-content' : 'border-transparent bg-base-content/55 text-base-100'} data-cur:border-primary data-cur:bg-primary data-cur:text-primary-content`);
   };
   // Verdicts are optional: without them an output takes a note alone. The
   // list and the heading count none of them.
@@ -341,6 +390,7 @@
   // title (its meta in the tip) and its outputs' tabs (the kit draws them in
   // data-ls-tabs).
   function rowHTML(r) {
+    if (BOARD) return ideaRowHTML(r);
     if (r === SHARED) return `<div role="option" tabindex="-1" data-run="${SHARED}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
       <i class="ph ph-file-text shrink-0 text-base-content/60"></i><span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(ORIG ? 'The text every version starts from' : P.source.blocks.map(b => b.label || b.id).join(' · '))}">${esc(sharedName())}</span>${TEXTS && P.baseline ? pinHTML('') : ''}</div>`;
@@ -351,87 +401,139 @@
       ${g ? groupIcon(g, 'shrink-0') : ''}<span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span>${TEXTS ? pinHTML(r.id) : ''}</div>`;
   }
 
-  // The tag starts the statement's first line, so a narrow panel's wrapped
-  // lines return to its left edge; a wide one hangs the statement beside it.
-  function tagHTML(o, big) {
+  // An output's tag, in its tone.
+  function tagHTML(o) {
     if (!o.tag) return '';
-    const t = P.tagOf[o.tag] || { label: o.tag }, tn = TONE[toneOf(o)] || TONE.neutral;
-    // A tag with an icon is the icon alone, filled in its tone; its tip names it.
-    if (t.icon) return `<span class="mr-1.5 inline-flex shrink-0 align-[-0.15em] @lg:mr-0 @lg:h-[1lh] @lg:items-center" data-title-tip="${esc(t.label || o.tag)}">`
-      + `<i class="ph-fill ${esc(t.icon)} ${tn.text} text-[1.15em]"></i></span>`;
-    return `<span class="badge badge-sm ${tn.tag} mr-2 @lg:mr-0 ${big ? '@lg:mt-1.5' : '@lg:mt-1'} shrink-0 justify-start gap-1 font-normal" style="min-width:calc(${P.tagCh}ch + 1.75rem)">${esc(t.label || o.tag)}</span>`;
+    const t = P.tagOf[o.tag] || {}, tn = TONE[toneOf(o)] || TONE.neutral;
+    return `<span class="mr-2 inline-flex items-center gap-1 rounded-sm border px-1.5 text-sm leading-6 font-medium ${tn.tag}">${t.icon
+      ? `<i class="ph-fill ${esc(t.icon)}"></i>` : ''}${esc(t.label || o.tag)}</span>`;
   }
 
   // A passage's tip: its outputs' numbers, stances and first words.
   const opening = s => s.length > 72 ? s.slice(0, 72).replace(/\s+\S*$/, '') + '…' : s;
   function tipOf(r, on) {
-    const name = o => [markOf(r, o), o.tag && (P.tagOf[o.tag]?.label || o.tag)].filter(Boolean).join(' · ');
-    if (on.length === 1) return ` data-title-tip-lead="Output ${esc(name(on[0]))}" data-title-tip="${esc(opening(on[0].text))}"`;
+    const name = o => [P.fields ? P.fields.find(f => f.field === o.in).label : markOf(r, o), o.tag !== o.in && o.tag && (P.tagOf[o.tag]?.label || o.tag)].filter(Boolean).join(' · ');
+    if (on.length === 1) return ` data-title-tip-lead="${esc(P.fields ? name(on[0]) : 'Output ' + name(on[0]))}" data-title-tip="${esc(opening(on[0].text))}"`;
     return ` data-title-tip="${esc(on.map(o => `${name(o)}: ${opening(o.text)}`).join('\n'))}"`;
   }
 
-  // The output's flair, the verdict buttons where the payload has verdicts,
-  // and the note, on one row; the note drops to its own line when the row
-  // leaves it too little. Under both panes the row stands beside the words
-  // once there is room, as wide for every output (rule 15).
-  function controls(r, o, under) {
+  // The output's flair and, where the payload has verdicts, their buttons.
+  function marksHTML(r, o) {
     const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
-    const beside = !under ? '' : (judged ? P.flairy ? '@3xl:w-[34rem]' : '@3xl:w-[28rem]' : P.flairy ? '@3xl:w-96' : '@3xl:w-80') + ' @3xl:flex-none';
-    return `<div class="flex flex-wrap items-center gap-2 ${under ? beside : ''}">
-      ${flair ? `<span class="flex shrink-0 gap-1">${flair}</span>` : ''}
+    return `${flair ? `<span class="flex shrink-0 gap-1">${flair}</span>` : ''}
       ${judged ? `<div class="join shrink-0" role="radiogroup" aria-label="Verdict">${P.verdicts.map(v => {
         const on = s.verdict === v.verdict;
         return `<button type="button" role="radio" aria-checked="${on}" data-verdict="${esc(v.verdict)}" data-title-tip="${esc(v.gloss || v.label)}"
           class="btn btn-sm join-item gap-1 ${P.versions ? 'px-1.5' : 'px-2.5'} ${on ? tone(v.verdict).btn : 'border-base-300 bg-base-100 font-normal'}">${v.icon ? `<i class="ph ${esc(v.icon)}"></i>` : ''}${esc(v.label || v.verdict)}</button>`;
-      }).join('')}</div>` : ''}
-      <input data-note value="${esc(s.note)}" placeholder="Note" aria-label="Note" class="input input-sm min-w-0 flex-1 basis-40 max-sm:text-base">
-    </div>`;
+      }).join('')}</div>` : ''}`;
   }
+  // Those and the note, on one row; the note drops to its own line when the row
+  // leaves it too little.
+  const controls = (r, o) => `<div class="flex flex-wrap items-center gap-2">
+      ${marksHTML(r, o)}
+      <input data-note value="${esc(stateOf(keyOf(r.id, o.id)).note)}" placeholder="Note" aria-label="Note" class="input input-sm min-w-0 flex-1 basis-40 max-sm:text-base">
+    </div>`;
 
   // A block's text with each anchored span marked; overlapping spans split
   // into runs that carry every output resting on them. A passage's opening
-  // run carries its output's number. A run the card's own output rests on
-  // takes the deeper fill and that output's place and tone; any other run
-  // takes the most prominent place among the outputs on it, and the tone of
-  // the output that holds it. The own output's first
-  // passage's opening run is data-first, where place() scrolls.
-  function marked(r, b, own) {
+  // run carries its output's letter. A run takes the most prominent place
+  // among the outputs on it, and the tone of the output that holds it.
+  function marked(r, b) {
     const spans = r.outputs.flatMap(o => o.spans.filter(s => s.block === b.id).map(s => ({ o, at: s.at, role: s.role })));
-    const first = own?.spans[0];
     const cuts = [...new Set([0, b.text.length, ...spans.flatMap(s => s.at)])].sort((x, y) => x - y);
     let h = '';
     for (let i = 0; i + 1 < cuts.length; i++) {
       const [a, z] = [cuts[i], cuts[i + 1]], over = spans.filter(s => s.at[0] <= a && s.at[1] >= z), on = [...new Set(over.map(s => s.o))];
       const t = esc(b.text.slice(a, z));
       if (!on.length) { h += t; continue; }
-      const mine = !!own && on.includes(own);
-      const pick = mine ? over.filter(s => s.o === own) : over;
-      const role = ['first', 'single', 'again'].find(x => pick.some(s => s.role === x));
-      const hue = hueOf(pick.find(s => s.role === role).o);
-      const top = mine && first.block === b.id && first.at[0] === a;
-      const nums = spans.filter(s => s.at[0] === a).map(({ o, role }) =>
-        `<span data-badge="${esc(o.id)}" data-role="${role}" class="${BADGE} ${badgeTone(r.id, o.id, o === own, role)}">${markOf(r, o)}</span>`).join('');
-      h += `<mark data-run="${esc(r.id)}" data-outs="${esc(on.map(o => o.id).join(' '))}"${mine ? ' data-cur' : ''}${top ? ' data-first' : ''}${tipOf(r, on)} tabindex="-1"`
-        + ` class="${!mine || on.length > 1 ? 'cursor-pointer ' : ''}relative ${role === 'again' ? '' : 'rounded-sm '}text-inherit box-decoration-clone ${fillOf(mine, role, hue)}">${nums && `<span class="${DISCS}">${nums}</span>`}${t}</mark>`;
+      const role = ['first', 'single', 'again'].find(x => over.some(s => s.role === x));
+      const hue = hueOf(over.find(s => s.role === role).o);
+      const nums = P.fields ? '' : spans.filter(s => s.at[0] === a).map(({ o, role }) =>
+        `<span data-badge="${esc(o.id)}" data-role="${role}" class="${badgeCls(r.id, o.id, role)}">${markOf(r, o)}</span>`).join('');
+      h += `<mark data-run="${esc(r.id)}" data-outs="${esc(on.map(o => o.id).join(' '))}"${tipOf(r, on)} tabindex="-1"`
+        + ` class="cursor-pointer relative ${role === 'again' ? '' : 'rounded-sm '}text-inherit box-decoration-clone ${fillOf(role, hue)}">${nums && `<span class="${DISCS}">${nums}</span>`}${t}</mark>`;
     }
     return h;
   }
+  const rests = o => o.spans.length || o.blocks.length;
+  const infoHTML = o => o.note ? ` <i class="ph ph-info cursor-pointer align-[-0.125em] font-normal text-base-content/50" data-title-tip-lead="Producer's note" data-title-tip="${esc(o.note)}"></i>` : '';
+  // The button to an output's passage in the input, for a reader on the keys.
+  const gotoHTML = o => !rests(o) ? '' : `<button type="button" data-goto aria-label="Show in ${esc(INPUT_NAME)}" data-title-tip="Show in ${esc(INPUT_NAME)}"
+      class="btn btn-ghost btn-xs btn-square pointer-coarse:btn-sm text-base-content/50 hover:text-primary"><i class="ph ph-file-text text-base"></i></button>`;
 
-  // An output: its number, as on its passages and its tab, its tag, its
-  // words, the producer's note from an icon after the words, and its flair
-  // with the owner's controls. The words fit, up to a few lines that then scroll,
-  // so the input gives up no more room than an output needs. Under the panes
-  // (under) the controls stand beside the words when there is room.
-  function outHTML(r, o, big, under) {
-    const num = `<span class="mr-1.5 inline-flex shrink-0 align-[0.1em] @lg:mr-0 @lg:h-[1lh] @lg:items-center">`
-      + `<span class="badge badge-primary badge-sm px-1.5 font-mono font-medium tabular-nums">${markOf(r, o)}</span></span>`;
-    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="flex flex-col gap-2 ${under ? '@3xl:flex-row @3xl:items-start @3xl:gap-4' : ''}">
-        <div data-words class="max-h-[4lh] min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] data-more:mask-b-from-75% ${under ? '@3xl:flex-1' : 'max-sm:max-h-[6lh]'}">
-          <p class="font-semibold @lg:flex @lg:items-start @lg:gap-2">${num}${tagHTML(o, big)}<span class="@lg:min-w-0">${esc(o.text)}${o.note
-            ? ` <i class="ph ph-info cursor-pointer align-[-0.125em] font-normal text-base-content/50" data-title-tip-lead="Producer's note" data-title-tip="${esc(o.note)}"></i>` : ''}</span></p>
+  // ── records ─────────────────────────────────────────────────────────────
+  // One entry of a field: its words, each passage it rests on in quotes, its
+  // flair and verdict. Words that only repeat its tag or its field give way to
+  // the passage. The note field opens from the pencil, and stands open once it
+  // holds something.
+  const noting = new Set();
+  function entryHTML(r, o, many) {
+    const k = keyOf(r.id, o.id), s = stateOf(k), tag = P.tagOf[o.tag]?.label || o.tag;
+    const quotes = o.spans.map(p => r.blockOf[p.block].text.slice(...p.at)).filter(q => q !== o.text);
+    const said = !(quotes.length && [tag, P.fields.find(f => f.field === o.in).label].includes(o.text)), open = noting.has(k) || !!s.note?.trim(), marks = marksHTML(r, o).trim();
+    const words = 'whitespace-pre-wrap [overflow-wrap:anywhere]';
+    return `<article data-item="${esc(k)}" data-output="${esc(o.id)}" class="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5 py-0.5 data-hot:bg-base-200 data-cur:bg-primary/10${rests(o) ? ' cursor-pointer' : ''}">
+        ${many ? '<span aria-hidden="true" class="flex-none text-base-content/50">•</span>' : ''}
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          ${said ? `<p class="${words}">${o.tag !== o.in ? tagHTML(o) : ''}${esc(o.text)}${infoHTML(o)}</p>` : ''}
+          ${quotes.map((q, i) => `<blockquote class="${words} ${said ? `border-l-3 pl-2.5 text-base-content/70 ${(TONE[toneOf(o)] || TONE.neutral).edge}` : ''}">“${esc(q)}”${said || i ? '' : infoHTML(o)}</blockquote>`).join('')}
+          ${marks ? `<div class="flex flex-wrap items-center gap-2 py-0.5">${marks}</div>` : ''}
+          <input data-note value="${esc(s.note)}" placeholder="Note" aria-label="Note" class="input input-sm w-full max-sm:text-base${open ? '' : ' hidden'}">
         </div>
-        ${controls(r, o, under)}
-      </div>`;
+        <span class="flex h-[1lh] flex-none items-center">${gotoHTML(o)}<button type="button" data-noting aria-label="Note" aria-expanded="${open}" data-title-tip="Note"
+          class="btn btn-ghost btn-xs btn-square pointer-coarse:btn-sm text-base-content/50 hover:text-primary aria-expanded:text-primary"><i class="ph ph-note-pencil text-base"></i></button></span>
+      </article>`;
+  }
+  // A record: its fields down, its variants across. Entries of no variant in
+  // a payload that has them stand over the variants of their field.
+  const VARIANTS = P?.fields && P.variants?.length ? P.variants : null;
+  const VHUE = ['text-base-content/65', 'text-primary', 'text-secondary', 'text-accent'];
+  function recordHTML(r, pad) {
+    const list = os => os.length ? `<div class="flex flex-col gap-1">${os.map(o => entryHTML(r, o, os.length > 1)).join('')}</div>` : '<p class="py-0.5 text-base-content/45">none</p>';
+    const vname = (v, i, cls = '') => `<p class="text-sm leading-6 font-semibold ${VHUE[i % VHUE.length]} ${cls}">${esc(v.label || v.variant)}</p>`;
+    const across = '@2xl:flex @2xl:gap-6', cell = 'min-w-0 @2xl:flex-1 @2xl:basis-0';
+    const cols = VARIANTS ? `<div class="sticky top-0 z-10 hidden border-b border-base-300 bg-base-200 ${pad} py-1 @2xl:flex @2xl:gap-6"><span class="w-32 flex-none"></span>${VARIANTS.map((v, i) => vname(v, i, 'flex-1 basis-0')).join('')}</div>` : '';
+    return cols + P.fields.map(f => {
+      const os = r.outputs.filter(o => o.in === f.field), vs = v => os.filter(o => o.variant === v.variant);
+      const whole = VARIANTS ? os.filter(o => !VARIANTS.some(v => v.variant === o.variant)) : os;
+      return `<section data-field="${esc(f.field)}" aria-label="${esc(f.label || f.field)}" class="border-b border-base-200 ${pad} py-2.5 ${across}">
+          <h4 class="pb-0.5 text-sm leading-6 font-semibold ${VARIANTS ? 'text-base-content' : 'text-base-content/65'} @2xl:w-32 @2xl:flex-none @2xl:pt-1">${esc(f.label || f.field)}</h4>
+          ${!VARIANTS || whole.length ? `<div class="${cell}">${list(whole)}</div>` : `<div class="flex min-w-0 flex-1 flex-col gap-2 @2xl:flex-row @2xl:gap-6">${VARIANTS.map((v, i) =>
+            `<div class="${cell}">${vname(v, i, '@2xl:hidden')}${list(vs(v))}</div>`).join('')}</div>`}</section>`;
+    }).join('');
+  }
+
+  // ── peers ───────────────────────────────────────────────────────────────
+  // An output's passages in one block, marked, each with up to AROUND
+  // characters of the block to either side; a gap between two is an ellipsis.
+  const AROUND = 200;
+  function excerptHTML(r, o, b) {
+    const T = b.text, spans = o.spans.filter(s => s.block === b.id);
+    const from = i => { const m = i > AROUND ? T.slice(i - AROUND, i).search(/\s/) : -1; return i <= AROUND ? 0 : m < 0 ? i : i - AROUND + m + 1; };
+    const to = i => { if (T.length - i <= AROUND) return T.length; const m = T.slice(i, i + AROUND).search(/\s\S*$/); return m < 0 ? i : i + m; };
+    const wins = spans.length ? spans.reduce((w, s) => {
+      const [a, z] = [from(s.at[0]), to(s.at[1])], last = w[w.length - 1];
+      if (last && a <= last.z) { last.z = Math.max(last.z, z); last.spans.push(s); } else w.push({ a, z, spans: [s] });
+      return w;
+    }, []) : [{ a: 0, z: to(AROUND), spans: [] }];
+    const mark = s => `<mark data-run="${esc(r.id)}" data-outs="${esc(o.id)}" class="cursor-pointer rounded-sm text-inherit box-decoration-clone ${fillOf('single', hueOf(o))}">${esc(T.slice(...s.at))}</mark>`;
+    const text = wins.map(w => {
+      let h = '', at = w.a;
+      for (const s of w.spans) { h += esc(T.slice(at, s.at[0])) + mark(s); at = s.at[1]; }
+      return h + esc(T.slice(at, w.z));
+    }).join(' … ');
+    return (wins[0].a ? '…\u00a0' : '') + text + (wins[wins.length - 1].z < T.length ? '\u00a0…' : '');
+  }
+  function peerHTML(r, o, pad) {
+    if (!o) return `<p class="${pad} py-3 text-base-content/60">No outputs.</p>`;
+    const label = P.tagOf[o.tag]?.label || o.tag, on = [...new Set([...o.spans.map(s => s.block), ...o.blocks])];
+    return `<article data-item="${esc(keyOf(r.id, o.id))}" data-output="${esc(o.id)}" class="flex flex-col gap-3 ${pad} py-3">
+        <p class="font-semibold whitespace-pre-wrap [overflow-wrap:anywhere]">${tagHTML(o)}${o.text === label ? '' : esc(o.text)}${infoHTML(o)}</p>
+        ${on.map(id => { const b = r.blockOf[id]; return `<div>
+          <p class="flex items-center gap-1 text-sm font-semibold text-base-content/65">${esc(b.label || b.id)}${gotoHTML(o)}</p>
+          <p class="whitespace-pre-wrap [overflow-wrap:anywhere] text-base-content/80">${excerptHTML(r, o, b)}</p></div>`; }).join('')}
+        ${controls(r, o)}
+      </article>`;
   }
 
   // A run of quiet turns as one row: its first and last labels, as "Turns
@@ -443,63 +545,91 @@
   };
   // The open folds, by run and first block, kept through redraws.
   const opened = new Set();
-  const turnHTML = (r, b, own, pad) => `
-      <section data-block="${esc(b.id)}" class="${pad}">
-        <p class="whitespace-pre-wrap [overflow-wrap:anywhere]"><span class="${TURN.badge}" data-title-tip="${esc(b.label || b.id)}">${esc(turnNo(b))}</span>${marked(r, b, own)}</p>
+  function turnHTML(r, b, pad) {
+    const on = r.outputs.filter(o => o.blocks.includes(b.id));
+    const label = `<span class="${r.over ? TURN.over : TURN.lead}">${esc(b.label || b.id)}</span>`;
+    // The block a context is there for, among those around it.
+    const mine = r.source.input === b.id;
+    const tag = mine ? `<span class="mr-1.5 badge badge-primary badge-sm font-medium">${esc(P.labels?.input || 'Input')}</span>` : '';
+    return `<section data-block="${esc(b.id)}"${mine ? ' data-at-input' : ''}${on.length ? ` data-run="${esc(r.id)}" data-outs="${esc(on.map(o => o.id).join(' '))}"` : ''} class="${pad} ${mine ? 'border-l-3 border-primary' : r.source.input ? 'border-l-3 border-transparent text-base-content/70' : ''}${on.length ? ' cursor-pointer data-hot:bg-base-200/70 data-cur:bg-primary/10' : ''}">
+        ${r.over ? tag + label : ''}<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${r.over ? '' : tag + label}${marked(r, b)}</p>
       </section>`;
+  }
   // A run's turns, each run of two or more quiet ones folded unless opened.
-  function turnsHTML(r, own, pad) {
+  function turnsHTML(r, pad) {
     let h = '', quiet = [];
     const flush = () => {
       if (quiet.length > 1 && !opened.has(r.id + '|' + quiet[0].id))
         h += `<div class="${pad}"><button type="button" data-fold="${esc(quiet[0].id)}" class="${TURN.fold}"><span class="${TURN.chip}"><i class="ph ph-caret-down"></i>${esc(rangeOf(quiet))}</span><span class="${TURN.rule}"></span></button></div>`;
-      else h += quiet.map(b => turnHTML(r, b, own, pad)).join('');
+      else h += quiet.map(b => turnHTML(r, b, pad)).join('');
       quiet = [];
     };
     for (const b of r.source.blocks) {
-      if (!r.loud.has(b.id)) { quiet.push(b); continue; }
+      // A record's context is read as it ran, so none of it folds.
+      if (!P.fields && !r.loud.has(b.id)) { quiet.push(b); continue; }
       flush();
-      h += turnHTML(r, b, own, pad);
+      h += turnHTML(r, b, pad);
     }
     flush();
     return h;
   }
 
-  // A card: the run's input, and in the deck the output under it on a panel
-  // of its own; in the strip the output stands under both panes (paintOut).
-  // place() scrolls the input to the output's passage.
+  // The input's name, and whether its column is open: from the button in a
+  // card's head, and until that is used, where a record has one reading, whose
+  // words then stand beside what they came from.
+  const INPUT_NAME = P?.labels?.context || (P?.fields ? 'Context' : 'Input'), OUTPUT_NAME = P?.labels?.outputs || 'Output';
+  let IN = null;
+  const inOpen = () => IN ?? !!(P.fields && !VARIANTS);
+  const factsOf = r => [P.groupOf[r.group]?.label, r.meta, r.model].filter(Boolean).join(' · ');
+  const inputHTML = (r, big) => `<div class="${big ? INPUT.deck : INPUT.strip} ${TURN.gap} py-2">${turnsHTML(r, big ? 'px-4' : 'px-3.5') || `<p class="${big ? 'px-4' : 'px-3.5'} text-base-content/60">None</p>`}</div>`;
+  const inPane = (r, big) => !inOpen() ? '' : `<h3 data-part class="sticky top-0 z-10 flex flex-wrap items-baseline gap-x-2 border-b border-base-300 bg-base-200 ${big ? 'px-4' : 'px-3.5'} py-1 text-sm leading-6 font-semibold">${esc(INPUT_NAME)}
+      <span class="font-normal text-base-content/60">${esc(factsOf(r))}</span></h3>${inputHTML(r, big)}`;
+  const TYPE = big => big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8';
+
+  // A card: a record, or one peer, and the input's column.
   function cardHTML(r, o, big) {
-    const pad = big ? 'px-4' : 'px-3.5';
-    // The seam is the card head's (linked-swiper), on the panel's top edge.
-    const panel = `flex-none border-t border-base-200 ${pad} py-2`;
-    const out = !big ? '' : !o ? `<p class="${panel} text-base-content/60">No outputs.</p>`
-      : `<div class="${panel} @container">${outHTML(r, o, big, false)}</div>`;
-    // A tap in the input moves to an output, whose words the panel then
-    // shows, so it opens no tip there; a hover does.
-    return `<div data-scope="${esc(r.id)}" data-flag="${esc(o?.id || '')}" data-pad="${pad}" class="flex h-full min-h-0 flex-col ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
-      <div data-pane="in" data-title-tip-tap="none" class="min-h-0 flex-1 overflow-y-auto overscroll-contain ${big ? INPUT.deck : INPUT.strip} ${TURN.gap} py-1.5 [scrollbar-gutter:stable]">${turnsHTML(r, o, pad)}</div>${out}</div>`;
+    const pad = big ? 'px-4' : 'px-3.5', scroll = 'overflow-y-auto overscroll-contain [scrollbar-gutter:stable]';
+    // A tap in the input goes to an output, so it opens no tip there; a hover does.
+    return `<div data-scope="${esc(r.id)}" data-picked="${esc(P.fields ? '' : o?.id || '')}"${big ? ' data-big' : ''} data-pad="${pad}"${inOpen() ? ' data-in' : ''} class="group/card @container/card flex h-full min-h-0 ${TYPE(big)}">
+        <section data-pane="in" aria-label="${esc(INPUT_NAME)}" data-title-tip-tap="none" class="hidden min-w-0 flex-1 basis-0 border-r border-base-300 @3xl/card:group-data-in/card:block ${scroll}">${inPane(r, big)}</section>
+        <section data-pane="out" aria-label="${esc(OUTPUT_NAME)}" class="@container min-w-0 flex-1 basis-0 ${scroll}">
+          ${VARIANTS ? '' : `<h3 data-part class="sticky top-0 z-10 hidden border-b border-base-300 bg-base-200 ${pad} py-1 text-sm leading-6 font-semibold @3xl/card:group-data-in/card:block">${esc(OUTPUT_NAME)}</h3>`}
+          ${P.fields ? recordHTML(r, pad) : peerHTML(r, o, pad)}</section>
+      </div>`;
+  }
+  // The button that opens a run's input, for a card's head.
+  function inputButton(r) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.input = r.id;
+    b.className = 'btn btn-xs pointer-coarse:btn-sm flex-none gap-1 border-base-300 bg-base-100 font-normal';
+    b.innerHTML = `<i class="ph ph-file-text"></i>${esc(INPUT_NAME)}`;
+    return b;
   }
 
-  // The selected output, under the list and the card.
-  function paintOut(run, out) {
-    const el = $('out'), r = runOf(run), o = outOf(run, out) || r?.outputs[0];
-    if (!el || !r) return;
-    el.innerHTML = o ? outHTML(r, o, false, true) : `<p class="text-base-content/60">No outputs.</p>`;
-    const words = el.querySelector('[data-words]');
-    if (words) sized.observe(words);
+  // The picked output of a card: it, its passages and their letters.
+  function markPicked(scope) {
+    const out = scope.dataset.picked;
+    for (const el of scope.querySelectorAll('[data-outs], [data-output], [data-badge]')) {
+      const outs = el.dataset.badge ?? el.dataset.output ?? el.dataset.outs;
+      el.toggleAttribute('data-cur', !!out && outs.split(' ').includes(out) && !(el.dataset.output && !P.fields));
+    }
   }
-
-  // The output's passage a third of the way down the input, once the card
-  // has a height.
-  function place(el, smooth, tries = 8) {
+  // Brings an element into view in its pane once that has a height: a passage
+  // a third of the way down, anything tall just under the pane's name.
+  function reveal(scope, sel, smooth, tries = 8) {
     requestAnimationFrame(() => {
-      const pane = el.querySelector('[data-pane="in"]'), at = pane?.querySelector('mark[data-first]') || pane?.querySelector('mark[data-cur]');
-      if (!at) return;
-      if (!pane.clientHeight) { if (tries) place(el, smooth, tries - 1); return; }
-      const top = at.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
-      pane.scrollTo({ top: Math.max(0, top - pane.clientHeight / 3), behavior: smooth ? 'smooth' : 'instant' });
+      const el = scope.querySelector(sel), box = el?.closest('[data-pane]');
+      if (!el) return;
+      if (!box.clientHeight) { if (tries) reveal(scope, sel, smooth, tries - 1); return; }
+      const b = box.getBoundingClientRect(), e = el.getBoundingClientRect(), under = box.querySelector('[data-part]')?.offsetHeight || 0;
+      if (e.top >= b.top + under && e.bottom <= b.bottom) return;
+      const lead = e.height < box.clientHeight / 2 ? Math.max(under + 12, box.clientHeight / 3) : under + 8;
+      box.scrollTo({ top: Math.max(0, e.top - b.top + box.scrollTop - lead), behavior: smooth ? 'smooth' : 'instant' });
     });
   }
+  const AT_INPUT = '[data-pane="in"] [data-at-input]';
+  const passageOf = out => `[data-pane="in"] [data-outs~="${CSS.escape(out)}"]`;
 
   // An input's blocks, each its label over its words.
   const blocksHTML = bs => bs.map(b => `<section class="rounded-lg bg-base-300/40 px-3.5 py-2.5">
@@ -551,7 +681,7 @@
           <span class="font-mono text-xs tabular-nums text-base-content/50">${o.text.length.toLocaleString()} characters</span></p>
         ${pictureHTML(r, o, false)}
         <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(o.text)}</p>
-        ${controls(r, o, false)}</article>`).join('')
+        ${controls(r, o)}</article>`).join('')
       + (hasIn ? `<div data-vpane="${INPUT_TAB}" class="flex flex-col gap-3${on === INPUT_TAB ? '' : ' hidden'}">${blocksHTML(r.source.blocks)}</div>` : '');
     return `<div data-vrun="${esc(r.id)}" class="flex h-full min-h-0 flex-col">${bar}${scrollHTML(r.id, big, panes)}</div>`;
   }
@@ -569,6 +699,134 @@
       const sc = card.querySelector('[data-scope]');
       if (sc) sc.scrollTop = 0;
     }
+  }
+
+  // ── idea boards ─────────────────────────────────────────────────────────
+  // What the reader makes of a board: { picks, notes }, kept in this browser as
+  // they change, under the key the board's own page uses.
+  const IB = window.IdeaBoardModel, BADDR = CALL?.board || srcSpec, BKEY = BOARD ? IB.key(BADDR, BOARD) : '';
+  const mine = BOARD ? IB.start(BOARD, CALL?.sent, IB.kept(BKEY)) : null;
+  const keepMine = () => { S.keepErr = IB.keep(BKEY, mine); paintHead(); };
+  const notebook = BOARD ? IB.noteKeeper({ get: k => mine.notes[k], set: (k, v) => { mine.notes[k] = v; keepMine(); } }) : null;
+  // Whether the cards show their commentary, one choice for every card, and
+  // the button in each card's head that says so.
+  let WHY = false;
+  const whyButtons = new Set();
+  function whyButton() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.why = '';
+    b.className = 'btn btn-sm btn-ghost btn-square flex-none text-base-content/70 aria-expanded:btn-active aria-expanded:text-primary';
+    b.dataset.titleTip = 'Commentary';
+    b.setAttribute('aria-label', 'Commentary');
+    b.setAttribute('aria-expanded', WHY);
+    b.innerHTML = window.CallMarks.svg('commentary', { size: 20 });
+    whyButtons.add(b);
+    return b;
+  }
+  function setWhy(on) {
+    WHY = on;
+    for (const b of whyButtons) b.setAttribute('aria-expanded', on);
+    for (const x of document.querySelectorAll('[data-commentary]')) x.classList.toggle('hidden', !on);
+  }
+  const starIcon = n => `<i class="ph ${mine.picks.includes(n) ? 'ph-fill ph-star text-amber-500' : 'ph-star'}"></i>`;
+  const starHTML = (d, cls) => `<button type="button" data-star="${d.n}" aria-pressed="${mine.picks.includes(d.n)}" aria-label="Pick ${esc(d.title)}" class="btn btn-ghost btn-square ${cls}">${starIcon(d.n)}</button>`;
+  function toggleStar(n) {
+    mine.picks = IB.toggled(mine.picks, n);
+    for (const b of document.querySelectorAll(`[data-star="${n}"]`)) { b.innerHTML = starIcon(n); b.setAttribute('aria-pressed', mine.picks.includes(n)); }
+    keepMine();
+  }
+  // What the board's own selection made of an idea: the one it builds on, or one it takes from.
+  const roleHTML = (n, words) => {
+    const role = IB.role(BOARD, n), base = role === 'base';
+    return !role ? '' : `<span class="flex flex-none items-center gap-0.5 text-sm text-emerald-700" ${base ? 'data-title-tip="Chosen as the starting point of what is proposed"' : `data-title-tip-lead="Borrowed from this idea" data-title-tip="${esc(role)}"`}><i class="ph ${base ? 'ph-anchor-simple' : 'ph-plus'}"></i>${words ? `<span class="in-data-ls-stacked:hidden">${base ? 'base' : 'graft'}</span>` : ''}</span>`;
+  };
+  // A row: the sketch small, then the number, the board's mark and the star over
+  // the title and the kind. An HTML sketch is drawn at a fifth of its size.
+  const ROW = 'cursor-pointer border-b border-base-200 px-2 py-1 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10 aria-selected:shadow-[inset_3px_0_0_var(--color-primary)]';
+  function ideaRowHTML(r) {
+    if (!r) {
+      const S = BOARD.selection, chip = n => IB.chipHTML(BOARD, n, { small: true });
+      return `<div role="option" tabindex="-1" data-run="${PROPOSED}" aria-selected="false" class="${ROW.replace('aria-selected:bg-primary/10', 'aria-selected:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-base-100))]')} sticky bottom-0 z-10 col-span-full flex min-h-11 items-center gap-2 border-t bg-base-100 pl-3">
+        <span class="flex-none text-emerald-700">${window.CallMarks.svg('conclusion', { size: 22 })}</span><span class="font-semibold">Proposed</span>
+        <span class="flex min-w-0 items-center gap-1 text-xs">${S.pick.concat(S.grafts.map(([n]) => n)).map(chip).join('<i class="ph ph-plus"></i>')}</span></div>`;
+    }
+    const d = r.idea;
+    return `<div role="option" tabindex="-1" data-run="${r.id}" aria-selected="false" class="${ROW} grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 in-data-ls-stacked:gap-x-2">
+        <span class="relative block h-18 w-24 self-center overflow-hidden rounded-sm border border-base-200 bg-white in-data-ls-stacked:w-14 in-data-ls-stacked:@2xl:w-24">${d.src
+          ? `<img src="${d.src}" alt="" class="absolute inset-0 size-full object-contain">` : `<span inert aria-hidden="true" class="block h-90 w-120 [zoom:0.2] in-data-ls-stacked:[zoom:0.117] in-data-ls-stacked:@2xl:[zoom:0.2]">${d.html}</span>`}</span>
+        <span class="flex min-w-0 flex-col">
+          <span class="flex items-center gap-1.5">${IB.chipHTML(BOARD, d.n)}${roleHTML(d.n, true)}<span class="flex-1"></span>${starHTML(d, 'btn-sm -my-1 text-lg')}</span>
+          <span class="line-clamp-2 text-base leading-tight font-semibold in-data-ls-stacked:text-sm in-data-ls-stacked:leading-tight">${esc(d.title)}</span>
+          <span class="truncate text-xs leading-4 ${IB.tone(d.kind)[1]}" data-title-tip="${esc(d.kind)}">${esc(d.kind)}</span>
+        </span></div>`;
+  }
+  // The number of the idea in view is ringed in the Proposed row (rule 16),
+  // which stays at the list's foot, so the picked row is brought clear of it.
+  function markProposed(id) {
+    requestAnimationFrame(() => {
+      const list = $('list'), row = id !== PROPOSED && list?.querySelector(`[data-run="${CSS.escape(id)}"]`), foot = list?.querySelector(`[data-run="${PROPOSED}"]`);
+      if (row && foot) list.scrollTop += Math.max(0, row.getBoundingClientRect().bottom - foot.getBoundingClientRect().top);
+    });
+    for (const c of $('list').querySelectorAll(`[data-run="${PROPOSED}"] .tabular-nums`)) for (const k of ['ring-2', 'ring-primary']) c.classList.toggle(k, c.textContent === id);
+  }
+  // An idea's card: its commentary, once opened, over its sketch, drawn whole in
+  // the rest of the room, over the reader's star and note. The Proposed card is the
+  // ideas it uses, why, and what it rests on, over a note of its own.
+  function ideaCardHTML(r, big) {
+    const d = r?.idea, type = big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8';
+    const note = IB.noteBox(d ? 'Note' : 'Note on what is proposed', d ? starHTML(d, 'text-xl') : '', { rows: 1, cls: 'min-h-10 max-h-32 resize-none field-sizing-content py-1.5 leading-6' });
+    const top = !d ? '' : `<section data-commentary aria-label="Commentary" class="${WHY ? '' : 'hidden '}max-h-[45%] flex-none overflow-y-auto overscroll-contain border-b border-base-300 bg-base-200 px-3.5 py-2.5 ${type}">
+        <div class="flex flex-col gap-3">${IB.prose(IB.commentary(d))}</div></section>`;
+    const body = !d ? `<div class="@container p-3.5 ${type}"><div class="grid gap-5">${IB.proposedHTML(BOARD)}</div></div>`
+      : d.src ? `<button type="button" data-picture="${esc(keyOf(r.id, 'sketch'))}" aria-label="Open sketch ${d.n} full size" class="block h-full min-h-52 w-full cursor-pointer bg-white p-2"><img src="${d.src}" alt="Sketch ${d.n}: ${esc(d.title)}" class="block h-full w-full object-contain"></button>`
+      : `<div class="p-3">${d.html}</div>`;
+    return `<div data-idea="${d ? d.n : 'selection'}" class="@container/idea flex h-full min-h-0 flex-col">${top}
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">${body}</div>
+        <footer class="flex-none border-t border-base-200 px-2 py-1.5">${note}</footer></div>`;
+  }
+  // A card's head: the idea's number, title and kind, and what the board made of it.
+  function ideaHead({ i, n, tight, id }) {
+    const d = runOf(id)?.idea;
+    const lead = d ? IB.chipHTML(BOARD, d.n, { cls: 'flex-none' }) + roleHTML(d.n) : `<span class="flex-none text-emerald-700">${window.CallMarks.svg('conclusion', { size: 20 })}</span>`;
+    return linkedSwiper.head({ title: d ? d.title : sharedName(), ...(d ? { count: { i, n: n - 1 } } : {}) }, i, n, d ? 'idea' : 'card',
+      { deck: true, tight, wrap: true, after: ' ' }).replace('<h2', () => lead + '<h2');
+  }
+  async function sendAnswer() {
+    if (S.saving || !IB.sendState(CALL, BOARD, mine, S.saving).can) return;
+    S.saving = true; S.saveErr = ''; paintHead();
+    try { CALL.sent = await IB.send(CALL, BOARD, mine); CALL.answers = [...CALL.answers, CALL.sent]; }
+    catch (e) { S.saveErr = 'Not sent: ' + (e?.message || e); window.__note?.(e, { where: WHERE, why: 'The answer is not sent' }); }
+    S.saving = false; paintHead();
+  }
+  async function copyMine() {
+    S.copied = await window.copy.text(IB.text(BOARD, BADDR, mine));
+    paintHead();
+    setTimeout(() => { S.copied = false; paintHead(); }, 1500);
+  }
+  function paintBoardHead(head) {
+    const to = IB.sendState(CALL, BOARD, mine, S.saving), errs = [S.absent, CALL?.err, S.saveErr, S.keepErr].filter(Boolean);
+    head.innerHTML = `
+      <div class="flex min-w-0 flex-1 items-center gap-2">
+        <i class="ph ph-squares-four shrink-0 text-xl text-primary"></i>
+        <div class="min-w-0"><h1 class="truncate text-lg leading-snug font-semibold lg:text-xl" data-title-tip="${esc(P.title)}">${esc(P.title)}</h1>
+          <p class="truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(P.question || '')}">${esc(P.question || '')}</p></div>
+      </div>
+      <div class="flex flex-none items-center gap-1.5 max-sm:gap-0.5">
+        <button type="button" data-brief aria-label="Brief" data-title-tip="Background and method" aria-expanded="${HOW}" aria-controls="method" class="btn btn-sm gap-1 max-sm:btn-square ${HOW ? 'btn-active' : 'btn-ghost'}"><span class="text-sky-700">${window.CallMarks.svg('background', { size: 18 })}</span><span class="max-sm:hidden">Brief</span></button>
+        <button type="button" id="copy-mine" ${IB.has(mine) ? '' : 'disabled'} aria-label="Copy picks and notes" data-title-tip="Copy picks and notes" class="btn btn-sm btn-ghost gap-1 tabular-nums max-sm:px-2 sm:min-w-30 sm:justify-start"><i class="ph text-lg ${S.copied ? 'ph-check' : 'ph-copy'}"></i><span class="max-sm:hidden">${IB.copyLabel(mine, S.copied)}</span>${mine.picks.length ? `<span class="sm:hidden">${mine.picks.length}</span>` : ''}</button>
+        ${CALL ? `<button type="button" id="send" ${to.can ? '' : 'disabled'} aria-label="${esc(to.tip)}" data-title-tip="${esc(to.tip)}" class="btn btn-sm btn-primary gap-1 max-sm:px-2 sm:min-w-28 sm:justify-start"><i class="ph text-lg ${S.saving ? 'ph-spinner animate-spin' : to.sent ? 'ph-check' : 'ph-paper-plane-tilt'}"></i>${to.label}</button>` : ''}
+      </div>
+      ${errs.length ? `<p role="alert" class="w-full text-sm text-error">${errs.map(esc).join('<br>')}</p>` : ''}`;
+  }
+  function setBrief(on) {
+    HOW = on;
+    const el = $('method');
+    el.setAttribute('aria-label', 'Brief');
+    el.innerHTML ||= `<div class="grid max-w-none gap-3 text-base leading-7 lg:col-span-2 lg:text-lg lg:leading-8">${IB.briefHTML(BOARD)}</div>`;
+    el.classList.toggle('hidden', !on);
+    el.classList.toggle('grid', on);
+    paintHead();
   }
 
   // ── shared assignments ──────────────────────────────────────────────────
@@ -604,8 +862,10 @@
   // The block every version starts from: a row and a card like the others.
   const ORIG = (TEXTS && P.source?.blocks?.find(b => b.id === P.baseline)) || null;
   // Whether the background shows: open where there is room for it, or on #how=1.
-  const HASHOW = TEXTS && !!(P.method || P.source?.blocks?.some(b => b !== ORIG));
-  let HOW = HASHOW && (window.UrlParams.get('how') === '1' || matchMedia('(min-width: 64rem) and (min-height: 50rem)').matches);
+  const drawn = m => !!(m && (m.agent || m.inputs?.length || m.outputs?.length));
+  const HASHOW = !!(TEXTS && P.method || P?.fields && drawn(P.method) || (TEXTS || P?.fields) && P.source?.blocks?.some(b => b !== ORIG));
+  // A record's result comes first, so there it opens on a tap or on #how=1.
+  let HOW = HASHOW && (window.UrlParams.get('how') === '1' || TEXTS && matchMedia('(min-width: 64rem) and (min-height: 50rem)').matches);
   // One reading for every change container, set over the list: md-diff's
   // three stops, old (the baseline), inline (marked) and new (the version).
   const READINGS = [['old', 'Old'], ['inline', 'Inline'], ['new', 'New']];
@@ -827,11 +1087,16 @@
   // diagram, the roster (each name drops its writer's panel) and the prompt.
   function paintMethod() {
     const el = $('method');
-    if (!el || !TEXTS) return;
+    if (!el || !HASHOW) return;
     const rest = (P.source?.blocks || []).filter(b => b !== ORIG);
     el.classList.toggle('hidden', !HOW);
     el.classList.toggle('grid', HOW);
     if (!HOW || el.childElementCount) return;
+    if (P.fields) {
+      const fig = drawn(P.method) ? methodHTML(P.method) : '';
+      el.innerHTML = `${fig}${rest.length ? `<div class="flex min-w-0 flex-col gap-2 ${fig ? '' : 'lg:col-span-2'}">${blocksHTML(rest)}</div>` : ''}`;
+      return;
+    }
     el.innerHTML = `${cascadeHTML(P.method) || methodHTML(P.method)}<div class="flex min-w-0 flex-col gap-2">
       <div class="flex gap-1 overflow-x-auto pr-6 mask-r-from-[calc(100%-1.5rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Roster">${P.runs.map(r => { const g = P.groupOf[r.group], inner = `${g ? groupIcon(g) : ''}${esc(pillName(r))}`;
         return r.sheet ? `<button type="button" data-pill="${esc(r.id)}" aria-label="${esc(r.title)}" aria-expanded="false" class="btn btn-xs shrink-0 gap-1 border-base-300 bg-base-100 px-1.5 font-normal aria-[current=true]:border-base-content aria-expanded:border-primary! aria-expanded:text-primary">${inner}</button>` : `<span class="flex shrink-0 items-center gap-1 px-1.5 text-xs">${inner}</span>`; }).join('')}</div>
@@ -903,11 +1168,14 @@
       hydrate(el);
     }
   };
+  const howButton = () => !HASHOW ? '' : `<button type="button" data-how aria-pressed="${HOW}" aria-controls="method"
+        class="btn btn-xs pointer-coarse:btn-sm shrink-0 gap-1 ${HOW ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ph-robot"></i>How it was made</button>`;
   // The assignments as pills, one line that scrolls sideways (rule 4).
   function paintFilter() {
     const f = $('filter');
-    if (!f || !ASSIGNED) return;
+    if (!f || !ASSIGNED && !HASHOW) return;
     f.classList.replace('hidden', 'flex');
+    if (P.fields) { f.innerHTML = howButton(); paintMethod(); return; }
     const groups = P.groups?.length ? `<div class="flex min-w-0 shrink-0 gap-1" role="group" aria-label="Groups">${P.groups.map(g => {
         const on = GROUPS.has(g.id);
         return `<button type="button" data-grp="${esc(g.id)}" aria-pressed="${on}" aria-label="${esc(g.label || g.id)}" data-title-tip="${esc((on ? 'Showing ' : 'Show only ') + (g.label || g.id))}"
@@ -918,8 +1186,7 @@
         `<button type="button" role="radio" data-mode="${m}" aria-checked="${MODE === m}" class="btn btn-xs pointer-coarse:btn-sm join-item gap-1 ${MODE === m ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ${icon}"></i>${label}</button>`).join('')}</div>
       <div class="join shrink-0" role="radiogroup" aria-label="Reading">${READINGS.map(([id, label], i) =>
         `<button type="button" role="radio" data-read="${i}" aria-checked="${READ === i}" data-title-tip="${['Every card shows the baseline', 'Every card shows its changes marked', 'Every card shows its version alone'][i]}"
-          class="btn btn-xs pointer-coarse:btn-sm join-item ${READ === i ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${label}</button>`).join('')}</div>${groups}${HASHOW ? `<button type="button" data-how aria-pressed="${HOW}" aria-controls="method"
-        class="btn btn-xs pointer-coarse:btn-sm shrink-0 gap-1 ${HOW ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ph-robot"></i>How it was made</button>` : ''}`;
+          class="btn btn-xs pointer-coarse:btn-sm join-item ${READ === i ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${label}</button>`).join('')}</div>${groups}${howButton()}`;
       paintMethod();
       return;
     }
@@ -947,42 +1214,41 @@
       index: i => ({ ...named(all[i]), group: all[i].r.id }),
       render: (i, slide) => {
         const { r, o } = all[i];
-        slide.innerHTML = A ? pictureHTML(r, o, true)
+        slide.innerHTML = BOARD ? `<div class="flex flex-col gap-3 text-xl leading-8">${pictureHTML(r, o, true)}${IB.prose(o.text)}</div>`
+          : A ? pictureHTML(r, o, true)
           : `<div class="flex flex-col gap-3 text-xl leading-8">${pictureHTML(r, o, true)}<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(o.text)}</p></div>`;
       },
     };
     return top ? swipeDeck.drill(top, opts) : swipeDeck.open(opts);
   }
 
-  // A card already showing the run keeps its input where it was and glides.
-  function fill(el, r, o, big) {
+  function fill(el, r, o, big, setChrome) {
+    if (BOARD) {
+      el.innerHTML = ideaCardHTML(r, big);
+      if (r) setChrome?.({ actions: [whyButton()] });
+      notebook.bind(el, r ? r.idea.n : 'selection');
+      return;
+    }
     if (ASSIGNED) { el.innerHTML = TEXTS && r ? textCardHTML(r, o?.id, big) : assignedHTML(r, big); hydrate(el); return; }
     if (P.versions) { el.innerHTML = r ? versionsHTML(r, big) : scrollHTML(SHARED, big, blocksHTML(P.source.blocks)); return; }
-    const was = el.querySelector(':scope > [data-scope]');
-    const y = was?.dataset.scope === r.id ? was.querySelector('[data-pane="in"]').scrollTop : null;
     el.innerHTML = cardHTML(r, o, big);
-    if (y != null) el.querySelector('[data-pane="in"]').scrollTop = y;
-    place(el, y != null);
-    const words = el.querySelector('[data-words]');
-    if (words) sized.observe(words);
+    setChrome?.({ actions: [inputButton(r)] });
+    const scope = el.firstElementChild;
+    markPicked(scope);
+    if (inOpen()) reveal(scope, scope.dataset.picked ? passageOf(scope.dataset.picked) : AT_INPUT);
   }
 
-  // An output's words fade at their foot while more of them lies below.
-  const more = w => w.toggleAttribute('data-more', w.scrollTop + w.clientHeight < w.scrollHeight - 1);
-  const sized = new ResizeObserver(es => { for (const e of es) e.target.isConnected ? more(e.target) : sized.unobserve(e.target); });
-  document.addEventListener('scroll', e => { if (e.target.matches?.('[data-words]')) more(e.target); }, true);
-
   // ── lighting counterparts (rule 16) ─────────────────────────────────────
-  // A passage, its output's other passages and its tab in the list light
-  // together: a passage's fill deepens, a tab is ringed.
+  // A passage, its output, the output's other passages and its tab in the list
+  // light together: a passage's fill deepens, an entry shades, a tab is ringed.
   let hot = [], hotKey = '';
-  const light = (el, on) => { if (el.matches('mark')) el.toggleAttribute('data-hot', on); else for (const c of HOT) el.classList.toggle(c, on); };
+  const light = (el, on) => { if (!el.matches('[data-ls-sub]')) el.toggleAttribute('data-hot', on); else for (const c of HOT) el.classList.toggle(c, on); };
   document.addEventListener('pointerover', e => {
     if (!P) return;
     const t = e.target instanceof Element ? e.target : null;
-    const m = t?.closest('mark[data-outs]'), tab = !m && t?.closest('#list [data-ls-sub]');
-    const run = m ? m.dataset.run : tab ? tab.closest('[data-run]')?.dataset.run : '';
-    const outs = run ? (m ? m.dataset.outs.split(' ') : [tab.dataset.lsSub]) : [];
+    const m = t?.closest('[data-outs]'), o = !m && t?.closest('[data-output]'), tab = !m && !o && t?.closest('#list [data-ls-sub]');
+    const run = m ? m.dataset.run : o ? o.closest('[data-scope]').dataset.scope : tab ? tab.closest('[data-run]')?.dataset.run : '';
+    const outs = run ? (m ? m.dataset.outs.split(' ') : [o ? o.dataset.output : tab.dataset.lsSub]) : [];
     const k = run ? run + '|' + outs.join(' ') : '';
     // A card drawn again under a still pointer holds new passages to light.
     if (k === hotKey && hot.every(el => el.isConnected)) return;
@@ -990,17 +1256,17 @@
     hotKey = k; hot = [];
     if (!run) return;
     const R = CSS.escape(run);
-    for (const x of document.querySelectorAll(`mark[data-run="${R}"]`))
+    for (const x of document.querySelectorAll(`[data-outs][data-run="${R}"]`))
       if (x.dataset.outs.split(' ').some(o => outs.includes(o))) hot.push(x);
-    for (const o of outs) hot.push(...$('list').querySelectorAll(`[data-run="${R}"] [data-ls-sub="${CSS.escape(o)}"]`));
+    for (const o of outs) hot.push(...document.querySelectorAll(`[data-scope="${R}"] [data-output="${CSS.escape(o)}"]`), ...$('list').querySelectorAll(`[data-run="${R}"] [data-ls-sub="${CSS.escape(o)}"]`));
     for (const el of hot) light(el, true);
   });
 
-  // Where a tap on a passage goes: its first output, or on the card's own
+  // Where a tap on a passage goes: its first output, or on the picked one's
   // passage the next output that shares it.
   const nextOut = m => {
-    const outs = m.dataset.outs.split(' '), i = outs.indexOf(m.closest('[data-flag]')?.dataset.flag);
-    return i < 0 ? outs[0] : outs.length > 1 ? outs[(i + 1) % outs.length] : null;
+    const outs = m.dataset.outs.split(' ');
+    return outs[(outs.indexOf(m.closest('[data-scope]').dataset.picked) + 1) % outs.length];
   };
 
   // ── verdicts and notes ──────────────────────────────────────────────────
@@ -1015,10 +1281,25 @@
         if (on) b.classList.add(tone(b.dataset.verdict).btn);
       }
     }
-    for (const b of document.querySelectorAll(`mark[data-run="${CSS.escape(run)}"] [data-badge="${CSS.escape(out)}"]`))
-      b.className = BADGE + ' ' + badgeTone(run, out, b.closest('[data-flag]')?.dataset.flag === out, b.dataset.role);
+    for (const b of document.querySelectorAll(`[data-scope="${CSS.escape(run)}"] [data-badge="${CSS.escape(out)}"]`))
+      b.className = badgeCls(run, out, b.dataset.role);
     for (const b of document.querySelectorAll(`[data-vnum="${CSS.escape(k)}"]`)) b.className = vnumCls(run, out);
     swiper?.tabs(run);
+  }
+
+  // The pencil opens an output's note field, in every card that shows it; a
+  // field that holds a note stays.
+  function openNote(btn) {
+    const it = btn.closest('[data-item]'), k = it.dataset.item, on = !noting.has(k) || !!stateOf(k).note?.trim();
+    on ? noting.add(k) : noting.delete(k);
+    showNote(k, on);
+    if (on) it.querySelector('[data-note]').focus({ preventScroll: true });
+  }
+  function showNote(k, on) {
+    for (const it of document.querySelectorAll(`[data-output][data-item="${CSS.escape(k)}"]`)) {
+      if (it.querySelector('[data-noting]')) it.querySelector('[data-note]').classList.toggle('hidden', !on);
+      it.querySelector('[data-noting]')?.setAttribute('aria-expanded', String(on));
+    }
   }
 
   // A fold opens in place, in every card of its run that shows it.
@@ -1029,7 +1310,7 @@
       const pad = g.closest('[data-scope]').dataset.pad, at = r.source.blocks.findIndex(b => b.id === id);
       const bs = [];
       for (let i = at; i < r.source.blocks.length && !r.loud.has(r.source.blocks[i].id); i++) bs.push(r.source.blocks[i]);
-      g.parentElement.outerHTML = bs.map(b => turnHTML(r, b, null, pad)).join('');
+      g.parentElement.outerHTML = bs.map(b => turnHTML(r, b, pad)).join('');
     }
   }
 
@@ -1075,6 +1356,7 @@
   function paintHead() {
     const head = $('head');
     if (!P) { head.innerHTML = `<h1 class="text-lg font-semibold">Inspection</h1>`; return; }
+    if (BOARD) return paintBoardHead(head);
     const n = dirtyKeys().length;
     const status = S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>`
       : !S.target && n && !S.keepErr ? '<span class="text-sm text-base-content/60">Kept in this browser</span>'
@@ -1112,20 +1394,21 @@
     $('root').innerHTML = `<p class="p-2 text-error">${esc(S.err)} <button type="button" class="link">Try again</button></p>`;
     $('root').querySelector('button').onclick = () => location.reload();
   } else {
-    // The list and the card, side by side or stacked, and under both the
-    // selected output, the width of the page.
-    // Versions carry their controls on their cards, so no strip under both.
-    $('root').innerHTML = `<div id="panes"><div id="list" role="listbox" aria-label="Runs" class="[scrollbar-gutter:stable]"></div><div id="card"></div></div>
-      ${P.versions ? '' : `<section id="out" aria-label="Output" class="@container flex-none rounded-lg border border-base-300 bg-base-100 px-3.5 py-2 lg:text-lg"></section>`}`;
+    // The list and the card, side by side or stacked.
+    $('root').innerHTML = `<div id="panes"><div id="list" role="listbox" aria-label="${BOARD ? 'Ideas' : 'Runs'}" class="[scrollbar-gutter:stable]${BOARD ? ' @container' : ''}"></div><div id="card"></div></div>`;
     const list = $('list');
     list.innerHTML = ids().map(id => rowHTML(id === SHARED ? id : runOf(id))).join('');
-    let sel = runOf(asked) ? asked : ids()[0];
-    let selOut = null, deck = null;
+    // Eight ideas in view at once: two to a line over the card, one beside it,
+    // more as the list is drawn wider.
+    if (BOARD) list.innerHTML = `<div role="presentation" class="grid grid-cols-1 in-data-ls-stacked:grid-cols-2 @lg:grid-cols-2 @4xl:grid-cols-4">${list.innerHTML}</div>`;
+    let sel = runOf(asked) ? asked : BOARD && runOf(String(BOARD.selection.pick[0])) ? String(BOARD.selection.pick[0]) : ids()[0];
+    let selOut = null, deck = null, sheet = null;
 
     // The deck holds the strip's cards, in the strip's order.
     const named = c => {
       const r = runOf(c.id);
       if (!r) return { title: sharedName(), subtitle: '' };
+      if (BOARD) return { title: r.idea.n + ' ' + r.title, subtitle: r.meta };
       return { title: r.title, subtitle: [c.n > 1 ? (TEXTS && outOf(c.id, c.sub)?.title) || `output ${c.j + 1} of ${c.n}` : '', P.groupOf[r.group]?.label, r.meta, r.model].filter(Boolean).join(' · ') };
     };
     const openDeck = () => {
@@ -1135,31 +1418,78 @@
         count: cards.length, start, ...named(cards[start]), icon: 'ph-list-checks',
         slideScroll: false, innerClass: 'h-full w-full min-w-0',
         index: i => ({ ...named(cards[i]), group: cards[i].id }),
-        card: i => cards[i].id,
-        render: (i, slide) => { const c = cards[i]; fill(slide, runOf(c.id), outOf(c.id, c.sub), true); },
+        ...(P.versions ? { card: i => cards[i].id } : {}),
+        render: (i, slide, { setChrome }) => { const c = cards[i]; fill(slide, runOf(c.id), outOf(c.id, c.sub), true, setChrome); },
         onSlide: i => {
           const c = cards[i], n = named(c);
           sel = c.id; selOut = c.sub ?? null;
           deck?.setTitle(n.title); deck?.setSubtitle(n.subtitle);
           swiper.show(c.id, c.sub);
-          paintOut(sel, selOut);
         },
         onClose: () => { deck = null; },
       });
     };
-    // To an output: in the deck when the tap was in it, else in the strip.
+    // To an output's card: in the deck when the tap was in it, else in the strip.
     const go = (run, out, inDeck) => {
       if (inDeck && deck) deck.deck.go(swiper.slides().findIndex(c => c.id === run && c.sub === out), 'instant');
       else swiper.pick(run, 'api', out);
     };
+    // The card on show, and whether it has room for the input's column.
+    const shownCard = (run, out) => [...(deck ? deck.el : $('card')).querySelectorAll(`[data-scope="${CSS.escape(run)}"]`)].find(c => P.fields || !out || c.dataset.picked === out);
+    const roomy = c => c.clientWidth >= 768;
+    function setIn(on) {
+      IN = on;
+      for (const c of document.querySelectorAll('[data-scope]:has(> [data-pane="in"]):not([data-sheet])')) {
+        c.toggleAttribute('data-in', on);
+        c.querySelector('[data-pane="in"]').innerHTML = inPane(runOf(c.dataset.scope), c.hasAttribute('data-big'));
+        markPicked(c);
+        if (on) reveal(c, c.dataset.picked ? passageOf(c.dataset.picked) : AT_INPUT);
+      }
+    }
+    // A run's input as a deck of its own, at an output's passage where one is named.
+    function openInput(run, out) {
+      const r = runOf(run), top = swipeDeck.top();
+      const opts = {
+        count: 1, start: 0, title: INPUT_NAME, subtitle: [top ? '' : r.title, factsOf(r)].filter(Boolean).join(' · '), icon: 'ph-file-text', slideScroll: false, innerClass: 'h-full w-full min-w-0',
+        render: (i, slide) => {
+          slide.innerHTML = `<div data-scope="${esc(run)}" data-sheet data-picked="${esc(out || '')}" data-pad="px-4" class="h-full ${TYPE(true)}">
+            <section data-pane="in" data-title-tip-tap="none" class="h-full overflow-y-auto overscroll-contain">${inputHTML(r, true)}</section></div>`;
+          markPicked(slide.firstElementChild);
+          reveal(slide.firstElementChild, out ? passageOf(out) : AT_INPUT);
+        },
+        onClose: () => { sheet = null; },
+      };
+      sheet = top ? swipeDeck.drill(top, opts) : swipeDeck.open(opts);
+    }
+    // From an output to its passage, and from a passage to its output.
+    function toPassage(scope, out) {
+      const run = scope.dataset.scope;
+      scope.dataset.picked = out;
+      markPicked(scope);
+      if (!roomy(scope)) return openInput(run, out);
+      if (!inOpen()) setIn(true);
+      reveal(scope, passageOf(out), true);
+      // The outputs' own pane is narrower once the column opens.
+      reveal(scope, `[data-output="${CSS.escape(out)}"]`);
+    }
+    function toOutput(scope, out) {
+      const run = scope.dataset.scope;
+      if (scope.hasAttribute('data-sheet')) sheet?.close();
+      if (!P.fields) { if (shownCard(run, selOut)?.dataset.picked !== out) go(run, out, !!deck); return; }
+      const card = shownCard(run);
+      card.dataset.picked = out;
+      markPicked(card);
+      reveal(card, `[data-output="${CSS.escape(out)}"]`, true);
+    }
 
     swiper = linkedSwiper.attach({
-      root: $('panes'), list, detail: $('card'), key: 'run', noun: 'output', subNoun: 'output',
+      root: $('panes'), list, detail: $('card'), key: 'run', noun: P.fields ? 'run' : 'output', subNoun: 'output',
       ids, sel: () => sel,
-      // Versions show every output on the run's card: no tabs, no places.
+      // Versions and records show every output on the run's card, so their rows
+      // have no tabs. A peer is a card of its own, under its run.
       // The versions of text assignments are tabs too, by version; by author, none.
       ...(TEXTS ? { subs: id => MODE === 'versions' && runOf(id) ? runOf(id).outputs.map(o => o.id) : [], selSub: () => selOut }
-        : P.versions ? {} : { subs: id => runOf(id).outputs.map(o => o.id), selSub: () => selOut, places: true }),
+        : P.versions || P.fields ? {} : { subs: id => runOf(id).outputs.map(o => o.id), selSub: () => selOut }),
       // A tab: filled in its verdict's tone where the payload has verdicts,
       // else in its output's stance (hueOf), as its passages are; the open
       // tab stays primary. A dot under the number marks a note.
@@ -1172,14 +1502,13 @@
           aria: [`Output ${P.versions ? j + 1 : letter(j)} of ${n}`, o.tag && (P.tagOf[o.tag]?.label || o.tag), v && (P.verdictOf[v]?.label || v), nt && 'noted'].filter(Boolean).join(', '),
         };
       },
-      // Room for a run's meta beside six tabs (rule 15). Versions have no
-      // tabs, so a row is its title, and the card keeps the room its
-      // outputs share.
-      wide: P.versions && !TEXTS ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
-      listMax: 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
-      // Counted within its run, as its tabs are.
+      // The card keeps the room: its two parts, or its outputs, share it.
+      wide: !TEXTS ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
+      ...(BOARD ? { dragSplitter: 'inspection:ideas', head: ideaHead } : {}),
+      listMax: BOARD ? 'max-h-[min(46dvh,24.5rem)]' : P.fields ? 'max-h-[24dvh]' : 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
+      // A peer is counted within its run, as its tabs are.
       name: (id, out) => {
-        const r = runOf(id), title = r?.title || sharedName(), o = r && !P.versions && outOf(id, out);
+        const r = runOf(id), title = r?.title || sharedName(), o = r && !P.versions && !P.fields && outOf(id, out);
         return o ? { title, pill: markOf(r, o), count: { i: r.outputs.indexOf(o), n: r.outputs.length } } : { title };
       },
       // An assignment's card tabs sit in the head row, before the counter.
@@ -1190,11 +1519,16 @@
         const h = linkedSwiper.head({ title: r?.title || sharedName(), ...(pill ? { pill } : {}) }, i, n, 'output', { deck: true, tight });
         return r ? h.replace('<h2', (g ? groupIcon(g, 'shrink-0 text-lg') : '') + '<h2').replace('</h2>', '</h2>' + (TEXTS ? '' : tabJoin(r))) : h;
       } } : {}),
-      body: (id, el, out) => fill(el, runOf(id), outOf(id, out), false),
-      onPick: (id, via, out) => { sel = id; selOut = out ?? null; paintOut(sel, selOut); },
+      body: (id, el, out, { setChrome }) => fill(el, runOf(id), outOf(id, out), false, setChrome),
+      onPick: (id, via, out) => { sel = id; selOut = out ?? null; if (BOARD) markProposed(id); },
       deck: openDeck,
     });
-    paintOut(sel, selOut);
+    if (BOARD) markProposed(sel);
+    // A star, in a row or on a card, leaves the selection where it is, as a pin does.
+    document.addEventListener('click', e => {
+      const star = e.target.closest('[data-star]');
+      if (star) { e.preventDefault(); toggleStar(+star.dataset.star); }
+    }, true);
 
     // A row's pin sets the baseline and leaves the row unpicked: it runs
     // before the list's own click, which a handled event skips.
@@ -1215,6 +1549,15 @@
     });
     document.addEventListener('click', e => {
       if (e.target.closest('#save')) return save();
+      if (BOARD) {
+        if (e.target.closest('[data-star]')) return;
+        if (e.target.closest('#copy-mine')) return copyMine();
+        if (e.target.closest('#send')) return sendAnswer();
+        if (e.target.closest('[data-brief]')) return setBrief(!HOW);
+        if (e.target.closest('[data-why]')) return setWhy(!WHY);
+        const to = e.target.closest('[data-go]');
+        if (to) return deck ? deck.deck.go(ids().indexOf(to.dataset.go), 'instant') : swiper.pick(to.dataset.go);
+      }
       if (e.target.closest('#copy-answers')) return copyAnswers();
       // Every card is drawn again with what was read: what is typed here stays over it.
       if (e.target.closest('#read-again')) return readAnswers().then(() => { paintHead(); swiper.mount(); swiper.pick(sel, 'api', selOut); });
@@ -1256,10 +1599,22 @@
         paintItem(run, out);
         return;
       }
-      // A badge goes to its own output; the rest of a passage as nextOut says.
-      const m = e.target.closest('mark[data-outs]'), b = m && e.target.closest('[data-badge]');
-      const to = m && (b && b.dataset.badge !== m.closest('[data-flag]')?.dataset.flag ? b.dataset.badge : nextOut(m));
-      if (to) go(m.dataset.run, to, !!deck?.el.contains(m));
+      const nb = e.target.closest('[data-noting]');
+      if (nb) return openNote(nb);
+      const ib = e.target.closest('[data-input]');
+      if (ib) {
+        const run = ib.dataset.input, card = shownCard(run, selOut);
+        return roomy(card) ? setIn(!inOpen()) : openInput(run, card.dataset.picked);
+      }
+      // Words being selected are not a tap.
+      if (String(getSelection()).trim()) return;
+      const scope = e.target.closest('[data-scope]'), o = e.target.closest('[data-output]'), m = !o && e.target.closest('[data-outs]');
+      // A letter goes to its own output, the rest of a passage as nextOut says,
+      // and an output to its passage.
+      if (m) return toOutput(scope, e.target.closest('[data-badge]')?.dataset.badge || nextOut(m));
+      if (!o || e.target.closest('input') || !P.fields && !e.target.closest('[data-goto], mark')) return;
+      if (e.target.closest('[data-title-tip]:not([data-goto])') || !rests(outOf(scope.dataset.scope, o.dataset.output))) return;
+      toPassage(scope, o.dataset.output);
     });
 
     document.addEventListener('input', e => {
@@ -1269,6 +1624,7 @@
       setState(run, out, { note: n.value });
       for (const other of document.querySelectorAll(`[data-item="${CSS.escape(item.dataset.item)}"] [data-note]`))
         if (other !== n) other.value = n.value;
+      if (n.value.trim()) showNote(item.dataset.item, true);
       // A tab marks an output that carries a note, changed in place as the
       // note is typed.
       for (const t of list.querySelectorAll(`[data-run="${CSS.escape(run)}"] [data-ls-sub="${CSS.escape(out)}"]`)) {
