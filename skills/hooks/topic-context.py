@@ -352,9 +352,11 @@ def red_mains(records, when):
     return found
 
 
-def read(m, short, now):
+def read(m, short, now, fresh=True):
     """What there is to say, as (lines, keys); the keys are the parts whose
-    change is worth saying again."""
+    change is worth saying again. A copy that is not fresh, its fetch having
+    failed, cannot say how long ago Gemini last wrote, so it raises no warning
+    that Gemini is behind."""
     when = lambda t: day_clock(t, now)
     lines, keys, warnings = [], [], []
 
@@ -413,7 +415,7 @@ def read(m, short, now):
         lines.append("No topics yet for this session.")
         keys.append("no topics")
 
-    if waiting_since is not None and now - waiting_since >= ESTATE_BEHIND:
+    if fresh and waiting_since is not None and now - waiting_since >= ESTATE_BEHIND:
         gap = (f"since {when(last_topics)} ({CAP.elapsed(now - last_topics)})" if last_topics is not None
                else "for longer than this copy shows")
         other = alive[0] if alive and (last_topics is None or alive[0][1] > last_topics) else None
@@ -428,13 +430,13 @@ def read(m, short, now):
         warnings.append(f"Gemini is behind: no session topics written {gap} while session records "
                         f"have waited since {when(waiting_since)}{tail}.")
         keys.append(["behind", last_topics, bool(other)])
-    elif (unread is not None and now - unread >= SESSION_BEHIND
+    elif (fresh and unread is not None and now - unread >= SESSION_BEHIND
           and last_topics is not None and last_topics > unread):
         warnings.append(f"Gemini has passed over this session: its record has waited since {when(unread)} "
                         f"({CAP.elapsed(now - unread)}) for a reading while Gemini read other sessions, "
                         f"last at {when(last_topics)}.")
         keys.append(["passed over", unread])
-    elif companion is None and last_topics is not None:
+    elif fresh and companion is None and last_topics is not None:
         lines.append(f"Gemini last wrote session topics at {when(last_topics)}, "
                      f"{CAP.elapsed(now - last_topics)} ago.")
 
@@ -512,7 +514,7 @@ def main():
     if trouble == NO_TOPICS:
         return
     held = m.git("rev-parse", "-q", "--verify", "refs/heads/background")
-    lines, keys = read(m, session[:8], now) if held else ([], [])
+    lines, keys = read(m, session[:8], now, fresh=not trouble) if held else ([], [])
     trouble = trouble or m.missing
     if trouble:
         state.setdefault("failing_since", now)
@@ -526,8 +528,8 @@ def main():
         keys.append("fetch failed")
     digest = hashlib.sha1(json.dumps(keys).encode()).hexdigest()[:12]
     speak = bool(lines) and ((event == "SessionStart" and not resume) or digest != state.get("said"))
-    if m.missing and not say_trouble:
-        speak = False  # a reading with files missing differs from the last one for no reason in the topics
+    if trouble and not say_trouble:
+        speak = False  # an old or partial copy differs from the last reading for no reason in the topics
     if speak and not resume:
         state["said"] = digest
     CAP.save(state_path, state)
