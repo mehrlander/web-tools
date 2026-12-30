@@ -31736,7 +31736,7 @@ window.FabStage = {\n\
                                 <i class=\"ph text-base\" :class=\"stageDone === r.key ? 'ph-check text-success' : 'ph-copy'\"></i>\n\
                               </button>\n\
                               <button type=\"button\" @click=\"stageRemove(r)\" class=\"btn btn-ghost btn-xs btn-square text-base-content/40 cursor-pointer hover:text-error\" aria-label=\"Take it off the stage\" data-title-tip=\"Take it off the stage\" data-fab-staged-remove>\n\
-                                <i class=\"ph ph-x text-base\"></i>\n\
+                                <i class=\"ph ph-minus-circle text-base\"></i>\n\
                               </button>\n\
                             </div>\n\
                           </li>\n\
@@ -36842,7 +36842,7 @@ window.FabTuck = {\n\
           about(c, i), tone)\n\
       + seg('confirmed', '<i class=\"ph-bold ph-check\"></i>', d === 'confirmed' ? 'Confirmed' : 'Confirm',\n\
             d === 'confirmed' ? 'text-success' : 'text-base-content/50 hover:text-success')\n\
-      + seg('discarded', '<i class=\"ph-bold ph-x\"></i>', d === 'discarded' ? 'Discarded' : 'Discard',\n\
+      + seg('discarded', '<i class=\"ph-bold ph-trash\"></i>', d === 'discarded' ? 'Discarded' : 'Discard',\n\
             'pointer-coarse:ml-2 ' + (d === 'discarded' ? 'text-error' : 'text-base-content/50 hover:text-error'));\n\
   }\n\
 \n\
@@ -36881,7 +36881,7 @@ window.FabTuck = {\n\
     head.innerHTML = rows.map((r, k) => {\n\
       const s = state(r.call), n = r.call.edits.length, away = showing ? n - r.drawn : 0;\n\
       const tally = (d) => s.decisions.filter((x) => x === d).length;\n\
-      const done = [['confirmed', 'ph-check', 'text-success'], ['discarded', 'ph-x', 'text-error']].filter(([d]) => showing && tally(d));\n\
+      const done = [['confirmed', 'ph-check', 'text-success'], ['discarded', 'ph-trash', 'text-error']].filter(([d]) => showing && tally(d));\n\
       const where = branchOf(r.call), isRel = !!window.DocReleases?.isHold?.(r.call);\n\
       const prop = r.call?.proposition;\n\
       const isHold = isRel && (!!prop || /^doc-holds\\//.test(r.call?._path || ''));\n\
@@ -48345,7 +48345,7 @@ window.FabTuck = {\n\
         bar.__sheet.classList.add('hidden');\n\
         menu.classList.toggle('hidden');\n\
       });\n\
-      const out = btn('ph-x', 'Discard every change (tap twice)', (b) => {\n\
+      const out = btn('ph-trash', 'Discard every change (tap twice)', (b) => {\n\
         if (!b.__armed) {\n\
           b.__armed = true;\n\
           b.classList.add('text-error');\n\
@@ -63845,7 +63845,7 @@ window.StageTransform = {\n\
       el.innerHTML = ((mine.length || told.length) ? '<div class=\"flex max-h-24 flex-col gap-1.5 overflow-y-auto\">'\n\
           + mine.map((d) => '<div class=\"flex items-start gap-2 rounded-lg bg-info/10 py-1 pl-2 pr-1 text-base\">'\n\
             + '<i class=\"ph ph-chat-circle-text mt-1 opacity-60\"></i><span class=\"min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + esc(d.text) + '</span>'\n\
-            + '<button type=\"button\" class=\"btn btn-ghost btn-xs btn-square\" data-drop=\"' + esc(d.id) + '\" aria-label=\"Remove this note\"><i class=\"ph ph-x\"></i></button></div>').join('')\n\
+            + '<button type=\"button\" class=\"btn btn-ghost btn-xs btn-square\" data-drop=\"' + esc(d.id) + '\" aria-label=\"Delete this note\"><i class=\"ph ph-trash\"></i></button></div>').join('')\n\
           + told.map((s) => '<div class=\"flex items-start gap-2 rounded-lg bg-success/10 py-1 px-2 text-base\">'\n\
             + '<i class=\"ph ph-check-circle mt-1 text-success\"></i><span class=\"min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]\">' + esc(String(s.text).split('\\n\\n')[0]) + '</span>'\n\
             + '<span class=\"shrink-0 font-mono text-xs text-base-content/50\">' + esc(String(s.at).slice(5, 10)) + '</span></div>').join('')\n\

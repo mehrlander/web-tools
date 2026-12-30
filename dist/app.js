@@ -6229,7 +6229,7 @@ document.addEventListener('alpine:init', () => {\n\
                       <div class=\"grow\"></div>\n\
                       <button @click=\"removeProject(row.path)\"\n\
                               class=\"btn btn-ghost btn-xs text-base-content/40\" data-title-tip=\"Undeclare\">\n\
-                        <i class=\"ph ph-x\"></i></button>\n\
+                        <i class=\"ph ph-minus-circle\"></i></button>\n\
                     </div>\n\
 \n\
 \n\
@@ -6277,7 +6277,7 @@ document.addEventListener('alpine:init', () => {\n\
                       <span x-show=\"row.crossRepo\" class=\"badge badge-ghost badge-sm shrink-0\"\n\
                             data-title-tip=\"A qualified owner/repo[@ref]:path, so the file lives in another repo\">cross-repo</span>\n\
                       <button @click=\"removePage(i)\" class=\"btn btn-ghost btn-xs text-base-content/40 shrink-0\"\n\
-                              data-title-tip=\"Remove from the catalog\"><i class=\"ph ph-x\"></i></button>\n\
+                              data-title-tip=\"Remove from the catalog\"><i class=\"ph ph-minus-circle\"></i></button>\n\
                     </div>\n\
                     <div class=\"grid gap-2 @xl:grid-cols-3\">\n\
                       <label class=\"flex flex-col gap-1 min-w-0\">\n\
@@ -21111,7 +21111,7 @@ document.addEventListener('alpine:init', function () {\n\
                   <div class=\"contents\">\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Token</dt>\n\
                     <dd class=\"flex flex-wrap items-center gap-x-1\"><span class=\"font-mono\" x-text=\"'…' + saved.slice(-4)\"></span> · <span x-text=\"kind\"></span>\n\
-                      <button class=\"btn btn-ghost btn-xs gap-1 font-normal text-error\" @click=\"removeToken()\"><i class=\"ph ph-trash text-sm\"></i>Remove</button></dd>\n\
+                      <button class=\"btn btn-ghost btn-xs gap-1 font-normal text-error\" @click=\"removeToken()\"><i class=\"ph ph-minus-circle text-sm\"></i>Remove</button></dd>\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Saved</dt>\n\
                     <dd x-text=\"savedLine\"></dd>\n\
                     <dt class=\"text-sm text-base-content/60 pt-0.5\">Last accepted</dt>\n\
@@ -25359,7 +25359,7 @@ document.addEventListener('alpine:init', function() {\n\
                           <i class=\"ph ph-check\"></i></button>\n\
                         <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\" aria-label=\"Discard\"\n\
                                 class=\"${iconButton} ${quiet} -my-2 -mx-0.5 hover:text-error\">\n\
-                          <i class=\"ph ph-x\"></i></button>\n\
+                          <i class=\"ph ph-trash\"></i></button>\n\
                       </div>\n\
                       <textarea x-model=\"editNote\" rows=\"3\" placeholder=\"What happened, why it was invisible, and the corrected move\"\n\
                                 x-init=\"$nextTick(() => grow($el))\" @input=\"grow($el)\"\n\
@@ -25452,7 +25452,7 @@ document.addEventListener('alpine:init', function() {\n\
                           <i class=\"ph ph-check\"></i></button>\n\
                         <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\" aria-label=\"Discard\"\n\
                                 class=\"${iconButton} ${quiet} -my-2 -mx-0.5 hover:text-error\">\n\
-                          <i class=\"ph ph-x\"></i></button>\n\
+                          <i class=\"ph ph-trash\"></i></button>\n\
                       </div>\n\
                       <textarea x-model=\"editDraft\" rows=\"2\"\n\
                                 x-init=\"$el.focus({ preventScroll: true }); $nextTick(() => grow($el))\" @input=\"grow($el)\"\n\
@@ -25694,7 +25694,7 @@ document.addEventListener('alpine:init', function() {\n\
                                     <i class=\"ph ph-check\"></i></button>\n\
                                   <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\"\n\
                                           class=\"btn btn-ghost btn-sm btn-square text-base-content/40 hover:text-error\">\n\
-                                    <i class=\"ph ph-x\"></i></button>\n\
+                                    <i class=\"ph ph-trash\"></i></button>\n\
                                 </div>\n\
                                 <p class=\"text-sm font-mono text-base-content/30 truncate\" x-text=\"it.target\"></p>\n\
                               </div>\n\
@@ -25798,7 +25798,7 @@ document.addEventListener('alpine:init', function() {\n\
                             <i class=\"ph ph-check\"></i></button>\n\
                           <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/40 hover:text-error shrink-0\">\n\
-                            <i class=\"ph ph-x\"></i></button>\n\
+                            <i class=\"ph ph-trash\"></i></button>\n\
                         </div>\n\
                       </template>\n\
 \n\
@@ -26211,7 +26211,7 @@ document.addEventListener('alpine:init', function() {\n\
                             <i class=\"ph ph-check\"></i></button>\n\
                           <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/40 hover:text-error shrink-0\">\n\
-                            <i class=\"ph ph-x\"></i></button>\n\
+                            <i class=\"ph ph-trash\"></i></button>\n\
                           <button type=\"button\" @click=\"deleteItem(createdList, it)\" data-title-tip=\"Delete\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/40 hover:text-error shrink-0\">\n\
                             <i class=\"ph ph-trash\"></i></button>\n\
@@ -52900,7 +52900,7 @@ document.addEventListener('alpine:init', function() {\n\
                             <i class=\"ph ph-github-logo\"></i></a>\n\
                           <button @click=\"rm(it)\"\n\
                                   class=\"btn btn-ghost w-5 h-5 min-h-0 p-0 opacity-30 hover:opacity-100 hover:text-error shrink-0\">\n\
-                            <i class=\"ph ph-x\"></i>\n\
+                            <i class=\"ph ph-minus-circle\"></i>\n\
                           </button>\n\
                         </div>\n\
                       </template>\n\
@@ -52981,7 +52981,7 @@ document.addEventListener('alpine:init', function() {\n\
                         </button>\n\
                         <button @click=\"rm(it)\"\n\
                                 class=\"btn btn-ghost w-5 h-5 min-h-0 p-0 opacity-30 hover:opacity-100 hover:text-error shrink-0\">\n\
-                          <i class=\"ph ph-x\"></i>\n\
+                          <i class=\"ph ph-minus-circle\"></i>\n\
                         </button>\n\
                       </div>\n\
                     </template>\n\
@@ -62168,7 +62168,7 @@ window.__trafficViewRegistered = true;\n\
                       :aria-label=\"'Remove the ' + d.name + ' dataset'\"\n\
                       class=\"join-item btn btn-xs h-6 min-h-0 px-1 border-none transition-none hover:text-error\"\n\
                       :class=\"(datasets.length === 1 || scopeActive() === d.name) ? 'btn-neutral' : 'btn-ghost bg-base-100 hover:bg-base-200'\">\n\
-                <i class=\"ph ph-x text-[10px]\"></i>\n\
+                <i class=\"ph ph-minus-circle text-[10px]\"></i>\n\
               </button>\n\
             </div>\n\
           </template>\n\
@@ -62596,7 +62596,7 @@ window.__trafficViewRegistered = true;\n\
                   <button class=\"btn btn-xs btn-outline h-5 min-h-0 px-1.5 shrink-0 normal-case font-mono ml-auto\"\n\
                           @click.stop=\"addDim(c)\">+ dim</button>\n\
                   <button x-show=\"c.custom\" class=\"btn btn-xs btn-ghost h-5 min-h-0 px-1 shrink-0 hover:text-error\"\n\
-                          @click.stop=\"removeCustom(c)\" data-title-tip=\"Remove this entry from the menu\" aria-label=\"Remove this entry from the menu\"><i class=\"ph ph-x text-[10px]\"></i></button>\n\
+                          @click.stop=\"removeCustom(c)\" data-title-tip=\"Remove this entry from the menu\" aria-label=\"Remove this entry from the menu\"><i class=\"ph ph-minus-circle text-[10px]\"></i></button>\n\
                 </div>\n\
 \n\
 \n\
@@ -65267,7 +65267,7 @@ window.__trafficViewRegistered = true;\n\
                 dmap[k] = i;\n\
                 return i < 0 || this.doc.filed ? [] : [\n\
                   { label: 'Keep', icon: 'ph-check', title: 'Keep this edit', run: () => this.docDecide(i, 'confirmed') },\n\
-                  { label: 'Discard', icon: 'ph-x', title: 'Discard this edit', run: () => this.docDecide(i, 'discarded') },\n\
+                  { label: 'Discard', icon: 'ph-trash', title: 'Discard this edit', run: () => this.docDecide(i, 'discarded') },\n\
                   ...(A.listOf(this.c) ? [] : [{ label: 'Reword', icon: 'ph-pencil-simple', title: 'Change the wording this edit puts in', run: () => this.docRewordOpen(i, k) }]),\n\
                   { label: 'Note', icon: 'ph-chat-circle-text', title: 'A note on this edit', run: () => this.docNoteOpen(i, k) },\n\
                 ];\n\
@@ -85691,7 +85691,7 @@ window.FabNotes = {\n\
                 <div class=\"flex items-start gap-1.5\">\n\
                   <blockquote class=\"flex-1 min-w-0 border-l-4 border-warning pl-2 text-sm italic leading-snug text-base-content/80 line-clamp-2\" x-text=\"noteQuote\"></blockquote>\n\
                   <button type=\"button\" @click=\"noteDropQuote()\" class=\"btn btn-ghost btn-xs btn-square shrink-0\" aria-label=\"Drop quoted passage\">\n\
-                    <i class=\"ph ph-x\"></i>\n\
+                    <i class=\"ph ph-minus-circle\"></i>\n\
                   </button>\n\
                 </div>\n\
               </template>\n\
@@ -90812,7 +90812,7 @@ window.FabNotes = {\n\
                 <li x-show=\"${FILTERABLE_EXPR}\"><button type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\" @click=\"open = false\">\n\
                   <i class=\"ph ph-funnel\" aria-hidden=\"true\"></i>Filter values…</button></li>\n\
                 <li><button type=\"button\" class=\"text-base-content/60\" data-crumb-remove @click=\"open = false; toggleGroup(k)\">\n\
-                  <i class=\"ph ph-x\" aria-hidden=\"true\"></i>Remove</button></li>\n\
+                  <i class=\"ph ph-minus-circle\" aria-hidden=\"true\"></i>Remove</button></li>\n\
               </ul>\n\
             </span>\n\
           </template>\n\

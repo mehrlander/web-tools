@@ -1814,7 +1814,7 @@ pages/dictate/breakable-break-into-paragraphs-where-you-paused,pages/dictate.htm
 pages/dictate/arrivedfrom-sent-from-arrivedfrom-sent-from-a-co,pages/dictate.html,4951,title-tip,expression,,arrivedFrom ? 'Sent from ' + arrivedFrom : 'Sent from a composer on another page',,
 pages/dictate/aside-length-1-put-the-drafts-this-page-was-hold,pages/dictate.html,4954,title-tip,expression,,"aside.length > 1 ? 'Put the drafts this page was holding back above these words, the oldest first' : 'Put the draft this page was holding back above these words'",,
 pages/dictate/edit-note,pages/dictate.html,5087,title-tip,literal,Edit note,,2,
-pages/dictate/remove-note,pages/dictate.html,5093,title-tip,literal,Remove note,,2,
+pages/dictate/delete-note,pages/dictate.html,5093,title-tip,literal,Delete note,,2,
 pages/dictate/done,pages/dictate.html,5098,title-tip,literal,Done,,1,
 pages/dictate/undo-this-change,pages/dictate.html,5129,title-tip,literal,Undo this change,,3,
 pages/dictate/previous-change,pages/dictate.html,5178,title-tip,literal,Previous change,,2,
