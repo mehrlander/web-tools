@@ -9835,17 +9835,6 @@ ${ROWS('h')}\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
  \n\
  \n\
 \n\
@@ -35212,7 +35201,6 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
       { k: 'themes', n: 'Themes', i: 'ph-graph' },\n\
       { k: 'glossary', n: 'Glossary', i: 'ph-book-open-text' },\n\
       { k: 'comments', n: 'Comments', i: 'ph-chat-centered-text' },\n\
-      { k: 'zoning', n: 'Zoning', i: 'ph-map-trifold' },\n\
       { k: 'classes', n: 'Classes', i: 'ph-tree-view' },\n\
     ],\n\
   };\n\
@@ -35263,7 +35251,6 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
     themes: { file: 'alpineComponents/map-themes.js', data: 'mapThemes', tabs: ['themes'] },\n\
     comments: { file: 'alpineComponents/map-comments.js', data: 'mapComments', tabs: ['comments'] },\n\
     glossary: { file: 'alpineComponents/map-glossary.js', data: 'mapGlossary', tabs: ['glossary'] },\n\
-    zoning: { file: 'alpineComponents/map-zoning.js', data: 'mapZoning', tabs: ['zoning'] },\n\
     classes: { file: 'alpineComponents/map-classes.js', data: 'mapClasses', tabs: ['classes'] },\n\
     reach: { file: 'alpineComponents/map-reach.js', data: 'mapReach', tabs: ['reach', 'outposts', 'distribution'] },\n\
     harness: { file: 'alpineComponents/map-harness.js', data: 'mapHarness', tabs: ['harness', 'events', 'scheduled'] },\n\
@@ -118067,7 +118054,6 @@ const __LATER = new Set([
   "lib/alpineComponents/map-skills.js",
   "lib/alpineComponents/map-themes.js",
   "lib/alpineComponents/map-units.js",
-  "lib/alpineComponents/map-zoning.js",
   "lib/gh-transfer.js",
   "lib/kits/board.js",
   "lib/kits/branch-brief.js",
