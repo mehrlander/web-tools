@@ -130,9 +130,9 @@
   <!-- Breadcrumbs -->
   <!-- Wraps on a phone, so a tab is never cut to make room for the controls. -->
   <div class="flex items-center gap-2 px-1 text-sm shrink-0 min-h-6 max-md:flex-wrap" id="crumbBar">
-    <div id="constTabs" class="hidden flex shrink-0 items-center gap-1" role="tablist" focusgroup="tablist nomemory" aria-label="Constellation views">
-      <button type="button" id="tabMap" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="true" focusgroupstart>Map</button>
-      <button type="button" id="tabHygiene" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="false">Hygiene</button>
+    <div id="constTabs" class="hidden flex shrink-0 items-center gap-0.5 rounded-lg bg-base-300/60 p-0.5" role="tablist" focusgroup="tablist nomemory" aria-label="Constellation views">
+      <button type="button" id="tabMap" class="flex-none cursor-pointer rounded-md px-2.5 py-0.5 text-xs font-medium text-base-content/60 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-[var(--cat-code)] aria-selected:shadow-sm" role="tab" aria-selected="true" focusgroupstart>Map</button>
+      <button type="button" id="tabHygiene" class="flex-none cursor-pointer rounded-md px-2.5 py-0.5 text-xs font-medium text-base-content/60 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-[var(--cat-code)] aria-selected:shadow-sm" role="tab" aria-selected="false">Hygiene</button>
     </div>
     <span id="constTabsSep" class="hidden text-[var(--grid)]">|</span>
     <span id="crumbs" class="flex items-center gap-1 flex-wrap"></span>
