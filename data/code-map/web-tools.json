@@ -2153,17 +2153,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1349,
-   "bytes": 96551,
+   "lines": 1387,
+   "bytes": 100417,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 81445,
-     "gz": 20929
+     "raw": 85265,
+     "gz": 22020
     },
     "lib": {
-     "raw": 81445,
-     "gz": 20929
+     "raw": 85265,
+     "gz": 22020
     }
    },
    "reads": [
@@ -9361,7 +9361,7 @@
    "family": "scripts:node",
    "lines": 32,
    "bytes": 1763,
-   "tests": 299,
+   "tests": 300,
    "invocation": "imported"
   },
   {
@@ -10400,6 +10400,15 @@
    "invocation": "hook:SessionStart"
   },
   {
+   "path": "skills/hooks/script_guide.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 54,
+   "bytes": 2375,
+   "tests": 1,
+   "invocation": "none found"
+  },
+  {
    "path": "skills/hooks/send-later-guard.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
@@ -10520,8 +10529,8 @@
    "path": "skills/hooks/topic-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 547,
-   "bytes": 26841,
+   "lines": 549,
+   "bytes": 27047,
    "tests": 2,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -12705,6 +12714,7 @@
     "skills/hooks/reading-column-guard.sh",
     "skills/hooks/reading-column.py",
     "skills/hooks/refresh-plugin.sh",
+    "skills/hooks/script_guide.py",
     "skills/hooks/send-later-guard.sh",
     "skills/hooks/session-activity.py",
     "skills/hooks/session-detail-caption.py",
