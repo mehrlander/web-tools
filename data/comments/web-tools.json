@@ -5058,7 +5058,17 @@
 
 ["comment","(max-width:350px) .daily-bars",[],[]],
 
+["comment",[
+"The footer, axis, guides and markers all use the same observations",
+"during one render. Group each provider once for that render."
+],[],[]],
+
 ["comment","Dense histories keep every marker tappable; labels that cannot fit are disclosed on tap.",[],[]],
+
+["comment",[
+"The swipe deck gives offscreen panels a width too. Keep collecting",
+"usage for Now, but let nowviewchange draw the calendar on entry."
+],[],[]],
 
 ["comment","Browser storage is optional.",[],[]]
 ]],
@@ -5067,6 +5077,13 @@
 "Status counts can change the strip's height. Keep section headings just",
 "below its measured edge without moving the reader's scroll position."
 ],[],[]],
+
+["comment",[
+"A proxy error tells us the address answered. Only the host can tell",
+"whether the process actually stopped. Never display server error bodies."
+],[],[]],
+
+["comment","An earlier cached shell may still be open.",[],[]],
 
 ["comment","A saved brief failure must not become a new outage as the phone clock advances.",[],[]],
 
