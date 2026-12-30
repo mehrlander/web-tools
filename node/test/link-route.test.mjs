@@ -38,7 +38,7 @@ const docs = (q) => app(APP + '?view=docs&' + q);
 const branches = { 'mehrlander/web-tools': ['main', 'docs/skills.naming', 'claude/x-1', 'feat'] };
 const CASES = [
   // document: a link naming a hub document at main opens its Map entry
-  [TOSS + '#data=mehrlander/web-tools:skills/look-markers/SKILL.md', { rule: 'document', ...map('tab=skills&skill=look-markers') }, {}, 'a toss #data= link to a skill'],
+  [TOSS + '#data=mehrlander/web-tools:skills/showing/SKILL.md', { rule: 'document', ...map('tab=skills&skill=showing') }, {}, 'a toss #data= link to a skill'],
   [TOSS + '#gh=mehrlander/web-tools@main:docs/APP.md', { rule: 'document', ...docs('doc=docs/APP.md') }, {}, 'a #gh= toss naming a document, at main'],
   [TOSS + '#data=mehrlander/web-tools:skills/agents/closer.md', { rule: 'document', ...map('tab=agents&agent=closer') }],
   [ORIGIN + '/web-tools/pages/data-view.html#src=python/showing.py', { rule: 'document', ...map('tab=harness&tool=python/showing.py') }, {}, 'a bare src is the hub\'s'],

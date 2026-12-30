@@ -74,7 +74,7 @@
       <a :href="window.RepoAddress.github.repo(repo)" target="_blank" class="link link-hover text-primary truncate" x-text="repo"></a>
       <span class="opacity-70 truncate" x-text="rangeLabel"></span>
     </div>
-    <details x-show="mode === 'file'" class="dropdown dropdown-start min-w-0 flex-1 max-sm:static" x-ref="fileActions"
+    <details x-show="mode === 'file'" class="dropdown dropdown-start min-w-0 flex-1" x-ref="fileActions"
              @click.outside="$el.open = false" @keydown.escape="$el.open = false">
       <summary class="flex h-12 min-w-0 items-center gap-1 rounded px-1 cursor-pointer hover:bg-base-200"
                aria-label="File and review actions">
@@ -85,7 +85,7 @@
         </div>
         <i class="ph ph-caret-down text-sm shrink-0" aria-hidden="true"></i>
       </summary>
-      <ul class="dropdown-content menu menu-sm z-30 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-lg max-sm:left-2 max-sm:top-full">
+      <ul class="dropdown-content menu menu-sm z-30 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
         <li class="menu-title"><span class="font-mono text-xs break-all" x-text="repo + '@' + head + ':' + path"></span></li>
         <li><button type="button" @click="copyLink()" :aria-label="copyWords(linkCopied, 'Copy review link')">
           <i class="ph text-base" :class="copyIcon(linkCopied, 'ph-link')" aria-hidden="true"></i>
@@ -107,7 +107,7 @@
     </details>
     <div x-show="mode === 'file' && card && !['image', 'pdf', 'binary'].includes(card.kind)"
          data-review-controls class="flex items-center gap-1 shrink-0">
-      <details class="dropdown dropdown-end max-sm:static" x-ref="fileCompare"
+      <details class="dropdown dropdown-end" x-ref="fileCompare"
                @click.outside="$el.open = false" @keydown.escape="$el.open = false">
         <summary class="btn btn-ghost btn-sm h-9 gap-1 px-1 max-w-40 flex-nowrap font-mono text-sm sm:max-w-md" aria-label="Compare against"
                  :data-title-tip="card?.compareOff ? 'No comparison' : (card?.baseName || base) + (card?.identical ? ' has the same text as ' : ' compared with ') + head">
@@ -116,7 +116,7 @@
           <span class="min-w-0 truncate font-semibold" x-text="shortRef(head)"></span>
           <i class="ph ph-caret-down text-sm shrink-0" aria-hidden="true"></i>
         </summary>
-        <ul class="dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg max-sm:right-2 max-sm:left-auto max-sm:top-full">
+        <ul class="dropdown-content menu menu-sm z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
           <template x-for="choice in (card?.compareChoices || [])" :key="choice.key">
             <li><button type="button" :class="choice.on && 'menu-active'"
                         @click="$refs.fileCompare.open = false; card.pickCompare(choice)" x-text="choice.label"></button></li>
