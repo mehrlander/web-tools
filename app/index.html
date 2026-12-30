@@ -472,17 +472,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            view's box again as what is open changes. Its bar opens in #find-bar. -->
       <div x-data="findPill()" x-effect="view; mapTab; projectTab; listsTab; programTab; waitingTab; docsTab; hereTab; stageTab; resolve()" x-show="has" class="contents"></div>
 
-      <!-- Which ref THIS PAGE is running at (ref-switch.js), last in the row behind a
-           hairline. Not the Files view's ref picker, which chooses the ref of the
-           browsed repo. It navigates to the toss renderer, since ?use= alone re-pins
-           only the lib a page loads and would leave the shell at the deployed version.
-           Below sm it is a single glyph. -->
-      <div x-show="rail.length" class="hidden lg:block mx-1.5 h-5 w-px bg-base-300"></div>
-      <div class="flex shrink-0"
-           x-data="refSwitch({ repo: 'mehrlander/web-tools',
-                               path: 'app/index.html',
-                               query: () => window.__app.deepLinkParams(new URLSearchParams()).toString() })"></div>
-
       <!-- The sidebar toggle. Not shown on a desktop with nothing in the sidebar
            (showSidebar); a phone keeps it, where the sidebar is also the way out of the
            view. -->

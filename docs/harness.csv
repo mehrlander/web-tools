@@ -329,7 +329,6 @@ node/render/scenarios/reading-pages.mjs,,node/render/scenarios,79,driver,,,no,no
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,,no,no,no
 node/render/scenarios/recorded-content.mjs,,node/render/scenarios,81,driver,,,no,no,no
-node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,,no,no,no
 node/render/scenarios/rendered.mjs,,node/render/scenarios,64,driver,,,no,no,yes
 node/render/scenarios/repo-atlas-loads.mjs,,node/render/scenarios,85,driver,,,no,no,no
 node/render/scenarios/repo-landing-row.mjs,"the per-repo sidebar for a repo declaring a `landing`: the Landing row beside Overview, which no real repo produces",node/render/scenarios,56,driver,,,no,no,no
