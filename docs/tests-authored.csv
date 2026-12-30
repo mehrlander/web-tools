@@ -914,4 +914,3 @@ node/test/xlsx-row-format.test.mjs,behavior,"A workbook's banner row stops paint
 node/test/xlsx-scan.test.mjs,behavior,"A fast read of a workbook that reads it differently: the text readers, the native unzip or a cached read giving other cells, strings, inventory or media than the DOM and JSZip read."
 node/test/xlsx-write.test.mjs,behavior,"A workbook rebuilt from a subset of its sheets opens rather than merely looking right: relationships resolve, parts are typed, and the indices that move when a sheet goes are back in range. The verifier is broken five ways so one that always passes cannot pass here."
 node/test/xlsx.test.mjs,behavior,"A workbook is read without losing shape or failing whole: a sparse row keeps its gap rather than compacting, shared strings resolve regardless of part order, and one malformed XML part is skipped rather than fatal."
-node/test/zz-powershell-outpost-source-browser.mjs,behavior,
