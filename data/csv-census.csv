@@ -52,7 +52,7 @@ docs/glossary/stats.csv,27,7,860,"[""term"",""uses"",""files"",""areas"",""marke
 docs/glossary/terms.csv,27,5,970,"[""term"",""general"",""variants"",""cf"",""note""]"
 docs/harness-limits.csv,22,10,6100,"[""harness"",""name"",""subject"",""summary"",""arrived"",""checked"",""retired"",""basis"",""evidence"",""prose""]"
 docs/harness-tools.csv,220,11,37000,"[""harness"",""name"",""family"",""summary"",""version"",""arrived"",""basis"",""evidence"",""not_offered"",""first_use"",""first_use_session""]"
-docs/harness.csv,530,10,95000,"[""path"",""role"",""layer"",""lines"",""invocation"",""callers"",""loaded_by"",""emits"",""named"",""tested""]"
+docs/harness.csv,530,10,110000,"[""path"",""role"",""layer"",""lines"",""invocation"",""callers"",""loaded_by"",""emits"",""named"",""tested""]"
 docs/hook-events.csv,33,7,3000,"[""event"",""phase"",""summary"",""version"",""released"",""basis"",""self_named""]"
 docs/hop-addresses.csv,11,7,3500,"[""id"",""address"",""provenance"",""redirect"",""expect_loads"",""expect_final"",""note""]"
 docs/icon-families.csv,18,7,1700,"[""family"",""group"",""label"",""source"",""icon_column"",""name_column"",""doc""]"

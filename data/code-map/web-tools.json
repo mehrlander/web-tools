@@ -1847,17 +1847,17 @@
    "path": "lib/alpineComponents/map-harness.js",
    "layer": "component",
    "family": "alpineComponents/map-harness",
-   "lines": 1362,
-   "bytes": 104079,
+   "lines": 1363,
+   "bytes": 104183,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 92071,
-     "gz": 23173
+     "raw": 92084,
+     "gz": 23180
     },
     "lib": {
-     "raw": 92071,
-     "gz": 23173
+     "raw": 92084,
+     "gz": 23180
     }
    },
    "reads": [
@@ -8867,8 +8867,8 @@
    "path": "node/build/tools-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 478,
-   "bytes": 24158,
+   "lines": 503,
+   "bytes": 25679,
    "tests": 2,
    "invocation": "npm:tools-index"
   },
@@ -10139,7 +10139,142 @@
    "lines": 131,
    "bytes": 4990,
    "tests": 1,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/apple-shortcuts-actions/assets/builder.js",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 52,
+   "bytes": 2355,
+   "tests": 0,
    "invocation": "none found"
+  },
+  {
+   "path": "skills/bake-page/scripts/bake.js",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 134,
+   "bytes": 8355,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/concept-index/vocab.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 383,
+   "bytes": 17546,
+   "tests": 2,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/content-registry/registry.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 274,
+   "bytes": 11141,
+   "tests": 2,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/default/cite_kinds.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 101,
+   "bytes": 3681,
+   "tests": 3,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/doc-audit/scripts/run.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 174,
+   "bytes": 8256,
+   "tests": 5,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/documentation/convert-propositions.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 290,
+   "bytes": 14824,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/documentation/doc-hold.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 3049,
+   "bytes": 146194,
+   "tests": 10,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/documentation/doc-release.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 15,
+   "bytes": 628,
+   "tests": 7,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/documentation/matters.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 309,
+   "bytes": 14819,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/documentation/propositions.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 423,
+   "bytes": 20154,
+   "tests": 3,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/file-retrieval/corpus_search.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 231,
+   "bytes": 8813,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/file-retrieval/read_doc.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 74,
+   "bytes": 2268,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/find-session/finds.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 17,
+   "bytes": 621,
+   "tests": 4,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/find/finds.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 498,
+   "bytes": 21694,
+   "tests": 4,
+   "invocation": "argv"
   },
   {
    "path": "skills/hooks/account-skills.py",
@@ -10563,6 +10698,150 @@
    "bytes": 1287,
    "tests": 2,
    "invocation": "hook:PreToolUse"
+  },
+  {
+   "path": "skills/in-flight/in-flight.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 948,
+   "bytes": 43359,
+   "tests": 4,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/inquiries/inquiry_check.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 771,
+   "bytes": 34656,
+   "tests": 4,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/inquiries/inquiry_text.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 147,
+   "bytes": 6819,
+   "tests": 3,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/inquiries/inquiry.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 205,
+   "bytes": 9737,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/naming/check-names.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 277,
+   "bytes": 13099,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/notes/board.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 388,
+   "bytes": 15495,
+   "tests": 3,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/notes/note.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 263,
+   "bytes": 11401,
+   "tests": 7,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/notes/store_main.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 132,
+   "bytes": 6413,
+   "tests": 3,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/page-design-loop/scripts/validate_run.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 278,
+   "bytes": 14728,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/passage-reading/scripts/check.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 257,
+   "bytes": 13111,
+   "tests": 8,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/programs/program.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 464,
+   "bytes": 23434,
+   "tests": 2,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/programs/watches.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 195,
+   "bytes": 8083,
+   "tests": 0,
+   "invocation": "imported"
+  },
+  {
+   "path": "skills/tend/branches.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 184,
+   "bytes": 9245,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/tend/findings.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 415,
+   "bytes": 20040,
+   "tests": 7,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/user-calls/call_buster.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 511,
+   "bytes": 23081,
+   "tests": 2,
+   "invocation": "argv"
+  },
+  {
+   "path": "skills/user-calls/user-call.py",
+   "layer": "script",
+   "family": "scripts:skills",
+   "lines": 2665,
+   "bytes": 130064,
+   "tests": 13,
+   "invocation": "argv"
   }
  ],
  "families": [
@@ -12680,6 +12959,46 @@
     "python/swarm/dome.py",
     "python/swarm/ladder.py",
     "python/swarm/swarm.py"
+   ]
+  },
+  {
+   "key": "scripts:skills",
+   "title": "skills/",
+   "kind": "folder",
+   "layer": "script",
+   "head": "",
+   "files": [
+    "skills/apple-shortcuts-actions/assets/builder.js",
+    "skills/bake-page/scripts/bake.js",
+    "skills/concept-index/vocab.py",
+    "skills/content-registry/registry.py",
+    "skills/default/cite_kinds.py",
+    "skills/doc-audit/scripts/run.py",
+    "skills/documentation/convert-propositions.py",
+    "skills/documentation/doc-hold.py",
+    "skills/documentation/doc-release.py",
+    "skills/documentation/matters.py",
+    "skills/documentation/propositions.py",
+    "skills/file-retrieval/corpus_search.py",
+    "skills/file-retrieval/read_doc.py",
+    "skills/find-session/finds.py",
+    "skills/find/finds.py",
+    "skills/in-flight/in-flight.py",
+    "skills/inquiries/inquiry.py",
+    "skills/inquiries/inquiry_check.py",
+    "skills/inquiries/inquiry_text.py",
+    "skills/naming/check-names.py",
+    "skills/notes/board.py",
+    "skills/notes/note.py",
+    "skills/notes/store_main.py",
+    "skills/page-design-loop/scripts/validate_run.py",
+    "skills/passage-reading/scripts/check.py",
+    "skills/programs/program.py",
+    "skills/programs/watches.py",
+    "skills/tend/branches.py",
+    "skills/tend/findings.py",
+    "skills/user-calls/call_buster.py",
+    "skills/user-calls/user-call.py"
    ]
   },
   {
@@ -20237,6 +20556,16 @@
   },
   {
    "from": "python/cite.py",
+   "to": "skills/default/cite_kinds.py",
+   "kind": "calls"
+  },
+  {
+   "from": "python/cite.py",
+   "to": "skills/documentation/propositions.py",
+   "kind": "calls"
+  },
+  {
+   "from": "python/cite.py",
    "to": "skills/hooks/standing-sessions.py",
    "kind": "calls"
   },
@@ -20268,6 +20597,11 @@
   {
    "from": "python/doc-catalog.py",
    "to": "skills/hooks/governing-docs.py",
+   "kind": "calls"
+  },
+  {
+   "from": "python/doc-catalog.py",
+   "to": "skills/programs/watches.py",
    "kind": "calls"
   },
   {
@@ -20336,6 +20670,41 @@
    "kind": "calls"
   },
   {
+   "from": "skills/documentation/convert-propositions.py",
+   "to": "skills/documentation/doc-hold.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/documentation/doc-hold.py",
+   "to": "skills/documentation/matters.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/documentation/doc-hold.py",
+   "to": "skills/documentation/propositions.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/documentation/doc-hold.py",
+   "to": "skills/hooks/standing-sessions.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/documentation/doc-hold.py",
+   "to": "skills/user-calls/user-call.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/documentation/doc-release.py",
+   "to": "skills/documentation/doc-hold.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/file-retrieval/read_doc.py",
+   "to": "skills/file-retrieval/corpus_search.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/account-skills.py",
    "to": "skills/hooks/strings_file.py",
    "kind": "calls"
@@ -20372,12 +20741,32 @@
   },
   {
    "from": "skills/hooks/doc-route.py",
+   "to": "skills/documentation/doc-hold.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/doc-route.py",
    "to": "skills/hooks/governing-docs.py",
    "kind": "calls"
   },
   {
    "from": "skills/hooks/doc-route.py",
    "to": "skills/hooks/pr_cache.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/doc-route.py",
+   "to": "skills/programs/watches.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/held-edits.py",
+   "to": "skills/documentation/doc-hold.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/held-edits.py",
+   "to": "skills/documentation/propositions.py",
    "kind": "calls"
   },
   {
@@ -20406,6 +20795,16 @@
    "kind": "calls"
   },
   {
+   "from": "skills/hooks/idle-prod.py",
+   "to": "skills/inquiries/inquiry_check.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/inquiry-pending.py",
+   "to": "skills/default/cite_kinds.py",
+   "kind": "calls"
+  },
+  {
    "from": "skills/hooks/inquiry-pending.py",
    "to": "skills/hooks/hook_log.py",
    "kind": "calls"
@@ -20413,6 +20812,11 @@
   {
    "from": "skills/hooks/inquiry-pending.py",
    "to": "skills/hooks/strings_file.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/inquiry-pending.py",
+   "to": "skills/inquiries/inquiry_check.py",
    "kind": "calls"
   },
   {
@@ -20477,7 +20881,22 @@
   },
   {
    "from": "skills/hooks/session-detail-caption.py",
+   "to": "skills/default/cite_kinds.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/session-detail-caption.py",
+   "to": "skills/documentation/propositions.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/session-detail-caption.py",
    "to": "skills/hooks/strings_file.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/session-detail-caption.py",
+   "to": "skills/inquiries/inquiry_text.py",
    "kind": "calls"
   },
   {
@@ -20558,6 +20977,56 @@
   {
    "from": "skills/hooks/topic-context.py",
    "to": "skills/hooks/strings_file.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/inquiries/inquiry_check.py",
+   "to": "skills/inquiries/inquiry_text.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/notes/board.py",
+   "to": "skills/notes/note.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/notes/board.py",
+   "to": "skills/notes/store_main.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/notes/note.py",
+   "to": "skills/notes/store_main.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/programs/program.py",
+   "to": "skills/programs/watches.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/tend/branches.py",
+   "to": "skills/tend/findings.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/user-calls/call_buster.py",
+   "to": "skills/user-calls/user-call.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/user-calls/user-call.py",
+   "to": "skills/default/cite_kinds.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/user-calls/user-call.py",
+   "to": "skills/hooks/session-detail-caption.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/user-calls/user-call.py",
+   "to": "skills/inquiries/inquiry_text.py",
    "kind": "calls"
   }
  ],

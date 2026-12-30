@@ -22251,6 +22251,8 @@
 "and its direct files as filtered."
 ],[],[]],
 
+["comment","Its path from its folder: a skill's scripts are one folder, so theirs name the skill.",[],[]],
+
 ["comment",[
 "A route wears the mark of the trigger it counts under; a file with no",
 "route of its own names what calls it."
@@ -106962,7 +106964,8 @@
 "                              argument to `npm run shot`; drivers are passed",
 "                              by path, so no other route will ever name one",
 "                imported      another harness file imports or invokes it",
-"                argv          carries a shebang; run by hand",
+"                argv          carries a shebang, or a document gives the command;",
+"                              run by hand",
 "              The push routes (an event asks), added 2026-09-10:",
 "                env:build     the environment's setup script, fetched and",
 "                              run by bash from the claude.ai environment",
@@ -107007,12 +107010,12 @@
 "  lines       file length, about (counts.mjs)",
 "",
 "node/test/ is deliberately absent: docs/tests.csv is that folder's registry,",
-"and one file must not answer to two registries. Skill-bundle scripts under",
-"skills/ (corpus_search.py and kin) are absent for a different",
-"reason: they are the internals of skills that travel to other repos, not",
-"this repo's machinery, and no warning state applies to them. The plugin's",
-"hook bundle at skills/hooks/ is the one exception: it runs HERE,",
-"on platform events, in every session.",
+"and one file must not answer to two registries.",
+"",
+"A SCRIPT IN A SKILL'S OWN FOLDER has a row since 2026-12-30, with `skills` as",
+"its layer whatever the skill. A script with a guide beside it, <name>-guide.csv",
+"(what --help prints), takes its `role` from the guide's `does` line, so it is",
+"described in one place.",
 "",
 "Written in two places (docs/commit-rules.csv). The commit hook runs --rows,",
 "which keeps one row per file, since a person writes the new row's `role` on",
@@ -107084,6 +107087,8 @@
 "does so inside a heredoc."
 ],[],[]],
 
+["comment","Of several files with one name, the one whose folder the caller names too.",[],[]],
+
 ["comment",[
 "A command inside a string counts: checkout-setup.mjs registers git's",
 "merge driver as a quoted command, and git runs it. The cost is that a",
@@ -107095,7 +107100,15 @@
 
 ["comment","A package.json script that runs another through npm run.",[],[]],
 
-["comment","A document that gives the command stands for a reader running it.",[],[]],
+["comment",[
+"A document that gives the command stands for a reader running it. A skill's",
+"own documents may give it by the script's name and what follows, with no",
+"interpreter or folder: `doc-hold.py draft <path>`."
+],[],[]],
+
+["comment","* The folder a file sits in. The scripts in skills' own folders share one, `skills`.",[],[]],
+
+["comment","* What a branch writes of a row: the layer, and the role where a guide beside the script says it.",[],[]],
 
 ["comment","* The files the registry has a row for, sorted.",[],[]],
 
@@ -107115,6 +107128,8 @@
 "mentions a command-line tool, so it counts only where deriveCallers",
 "found code that runs the file."
 ],[],[]],
+
+["comment","A skill gives the command, though another script may load the file too.",[],[]],
 
 ["comment","A command only the suite imports is still a command a person runs.",[],[]],
 
