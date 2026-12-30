@@ -5124,6 +5124,9 @@
   .ml-2 {
     margin-left: calc(var(--spacing) * 2);
   }
+  .ml-2\.5 {
+    margin-left: calc(var(--spacing) * 2.5);
+  }
   .ml-3 {
     margin-left: calc(var(--spacing) * 3);
   }
@@ -5948,6 +5951,9 @@
   }
   .max-h-\[26dvh\] {
     max-height: 26dvh;
+  }
+  .max-h-\[30\%\] {
+    max-height: 30%;
   }
   .max-h-\[30rem\] {
     max-height: 30rem;
@@ -12535,6 +12541,9 @@
   :is(:where(.group):is([open], :popover-open, :open) .group-open\:rotate-180) {
     rotate: 180deg;
   }
+  :is(:where(.group):is([open], :popover-open, :open) .group-open\:whitespace-normal) {
+    white-space: normal;
+  }
   @media (hover: hover) {
     :is(:where(.group):hover .group-hover\:border-\[var\(--program\)\]) {
       border-color: var(--program);
@@ -12856,10 +12865,6 @@
     content: var(--tw-content);
     pointer-events: none;
   }
-  .after\:invisible::after {
-    content: var(--tw-content);
-    visibility: hidden;
-  }
   .after\:absolute::after {
     content: var(--tw-content);
     position: absolute;
@@ -12932,21 +12937,9 @@
     content: var(--tw-content);
     margin-left: 1px;
   }
-  .after\:block::after {
-    content: var(--tw-content);
-    display: block;
-  }
-  .after\:h-0::after {
-    content: var(--tw-content);
-    height: 0px;
-  }
   .after\:w-\[6px\]::after {
     content: var(--tw-content);
     width: 6px;
-  }
-  .after\:overflow-hidden::after {
-    content: var(--tw-content);
-    overflow: hidden;
   }
   .after\:rounded-full::after {
     content: var(--tw-content);
@@ -13085,11 +13078,6 @@
     --tw-leading: 1;
     line-height: 1;
   }
-  .after\:font-semibold::after {
-    content: var(--tw-content);
-    --tw-font-weight: var(--font-weight-semibold);
-    font-weight: var(--font-weight-semibold);
-  }
   .after\:text-primary\/60::after {
     content: var(--tw-content);
     color: var(--color-primary);
@@ -13103,10 +13091,6 @@
   }
   .after\:content-\[attr\(data-l\)\]::after {
     --tw-content: attr(data-l);
-    content: var(--tw-content);
-  }
-  .after\:content-\[attr\(data-label\)\]::after {
-    --tw-content: attr(data-label);
     content: var(--tw-content);
   }
   .first\:mt-0:first-child {
@@ -13436,9 +13420,6 @@
       .hover\:bg-sky-500\/20:hover {
         background-color: color-mix(in oklab, var(--color-sky-500) 20%, transparent);
       }
-    }
-    .hover\:bg-slate-300:hover {
-      background-color: var(--color-slate-300);
     }
     .hover\:bg-violet-500\/20:hover {
       background-color: color-mix(in srgb, oklch(60.6% 0.25 292.717) 20%, transparent);
@@ -13814,6 +13795,9 @@
   .aria-selected\:border-primary[aria-selected="true"] {
     border-color: var(--color-primary);
   }
+  .aria-selected\:bg-base-100[aria-selected="true"] {
+    background-color: var(--color-base-100);
+  }
   .aria-selected\:bg-primary[aria-selected="true"] {
     background-color: var(--color-primary);
   }
@@ -13823,14 +13807,15 @@
       background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
     }
   }
-  .aria-selected\:bg-slate-800[aria-selected="true"] {
-    background-color: var(--color-slate-800);
+  .aria-selected\:text-primary[aria-selected="true"] {
+    color: var(--color-primary);
   }
   .aria-selected\:text-primary-content[aria-selected="true"] {
     color: var(--color-primary-content);
   }
-  .aria-selected\:text-white[aria-selected="true"] {
-    color: var(--color-white);
+  .aria-selected\:shadow-sm[aria-selected="true"] {
+    --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .aria-selected\:ring-2[aria-selected="true"] {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
@@ -14209,9 +14194,6 @@
     }
     .max-sm\:min-h-9 {
       min-height: calc(var(--spacing) * 9);
-    }
-    .max-sm\:min-h-10 {
-      min-height: calc(var(--spacing) * 10);
     }
     .max-sm\:min-h-11 {
       min-height: calc(var(--spacing) * 11);
@@ -15131,6 +15113,9 @@
     }
     .\@max-3xl\:h-\(--list-h\)\! {
       height: var(--list-h) !important;
+    }
+    .\@max-3xl\:h-9 {
+      height: calc(var(--spacing) * 9);
     }
     .\@max-3xl\:h-10 {
       height: calc(var(--spacing) * 10);
@@ -16059,9 +16044,6 @@
     }
     .\@3xl\:gap-12 {
       gap: calc(var(--spacing) * 12);
-    }
-    .\@3xl\:gap-x-1 {
-      column-gap: var(--spacing);
     }
     .\@3xl\:gap-y-0\.5 {
       row-gap: calc(var(--spacing) * 0.5);

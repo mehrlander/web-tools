@@ -6,9 +6,9 @@
     python3 python/form-fillings.py --repo home=/elsewhere/home --write
 
 A filling registers itself: it is a tracked .json file whose format id has a row in
-docs/formats.csv naming the page that opens it, by `opens` or by `route`
-(docs/routes-routes.csv). A new form joins when its format gets that row. The FAB
-sidebar's Other examples section (lib/kits/fab-guide.js) reads the list.
+docs/formats.csv whose `page` ends in the parameter that takes a file's address.
+A new form joins when its format gets that row. The FAB sidebar's Other examples
+section (lib/kits/fab-guide.js) reads the list.
 
 The id is looked for under every key a format may write it in, not only the row's id_key:
 half the stored inspection/1 files write `kind` where the row says `schema`. An idea board
@@ -41,13 +41,10 @@ def table(rel):
 
 def openers():
     """format id -> (page, the mark and parameter its address goes after)"""
-    routes = {r['key']: r['path'] for r in table('docs/routes-routes.csv')}
     out = {}
     for r in table('docs/formats.csv'):
-        m = re.fullmatch(r'(pages/[\w./-]+\.html)([#?])([a-z][\w-]*)', r['opens'] or '')
-        page = routes.get(r['route'])
-        if m: out[r['id']] = m.groups()
-        elif page and page != 'pages/toss-render.html': out[r['id']] = (page, '?', 'src')
+        m = re.fullmatch(r'(pages/[\w./-]+\.html)([#?])([a-z][\w-]*)', r['page'] or '')
+        if m and m[1] != 'pages/toss-render.html': out[r['id']] = m.groups()
     return out
 
 

@@ -11,8 +11,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { repoRoot } from '../repo-root.mjs';
 import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
 import { files, github, later } from './lists-github.mjs';
+import { lift } from './lift.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
@@ -138,6 +142,57 @@ test('without a token the Questions page says so and reads nothing', async () =>
     assert.equal(reads.length, 0);
     assert.match(host.querySelector('[data-fab-questions]').textContent, /Save a GitHub token to read the questions: they are in a private repository\./);
   } finally { host.remove(); }
+});
+
+test('a restated question leads its row, over the owner\'s words in the panel-tip', async () => {
+  window.localStorage.clear();
+  const { host, d } = await mount();
+  try {
+    const RESTATED = 'Do you see the naming work Gemini says it added to main?';
+    github(window, files({ questions: { items: [
+      { id: 'q-see', text: 'Do you see?', cue: 'Do you see?', restated: RESTATED, session: 'aaaaaaaa', created_at: ago(5), hits: [turn('aaaaaaaa', 'r1')] },
+      { id: 'q-bare', text: 'Can you see? Is it on?', cue: 'Can you see?', session: 'bbbbbbbb', created_at: ago(6), hits: [turn('bbbbbbbb', 'r2')] },
+      // "" says the conversation does not settle what is meant.
+      { id: 'q-unsettled', text: 'Is that right?', cue: 'Is that right?', restated: '', session: 'cccccccc', created_at: ago(7), hits: [turn('cccccccc', 'r3')] },
+    ] } }));
+    d._savedToken = () => 'token';
+    d._findSeats = async () => ({});
+    d._askedTitles = async () => false;
+    d.openFloor('questions');
+    await until(() => host.querySelectorAll('[data-fab-question]').length === 3 && !d.floorLoading, 'the rows');
+    const link = (id) => host.querySelector(`[data-fab-question="${id}"] [data-fab-question-link]`);
+    assert.equal(link('q-see').textContent, RESTATED);
+    assert.equal(link('q-see').getAttribute('aria-label'), RESTATED);
+    assert.equal(link('q-see').getAttribute('href'), turn('aaaaaaaa', 'r1').url, 'still linking to its turn');
+    for (const [id, cue, text] of [['q-bare', 'Can you see?', 'Can you see? Is it on?'], ['q-unsettled', 'Is that right?', 'Is that right?']]) {
+      assert.equal(link(id).textContent, cue, id + ' shows its cue');
+      assert.equal(link(id).getAttribute('aria-label'), text);
+    }
+
+    const open = async (id, words) => {
+      host.querySelector(`[data-fab-question="${id}"] [data-fab-question-session]`).click();
+      const tip = window.document.querySelector('[data-fab-find-tip]');
+      const ask = await until(() => { const a = tip.querySelector('[data-part="ask"]'); return a?.textContent.includes(words) && a; }, 'the asking');
+      const restated = tip.querySelector('[data-part="restated"]');
+      return { restated: restated.style.display === 'none' ? null : restated.textContent, ask: ask.textContent };
+    };
+    const see = await open('q-see', 'Do you see');
+    assert.equal(see.restated, RESTATED);
+    assert.match(see.ask, /“Do you see\?”/, "the owner's words, one tap from the row");
+    d.findTipShut(); await tick(2);
+    const bare = await open('q-bare', 'Can you see');
+    assert.equal(bare.restated, null, 'no restated line where the item has none');
+    d.findTipShut();
+  } finally { host.remove(); }
+});
+
+test('?questions= names a list among an inquiry\'s materials, and no other file', () => {
+  const src = readFileSync(join(repoRoot, 'lib/alpineComponents/floor-questions.js'), 'utf8');
+  const at = (search) => new Function('location', lift(src, 'LIST_AT') + 'return LIST_AT;')({ search });
+  const sample = 'inquiries/materials/an-inquiry-abc123/2026-12-27-sample.json';
+  assert.equal(at('?floor=questions&questions=' + sample), sample);
+  for (const s of ['', '?questions=', '?questions=state/sessions.json', '?questions=inquiries/materials/../../state/x.json', '?questions=inquiries/materials/a/b.md'])
+    assert.equal(at(s), 'lists/questions.json', s);
 });
 
 // ── A later visit ───────────────────────────────────────────────────────────

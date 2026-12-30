@@ -804,7 +804,7 @@ else document.addEventListener('alpine:init', registerFloorMatters);\n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -1060,157 +1060,6 @@ function registerFloorPrompts() {\n\
 if (window.Alpine && window.Alpine.data) registerFloorPrompts();\n\
 else document.addEventListener('alpine:init', registerFloorPrompts);\n\
 (window.__floorParts = window.__floorParts || {}).prompts = true;\n\
-",
-  "lib/alpineComponents/floor-questions.js": "\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-function registerFloorQuestions() {\n\
-  Alpine.data('floorQuestionsTab', () => {\n\
-\n\
- \n\
-    let groups = null, list = null;\n\
-    return {\n\
-\n\
-    floorQuestions: [], floorQuestionsTotal: 0, floorQuestionsShown: 0,\n\
-    floorQuestionsLoading: false, floorQuestionsError: '', floorQuestionsAt: 0, floorQuestionsAsOf: 0,\n\
-    init() {\n\
-      this.floorPartHandle('questions', { refresh: (auto) => this.loadFloorQuestions(true, auto), busy: () => this.floorQuestionsLoading, rows: () => this.floorQuestions,\n\
-        note: () => this._listNote('Questions') });\n\
-      if (this.floorShown === 'questions') this.loadFloorQuestions();\n\
-      this.$watch('floorShown', (v) => { if (v === 'questions') this.loadFloorQuestions(); });\n\
-    },\n\
-    async loadFloorQuestions(force, auto) {\n\
-      list ||= {\n\
-        paths: ['lists/questions.json'], has: () => groups, draw: () => this._floorQuestionsDraw(),\n\
-        take: (files) => { for (const [path, text] of files) {\n\
-          if (text == null) throw new Error('main holds no ' + path);\n\
-          groups = this.floorQuestionGroups(JSON.parse(text).items);\n\
-          this._floorQuestionsDraw();\n\
-        } },\n\
-        titles: async (token) => { if (await this._askedTitles(this.floorQuestions.flatMap(q => q.asks.map(a => a.asked)), list.seats, token)) this._floorQuestionsDraw(); },\n\
-      };\n\
-      return this._listRead('Questions', list, force, auto);\n\
-    },\n\
-    _floorQuestionsDraw() {\n\
-      if (!groups) return;\n\
-      this._listHold('question', this.findTip?.list === 'questions' ? this.findTip.id : '', (last) => {\n\
-        this.floorQuestionsShown = Math.max(this.floorQuestionsShown, this.FLOOR_FINDS, last ? groups.findIndex(g => g.key === last) + 1 : 0);\n\
-        this.floorQuestionsTotal = groups.length;\n\
-        this.floorQuestions = this._floorRenew(this.floorQuestions, this.floorQuestionRows(groups.slice(0, this.floorQuestionsShown), list.seats));\n\
-      });\n\
-    },\n\
-    floorQuestionsAdd() {\n\
-      this.floorQuestionsShown += this.FLOOR_FINDS;\n\
-      this._floorQuestionsDraw();\n\
-      if (list.seats) list.titles(this._savedToken());\n\
-    },\n\
-\n\
-\n\
- \n\
-    floorQuestionGroups(items) {\n\
-      const by = new Map();\n\
-      (Array.isArray(items) ? items : []).filter(it => it && it.id && String(it.text || '').trim()).forEach(it => {\n\
-        const key = String(it.repeat || it.id);\n\
-        (by.get(key) || by.set(key, []).get(key)).push({ it, at: Date.parse(it.created_at || '') || 0 });\n\
-      });\n\
-      return [...by.entries()].map(([key, asks]) => ({ key, asks: asks.sort((x, y) => y.at - x.at) })).sort((x, y) => y.asks[0].at - x.asks[0].at);\n\
-    },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-    floorQuestionRows(shown, seats) {\n\
-      const SITE = 'https://mehrlander.github.io/web-tools/';\n\
-      const askOf = ({ it, at }) => {\n\
-        const turn = (Array.isArray(it.hits) ? it.hits : []).find(h => h && h.kind === 'page' && String(h.url || '').startsWith(SITE + 'pages/turn.html'));\n\
-        return { id: String(it.id), at, text: String(it.text).trim(), cue: String(it.cue || it.text).trim(),\n\
-                 age: at ? this._age(new Date(at).toISOString()) : '', when: this.floorWhen(at), href: turn ? turn.url : '',\n\
-                 page: turn ? turn.url.slice(SITE.length) : (it.session ? 'pages/session.html#id=' + encodeURIComponent(String(it.session)) : ''),\n\
-                 asked: this._askedMark(window.Lists.askedIn(it), seats) };\n\
-      };\n\
-      return shown.map(({ key, asks: all }) => {\n\
-        const asks = all.map(askOf), lead = asks[0], by = new Map();\n\
-        asks.forEach(q => {\n\
-          const k = q.asked ? q.asked.short : '';\n\
-          if (!by.has(k)) by.set(k, { kind: k || 'unknown', asked: q.asked, asks: [] });\n\
-          by.get(k).asks.push(q);\n\
-        });\n\
-        const marks = [...by.values()].map(m => ({\n\
-          kind: m.kind, count: m.asks.length, asks: m.asks, href: m.asked ? m.asked.href : '',\n\
-          emoji: m.asked ? m.asked.emoji : '', pending: !!m.asked && m.asked.pending, icon: m.asked ? m.asked.icon : 'ph-question',\n\
-          word: (m.asked ? m.asked.tip : 'Asked in an unnamed session') + (m.asks.length > 1 ? ', ' + m.asks.length + ' times' : '') }));\n\
-        return { id: key, cuePlain: lead.cue, text: lead.text, age: lead.age, when: lead.when, page: lead.page,\n\
-                 times: asks.length, marks, asks };\n\
-      });\n\
-    },\n\
-    template: `\n\
-          <div data-shown=\"failed\" x-show=\"floorQuestionsError &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorQuestionsError\"></div>\n\
-          <div x-show=\"!floorQuestionsError &amp;&amp; floorQuestionsLoading &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the questions…</div>\n\
-          <div data-shown=\"empty\" x-show=\"!floorQuestionsError &amp;&amp; !floorQuestionsLoading &amp;&amp; floorQuestionsAt &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No question is logged.</div>\n\
-          <ul x-show=\"floorQuestions.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Questions\">\n\
-            <template x-for=\"q in floorQuestions\" :key=\"q.id\">\n\
-              <li class=\"flex items-center gap-x-2 min-w-0 px-1 py-1 border-b border-base-300\" :data-fab-question=\"q.id\" :data-times=\"q.times\"\n\
-                  :class=\"findTip &amp;&amp; findTip.id === q.id ? 'bg-primary/5' : ''\">\n\
-                <a :href=\"recentPageHref(q.page)\" @click.prevent=\"findTipShut(); recentGoPage(q.page)\" data-fab-question-link data-fab-find-tipper\n\
-                   @mouseenter=\"findTipHover(q, $el)\" @mouseleave=\"findTipLeave()\"\n\
-                   class=\"order-1 min-w-0 flex-1 truncate text-sm text-base-content/80 rounded hover:text-primary cursor-pointer\" x-text=\"q.cuePlain\" :aria-label=\"q.text\"></a>\n\
-                <span class=\"order-3 shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"q.age\" :data-title-tip=\"q.when\" data-fab-question-age></span>\n\
-                <span class=\"order-2 shrink-0 flex items-center gap-0.5 text-base-content/70\" data-fab-question-flair>\n\
-                  <template x-for=\"m in q.marks\" :key=\"m.kind\">\n\
-                    <button type=\"button\" :data-fab-question-session=\"m.kind\" data-fab-find-tipper\n\
-                            @click=\"findTipToggle(q, $el, m.kind)\"\n\
-                            @mouseenter=\"findTipHover(q, $el, m.kind)\" @mouseleave=\"findTipLeave()\"\n\
-                            class=\"btn btn-ghost btn-xs h-7 min-h-7 gap-1 px-1.5 font-normal\"\n\
-                            :aria-label=\"m.word\" :aria-expanded=\"findTip &amp;&amp; findTip.id === q.id &amp;&amp; findTip.kind === m.kind ? 'true' : 'false'\">\n\
-                      <span x-show=\"m.emoji\" class=\"text-[13px] leading-none\" :class=\"m.pending ? 'invisible' : ''\" x-text=\"m.emoji\"></span>\n\
-                      <i x-show=\"!m.emoji\" class=\"ph text-[17px]\" :class=\"m.icon\"></i>\n\
-                      <span x-show=\"m.count > 1\" class=\"font-mono text-sm tabular-nums\" x-text=\"m.count\"></span>\n\
-                    </button>\n\
-                  </template>\n\
-                </span>\n\
-              </li>\n\
-            </template>\n\
-          </ul>\n\
-          <div x-show=\"floorQuestionsTotal > floorQuestions.length\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-questions-foot>\n\
-            <span x-text=\"'Showing ' + floorQuestions.length + ' of ' + floorQuestionsTotal\"></span>\n\
-            <button type=\"button\" class=\"btn btn-ghost btn-xs\" data-fab-questions-more @click=\"floorQuestionsAdd()\">Show more</button>\n\
-          </div>`,\n\
-    };\n\
-  });\n\
-}\n\
-if (window.Alpine && window.Alpine.data) registerFloorQuestions();\n\
-else document.addEventListener('alpine:init', registerFloorQuestions);\n\
-(window.__floorParts = window.__floorParts || {}).questions = true;\n\
 ",
   "lib/alpineComponents/floor-standing.js": " \n\
  \n\
@@ -1501,20 +1350,6 @@ function registerFloorThreads() {\n\
         }\n\
         this.floorThreads = rows; this.floorThreadsLeft = left;\n\
       });\n\
-    },\n\
- \n\
- \n\
-    threadStateMark(state) {\n\
-      return { active: 'ph-fill ph-circle text-primary', waiting: 'ph-hourglass-medium text-warning',\n\
-               landed: 'ph-fill ph-check-circle text-success', stale: 'ph-circle-dashed text-base-content/40' }[state] || 'ph-circle text-base-content/40';\n\
-    },\n\
- \n\
-\n\
-    threadHref(t) { return !t.href ? '#' : t.href.startsWith('pages/') ? this.recentPageHref(t.href) : t.href; },\n\
-    threadGo(t) {\n\
-      if (!t.href) return;\n\
-      if (t.href.startsWith('pages/')) this.recentGoPage(t.href);\n\
-      else window.open(t.href, '_blank', 'noopener');\n\
     },\n\
     template: `\n\
           <div data-shown=\"failed\" x-show=\"floorThreadsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorThreadsError\"></div>\n\
@@ -10788,6 +10623,7 @@ function registerMapSkills() {\n\
           + (meta || it.sub ? `<div class=\"flex flex-col gap-1\">${meta ? `<div class=\"flex flex-wrap items-center gap-2\">${meta}</div>` : ''}${it.sub ? `<p class=\"text-base text-base-content/70\">${esc(it.sub)}</p>` : ''}</div>` : '')\n\
           + (it.process && it.addr ? `<section data-skill-process=\"${esc(it.name)}\" data-diagram=\"map-skill-process\" data-at=\"skill-process\" class=\"hidden min-w-0 flex-col gap-1.5\"></section>` : '')\n\
           + this.harnessDocHtml(it, 'SKILL.md')\n\
+          + (it.addr ? '<section data-harness-scripts class=\"hidden min-w-0 flex-col gap-1.5\"></section>' : '')\n\
           + (it.demo ? `<section class=\"flex flex-col gap-1.5\"><div class=\"flex items-center gap-2\">${this.harnessLabel('Page')}`\n\
               + `<span class=\"min-w-0 truncate text-sm text-base-content/60\">${esc(it.demo.title)}</span><span class=\"grow\"></span>`\n\
               + `<a href=\"${esc(it.demo.app)}\" class=\"flex shrink-0 items-center text-lg text-base-content/50 hover:text-primary\" aria-label=\"Open the page as an app view\" data-title-tip=\"Open the page as an app view\"><i class=\"ph ph-arrow-square-out\"></i></a></div>`\n\
@@ -10921,6 +10757,7 @@ function registerMapSkills() {\n\
 \n\
             const text = moved ? '\\n'.repeat(out.text.slice(0, out.text.length - head.body.length).split('\\n').length - 1) + head.body : out.text;\n\
             await renderDoc(scratch, a.path, text, { repo: a.repo, ref: a.ref || 'main', path: a.path, url: this.harnessBlob(it.addr) });\n\
+            this.tapJob(it.name + ' scripts', () => this.scriptGuidesFill(el.querySelector('[data-harness-scripts]'), a, out.text));\n\
             if (doc.isConnected) {\n\
               doc.replaceChildren(...scratch.childNodes);\n\
               if (moved) {\n\
@@ -10987,6 +10824,42 @@ function registerMapSkills() {\n\
           + `<a href=\"${esc(folderUrl)}\" target=\"_blank\" rel=\"noopener\" class=\"shrink-0 text-base-content/40 hover:text-primary\" data-title-tip=\"Open folder on GitHub\" aria-label=\"Open folder on GitHub\"><i class=\"ph ph-folder-open text-base\"></i></a></div>`\n\
           + `<div class=\"flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/50\"><span class=\"font-mono\">${esc(b.folder)}</span>${b.error ? `<span class=\"text-error\">${esc('Not read: ' + b.error)}</span>` : ''}${siblings}</div>`\n\
           + `</div>`;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      async scriptGuidesFill(host, a, text){\n\
+        if (!host) return;\n\
+        const dir = a.path.replace(/\\/[^/]+$/, ''), at = new Map();\n\
+        for (const [, to] of text.matchAll(/\\]\\(([^)\\s#]+\\.(?:py|mjs|js|sh))\\)/g)) {\n\
+          const web = to.match(/^https:\\/\\/github\\.com\\/([^/]+\\/[^/]+)\\/blob\\/([^/]+)\\/(.+)$/);\n\
+          if (!web && /^[a-z]+:/i.test(to)) continue;\n\
+          const repo = web ? web[1] : a.repo, path = web ? web[3] : new URL(to, 'https://x/' + dir + '/').pathname.slice(1);\n\
+          at.set(repo + ':' + path, { repo, path, ref: repo === a.repo ? a.ref : web[2] });\n\
+        }\n\
+        const { got } = await window.GH.readEach([...at.values()], async s => {\n\
+          const guide = await window.GH.found(new window.GH({ token: window.TOKEN, repo: s.repo, ref: s.ref || undefined }).get(s.path.replace(/\\.\\w+$/, '-guide.csv')));\n\
+          return guide && { ...s, rows: window.Csv.rows(guide.text) };\n\
+        }, { where: 'Map: skills', what: 'script guide' });\n\
+        const found = got.filter(Boolean);\n\
+        if (!host.isConnected || !found.length) return;\n\
+        host.innerHTML = this.harnessLabel('Scripts') + found.map(s => this.scriptGuideHtml(s)).join('');\n\
+        host.classList.replace('hidden', 'flex');\n\
+      },\n\
+      scriptGuideHtml(s){\n\
+        const does = s.rows.filter(r => r.name === 'does' && !r.required), facts = { run: 'Run it', prints: 'Prints', changes: 'Changes', refuses: 'Refuses' };\n\
+        const part = (command) => {\n\
+          const mine = s.rows.filter(r => r.command === command), args = mine.filter(r => r.required);\n\
+          return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">`\n\
+            + args.map(r => `<dt class=\"font-mono text-sm leading-6 ${r.required === 'yes' ? 'font-semibold' : 'text-base-content/60'}\">${esc(r.name)}${r.required === 'yes' ? '<span class=\"text-error\" data-title-tip=\"Required\" aria-label=\"required\">*</span>' : ''}</dt><dd>${esc(r.text)}</dd>`).join('')\n\
+            + mine.filter(r => facts[r.name] && !r.required).map(r => `<dt class=\"text-sm leading-6 text-base-content/50\">${facts[r.name]}</dt><dd>${esc(r.text)}</dd>`).join('') + '</dl>';\n\
+        };\n\
+        const addr = s.repo + (s.ref ? '@' + s.ref : '') + ':' + s.path;\n\
+        return `<div data-script-guide=\"${esc(s.path)}\" class=\"flex min-w-0 flex-col gap-2 rounded-lg border border-base-300 p-3\">`\n\
+          + `<a href=\"${esc(this.harnessBlob(addr))}\" target=\"_blank\" rel=\"noopener\" data-peek=\"${esc(addr)}\" class=\"self-start font-mono text-primary hover:underline\">${esc(s.path.split('/').pop())}</a>`\n\
+          + `<p class=\"text-base\">${esc(does.find(r => r.command === '*')?.text || '')}</p>` + part('*')\n\
+          + `<div class=\"flex flex-col divide-y divide-base-200 border-t border-base-200\">` + does.filter(r => r.command !== '*').map(r =>\n\
+            `<details data-script-command=\"${esc(r.command)}\" class=\"group py-1.5\"><summary class=\"flex cursor-pointer list-none items-baseline gap-2\"><i class=\"ph ph-caret-right mt-1 shrink-0 self-start text-base-content/40 group-open:rotate-90\" aria-hidden=\"true\"></i><span class=\"shrink-0 font-mono text-sm font-semibold\">${esc(r.command)}</span><span class=\"min-w-0 text-base text-base-content/70 truncate group-open:whitespace-normal\">${esc(r.text)}</span></summary><div class=\"py-2 pl-6\">${part(r.command)}</div></details>`).join('') + '</div></div>';\n\
       },\n\
 \n\
 \n\
@@ -17732,6 +17605,12 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
 \n\
  \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -17759,6 +17638,12 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     && s.decks.every(d => d.cards?.length && d.cards.every(c => c.told || plain(c.svg))));\n\
   const draw = (x, label, cls = '') => `<svg viewBox=\"0 0 358 ${+x.h || 100}\" class=\"${cls || 'block'} w-full h-auto overflow-visible\" role=\"img\" aria-label=\"${esc(label)}\">${x.svg}</svg>`;\n\
 \n\
+  const tag = (icon, text, attr, cls = '') => `<span ${attr} class=\"shrink-0 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-600 bg-amber-100 text-amber-800 px-2 text-sm leading-6 ${cls}\"><i class=\"ph ${icon}\" aria-hidden=\"true\"></i>${text}</span>`;\n\
+  const proposed = s => s.pieces?.state === 'proposed' ? s.pieces : null;\n\
+ \n\
+  const proposedHtml = s => proposed(s) ? tag('ph-flask', `<span class=\"@3xl:hidden\">${esc(s.pieces.short || s.pieces.says)}</span><span class=\"hidden @3xl:inline\">${esc(s.pieces.says)}</span>`, 'data-series-proposed') : '';\n\
+  const madeUpHtml = c => c.made_up ? tag('ph-pencil-simple-line', 'made up', 'data-series-made-up', 'font-normal') : '';\n\
+\n\
   const badge = (n, cls) => `<span class=\"shrink-0 rounded-full bg-slate-900 text-white font-semibold grid place-items-center ${cls}\">${esc(n)}</span>`;\n\
 \n\
  \n\
@@ -17780,8 +17665,9 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
  \n\
   const waitHtml = (w, small) => `<span ${w.back ? 'data-series-back ' : ''}class=\"whitespace-nowrap inline-flex items-center gap-1 rounded-full ${small ? 'px-1.5 @[90rem]:px-2 text-xs @[90rem]:text-sm leading-5 @[90rem]:leading-6' : 'px-2 text-sm leading-6'} ${w.slow ? 'bg-amber-100 text-amber-800 border border-amber-600' : w.back ? 'bg-teal-50 text-teal-700 border border-teal-600' : 'bg-slate-100'}\"><i class=\"${small && !w.back ? 'hidden @[90rem]:inline-block ' : ''}ph ${/^ph-[a-z0-9-]+$/.test(w.icon || '') ? w.icon : w.slow ? 'ph-hourglass-medium' : 'ph-clock'}\" aria-hidden=\"true\"></i>${esc(w.label)}</span>`;\n\
-\n\
-  const crossed = (s, i) => s.overview.rows.filter((r, k) => k < i && strays(s, k) && k > feeder(s, i)).length;\n\
+ \n\
+ \n\
+  const crossed = (s, i) => new Set(s.overview.rows.map((r, k) => k < i && strays(s, k) && k > feeder(s, i) ? feeder(s, k) : -1).filter(f => f >= 0 && f !== feeder(s, i))).size;\n\
 \n\
 \n\
   const acrossHtml = s => { const n = s.overview.rows.length, worded = s.overview.rows.some(r => r.flow?.out), at = i => (i + .5) / n * 100; return s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
@@ -17790,7 +17676,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
       ${r.flow?.out ? `<span class=\"@[90rem]:hidden text-sm font-semibold text-primary leading-tight\">${esc(r.flow.out)}</span>` : ''}\n\
       <span class=\"flex flex-wrap items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block ${worded ? (r.flow.out ? 'hidden @[90rem]:block ' : '') + 'shrink-0 h-6 w-auto max-w-full' : 'min-w-0 w-full max-w-56 h-auto'} overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"basis-full flex flex-wrap items-center gap-1\">${r.waits.map(w => waitHtml(w, worded)).join('')}${readOwn(s, r, 'ml-auto')}</span>` : ''}</span>\n\
       ${follows(s, i + 1) ? '<i class=\"ph-bold ph-arrow-right absolute top-1/2 -right-[1.5rem] -translate-y-1/2 text-lg text-slate-500\" aria-hidden=\"true\"></i>' : ''}\n\
-    </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute border-2 border-b-0 border-primary rounded-t-lg\" style=\"top:${22 - 12 * (crossed(s, i) + 1)}px;height:${12 * (crossed(s, i) + 1)}px;left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 -bottom-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
+    </button>`).join('') + s.overview.rows.map((r, i) => [r, i]).reverse().map(([r, i]) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute border-2 border-b-0 border-primary rounded-t-lg\" style=\"top:${22 - 12 * (crossed(s, i) + 1)}px;height:${12 * (crossed(s, i) + 1)}px;left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 -bottom-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
 \n\
   const find = (s, id) => {\n\
     for (const deck of adopt(s).decks) {\n\
@@ -17804,7 +17690,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
   const titleHtml = c => `<div class=\"flex items-start gap-2 min-h-7\">\n\
         ${partMark({ ...c, n: 0 }, 'size-7')}\n\
-        <h3 class=\"min-w-0 grow font-semibold text-lg @min-[900px]:text-2xl leading-7\">${esc(c.title)}</h3>\n\
+        <h3 class=\"min-w-0 grow font-semibold text-lg @min-[900px]:text-2xl leading-7\">${esc(c.title)}</h3>${madeUpHtml(c)}\n\
         ${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-sm\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}\n\
       </div>`;\n\
   const faultHtml = c => c.fault ? `<a href=\"${esc(c.fault.href)}\" target=\"_blank\" rel=\"noopener\" data-series-fault class=\"self-start inline-flex items-center gap-1.5 min-h-8 rounded-full border border-amber-600 bg-amber-100 text-amber-800 hover:bg-amber-200 px-3 text-sm\"><i class=\"ph ph-seal-question text-base\" aria-hidden=\"true\"></i>${esc(c.fault.label)}<i class=\"ph ph-arrow-square-out\" aria-hidden=\"true\"></i></a>` : '';\n\
@@ -17848,7 +17734,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     const c = deck.cards[i], n = deck.cards.length;\n\
     return `<div class=\"w-full min-w-0 flex flex-col gap-1.5 pt-1 pb-0.5\">\n\
       <div class=\"flex items-start gap-2 min-w-0 pr-1 text-slate-700\">${partMark({ ...c, n: 0 }, 'size-7')}\n\
-        <h3 class=\"min-w-0 grow font-semibold text-lg leading-7\">${esc(c.title)}</h3>\n\
+        <h3 class=\"min-w-0 grow font-semibold text-lg leading-7\">${esc(c.title)}</h3>${madeUpHtml(c)}\n\
         ${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-sm\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}\n\
         <button type=\"button\" data-swipe-cards class=\"btn btn-ghost btn-sm btn-square -my-0.5 shrink-0\" aria-label=\"Open full screen\" data-title-tip=\"Open full screen\"><i class=\"ph ${window.swipeDeck?.entry?.icon || 'ph-arrows-out'} text-lg\" aria-hidden=\"true\"></i></button></div>\n\
       <div data-series-dots role=\"img\" aria-label=\"Part ${i + 1} of ${n}\" class=\"flex items-center justify-center gap-2 pr-1.5\">${deck.cards.map((_, k) => `<span class=\"h-1.5 rounded-full ${k === i ? 'w-7 bg-primary' : 'w-1.5 bg-base-content/20'}\"></span>`).join('')}</div>\n\
@@ -17911,7 +17797,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     const equal = s.decks.every(d => { const z = d.cards.filter(c => !c.told).map(rank); return new Set(z).size === z.length; });\n\
 \n\
     const big = w => w >= 358 * 1.25;\n\
-    const lines = (c, w) => Math.ceil(c.title.length * (big(w) ? 10.4 : 8.4) / (w - 30 - (c.when ? c.when.length * 7 + 40 : 0)));\n\
+    const lines = (c, w) => Math.ceil(c.title.length * (big(w) ? 10.4 : 8.4) / (w - 30 - (c.when ? c.when.length * 7 + 40 : 0) - (c.made_up ? 90 : 0)));\n\
     const over = (i, w) => { const c = cards[i]; return (named(c) ? (big(w) ? 28 : 24) * lines(c, w) + 10 : 0) + (c.fault ? 40 : 0); };\n\
     const W = el.clientWidth;\n\
     const paint = H => {\n\
@@ -17919,7 +17805,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
       const slack = a.cols.length > 1 ? Math.floor((W - a.ws.reduce((x, w) => x + w, 0)) / (a.cols.length - 1)) : 0;\n\
       const line = 'relative h-9 mb-3 border-b-2 border-slate-800';\n\
       const part = (c, w) => `<section data-series-card=\"${esc(c.id)}\" data-diagram=\"session-series-part\" tabindex=\"0\" aria-label=\"${esc(c.title)}: open full screen\" class=\"group relative flex flex-col rounded-md cursor-zoom-in hover:bg-base-200 focus-visible:bg-base-200 outline-[var(--color-primary)] outline-offset-4 text-slate-700\">\n\
-        ${named(c) ? `<div class=\"flex items-start gap-2 mb-2.5 ${big(w) ? 'text-xl leading-7' : 'text-base leading-6'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(c.icon || '') ? c.icon : 'ph-dot'} text-xl leading-[inherit] text-slate-500\" aria-hidden=\"true\"></i><h4 class=\"min-w-0 grow font-semibold\">${esc(c.title)}</h4>${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 text-sm leading-6\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}</div>` : ''}\n\
+        ${named(c) ? `<div class=\"flex items-start gap-2 mb-2.5 ${big(w) ? 'text-xl leading-7' : 'text-base leading-6'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(c.icon || '') ? c.icon : 'ph-dot'} text-xl leading-[inherit] text-slate-500\" aria-hidden=\"true\"></i><h4 class=\"min-w-0 grow font-semibold\">${esc(c.title)}</h4>${madeUpHtml(c)}${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 text-sm leading-6\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}</div>` : ''}\n\
         ${c.fault && !c.fault.below ? `<div class=\"flex mb-2\">${faultHtml(c)}</div>` : ''}${draw(c, c.title)}${c.fault?.below ? `<div class=\"flex mt-2\">${faultHtml(c)}</div>` : ''}<i class=\"ph ph-arrows-out absolute right-1 bottom-1 rounded-md bg-white p-1 text-lg text-primary shadow opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100\" aria-hidden=\"true\"></i></section>`;\n\
       el.innerHTML = `<div class=\"flex ${a.cols.length > 1 ? 'justify-between' : 'justify-center'}\">${a.cols.map((col, k) => {\n\
  \n\
@@ -17946,7 +17832,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     root.innerHTML = `<div data-diagram=\"session-series\" class=\"h-full min-w-0 min-h-0 flex flex-col gap-2\"><div class=\"flex items-center gap-1.5 min-w-0 ${o.among ? 'max-sm:flex-wrap' : ''}\">\n\
         ${o.among ? `<div role=\"radiogroup\" aria-label=\"Process\" class=\"shrink-0 max-sm:w-full flex rounded-lg bg-base-200 p-0.5 mr-2 max-sm:mr-0\">${o.among.labels.map((l, i) => `<button type=\"button\" role=\"radio\" data-series-among=\"${i}\" aria-checked=\"${i === o.among.on}\" class=\"max-sm:grow rounded-md px-3 h-8 text-sm font-medium cursor-pointer text-base-content/70 hover:text-base-content aria-checked:bg-white aria-checked:text-primary aria-checked:shadow-sm\">${esc(l)}</button>`).join('')}</div>` : ''}\n\
         <h3 class=\"min-w-0 ${o.among ? 'max-sm:text-sm max-sm:basis-1/2 max-sm:grow' : ''} truncate font-semibold text-base tracking-tight leading-tight\">${esc(s.overview.title)}</h3>\n\
-        <span data-series-read class=\"shrink-0 text-xs text-base-content/60 whitespace-nowrap\"></span>\n\
+        ${proposedHtml(s)}<span data-series-read class=\"${proposed(s) ? 'hidden @3xl:inline ' : ''}shrink-0 text-xs text-base-content/60 whitespace-nowrap\"></span>\n\
         <span class=\"grow ${o.among ? 'max-sm:hidden' : ''}\"></span><button type=\"button\" data-swipe-cards data-series-full hidden class=\"btn btn-ghost btn-sm px-1.5 font-normal text-base-content/70\" aria-label=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i>Full screen</button>\n\
         ${o.action ? `<button type=\"button\" data-series-action class=\"btn btn-ghost btn-sm px-0.5 @3xl:px-1.5 font-normal text-base-content/70\" aria-label=\"${esc(o.action.title)}\" data-title-tip=\"${esc(o.action.title)}\"><i class=\"ph ${esc(o.action.icon)} text-lg\" aria-hidden=\"true\"></i><span class=\"hidden @3xl:inline\">${esc(o.action.title)}</span></button>` : ''}\n\
       </div>\n\
@@ -18064,7 +17950,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     const chips = () => {\n\
       const el = document.createElement('div');\n\
       el.className = 'flex flex-wrap gap-1.5 text-sm text-slate-600';\n\
-      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [`step ${s.decks.indexOf(deck) + 1} of ${s.decks.length}`, ...(deck.chips || []), 'as of ' + day(deck.read || s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
+      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + (proposed(s) ? tag('ph-flask', esc(s.pieces.says), 'data-series-proposed') : '') + [`step ${s.decks.indexOf(deck) + 1} of ${s.decks.length}`, ...(deck.chips || []), 'as of ' + day(deck.read || s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
       return el;\n\
     };\n\
     const show = (d, i, replace) => {\n\
@@ -25799,7 +25685,7 @@ window.FabDrop = {\n\
 \n\
 window.FabFloor = {\n\
   seats() {\n\
-    const { parts: PARTS, kits: KITS, lists: LISTS, tools: TOOLS } = window.FabParts.floor, FAB_SEAT = window.FabParts.seat, BTN = window.FabParts.footBtn();\n\
+    const { parts: PARTS, kits: KITS, lists: LISTS, tools: TOOLS, activity: ACTIVITY } = window.FabParts.floor, FAB_SEAT = window.FabParts.seat, BTN = window.FabParts.footBtn();\n\
 \n\
     const WAIT = (when, error, mark = 'data-fab-floor-part-loading') => `\n\
                 <div x-show=\"${when}\" class=\"flex items-center gap-2 px-1 py-2 text-sm text-base-content/50\" ${mark}>\n\
@@ -25929,7 +25815,8 @@ window.FabFloor = {\n\
                 ${FAB_SEAT('search', TURN('search'))}\n\
               </div>\n\
 \n\
-              ${PART_PAGE('threads', '@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2', 'data-fab-threads')}\n\
+\n\
+              ${ACTIVITY ? '' : PART_PAGE('threads', '@container w-full shrink-0 h-full snap-start snap-always overflow-y-auto overscroll-y-contain p-2', 'data-fab-threads')}\n\
 \n\
 \n\
 \n\
@@ -35926,15 +35813,19 @@ window.FabTuck = {\n\
   }\n\
 \n\
 \n\
+\n\
+ \n\
+ \n\
  \n\
  \n\
  \n\
   const BY_NAME = new Set(['id', 'at']);\n\
-  function target(row, addr) {\n\
+  function target(row, addr, routes) {\n\
     if (!row || !addr) return null;\n\
-    if (row.route) return `pages/toss-render.html#${row.route}=${addr}`;\n\
-    const m = /^(pages\\/[\\w.\\/-]+\\.html)([#?])([a-z][\\w-]*)$/.exec(row.opens || '');\n\
+    const m = /^(pages\\/[\\w.\\/-]+\\.html)([#?])([a-z][\\w-]*)$/.exec(row.page || '');\n\
     if (!m) return null;\n\
+    const route = (routes || []).find((r) => r.path === m[1]);\n\
+    if (route) return `pages/toss-render.html#${route.key}=${addr}`;\n\
     if (!BY_NAME.has(m[3])) return `${m[1]}${m[2]}${m[3]}=${addr}`;\n\
     const name = (/([^/:]+)\\.json$/.exec(addr) || [])[1];\n\
     return name ? `${m[1]}${m[2]}${m[3]}=${encodeURIComponent(name)}` : null;\n\
@@ -61425,6 +61316,8 @@ window.StageTransform = {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
  \n\
 (() => {\n\
   const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
@@ -62271,16 +62164,24 @@ window.StageTransform = {\n\
  \n\
 \n\
       const P = () => window.TableStats.pivot;\n\
-      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum';\n\
+      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum', pChosen = false;\n\
 \n\
       function renderPivotView() {\n\
         pivotStage.replaceChildren();\n\
-        if (!pScan) {\n\
-          pScan = P().scan(rows);\n\
+        if (!pChosen) {\n\
+\n\
+          pChosen = true;\n\
+          scan();\n\
           const d = P().defaults(pScan, rows);\n\
           pDim1 = d.dims[0] || pScan.cols[0] || '';\n\
           pMeasure = d.measure;\n\
           pAgg = d.agg;\n\
+          if (opts.pivot) {\n\
+            const c = PivotFields.cfg(pv);\n\
+            [pDim1 = pDim1, pDim2 = '', pAcross = ''] = [c.rows[0], c.rows[1], c.cols[0]];\n\
+            pMeasure = c.measure || '';\n\
+            pAgg = c.agg;\n\
+          }\n\
         }\n\
 \n\
         const cfgBar = h('div', { class: 'shrink-0 p-3 border-b border-base-300 bg-base-200/40 flex flex-wrap items-center gap-3 text-xs' });\n\
@@ -62313,6 +62214,20 @@ window.StageTransform = {\n\
           },\n\
         }, h('i', { class: 'ph ph-copy' }), copyLabel));\n\
         pivotStage.append(cfgBar);\n\
+        if (seeded()) {\n\
+          const fields = [...new Set([...pv.filters, ...Object.keys(pv.excluded), ...Object.keys(pv.ranges)])];\n\
+          const over = [...pv.rows.slice(2), ...pv.cols.slice(1)].map(columnTitle);\n\
+          if (fields.length || over.length) pivotStage.append(h('div', { class: 'shrink-0 flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-base-300 text-xs' },\n\
+            ...fields.map(f => {\n\
+              const on = PivotFields.isFiltered(pv, f);\n\
+              const b = h('button', {\n\
+                type: 'button', 'data-pivot-filter': f, class: `btn btn-xs gap-1 font-mono ${on ? 'btn-soft btn-primary' : 'btn-ghost'}`,\n\
+                'aria-label': `Filter ${columnTitle(f)}`, onClick: () => openPivotFilter(b, f),\n\
+              }, h('i', { class: `${on ? 'ph-fill' : 'ph'} ph-funnel` }), columnTitle(f), on ? PivotFields.filterBadge(pv, f, allValsOf(f)) : null);\n\
+              return b;\n\
+            }),\n\
+            over.length ? h('span', { class: 'text-base-content/60', text: `Not grouped here by ${over.join(', ')}` }) : null));\n\
+        }\n\
 \n\
         const tblWrap = h('div', { class: 'flex-1 min-h-0 overflow-auto p-4' });\n\
         pivotStage.append(tblWrap);\n\
@@ -62332,7 +62247,7 @@ window.StageTransform = {\n\
             tblWrap.append(h('div', { class: 'p-6 text-center text-xs text-base-content/40 italic' }, 'Choose a column for the rows.'));\n\
             return;\n\
           }\n\
-          last = pivotTable(rows, cfg);\n\
+          last = pivotTable(seeded() ? PivotFields.keep(pv, rows) : rows, cfg);\n\
           tblWrap.append(last.node);\n\
           if (cfg.rows.length === 1 && last.skipped) tblWrap.append(h('div', { class: 'pt-2 text-xs text-base-content/60', text: last.note }));\n\
         }\n\
@@ -62407,12 +62322,14 @@ window.StageTransform = {\n\
  \n\
       let dockPref = false;\n\
       try { dockPref = window.localStorage?.getItem(DOCK_KEY) === 'columns'; } catch {}\n\
-      let narrow = false, dockPct = 26, pivotPct = 40, rowPct = 45;\n\
+      let narrow = false, dockPct = 26, pivotPct = opts.pivot ? 60 : 40, rowPct = 45;\n\
       let rowPref = true, tall = true, rowDetail = null, rowKits = false;\n\
       try { rowPref = window.localStorage?.getItem(ROW_KEY) !== 'off'; } catch {}\n\
-      let pv = PivotFields.blank(), paneLast = null;\n\
+      let pv = PivotFields.copy({ ...PivotFields.blank(), ...opts.pivot }), paneLast = null, landed = !opts.pivot;\n\
       const scan = () => (pScan ||= P().scan(rows));\n\
       const isNum = (f) => !!scan().isNum[f];\n\
+ \n\
+      const seeded = () => !!opts.pivot && narrow;\n\
       const docked = () => dockPref && !narrow;\n\
       const pivotOpen = () => !narrow && !PivotFields.isEmpty(pv);\n\
 \n\
@@ -62430,7 +62347,11 @@ window.StageTransform = {\n\
         applyLayout();\n\
       }\n\
 \n\
-      function setPivot(next) { pv = next; applyLayout(); }\n\
+      function setPivot(next) {\n\
+        pv = next;\n\
+        applyLayout();\n\
+        if (seeded() && activeView === 'pivot') renderPivotView();\n\
+      }\n\
       const placeField = (field, zone, from = '') => setPivot(PivotFields.move(pv, field, from, zone, isNum(field)));\n\
       const removeField = (field, zone) => setPivot(PivotFields.remove(pv, field, zone));\n\
 \n\
@@ -62790,6 +62711,9 @@ window.StageTransform = {\n\
         narrow = width > 0 && width < NARROW_PX;\n\
         if (height > 0) tall = height >= TALL_PX;\n\
         if (narrow !== was || tall !== wasTall) applyLayout();\n\
+        if (narrow && !landed) setView('pivot');\n\
+        else if (!narrow && was && activeView === 'pivot' && opts.pivot) setView('data');\n\
+        landed ||= width > 0;\n\
       }\n\
       let ro = null;\n\
       if (typeof ResizeObserver !== 'undefined') {\n\
@@ -63437,8 +63361,8 @@ window.StageTransform = {\n\
     for (const s of stages) BYID.set(s.id, s);\n\
     const at = stages.some(s => s.id === o.at) ? o.at : stages[0].id;\n\
     return `<div data-told data-diagram=\"told-stage\" class=\"flex min-w-0 flex-col gap-3 text-slate-700\">\n\
-      ${stages.length > 1 ? `<div role=\"tablist\" aria-label=\"Instructions\" class=\"flex gap-1 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap\">${stages.map(s => `<button type=\"button\" role=\"tab\" data-told-pick=\"${esc(s.id)}\" aria-selected=\"${s.id === at}\"\n\
-        class=\"inline-flex shrink-0 whitespace-nowrap min-h-8 max-sm:min-h-10 cursor-pointer items-center gap-1.5 rounded-md bg-slate-200 px-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-300 aria-selected:bg-slate-800 aria-selected:text-white\"><i class=\"ph ${ph(s.icon)} text-base\" aria-hidden=\"true\"></i>${esc(s.title)}</button>`).join('')}</div>` : ''}\n\
+      ${stages.length > 1 ? `<div role=\"tablist\" aria-label=\"Instructions\" class=\"scroll-strip flex w-fit max-w-full items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap\">${stages.map(s => `<button type=\"button\" role=\"tab\" data-told-pick=\"${esc(s.id)}\" aria-selected=\"${s.id === at}\"\n\
+        class=\"inline-flex shrink-0 whitespace-nowrap min-h-8 max-sm:min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-base-content/60 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-primary aria-selected:shadow-sm\"><i class=\"ph ${ph(s.icon)} text-base\" aria-hidden=\"true\"></i>${esc(s.title)}</button>`).join('')}</div>` : ''}\n\
       ${stages.map(s => stageHtml(s, o, s.id === at)).join('')}</div>`;\n\
   };\n\
 \n\
@@ -66444,6 +66368,7 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
           <div class=\"flex min-w-0 grow flex-wrap items-baseline gap-x-2\">\n\
             <span class=\"font-semibold leading-6 wrap-anywhere\">${esc(p.name || 'PivotTable')}</span>${from}${src?.records\n\
               ? `<span class=\"shrink-0 text-xs ${MUTED}\">${window.plural(src.records, 'record')}</span>` : ''}</div>\n\
+          ${src?.records || src?.place ? `<button type=\"button\" data-pivot-explore aria-label=\"Explore the source rows\" data-title-tip=\"Explore the source rows\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-arrows-out text-base\"></i></button>` : ''}\n\
           <button type=\"button\" data-pivot-close aria-label=\"Close\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
         </div>\n\
         <div data-pivot-scroll class=\"flex min-h-0 grow flex-col overflow-auto @2xl:overflow-hidden\">\n\
@@ -66544,6 +66469,7 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
 \n\
     panel.addEventListener('click', (e) => {\n\
       if (e.target.closest('[data-pivot-close]')) { closed = true; draw(); return; }\n\
+      if (e.target.closest('[data-pivot-explore]')) { this.openPivotRows(stage.parentElement, ctx().xl, at, { signal }); return; }\n\
       const field = e.target.closest('[data-pivot-open]');\n\
       if (field) { openField(field); return; }\n\
       if (!e.target.closest('[data-pivot-go]')) return;\n\
@@ -66572,6 +66498,55 @@ window.ViewerSheetPivot = (ViewRegistry) => ({\n\
       items: () => at && closed ? [{ heading: 'PivotTable' },\n\
         { label: 'Show fields', icon: 'ph-sidebar-simple', run: () => { closed = false; draw(); } }] : [],\n\
     };\n\
+  },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  async openPivotRows(root, xl, part, { signal } = {}) {\n\
+    const esc = this.esc, start = window.xlsxKit.pivotStart?.(xl, part);\n\
+    const over = document.createElement('section');\n\
+    over.setAttribute('data-sheet', 'explore');\n\
+    over.setAttribute('data-sd-taps', '');\n\
+    over.setAttribute('aria-label', 'Source rows');\n\
+    over.className = 'absolute inset-0 z-10 flex flex-col bg-base-100';\n\
+    root.classList.add('relative');\n\
+    root.querySelector(':scope > [data-sheet=\"explore\"]')?.remove();\n\
+    const rows = start && start.rows.length;\n\
+    over.innerHTML = `<div class=\"flex shrink-0 items-start gap-2 border-b border-base-300 py-1 pl-3 pr-1.5 text-sm\">\n\
+        <div class=\"flex min-w-0 grow flex-wrap items-baseline gap-x-2\"><span class=\"font-semibold leading-6 wrap-anywhere\">${esc(start?.name || 'PivotTable')}</span>${start ? `<span class=\"min-w-0 wrap-anywhere text-base-content/70\">${esc(start.source)}</span>\n\
+          <span class=\"text-xs text-base-content/60\">${start.from === 'cache' ? 'rows as last refreshed' : 'rows as the sheet has them'}${start.more ? `, first ${rows.toLocaleString()} of ${(rows + start.more).toLocaleString()}` : ''}</span>` : ''}</div>\n\
+        ${start ? '<button type=\"button\" data-explore-reset aria-label=\"Start again from the workbook\\'s fields\" data-title-tip=\"Start again from the workbook\\'s fields\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-arrow-counter-clockwise text-base\"></i></button>' : ''}\n\
+        <button type=\"button\" data-explore-close aria-label=\"Back to the sheet\" class=\"btn btn-ghost btn-xs btn-square shrink-0\"><i class=\"ph ph-x text-base\"></i></button>\n\
+      </div>\n\
+      ${start?.left.length ? `<div data-explore-left class=\"flex max-h-[30%] shrink-0 flex-wrap gap-x-4 gap-y-0.5 overflow-auto border-b border-base-300 bg-base-200/60 px-3 py-1.5 text-sm\">\n\
+        <span class=\"font-semibold text-base-content/60\">Not carried over</span>${start.left.map(x => `<span class=\"wrap-anywhere\"><span class=\"font-medium\">${esc(x.name)}</span> <span class=\"text-base-content/70\">${esc(x.why)}</span></span>`).join('')}</div>` : ''}\n\
+      <div data-explore-body class=\"min-h-0 grow\">${start ? '' : '<p class=\"p-4 text-sm text-base-content/70\">The workbook holds no source rows for this pivot.</p>'}</div>`;\n\
+    root.append(over);\n\
+    let exp = null;\n\
+    const keys = new AbortController();\n\
+    const close = () => { keys.abort(); exp?.destroy(); exp = null; over.remove(); };\n\
+    signal?.addEventListener('abort', close, { signal: keys.signal });\n\
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); close(); } }, { signal: keys.signal });\n\
+    const mount = () => {\n\
+      exp?.destroy();\n\
+      exp = window.TabularExplorer.mount(over.querySelector('[data-explore-body]'),\n\
+        { rows: start.rows, columns: start.columns, name: (start.name || 'pivot') + '.csv', opts: { pivot: start.state } });\n\
+    };\n\
+    over.addEventListener('click', (e) => {\n\
+      if (e.target.closest('[data-explore-close]')) close();\n\
+      else if (exp && e.target.closest('[data-explore-reset]')) mount();\n\
+    });\n\
+    over.querySelector('[data-explore-close]').focus?.({ preventScroll: true });\n\
+    if (!start) return;\n\
+    try {\n\
+      const lib = (name, path) => window[name] ? null : this.loadLib(path);\n\
+      await Promise.all([...this.TABULATOR.map(a => this.loadAsset(a)), lib('TabularExplorer', 'kits/tabular-explorer.js'), lib('TableStats', 'kits/table-stats.js'), lib('rowMenu', 'kits/row-menu.js')]);\n\
+      if (!keys.signal.aborted) mount();\n\
+    } catch (e) {\n\
+      over.querySelector('[data-explore-body]').innerHTML = `<p class=\"p-4 text-sm text-error\">Could not open the rows: ${esc(e.message)}</p>`;\n\
+    }\n\
   },\n\
 });\n\
 ",

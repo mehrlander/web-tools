@@ -53,12 +53,14 @@
     <button type="button" class="btn btn-ghost btn-sm btn-square" x-show="env" @click="info($el)" data-info aria-expanded="false"
             aria-label="Pull requests and sources"><i class="ph ph-info text-lg"></i></button>
   </div>
-  <div role="tablist" class="tabs tabs-border flex-nowrap overflow-x-auto px-1" x-show="env">
+  <div class="flex px-3 pt-1 pb-2" x-show="env">
+  <div role="tablist" class="scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     <template x-for="l in lenses" :key="l.id">
-      <button type="button" role="tab" class="tab flex-none gap-1.5 text-sm" :class="lens === l.id && 'tab-active'" @click="setLens(l.id)">
+      <button type="button" role="tab" class="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium transition-colors" :class="lens === l.id ? 'bg-base-100 text-base-content shadow-sm' : 'text-base-content/60 hover:text-base-content'" :aria-selected="lens === l.id" @click="setLens(l.id)">
         <span x-text="l.label"></span><span class="font-mono text-xs text-base-content/50" x-show="l.n" x-text="l.n"></span>
       </button>
     </template>
+  </div>
   </div>
 </header>
 

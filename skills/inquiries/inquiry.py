@@ -1,29 +1,7 @@
 #!/usr/bin/env python3
-"""inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private, and add entries to one.
-
-    inquiry.py new <slug> --title "<question>" --goal "<capability or decision>" --program <name>
-                          --next "<step>" --next-by <actor>... [--origin <session>] [--initiative <key>]
-                          [--branch <branch>] [--subject view:<name>|page:<path>]
-    inquiry.py log <id> --next "<step>" --next-by <actor>... [--questions 1,2]
-    inquiry.py position <id> (--question N | --whole) [--note "<note>"]
-    inquiry.py decision <id> (--questions 1,2 | --whole) [--pending]
-    inquiry.py question <id> --title "<title>" --route owner|step|evidence --how "<how it is answered>" [--option "A: text"]...
-    inquiry.py landing <id> [--questions 1,2]
-    inquiry.py related <id> <other id> --back "<how this record bears on the other>"
-    inquiry.py status <id> closed|dropped|open|draft|seed
-
-The entry's text is --text, or standard input. For `new` it is the introduction:
-the question and where it arose. `new` mints the id, sets `draft` and opens the
-log. For `landing` it is the pull request or task and its state; a landing entry
-that names the same pull request as an earlier one takes its place. For
-`related` it is how the other record bears on this one, and `related` writes
-both records. The script supplies the date, the
-time (UTC), the session and, where the session keeps a program or a role in
-.web-tools.json, its name as the author; --author names another. An actor is
-`owner`, a program's or role's name, or a session id. The script refuses an
-entry that leaves out one of these parts, names a question the record does not
-have, or holds an em dash. It writes the file and leaves the commit to the
-session."""
+"""inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private,
+and add entries to one. How to run it is in inquiry-guide.csv beside it, which
+--help prints."""
 import argparse
 import json
 import os
@@ -32,6 +10,9 @@ import secrets
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
+import script_guide  # noqa: E402
 
 STATUS = ("seed", "draft", "open", "closed", "dropped")
 
@@ -97,9 +78,9 @@ def step(text, by):
     return text if re.sub("^the ", "", text.lower()).startswith(first) else f"{name}: {text}"
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", help="the web-tools-private checkout (default: found from here)")
+def parser():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--root")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("new", "log", "position", "decision", "question", "landing", "related", "status"):
         s = sub.add_parser(name)
@@ -121,7 +102,7 @@ def main(argv=None):
         if name in ("log", "decision", "landing"):
             s.add_argument("--questions", default="")
         if name in ("position", "decision"):
-            s.add_argument("--whole", action="store_true", help="it speaks to the whole inquiry, not to one question")
+            s.add_argument("--whole", action="store_true")
         if name in ("new", "log"):
             s.add_argument("--next", required=True)
             s.add_argument("--next-by", nargs="+", required=True)
@@ -135,7 +116,12 @@ def main(argv=None):
             s.add_argument("--route", required=True, choices=("owner", "step", "evidence"))
             s.add_argument("--how", required=True)
             s.add_argument("--option", action="append", default=[])
-    a = ap.parse_args(argv)
+    return ap
+
+
+def main(argv=None):
+    script_guide.answer(__file__, argv)
+    a = parser().parse_args(argv)
     root = store(a.root)
     def load(rid):
         path = root / "inquiries" / (rid + ".json")

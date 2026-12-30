@@ -9605,7 +9605,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
 \n\
           <div class=\"flex min-w-0 items-center gap-2 border-b border-base-300 pb-1\" data-docs-list-head>\n\
-            <div class=\"flex min-w-0 flex-1\" x-html=\"groupRowHtml\"></div>\n\
+            <div class=\"min-w-0 flex-1\" x-html=\"groupRowHtml\"></div>\n\
             <span x-show=\"!PROPS\" class=\"shrink-0 pr-1 text-xs text-base-content/50\" data-docs-size-head>words</span>\n\
             <span x-show=\"PROPS\" class=\"relative flex shrink-0 items-center\" x-data=\"{ open: false }\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n\
               <button type=\"button\" @click=\"open = !open\" data-docs-sort :data-sort=\"sort\"\n\
@@ -14756,6 +14756,11 @@ const FLOOR_LISTS = [\n\
   { key: 'finds',     label: 'Finds',     icon: 'ph-binoculars',         again: 'the finds', timed: true },\n\
   { key: 'questions', label: 'Questions', icon: 'ph-seal-question',      again: 'the questions', timed: true },\n\
 ];\n\
+\n\
+ \n\
+ \n\
+ \n\
+const ACTIVITY = (() => { try { return new URLSearchParams(location.search).get('floor.activity') === '1'; } catch (e) { return false; } })();\n\
  \n\
 \n\
 const FLOOR_VIEWS = [\n\
@@ -14769,11 +14774,14 @@ const FLOOR_VIEWS = [\n\
   { key: 'stage',    label: 'Stage',    again: 'the staged repo files', extra: FLOOR_EXTRA.stage, attrs: 'data-fab-bottom-stage' },\n\
   { key: 'traffic',  label: 'Traffic',  again: 'the activity cache', attrs: 'data-fab-bottom-traffic' },\n\
 ];\n\
+ \n\
+const FLOOR_SHOWN = !ACTIVITY ? FLOOR_VIEWS : FLOOR_VIEWS.filter(v => v.key !== 'threads')\n\
+  .map(v => v.key === 'new' ? { ...v, label: 'Activity', again: 'the pull requests and the threads' } : v);\n\
 \n\
 \n\
  \n\
 const FLOOR_ROWS = {\n\
-  branches: '[data-fab-floor-branch], [data-fab-floor-landed], [x-text=\"floorBranchesNote\"]', new: '[data-fab-page-row]', search: '[data-fab-search-hit]',\n\
+  branches: '[data-fab-floor-branch], [data-fab-floor-landed], [x-text=\"floorBranchesNote\"]', new: '[data-fab-page-row], [data-fab-activity-thread]:not([hidden])', search: '[data-fab-search-hit]',\n\
   threads: '[data-fab-thread]', matters: '[data-fab-matter]', standing: '[data-fab-front-session]', prompts: '[data-fab-prompt]',\n\
   finds: '[data-fab-find]', questions: '[data-fab-question]', stage: '[data-fab-stage-bar], [data-fab-stage-away]', traffic: '[data-fab-floor-traffic-view] > *',\n\
 };\n\
@@ -14943,11 +14951,11 @@ const fabFooterOn = (search) => {\n\
 };\n\
 window.FabParts = {\n\
   sidebar: FAB_SIDEBAR_TABS.map(({ key, label, icon }) => ({ key, label, icon })),\n\
-  floorViews: FLOOR_VIEWS.map(({ key, label }) => ({ key, label })),\n\
+  floorViews: FLOOR_SHOWN.map(({ key, label }) => ({ key, label })),\n\
   homes: FLOOR_HOMES, homeOf: floorHomeOf, pageIdent: floorPageIdent,\n\
   floorTools: FLOOR_TOOLS.map(({ key, label, icon }) => ({ key, label, icon })),\n\
   kits: Object.values(FAB_KITS).map(k => k.path), seat: FAB_SEAT, footBtn: () => FOOT_BTN,\n\
-  floor: { parts: FLOOR_PARTS, kits: FLOOR_KIT, views: FLOOR_VIEWS, lists: FLOOR_LISTS, tools: FLOOR_TOOLS }, whenPainted, whenIdle,\n\
+  floor: { parts: FLOOR_PARTS, kits: FLOOR_KIT, views: FLOOR_SHOWN, activity: ACTIVITY, lists: FLOOR_LISTS, tools: FLOOR_TOOLS }, whenPainted, whenIdle,\n\
 };\n\
 const FLOOR_BTN = \"relative shrink-0 size-5 pointer-coarse:size-6 grid place-items-center rounded-full cursor-pointer text-blue-100 hover:bg-blue-50/15 hover:text-blue-50 disabled:opacity-40 disabled:cursor-default before:absolute before:-inset-px pointer-coarse:before:-inset-2.5 before:content-['']\";\n\
 \n\
@@ -15167,7 +15175,7 @@ const registerFab = function() {\n\
 \n\
             <div class=\"flex-1 min-w-0 pointer-coarse:-my-2.5 pointer-coarse:py-2.5 flex items-stretch gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)]\"\n\
                  role=\"tablist\" aria-label=\"Floor panel views\" data-fab-bottom-tabs>\n\
-              ${FLOOR_VIEWS.map(FLOOR_PILL).join('')}\n\
+              ${FLOOR_SHOWN.map(FLOOR_PILL).join('')}\n\
             </div>\n\
             <div class=\"shrink-0 flex items-center gap-0.5 pointer-coarse:gap-2\">\n\
 \n\
@@ -16673,12 +16681,12 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
-      FLOOR_SUBJECTS: FLOOR_VIEWS.map(v => v.key),\n\
+      FLOOR_SUBJECTS: FLOOR_SHOWN.map(v => v.key),\n\
  \n\
  \n\
       FLOOR_HOME: 'branches',\n\
       FLOOR_TOOLS: FLOOR_TOOLS.map(t => t.key),\n\
-      FLOOR_ALIAS: { front: 'new', comment: 'notes', recent: 'new', renders: 'new', calls: 'new', topics: 'threads', page: 'branches', files: 'search' },\n\
+      FLOOR_ALIAS: { front: 'new', comment: 'notes', recent: 'new', renders: 'new', calls: 'new', topics: ACTIVITY ? 'new' : 'threads', page: 'branches', files: 'search', ...(ACTIVITY ? { threads: 'new', activity: 'new' } : {}) },\n\
 \n\
 \n\
       _floorFiles(tab) {\n\
@@ -18034,10 +18042,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
                 <div role=\"tablist\" x-show=\"!read && panes.length > 1\"\n\
-                     class=\"order-4 tabs tabs-box tabs-xs bg-base-200 p-0.5 flex-nowrap min-w-0\n\
-                            overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+                     class=\"order-4 scroll-strip flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5\n\
+                            [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
                   <template x-for=\"p in panes\" :key=\"p.id\">\n\
-                    <a role=\"tab\" class=\"tab whitespace-nowrap\" :class=\"tab === p.id && 'tab-active'\"\n\
+                    <a role=\"tab\" class=\"shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors\"\n\
+                       :class=\"tab === p.id ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"tab === p.id\"\n\
                        @click=\"setTab(p.id)\" x-text=\"p.label\"></a>\n\
                   </template>\n\
                 </div>\n\
@@ -20005,6 +20014,170 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
   }));\n\
 });\n\
+",
+  "lib/alpineComponents/floor-questions.js": "\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+const LIST_AT = (() => {\n\
+  let at = '';\n\
+  try { at = new URLSearchParams(location.search).get('questions') || ''; } catch (e) {}\n\
+  return /^inquiries\\/materials\\/(?:[\\w-][\\w.-]*\\/)+[\\w-][\\w.-]*\\.json$/.test(at) ? at : 'lists/questions.json';\n\
+})();\n\
+function registerFloorQuestions() {\n\
+  Alpine.data('floorQuestionsTab', () => {\n\
+\n\
+ \n\
+    let groups = null, list = null;\n\
+    return {\n\
+\n\
+    floorQuestions: [], floorQuestionsTotal: 0, floorQuestionsShown: 0,\n\
+    floorQuestionsLoading: false, floorQuestionsError: '', floorQuestionsAt: 0, floorQuestionsAsOf: 0,\n\
+    init() {\n\
+      this.floorPartHandle('questions', { refresh: (auto) => this.loadFloorQuestions(true, auto), busy: () => this.floorQuestionsLoading, rows: () => this.floorQuestions,\n\
+        note: () => this._listNote('Questions') });\n\
+      if (this.floorShown === 'questions') this.loadFloorQuestions();\n\
+      this.$watch('floorShown', (v) => { if (v === 'questions') this.loadFloorQuestions(); });\n\
+    },\n\
+    async loadFloorQuestions(force, auto) {\n\
+      list ||= {\n\
+        paths: [LIST_AT], has: () => groups, draw: () => this._floorQuestionsDraw(),\n\
+        take: (files) => { for (const [path, text] of files) {\n\
+          if (text == null) throw new Error('main holds no ' + path);\n\
+          groups = this.floorQuestionGroups(JSON.parse(text).items);\n\
+          this._floorQuestionsDraw();\n\
+        } },\n\
+        titles: async (token) => { if (await this._askedTitles(this.floorQuestions.flatMap(q => q.asks.map(a => a.asked)), list.seats, token)) this._floorQuestionsDraw(); },\n\
+      };\n\
+      return this._listRead('Questions', list, force, auto);\n\
+    },\n\
+    _floorQuestionsDraw() {\n\
+      if (!groups) return;\n\
+      this._listHold('question', this.findTip?.list === 'questions' ? this.findTip.id : '', (last) => {\n\
+        this.floorQuestionsShown = Math.max(this.floorQuestionsShown, this.FLOOR_FINDS, last ? groups.findIndex(g => g.key === last) + 1 : 0);\n\
+        this.floorQuestionsTotal = groups.length;\n\
+        this.floorQuestions = this._floorRenew(this.floorQuestions, this.floorQuestionRows(groups.slice(0, this.floorQuestionsShown), list.seats));\n\
+      });\n\
+    },\n\
+    floorQuestionsAdd() {\n\
+      this.floorQuestionsShown += this.FLOOR_FINDS;\n\
+      this._floorQuestionsDraw();\n\
+      if (list.seats) list.titles(this._savedToken());\n\
+    },\n\
+\n\
+\n\
+ \n\
+    floorQuestionGroups(items) {\n\
+      const by = new Map();\n\
+      (Array.isArray(items) ? items : []).filter(it => it && it.id && String(it.text || '').trim()).forEach(it => {\n\
+        const key = String(it.repeat || it.id);\n\
+        (by.get(key) || by.set(key, []).get(key)).push({ it, at: Date.parse(it.created_at || '') || 0 });\n\
+      });\n\
+      return [...by.entries()].map(([key, asks]) => ({ key, asks: asks.sort((x, y) => y.at - x.at) })).sort((x, y) => y.asks[0].at - x.asks[0].at);\n\
+    },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+    floorQuestionRows(shown, seats) {\n\
+      const SITE = 'https://mehrlander.github.io/web-tools/';\n\
+      const askOf = ({ it, at }) => {\n\
+        const turn = (Array.isArray(it.hits) ? it.hits : []).find(h => h && h.kind === 'page' && String(h.url || '').startsWith(SITE + 'pages/turn.html'));\n\
+        return { id: String(it.id), at, text: String(it.text).trim(), cue: String(it.cue || it.text).trim(),\n\
+                 restated: typeof it.restated === 'string' ? it.restated.trim() : '',\n\
+                 age: at ? this._age(new Date(at).toISOString()) : '', when: this.floorWhen(at), href: turn ? turn.url : '',\n\
+                 page: turn ? turn.url.slice(SITE.length) : (it.session ? 'pages/session.html#id=' + encodeURIComponent(String(it.session)) : ''),\n\
+                 asked: this._askedMark(window.Lists.askedIn(it), seats) };\n\
+      };\n\
+      return shown.map(({ key, asks: all }) => {\n\
+        const asks = all.map(askOf), lead = asks[0], by = new Map();\n\
+        asks.forEach(q => {\n\
+          const k = q.asked ? q.asked.short : '';\n\
+          if (!by.has(k)) by.set(k, { kind: k || 'unknown', asked: q.asked, asks: [] });\n\
+          by.get(k).asks.push(q);\n\
+        });\n\
+        const marks = [...by.values()].map(m => ({\n\
+          kind: m.kind, count: m.asks.length, asks: m.asks, href: m.asked ? m.asked.href : '',\n\
+          emoji: m.asked ? m.asked.emoji : '', pending: !!m.asked && m.asked.pending, icon: m.asked ? m.asked.icon : 'ph-question',\n\
+          word: (m.asked ? m.asked.tip : 'Asked in an unnamed session') + (m.asks.length > 1 ? ', ' + m.asks.length + ' times' : '') }));\n\
+        return { id: key, cuePlain: lead.restated || lead.cue, restated: lead.restated, text: lead.restated || lead.text, age: lead.age, when: lead.when, page: lead.page,\n\
+                 times: asks.length, marks, asks };\n\
+      });\n\
+    },\n\
+    template: `\n\
+          <div data-shown=\"failed\" x-show=\"floorQuestionsError &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorQuestionsError\"></div>\n\
+          <div x-show=\"!floorQuestionsError &amp;&amp; floorQuestionsLoading &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the questions…</div>\n\
+          <div data-shown=\"empty\" x-show=\"!floorQuestionsError &amp;&amp; !floorQuestionsLoading &amp;&amp; floorQuestionsAt &amp;&amp; !floorQuestions.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No question is logged.</div>\n\
+          <ul x-show=\"floorQuestions.length\" class=\"grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Questions\">\n\
+            <template x-for=\"q in floorQuestions\" :key=\"q.id\">\n\
+              <li class=\"flex items-center gap-x-2 min-w-0 px-1 py-1 border-b border-base-300\" :data-fab-question=\"q.id\" :data-times=\"q.times\"\n\
+                  :class=\"findTip &amp;&amp; findTip.id === q.id ? 'bg-primary/5' : ''\">\n\
+                <a :href=\"recentPageHref(q.page)\" @click.prevent=\"findTipShut(); recentGoPage(q.page)\" data-fab-question-link data-fab-find-tipper\n\
+                   @mouseenter=\"findTipHover(q, $el)\" @mouseleave=\"findTipLeave()\"\n\
+                   class=\"order-1 min-w-0 flex-1 text-sm text-base-content/80 rounded hover:text-primary cursor-pointer\" :class=\"q.restated ? 'line-clamp-3 leading-snug' : 'truncate'\" x-text=\"q.cuePlain\" :aria-label=\"q.text\"></a>\n\
+                <span class=\"order-3 shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"q.age\" :data-title-tip=\"q.when\" data-fab-question-age></span>\n\
+                <span class=\"order-2 shrink-0 flex items-center gap-0.5 text-base-content/70\" data-fab-question-flair>\n\
+                  <template x-for=\"m in q.marks\" :key=\"m.kind\">\n\
+                    <button type=\"button\" :data-fab-question-session=\"m.kind\" data-fab-find-tipper\n\
+                            @click=\"findTipToggle(q, $el, m.kind)\"\n\
+                            @mouseenter=\"findTipHover(q, $el, m.kind)\" @mouseleave=\"findTipLeave()\"\n\
+                            class=\"btn btn-ghost btn-xs h-7 min-h-7 gap-1 px-1.5 font-normal\"\n\
+                            :aria-label=\"m.word\" :aria-expanded=\"findTip &amp;&amp; findTip.id === q.id &amp;&amp; findTip.kind === m.kind ? 'true' : 'false'\">\n\
+                      <span x-show=\"m.emoji\" class=\"text-[13px] leading-none\" :class=\"m.pending ? 'invisible' : ''\" x-text=\"m.emoji\"></span>\n\
+                      <i x-show=\"!m.emoji\" class=\"ph text-[17px]\" :class=\"m.icon\"></i>\n\
+                      <span x-show=\"m.count > 1\" class=\"font-mono text-sm tabular-nums\" x-text=\"m.count\"></span>\n\
+                    </button>\n\
+                  </template>\n\
+                </span>\n\
+              </li>\n\
+            </template>\n\
+          </ul>\n\
+          <div x-show=\"floorQuestionsTotal > floorQuestions.length\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-questions-foot>\n\
+            <span x-text=\"'Showing ' + floorQuestions.length + ' of ' + floorQuestionsTotal\"></span>\n\
+            <button type=\"button\" class=\"btn btn-ghost btn-xs\" data-fab-questions-more @click=\"floorQuestionsAdd()\">Show more</button>\n\
+          </div>`,\n\
+    };\n\
+  });\n\
+}\n\
+if (window.Alpine && window.Alpine.data) registerFloorQuestions();\n\
+else document.addEventListener('alpine:init', registerFloorQuestions);\n\
+(window.__floorParts = window.__floorParts || {}).questions = true;\n\
 ",
   "lib/alpineComponents/gallery.js": "\n\
  \n\
@@ -23672,11 +23845,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
         <div class=\"relative flex items-center gap-x-3 @max-3xl:-mx-1.5 @max-3xl:basis-full\" data-part=\"tools\">\n\
-        <div role=\"tablist\" aria-label=\"The record\" class=\"flex min-w-0 items-center @3xl:gap-x-1\">\n\
+        <div role=\"tablist\" aria-label=\"The record\" class=\"scroll-strip flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
         <template x-for=\"f in flairs()\" :key=\"f.key\">\n\
-          <button type=\"button\" role=\"tab\" class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-full px-2 hover:text-primary @3xl:px-3 @max-3xl:h-10\" :class=\"pane === f.key ? 'bg-primary/10 font-semibold text-primary' : ''\" @click.stop=\"setPane(f.key)\"\n\
+          <button type=\"button\" role=\"tab\" class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-md px-2 font-medium transition-colors @3xl:px-3 @max-3xl:h-9\" :class=\"pane === f.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" @click.stop=\"setPane(f.key)\"\n\
                   :data-flair=\"f.key\" :data-title-tip=\"f.tip || null\" :aria-label=\"f.label\" :aria-selected=\"pane === f.key\">\n\
-            <i class=\"ph text-lg @max-3xl:hidden\" :class=\"f.icon\"></i><span class=\"text-sm after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]\" :data-label=\"f.label\" x-text=\"f.label\"></span><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
+            <i class=\"ph text-lg @max-3xl:hidden\" :class=\"f.icon\"></i><span class=\"text-sm\" x-text=\"f.label\"></span><span x-show=\"f.n\" class=\"font-mono text-xs tabular-nums\" x-text=\"f.n\"></span><span x-show=\"f.fresh\" class=\"size-1.5 rounded-full bg-primary\" aria-label=\"New since your last visit\"></span></button>\n\
         </template>\n\
         </div>\n\
         <span class=\"grow @3xl:hidden\"></span>\n\
@@ -38338,10 +38511,10 @@ document.addEventListener('alpine:init', () => {\n\
                 <span class=\"text-xs text-base-content/60 truncate\" x-text=\"[saveState, lineCount ? window.plural(lineCount, 'line') : ''].filter(Boolean).join(' · ')\"></span>\n\
               </span>\n\
             </div>\n\
-            <div x-show=\"!outerTabs\" class=\"min-w-0 overflow-x-auto shrink\">\n\
-              <div role=\"tablist\" class=\"tabs tabs-box tabs-sm flex-nowrap w-max\" data-tabs>\n\
+            <div x-show=\"!outerTabs\" class=\"flex min-w-0 shrink\">\n\
+              <div role=\"tablist\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\" data-tabs>\n\
                 <template x-for=\"p in panes\" :key=\"p.key\">\n\
-                  <button role=\"tab\" class=\"tab whitespace-nowrap\" :class=\"pane === p.key && 'tab-active'\" :aria-selected=\"pane === p.key\"\n\
+                  <button role=\"tab\" class=\"flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors\" :class=\"pane === p.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"pane === p.key\"\n\
                           @click=\"setPane(p.key)\" x-text=\"p.label\"></button>\n\
                 </template>\n\
               </div>\n\
@@ -39218,9 +39391,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-                  <div x-show=\"detailTabs.length > 1\" role=\"tablist\" class=\"scroll-strip tabs tabs-border flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\" data-detail-tabs>\n\
+                  <div x-show=\"detailTabs.length > 1\" role=\"tablist\" class=\"scroll-strip flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\" data-detail-tabs>\n\
                     <template x-for=\"t in detailTabs\" :key=\"t.key\">\n\
-                      <button role=\"tab\" class=\"tab shrink-0 whitespace-nowrap px-2\" :class=\"shownTab === t.key && 'tab-active'\" :aria-selected=\"shownTab === t.key\"\n\
+                      <button role=\"tab\" class=\"inline-flex h-9 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors\" :class=\"shownTab === t.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"shownTab === t.key\"\n\
                               :aria-label=\"t.label + (t.count ? ', ' + t.count : '')\" :data-tab=\"t.key\" @click=\"setDetailTab(t.key)\">\n\
                         <span class=\"inline-flex items-start\">\n\
                           <i x-show=\"t.icon\" class=\"ph text-base sm:hidden\" :class=\"t.icon\"></i>\n\
@@ -54535,14 +54708,15 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
+    const TAB = 'cursor-pointer rounded-md px-2.5 py-1 text-sm font-medium transition-colors';\n\
     const TABS = (r) => `\n\
-      <div role=\"tablist\" class=\"tabs tabs-sm tabs-bordered self-start\">\n\
+      <div role=\"tablist\" class=\"flex w-fit items-center gap-0.5 self-start rounded-lg bg-base-200/60 p-0.5\">\n\
         <button role=\"tab\" @click=\"showTab(${r}, 'contents')\"\n\
-                class=\"tab\" :class=\"tab === 'contents' && 'tab-active'\">Contents</button>\n\
+                class=\"${TAB}\" :class=\"tab === 'contents' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"tab === 'contents'\">Contents</button>\n\
         <button role=\"tab\" @click=\"showTab(${r}, 'history')\"\n\
-                class=\"tab\" :class=\"tab === 'history' && 'tab-active'\">History</button>\n\
+                class=\"${TAB}\" :class=\"tab === 'history' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"tab === 'history'\">History</button>\n\
         <button x-show=\"${r}.log\" role=\"tab\" @click=\"showTab(${r}, 'calls')\"\n\
-                class=\"tab\" :class=\"tab === 'calls' && 'tab-active'\">Calls</button>\n\
+                class=\"${TAB}\" :class=\"tab === 'calls' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"tab === 'calls'\">Calls</button>\n\
       </div>`;\n\
 \n\
 \n\
@@ -58688,9 +58862,9 @@ function registerTrafficView() {\n\
 \n\
 \n\
 \n\
-          <div class=\"scroll-strip flex items-center gap-1 min-w-0 shrink-0 overflow-x-auto\" role=\"tablist\" aria-label=\"Traffic\" data-traffic-pills data-at=\"traffic-pills\">\n\
+          <div class=\"scroll-strip flex w-fit max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\" role=\"tablist\" aria-label=\"Traffic\" data-traffic-pills data-at=\"traffic-pills\">\n\
             <template x-for=\"p in pills()\" :key=\"p.key\">\n\
-              <button type=\"button\" role=\"tab\" class=\"btn btn-xs shrink-0 gap-1 font-normal cursor-pointer\" :class=\"page === p.key ? 'btn-active' : 'btn-ghost'\"\n\
+              <button type=\"button\" role=\"tab\" class=\"flex h-6 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-colors\" :class=\"page === p.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
                       :aria-selected=\"page === p.key ? 'true' : 'false'\" @click=\"setPage(p.key)\" :data-traffic-pill=\"p.key\" :data-at=\"'traffic-pill-' + p.key\" :data-title-tip=\"p.tip\">\n\
                 <span x-show=\"p.tone\" class=\"inline-block w-1.5 h-1.5 rounded-full\" :class=\"p.tone === 'warn' ? 'bg-warning' : 'bg-success'\"></span>\n\
                 <span x-text=\"p.label\"></span>\n\
@@ -63056,9 +63230,9 @@ window.__trafficViewRegistered = true;\n\
 \n\
               <div x-show=\"chained\" class=\"-mt-1 mb-1 flex items-start gap-1\">\n\
               <div role=\"tablist\" aria-label=\"The question\"\n\
-                   class=\"tabs tabs-border tabs-sm min-w-0 grow flex-nowrap overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
+                   class=\"scroll-strip mr-auto flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
                 <template x-for=\"(t, i) in views\" :key=\"t.k\">\n\
-                  <button type=\"button\" role=\"tab\" class=\"tab shrink-0\" :class=\"view === i && 'tab-active'\" :aria-selected=\"String(view === i)\" @click=\"showView(i)\" x-text=\"t.label\"></button>\n\
+                  <button type=\"button\" role=\"tab\" class=\"shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium transition-colors\" :class=\"view === i ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\" :aria-selected=\"String(view === i)\" @click=\"showView(i)\" x-text=\"t.label\"></button>\n\
                 </template>\n\
               </div>\n\
               ${CALLS_LINK}${NOTE_BUTTON}</div>\n\
@@ -65521,6 +65695,7 @@ const joined = new Map();\n\
 const ViewRegistry = {\n\
 \n\
 \n\
+  TABULATOR,\n\
   _jseMod: null,\n\
   loadAsset(url) {\n\
     if (url === MARKDOWN[0]) return window.markdownHtml.load();\n\
@@ -67925,11 +68100,11 @@ else document.addEventListener('alpine:init', registerViewer);\n\
 \n\
 \n\
           <div class=\"flex min-w-0 shrink-0 flex-wrap items-center gap-x-6 gap-y-2\">\n\
-            <div x-show=\"!docsOnly\" class=\"scroll-strip flex min-w-0 max-w-full items-center gap-1 overflow-x-auto no-scrollbar\" role=\"tablist\" data-waiting-tabs data-slot=\"frame:tabs\">\n\
+            <div x-show=\"!docsOnly\" class=\"scroll-strip flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-waiting-tabs data-slot=\"frame:tabs\">\n\
               <template x-for=\"t in tabs\" :key=\"t.key\">\n\
                 <button type=\"button\" role=\"tab\" :data-waiting-tab=\"t.key\" @click=\"setTab(t.key)\" :aria-selected=\"String(tab === t.key)\"\n\
-                        class=\"flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-sm transition-colors\"\n\
-                        :class=\"tab === t.key ? 'bg-base-200 text-base-content' : 'text-base-content/60 hover:text-base-content'\">\n\
+                        class=\"flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium transition-colors\"\n\
+                        :class=\"tab === t.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
                   <i x-show=\"t.icon\" class=\"ph text-base\" :class=\"t.icon\" aria-hidden=\"true\"></i><span x-text=\"t.label\"></span>\n\
                   <span x-show=\"t.n != null\" class=\"font-mono text-xs tabular-nums\" x-text=\"t.n\"></span>\n\
                 </button>\n\
@@ -82901,8 +83076,10 @@ const FIND_TIP = `\n\
 \n\
 \n\
 \n\
+\n\
                     <template x-if=\"findTipRow &amp;&amp; findTip.list === 'questions'\">\n\
                       <div class=\"flex flex-col gap-1 p-3 text-sm\" data-part=\"asks\" :data-kind=\"findTip.kind\">\n\
+                        <p x-show=\"findTipRow.restated\" class=\"leading-snug break-words pb-1\" x-text=\"findTipRow.restated\" data-part=\"restated\"></p>\n\
                         <a x-show=\"findTipMark\" :href=\"findTipMark ? findTipMark.href : ''\" @click=\"floorLink($event, findTipMark &amp;&amp; findTipMark.href)\" data-part=\"asks-head\"\n\
                            class=\"flex items-center gap-1.5 min-w-0 text-xs font-medium text-base-content/60 rounded cursor-pointer hover:text-primary\">\n\
                           <span x-show=\"findTipMark &amp;&amp; findTipMark.emoji\" class=\"text-[13px] leading-none\" x-text=\"findTipMark ? findTipMark.emoji : ''\"></span>\n\
@@ -84276,6 +84453,20 @@ window.FabLinks = {\n\
         if (route && route.kind === 'app') { location.assign(route.href); return; }\n\
         this._go(this.recentPageHref(rel));\n\
       },\n\
+ \n\
+ \n\
+      threadStateMark(state) {\n\
+        return { active: 'ph-fill ph-circle text-primary', waiting: 'ph-hourglass-medium text-warning',\n\
+                 landed: 'ph-fill ph-check-circle text-success', stale: 'ph-circle-dashed text-base-content/40' }[state] || 'ph-circle text-base-content/40';\n\
+      },\n\
+ \n\
+\n\
+      threadHref(t) { return !t.href ? '#' : t.href.startsWith('pages/') ? this.recentPageHref(t.href) : t.href; },\n\
+      threadGo(t) {\n\
+        if (!t.href) return;\n\
+        if (t.href.startsWith('pages/')) this.recentGoPage(t.href);\n\
+        else window.open(t.href, '_blank', 'noopener');\n\
+      },\n\
 \n\
  \n\
 \n\
@@ -84579,6 +84770,38 @@ window.FabLinks = {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+const THREAD_ROWS = 3;\n\
+const THREAD_HEAD = `\n\
+          <div class=\"flex flex-col gap-0.5 min-w-0 px-1 pt-1 pb-0.5\" :data-fab-activity-thread=\"b.thread.id\">\n\
+            <div class=\"flex items-baseline gap-1.5 min-w-0\">\n\
+              <i class=\"ph text-sm shrink-0 self-center\" :class=\"threadStateMark(b.thread.state)\" :data-title-tip=\"b.thread.state\" :aria-label=\"b.thread.state\"></i>\n\
+              <a :href=\"threadHref(b.thread)\" @click.prevent=\"threadGo(b.thread)\" data-fab-activity-link\n\
+                 class=\"min-w-0 flex-1 truncate text-sm font-semibold cursor-pointer hover:text-primary\" x-text=\"b.thread.title\" :data-title-tip=\"b.thread.title\"></a>\n\
+              <span x-show=\"b.thread.waitsOn\" class=\"inline-flex items-center self-center gap-1 shrink-0 text-xs text-base-content/60\" :data-title-tip=\"'Waits on ' + b.thread.waitsOn + (b.thread.waiting ? ': ' + b.thread.waiting : '')\">\n\
+                <i class=\"ph text-sm\" :class=\"{ owner: 'ph-user', session: 'ph-robot', external: 'ph-globe-simple' }[b.thread.waitsOn] || 'ph-hourglass'\" aria-hidden=\"true\"></i><span x-text=\"b.thread.waitsOn\"></span>\n\
+              </span>\n\
+              <span x-show=\"b.thread.at\" class=\"shrink-0 self-center font-mono text-xs tabular-nums text-base-content/50\" x-text=\"window.GH.agoShort(b.thread.at)\" :data-title-tip=\"'Last activity ' + b.thread.at\"></span>\n\
+            </div>\n\
+            <div x-show=\"b.thread.next\" class=\"flex items-start gap-1.5 text-xs text-base-content/70 min-w-0\">\n\
+              <i class=\"ph ph-arrow-bend-down-right text-sm shrink-0\" aria-label=\"Next\"></i>\n\
+              <span class=\"min-w-0 line-clamp-2\" x-text=\"b.thread.next\"></span>\n\
+            </div>\n\
+            <div x-show=\"b.others.length\" class=\"flex items-center gap-1.5 pl-5 text-xs text-base-content/60 min-w-0\" data-fab-activity-others>\n\
+              <i class=\"ph ph-git-pull-request text-sm shrink-0\" aria-label=\"Its other pull requests\"></i>\n\
+              <template x-for=\"p in b.others.slice(0, 4)\" :key=\"p.ref\">\n\
+                <a :href=\"p.url\" target=\"_blank\" rel=\"noopener\" class=\"font-mono tabular-nums cursor-pointer hover:text-primary\" x-text=\"'#' + p.n\" :data-title-tip=\"p.ref + (p.merged ? ', merged' : ', not merged')\"></a>\n\
+              </template>\n\
+              <span x-show=\"b.others.length > 4\" class=\"tabular-nums text-base-content/50\" x-text=\"'+' + (b.others.length - 4)\"></span>\n\
+            </div>\n\
+          </div>`;\n\
 const PAGES_BODY = `\n\
 \n\
 \n\
@@ -84606,17 +84829,23 @@ const PAGES_BODY = `\n\
   </div>\n\
   <div x-show=\"pageRows.length &amp;&amp; newsError\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"newsError\" data-fab-news-error></div>\n\
   <div x-show=\"pagesLeft\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-fab-pages-left></div>\n\
+  <div x-show=\"activityError\" data-shown=\"failed\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"activityError\" data-fab-activity-error></div>\n\
+  <div x-show=\"activityAt &amp;&amp; !activityError &amp;&amp; !activityThreads.length\" class=\"px-1 pb-1 text-xs text-base-content/60\" data-fab-activity-none>No list of threads was found, so only pull requests are here.</div>\n\
+  <div x-show=\"activityMade\" class=\"px-1 pb-1 text-xs text-base-content/60\" data-fab-activity-made\n\
+       x-text=\"window.plural(activityThreads.length, 'thread') + ', listed ' + window.GH.agoShort(activityMade) + ' ago'\" :data-title-tip=\"'Threads listed ' + activityMade\"></div>\n\
   <div x-show=\"pagesError\" data-shown=\"failed\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
   <div x-show=\"!pagesError &amp;&amp; pagesLoading &amp;&amp; !pageRows.length\" class=\"px-1 py-2\" role=\"status\" aria-label=\"Loading\"><span class=\"loading loading-spinner loading-sm text-base-content/50\"></span></div>\n\
   <div x-show=\"!pagesError &amp;&amp; !pagesLoading &amp;&amp; pagesAt &amp;&amp; !pageRows.length\" data-shown=\"empty\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'This session has no open or merged pull request yet.' : 'No pull request is open or recently merged.'\"></div>\n\
-  <div class=\"flex flex-col gap-2 min-w-0\" data-fab-pages-list x-effect=\"_pagesReach(Math.min(pagesShown, pageRows.length))\">\n\
+  <div class=\"flex flex-col gap-2 min-w-0\" data-fab-pages-list x-effect=\"_pagesReach(Math.min(pagesShown, pagesTotal))\">\n\
     <template x-for=\"b in pageBandsShown\" :key=\"b.key\">\n\
       <section class=\"flex flex-col min-w-0\" :data-fab-pages-band=\"b.key\">\n\
-        <h3 class=\"flex items-center gap-1.5 px-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-base-content/60\">\n\
-          <span x-text=\"b.label\"></span><span class=\"font-mono tabular-nums\" x-text=\"b.cut ? b.rows.length + ' of ' + b.n : b.n\"></span>\n\
+        <h3 x-show=\"b.label\" class=\"flex items-center gap-1.5 px-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-base-content/60\">\n\
+          <span x-text=\"b.label\"></span><span class=\"font-mono tabular-nums normal-case\" x-text=\"b.cut ? b.rows.length + ' of ' + b.n : b.n\"></span>\n\
         </h3>\n\
-        <ul class=\"flex flex-col divide-y divide-base-300\">\n\
+        <template x-if=\"b.thread\">${THREAD_HEAD}\n\
+        </template>\n\
+        <ul class=\"flex flex-col divide-y divide-base-300\" :class=\"b.thread ? 'ml-2.5 pl-1.5 border-l-2 border-base-300' : ''\">\n\
           <template x-for=\"r in b.rows\" :key=\"r.key\">\n\
             <li class=\"min-w-0\" data-fab-page-row x-effect=\"r.to = pageDest(r)\" :data-key=\"r.key\" :data-state=\"r.state\" :data-kind=\"r.kind\" :data-fab-seen=\"r.seen ? 'yes' : 'no'\"\n\
                 :data-fab-reviewed=\"pageReviewed(r) ? 'yes' : 'no'\" :data-items=\"r.items.length\"\n\
@@ -84707,11 +84936,13 @@ const PAGES_BODY = `\n\
             </li>\n\
           </template>\n\
         </ul>\n\
+        <button type=\"button\" x-show=\"b.more\" @click=\"activityOpen[b.thread.id] = !activityOpen[b.thread.id]\" class=\"btn btn-ghost btn-xs self-start ml-4\" data-fab-activity-more\n\
+                :aria-expanded=\"b.thread &amp;&amp; activityOpen[b.thread.id] ? 'true' : 'false'\" x-text=\"b.thread &amp;&amp; activityOpen[b.thread.id] ? 'Show fewer' : 'Show ' + b.more + ' more'\"></button>\n\
       </section>\n\
     </template>\n\
   </div>\n\
-  <div x-show=\"pageRows.length > pagesShown\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-pages-foot>\n\
-    <span x-text=\"'Showing ' + pagesShown + ' of ' + pageRows.length\"></span>\n\
+  <div x-show=\"pagesTotal > pagesShown\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-pages-foot>\n\
+    <span x-text=\"'Showing ' + pagesShown + ' of ' + pagesTotal\"></span>\n\
     <button type=\"button\" class=\"btn btn-ghost btn-xs\" data-fab-pages-more @click=\"pagesMore += FLOOR_FINDS\">Show more</button>\n\
         </div>\n\
         <div x-show=\"landedNow.older\" class=\"px-1 pb-2 text-xs text-base-content/50\" data-fab-pages-older\n\
@@ -84721,7 +84952,7 @@ const PAGES_BODY = `\n\
 window.FabNew = {\n\
   joined() {\n\
     this._pagesWatch();\n\
-    this.floorPartHandle('new', { refresh: () => this.loadPages(true), busy: () => this.pagesLoading });\n\
+    this.floorPartHandle('new', { refresh: (auto) => this.loadPages(true, auto), busy: () => this.pagesLoading });\n\
   },\n\
   left() {\n\
     if (this._pagesEffect) { try { window.Alpine?.release?.(this._pagesEffect); } catch (e) {} this._pagesEffect = null; }\n\
@@ -84904,11 +85135,13 @@ window.FabNew = {\n\
       get pageRows() { return this.pagesOut.rows; },\n\
  \n\
       get pageItems() { return this.pageRows.flatMap(r => r.items); },\n\
-      get pageBands() {\n\
+      get pageBands() { return this._bands(this.pageRows); },\n\
+ \n\
+      _bands(list) {\n\
         const day = (back) => { const d = new Date(this.clockDay); return d.setDate(d.getDate() - back); };\n\
         const BANDS = [['today', 'Today', day(0)], ['yesterday', 'Yesterday', day(1)], ['week', 'This week', day(6)], ['earlier', 'Earlier', -Infinity]];\n\
         const out = BANDS.map(([key, label]) => ({ key, label, rows: [] }));\n\
-        for (const r of this.pageRows) {\n\
+        for (const r of list) {\n\
           const at = Date.parse(r.at || '') || 0;\n\
           out[BANDS.findIndex(([, , from]) => at >= from)].rows.push(r);\n\
         }\n\
@@ -84921,6 +85154,7 @@ window.FabNew = {\n\
       _pagesReach(n) { this.$nextTick(() => { this._floorReachTo('new', n); if (this._newShows()) this._pagesFill(); }); },\n\
       get pageBandsShown() {\n\
         let left = Math.min(this.pagesShown, this.floorReach.new);\n\
+        if (this.ACTIVITY) return this._segments(left);\n\
         return this.pageBands.map(b => {\n\
           const rows = b.rows.slice(0, left);\n\
           left -= rows.length;\n\
@@ -84928,7 +85162,53 @@ window.FabNew = {\n\
           return { ...b, n: b.rows.length, rows, cut: rows.length < b.rows.length && this.floorReach.new >= Math.min(this.pagesShown, this.pageRows.length) };\n\
         }).filter(b => b.rows.length);\n\
       },\n\
-      get pagesLoading() { return this.recentLoading || this.newsLoading || this.landedNow.loading; },\n\
+\n\
+      ACTIVITY: !!window.FabParts?.floor.activity,\n\
+      activityThreads: [], activityMade: '', activityLoading: false, activityError: '', activityAt: 0, activityOpen: {},\n\
+      _loadActivity(force) {\n\
+        return this._readList(this, 'activity', { what: 'the threads', every: Infinity, force, unsigned: '' }, async (token) => {\n\
+          const R = await this._need('kits/inquiry-records.js', 'InquiryRecords');\n\
+          const file = await window.GH.found(new window.GH({ token, repo: this.noteRegistry(), ref: 'background' }).get(R.WORKTHREADS, force ? window.GH.FRESH : {}));\n\
+          const doc = file && JSON.parse(file.text);\n\
+          this.activityThreads = doc ? R.workthreads(doc) : [];\n\
+          this.activityMade = doc?.generated_at || '';\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+\n\
+      get activityEntries() {\n\
+        const all = this.pageRows, byId = new Map(all.map(r => [r.id, r])), claimed = new Set(), when = (x) => Date.parse(x.at || '') || 0;\n\
+        const threads = this.activityThreads.map(thread => {\n\
+          const mine = new Set(thread.prs.map(p => p.ref)), rows = all.filter(r => mine.has(r.id));\n\
+          rows.forEach(r => claimed.add(r.id));\n\
+          return { thread, rows, at: [thread, ...rows].reduce((a, b) => when(b) > when(a) ? b : a).at, others: thread.prs.filter(p => !byId.has(p.ref)) };\n\
+        }).filter(e => e.rows.length || !this.pagesSession);\n\
+        return [...threads, ...all.filter(r => !claimed.has(r.id)).map(r => ({ at: r.at, rows: [r] }))].sort((a, b) => when(b) - when(a));\n\
+      },\n\
+      get pagesTotal() { return this.ACTIVITY ? this.activityEntries.length : this.pageRows.length; },\n\
+ \n\
+ \n\
+      _segments(left) {\n\
+        const out = [];\n\
+        for (const b of this._bands(this.activityEntries)) {\n\
+          const n = b.rows.filter(e => e.thread).length, k = b.rows.length - n, first = out.length;\n\
+          for (const e of b.rows.slice(0, Math.max(0, left))) {\n\
+            const last = out.length > first && out.at(-1);\n\
+            if (!e.thread && last && !last.thread) { last.rows.push(...e.rows); continue; }\n\
+            const t = e.thread, top = out.length === first;\n\
+            out.push({ key: b.key + ':' + (t ? t.id : e.rows[0].key), label: top ? b.label : '',\n\
+              n: !top ? '' : [n && window.plural(n, 'thread'), k && window.plural(k, 'other pull request')].filter(Boolean).join(', '),\n\
+              thread: t, others: e.others || [], more: t ? Math.max(0, e.rows.length - THREAD_ROWS) : 0,\n\
+              rows: t && !this.activityOpen[t.id] ? e.rows.slice(0, THREAD_ROWS) : [...e.rows] });\n\
+          }\n\
+          left -= b.rows.length;\n\
+        }\n\
+        return out;\n\
+      },\n\
+ \n\
+      _pagesOn() { return this.ACTIVITY ? this._segments(this.pagesShown).flatMap(s => s.rows) : this.pageRows.slice(0, this.pagesShown); },\n\
+      get pagesLoading() { return this.activityLoading || this.recentLoading || this.newsLoading || this.landedNow.loading; },\n\
       get pagesAt() { return this.recentAt && this.landedNow.at ? Math.max(this.recentAt, this.landedNow.at) : 0; },\n\
  \n\
 \n\
@@ -84943,18 +85223,21 @@ window.FabNew = {\n\
 \n\
 \n\
 \n\
-      async loadPages(force) {\n\
+      async loadPages(force, auto) {\n\
         tried.true.clear(); tried.false.clear();\n\
         const news = this.loadNews(force);\n\
+        if (this.ACTIVITY && this._newShows()) this._loadActivity(force && !auto);\n\
         await this.loadRecent(force);\n\
         await this._landedLoad(force);\n\
         await Promise.all([news, this._pagesFill()]);\n\
         this._floorAtApply();\n\
       },\n\
       _floorAtApply() {\n\
-        const at = this._floorAt, i = !at ? -1 : this.pageBands.flatMap(b => b.rows).findIndex(r => r.key === at || r.items.some(t => t.key === at));\n\
+        const at = this._floorAt, is = (r) => r.key === at || r.items.some(t => t.key === at);\n\
+        const list = this.ACTIVITY ? this._bands(this.activityEntries).flatMap(b => b.rows) : this.pageBands.flatMap(b => b.rows), i = !at ? -1 : list.findIndex(e => this.ACTIVITY ? e.rows.some(is) : is(e));\n\
         if (i < 0) return;\n\
         this._floorAt = '';\n\
+        if (list[i].thread) this.activityOpen[list[i].thread.id] = true;\n\
         while (i >= this.pagesShown) this.pagesMore += this.FLOOR_FINDS;\n\
         this.floorReach.new = Infinity;\n\
         this.recentOpened = at;\n\
@@ -84975,7 +85258,7 @@ window.FabNew = {\n\
         if (!token) return Promise.resolve();\n\
         fills++;\n\
         return this._oneRead('rows of New ' + shows, () => window.GH.job('Floor: the rows of New', shows ? 'arrival' : 'boot', async () => {\n\
-          const had = tried[shows], rows = () => this.pageRows.slice(0, this.pagesShown);\n\
+          const had = tried[shows], rows = () => this._pagesOn();\n\
           for (let more = true; more;) {\n\
             const asked = fills, land = this.landedNow;\n\
             const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !had.has(m.pr));\n\
@@ -106630,12 +106913,13 @@ window.ShellIntake = {\n\
           if (!window.FormatId) await window.gh.load('kits/format-id.js');\n\
           const use = new URLSearchParams(location.search).get('use') || 'main';\n\
           const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);\n\
-          const [text, registry] = await window.GH.job('The page for a document', 'tap', () => Promise.all([\n\
+          const [text, registry, routes] = await window.GH.job('The page for a document', 'tap', () => Promise.all([\n\
             read(addr.repo, addr.ref || 'main', addr.path),\n\
             read(this.DEFAULT_REPO, use, 'docs/formats.csv'),\n\
+            read(this.DEFAULT_REPO, use, 'docs/routes-routes.csv'),\n\
           ]));\n\
           const hit = window.FormatId.pick(JSON.parse(text), window.Csv.rows(registry));\n\
-          const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr));\n\
+          const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr), window.Csv.rows(routes));\n\
           if (!t) return false;\n\
           const url = new URL('../' + t, location.href);\n\
           if (use !== 'main') url.searchParams.set('use', use);\n\
@@ -117964,7 +118248,6 @@ const __LATER = new Set([
   "lib/alpineComponents/floor-finds.js",
   "lib/alpineComponents/floor-matters.js",
   "lib/alpineComponents/floor-prompts.js",
-  "lib/alpineComponents/floor-questions.js",
   "lib/alpineComponents/floor-standing.js",
   "lib/alpineComponents/floor-threads.js",
   "lib/alpineComponents/map-classes.js",
@@ -118180,6 +118463,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/file-review.js");
   await window.gh.load("alpineComponents/find-pill.js");
   await window.gh.load("alpineComponents/floor-anatomy.js");
+  await window.gh.load("alpineComponents/floor-questions.js");
   await window.gh.load("alpineComponents/gallery.js");
   await window.gh.load("alpineComponents/held-doc.js");
   await window.gh.load("alpineComponents/here-view.js");

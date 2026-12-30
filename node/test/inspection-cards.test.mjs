@@ -49,3 +49,12 @@ test('a record\'s shared source is the instruction, not its context, and resting
   assert.deepEqual(p.runs[0].source.blocks, []);
   assert.deepEqual(p.runs[1].outputs.map((o) => o.blocks), [[], ['b3']]);
 });
+
+test('an output of no variant stands over its field\'s variants and hides none of them', () => {
+  const P = { fields: [{ field: 'x' }], variants: [{ variant: 'a' }, { variant: 'b' }] };
+  const { recordHTML } = new Function('P', 'esc', 'entryHTML', lift(PAGE, 'VARIANTS', 'VHUE', 'recordHTML') + 'return { recordHTML };')(P, String, (r, o) => `[${o.text}]`);
+  const drawn = (...outputs) => recordHTML({ outputs: outputs.map(([text, variant]) => ({ in: 'x', text, variant })) }, '').match(/\[\w+\]|\bnone(?=<)/g);
+  assert.deepEqual(drawn(['both'], ['one', 'a'], ['two', 'b']), ['[both]', '[one]', '[two]']);
+  assert.deepEqual(drawn(['both']), ['[both]']);
+  assert.deepEqual(drawn(), ['none', 'none']);
+});

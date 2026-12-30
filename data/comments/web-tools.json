@@ -824,7 +824,9 @@
 ["comment",[
 "The floor panel's address (?floor=, &floor.session=; the app's",
 "readFloorParams says what each means). A filter with no view names New,",
-"the panel's Pages list."
+"the panel's Pages list.",
+"`&floor.activity=1` (fab.js ACTIVITY) is read here, as the page opens: fab.js can load",
+"after the first address write, which has to keep the key for it."
 ],[],[]],
 
 ["comment",[
@@ -13808,9 +13810,18 @@
 ],[],[]],
 
 ["comment",[
+"THE ACTIVITY TAB, on trial (floor-tab-groups-ptuo4j): with &floor.activity=1 on",
+"the page's address the New tab is named Activity and holds the threads too, a",
+"pull request a thread claims under that thread (kits/fab-new.js, pageSegments),",
+"and the Threads tab is left out. Read once, as this file runs."
+],[],[]],
+
+["comment",[
 "`again` is what the header's ring reads anew on that tab, and `timed` marks a",
 "tab the clock reads too, every RECENT_EVERY; the rest wait to be asked."
 ],[],[]],
+
+["comment","The views this page shows.",[],[]],
 
 ["comment",[
 "A tab's first content, by one of its rows or by what it says in their place:",
@@ -17219,16 +17230,23 @@
 "THE QUESTIONS TAB: the newest questions the owner asked in sessions",
 "(web-tools-private lists/questions.json, mined by sessions/tools/",
 "questions.py there), one row per question however often it was asked",
-"(floorQuestionRows): the newest asking's words and age, its words linking",
+"(floorQuestionRows): the newest asking and its age, the question linking",
 "to the turn it was asked in (pages/turn.html), and on the right, on the",
 "same line at every width, one emoji per session it was asked in with a",
 "count where it was asked there more than once. A mark opens the shared",
 "panel-tip (kits/fab-finds.js, FIND_TIP) on that session's askings, a hover on the",
-"words on all of them. FLOOR_FINDS rows, then as many more per tap of \"Show",
+"question on all of them. An item with `restated` (one question that reads",
+"without the conversation) shows that in the row, over three lines at most,",
+"and in full in the panel-tip above the owner's words; an item without it",
+"shows its cue on one line. FLOOR_FINDS rows, then as many more per tap of \"Show",
 "more\"; the line at the foot says how many of all of them are shown. The list",
 "is read as kits/fab-finds.js says (_listRead), its rows at once from this",
 "device's last copy; the sessions' emoji and names follow with the session",
 "index, the last one read standing till then.",
+"",
+"?questions=<path> reads another list of the same shape instead, one kept",
+"among an inquiry's materials in the registry (LIST_AT), so a sample can be",
+"judged in the tab it is meant for. Any other path is ignored.",
 "",
 "It runs on a page that booted the hub (lib/entry.js), whose theme",
 "registration makes daisyUI's colours resolve in any utility family here.",
@@ -17257,8 +17275,8 @@
 
 ["comment",[
 "The groups shown, as the page draws them: a row is led by the newest",
-"asking's cue and age, its cue linking to the turn it was asked in (its",
-"pages/turn.html hit) or else to the session's record. THE FLAIR is one",
+"asking's `restated`, else its cue, and its age, linking to the turn it was",
+"asked in (its pages/turn.html hit) or else to the session's record. THE FLAIR is one",
 "mark per session the question was asked in, newest first: the session's",
 "emoji (_askedMark), and beside it how many times it was asked there when",
 "more than once. A mark opens the row's panel-tip on that session's",
@@ -17369,16 +17387,6 @@
 "opening the page, once per opening of the panel (floorThreadsAt",
 "clears when it is put away), and on a tap of the ring; never on the",
 "clock's tick."
-],[],[]],
-
-["comment",[
-"A Threads row's state as an icon and its hue: moving, waiting on",
-"someone, landed, or idle past the list's window."
-],[],[]],
-
-["comment",[
-"Where a Threads row's title goes: a page of this app in the page",
-"area, a pull request in a new tab."
 ],[],[]]
 ]],
 ["lib/alpineComponents/gallery.js",[
@@ -24677,6 +24685,12 @@
 ["comment",[
 "A skill opens on its trigger text whole, and its header keeps",
 "what neither that nor the card's title has said."
+],[],[]],
+
+["comment",[
+"The scripts a skill's document links, wherever they live, each with its",
+"guide: the <name>-guide.csv beside it, which its --help prints",
+"(skills/hooks/script_guide.py). A script with no guide is left out."
 ],[],[]],
 
 ["comment",[
@@ -39018,6 +39032,7 @@
 ["comment",[
 "Prism again would replace window.Prism, so what the page has already, from",
 "whichever address, is not loaded.",
+"the table's library, for a kit that draws one",
 "the JSON editor, kept from its first use"
 ],[],[]],
 
@@ -51123,6 +51138,12 @@
 "the date it was read beside the title; a deck read on another date states its",
 "own `read`.",
 "",
+"`pieces`, { state, says, short }, stands in a file whose drawing reads each",
+"turn as its pieces: the file's own words for whether that runs yet, marked",
+"beside the title and in the takeover while `state` is `proposed`. A card with",
+"`made_up` is marked as an example no model wrote. A file with neither is drawn",
+"with no mark.",
+"",
 "`told` holds the stages of the process where a model works (kits/told.js),",
 "each naming the `step` it belongs to. A step with one or more gets a part of",
 "text after its drawn ones, \"What Gemini is told\". Under WHOLE it is one more",
@@ -51134,6 +51155,8 @@
 ["comment","Marks only: no element that loads, links or runs, and no handler.",[],[]],
 
 ["comment","The part of text each step's stages make, added to the series once.",[],[]],
+
+["comment","On a phone the shorter words, and the date gives them its room.",[],[]],
 
 ["comment",[
 "The step a row reads from: a line joins their numbers where the rows",
@@ -51148,7 +51171,10 @@
 "further on that reads its output, and names it."
 ],[],[]],
 
-["comment","Where two of these lines run over one another, the longer stands higher.",[],[]],
+["comment",[
+"Where two of these lines run over one another, the longer stands higher; the",
+"lines from one step share a height, the shortest drawn last so its words show."
+],[],[]],
 
 ["comment",[
 "Where a row's flow names its output in words, a narrow card shows the words",
@@ -61008,8 +61034,9 @@
 "On a Questions row: from a session's mark, that",
 "session's askings; from the cue, every asking, each",
 "over its session's emoji and title, which link the",
-"session. An asking is the owner's words as quoted and",
-"its date, linking to its turn."
+"session. Above them, the restated question in full",
+"where the row has one. An asking is the owner's",
+"words as quoted and its date, linking to its turn."
 ],[],[]],
 
 ["comment",[
@@ -61282,7 +61309,10 @@
 "track to its page (_floorTrackTo)."
 ],[],[]],
 
-["comment","THE THREADS TAB: floor-threads.js (FLOOR_PARTS).",[],[]],
+["comment",[
+"THE THREADS TAB: floor-threads.js (FLOOR_PARTS), left out where the",
+"Activity tab holds the threads."
+],[],[]],
 
 ["comment",[
 "THE MATTERS TAB: floor-matters.js (FLOOR_PARTS). The page",
@@ -62282,6 +62312,16 @@
 ],[],[]],
 
 ["comment",[
+"A Threads row's state as an icon and its hue: moving, waiting on",
+"someone, landed, or idle past the list's window."
+],[],[]],
+
+["comment",[
+"Where a Threads row's title goes: a page of this app in the page",
+"area, a pull request in a new tab."
+],[],[]],
+
+["comment",[
 "── Staying in the app ──────────────────────────────────────────────",
 "The owner's rule (2026-12-05): a tap in Recent or Front opens its",
 "target in the app's page area while the panel stays put, and a tap",
@@ -62418,7 +62458,15 @@
 "an address (&floor.session=, floorAddress), the list opens on a strip that",
 "says so, with an \"All work\" control that clears it. The newest FLOOR_FINDS",
 "rows are drawn, then as many more per tap of \"Show more\"; a band's count and",
-"the count waiting for review are of every row."
+"the count waiting for review are of every row.",
+"",
+"THE ACTIVITY TAB (&floor.activity=1, fab.js ACTIVITY; floor-tab-groups-ptuo4j)",
+"is this list with the workthreads in it (kits/inquiry-records.js, workthreads).",
+"Each day holds the threads and the pull requests no thread claims, newest",
+"first. A thread draws THREAD_HEAD and under it the pull requests it claims that",
+"this list holds, THREAD_ROWS of them until its \"Show\" is tapped; the head names",
+"the rest by number. A pull request two threads claim is under both. A thread's",
+"day is that of its newest pull request here, or of its own last activity."
 ],[],[]],
 
 ["comment",[
@@ -62534,12 +62582,27 @@
 
 ["comment","Every row's items, the pages the changes reach.",[],[]],
 
+["comment","Rows, or whatever has an `at`, by the local day of it.",[],[]],
+
 ["comment",[
 "The bands as far as the rows shown are drawn (floorReach), each with its",
 "full count (`n`)."
 ],[],[]],
 
 ["comment","Cut by Show more, not by a first draw still on its way down.",[],[]],
+
+["comment",[
+"The threads, each with its listed pull requests, and the pull requests no",
+"thread claims, one { at, rows, thread } each, newest first. Narrowed to one",
+"session, only the threads that hold a row."
+],[],[]],
+
+["comment",[
+"The first `left` entries as the sections the list draws: a thread is one,",
+"and so is each run of pull requests between two. The first of a day has its name."
+],[],[]],
+
+["comment","The rows the list shows, whatever has been drawn of them so far.",[],[]],
 
 ["comment",[
 "Either source alone still draws its rows; the page says in their place",
@@ -66886,11 +66949,14 @@
 ["comment","Formats that write no id, matched on the fields their contracts require.",[],[]],
 
 ["comment",[
-"The row's toss route (a #<route>= key of pages/toss-render.html), else its `opens` page.",
+"The row's `page`, opened on the file at `addr`. `routes` is the rows of",
+"docs/routes-routes.csv: a page one of them names opens through that toss",
+"route (pages/toss-render.html#<key>=). A `page` that ends in no parameter",
+"shows the format but takes no file's address, so it gives null.",
 "A page that reads its record from its own store by name (`#id=`, `#at=`:",
 "pages/matter.html, pages/compactions.html) takes the file's name without",
 "`.json`, not the address."
-],[],[]]
+],["docs/routes-routes.csv"],[]]
 ]],
 ["lib/kits/git-attributes.js",[
 ["header",[
@@ -94163,7 +94229,9 @@
 "    rows,          // [{}], raw record array",
 "    columns,       // optional [{ field, title, ... }]",
 "    name,          // file name for titles & downloads",
-"    opts,          // optional { filter, onWorkbench, filtersFrom, ... }",
+"    opts,          // optional { filter, onWorkbench, filtersFrom, pivot, ... }; `pivot`",
+"                   // is a PivotFields state to open on. Below NARROW_PX,",
+"                   // where the pane hides, the Pivot tab opens on it.",
 "  }) -> { destroy, setView, dock(on), fit(width), place(field, zone),",
 "          remove(field, zone), state(), ... }",
 "  window.TabularExplorer.PivotFields  -> the pivot pane's pure field state"
@@ -94349,6 +94417,8 @@
 "when one is chosen, and the grand total last."
 ],[],[]],
 
+["comment","The docked pane may have scanned the rows already.",[],[]],
+
 ["comment","The tab and the pane copy the same way: the flat rows, tab-separated.",[],[]],
 
 ["comment",[
@@ -94360,6 +94430,8 @@
 "A count's value IS the row count, so the Rows column would say",
 "it twice."
 ],[],[]],
+
+["comment","The Pivot tab stands in for the pane it opened on, filters included.",[],[]],
 
 ["comment","The pivot pane takes the same place, so it is open instead of this one.",[],[]],
 
@@ -98423,6 +98495,13 @@
 ["comment",[
 "A page can hold an older reader for a while after a release, without",
 "pivotAt; selecting has to work all the same."
+],[],[]],
+
+["comment",[
+"THE PIVOT'S SOURCE ROWS, TO MOVE ABOUT: over the sheet, the table explorer",
+"the viewer opens a CSV in (kits/tabular-explorer.js), its pivot starting on",
+"the workbook's fields (xlsxKit.pivotStart). Nothing here writes to the",
+"workbook. What the explorer has no place for is listed above it."
 ],[],[]]
 ]],
 ["lib/kits/viewer-sheet-select.js",[
@@ -102916,6 +102995,31 @@
 ["comment","The two reserved base items: the item before and the item after.",[],[]],
 
 ["comment",[
+"A PIVOT'S SOURCE ROWS, WITH ITS SETUP AS THE TABLE EXPLORER HOLDS ONE",
+"(kits/tabular-explorer.js, PivotFields), so that a reader can move the",
+"fields without touching the workbook. `state` is the explorer's starting",
+"pivot, `columns` its columns ({ field, title }), and `left` what the",
+"explorer has no place for, as { name, why } in a reader's words. The rows",
+"are the ones the pivot was last computed from, kept in its cache, and where",
+"it keeps none the source range as it stands now (`from` says which, and",
+"`more` how many rows were not read). Null where there is neither."
+],[],[]],
+
+["comment",[
+"A calculated field, and a grouping kept as a field of its own, have no",
+"values in the source."
+],[],[]],
+
+["comment","A table's range counts its totals row, which is no record.",[],[]],
+
+["comment","The explorer draws no table without a field on the rows.",[],[]],
+
+["comment",[
+"What each field leaves out, by the source's own values: an item can carry",
+"a name of the author's, which the source does not."
+],[],[]],
+
+["comment",[
 "What a pivot cache was built from: `text` for a reader, `place` the range",
 "it stands for ({ sheet, ref }) where it is in this workbook, else null."
 ],[],[]],
@@ -106820,9 +106924,10 @@
 "Every word in a file is the skill's; the generator adds none. The one lane",
 "is the skill itself, since a Process section names no actors.",
 "",
-"data/skill-flows/index.json lists the skills drawn and, under `undrawn`,",
-"each skill that has a Process section and no file, with the reason, so a",
-"later edit to the skill can name its steps:",
+"data/skill-flows/index.json (skill-flows/1) lists under `drawn` each skill",
+"with a file, its path and its steps' labels, and under `undrawn` each skill",
+"that has a Process section and no file, with the reason, so a later edit to",
+"the skill can name its steps:",
 "  unnamed     a numbered list in which at least one item opens without a bold name",
 "  unnumbered  a Process section with no numbered list",
 "",
@@ -113849,6 +113954,22 @@
 "reason archived has to work without one."
 ],[],[]]
 ]],
+["node/render/scenarios/fab-activity-page.mjs",[
+["header",[
+"The floor panel's Activity tab, on trial with &floor.activity=1: New with the",
+"workthreads in it, each with the pull requests it claims under it.",
+"",
+"  FAB_THREADS_WORKTHREADS=<current.json> npm run shot -- app/index.html --query floor.activity=1 \\",
+"    --script node/render/scenarios/fab-activity-page.mjs",
+"",
+"FAB_THREADS_WORKTHREADS is a sessions/workthreads/current.json; without it one",
+"sample thread claims the newest pull request the page lists. The activity cache",
+"is the checkout's beside this one. The script throws where the Threads tab still",
+"shows, no thread draws, or a claimed pull request is not under its thread.",
+"",
+"test:browser: needs=web-tools-private app/index.html --query floor.activity=1 --width 1280 --height 800"
+],[],[]]
+]],
 ["node/render/scenarios/fab-branch-view.mjs",[
 ["header",[
 "Drive the fab's branch view to seeded, token-free states: the Render tab's",
@@ -116679,6 +116800,8 @@
 "frame shot is the last one with the panel open. PIVOT_TOUCH=1 with the shot's",
 "--touch taps instead of clicking."
 ],[],[]],
+
+["comment","PIVOT_EXPLORE=1 opens the pivot's source rows and leaves them in the shot.",[],[]],
 
 ["comment","PIVOT_FIELD=rows:0 leaves that field's settings open in the shot.",[],[]],
 
@@ -125758,6 +125881,14 @@
 
 ["comment","The tipped edge carries an unseen stroke wide enough for a finger, along the line's own path.",[],[]]
 ]],
+["node/test/diagram-series.test.mjs",[
+["header",[
+"Verifies kits/diagram-series.js on the two shapes its data file takes: the",
+"one that names no `pieces`, drawn with no mark, and the one that reads each",
+"turn as its pieces, marked in the file's own words while it is proposed.",
+"Every word here is made up."
+],[],[]]
+]],
 ["node/test/dictate-handoff.test.mjs",[
 ["header",[
 "The composer-to-page handoff. take() is ONE-SHOT and expires: a draft",
@@ -132112,6 +132243,16 @@
 
 ["comment","The badge opens the parent, or the project when the parent is one.",[],[]]
 ]],
+["node/test/fab-activity-tab.test.mjs",[
+["header",[
+"The floor panel's Activity tab, on trial with &floor.activity=1",
+"(floor-tab-groups-ptuo4j): the New list with the workthreads in it. A pull",
+"request a thread claims is under that thread, the rest are listed by day, and",
+"the Threads tab is gone."
+],[],[]],
+
+["comment","the page's arrays are another realm's",[],[]]
+]],
 ["node/test/fab-bindings.test.mjs",[
 ["header",[
 "fab-bindings.test.mjs: every expression binding in the launcher parses.",
@@ -133902,6 +134043,8 @@
 ],[],[]],
 
 ["comment","The rollup's titles, for a session whose item stores none (q-old's).",[],[]],
+
+["comment","\"\" says the conversation does not settle what is meant.",[],[]],
 
 ["comment","The read over, and the frame x-show hides the age on.",[],[]]
 ]],
@@ -136358,7 +136501,7 @@
 ],[],[]]
 ]],
 ["node/test/format-id.test.mjs",[
-["header","lib/kits/format-id.js and the `opens` column of docs/formats.csv.",["docs/formats.csv"],[]],
+["header","lib/kits/format-id.js and the `page` column of docs/formats.csv.",["docs/formats.csv"],[]],
 
 ["comment",[
 "The ids a document writes, read here rather than by the kit, so a key the kit",
@@ -136393,8 +136536,7 @@
 "docs/formats.csv: the JSON formats web-tools defines or renders, one row per",
 "format, keyed by the id its documents write (`user-call/1`) or by a bare",
 "name where they write none. The properties gate checks the columns' domains",
-"and that each route is a key of docs/routes-routes.csv; this holds the rows",
-"to the tree.",
+"and format-id.test.mjs the `page` column; this holds the rows to the tree.",
 "",
 "The check that derives is the scan: every versioned id a tracked file writes",
 "under schema, kind, format, profile or envelope must have a row, with that",
@@ -136402,11 +136544,9 @@
 "here. A path in another repository (owner/repo:path) is checked where that",
 "checkout sits beside this one and holds its own origin/main, and skipped",
 "where it does not (CI), a stale checkout named in a skipped test."
-],["docs/formats.csv","docs/routes-routes.csv"],[]],
+],["docs/formats.csv"],[]],
 
 ["comment","owner/repo:path names a file in a sibling checkout; anything else is a path here.",[],[]],
-
-["comment","A comment that mentions the schema is not a test that reads it.",[],[]],
 
 ["comment",[
 "Ids a test writes on purpose to see a reader refuse them. The list is exact",
@@ -149701,6 +149841,17 @@
 
 ["comment","GH.req's paths, answered from `dir`. `asked` collects them.",[],[]]
 ]],
+["node/test/script-guides.test.mjs",[
+["header",[
+"A script's guide (<name>-guide.csv beside it) names the arguments the script",
+"takes and no others, and --help prints it (skills/hooks/script_guide.py)."
+],[],[]],
+
+["comment",[
+"{command: [[argument, required]]}: from the parser() of a script that has one,",
+"else from COMMANDS, a list of flags with no word for which it requires."
+],[],[]]
+]],
 ["node/test/search-groups.test.mjs",[
 ["header",[
 "kits/search-groups.js: the search groups the floor panel and the sidebar",
@@ -152690,7 +152841,9 @@
 
 ["comment","As Excel ends a short one: with an <x14:pivotTableDefinition> of its own.",[],[]],
 
-["comment","PIVOT_SAMPLE=<path> keeps the workbook, to look at the panel over it.",[],[]]
+["comment","PIVOT_SAMPLE=<path> keeps the workbook, to look at the panel over it.",[],[]],
+
+["comment","This cache keeps no rows, so the source range is read; it has two of the fields.",[],[]]
 ]],
 ["node/test/shell-app-view-identity.test.mjs",[
 ["header",[
@@ -168063,7 +168216,7 @@
 ["pages/console-playground.html",[
 ["header",[
 "console-playground.html — the console suite's guide AND its fixtures, in one",
-"dependency-free page. The suite (console/suite.js) is loaded at the bottom, so",
+"page that needs only the pages' shared stylesheet. The suite (console/suite.js) is loaded at the bottom, so",
 "help() opens this page and you can work the loop against the fixtures below.",
 "",
 "Two layers share the page:",
@@ -172802,6 +172955,10 @@
 "down as columns and &o=h across as rows, the steps left to right; without",
 "either they run across, and down on a screen under 40rem.",
 "",
+"Flows kept in web-tools: data/skill-flows/ holds one per skill, written by",
+"node/build/skill-flows.mjs, and skills/inquiries/workflow.flow.json is",
+"written by hand.",
+"",
 "Each step is one slide of a swipeDeck.core track (kits/swipe-deck.js); the",
 "map, the arrows, the keys and the dots drive the same track. The map sits",
 "over the step at every width, a list over its detail, so the page fits one",
@@ -174583,10 +174740,11 @@
 ["header",[
 "open.html: #src=owner/repo[@ref]:path (or ?src=). Reads the document, finds",
 "its row of docs/formats.csv with kits/format-id.js, and replaces itself with",
-"that row's page. A document it cannot place is shown with the ids it writes.",
-"?use=<ref>, or refs=mehrlander/web-tools@<ref>, pins the code and the registry.",
+"that row's page, by its toss route where docs/routes-routes.csv has one. A",
+"document it cannot place is shown with the ids it writes.",
+"?use=<ref>, or refs=mehrlander/web-tools@<ref>, pins the code and both lists.",
 "The next page receives both."
-],["docs/formats.csv"],[]],
+],["docs/formats.csv","docs/routes-routes.csv"],[]],
 
 ["comment","A row with no name is a sentence; the others are addresses and ids.",[],[]],
 
@@ -183230,15 +183388,18 @@
 "the edge stays in the index and unresolved.csv lists it, as the record asks).",
 "",
 "Writes to <private>/state/connected-web/:",
-"  explore.json         Map snapshot with node labels, numbered links, isolated files, and",
-"                       apart from the links the folder README of each isolated file",
+"  explore.json         Map snapshot with the commit each repository was read at, node",
+"                       labels, numbered links, a thread's introduction where it has one,",
+"                       isolated files, and apart from the links the folder README of each",
+"                       isolated file",
 "  edges.csv            tier, field, source, source_kind, target, target_kind, resolution,",
 "                       reason, clause; one row per occurrence, sorted",
 "  backlinks/inquiry.json  per inquiry id, the records and files that link to it, one entry",
-"                       per source and field with its count, label, clause and address",
+"                       per source and field with its count, tier, label, clause and address",
 "  backlinks/proposition.json  the same per proposition number",
 "  unresolved.csv       every missing target, with its field, edge count and first sources",
-"  summary.json         the commit each repository was read at, and counts per tier and field",
+"  summary.json         the commit each repository was read at, and counts per tier, field and",
+"                       resolution",
 "",
 "The output depends only on the checkouts' tracked files, so a rerun at the same commits",
 "writes the same bytes. A repository whose checkout is absent is skipped and named in",
@@ -185005,9 +185166,9 @@
 "    python3 python/form-fillings.py --repo home=/elsewhere/home --write",
 "",
 "A filling registers itself: it is a tracked .json file whose format id has a row in",
-"docs/formats.csv naming the page that opens it, by `opens` or by `route`",
-"(docs/routes-routes.csv). A new form joins when its format gets that row. The FAB",
-"sidebar's Other examples section (lib/kits/fab-guide.js) reads the list.",
+"docs/formats.csv whose `page` ends in the parameter that takes a file's address.",
+"A new form joins when its format gets that row. The FAB sidebar's Other examples",
+"section (lib/kits/fab-guide.js) reads the list.",
 "",
 "The id is looked for under every key a format may write it in, not only the row's id_key:",
 "half the stored inspection/1 files write `kind` where the row says `schema`. An idea board",
@@ -185019,7 +185180,7 @@
 "`added` is the date in the file's path, else the one the file gives, else the one the last",
 "index gave, else the day this script first saw it. A repository with no checkout, and a",
 "tracked file the checkout does not hold, keep the last index's rows; both are counted."
-],["docs/formats.csv","docs/routes-routes.csv"],[]],
+],["docs/formats.csv"],[]],
 
 ["comment","pages that take a record's name, as format-id.js has it",[],[]],
 
@@ -191047,6 +191208,24 @@
 "file to read; a repository without the default folders is no fault."
 ],[],[]]
 ]],
+["skills/hooks/script_guide.py",[
+["header",[
+"A script's guide: what a session needs to know to run it, kept beside it in",
+"<its name>-guide.csv and printed for --help. The skill card reads the same file.",
+"",
+"    script_guide.answer(__file__)      first in a script's main; exits where it answers",
+"",
+"    x.py --help             what the script does, and its commands",
+"    x.py <command> --help   that command alone",
+"",
+"Columns: command (* for the whole script), name, required, text. A name is an",
+"argument, with `required` yes or no, or one of does, run, prints, changes and",
+"refuses, with `required` blank.",
+"node/test/script-guides.test.mjs holds each guide to the arguments its script takes."
+],[],[]],
+
+["comment","a command the guide does not cover answers for itself",[],[]]
+]],
 ["skills/hooks/session-activity.py",[
 ["header",[
 "Publish bounded Claude cloud turn signals to the declared private record store.",
@@ -192167,7 +192346,9 @@
 
 ["docstring",[
 "What there is to say, as (lines, keys); the keys are the parts whose",
-"change is worth saying again."
+"change is worth saying again. A copy that is not fresh, its fetch having",
+"failed, cannot say how long ago Gemini last wrote, so it raises no warning",
+"that Gemini is behind."
 ],[],[]],
 
 ["comment","The blobs: this session's companion and corrections, and the jobs' state.",[],[]],
@@ -192187,7 +192368,7 @@
 
 ["comment","Saved before the fetch, as one that fails, so a run the harness stops waits its quarter hour too.",[],[]],
 
-["comment","a reading with files missing differs from the last one for no reason in the topics",[],[]]
+["comment","an old or partial copy differs from the last reading for no reason in the topics",[],[]]
 ]],
 ["skills/html-style/references/demo-sortable.html",[
 ["comment","Read from the lists, so after they are drawn.",[],[]]
@@ -192433,31 +192614,9 @@
 ]],
 ["skills/inquiries/inquiry.py",[
 ["header",[
-"inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private, and add entries to one.",
-"",
-"    inquiry.py new <slug> --title \"<question>\" --goal \"<capability or decision>\" --program <name>",
-"                          --next \"<step>\" --next-by <actor>... [--origin <session>] [--initiative <key>]",
-"                          [--branch <branch>] [--subject view:<name>|page:<path>]",
-"    inquiry.py log <id> --next \"<step>\" --next-by <actor>... [--questions 1,2]",
-"    inquiry.py position <id> (--question N | --whole) [--note \"<note>\"]",
-"    inquiry.py decision <id> (--questions 1,2 | --whole) [--pending]",
-"    inquiry.py question <id> --title \"<title>\" --route owner|step|evidence --how \"<how it is answered>\" [--option \"A: text\"]...",
-"    inquiry.py landing <id> [--questions 1,2]",
-"    inquiry.py related <id> <other id> --back \"<how this record bears on the other>\"",
-"    inquiry.py status <id> closed|dropped|open|draft|seed",
-"",
-"The entry's text is --text, or standard input. For `new` it is the introduction:",
-"the question and where it arose. `new` mints the id, sets `draft` and opens the",
-"log. For `landing` it is the pull request or task and its state; a landing entry",
-"that names the same pull request as an earlier one takes its place. For",
-"`related` it is how the other record bears on this one, and `related` writes",
-"both records. The script supplies the date, the",
-"time (UTC), the session and, where the session keeps a program or a role in",
-".web-tools.json, its name as the author; --author names another. An actor is",
-"`owner`, a program's or role's name, or a session id. The script refuses an",
-"entry that leaves out one of these parts, names a question the record does not",
-"have, or holds an em dash. It writes the file and leaves the commit to the",
-"session."
+"inquiry.py: open an inquiry record, inquiries/<id>.json in web-tools-private,",
+"and add entries to one. How to run it is in inquiry-guide.csv beside it, which",
+"--help prints."
 ],[],[]],
 
 ["docstring","Each program and role that a standing session keeps: [(name, label, session)].",[],[]],

@@ -739,9 +739,9 @@
   <header class="border-b border-base-300 bg-base-100 px-4 py-2 flex items-center gap-3 min-w-0">
     <i class="ph ph-signature text-2xl text-primary shrink-0"></i>
     <h1 class="min-w-0 flex-1 leading-tight line-clamp-2"><span x-show="S" class="text-sm text-base-content/60 mr-1.5">Naming</span><span class="font-semibold text-lg font-serif tracking-tight" x-text="short"></span></h1>
-    <nav class="join shrink-0" role="tablist" aria-label="View">
+    <nav class="flex shrink-0 items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5" role="tablist" aria-label="View">
       <template x-for="[k, ic, label] in views" :key="k">
-        <button role="tab" class="btn btn-sm btn-square join-item cursor-pointer" :class="view === k ? 'btn-neutral' : 'btn-ghost'" :aria-selected="view === k" @click="view = k" :aria-label="label" :data-title-tip="label">
+        <button role="tab" class="flex size-8 cursor-pointer items-center justify-center rounded-md transition-colors" :class="view === k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'" :aria-selected="view === k" @click="view = k" :aria-label="label" :data-title-tip="label">
           <i class="ph text-lg" :class="ic"></i>
         </button>
       </template>

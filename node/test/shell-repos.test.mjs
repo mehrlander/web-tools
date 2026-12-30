@@ -548,7 +548,8 @@ test('the sidebar lists the checks that do not pass and the pinned files, and a 
 
 test('the address of a file opens the app view it is, else the page that reads its format, else the file', async () => {
   const { shell, store } = atHome({ files: {
-    'mehrlander/web-tools:docs/formats.csv': 'id,id_key,route,opens\napproval/1,profile,,pages/approve.html#src\n',
+    'mehrlander/web-tools:docs/formats.csv': 'id,id_key,page\napproval/1,profile,pages/approve.html#src\naudit/1,schema,pages/audit-render.html?src\n',
+    'mehrlander/web-tools:docs/routes-routes.csv': 'key,path\naudit,pages/audit-render.html\n', 'me/b:x/audit.json': { schema: 'audit/1' },
     'me/b:x/ask.json': { profile: 'approval/1' }, 'me/b:x/other.json': { a: 1 }, 'me/b:x/cut.json': '{"profile":' } });
   shell.appViewsReady = Promise.resolve();
   shell.appViews = [{ key: 'me/b:app.html', repo: 'me/b', path: 'app.html' }];
@@ -561,5 +562,6 @@ test('the address of a file opens the app view it is, else the page that reads i
   const [ok, read] = await go('x/ask.json');
   assert.equal(ok, true);
   assert.match(read[1], /approve\.html/);
+  assert.match((await go('x/audit.json'))[1][1], /toss-render\.html#audit=me\/b:x\/audit\.json/);
   for (const path of ['x/other.json', 'x/cut.json', 'notes.md']) assert.deepEqual(await go(path), [true, ['file', 'me/b', path]]);
 });
