@@ -18731,17 +18731,23 @@
 "page then reads it as a session across sessions:",
 "",
 "  head        status, title, program, opened and age, and the Goal",
-"  Questions   one line a question, its number ringed in its state's color and",
-"              marked where it waits on the owner, over the record's other parts",
-"              (Goal, Positions, General, Decisions, Landing, and the three",
-"              below). Each question and part has a card, and the cards follow",
-"              the list in a strip beside it, or under it on a phone",
-"              (kits/linked-swiper.js); the strip's door opens them full screen",
-"              (kits/swipe-deck.js). A question's card shows its options with",
-"              the sessions that recommend each, the decisions and pull requests",
-"              that name it, and what each position answered, side by side where",
-"              the card has room, each scrolling by itself. A phone opens on the",
-"              list alone, and the strip stands under it once a row is tapped.",
+"  Questions   a question to a row: its number ringed in its state's color,",
+"              its title, its own words, and a line saying what it waits on",
+"              or how it was settled, and which sessions have answered. Each",
+"              has a card, and the cards follow the list in a strip beside",
+"              it, or under it on a phone (kits/linked-swiper.js); the",
+"              strip's door opens them full screen (kits/swipe-deck.js). A",
+"              question's card shows its options with the sessions that",
+"              recommend each, the decisions and pull requests that name it,",
+"              and what each position answered, side by side where the card",
+"              has room, each scrolling by itself. A phone opens on the list",
+"              alone, and the strip stands under it once a row is tapped.",
+"  the record's other parts, an icon each in one row over the questions, each",
+"              opening a panel-tip titled with the part's name: Prior",
+"              discussion, General, Decisions, Landing, and the three below.",
+"              The Goal opens from its line in the head, and a whole position",
+"              from the answer that is part of it. A record with no questions",
+"              shows its parts by name, and one of them whole.",
 "  Related     sibling records with their status and title, each opening its",
 "              own inquiry page",
 "  Research    the probes and studies whose files the record links, each by its",
@@ -18756,7 +18762,8 @@
 "              the actors it names resolved to sessions, and the open user",
 "              calls the record links, each a link to the page that takes the",
 "              answer",
-"  The rest opens from icons in the head, each in a panel under its icon:",
+"  The rest are tabs in the head, beside Questions, each filling the page",
+"  between the head and Next:",
 "  Compare     on a wide frame, where two sessions or more took positions: a",
 "              row a question, a column a session, each cell the options its",
 "              newest answer names and its first words",
@@ -18778,7 +18785,7 @@
 "  text    the record's text, already read (a #gz= address)",
 "  q       a question number to land on",
 "          (without it a phone opens on the list, and a wide frame on the first that waits)",
-"  pane    'questions' | 'compare' | 'timeline' | 'sessions' | 'record': the panel it opens with",
+"  pane    'questions' | 'compare' | 'timeline' | 'sessions' | 'record': the panel it opens on",
 "  onState (patch) called when the reader moves `q` or `pane`, for the address",
 "  reader  (el, text) renders the record into the Record panel in place of the",
 "          built-in Markdown",
@@ -18801,6 +18808,7 @@
 ],["skills/inquiries/SKILL.md"],[]],
 
 ["comment",[
+"a part's panel: its width, its most height, and the least it opens in",
 "@3xl, the least height a frame can work in, and the height under",
 "which (a strip card) what stands above the questions gives way to them",
 "The least width a question's card needs before its answers stand beside it: two columns of 22rem."
@@ -18831,7 +18839,9 @@
 
 ["comment","When the record opened and when it last moved.",[],[]],
 
-["comment","The record's parts other than its questions, a button to each.",[],[]],
+["comment","A part of a record with no questions, a named button to each.",[],[]],
+
+["comment","The parts beside the questions, an icon to each: the panel names it.",[],[]],
 
 ["comment",[
 "One question's or part's card, for the strip, for the full-screen deck, and",
@@ -18882,7 +18892,7 @@
 ],[],[]],
 
 ["comment",[
-"the open panel's place, as an inline style",
+"the open part's panel: its place, as an inline style",
 "the frame's width: a change of it moves the head's buttons"
 ],[],[]],
 
@@ -18926,14 +18936,14 @@
 ],[],[]],
 
 ["comment",[
-"What is not a question opens from here, in a panel under its button.",
-"On a phone these take a row of their own, and the ways out of the",
-"record stand behind More."
+"The tabs. On a phone they take a row of their own, and the ways out",
+"of the record stand behind the dots at its end."
 ],[],[]],
 
 ["comment",[
 "THE LIST AND ITS CARDS, laid out by kits/linked-swiper.js: a question to",
-"a row, in the record's order, over the record's other parts."
+"a row, in the record's order, under the record's other parts. A phone",
+"with a card open keeps the titles alone, since the card says the rest."
 ],[],[]],
 
 ["comment",[
@@ -18941,6 +18951,10 @@
 "leaves its text little of a phone, so there the parts keep one line",
 "that scrolls, the dates at its end, and the frame scrolls as one."
 ],[],[]],
+
+["comment","WHAT A TAB SHOWS, over the list, which keeps its place beneath.",[],[]],
+
+["comment","COMPARE: a row a question and a column a session, on a wide frame",[],[]],
 
 ["comment",[
 "NEXT: the step the record waits on, who holds it and where the owner",
@@ -18956,9 +18970,7 @@
 "once it is reached."
 ],[],[]],
 
-["comment","THE PANEL a button in the head opens, under that button",[],[]],
-
-["comment","COMPARE: a row a question and a column a session, on a wide frame",[],[]],
+["comment","THE PANEL a part opens, a panel-tip of its icon that names the part first.",[],[]],
 
 ["comment",[
 "The frame fills what holds it: the window less the footer's reserve on",
@@ -19146,6 +19158,11 @@
 ],[],[]],
 
 ["comment",[
+"What a row says under its title: the question in its own words, what it",
+"waits on or how it was settled, and who has answered it."
+],[],[]],
+
+["comment",[
 "── What moved ────────────────────────────────────────────────────────",
 "The last visit is read before this one is written, and this one is",
 "written once the record has been on screen for three seconds, since a",
@@ -19192,18 +19209,19 @@
 
 ["comment",[
 "── The reader's moves ────────────────────────────────────────────────",
-"The buttons in the head, each opening its panel under itself."
+"The tabs in the head."
 ],[],[]],
 
-["comment","A record kept as data has no text of its own: the other panels hold all of it.",[],[]],
+["comment","A record kept as data has no text of its own: the other tabs hold all of it.",[],[]],
 
 ["comment",[
-"The panel is a panel-tip of its own button (kits/panel-tip.js), which",
-"gives its place and its ways out. It stands inside the frame, so it moves",
-"with its button and the kit's guards against a scroll are off, and its",
-"place on the screen is written as one in the frame. It is placed again",
-"when the frame's size changes, which keeps a record being edited open."
+"A part's panel is a panel-tip of what opened it (kits/panel-tip.js), which",
+"gives its place and its ways out. It stands inside the frame, so the kit's",
+"guards against a scroll are off, and its place on the screen is written as",
+"one in the frame. It is placed again when the frame's size changes."
 ],[],[]],
+
+["comment","An opener too near the foot gives the panel the room above it.",[],[]],
 
 ["comment",[
 "An entry whole, at its place in the Timeline: the one that gives the",
@@ -19215,6 +19233,11 @@
 ["comment",[
 "The list's rows, in the order they stand: the questions, then the",
 "record's other parts that hold anything."
+],[],[]],
+
+["comment",[
+"The Goal stands in the head, and each question's row and card name the",
+"sessions that answered it."
 ],[],[]],
 
 ["comment",[
@@ -114753,7 +114776,7 @@
 "pull request's state a render without network has.",
 "",
 "PANE=<timeline|sessions|record> taps that tab once the page has drawn, the",
-"way a phone reader reaches it; the tabs show below lg only. Q=<n> taps the",
+"way a reader reaches it. Q=<n> taps the",
 "question n's number, which marks it and scrolls to it. HOVER=<n> rests the",
 "pointer on the n-th session row, which marks that session's other",
 "appearances."
@@ -137965,6 +137988,11 @@
 ["comment",[
 "Owner, 2026-12-27, of the panels: \"I want the placement of drop downs not to",
 "do that kind of thing where it's thrown off into some other part of the page.\""
+],[],[]],
+
+["comment",[
+"Owner, 2026-12-29: \"Possibly we should give some more information along with",
+"the question ... do we have a position on these questions and that sort of thing?\""
 ],[],[]],
 
 ["comment",[

@@ -1547,17 +1547,17 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1569,
-   "bytes": 111943,
+   "lines": 1621,
+   "bytes": 117955,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 95767,
-     "gz": 24139
+     "raw": 101144,
+     "gz": 25276
     },
     "lib": {
-     "raw": 95767,
-     "gz": 24139
+     "raw": 101144,
+     "gz": 25276
     }
    },
    "reads": [
