@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const call = (id, file, extra = {}) => ({ id, kind: 'documentation', open: true, file, base: 'main',
   question: 'Apply edits to ' + file + '?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }], ...extra });
@@ -29,7 +30,8 @@ window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 const released = [], answered = [];
 window.cfgAnswer = (id) => answered.push(id);
-window.GH = class { static FRESH = {}; static ago = () => '25d ago'; async get(path) { if (path === 'state/activity.json') return { text: JSON.stringify({ repos: ACTIVITY }) }; throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
+const gh = fakeGH({ files: { 'me/store:.web-tools.json': {}, 'me/store:state/activity.json': { repos: ACTIVITY } }, answers: { 'compare/**': 404 } });
+window.GH = gh.GH;
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
 // Two matters: one covers c1 whole and c2's one edit, the other c4; the
 // rest name none.
@@ -126,7 +128,7 @@ test('a matter\'s copy button copies its title, page and each held document, a n
 // Owner, 2026-12-22: "whether it's a net add or a net removal of content.
 // As a pill?"
 test('a matter head shows its net words over the edits it covers, a new document counted as added', async () => {
-  const c1 = CALLS.find((c) => c.id === 'c1'), c2 = CALLS.find((c) => c.id === 'c2'), was = [c1.edits, c2.edits];
+  const c1 = CALLS.find((c) => c.id === 'c1'), c2 = CALLS.find((c) => c.id === 'c2'), was = [c1.edits, c2.edits], origMatterNet = data.matterNet;
   c1.edits = [{ from: 'one two three four five', to: 'one two' }, { from: 'a', to: 'a b c d e f g h' }];
   c2.edits = [{ from: 'x', to: 'x y' }];
   try {
@@ -144,7 +146,17 @@ test('a matter head shows its net words over the edits it covers, a new document
     // Owner, 2026-12-22: the rows below show how many there are.
     const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
     assert.ok(![...head.querySelectorAll('span')].some((s) => /^\d+$/.test(s.textContent.trim())), 'no count on the head');
-  } finally { [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
+    // Owner, 2026-12-29: the copy button sits at the far right, after the net pill.
+    const copyBtn = head.querySelector('[data-docs-matter-copy]');
+    assert.ok(pill.compareDocumentPosition(copyBtn) & 4, 'copy button follows the net pill');
+    // own way: right-edge flex alignment is expressed only through ml-auto
+    assert.ok(!copyBtn.classList.contains('ml-auto'), 'net pill pushes the pair right when shown');
+    data.matterNet = () => null;
+    data.matters = [...MATTERS]; await tick();
+    const copyAlone = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"] [data-docs-matter-copy]');
+    // own way: right-edge flex alignment is expressed only through ml-auto
+    assert.ok(copyAlone.classList.contains('ml-auto'), 'copy button aligns right when no net pill shows');
+  } finally { data.matterNet = origMatterNet; [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
 });
 
 test('a tap anywhere on a row selects it; its controls keep their own tap, and a modified click on the name is left to the link', async () => {
@@ -254,7 +266,9 @@ test('by branch, one group per repo@branch, largest first, the sort kept inside,
   assert.equal(data.groups.find((g) => g.label === 'some-feature').pr?.number, 30, 'the branch\'s own pull request');
   data.sort = 'small';
   await tick();
-  assert.deepEqual(Array.from(data.groups[0].rows, (r) => r.id), ['c2', 'c7', 'c6'], 'smallest change first within the group');
+  const sized = data.groups.map((g) => g.rows.reduce((n, r) => n + data.sizeOf(r), 0));
+  assert.deepEqual([...sized], [...sized].sort((a, b) => (a === b ? 0 : a - b)), 'lightest group first');
+  assert.deepEqual(Array.from(data.groups.find((g) => g.label === 'docs-old-topic').rows, (r) => r.id), ['c2', 'c7', 'c6'], 'smallest change first within the group');
   data.sort = 'new';
   await tick();
 });
@@ -500,21 +514,21 @@ test('Newest first is the order a reader sees: a marked row leads, then the late
 });
 
 test('a file the row\'s own branch adds is not called ahead of main, nor is one whose branch could not be read, until a refresh asks again', async () => {
-  const c4 = CALLS.find((c) => c.id === 'c4'), was = c4.edits, get = window.GH.prototype.get, req = window.GH.prototype.req;
+  const c4 = CALLS.find((c) => c.id === 'c4'), was = c4.edits;
   c4.edits = [{ from: 'a', to: 'see [the new page](../new.md)' }];
-  let asked = 0, answer = async () => { throw Object.assign(new Error('500'), { status: 500 }); };
-  window.GH.prototype.get = async function (path) { return path === 'state/docs.json' ? { text: JSON.stringify({ repos: { 'mehrlander/web-tools': { dirs: { 'skills/x': { 'SKILL.md': [5, 's'] } } } } }) } : get.call(this, path); };
-  window.GH.prototype.req = async function (path) { if (!path.startsWith('compare/')) throw new Error('no'); asked++; return answer(); };
+  let asked = 0, answer = 500;
+  gh.files['me/store:state/docs.json'] = { repos: { 'mehrlander/web-tools': { dirs: { 'skills/x': { 'SKILL.md': [5, 's'] } } } } };
+  gh.answers['compare/**'] = () => { asked++; return answer; };
   const flags = () => data.heldRows.find((x) => x.id === 'c4').flags.length;
   try {
     await data.load(true);
     await until(() => /which files a branch adds/.test(data.leftOut), 'the failure to be said');
     assert.deepEqual([flags(), asked], [0, 1]);
-    answer = async () => ({ files: [] });
+    answer = { files: [] };
     await data.load(true);
     await until(() => flags() === 1, 'the flag, once the branch is known to lack it');
     assert.equal(asked, 2);
-  } finally { c4.edits = was; Object.assign(window.GH.prototype, { get, req }); await data.load(true); }
+  } finally { c4.edits = was; delete gh.files['me/store:state/docs.json']; gh.answers['compare/**'] = 404; await data.load(true); }
 });
 
 test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
@@ -576,24 +590,14 @@ test('readLanded() flushes landed in batches while keeping results and cache int
     edits: [{ from: `old-${i}`, to: `new-${i}` }],
   }));
   const origCalls = data.calls;
-  const origGH = window.GH;
-  const texts = Object.fromEntries(extra.map((_, i) => [`docs/batch-${i}.md`, `before old-${i} after`]));
-  window.GH = class {
-    static FRESH = {};
-    static ago = () => '25d ago';
-    async get(p) {
-      if (p === 'state/docs.json') return { text: JSON.stringify(INDEX) };
-      if (Object.prototype.hasOwnProperty.call(texts, p)) return { text: texts[p] };
-      throw Object.assign(new Error('no'), { status: 404 });
-    }
-    async req() { throw new Error('no'); }
-  };
-  let INDEX, landedUpdates = 0;
+  const text = (i, t) => { gh.files[`mehrlander/web-tools:docs/batch-${i}.md`] = `before ${t}-${i} after`; };
+  extra.forEach((_, i) => text(i, 'old'));
+  let landedUpdates = 0;
   const stopLanded = Alpine.watch(() => data.landed, () => { landedUpdates++; });
   try {
     data.calls = extra;
     data.landed = {};
-    INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
+    gh.files['me/store:state/docs.json'] = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
     await data.readDocIndex(true);
     window.localStorage.removeItem('web-tools:docs-held:landed');
     // Reset update counters after clearing.
@@ -606,7 +610,7 @@ test('readLanded() flushes landed in batches while keeping results and cache int
     assert.equal(landedUpdates, 0, 'unlanded edits left landed untouched');
 
     // Now simulate all 6 edits already landed on main.
-    for (let i = 0; i < 6; i++) texts[`docs/batch-${i}.md`] = `before new-${i} after`;
+    for (let i = 0; i < 6; i++) text(i, 'new');
     landedUpdates = 0;
     await data.readLanded(true);
     await tick(1);
@@ -621,7 +625,7 @@ test('readLanded() flushes landed in batches while keeping results and cache int
   } finally {
     stopLanded();
     data.calls = origCalls;
-    window.GH = origGH;
+    for (const k of Object.keys(gh.files)) if (/docs\/batch-|docs\.json/.test(k)) delete gh.files[k];
     await data.load(true);
   }
 });

@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const MAIN = 'Which folder a new code file goes in, and the one rule that admits it.\n\n'
   + 'Attachment decides, not portability or reach.\n\nA short line.\n';
@@ -36,7 +37,6 @@ const INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: { 'code-layers.
 const ACTIVITY = { 'mehrlander/web-tools': { openPRs: [], branchPRs: [{ head: 'codex/layers-pass', number: 77, state: 'merged', title: 'Layers' }] } };
 const SESSIONS = { 11111111: { ask: 'Tighten the code layers page', agent: 'session_01AbC' }, 22222222: { ask: 'Shorten the layers page' } };
 
-const reads = [];
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
 window.TOKEN = 'tkn';
 window.cfg = { select: () => {}, registry: () => 'me/store', sessions: () => SESSIONS };
@@ -47,19 +47,10 @@ window.DocAuthors = { resolve: (_index, _repo, path, ref) => ({
   authors: path === 'docs/code-layers.md' ? ['claude', 'codex', 'gemini'] : ['gemini', 'unknown'],
   complete: path === 'docs/code-layers.md', tip: 'File contributions indexed at ' + ref,
 }) };
-window.GH = class {
-  static FRESH = {};
-  static ago = () => '9d ago';
-  constructor(o) { this.repo = o.repo; this.ref = o.ref; }
-  async get(path) {
-    if (path === 'state/docs.json') return { text: JSON.stringify(INDEX) };
-    if (path === 'state/activity.json') return { text: JSON.stringify({ repos: ACTIVITY }) };
-    if (this.repo === 'mehrlander/web-tools' && this.ref === 'main' && path === 'docs/code-layers.md') { reads.push(path); return { text: MAIN }; }
-    if (this.repo === 'mehrlander/web-tools' && this.ref === 'main' && path === 'docs/small.md') { reads.push(path); return { text: 'one\n' }; }
-    throw Object.assign(new Error('no'), { status: 404 });
-  }
-  async req() { throw new Error('no'); }
-};
+const gh = fakeGH({ files: { 'me/store:.web-tools.json': {}, 'me/store:state/docs.json': INDEX, 'me/store:state/activity.json': { repos: ACTIVITY },
+  'mehrlander/web-tools@main:docs/code-layers.md': MAIN, 'mehrlander/web-tools@main:docs/small.md': 'one\n' } });
+window.GH = gh.GH;
+const reads = () => gh.reads.filter((r) => r.startsWith('mehrlander/web-tools@main:docs/')).map((r) => r.split(':')[1]);
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'blob' } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
@@ -99,16 +90,16 @@ test('a working branch\'s pull request state stays as detail in the sessions pan
 });
 
 test('the landed answers are kept against the index\'s sha, so a reload reads nothing until main moves', async () => {
-  const before = reads.length;
-  assert.deepEqual(reads.slice().sort(), ['docs/code-layers.md', 'docs/small.md'], 'one read per document');
+  const before = reads().length;
+  assert.deepEqual(reads().sort(), ['docs/code-layers.md', 'docs/small.md'], 'one read per document');
   data.landed = {};
   await data.readLanded(false);
-  assert.equal(reads.length, before, 'no read while the sha is the one tested');
+  assert.equal(reads().length, before, 'no read while the sha is the one tested');
   assert.deepEqual(Array.from(data.landed.c1), [0, 1], 'the kept answer drawn');
   INDEX.repos['mehrlander/web-tools'].dirs.docs['code-layers.md'][1] = 'cccc11112222';
-  await data.readDocIndex(false);
+  await data.readDocIndex(true);
   await data.readLanded(false);
-  assert.deepEqual(reads.slice(before), ['docs/code-layers.md'], 'the moved document read again, the other kept');
+  assert.deepEqual(reads().slice(before), ['docs/code-layers.md'], 'the moved document read again, the other kept');
 });
 
 test('the sessions mark: each session holding the document, its assistant read, never guessed', () => {
@@ -179,7 +170,7 @@ test('every row draws the same marks once: one size figure, one sessions mark, t
   assert.equal(c1.querySelectorAll('[data-docs-authors-stack] > span').length, 3, 'two or more marks overlap as one cascade');
   assert.equal(c1.querySelector('[data-docs-authors]').getAttribute('data-title-tip-lead'), 'File contributors', 'a tap on the cascade names them');
   assert.match(c1.querySelector('[data-docs-authors]').getAttribute('aria-label'), /File contributions indexed at docs\/docs/);
-  assert.deepEqual(Array.from(row('c4').authors), ['gemini', 'unknown'], 'the Claude holder does not become the file author; partial coverage remains unknown');
+  assert.deepEqual(Array.from(row('c4').authors), ['gemini'], 'the Claude holder does not become the file author, and a partial history adds no Unknown beside a recorded one');
 });
 
 test('a held row marks what sets it apart: no size, no lone session, no critic pass; a repository where a group mixes them', () => {

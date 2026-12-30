@@ -9,12 +9,18 @@
      colors are the dataviz reference palette's light categorical slots. -->
 
 <meta name="shot-query" content="repo=mehrlander/web-tools">
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <script type="module">
+  try {
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  await gh.load('kits/git-attributes.js');
   await gh.load('kits/treemap.js');
+  await gh.load('kits/panel-tip.js');
+  } catch (e) { say('ph-warning', 'This page could not start: ' + (e?.message || e), () => location.reload()); throw e; }
   ghAuth.bootDone();   // no Alpine here to say the page has started
+  start();
 </script>
 <style>
   :root {
@@ -56,7 +62,6 @@
   .typerow:hover { background: rgba(0,0,0,0.05); }
   .typerow.off { opacity: 0.38; }
   .filerow { cursor: pointer; border-radius: 6px; }
-  .filerow:hover { background: rgba(0,0,0,0.05); }
   #tooltip {
     position: fixed; pointer-events: none; z-index: 50; color: var(--ink);
     background: rgba(252,252,251,0.96); border: 1px solid rgba(11,11,11,0.16);
@@ -69,7 +74,7 @@
 </head>
 <body>
 
-<div class="h-dvh flex flex-col gap-2 p-2">
+<div class="h-[calc(100dvh-var(--deck-bottom,0px))] flex flex-col gap-2 p-2">
 
   <!-- Header -->
   <div class="panel rounded-lg flex flex-wrap items-center gap-3 px-3 py-2 shrink-0">
@@ -100,16 +105,17 @@
     </div>
     <div class="relative min-w-0 max-w-full" data-slot="frame:search">
       <i class="ph ph-magnifying-glass absolute left-2 top-1/2 -translate-y-1/2 text-sm" style="color:var(--ink-3)"></i>
-      <input id="searchInput" type="search" class="field w-52 max-w-full" style="padding-left:28px" placeholder="filter files…" spellcheck="false">
+      <input id="searchInput" type="search" class="field w-60 max-w-full" style="padding-left:28px; padding-right:92px" placeholder="filter files…" spellcheck="false">
+      <!-- In the box, whose right end is kept for it, so a filter moves nothing. -->
+      <span id="matchChip" class="hidden num pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" style="color:var(--ink-2)"></span>
     </div>
-    <div id="matchChip" class="chip hidden num" style="color:var(--ink-2)"></div>
     <div class="grow"></div>
     <div id="statChips" class="flex items-center gap-1.5 text-xs num" style="color:var(--ink-3)"></div>
-    <div class="relative">
-      <button type="button" id="helpBtn" class="chip cursor-pointer hover:border-black/20 inline-flex items-center gap-1 max-md:hidden">
+    <div>
+      <button type="button" id="helpBtn" aria-expanded="false" aria-controls="helpPop" class="chip cursor-pointer hover:border-black/20 inline-flex items-center gap-1 max-md:hidden">
         <i class="ph ph-keyboard"></i>Keys
       </button>
-      <div id="helpPop" class="hidden absolute right-0 top-8 z-40 w-72 rounded-lg p-3 text-sm leading-relaxed"
+      <div id="helpPop" class="hidden fixed z-40 w-72 overflow-y-auto rounded-lg p-3 text-sm leading-relaxed"
            style="background:rgba(252,252,251,0.98); border:1px solid rgba(11,11,11,0.16); box-shadow:0 4px 24px rgba(0,0,0,0.18)">
         <table class="w-full" style="color:var(--ink-2)">
           <tr><td class="pr-3 align-top whitespace-nowrap text-[var(--ink)]">Tab, arrows</td><td>move between tiles</td></tr>
@@ -134,18 +140,20 @@
     <span id="truncBadge" class="chip hidden" style="color:#fab219; border-color:#fab21944">
       <i class="ph ph-warning"></i> tree truncated by API
     </span>
+    <span id="goneBadge" class="chip hidden min-w-0 break-all"></span>
     <span id="areaControl" class="inline-flex items-center gap-1 text-xs text-[var(--ink-2)]" role="group" aria-label="Tile area">
       <span class="mr-0.5">Area</span>
       <button type="button" id="wBytes" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="true">Bytes</button>
       <button type="button" id="wFiles" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold max-md:min-h-9" aria-pressed="false">Files</button>
     </span>
-    <span id="exportBtn" class="chip cursor-pointer hover:border-black/20" data-title-tip="Download the map as PNG">
+    <button type="button" id="genBtn" class="chip cursor-pointer hover:border-black/20 hidden num whitespace-nowrap text-[var(--ink-3)] aria-pressed:text-[var(--ink)]" aria-pressed="true"></button>
+    <button type="button" id="exportBtn" class="chip cursor-pointer hover:border-black/20" aria-label="Download the map as PNG" data-title-tip="Download the map as PNG">
       <i class="ph ph-download-simple"></i>
-    </span>
-    <span id="upBtn" class="chip cursor-pointer hover:border-black/20 hidden" data-title-tip="Up one level (Backspace)">
+    </button>
+    <button type="button" id="upBtn" class="chip cursor-pointer hover:border-black/20 hidden" data-title-tip="Up one level (Backspace)">
       <i class="ph ph-arrow-elbow-left-up"></i> up
-    </span>
-    <button type="button" id="railBtn" class="chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
+    </button>
+    <button type="button" id="railBtn" class="max-md:hidden chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
       <i class="ph ph-sidebar-simple"></i> details
     </button>
   </div>
@@ -160,21 +168,22 @@
         <div class="flex flex-col items-center gap-2 text-blue-600 bg-white/90 rounded-lg px-4 py-3"><i class="ph ph-folder-simple-plus text-4xl"></i><span class="font-medium">Drop a folder or .zip to map it</span></div>
       </div>
       <canvas id="map" data-diagram="atlas-treemap" class="absolute inset-0 w-full h-full"></canvas>
-      <div id="overlayMsg" class="absolute inset-0 hidden items-center justify-center flex-col gap-2 text-sm" style="color:var(--ink-3)"></div>
+      <div id="overlayMsg" class="absolute inset-0 hidden items-center justify-center flex-col gap-2 p-3 text-sm bg-[var(--surface)]/90 text-[var(--ink-2)]"></div>
     </div>
 
     <div id="rail" class="invisible w-72 shrink-0 flex flex-col gap-2 min-h-0 max-md:hidden max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(18rem,88%)] max-md:overflow-y-auto max-md:rounded-lg max-md:shadow-xl" data-slot="frame:rail-filter">
-      <div id="viewPanel" class="hidden panel rounded-lg p-3">
+      <div id="viewPanel" class="hidden panel rounded-lg p-3 max-md:shrink-0">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">This view</div>
         <div id="viewStats" class="text-sm flex flex-col gap-1 num"></div>
       </div>
-      <div class="panel rounded-lg p-3">
+      <div class="panel rounded-lg p-3 max-md:shrink-0">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">File types</div>
         <div id="typeRows" class="flex flex-col gap-0.5"></div>
       </div>
-      <div class="panel rounded-lg p-3 grow min-h-0 flex flex-col">
+      <!-- On a phone the rail scrolls as a whole, so this list keeps its full height. -->
+      <div class="panel rounded-lg p-3 grow min-h-0 flex flex-col max-md:shrink-0">
         <div id="bigFilesTitle" class="text-[11px] uppercase tracking-wider mb-2 shrink-0" style="color:var(--ink-3)">Largest files here</div>
-        <div id="bigFiles" class="flex flex-col gap-0.5 overflow-y-auto"></div>
+        <div id="bigFiles" class="flex flex-col gap-0.5 overflow-y-auto max-md:overflow-visible"></div>
       </div>
       <div class="panel rounded-lg p-3 hidden" id="selPanel"></div>
     </div>
@@ -199,24 +208,24 @@ if (window.TOKEN === '🎟️GitHubToken') {
 
 const $ = id => document.getElementById(id);
 
-const waitFor = async (pred, ms = 8000, step = 50) => {
-  for (let t = 0; t < ms; t += step) {
-    if (pred()) return true;
-    await new Promise(r => setTimeout(r, step));
-  }
-  return false;
-};
+const WHERE = 'pages/repo-atlas.html';
+const SPIN = 'ph-circle-notch animate-spin';
+const hasToken = () => Boolean(window.TOKEN && window.TOKEN !== '🎟️GitHubToken');
+const param = k => new URLSearchParams(location.search).get(k) || new URLSearchParams(location.hash.slice(1)).get(k) || '';
+// The map the address asks for: the estate, where it names no repository and a
+// token is saved.
+const asked = () => ({ estate: param('mode') === 'constellation' || (param('mode') !== 'repo' && !param('repo') && hasToken()),
+  repo: param('repo') || 'mehrlander/web-tools', ref: param('ref'), path: param('path'), tab: param('tab') });
 
 // The first paint names what is coming: the wait for the shared code can be
-// seconds, and an empty map says nothing. Same rule the boot uses to pick a mode.
+// seconds, and an empty map says nothing.
 (() => {
-  const p = k => new URLSearchParams(location.search).get(k) || new URLSearchParams(location.hash.slice(1)).get(k) || '';
-  const estate = p('mode') === 'constellation' || (p('mode') !== 'repo' && !p('repo') && window.TOKEN && window.TOKEN !== '🎟️GitHubToken');
-  const repo = p('repo') || 'mehrlander/web-tools';
-  if (!estate) { $('repoInput').value = repo; $('refInput').value = p('ref'); }
+  const { estate, repo, ref } = asked();
+  if (!estate) { $('repoInput').value = repo; $('refInput').value = ref; }
   if (window.self !== window.top) $('titleBox').classList.add('hidden');   // the app around it names the view
-  overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div></div>`);
-  $('overlayMsg').lastElementChild.textContent = estate ? 'Loading constellation snapshot…' : `Loading ${repo}…`;
+  const first = estate ? 'Loading constellation snapshot…' : `Loading ${repo}…`;
+  say(SPIN, first);
+  setTimeout(() => { if (!VIEW && $('overlayMsg')?.textContent === first) say(SPIN, first + ' The connection may be slow.'); }, 8000);
 })();
 
 // ── Categories ───────────────────────────────────────────────────────────────
@@ -236,11 +245,8 @@ let CATS = {}; // key → { label, color }, filled once the kit lands
 // ── Formatting ───────────────────────────────────────────────────────────────
 let fmtBytes = n => n + ' B'; // rebound to treemap.fmtBytes at boot
 const fmtPct = (n, d) => d ? (100 * n / d).toFixed(n / d < 0.01 ? 2 : 1) + '%' : '—';
-// Escaping is window.esc from vanilla-bundle.js, first in the boot chain, read
-// at call time. Every esc() below runs from a render or an error overlay raised
-// after loadRepo or a local drop, both of which are gated on the kit having
-// landed, so the chain is in by then; the page's one pre-chain overlay (the
-// boot-timeout message) carries no interpolation at all.
+// Escaping is window.esc from vanilla-bundle.js, read at call time: every esc()
+// below runs in a drawing, and nothing is drawn before start().
 const esc = s => window.esc(s);
 // GitHub URL for a repo path: per-segment encoding (keeps the slashes) so '#',
 // '%', '?' in filenames can't derail the URL — then esc() when it rides in an
@@ -254,14 +260,19 @@ const S = {
   localLabel: '',
   snapshotAt: '',      // when the constellation snapshot was committed, once read
   constellation: null, // raw state/constellation-atlas.json payload
+  constellationErr: '', // why it could not be read
   constellationTab: 'map', // 'map' | 'hygiene'
   root: null,        // full tree root node
   viewRoot: null,    // node currently mapped
+  want: '',          // the folder a load under way opens at
   selected: null,    // file node
   search: '',
   catFilter: null,   // category key or null
   weightMode: 'bytes', // 'bytes' | 'files' — what tile area encodes
   matchCount: 0,
+  entries: [],       // the repo's tree as GitHub lists it
+  generated: null,   // { paths, bytes } its .gitattributes marks as generated
+  noGenerated: false, // whether those files are left off the map
   catHover: null,    // category key under the pointer in the sidebar (paint-level preview)
 };
 
@@ -375,7 +386,7 @@ function countMatches(node) {
 // This page supplies the adapter (sizes, files mode, category colours,
 // filters) and the sidebar's paint-level preview.
 const MAP = $('map');
-let VIEW = null; // treemap.view, made once the kit lands (bindKit)
+var VIEW = null; // treemap.view, made once the kit lands (bindKit); var, since the first paint asks
 
 function bindKit() {
   const T = window.treemap;
@@ -425,6 +436,10 @@ function bindKit() {
       }
     },
   });
+  // Each paint marks the hovered tile's row too.
+  const drawMap = VIEW.paint;
+  VIEW.paint = () => { drawMap(); lightRows(); };
+  window.PanelTip.wire($('helpPop'), { onClose: () => showKeys(false), except: ['#helpBtn'], stale: 'geometry', label: 'keys' });
 }
 function nodeVisible(n) {
   // search / category filters — a file "matches" if it passes both
@@ -468,7 +483,7 @@ async function snapshotDate() {
       .req(`commits?sha=${CONSTELLATION_REF}&path=${encodeURIComponent(CONSTELLATION_PATH)}&per_page=1`, { quiet: true });
     S.snapshotAt = c?.commit?.committer?.date || '';
     if (S.source === 'constellation') renderStats();
-  } catch (e) { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'The snapshot shows no date' }); }
+  } catch (e) { window.__note?.(e, { where: 'pages/repo-atlas.html', why: 'The snapshot chip links its file with no date' }); }
 }
 
 function renderStats() {
@@ -541,7 +556,7 @@ function renderViewStats() {
         <div class="flex justify-between"><span class="text-[var(--ink-3)]">Clone</span><span class="text-[var(--ink)]">${esc(cloneKind)}</span></div>
         ${packRow}
         <button type="button" id="openLiveRepoBtn" class="chip mt-1.5 inline-flex items-center justify-center gap-1 cursor-pointer hover:border-black/20 text-[var(--ink)]">
-          <i class="ph ph-map-trifold"></i> Open live Repo Atlas
+          <i class="ph ph-arrow-right"></i> Open live Repo Atlas
         </button>`;
       $('openLiveRepoBtn').onclick = () => loadRepo(v.fullName);
       return;
@@ -608,7 +623,7 @@ function renderBigFiles() {
       .slice(0, 12);
     $('bigFiles').innerHTML = repos.map((r, i) => {
       const topCat = r.children[0]?.cat || 'other';
-      return `<div class="filerow flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}">
+      return `<div class="filerow hover:bg-black/5 data-[lit]:bg-blue-600/10 flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}">
         <span class="inline-block w-2 h-2 rounded-sm shrink-0" style="background:${CATS[topCat].color}"></span>
         <span class="truncate text-[var(--ink)]" data-title-tip="${esc(r.fullName)}">${esc(r.name)}</span>
         <span class="grow"></span>
@@ -616,7 +631,7 @@ function renderBigFiles() {
       </div>`;
     }).join('') || `<div class="text-xs text-[var(--ink-3)]">no repos</div>`;
     $('bigFiles').querySelectorAll('.filerow').forEach(el => {
-      const repo = repos[+el.dataset.i];
+      const repo = el.shows = repos[+el.dataset.i];
       el.onclick = () => setViewRoot(repo);
       el.onmouseenter = () => {
         const rect = VIEW.scene.rects.get(repo);
@@ -631,7 +646,7 @@ function renderBigFiles() {
   const row = (i, color, path, figure) => {
     const cut = path.lastIndexOf('/') + 1;
     return `
-    <div class="filerow flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}" data-title-tip="${esc(path)}">
+    <div class="filerow hover:bg-black/5 data-[lit]:bg-blue-600/10 flex items-center gap-2 px-1.5 py-1 text-sm" data-i="${i}" data-title-tip="${esc(path)}">
       ${color ? `<span class="inline-block w-2 h-2 rounded-sm shrink-0" style="background:${color}"></span>` : ''}
       <span class="flex grow min-w-0"><span class="min-w-0 truncate text-[var(--ink-3)]">${esc(path.slice(0, cut))}</span><span class="shrink-0 max-w-full truncate text-[var(--ink)]">${esc(path.slice(cut))}</span></span>
       <span class="num shrink-0 text-[var(--ink-3)]">${figure}</span>
@@ -643,7 +658,7 @@ function renderBigFiles() {
     $('bigFiles').innerHTML = dirs.map((d, i) => row(i, '', d.node.path, d.own.toLocaleString())).join('')
       || `<div class="text-sm text-[var(--ink-3)]">no folders</div>`;
     $('bigFiles').querySelectorAll('.filerow').forEach(el => {
-      const d = dirs[+el.dataset.i].node;
+      const d = el.shows = dirs[+el.dataset.i].node;
       el.onclick = () => setViewRoot(d);
       el.onmouseenter = () => {
         const rect = VIEW.scene.rects.get(d);
@@ -658,6 +673,7 @@ function renderBigFiles() {
   $('bigFiles').innerHTML = files.map((f, i) => row(i, CATS[f.cat].color, f.path, weightText(f))).join('')
     || `<div class="text-sm text-[var(--ink-3)]">no files</div>`;
   $('bigFiles').querySelectorAll('.filerow').forEach(el => {
+    el.shows = files[+el.dataset.i];
     el.onclick = () => selectFile(files[+el.dataset.i]);
     // locate on hover: ride the hover ring the map already paints
     el.onmouseenter = () => {
@@ -666,6 +682,15 @@ function renderBigFiles() {
     };
     el.onmouseleave = () => { VIEW.hover = null; paint(); };
   });
+}
+
+// The rows of the list that show what is hovered or selected on the map. A tile
+// of the constellation lies in its repo's row. Called by every paint.
+function lightRows() {
+  const on = [VIEW.hover?.node, S.selected].filter(Boolean);
+  for (const el of $('bigFiles').children) {
+    el.toggleAttribute('data-lit', !!el.shows && on.some(n => n === el.shows || (el.shows.isRepo && isInside(n, el.shows))));
+  }
 }
 
 // The selection has one panel: at the foot of the rail on a wide window, in the
@@ -699,10 +724,10 @@ function renderSelection() {
       </div>
       <div class="flex flex-wrap gap-1.5">
         <button type="button" id="selLiveRepoBtn" class="chip inline-flex items-center gap-1 cursor-pointer hover:border-black/20 text-[var(--ink)]">
-          <i class="ph ph-map-trifold"></i> live atlas
+          <i class="ph ph-arrow-right"></i> live atlas
         </button>
         <a class="chip inline-flex items-center gap-1 hover:border-black/20 text-[var(--ink)]" target="_blank" rel="noopener"
-           href="${esc(treeHref)}"><i class="ph ph-github-logo"></i> GitHub</a>
+           href="${esc(treeHref)}"><i class="ph ph-arrow-square-out"></i> GitHub</a>
       </div>`;
     $('selLiveRepoBtn').onclick = () => loadRepo(f.repoFullName, '', f.folderPath);
     return;
@@ -710,7 +735,7 @@ function renderSelection() {
   const link = S.source === 'github'
     ? `<a class="chip shrink-0 inline-flex items-center gap-1 hover:border-black/20 text-[var(--ink)]" target="_blank"
          href="${esc(ghUrl('blob', f.path))}">
-         <i class="ph ph-github-logo"></i> open on GitHub</a>`
+         <i class="ph ph-arrow-square-out"></i> open on GitHub</a>`
     : '';
   p.classList.remove('hidden');
   p.innerHTML = `
@@ -725,23 +750,31 @@ function renderSelection() {
 
 function renderMatchChip() {
   const chip = $('matchChip');
+  if (!S.root) return chip.classList.add('hidden');
   if (S.search || S.catFilter) {
     chip.classList.remove('hidden');
     chip.textContent = window.plural(S.matchCount, 'match', 'matches');
-    if (S.root && !S.matchCount) {
-      overlay(`<i class="ph ph-binoculars text-2xl"></i><div>No matches in this view — Esc clears the filter.</div>`);
-    } else overlay('');
-  } else { chip.classList.add('hidden'); if (S.root) overlay(''); }
+    if (!S.matchCount) say('ph-binoculars', 'No matches in this view. Esc clears the filter.');
+    else overlay('');
+  } else { chip.classList.add('hidden'); overlay(''); }
 }
 
+// No headings over an empty rail, and no phone button for a rail that is not drawn.
+function showRail(on) {
+  $('rail').classList.toggle('invisible', !on);
+  $('railBtn').classList.toggle('max-md:hidden', !on);
+}
 function refresh() {
-  $('rail').classList.toggle('invisible', !S.root);   // no headings over an empty rail
+  if (!VIEW) return;   // what was tapped is in S, and start() draws it
+  showRail(!!S.root);
   S.matchCount = (S.search || S.catFilter) && S.viewRoot ? countMatches(S.viewRoot) : 0;
   buildScene();
   renderCrumbs();
   renderViewStats();
   renderTypes();
+  renderGenerated();
   renderBigFiles();
+  lightRows();
   renderSelection();
   renderMatchChip();
   updateUrl();
@@ -790,10 +823,17 @@ function tipHtml(n) {
 }
 
 $('upBtn').onclick = () => S.viewRoot?.parent && setViewRoot(S.viewRoot.parent);
+// Back and forward: another level of the map on screen, else the map the address
+// names. A dropped folder's address names none.
 addEventListener('popstate', () => {
-  if (!S.root || S.source === 'local') return;
-  const n = dirByPath(new URLSearchParams(location.search).get('path') || '');
-  if (n && n !== S.viewRoot) setViewRoot(n, false);
+  if (!VIEW) return;
+  const a = asked();
+  if (LOCAL && !param('repo') && !param('mode')) return S.source === 'local' && S.root || loadLocalEntries(...LOCAL, { push: false });
+  if (a.estate) {
+    if (S.source !== 'constellation' || !S.root) return loadConstellation(S.constellation, { ...a, push: false });
+  } else if (S.source !== 'github' || !S.root || a.repo !== S.repo || (a.ref || S.defaultRef) !== S.ref) return loadRepo(a.repo, a.ref, a.path, { push: false });
+  const n = dirByPath(a.path);
+  if (n !== S.viewRoot) setViewRoot(n, false);
 });
 $('railBtn').onclick = () => {
   const open = $('rail').classList.toggle('max-md:hidden') === false;
@@ -807,12 +847,47 @@ function setWeightMode(m) {
 }
 $('wBytes').onclick = () => setWeightMode('bytes');
 $('wFiles').onclick = () => setWeightMode('files');
-$('helpBtn').onclick = ev => { ev.stopPropagation(); $('helpPop').classList.toggle('hidden'); };
-document.addEventListener('click', ev => {
-  if (!$('helpPop').classList.contains('hidden') && !$('helpPop').contains(ev.target)) {
-    $('helpPop').classList.add('hidden');
-  }
-});
+// The files a repo's .gitattributes marks as generated (edit=regenerated, the
+// estate's mark, or GitHub's linguist-generated).
+async function readGenerated(gh, entries) {
+  const at = entries.filter(e => e.type === 'blob' && /(^|\/)\.gitattributes$/.test(e.path));
+  if (!at.length || !window.GitAttributes) return null;
+  const files = {};
+  await Promise.all(at.map(async e => { files[e.path.split('/').slice(0, -1).join('/')] = (await gh.get(e.path)).text; }));
+  const rules = window.GitAttributes.compile(files);
+  const hits = entries.filter(e => {
+    if (e.type !== 'blob') return false;
+    const a = rules.of(e.path), g = a['linguist-generated'];
+    return a.edit === 'regenerated' || g === true || g === 'true';
+  });
+  return hits.length ? { paths: new Set(hits.map(e => e.path)), bytes: hits.reduce((n, e) => n + (e.size || 0), 0) } : null;
+}
+// The tree with or without the generated files.
+function repoTree() {
+  const off = S.noGenerated && S.generated?.paths;
+  return window.treemap.buildTree(off ? S.entries.filter(e => !off.has(e.path)) : S.entries, S.repo.split('/')[1]);
+}
+function renderGenerated() {
+  const g = S.source === 'github' && S.generated;
+  $('genBtn').classList.toggle('hidden', !g);
+  if (!g) return;
+  $('genBtn').setAttribute('aria-pressed', String(!S.noGenerated));
+  $('genBtn').innerHTML = `<i class="ph ${S.noGenerated ? 'ph-square' : 'ph-check-square'}"></i> generated files ${fmtBytes(g.bytes)}`;
+}
+$('genBtn').onclick = () => {
+  S.noGenerated = !S.noGenerated; S.selected = null;
+  S.want = S.viewRoot?.path || '';
+  show(repoTree());
+};
+// The keys, as a panel-tip: opened and closed by its button, with kits/panel-tip.js
+// placing it and owning its other ways out. A click opens it, so the pointer
+// may leave it.
+function showKeys(on) {
+  $('helpPop').classList.toggle('hidden', !on);
+  $('helpBtn').setAttribute('aria-expanded', String(on));
+  if (on) window.PanelTip.place($('helpBtn'), $('helpPop'), { align: 'end', apply: true });
+}
+$('helpBtn').onclick = () => showKeys($('helpPop').classList.contains('hidden'));
 $('exportBtn').onclick = () => {
   const base = S.source === 'github'
     ? S.repo.replace('/', '-')
@@ -832,7 +907,7 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (ev.key === 'Backspace' && S.viewRoot?.parent) { ev.preventDefault(); setViewRoot(S.viewRoot.parent); }
-  if (ev.key === 'Escape') {
+  if (ev.key === 'Escape' && !ev.defaultPrevented) {   // the keys panel spends the one that closes it
     const hadFilters = S.search || S.catFilter;
     S.search = ''; $('searchInput').value = ''; S.catFilter = null; S.selected = null;
     if (hadFilters) refresh();
@@ -844,7 +919,10 @@ $('searchInput').addEventListener('input', ev => {
   clearTimeout(searchT);
   searchT = setTimeout(() => { S.search = ev.target.value.trim().toLowerCase(); refresh(); }, 120);
 });
-$('goBtn').onclick = () => loadRepo($('repoInput').value.trim(), $('refInput').value.trim());
+$('goBtn').onclick = () => {
+  const [repo, ref] = [$('repoInput').value.trim(), $('refInput').value.trim()];
+  whenIn(repo, () => loadRepo(repo, ref));
+};
 $('repoInput').addEventListener('keydown', ev => ev.key === 'Enter' && $('goBtn').onclick());
 $('refInput').addEventListener('keydown', ev => ev.key === 'Enter' && $('goBtn').onclick());
 
@@ -864,7 +942,7 @@ function updateUrl() {
       set('tab', S.constellationTab === 'hygiene' ? 'hygiene' : '');
       set('repo', '');
       set('ref', '');
-      set('path', S.viewRoot?.path);
+      set('path', S.viewRoot ? S.viewRoot.path : S.want);
     } else {
       set('mode', '');
       set('tab', '');
@@ -872,10 +950,11 @@ function updateUrl() {
       set('ref', S.source === 'github' && S.ref !== S.defaultRef ? S.ref : '');
       // a local session's path would deep-link a fresh boot into the DEFAULT
       // repo at a foreign path — keep it out of the shareable URL
-      set('path', S.source === 'github' ? S.viewRoot?.path : '');
+      set('path', S.source !== 'github' ? '' : S.viewRoot ? S.viewRoot.path : S.want);
     }
     set('q', S.search);
     set('cat', S.catFilter);
+    set('generated', S.source === 'github' && S.noGenerated ? 'off' : '');
     set('area', S.weightMode === 'files' ? 'files' : '');
     if (location.protocol !== 'blob:') {
       history.replaceState(null, '', location.pathname + '?' + p.toString() + location.hash);
@@ -884,34 +963,71 @@ function updateUrl() {
 }
 
 // ── Boot / data ──────────────────────────────────────────────────────────────
+// (the token form can have taken the page's place, so the element may be gone)
 function overlay(html) {
   const el = $('overlayMsg');
-  if (!html) { el.classList.add('hidden'); el.classList.remove('flex'); return; }
+  if (!el) return null;
   el.innerHTML = html;
-  el.classList.remove('hidden'); el.classList.add('flex');
+  el.classList.toggle('hidden', !html); el.classList.toggle('flex', !!html);
+  return el;
 }
+// A message over the map; `again` is what its button does.
+const BTN = 'chip inline-flex min-h-9 items-center gap-1 px-3 text-sm cursor-pointer text-[var(--ink)] hover:border-black/20';
+function say(icon, text, again) {
+  const el = overlay(`<i class="ph ${icon} text-2xl"></i><div class="max-w-sm text-center break-words"></div>`
+    + (again ? `<div class="flex flex-wrap justify-center gap-2"><button type="button" class="${BTN}"><i class="ph ph-arrow-clockwise"></i>Try again</button></div>` : ''));
+  if (!el) return null;
+  el.children[1].textContent = text;
+  if (again) el.querySelector('button').onclick = again;
+  return el;
+}
+
+// ONE LOAD AT A TIME. Each load takes a number, and one that has been passed by the
+// time its answer comes leaves the page to the newer one.
+let turn = 0, LOCAL = null, wanted = null;
+const take = () => { const mine = ++turn; return () => mine === turn; };
+// A map asked for before the library is in waits for it; the last one counts.
+const whenIn = (what, fn) => {
+  if (VIEW) return fn();
+  wanted = fn;
+  say(SPIN, `Still loading. ${what} comes next.`);
+};
+// A load takes the last map off the page, so no failure stands under its name. One
+// asked for by hand (`push`) is a history entry, as a drill is.
+function begin(source, { repo = '', ref = '', path = '', cat = null, push = true } = {}, says = '') {
+  const current = take();
+  if (push && location.protocol !== 'blob:') { try { history.pushState(null, '', location.href); } catch {} }
+  Object.assign(S, { source, repo, ref, defaultRef: '', root: null, viewRoot: null, want: path, entries: [], generated: null, selected: null, catFilter: cat });
+  setModeChrome(source);
+  $('truncBadge').classList.add('hidden'); $('goneBadge').classList.add('hidden');
+  hideTip(); renderStats(); refresh();
+  if (says) say(SPIN, says);
+  return current;
+}
+function show(root) {
+  const want = S.want.replace(/^\(root\)$|\/+$/, '');
+  S.root = root; S.want = '';
+  S.viewRoot = dirByPath(want);
+  renderStats(); refresh();
+  // A folder the address names and the tree does not have.
+  $('goneBadge').textContent = 'No folder ' + want;
+  $('goneBadge').classList.toggle('hidden', !want || S.viewRoot.path === want);
+}
+const drawn = outcome => window.__loadReady?.('atlas', 'content', outcome);
 
 // ── Local sources: picked folder, dropped folder, dropped zip ───────────────
 // Same tree, different provenance — nothing leaves the tab.
-function loadLocalEntries(entries, label) {
-  if (!window.treemap || !Object.keys(CATS).length) {
-    return overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div>Still booting — drop it again in a moment.</div>`);
-  }
-  if (!entries.length) return overlay(`<i class="ph ph-warning text-2xl"></i><div>Nothing readable in that drop.</div>`);
-  S.source = 'local'; S.localLabel = label;
-  S.repo = ''; S.ref = ''; S.defaultRef = '';
-  setModeChrome('local');
-  $('truncBadge').classList.add('hidden');
-  S.selected = null; S.catFilter = null;
-  S.root = window.treemap.buildTree(entries, label);
-  S.viewRoot = S.root;
+function loadLocalEntries(entries, label, opts) {
+  if (!VIEW) return whenIn(label, () => loadLocalEntries(entries, label, opts));
+  if (!entries.length) return say('ph-warning', 'Nothing readable in that drop.');
+  LOCAL = [entries, label];
+  S.localLabel = label;
+  begin('local', opts);
   $('repoInput').value = ''; $('refInput').value = '';
-  overlay('');
-  renderStats();
+  show(window.treemap.buildTree(entries, label));
   // a source with no byte sizes at all (some zips) would map to nothing in
   // bytes mode — fall back to the count encoding so the structure still shows
   if (S.root.size === 0 && S.root.fileCount > 0 && S.weightMode === 'bytes') setWeightMode('files');
-  else refresh();
 }
 
 $('localBtn').onclick = () => $('dirInput').click();
@@ -942,7 +1058,8 @@ async function walkEntry(entry, prefix, out) {
 }
 
 async function loadZip(file) {
-  overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div>Unpacking ${esc(file.name)}…</div>`);
+  const current = take();
+  say(SPIN, `Unpacking ${file.name}…`);
   try {
     // same pin as kits/io.js saveZip
     const { default: JSZip } = await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm');
@@ -952,10 +1069,10 @@ async function loadZip(file) {
       // uncompressedSize is internal but stable in 3.x; 0 keeps the file listed
       if (!zf.dir) entries.push({ path, type: 'blob', size: zf._data?.uncompressedSize ?? 0 });
     });
-    loadLocalEntries(entries, file.name.replace(/\.zip$/i, ''));
+    if (current()) loadLocalEntries(entries, file.name.replace(/\.zip$/i, ''));
   } catch (e) {
-    console.error('zip:', e);
-    overlay(`<i class="ph ph-warning text-2xl"></i><div>Couldn't read that zip: ${esc(e?.message || String(e))}</div>`);
+    window.__note?.(e, { where: WHERE, why: 'A zip is not mapped' });
+    if (current()) say('ph-warning', "Couldn't read that zip: " + (e?.message || e), () => loadZip(file));
   }
 }
 
@@ -970,6 +1087,7 @@ $('mapWrap').addEventListener('drop', async ev => {
   hot(false);
   if (!fileDrag(ev)) return;
   ev.preventDefault();
+  let current = () => true;
   try {
     const items = [...(ev.dataTransfer?.items || [])];
     if (!items.length) return;
@@ -980,9 +1098,11 @@ $('mapWrap').addEventListener('drop', async ev => {
     if (file && /\.zip$/i.test(file.name) && (!firstEntry || firstEntry.isFile)) return loadZip(file);
     const roots = items.map(i => i.webkitGetAsEntry?.()).filter(Boolean);
     if (!roots.length) return;
-    overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div>Reading dropped folder…</div>`);
+    current = take();
+    say(SPIN, 'Reading dropped folder…');
     const entries = [];
     for (const root of roots) await walkEntry(root, '', entries);
+    if (!current()) return;
     let label = 'dropped';
     if (roots.length === 1 && roots[0].isDirectory) {
       label = roots[0].name;
@@ -990,61 +1110,69 @@ $('mapWrap').addEventListener('drop', async ev => {
     }
     loadLocalEntries(entries, label);
   } catch (e) {
-    console.error('drop:', e);
-    overlay(`<i class="ph ph-warning text-2xl"></i><div>Couldn't read that drop: ${esc(e?.message || String(e))}</div>`);
+    window.__note?.(e, { where: WHERE, why: 'A dropped folder is not mapped' });
+    if (current()) say('ph-warning', "Couldn't read that drop: " + (e?.message || e));
   }
 });
 
-// What a failed private read offers: the token form where none is stored, else
-// the file or repo itself, whose GitHub page settles whether it is there.
-const hasToken = () => Boolean(window.TOKEN && window.TOKEN !== '🎟️GitHubToken');
-function readFailed(title, address, what) {
-  overlay(`<i class="ph ph-key text-2xl"></i><div class="text-base text-[var(--ink)]">${esc(title)}</div>`
-    + (hasToken() ? `<a class="chip inline-flex items-center gap-1 text-sm text-[var(--ink)] hover:border-black/20" target="_blank" rel="noopener" href="${esc(address)}"><i class="ph ph-github-logo"></i>${esc(what)}</a>`
-      : `<button type="button" id="signIn" class="chip inline-flex min-h-9 items-center gap-1 px-3 text-sm cursor-pointer text-[var(--cat-code)] border-blue-600/35 bg-blue-600/10"><i class="ph ph-sign-in"></i>Sign in</button>`));
+// A failed read: its reason, the read again, and the token form where none is
+// stored, else the file or repo itself, whose GitHub page settles whether it is
+// there. Answers with the reason.
+function readFailed(e, address, what, again) {
+  const why = e?.status === 404 ? `${what} is not there, or ${hasToken() ? 'this token cannot see it' : 'it is private and needs your token'} (404)`
+    : window.GH.why(e) + (e?.detail ? ': ' + e.detail : '');
+  drawn('failed');
+  showRail(false);
+  const row = say('ph-warning', why, again)?.lastElementChild;
+  if (!row) return why;
+  row.insertAdjacentHTML('beforeend', hasToken() ? `<a class="${BTN}" target="_blank" rel="noopener" href="${esc(address)}"><i class="ph ph-github-logo"></i>${esc(what)}</a>`
+    : `<button type="button" id="signIn" class="${BTN}"><i class="ph ph-sign-in"></i>Sign in</button>`);
   if ($('signIn')) $('signIn').onclick = () => window.ghAuth.prompt('A token that reads ' + what);
+  return why;
 }
 
-async function loadRepo(repo, ref, deepPath) {
-  if (!repo || !repo.includes('/')) return overlay(`<i class="ph ph-warning text-xl"></i><div>Enter a repo as <b>owner/name</b></div>`);
-  setModeChrome('github');
-  overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div>Loading ${esc(repo)}…</div>`);
-  S.source = 'github';
-  S.repo = repo; S.root = null; S.selected = null; S.catFilter = null;
+async function loadRepo(repo, ref = '', path = '', opts = {}) {
+  if (!repo || !repo.includes('/')) return say('ph-warning', 'Enter a repo as owner/name');
+  const current = begin('github', { ...opts, repo, ref, path }, `Loading ${repo}…`);
+  $('repoInput').value = repo; $('refInput').value = ref;
   try {
-    const gh = new window.GH({ token: window.TOKEN, repo });
-    let meta = null;
-    // full URL: gh.req('') would add a trailing slash the API tolerates but
-    // exact-match interceptors (and caches) don't
-    try { meta = await gh.req(`https://api.github.com/repos/${repo}`); } catch (e) { if (!ref) throw e; }
-    S.defaultRef = meta?.default_branch || 'main';
-    S.ref = ref || S.defaultRef;
-    const tree = await gh.req(`git/trees/${encodeURIComponent(S.ref)}?recursive=1`);
+    const { base, at, tree } = await window.GH.job('Atlas: read a repository', opts.push === false ? 'arrival' : 'tap', async () => {
+      const gh = new window.GH({ token: window.TOKEN, repo });
+      let meta = null;
+      // full URL: gh.req('') would add a trailing slash the API tolerates but
+      // exact-match interceptors (and caches) don't
+      try { meta = await gh.req(`https://api.github.com/repos/${repo}`); }
+      catch (e) {
+        if (!ref) throw e;
+        window.__note?.(e, { where: WHERE, why: "A repository's default branch is taken to be main" });
+      }
+      const base = meta?.default_branch || 'main', at = ref || base;
+      return { base, at, tree: await gh.req(`git/trees/${encodeURIComponent(at)}?recursive=1`) };
+    });
+    if (!current()) return;
+    S.defaultRef = base; S.ref = at;
+    // A name typed since then stays in the field.
+    if (at === base && $('repoInput').value === repo && $('refInput').value === ref) $('refInput').value = '';
     $('truncBadge').classList.toggle('hidden', !tree.truncated);
-    S.root = window.treemap.buildTree(tree.tree, repo.split('/')[1]);
-    S.viewRoot = S.root;
-    // deep link (?path=) applies only at boot; manual loads start at the root
-    if (deepPath) S.viewRoot = dirByPath(deepPath);
-    $('repoInput').value = repo;
-    $('refInput').value = S.ref === S.defaultRef ? '' : S.ref;
-    overlay('');
-    renderStats();
-    refresh();
+    S.entries = tree.tree;
+    const marks = readGenerated(new window.GH({ token: window.TOKEN, repo, ref: at }), S.entries)
+      .catch(e => { window.__note?.(e, { where: WHERE, why: 'Generated files are not marked' }); return null; });
+    // The map waits for the marks only where they decide what it draws.
+    if (S.noGenerated) { S.generated = await marks; if (!current()) return; }
+    else marks.then(g => { if (current()) { S.generated = g; renderGenerated(); } });
+    show(repoTree());
+    drawn();
   } catch (e) {
-    console.error('loadRepo:', e);
-    $('rail').classList.add('invisible');
-    if (e?.status === 403 || e?.status === 404) {
-      return readFailed(e.status === 403 ? 'GitHub refused: rate limit or access' : 'Repo or ref not found', window.RepoAddress.github.repo(repo), repo);
-    }
-    const hint = e?.message || e;
-    overlay(`<i class="ph ph-warning text-2xl"></i><div class="max-w-sm text-center">${esc(String(hint))}</div>`);
+    if (current()) readFailed(e, window.RepoAddress.github.repo(repo), repo, () => loadRepo(repo, ref, path, { ...opts, push: false }));
   }
 }
 
 function renderHygiene() {
   const c = S.constellation;
   if (!c) {
-    $('hygieneInner').innerHTML = `<div class="panel rounded-lg p-4 text-xs text-[var(--ink-3)]">No constellation snapshot loaded.</div>`;
+    $('hygieneInner').innerHTML = `<div class="panel rounded-lg p-4 text-sm text-[var(--ink-2)]">${S.constellationErr
+      ? `${esc(S.constellationErr)}<div class="mt-2"><button type="button" class="${BTN}"><i class="ph ph-arrow-clockwise"></i>Try again</button></div>` : 'Loading constellation snapshot…'}</div>`;
+    if (S.constellationErr) $('hygieneInner').querySelector('button').onclick = () => loadConstellation(null, { path: S.want, push: false });
     return;
   }
   const owner = c.owner || 'mehrlander';
@@ -1208,39 +1336,27 @@ function renderHygiene() {
   });
 }
 
-async function loadConstellation(prefetchedPayload, opts = {}) {
-  setModeChrome('constellation');
-  S.source = 'constellation';
-  S.repo = ''; S.ref = ''; S.defaultRef = '';
-  S.selected = null; S.catFilter = null;
-  $('truncBadge').classList.add('hidden');
-  overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div>Loading constellation snapshot…</div>`);
+async function loadConstellation(payload, opts = {}) {
+  const current = begin('constellation', opts, 'Loading constellation snapshot…');
+  S.constellation = payload || null; S.constellationErr = '';
+  setConstellationTab(opts.tab || S.constellationTab);
   try {
-    let payload = prefetchedPayload;
     if (!payload) {
-      if (!window.TOKEN || window.TOKEN === '🎟️GitHubToken') {
-        throw Object.assign(new Error('No GitHub token'), { status: 401 });
-      }
-      const reg = new window.GH({ token: window.TOKEN, repo: CONSTELLATION_STORE, ref: CONSTELLATION_REF });
-      payload = JSON.parse((await reg.get(CONSTELLATION_PATH)).text);
+      if (!hasToken()) throw Object.assign(new Error('No GitHub token'), { why: 'The constellation snapshot is private and needs your token' });
+      payload = await window.GH.job('Atlas: read the snapshot', opts.push === false ? 'arrival' : 'tap', async () =>
+        JSON.parse((await new window.GH({ token: window.TOKEN, repo: CONSTELLATION_STORE, ref: CONSTELLATION_REF }).get(CONSTELLATION_PATH)).text));
+      if (!current()) return;
       snapshotDate();
     }
     S.constellation = payload;
-    S.root = window.treemap.buildConstellationTree(payload);
-    S.viewRoot = opts.path ? dirByPath(opts.path) : S.root;
-    overlay('');
-    renderStats();
-    setConstellationTab(opts.tab || 'map');
-    refresh();
+    show(window.treemap.buildConstellationTree(payload));
+    setConstellationTab(S.constellationTab);
+    drawn();
   } catch (e) {
-    console.error('loadConstellation:', e);
-    S.constellation = null; S.root = null; S.viewRoot = null;
-    renderStats();
-    $('rail').classList.add('invisible');
-    if (e?.status === 401 || e?.status === 404) {
-      return readFailed(hasToken() ? 'Snapshot not found' : 'Constellation snapshot', constBlobUrl(), CONSTELLATION_STORE + '@' + CONSTELLATION_REF);
-    }
-    overlay(`<i class="ph ph-warning text-2xl"></i><div class="max-w-sm text-center">${esc(String(e?.message || e))}</div>`);
+    if (!current()) return;
+    S.constellation = null;
+    S.constellationErr = readFailed(e, constBlobUrl(), CONSTELLATION_STORE + '@' + CONSTELLATION_REF, () => loadConstellation(null, { ...opts, tab: '', push: false }));
+    if (S.constellationTab === 'hygiene' && $('hygieneInner')) renderHygiene();
   }
 }
 
@@ -1250,7 +1366,7 @@ $('modeRepoBtn').onclick = () => {
 };
 $('modeConstBtn').onclick = () => {
   if (S.source === 'constellation' && S.constellation) return;
-  loadConstellation();
+  whenIn('The constellation', () => loadConstellation());
 };
 $('tabMap').onclick = () => setConstellationTab('map');
 $('tabHygiene').onclick = () => setConstellationTab('hygiene');
@@ -1280,31 +1396,18 @@ window.__atlas = {
   },
 };
 
-(async () => {
-  // the kit alone unlocks local mapping (no network needed beyond the boot
-  // chain itself); only the GitHub path needs window.GH
-  const kitOk = await waitFor(() => window.treemap);
-  if (kitOk) bindKit();
-  const ok = kitOk && await waitFor(() => window.GH);
-  if (!ok) return overlay(`<i class="ph ph-warning text-2xl"></i><div>Boot timed out waiting for gh-api.js. Reload to retry${kitOk ? ', or drop a local folder / zip' : ''}.</div>`);
-  const sp = new URLSearchParams(location.search);
-  const hp = new URLSearchParams(location.hash.replace(/^#/, ''));
-  const param = k => sp.get(k) || hp.get(k) || '';
-  const q = param('q');
-  const cat = CATS[param('cat')] ? param('cat') : null;
-  if (q) { $('searchInput').value = q; S.search = q.toLowerCase(); }
+// Run by the module script at the top once the library and the treemap kit are in.
+function start() {
+  bindKit();
+  const a = asked(), cat = CATS[param('cat')] ? param('cat') : null, q = param('q'), typed = [$('repoInput').value, $('refInput').value];
+  if (q && !S.search) { $('searchInput').value = q; S.search = q.toLowerCase(); }
+  S.noGenerated = param('generated') === 'off';
   if (param('area') === 'files') setWeightMode('files');
-  const mode = param('mode');
-  const repoParam = param('repo');
-  if (mode === 'constellation' || (mode !== 'repo' && !repoParam && hasToken())) {
-    await loadConstellation(null, { path: param('path'), tab: param('tab') || 'map' });
-  } else {
-    await loadRepo(repoParam || 'mehrlander/web-tools', param('ref'), param('path'));
-  }
-  // after load: loadRepo/loadConstellation resets the category filter on every
-  // (re)load, which is right for manual switches but would eat the boot deep link
-  if (cat && S.root) { S.catFilter = cat; refresh(); }
-})();
+  if (wanted) return wanted();
+  if (a.estate) return loadConstellation(null, { ...a, cat, push: false });
+  loadRepo(a.repo, a.ref, a.path, { cat, push: false });
+  [$('repoInput').value, $('refInput').value] = typed;   // a name being typed stays
+}
 </script>
 </body>
 </html>

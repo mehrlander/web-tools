@@ -2339,6 +2339,27 @@ test('the set has a second reading: on the page, where a screenshot can hold it'
   A.clear();
 });
 
+test('a card enabled folded opens as one strip while the set is empty, and its key opens it', () => {
+  const doc = A._state.doc;
+  A.clear(); A.disable();
+  A.enable({ doc, folded: true });
+  const S = A._state;
+  assert.equal(A.inPlace, true);
+  assert.equal(S.placeBtn.textContent, 'Notes');
+  assert.equal(S.placeBtn.style.visibility, 'visible', 'a folded card shows the way to open it');
+  assert.equal(S.aimBtn.style.marginLeft, '4px', 'its aim key stands clear of the floating button');
+  click(S.placeBtn);
+  assert.equal(S.aimBtn.style.marginLeft, 'auto', 'and goes back to the right end');
+  assert.equal(A.inPlace, false);
+  assert.equal(S.placeBtn.style.visibility, 'visible', 'and, open and empty, the way to fold it');
+  A.add({ type: 'page' }, 'one');
+  assert.equal(S.placeBtn.textContent, 'On page');
+  A.clear(); A.disable();
+  A.enable({ doc });
+  assert.equal(A.inPlace, false, 'without the option the card opens as it did');
+  assert.equal(A._state.placeBtn.style.visibility, 'hidden');
+});
+
 test('the card grows upward whatever it is anchored by', () => {
   // The card is anchored bottom-left, so a taller panel grows up and the header
   // stays under the thumb. A header drag re-anchors it to the TOP, though, and

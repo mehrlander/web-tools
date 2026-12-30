@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inspection</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <!--
@@ -43,24 +45,10 @@
   input for it, over a footer with the output's flair, verdict and note. A
   block of an input belongs to the assignment its id names, else to all.
 -->
-<script type="module">
-  const use = new URLSearchParams(location.search).get('use');
-  if (use) {
-    if (/\.\.|%/.test(use)) throw new Error('?use= names no ref of this repository: ' + use);
-    const r = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${use}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!r.ok) throw new Error(`?use=${use}: could not fetch the bundle (HTTP ${r.status})`);
-    const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
-  }
-  await gh.load('kits/gz-payload.js');
-  await gh.load('kits/swipe-deck.js');
-  await gh.load('kits/title-tip.js');
-  await gh.load('kits/panel-tip.js');
-  await gh.load('kits/guide-render.js');
-  await gh.load('kits/linked-swiper.js');
-  await gh.load('kits/call-answer.js');
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/title-tip.js', 'kits/panel-tip.js',
+    'kits/guide-render.js', 'kits/linked-swiper.js', 'kits/call-answer.js']);
 
   const esc = window.esc;
   const $ = id => document.getElementById(id);
@@ -163,7 +151,7 @@
   const srcSpec = window.UrlParams.get('src') || '';
   const gz = window.UrlParams.get('gz') || '';
   const src = srcSpec ? window.RepoAddress.parse(srcSpec) : null;
-  const S = { p: null, err: '', saving: false, saveErr: '', savedAt: 0, savedN: 0, target: null };
+  const S = { p: null, err: '', saving: false, saveErr: '', readErr: '', keepErr: '', savedAt: 0, savedN: 0, target: null };
   const cur = new Map(), saved = new Map();
   const keyOf = (run, out) => run + '|' + out;
 
@@ -171,17 +159,14 @@
   const u16 = (t, cp) => { let i = 0; for (let n = 0; n < cp && i < t.length; n++) i += t.codePointAt(i) > 0xffff ? 2 : 1; return i; };
   // An output's picture, by the idea board's rules (docs/idea-board.md,
   // "Sketches"): an SVG sketch is drawn as an image, so it runs no script; an
-  // HTML one is drawn inline once it loses script, event attributes and
-  // javascript: links; an image is its URL.
+  // HTML one is drawn inline once DOMPurify has taken what runs script out of
+  // it, and not at all where DOMPurify did not load; an image is its URL.
   const svgSrc = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(/xmlns=/.test(s) ? s : String(s).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
-  const clean = html => {
-    const d = new DOMParser().parseFromString(html, 'text/html');
-    d.querySelectorAll('script,iframe,object,embed').forEach(e => e.remove());
-    d.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) && e.removeAttribute(a.name)));
-    return d.body.innerHTML;
-  };
+  const isSvg = s => /^\s*(<\?xml[^>]*>\s*)?<svg/i.test(s);
+  const clean = html => window.DOMPurify?.sanitize ? window.DOMPurify.sanitize(html, { FORBID_TAGS: ['form', 'style'], ADD_ATTR: ['target'] })
+    : '<p>This picture is left out: the code that makes it safe to show did not load.</p>';
   const pictureOf = o => typeof o.sketch === 'string' && o.sketch.trim()
-    ? (/^\s*(<\?xml[^>]*>\s*)?<svg/i.test(o.sketch) ? { src: svgSrc(o.sketch) } : { html: clean(o.sketch) })
+    ? (isSvg(o.sketch) ? { src: svgSrc(o.sketch) } : { html: clean(o.sketch) })
     : typeof o.image === 'string' && o.image.trim() ? { src: o.image.trim() } : null;
   function adopt(p) {
     // Versions: no output rests on a passage, so each is a whole text, such
@@ -238,27 +223,49 @@
     if (!src) return null;
     return { repo: src.repo, ref: src.ref, path: p.answers || src.path.replace(/\.json$/, '') + '.answers.jsonl' };
   }
-  const client = t => new window.GH({ token: window.TOKEN, repo: t.repo, ...(t.ref ? { ref: t.ref } : {}) });
+  const client = t => new window.GH({ repo: t.repo, ...(t.ref ? { ref: t.ref } : {}) });
+  const WHERE = 'pages/inspection.html';
+  // Why GitHub was no use, in words, with its own where it gave any.
+  const whyNot = e => window.GH.why(e) + (e?.detail ? ': ' + e.detail : '') + (window.GH.token() ? '' : '. It needs your GitHub token.');
 
   async function readAnswers() {
     if (!S.target) return;
+    S.readErr = '';
     try {
       const text = (await client(S.target).get(S.target.path, window.GH.FRESH)).text;
-      for (const l of text.split('\n')) {
-        if (!l.trim()) continue;
-        const e = JSON.parse(l);
-        if (e.run != null && e.output != null) saved.set(keyOf(e.run, e.output), { verdict: e.verdict || '', note: e.note || '' });
-      }
-    } catch (e) { if (e?.status !== 404) S.saveErr = 'Could not read the answers: ' + (e?.message || e); }
+      const lines = window.CallAnswer.jsonl(text), bad = text.split('\n').filter(l => l.trim()).length - lines.length;
+      for (const e of lines) if (e.run != null && e.output != null) saved.set(keyOf(e.run, e.output), { verdict: e.verdict || '', note: e.note || '' });
+      if (!bad) return;
+      S.readErr = window.plural(bad, 'saved line') + ' could not be read';
+      window.__note?.(new Error(S.readErr), { where: WHERE, why: 'A saved answer is left out' });
+    } catch (e) {
+      if (e?.status === 404) return;
+      S.readErr = 'Could not read what was saved before: ' + whyNot(e);
+      window.__note?.(e, { where: WHERE, why: 'The saved answers are left out' });
+    }
   }
 
-  // Unsaved verdicts are kept in this browser until they are saved.
-  const DRAFT = 'inspection:draft:' + (srcSpec || (gz ? 'gz:' + gz.slice(0, 40) : 'sample'));
-  const draft = () => { try { return JSON.parse(localStorage.getItem(DRAFT) || '{}'); } catch { return {}; } };
+  // Unsaved verdicts are kept in this browser until they are saved. A payload in the
+  // link is named by its checksum. Until 2026-12-27 it was named by its first 40
+  // characters, which two payloads can share, so a draft under that name is read
+  // where it fits, and left there for the other.
+  const DRAFT = 'inspection:draft:' + (srcSpec || (gz ? 'gz:' + await window.GH.sha256(gz).catch(() => gz) : 'sample'));
+  const OLD = !srcSpec && gz ? 'inspection:draft:gz:' + gz.slice(0, 40) : '';
+  const stored = name => { try { return JSON.parse(localStorage.getItem(name)); } catch { return null; } };
+  const draft = () => {
+    const mine = stored(DRAFT), old = !mine && OLD && stored(OLD);
+    return mine || (old && Object.keys(old).every(k => S.p.runs.some(r => r.outputs.some(o => keyOf(r.id, o.id) === k))) ? old : {});
+  };
   const keepDraft = () => {
     const d = {};
     for (const k of dirtyKeys()) d[k] = cur.get(k);
-    try { Object.keys(d).length ? localStorage.setItem(DRAFT, JSON.stringify(d)) : localStorage.removeItem(DRAFT); } catch {}
+    try {
+      Object.keys(d).length || OLD && localStorage.getItem(OLD) ? localStorage.setItem(DRAFT, JSON.stringify(d)) : localStorage.removeItem(DRAFT);
+      S.keepErr = '';
+    } catch (e) {
+      S.keepErr = 'Not kept: this browser would not store the notes';
+      window.__note?.(e, { where: WHERE, why: S.keepErr });
+    }
   };
 
   const stateOf = k => cur.get(k) || saved.get(k) || { verdict: '', note: '' };
@@ -266,18 +273,24 @@
   const dirtyKeys = () => [...cur.keys()].filter(k => !same(cur.get(k), saved.get(k)));
 
   try {
-    if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
-    else if (src) S.p = JSON.parse((await client(src).get(src.path)).text);
-    else S.p = SAMPLE;
-    // Its producer, in mehrlander/home, still writes `kind`.
-    if ((S.p?.schema ?? S.p?.kind) !== 'inspection/1') throw new Error('not an inspection/1 payload');
+    await window.GH.job('Inspection: read the payload', 'arrival', async () => {
+      if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
+      else if (src) S.p = JSON.parse((await client(src).get(src.path)).text);
+      else if (srcSpec) throw new Error('the link names no file: ' + srcSpec);
+      else S.p = SAMPLE;
+      // Its producer, in mehrlander/home, still writes `kind`.
+      if ((S.p?.schema ?? S.p?.kind) !== 'inspection/1') throw new Error('not an inspection/1 payload');
+    });
+    if (S.p.runs.some(r => r.outputs.some(o => typeof o.sketch === 'string' && o.sketch.trim() && !isSvg(o.sketch))))
+      await window.markdownHtml.load().catch(e => window.__note?.(e, { where: WHERE, why: 'An HTML picture is left out' }));
     adopt(S.p);
     S.target = targetOf(S.p);
-    await readAnswers();
+    await window.GH.job('Inspection: read the answers', 'arrival', readAnswers);
     for (const [k, v] of Object.entries(draft())) cur.set(k, v);
   } catch (e) {
-    S.err = (src ? 'Could not read ' + srcSpec : 'Could not read the payload') + ': ' + (e?.message || e)
-      + (src && !window.TOKEN ? '. It needs your GitHub token.' : '');
+    S.p = null;
+    S.err = src ? 'Could not read ' + srcSpec + ': ' + whyNot(e) : 'Could not read the payload: ' + window.GH.why(e);
+    window.__note?.(e, { where: WHERE, why: 'The payload is not shown' });
   }
 
   // ── drawing ─────────────────────────────────────────────────────────────
@@ -321,7 +334,7 @@
 
   // An output's flair: a quiet badge each, leading the note's row, its tip
   // saying what the label marks.
-  const flairHTML = o => (o.flair || []).map(f => `<span class="badge badge-sm badge-ghost shrink-0 cursor-pointer gap-1 font-normal text-base-content/75" data-title-tip="${esc(f.tip || f.label)}">`
+  const flairHTML = o => (o.flair || []).map(f => `<span class="badge badge-sm badge-ghost shrink-0 gap-1 font-normal text-base-content/75" data-title-tip="${esc(f.tip || f.label)}">`
     + `${f.icon ? `<i class="ph ${esc(f.icon)}"></i>` : ''}${esc(f.label)}</span>`).join('');
 
   // A row, on one line so the list leaves the input its room: the run's
@@ -344,7 +357,7 @@
     if (!o.tag) return '';
     const t = P.tagOf[o.tag] || { label: o.tag }, tn = TONE[toneOf(o)] || TONE.neutral;
     // A tag with an icon is the icon alone, filled in its tone; its tip names it.
-    if (t.icon) return `<span class="mr-1.5 inline-flex shrink-0 cursor-pointer align-[-0.15em] @lg:mr-0 @lg:h-[1lh] @lg:items-center" data-title-tip="${esc(t.label || o.tag)}">`
+    if (t.icon) return `<span class="mr-1.5 inline-flex shrink-0 align-[-0.15em] @lg:mr-0 @lg:h-[1lh] @lg:items-center" data-title-tip="${esc(t.label || o.tag)}">`
       + `<i class="ph-fill ${esc(t.icon)} ${tn.text} text-[1.15em]"></i></span>`;
     return `<span class="badge badge-sm ${tn.tag} mr-2 @lg:mr-0 ${big ? '@lg:mt-1.5' : '@lg:mt-1'} shrink-0 justify-start gap-1 font-normal" style="min-width:calc(${P.tagCh}ch + 1.75rem)">${esc(t.label || o.tag)}</span>`;
   }
@@ -372,7 +385,6 @@
           class="btn btn-sm join-item gap-1 ${P.versions ? 'px-1.5' : 'px-2.5'} ${on ? tone(v.verdict).btn : 'border-base-300 bg-base-100 font-normal'}">${v.icon ? `<i class="ph ${esc(v.icon)}"></i>` : ''}${esc(v.label || v.verdict)}</button>`;
       }).join('')}</div>` : ''}
       <input data-note value="${esc(s.note)}" placeholder="Note" aria-label="Note" class="input input-sm min-w-0 flex-1 basis-40 max-sm:text-base">
-      ${under ? '<span class="w-16 flex-none" aria-hidden="true"></span>' : ''}
     </div>`;
   }
 
@@ -440,7 +452,7 @@
     let h = '', quiet = [];
     const flush = () => {
       if (quiet.length > 1 && !opened.has(r.id + '|' + quiet[0].id))
-        h += `<div class="${pad}"><button type="button" data-fold="${esc(quiet[0].id)}" class="${TURN.fold}"><span class="${TURN.chip}"><i class="ph ph-arrows-out-line-vertical"></i>${esc(rangeOf(quiet))}</span><span class="${TURN.rule}"></span></button></div>`;
+        h += `<div class="${pad}"><button type="button" data-fold="${esc(quiet[0].id)}" class="${TURN.fold}"><span class="${TURN.chip}"><i class="ph ph-caret-down"></i>${esc(rangeOf(quiet))}</span><span class="${TURN.rule}"></span></button></div>`;
       else h += quiet.map(b => turnHTML(r, b, own, pad)).join('');
       quiet = [];
     };
@@ -560,12 +572,12 @@
   }
 
   // ── shared assignments ──────────────────────────────────────────────────
-  // A text as Markdown, through the Guide Renderer, its HTML cleaned as a
-  // sketch's is; plain text where marked did not load.
+  // A text as Markdown, through the Guide Renderer, which cleans its HTML;
+  // plain text where marked did not load.
   const md = new Map();
   const mdHTML = t => {
     if (!md.has(t)) {
-      const h = window.marked && window.GuideRender ? clean(window.GuideRender.render(t).html) : '';
+      const h = window.marked && window.GuideRender ? window.GuideRender.render(t).html : '';
       md.set(t, h ? `<div class="${window.GuideRender.bodyClass('page')} [font-size:inherit]! [line-height:inherit]! [&_h1]:text-[1.1em]! [&_h2]:text-[1em]! [&_h3]:text-[1em]!">${h}</div>`
         : `<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(t)}</p>`);
     }
@@ -632,15 +644,15 @@
   // deck of its own (over an open deck, a level down).
   const sheets = new Map();
   const sheetText = spec => {
-    if (!sheets.has(spec)) sheets.set(spec, (async () => { const a = window.RepoAddress.parse(spec); return (await client(a).get(a.path)).text; })());
-    return sheets.get(spec);
+    const a = window.RepoAddress.parse(spec);
+    return window.GH.once(sheets, spec, () => window.GH.job('Inspection: read a voice sheet', 'tap', async () => (await client(a).get(a.path)).text));
   };
-  const sheetErr = (r, e) => `<p class="text-error">Could not read ${esc(r.sheet)}: ${esc(e?.message || e)}${window.TOKEN ? '' : '. It needs your GitHub token.'}</p>`;
+  const sheetErr = (r, e) => `<p class="text-error">Could not read ${esc(r.sheet)}: ${esc(whyNot(e))}</p>`;
   function openSheet(r) {
     const opts = { count: 1, start: 0, title: r.title, subtitle: 'Voice sheet', icon: 'ph-identification-card', innerClass: 'w-full min-w-0',
       render: (i, slide) => {
         slide.innerHTML = '<span class="loading loading-dots loading-md text-base-content/40"></span>';
-        sheetText(r.sheet).then(t => { slide.innerHTML = `<div class="text-lg leading-8">${mdHTML(t)}</div>`; },
+        sheetText(r.sheet).then(t => { slide.innerHTML = `<div class="text-xl leading-8">${mdHTML(t)}</div>`; },
           e => { slide.innerHTML = sheetErr(r, e); });
       } };
     const top = swipeDeck.top();
@@ -696,7 +708,7 @@
     voiceTip.setAttribute('aria-label', r.title);
     voiceTip.innerHTML = `<p class="flex items-center gap-1.5 font-medium">${g ? groupIcon(g) : ''}${esc(r.title)}</p>
       <p class="text-sm text-base-content/60">${esc([g?.label, r.meta].filter(Boolean).join(' · '))}</p>
-      <div data-sheet class="mt-2 border-t border-base-200 pt-2 text-sm"><span class="loading loading-dots loading-md text-base-content/40"></span></div>`;
+      <div data-sheet class="mt-2 border-t border-base-200 pt-2 text-base leading-7"><span class="loading loading-dots loading-md text-base-content/40"></span></div>`;
     voiceTip.classList.remove('hidden');
     voiceTip.scrollTop = 0;
     // Under the whole roster, not the pill, so the other pills stay in reach.
@@ -829,7 +841,7 @@
   // A picture whole in the room it has, on white; a tap opens it full size.
   function fitHTML(r, o) {
     const p = o.picture, alt = esc(`${A.label}: ${r.title}`);
-    const body = p.src ? `<img src="${esc(p.src)}" alt="${alt}" class="block h-full w-full object-contain">`
+    const body = p.src ? `<img src="${esc(p.src)}" alt="${alt}" class="block h-full w-full object-contain object-top">`
       : `<div class="h-full overflow-auto">${p.html}</div>`;
     return `<button type="button" data-picture="${esc(keyOf(r.id, o.id))}" aria-label="Open ${alt} full size"
         class="group relative block h-full w-full cursor-pointer rounded-lg border border-base-300 bg-white p-2 hover:border-primary">${body}
@@ -911,11 +923,15 @@
       paintMethod();
       return;
     }
+    const at = f.querySelector('[aria-label="Subject"]')?.scrollLeft || 0;
     f.innerHTML = `<span class="shrink-0 text-xs font-medium text-base-content/60">Subject</span>
       <div class="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Subject">
       ${ASSIGNED.map(a => `<button type="button" role="radio" data-asg="${esc(a.id)}" aria-checked="${a === A}" data-title-tip="${esc(a.title)}"
         class="btn btn-xs shrink-0 rounded-full px-2.5 ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>
       ${groups}`;
+    // Drawn again where it stood, with the picked one in view.
+    const row = f.querySelector('[aria-label="Subject"]'), on = row.querySelector('[aria-checked="true"]');
+    row.scrollLeft = Math.max(on.offsetLeft - row.offsetLeft + on.offsetWidth - row.clientWidth, Math.min(at, on.offsetLeft - row.offsetLeft));
   }
 
   // Every run's pictures as one deck, run by run, at the one tapped, each
@@ -1045,11 +1061,13 @@
     try {
       const entries = entriesOf(keys);
       await window.CallAnswer.postAnswer({ repo: S.target.repo, ref: S.target.ref || 'main', path: S.target.path, entries });
-      for (const k of keys) saved.set(k, { verdict: cur.get(k).verdict || '', note: (cur.get(k).note || '').trim() });
+      // What was sent, not what stands now: a word typed since is not saved yet.
+      keys.forEach((k, i) => saved.set(k, { verdict: entries[i].verdict || '', note: entries[i].note }));
       S.savedAt = Date.now(); S.savedN = keys.length;
       keepDraft();
     } catch (e) {
-      S.saveErr = 'Not saved: ' + (e?.message || e) + (window.TOKEN ? '' : '. It needs your GitHub token.');
+      S.saveErr = 'Not saved: ' + whyNot(e).replace('refused the read', 'refused the save');
+      window.__note?.(e, { where: WHERE, why: 'The answers are not saved' });
     }
     S.saving = false; paintHead();
   }
@@ -1058,39 +1076,50 @@
     const head = $('head');
     if (!P) { head.innerHTML = `<h1 class="text-lg font-semibold">Inspection</h1>`; return; }
     const n = dirtyKeys().length;
-    const status = S.saveErr ? `<span class="min-w-0 truncate text-sm text-error" data-title-tip="${esc(S.saveErr)}">${esc(S.saveErr)}</span>`
-      : S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>` : '';
+    const status = S.savedAt && !n ? `<span class="text-sm text-base-content/60">Saved ${S.savedN} · ${window.GH.ago(S.savedAt)}</span>`
+      : !S.target && n && !S.keepErr ? '<span class="text-sm text-base-content/60">Kept in this browser</span>'
+      // On a phone the line is held before the first answer, so that answer moves nothing.
+      : S.target ? '' : '<span class="hidden text-sm max-sm:block" aria-hidden="true">&nbsp;</span>';
+    const errs = [S.absent, S.saveErr, S.keepErr, S.readErr].filter(Boolean);
+    // On a phone the status goes under the button, so the title keeps its width.
     head.innerHTML = `
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <i class="ph ph-list-checks shrink-0 text-xl text-primary"></i>
         <h1 class="line-clamp-2 min-w-0 text-lg leading-snug font-semibold lg:text-xl" data-title-tip="${esc(P.title || 'Inspection')}">${esc(P.title || 'Inspection')}</h1>
       </div>
-      <div class="flex min-w-0 items-center gap-2">${status}
+      <div class="flex min-w-0 items-center gap-2${S.target ? '' : ' max-sm:flex-col-reverse max-sm:items-end max-sm:gap-0.5'}">${status}
         ${S.target ? `<button type="button" id="save" class="btn btn-sm btn-primary min-w-[6.5rem] shrink-0 gap-1" ${n && !S.saving ? '' : 'disabled'}>
           <i class="ph ph-floppy-disk"></i><span>${S.saving ? 'Saving' : n ? 'Save ' + n : 'Save'}</span></button>`
           : `<button type="button" id="copy-answers" class="btn btn-sm btn-primary shrink-0 gap-1" ${n ? '' : 'disabled'}>
           <i class="ph ${S.copied ? 'ph-check' : 'ph-copy'}"></i><span>${S.copied ? 'Copied' : 'Copy ' + (n ? window.plural(n, 'answer') : 'answers')}</span></button>`}
       </div>
       ${A && !TEXTS ? `<p class="w-full truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
-        : P.question ? `<p class="w-full text-sm text-base-content/70 lg:text-base">${esc(P.question)}</p>` : ''}`;
-    paintFilter();
+        : P.question ? `<p class="w-full text-sm text-base-content/70 lg:text-base">${esc(P.question)}</p>` : ''}
+      ${errs.length ? `<p role="alert" class="w-full text-sm text-error">${errs.map(esc).join('<br>')}${S.readErr ? ' <button type="button" id="read-again" class="link">Try again</button>' : ''}</p>` : ''}`;
   }
 
   // ── mount ───────────────────────────────────────────────────────────────
   // An assignment's texts are Markdown; without marked they show as written.
-  if (ASSIGNED) try { await window.GuideRender.needMarked(); } catch {}
+  if (ASSIGNED) await window.GuideRender.needMarked().catch(e => window.__note?.(e, { where: WHERE, why: 'The texts are shown as written, not as Markdown' }));
+  const asked = window.UrlParams.get('run');
+  if (P && asked && !runOf(asked)) {
+    S.absent = `No run named ${asked} is here`;
+    window.__note?.(new Error(S.absent), { where: WHERE, why: 'The first run is open in place of the one asked for' });
+  }
   paintHead();
+  paintFilter();
   if (!P) {
-    $('root').innerHTML = `<p class="p-2 text-error">${esc(S.err)}</p>`;
+    $('root').innerHTML = `<p class="p-2 text-error">${esc(S.err)} <button type="button" class="link">Try again</button></p>`;
+    $('root').querySelector('button').onclick = () => location.reload();
   } else {
     // The list and the card, side by side or stacked, and under both the
     // selected output, the width of the page.
     // Versions carry their controls on their cards, so no strip under both.
     $('root').innerHTML = `<div id="panes"><div id="list" role="listbox" aria-label="Runs" class="[scrollbar-gutter:stable]"></div><div id="card"></div></div>
-      ${P.versions ? '' : `<section id="out" aria-label="Output" class="@container flex-none rounded-lg border border-base-300 bg-base-100 px-3.5 py-2"></section>`}`;
+      ${P.versions ? '' : `<section id="out" aria-label="Output" class="@container flex-none rounded-lg border border-base-300 bg-base-100 px-3.5 py-2 lg:text-lg"></section>`}`;
     const list = $('list');
     list.innerHTML = ids().map(id => rowHTML(id === SHARED ? id : runOf(id))).join('');
-    let sel = (() => { const h = window.UrlParams.get('run'); return runOf(h) ? h : ids()[0]; })();
+    let sel = runOf(asked) ? asked : ids()[0];
     let selOut = null, deck = null;
 
     // The deck holds the strip's cards, in the strip's order.
@@ -1174,7 +1203,7 @@
       if (!pin) return;
       e.preventDefault();
       BASE = pin.dataset.pin === BASE ? '' : pin.dataset.pin;
-      history.replaceState(null, '', location.pathname + location.search + window.UrlParams.withKey(location.hash, 'baseline', BASE));
+      history.replaceState(null, '', location.pathname + location.search + '#' + window.UrlParams.withKey(location.hash.slice(1), 'baseline', BASE));
       for (const b of list.querySelectorAll('[data-pin]')) b.outerHTML = pinHTML(b.dataset.pin);
       redrawAssigned();
     }, true);
@@ -1187,6 +1216,8 @@
     document.addEventListener('click', e => {
       if (e.target.closest('#save')) return save();
       if (e.target.closest('#copy-answers')) return copyAnswers();
+      // Every card is drawn again with what was read: what is typed here stays over it.
+      if (e.target.closest('#read-again')) return readAnswers().then(() => { paintHead(); swiper.mount(); swiper.pick(sel, 'api', selOut); });
       const pic = e.target.closest('[data-picture]');
       if (pic) return openPictures(pic.dataset.picture);
       const vt = e.target.closest('[data-vtab]');
@@ -1194,7 +1225,7 @@
       const at = e.target.closest('[data-atab]');
       if (at) { atab = at.dataset.atab; redrawAssigned(); return swiper.paint(); }
       const ag = e.target.closest('[data-asg]');
-      if (ag) { A = ASSIGNED.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawAssigned(); return swiper.paint(); }
+      if (ag) { A = ASSIGNED.find(a => a.id === ag.dataset.asg) || A; paintHead(); paintFilter(); redrawAssigned(); return swiper.paint(); }
       const vo = e.target.closest('[data-voice]');
       if (vo) return openSheet(runOf(vo.dataset.voice));
       const pk = e.target.closest('[data-pick]');
@@ -1247,6 +1278,7 @@
       }
     });
   }
+  window.__loadReady?.('inspection', 'content', P ? 'content' : 'failed');
 </script>
 </head>
 <body class="flex h-dvh flex-col gap-2.5 bg-base-200 p-3 max-sm:p-2">

@@ -32,11 +32,8 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parseCsv } from './registries-load.mjs';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-export const hub = path.resolve(here, '..', '..');
+import { isMain, repoRoot as hub } from '../repo-root.mjs';
+import { parseCsv, writeCsv } from './registries-load.mjs';
 
 export const loadFamily = (root = hub) =>
   parseCsv(readFileSync(path.join(root, 'docs', 'action-icons.csv'), 'utf8'))
@@ -194,15 +191,13 @@ export function findings(uses, family = loadFamily()) {
 
 export const key = f => `${f.file}:${f.glyph}:${f.kind}:${f.label}`;
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const root = path.resolve(args.find(a => !a.startsWith('--')) ?? hub);
   if (!existsSync(root)) throw new Error(`${root} does not exist`);
   const uses = scan(root);
-  const csv = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   if (args.includes('--uses')) {
-    console.log('file,line,glyph,via,label,href');
-    for (const u of uses) console.log([u.file, u.line, u.glyph, u.via, u.label, u.href].map(csv).join(','));
+    process.stdout.write(writeCsv(uses, ['file', 'line', 'glyph', 'via', 'label', 'href']));
   } else {
     const f = findings(uses);
     if (args.includes('--json')) console.log(JSON.stringify(f, null, 2));

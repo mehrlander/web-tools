@@ -11,8 +11,11 @@
 // asked api.github.com for /repos//contents/…, and the page rendered blank with
 // a FAB on it. The suite was green, because no test sets `use` and the toss's
 // #gh= route is what injects it. Some sixty pages carried their own copy of the
-// block then. Since 2026-09-26 there is one copy, in lib/entry.js, and the
-// pre-build pages keep a second shape that fetches dist/<bundle>.js.
+// block then. Since 2026-09-26 there is one copy, in lib/entry.js, and since
+// 2026-12-27 the pre-build pages share one too, runAt in lib/own-version.js,
+// which lib/start.js calls (page-starts.test.mjs).
+// Two pages fetch dist/<bundle>.js themselves: the app and pages/dictate.html,
+// which name the commit a branch stands at first.
 //
 // So this reads the blocks as text and holds two things: no page hand-rolls
 // the chain block again, and the blocks that remain carry what the runtime
@@ -36,8 +39,8 @@ const pages = ['app', 'pages', 'popups', 'lib', 'archive']
   .map(full => ({ rel: path.relative(repoRoot, full).split(path.sep).join('/'),
                   src: readFileSync(full, 'utf8') }));
 
-// The raw fetch is what identifies a hand-written ?use= block: the pre-build
-// pages fetch dist/<bundle>.js. (The chain block lives in lib/entry.js, below.)
+// The raw fetch is what identifies a hand-written ?use= block: it asks for
+// dist/<bundle>.js. (The chain block lives in lib/entry.js, below.)
 const RAW = /https:\/\/raw\.githubusercontent\.com\/([^/`'"]+\/[^/`'"]+)\/\$\{(\w+)\}\/([^`'"]+)/g;
 
 // One block per raw fetch: from the `if (` guarding it to the revoke that ends
@@ -58,13 +61,12 @@ function blocks(src) {
   }).filter(Boolean);
 }
 
-const found = pages.flatMap(p => blocks(p.src).map(b => ({ ...b, rel: p.rel })));
+const found = pages.flatMap(p => blocks(p.src).map(b => ({ ...b, rel: p.rel }))).filter(b => b.file.endsWith('.js'));
 
-test('the scan reaches the blocks it is meant to gate', () => {
-  // Vacuity guard for the pre-build family, the one hand-written shape left: a
-  // scan that quietly matched nothing would pass forever.
-  assert.ok(found.length >= 4,
-    `only ${found.length} pre-build ?use= blocks matched; the shape moved and this gate went blind`);
+test('two pages fetch a pre-build themselves', () => {
+  assert.deepEqual(found.map(b => b.rel).sort(), ['app/index.html', 'pages/dictate.html']);
+  assert.deepEqual(pages.filter(p => /\/web-tools[@/]\$\{\w+\}\/(lib|dist)\//.test(p.src)).map(p => p.rel).sort(),
+    ['app/index.html', 'pages/dictate.html'], 'no other page reads its code at a version by hand');
 });
 
 test('a fetch that failed is never blob-imported', () => {
@@ -76,17 +78,8 @@ test('a fetch that failed is never blob-imported', () => {
     'a ?use= block blob-imports without checking the response');
 });
 
-test('a ref that climbs to another account is refused before its code is fetched', async () => {
-  // '../../someone/else/main' in the address resolves to their repository, and
-  // the code would run on the origin that holds the reader's token.
-  const open = pages.filter(p => [...p.src.matchAll(RAW)].some(m => m[1] === 'mehrlander/web-tools' && /^dist\//.test(m[3])
-    && !/if \(\/\\\.\\\.\|%\/\.test\(\w+\)\) throw/.test(p.src.slice(0, m.index)))).map(p => p.rel);
-  assert.deepEqual(open, []);
-  for (const use of ['../../someone/else/main', '%2e%2e/%2e%2e/someone/else/main']) {
-    const bad = await bootWith('?use=' + encodeURIComponent(use));
-    assert.match(bad.failed, /no ref of this repository/);
-    assert.deepEqual([bad.fetched, bad.imported], [[], []]);
-  }
+test('the two wait for own-version.js before they run what they fetched', () => {
+  for (const b of found) assert.match(b.text, /Promise\.all\(\[\s*fetch\([^;]*import\('\.\.\/lib\/own-version\.js'\)\.then\(m => m\.own\(\)[^;]*\]\);[\s\S]*await import\(/, b.rel);
 });
 
 // ── the chain family: one block, in lib/entry.js ────────────────────────────
@@ -95,6 +88,7 @@ test('a ref that climbs to another account is refused before its code is fetched
 // process under a toss shell (docs/showing-consolidation.md, experiment E1), so
 // routing it through entry.js would remove the variable it measures. Delete the
 // page, and this line, when E1 is settled.
+// The commit it boots at is main's own, asked of GitHub: no address names it.
 const BOOT_PROBES = new Set(['pages/scratch/shell-pin-probe.html']);
 
 test('no page hand-rolls the gh-api.js boot; the chain pages import lib/entry.js', () => {
@@ -110,7 +104,8 @@ test('no page hand-rolls the gh-api.js boot; the chain pages import lib/entry.js
 });
 
 // Runs entry.js's code and holds the values gh-api.js will read: the repo is
-// web-tools itself, the ref the one the selection resolved.
+// web-tools itself, the ref the one the selection resolved. What own-version.js
+// answers is refs-select.test.mjs's; here it lets everything through.
 async function bootWith(search, ok = true) {
   const code = readFileSync(path.join(repoRoot, 'lib/entry.js'), 'utf8');
   const fetched = [], imported = [];
@@ -121,7 +116,10 @@ async function bootWith(search, ok = true) {
       .replace(/\bimport\(/g, 'import_(') + '})();');
   const URL_ = Object.assign(function (...a) { return new URL(...a); }, {
     createObjectURL: () => 'blob:x', revokeObjectURL: () => {} });
-  const failed = await fn(win, { search }, async u => { imported.push([u, win.__ghBlobBoot?.ref]); },
+  const failed = await fn(win, { search }, async u => {
+      if (u === './own-version.js') return { own: async () => {} };
+      imported.push([u, win.__ghBlobBoot?.ref]);
+    },
     async u => { fetched.push(u); return { ok, status: ok ? 200 : 404, text: async () => '' }; },
     URL_, class { }, URLSearchParams).then(() => '', e => e.message);
   return { boot: win.__ghBlobBoot, fetched, imported, failed, body: win.document.body };

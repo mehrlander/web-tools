@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 import { scratch, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/inquiry-pending.py');
@@ -65,6 +66,18 @@ test('a draft of this session\'s program, and an open record whose Next: names i
     + 'Inquiry step naming you: inquiries/taken-cccccc.md, "Question taken-cccccc". '
     + 'Goal: a test record. Next: the Lead standing session takes it up. Take the step, or a better one toward the Goal. '
     + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=taken-cccccc');
+});
+
+test('a record kept as data is named by its own file', () => {
+  const at = path.join(tmp, 'data');
+  checkout(path.join(at, 'web-tools'), [['mine-aaaaaa', 'draft', 'lead'], ['taken-cccccc', 'open', 'lead']]);
+  const markdown = run(at, 'cse_01Lead'), dir = path.join(at, 'web-tools', 'inquiries');
+  for (const id of ['mine-aaaaaa', 'taken-cccccc']) {
+    writeFileSync(path.join(dir, `${id}.json`), print(toData(readFileSync(path.join(dir, `${id}.md`), 'utf8'))));
+    rmSync(path.join(dir, `${id}.md`));
+  }
+  assert.match(markdown, /taken-cccccc\.md/);
+  assert.equal(run(at, 'cse_01Lead'), markdown.replaceAll('.md', '.json'));
 });
 
 test('the checkout may be the project root itself', () => {
@@ -234,7 +247,7 @@ test('silent and exit 0 when a record cannot be parsed or the programs file is u
   mkdirSync(path.join(bad, 'tracker', 'inquiries'), { recursive: true });
   writeFileSync(path.join(bad, 'tracker', 'inquiries', 'broken-aaaaaa.md'), Buffer.from([0xff, 0xfe, 0x00]));
   const out = execFileSync('python3', [HOOK], {
-    env: { ...process.env, CLAUDE_PROJECT_DIR: bad, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Lead', WEB_TOOLS_PROGRAMS: path.join(bad, 'missing.json') },
+    env: { ...process.env, TMPDIR: bad, CLAUDE_PROJECT_DIR: bad, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Lead', WEB_TOOLS_PROGRAMS: path.join(bad, 'missing.json') },
     encoding: 'utf8', input: '',
   });
   assert.equal(out, '');

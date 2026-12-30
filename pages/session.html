@@ -5,11 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Session</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>💬</text></svg>">
+<script>
+  // #id=<short id>&user-call=<slug> (or `call`) names a user call, which the
+  // app answers: a documentation call in the Docs view, any other in Calls.
+  // It is sent there before anything loads. Waiting for this page to read the
+  // session and list its calls, to learn the call's kind, was the long way
+  // round (2026-12-07); the Docs view hands a call of another kind on to
+  // Calls itself (waiting.js, focusCall). An address naming the session by
+  // gh= or branch= still goes the long way (session-brief.js, loadCalls),
+  // since only the record knows its short id. A blob frame's address is its
+  // host's, so a toss keeps this page.
+  (() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const h = new URLSearchParams(location.hash.replace(/^#/, '')), q = new URLSearchParams(location.search);
+    const sid = String(h.get('id') || q.get('id') || '').toLowerCase();
+    const want = h.get('user-call') || h.get('call') || q.get('user-call') || q.get('call');
+    if (!/^[0-9a-f]{8}$/.test(sid) || !want) return;
+    const id = want.startsWith(sid + '-') ? want : sid + '-' + want;
+    const to = new URL('../app/', location.href);
+    to.search = new URLSearchParams([['view', 'props'], ['item', id], ['session', sid], ...[...q].filter(([k]) => k === 'use' || k === 'refs')]).toString();
+    location.replace(to.href);
+  })();
+</script>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js',
+    'kits/session-export.js']);
+</script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <!-- Typography rides along, as it does on chat-results.html: chat-render's
      prose runs are markdown, and Tailwind's preflight strips list markers, so
      without it a bulleted reply renders as unmarked lines that read as
      separate paragraphs. -->
-<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -23,7 +52,8 @@
 
   Address grammar, fragment preferred and query accepted:
 
-    #gh=owner/repo[@ref]:sessions/2026/08/2026-08-07-abc12345.json
+    #gh=owner/repo:sessions/2026/08/2026-08-07-abc12345.json
+                                     read on main, where every record is written
     #id=abc12345                     the short id, resolved against the store
     #branch=claude/some-branch-ab12  that branch's LATEST session
     #gz=<base64url>                  a gzipped record, for a reader with no token
@@ -54,127 +84,16 @@
   states each gap in the deck's first card rather than letting an absence read
   as a quiet session. Nothing here reconstructs what was never captured.
 
-  ?use=<branch|tag|sha> pins this page's own lib chain to a ref, fetched from
-  raw.githubusercontent with `cache: 'no-store'`. Both halves are needed: the
-  blob import defeats the MODULE cache, and no-store defeats the HTTP one. A
-  branch ref MOVES, so a plain fetch happily served a bundle from an earlier
-  push and the preview showed old code with no way to tell (2026-08-07).
+  ?use=<branch|tag|sha> chooses the version of the library (lib/start.js).
 -->
-<!--
-  The ready gate: importing the pre-build boots Alpine as part of the import, so
-  this page's own gh.load calls below have not run by the time a component's
-  init() does. The promise is created here, above the module, because a
-  component that starts during the import would otherwise find it undefined.
-  Full account in pages/branch.html, where the failure was first measured.
--->
-<script>
-  // #id=<short id>&user-call=<slug> (or `call`) names a user call, which the
-  // app answers: a documentation call in the Docs view, any other in Calls.
-  // It is sent there before anything loads. Waiting for this page to read the
-  // session and list its calls, to learn the call's kind, was the long way
-  // round (2026-12-07); the Docs view hands a call of another kind on to
-  // Calls itself (waiting.js, focusCall). An address naming the session by
-  // gh= or branch= still goes the long way (session-brief.js, loadCalls),
-  // since only the record knows its short id. A blob frame's address is its
-  // host's, so a toss keeps this page.
-  (() => {
-    if (!/^https?:$/.test(location.protocol)) return;
-    const h = new URLSearchParams(location.hash.replace(/^#/, '')), q = new URLSearchParams(location.search);
-    const sid = String(h.get('id') || q.get('id') || '').toLowerCase();
-    const want = h.get('user-call') || h.get('call') || q.get('user-call') || q.get('call');
-    if (!/^[0-9a-f]{8}$/.test(sid) || !want) return;
-    const id = want.startsWith(sid + '-') ? want : sid + '-' + want;
-    const to = new URL('../app/', location.href);
-    to.search = new URLSearchParams({ view: 'props', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
-    location.replace(to.href);
-  })();
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  // ── A BOOT FAILURE HAS TO SAY SO, because otherwise it says nothing ───────
-  //
-  // The body carries x-cloak and the style block below hides a cloaked element
-  // outright, so Alpine removing that attribute is the only thing that ever
-  // reveals this page. A throw anywhere in this script means Alpine never
-  // starts, the attribute never comes off, and the reader gets a WHITE PAGE
-  // with the real message sitting in a console no phone opens.
-  //
-  // Measured 2026-09-06 on a handed-over `?use=` link whose ref was mistyped:
-  // the fetch 404s, this script throws exactly the right sentence, and the page
-  // is indistinguishable from a broken one. A bad LINK and a broken PAGE have
-  // to look different or every bad link costs a round trip.
-  //
-  // Inline styles, and no framework: the point of this path is that the page's
-  // machinery did not arrive, so reporting it must not depend on any of it.
-  // Tailwind's browser build may not have run, and daisyUI's classes ride a
-  // stylesheet that is loaded separately and may have failed for the same
-  // reason the bundle did.
-  const bootFailed = (e) => {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;'
-      + 'border:1px solid #d9dee3;border-radius:.75rem;background:#fff;'
-      + 'font:14px/1.55 system-ui,sans-serif;color:#1f2937';
-    const h = document.createElement('div');
-    h.style.cssText = 'font-weight:600;margin-bottom:.4rem';
-    h.textContent = 'This page could not start.';
-    const why = document.createElement('div');
-    why.textContent = e?.message || String(e);
-    const hint = document.createElement('div');
-    hint.style.cssText = 'margin-top:.6rem;opacity:.7';
-    // The ref is echoed because a MISTYPED one is the common case and it is the
-    // one thing the reader can check without a console.
-    hint.textContent = ref
-      ? 'The ?use= ref this link carries is "' + ref + '". If that commit does not '
-        + 'exist or is not pushed, drop ?use= to run the deployed code instead.'
-      : 'Reload, or open the page without any query string.';
-    box.append(h, why, hint);
-    document.body?.replaceChildren(box);
-  };
-
-  try {
-    const q = new URLSearchParams(location.search);
-    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-    if (ref) {
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-      try { await import(url); } finally { URL.revokeObjectURL(url); }
-    } else {
-      await import('../dist/web-tools.js');
-    }
-    // swipe-deck owns the track and the takeover; chat-render renders a turn;
-    // session-render sits on both, and session-export reads session-render, so
-    // the chain is strictly ordered from the bottom up.
-    try {
-      await gh.load('kits/gz-payload.js');   // the #gz= codec
-      await gh.load('kits/swipe-deck.js');
-      await gh.load('kits/chat-render.js');
-      await gh.load('kits/session-render.js');
-      await gh.load('kits/session-export.js');
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;                 // and the console still gets the stack
-  }
-</script>
 <style>
   [x-cloak]{display:none!important}
 </style>
 </head>
-<!-- `min-h-` AND NOT `h-`, so short content still fills the screen and nothing
-     taller is clipped; branch.html is the same shape. It was `h-[100dvh] …
-     overflow-hidden`, an app shell, and a record taller than the viewport was
-     cut off with nothing to scroll (measured 2026-09-02 at 1280x900, the shell
-     1945px inside an 851px mount). session-brief sizes its own shell to the
-     viewport below this page's address bar and scrolls its panes inside it
-     (its template's BOXED note), so with a session loaded the document does
-     not scroll. The deck locks `documentElement.style.overflow` itself and
-     restores what it found. -->
+<!-- min-h and not h: a record taller than the screen is cut off otherwise.
+     session-brief sizes its own shell and scrolls its panes inside it, so with a
+     session loaded the document does not scroll. The deck locks
+     `documentElement.style.overflow` itself and restores what it found. -->
 <body class="min-h-[100dvh] flex flex-col bg-base-100 text-base-content" x-data="sessionPage()" x-cloak>
 
   <!-- Shown only while no session is named, where it is the page's one way in:
@@ -199,6 +118,11 @@
     <div class="alert alert-warning" x-text="err"></div>
   </div>
 
+  <div x-show="noToken && !target && !busy" role="alert" class="m-4 alert alert-warning text-base">
+    <span>The session store is private; this browser has no GitHub token saved.</span>
+    <a class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+  </div>
+
   <div x-show="!target && !busy && recent.length" class="flex flex-col py-2" data-at="recent">
     <span class="px-4 pb-1 text-sm font-semibold">Newest sessions</span>
     <template x-for="s in recent" :key="s.id">
@@ -216,12 +140,9 @@
        below, exactly as pages/branch.html mounts branchBrief. This page owns
        the address and nothing else.
 
-       That split is the whole point of the lift (2026-08-27). The markup used
-       to live in this file, which made this page the only host it could ever
-       have; the app's Sessions pane now mounts the same component per slide,
-       so a session is swipeable there and reads identically in both places
-       because there is one definition. The argument, and the iframe it rules
-       out, is branch-brief.js's header. -->
+       The app's Sessions pane mounts the same component per slide, so a session
+       reads the same in both places. The iframe this rules out is argued in
+       branch-brief.js's header. -->
   <div id="mount" class="min-h-0 grow flex flex-col"></div>
 
 <script>
@@ -231,14 +152,12 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('sessionPage', () => ({
-      input: '', target: null, busy: false, err: '', shown: '', deck: null, recent: [],
+      input: '', target: null, busy: true, err: '', shown: '', left: '', deck: null, recent: [], noToken: false,
       // Whether this PAGE sits in an iframe (a toss). Not handed to the brief;
       // it decides only whether a named session opens in the takeover.
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
       async init(){
-        // Before anything reads window.sessionRender: Alpine booted inside the
-        // pre-build's import, so this page's own chain has not run yet.
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/session', { model: /* view-model */ {
           shape: 'record', row: "One recorded session, the one the page's address names, with its exchanges, topics, calls, branches and files.",
@@ -273,22 +192,34 @@
         addEventListener('hashchange', () => this.follow());
         const t = this.resolve();
         if (!t) {
-          this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/session.html', why: 'The newest sessions are not listed' }); return []; });
-          return;
+          this.busy = false;
+          // A token saved in another tab comes without a reload (lib/gh-auth.js).
+          addEventListener('web-tools:token-changed', () => { if (this.noToken) this.list(); });
+          return this.list();
         }
         this.input = t.label || '';
         await this.open(t);
+      },
+      async list(){
+        this.noToken = !window.GH.token();
+        if (this.noToken) return;
+        this.recent = await window.SessionRecords.recent('state/session-menu.json').catch((e) => { window.__note?.(e, { where: 'pages/session.html', why: 'The newest sessions are not listed' }); return []; });
       },
 
       // What names the session on screen, so a new address can be told apart
       // from the page's own rewrites (find=, card=, a walkthrough's stop=).
       keyOf(t){ return t ? t.kind + ':' + (t.id || t.branch || t.spec || t.gz || '') : ''; },
 
-      // Open the session the address now names, if it is a different one. An
-      // open takeover is dropped first, and its onClose does the opening.
+      // The session and the place in it that the address names. `left` holds it
+      // as this page last left the address, by opening or by a search, so any
+      // other is a link followed, and a walkthrough's stop= is none.
+      placeOf(t){ return t ? this.keyOf(t) + JSON.stringify(t.at || {}) : ''; },
+
+      // Open what the address now names, if a link changed it. An open takeover
+      // is dropped first, and its onClose does the opening.
       follow(){
         const t = this.resolve();
-        if (!t || this.keyOf(t) === this.shown) return;
+        if (!t || this.placeOf(t) === this.left) return;
         if (this.deck) { this.deck.drop(); return; }
         this.input = t.label || '';
         this.open(t);
@@ -353,18 +284,21 @@
       async open(t){
         this.busy = true; this.err = ''; this.target = null;
         this.shown = this.keyOf(t);
+        this.left = this.placeOf(this.resolve() || t);
         try {
           let opts;
           if (t.kind === 'gz') {
-            opts = { record: await this.readGz(t.gz) };
+            try { opts = { record: await window.GzPayload.decodeJson(t.gz) }; }
+            catch (e) { throw Object.assign(new Error('This link is cut short or damaged, so the session in it cannot be read. Ask for it again.'), { cause: e }); }
           } else if (t.kind === 'branch') {
             opts = { branch: t.branch, repo: STORE };
           } else if (t.kind === 'id') {
             opts = { id: t.id, repo: STORE };
           } else {
-            // `#gh=owner/repo[@ref]:path`, or a bare path in the default store.
+            // `#gh=owner/repo:path`, or a bare path in the default store.
             const spec = window.RepoAddress.parse(t.spec) || {};
             opts = { repo: spec.repo || STORE, path: spec.path || t.spec };
+            if (spec.ref && spec.ref !== 'main') opts.asked = `read on main, not ${spec.ref}`;
           }
           // `framed: false` for the inline mount: the brief's `framed` says a
           // host draws the title and the id, as a deck's header does. A toss
@@ -373,6 +307,7 @@
           opts = { ...opts, framed: false, ...(t.at || {}), onFind: value => this.stampFind(value), onEntry: value => this.enter(value) };
           this.target = opts;
           window.__sessionTarget = opts;
+          if (opts.asked) this.err = `This record was ${opts.asked}: records are written on main only.`;
           // TOP-LEVEL, THE APP'S OWN TAKEOVER: a deck of one with the header
           // the app's Sessions deck draws. Inside a toss the inline mount
           // below stays, since a fixed root in an iframe loses its right-hand
@@ -391,6 +326,7 @@
             Alpine.initTree(el);
           });
         } catch (e) {
+          window.__note?.(e.cause || e, { where: 'pages/session.html', why: 'The session is not shown' });
           this.err = e?.message || String(e);
         } finally { this.busy = false; }
       },
@@ -408,7 +344,7 @@
         const run = ref === 'main' ? '' : 'running ' + (/^[0-9a-f]{7,40}$/i.test(ref) ? ref.slice(0, 7) : ref);
         const sub = (path) => {
           const m = String(path || '').match(/(\d{4}-\d{2}-\d{2})-([0-9a-f]{8,16})\.json$/);
-          return [m ? m[1] : opts.day || '', m ? m[2] : opts.id || '', run].filter(Boolean).join(' · ');
+          return [m ? m[1] : opts.day || '', m ? m[2] : opts.id || '', opts.asked, run].filter(Boolean).join(' · ');
         };
         let deck = null;
         deck = window.swipeDeck.open({
@@ -429,12 +365,12 @@
             Alpine.initTree(el);
           },
           // The fragment changing fires the popstate the deck reads as Back,
-          // before hashchange. When the address now names another session,
-          // that session opens here instead of leaving for the app.
+          // before hashchange. When a link changed the address, what it names
+          // opens here instead of leaving for the app.
           onClose: () => {
             this.deck = null;
             const t = this.resolve();
-            if (t && this.keyOf(t) !== this.shown) { this.input = t.label || ''; this.open(t); }
+            if (t && this.placeOf(t) !== this.left) { this.input = t.label || ''; this.open(t); }
             else location.replace(app);
           },
         });
@@ -455,9 +391,8 @@
         if (find) p.set('find', find);
         url.hash = hash.toString();
         history.replaceState(history.state, '', url.href);
+        this.left = this.placeOf(this.resolve());
       },
-
-      readGz(gz){ return window.GzPayload.decodeJson(gz); },
 
       // Deliberately not a reload: inside a toss the frame has no address of
       // its own, so reloading drops the shimmed address and lands on the empty
@@ -468,16 +403,27 @@
       },
 
       async enter(v){
-        // Three shapes, told apart by what only one of them has: an owner/repo
-        // spec carries a colon, a branch carries a slash without one, and an id
-        // is eight bare hex characters. Typing a branch here is the same route
-        // the shortcut takes.
-        const t = v.includes(':') ? { kind: 'path', spec: v, label: v }
-          : v.includes('/') ? { kind: 'branch', branch: v.replace(/^origin\//, ''), label: v }
-          : { kind: 'id', id: v, label: v };
-        const key = { id: 'id=', branch: 'branch=', path: 'gh=' }[t.kind];
-        try { history.replaceState(null, '', '#' + key + encodeURIComponent(v)); } catch {}
-        this.input = v;
+        // An address of GitHub or of this page is read by the app's own rules
+        // (kits/link-route.js). Then three shapes, told apart by what only one of
+        // them has: an owner/repo spec carries a colon, a branch carries a slash
+        // without one, and an id is eight bare hex characters. Typing a branch
+        // here is the same route the shortcut takes.
+        const r = window.LinkRoute.resolve(v);
+        const branch = r?.kind === 'branch' ? r.name : (/^https?:.*?\/(?:tree|compare)\/(?:.*\.\.\.)?([^?#]+)/i.exec(v) || [])[1];
+        if (r?.kind === 'session' || /^https?:/i.test(v) && !branch && r?.kind !== 'session-short') {
+          this.err = r?.kind === 'session' ? 'An address on claude.ai names the session by an id this page cannot look up. Paste its branch or its short id.'
+            : 'This address names no session. Paste a short id, a branch, or owner/repo:path.';
+          return;
+        }
+        const t = branch ? { kind: 'branch', branch }
+          : r?.kind === 'session-short' ? { kind: 'id', id: r.id }
+          : v.includes(':') ? { kind: 'path', spec: v }
+          : v.includes('/') ? { kind: 'branch', branch: v.replace(/^origin\//, '') }
+          : { kind: 'id', id: v };
+        const [[key, name]] = Object.entries({ id: t.id, branch: t.branch, gh: t.spec }).filter(([, x]) => x);
+        t.label = name;
+        try { history.replaceState(null, '', '#' + key + '=' + encodeURIComponent(name)); } catch {}
+        this.input = name;
         // A deck in the way opens the new address as it closes.
         if (this.deck && this.keyOf(t) !== this.shown) this.deck.drop();
         else await this.open(t);

@@ -46,8 +46,8 @@
 <link href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css" rel="stylesheet" data-phosphor-weight="duotone" />
 <!-- Alpine and its collapse plugin, which lib/alpine-bundle.js inserts once
      the bundle has run: fetched from the first byte instead. -->
-<link rel="preload" as="script" href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
-<link rel="preload" as="script" href="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js">
+<link rel="preload" as="script" crossorigin href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
+<link rel="preload" as="script" crossorigin href="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js">
 <script type="module">
   // The pre-build, dist/app.js (node/build/build-app.mjs): one import carries the whole
   // lib/.
@@ -60,8 +60,6 @@
   const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
   try {
     if (ref) {
-      // Two dots would climb out of this repository to another account's code.
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
       let sha = /^[0-9a-f]{40}$/.test(ref) ? ref : '';
       if (!sha) {
         // Before the bundle, so before the traffic ledger exists: the call is
@@ -79,7 +77,11 @@
         row.ms = Date.now() - row.t;
       }
       const at = sha || ref;
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/app.js`, sha ? {} : { cache: 'no-store' });
+      // Nothing of the ref runs until lib/own-version.js has answered for the address.
+      const [src] = await Promise.all([
+        fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/app.js`, sha ? {} : { cache: 'no-store' }),
+        import('../lib/own-version.js').then(m => m.own()),
+      ]);
       if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
       // The ref's own stylesheet too: raw serves text/plain, which a <link>
       // refuses, so its text goes into a <style> in the link's place. On a
@@ -120,6 +122,8 @@
   window.ghAuth?.onFail?.(info => {
     const shell = window.__app;
     if (!shell) return false;
+    // A refused save keeps the reader where the edit is, with gh-auth's form over it.
+    if (info.method !== 'GET' && (info.status === 401 || !info.hadToken) && !shell.authFail) return false;
     if (shell._booted) shell.routeAuthFail(info);
     else window.__authFailPending ||= info;
     return true;
@@ -133,6 +137,8 @@
   // First of the loads: app() reads the address, and a floor search it cannot read is
   // dropped.
   await gh.load('kits/search-groups.js');
+  // Places each menu at the control that opens it.
+  await gh.load('kits/panel-tip.js');
   // gh-store rides in the pre-build cached but unexecuted; this load runs it
   // from the inlined cache (no network) so GH.prototype.save exists as before.
   await gh.load('gh-store.js');
@@ -378,24 +384,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      (lib/kits/shell-intake.js). -->
 <template data-part-seat="whichFile" x-effect="drawPart($el, partSeats.whichFile)"></template>
 
-<!-- z-[95], above the swipe deck (70), the FAB drawer (75), menus (80), the peek (85)
-     and the deck's sign tip (90): a toast is the newest thing on screen, and
-     short-lived. -->
-<div class="toast toast-top toast-end z-[95]" x-data x-show="$store.toasts && $store.toasts.length">
-  <template x-for="t in ($store.toasts || [])" :key="t.id">
-  <div class="alert text-base gap-2" :class="t.cls">
-    <i class="ph" :class="'ph-'+t.icon"></i>
-    <span x-text="t.msg"></span>
-    <!-- At most one action, and it takes the toast away with it. The Lists
-         view's undo is the only caller so far; see the toast store for why a
-         reversal lives here rather than on the row it undoes. -->
-    <button x-show="t.action" @click="t.action.run()"
-            class="btn btn-ghost btn-xs gap-1 shrink-0">
-      <i class="ph ph-arrow-counter-clockwise"></i><span x-text="t.action?.label"></span></button>
-  </div>
-  </template>
-</div>
-
 <!-- The header: the app's views. THE MARK SWITCHES APPS
      (alpineComponents/app-switch.js, docs/apps.csv). It sits in the sidebar's top bar,
      and here on a desktop while the sidebar is shut (the owner, 2026-12-12: "on mobile
@@ -417,7 +405,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            class="mr-2 shrink-0" :class="sidebarOpen && showSidebar ? 'hidden' : 'max-lg:hidden'"></div>
       <!-- data-slot names the unit slot an element fills (data/ui-units/
            codebook.md, "Slots"): these view buttons are the shell's Tabs. -->
-      <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]" data-slot="frame:tabs"
+      <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar scroll-strip" data-slot="frame:tabs"
            x-ref="topNav" x-effect="revealNav(view, appView?.key, appNav.length)">
         <!-- An entry's badge is a count waiting on the reader (the open user calls). -->
         <template x-for="v in estateNav" :key="v.view">
@@ -545,8 +533,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <button @click="sidebarOpen=false" class="btn btn-square btn-ghost shrink-0" data-title-tip="Hide the sidebar"><i class="ph ph-x text-lg"></i></button>
 
       <!-- The repo switcher the crumb opens. -->
-      <div x-show="crumbMenu" x-cloak x-transition.opacity.duration.120ms
-           class="absolute inset-x-2 top-full z-40 mt-1 max-h-[60vh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-xl">
+      <div x-show="crumbMenu" x-cloak x-transition.opacity.duration.120ms x-menu="crumbMenu && document.querySelector('#sidebarCrumbs button')"
+           class="fixed z-40 max-h-[60vh] w-64 max-w-[calc(100%-1rem)] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-xl">
         <!-- Its rows are drawn from the first opening. -->
         <template x-if="crumbMenuSeen">
         <div class="flex flex-col py-1">
@@ -628,8 +616,25 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
 
+      <!-- The cabinet, a glyph a member; the icon on the right opens every persona. -->
+      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarCabinet.length" data-sidebar-personas data-at="sidebar-personas">
+        <div class="flex items-center justify-between gap-1.5 px-2 pb-0.5">
+          <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Cabinet</span>
+          <button type="button" @click="sidebarPersonaGo('')" :class="view==='personas' && !personaName ? 'text-primary' : 'text-base-content/60'"
+                  class="inline-flex cursor-pointer gap-1 items-center text-sm hover:text-primary py-1">
+            <i aria-hidden="true" class="ph ph-users-three"></i>Personas</button>
+        </div>
+        <div class="flex flex-wrap gap-0.5">
+          <template x-for="c in sidebarCabinet" :key="c.key">
+            <button type="button" @click="sidebarPersonaGo(c.persona)" :data-sidebar-persona="c.persona" :data-title-tip="c.label" :aria-label="c.label"
+                    :aria-current="view==='personas' && personaName===c.persona ? 'page' : null"
+                    class="flex size-9 cursor-pointer items-center justify-center rounded-lg text-xl hover:bg-base-200 aria-[current]:bg-primary/10" x-text="c.emoji"></button>
+          </template>
+        </div>
+      </div>
+
       <div class="border-t border-base-200"
-           x-show="estateCtx && estateRepos.length && sidebarPrograms.length"></div>
+           x-show="estateCtx && estateRepos.length && (sidebarPrograms.length || sidebarCabinet.length)"></div>
 
       <!-- Repos: the estate's members (estate:true in their own config), grouped and
            ordered as the Repos grid is. The icon on the right opens that grid. -->
@@ -1074,6 +1079,14 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </template>
     </div>
 
+    <!-- The Personas view: every persona, or one as a page
+         (lib/alpineComponents/personas.js). -->
+    <div x-show="view==='personas'" data-pane="personas" class="h-full overflow-hidden">
+      <template x-if="personasSeen">
+        <div x-data="personas()" class="h-full"></div>
+      </template>
+    </div>
+
     <!-- The Docs view, headed Context: one row of tabs over Documents, the Calls view's
          component in its docs mode; Default, the portable default skill's parts
          (defaultBundle); two lists (contextList); and the Map's sections that belong
@@ -1081,7 +1094,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     <div x-show="view==='docs'" data-pane="docs" class="h-full flex flex-col overflow-hidden">
       <template x-if="docsSeen">
         <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
-          <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
+          <div class="scroll-strip flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
                role="tablist" aria-label="Context sections" data-docs-sections data-slot="frame:tabs">
             <template x-for="s in [...docsLead.map(docsSectionTab), { k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, { k: 'sources', n: 'Sources', i: 'ph-circles-three' }, { k: 'invocations', n: 'Invocations', i: 'ph-megaphone' }, ...docsSections.filter(k => !docsLead.includes(k)).map(docsSectionTab)]" :key="s.k">
               <!-- A tab opened from an address can sit past the strip's edge: scroll the strip alone. -->
@@ -1133,15 +1146,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
     </div>
-    <!-- The Tending view: the findings tending passes left (lib/kits/findings.js). -->
-    <div x-show="view==='tending'" data-pane="tending" class="h-full overflow-y-auto">
-      <div class="mx-auto px-4 lg:px-6 pt-4 pb-8 lg:pt-6 !max-w-none">
-        <template x-if="tendingSeen">
-          <div x-data="tending()"></div>
-        </template>
-      </div>
-    </div>
-
     <!-- The Tools view: every page the estate declares, in a list beside a
          live preview, with the hub utilities from docs/tools.csv among them.
          Estate-level, its own component and lazy mount. The pane does not
@@ -1191,6 +1195,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     </div>
   </aside>
   </div>
+</div>
+
+<!-- A view that a token was saved after, and that only a new mount reads again
+     (tokenSaved): the reader's to do, since what is typed there goes with it. It stands
+     at the foot, since the header's open find box covers the top. -->
+<div x-show="readOffer.includes(view)" x-cloak data-read-offer role="status" class="shrink-0 border-t border-base-300 px-4 py-1.5 text-base bg-warning/10 flex flex-wrap items-baseline gap-x-3">
+  <span x-text="'This was read before the token was saved.' + (_typedIn.has(view) ? ' Reading it again clears what you typed here.' : '')"></span>
+  <button @click="reopen(view)" class="link link-hover font-medium">Read again</button>
+  <button @click="readOffer = readOffer.filter(v => v !== view)" class="link link-hover font-medium">Leave it</button>
 </div>
 
 <!-- The shared repo menu (lib/kits/shell-menu.js), mounted out here past <aside>, because
@@ -1272,7 +1285,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // than in map(), since the shell reads ?tab= before that mounts. A tab shares its key
 // with the subview it lands on.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'concerns', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart (inquiry app-structure-089kht).
@@ -1284,18 +1297,19 @@ const mapContextTab = tab => ['links', 'coverage'].includes(tab) ? 'connections'
 // documents inventory's, which the Docs view stamps.
 const MAP_CTX_TAB = { groupby: 'connections', subjectkey: 'connections', matchwords: 'connections', nearby: 'connections', bucket: 'connections', focus: 'connections', ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
                       growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', step: 'skills', agent: 'agents', field: 'records',
-                      doc: 'docs', tool: 'harness', job: 'lenovo', lane: 'processes', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy', diagram: 'diagrams' };
+                      doc: 'docs', tool: 'harness', job: 'lenovo', lane: 'processes', node: 'structure', term: 'model', modelfig: 'model', modelpart: 'model', component: 'components', floortab: 'anatomy', diagram: 'diagrams' };
 // The Map tabs that mark one item by name, and the address key each uses.
 const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', records: 'field', harness: 'tool', lenovo: 'job', processes: 'lane', components: 'component' };
 // The Docs view's sections beside its list, each a section of the Map component under
 // its Map key, so its &tab= and sub-addresses (MAP_CTX_TAB) read the same in both.
-const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'types'];
+const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'classes'];
 // A section's retired key and the key it answers to now: Categories became
-// Zoning on 2026-12-17, and ?tab=categories still opens it.
-const DOCS_ALIAS = { categories: 'zoning' };
+// Zoning on 2026-12-17 and Types became Classes on 2026-12-28, and
+// ?tab=categories and ?tab=types still open them.
+const DOCS_ALIAS = { categories: 'zoning', types: 'classes' };
 const docsKey = t => DOCS_ALIAS[t] || t;
 // The sections the Docs view's row draws before Documents, its list.
-const DOCS_LEAD = ['zoning', 'types'];
+const DOCS_LEAD = ['zoning', 'classes'];
 // The Docs view's tabs with a component of their own: Default (default-bundle.js),
 // Sources and Invocations (context-lists.js), the selected row as `item`.
 const DOCS_OWN = ['default', 'sources', 'invocations'];
@@ -1321,6 +1335,8 @@ const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress
 // The Talk tab was the Notes tab until 2026-11-30; an older address still
 // names it so, and opens Talk.
 const programTabOf = tab => tab === 'notes' ? 'talk' : tab;
+// A persona's tabs, the first where the address names none (kits/personas.js, tabs).
+const PERSONA_TABS = ['role', 'resources', 'memory', 'sheet', 'agent'];
 const mapCtxOf = get => Object.fromEntries(Object.keys(MAP_CTX_TAB).map(k => [k, get(k) || '']));
 // The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,
 // ping, note) or a created list's file name without .json, which is the
@@ -1639,7 +1655,7 @@ function app(){
   // override, dropped once the cache agrees.
   _hiddenOverride: null,
   stageTab: '',     // the Stage's sub-address; 'errands' opens the errand panel
-  waitingCount: 0,  // the open calls that wait on the owner, Activity's badge. '3+' or '?' where some or all did not read
+  waitingCount: 0,  // the open calls, Activity's badge: what the Calls view's All counts. '3+' or '?' where some or all did not read
   waitingSeen: false,
   // The Inquiries view (lib/alpineComponents/inquiries.js): mounted on the
   // first visit and kept; the open record's id, once a reader picks one.
@@ -1682,7 +1698,8 @@ function app(){
   propsCall: recordOf(new URLSearchParams(location.search), 'props', ''),
   propsSession: '', propsRole: '', propsGroup: '', propsMatter: '',
   propsPicks: { in: '', watch: '', author: '' },
-  propsCount: 0,   // held documents, once the tab has read them; its count
+  propsCount: 0,   // doc holds, once the tab has read them; its count
+  propsTip: '',    // the holds and the documents they are on
   tendingSeen: false,
   // The Code view (lib/alpineComponents/code-map.js, host 'view'): the code map
   // of source files, scripts and hooks. Mounted on the first visit and kept.
@@ -1691,6 +1708,13 @@ function app(){
   // named by &program=, with its tab as &tab= and the plot its Plots tab's
   // side panel is narrowed to as &area=. Held here because the URL is the
   // shell's to own, as the Project view's path and tab are.
+  // The Personas view (lib/alpineComponents/personas.js): one persona and its tab,
+  // or every persona.
+  personasSeen: false,
+  personaName: '',   // the one open as a page
+  personaItem: '',   // the one picked in the list
+  personaGroup: '',  // the group the list is held to; '' shows every one
+  personaTab: '',   // '' is the persona's first tab
   programSeen: false,
   programName: '',
   programTab: '',   // '' is the program's first tab (Plots where it has a charter)
@@ -1705,7 +1729,7 @@ function app(){
   tokenUsageSeen: false, // mount the Token usage pane on its first visit, and keep it
   renderedSeen: false, // mount the Rendered pane on its first visit, and keep it
   renderedTab: '',  // '' (By page) | 'walkthroughs'
-  renderedItem: '', // the open row's target, as pages/<name>.html or view/<key>
+  renderedItem: '', // the open row's target, or the page Walkthroughs is narrowed to, as pages/<name>.html or view/<key>
   tendingTab: '',   // '' (Open) | 'settled'
   tendingItem: '',  // a finding's note id, when a link names one
   tendingRepo: '',  // a filter handed in from a card or a row; not stamped
@@ -1930,7 +1954,6 @@ function app(){
     this.wireAppPaste();
     this.wireAppTypeahead();
     this.wireViewRefresh();
-    this.guardFocusZoom();
     // The clipboard kit, loaded ahead: reading the clipboard needs the tap's own user
     // activation, which an await inside the handler spends. The launcher's paste row
     // uses it.
@@ -1979,7 +2002,80 @@ function app(){
       window.__loadPlace?.(view, () => document.querySelector('main'), { asked: true });
     };
     drawn(this.view);
-    this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); if (this._bootRouted) this.syncRepoSidebar(); });
+    this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); if (this._bootRouted) this.syncRepoSidebar(); this.readOwed(); });
+    this.wireToken();
+  },
+
+  // ── A token saved ─────────────────────────────────────────────────────────
+  // In This browser, in gh-auth's form or in another tab, which all say so
+  // (`web-tools:token-changed`). What was read without it, or refused with the last
+  // one, is read again, and the app is not reloaded: the edits on it would go.
+  // A view out of sight is taken down, so its next visit mounts it anew and reads as
+  // a reload would. One with words typed in it stays, as do the one on screen where the
+  // last token was good, and those that are mounted for good (Chats, the Stage). They
+  // run the re-reads they declare (kits/view-declarations.js) when next on screen, and
+  // what no such re-read covers is offered in a line over the view (`readOffer`).
+  tokenAt: 0,            // moves with the saved token, so that what asks hasToken() asks again
+  readOffer: [],         // the views the line stands over
+  _typedIn: new Set(),   // the views with words typed in them
+  _owedRead: new Set(),  // the views to read again when next on screen
+  wireToken(){
+    const typed = (e) => {
+      const el = e.target;
+      if (!el.matches?.('textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file])') && !el.isContentEditable) return;
+      if (!el.closest('aside, #repo, [x-data="fab()"], [data-slot=token-form]')) this._typedIn.add(this.view);
+    };
+    for (const on of ['input', 'keydown', 'paste']) window.addEventListener(on, typed, true);
+    window.addEventListener('web-tools:token-changed', () => { if (window.GH.token()) this.tokenSaved(); });
+  },
+  // The flags that say a view has been mounted (`mapSeen`), with the view of each. The
+  // estate's hosts views of its own, This browser checks the token itself, and Public
+  // browse uses none.
+  mountFlags(){
+    const of = { waitingSeen: 'calls', tokenUsageSeen: 'token-usage', docsListSeen: 'docs', docsDefaultSeen: 'docs', docsSectionSeen: 'docs' };
+    return Reflect.ownKeys(this).filter((k) => /Seen$/.test(k) && !['estateSeen', 'hereSeen', 'publicSeen', 'crumbMenuSeen'].includes(k)).map((k) => [k, of[k] || k.slice(0, -4)]);
+  },
+  mounted(view){ return this.mountFlags().filter(([k, v]) => v === view && this[k]).map(([k]) => k); },
+  tokenSaved(){
+    const good = this._authState === 'auth';
+    this.tokenAt++;
+    this.authFail = null;
+    this._owedRead = new Set(window.ViewDeclarations.all().filter((v) => v.refresh.length).map((v) => v.id));
+    for (const [flag, view] of this.mountFlags()) {
+      if (this[flag] && (view === this.view || this._typedIn.has(view))) { this._owedRead.add(view); continue; }
+      this[flag] = false;
+      if (!this.mounted(view).length) this._owedRead.delete(view);
+    }
+    this.signIn();
+    if (this.configErr) this.loadConfig();
+    this.readOwed(good || undefined);
+  },
+  // Who is signed in, asked at the start and again for a new token. It passes through
+  // 'public', so that what waits for 'auth' hears of the new token where the last one
+  // was good too.
+  async signIn(){
+    const rc = document.getElementById('repo')?.__repo;
+    if (!rc || !this._setup) return;
+    this._authState = 'public';
+    await rc.setup(Alpine.store('browser').gh, { quiet: true }).then(() => this.syncAuth()).catch((e) => console.warn('repo setup:', e?.message || e));
+  },
+  // `stay`: the view is not to be mounted anew unasked, nor is one with a deck over it.
+  readOwed(stay = !!window.swipeDeck?.stack?.length){
+    const view = this.view, flags = this.mounted(view);
+    if (!this._owedRead.delete(view)) return;
+    if (flags.length && !stay && !this._typedIn.has(view)) return this.reopen(view);
+    const all = window.ViewDeclarations.refreshes(view).filter((r) => r.kind === 're-read' || r.kind === 'retry'), own = all.filter((r) => !r.remounts);
+    for (const r of own) window.ViewDeclarations.run(r);
+    // Lists and Research hear of the sign-in themselves.
+    if (flags.length && !['lists', 'research'].includes(view) && (flags.length > 1 || !own.length || own.length < all.length)) this.readOffer = [...this.readOffer, view];
+  },
+  // The view mounted anew, where it stands.
+  reopen(view){
+    const flags = this.mounted(view), all = (on) => { for (const k of flags) this[k] = on; };
+    this.readOffer = this.readOffer.filter((v) => v !== view);
+    this._typedIn.delete(view);
+    all(false);
+    this.$nextTick(() => all(true));
   },
 
   syncRepoSidebar(){
@@ -2073,7 +2169,7 @@ function app(){
   checkTone(r){ return r.ok === false ? 'text-warning' : 'text-base-content/40'; },
   checkIcon(r){ return r.ok === false ? 'ph-warning-circle' : 'ph-question'; },
 
-  hasToken(){ return !!window.TOKEN && window.TOKEN !== '🎟️GitHubToken'; },
+  hasToken(){ void this.tokenAt; return !!window.TOKEN && window.TOKEN !== '🎟️GitHubToken'; },
   // The estate's sidebar and app views, from the registry's config cache
   // (state/configs.json): as this device last read it, and again whenever the page
   // has another copy (kits/state-files.js). Resolves once something is drawn or
@@ -2161,6 +2257,9 @@ function app(){
             order: Number.isFinite(pg.order) ? pg.order : 0,
             // Its name, where the manifest declares one: ?app=<slug>.
             slug: typeof pg.slug === 'string' ? pg.slug.trim() : '',
+            // Names it had before: an old ?app= link still opens it, and the
+            // address is then stamped with the slug above.
+            formerSlugs: (Array.isArray(pg.formerSlugs) ? pg.formerSlugs : []).filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean),
             // What the page is to show: home and web-tools promote one page and
             // differ in the payload it reads.
             query: t.query,
@@ -2368,7 +2467,7 @@ function app(){
     return gh;
   },
 
-  // How many calls wait on the owner: a listing of the store and a read per call, so it
+  // How many calls are open, as the Calls view's All counts them: a listing of the store and a read per call, so it
   // runs at boot. The Text collection's proposed edits are not counted.
   async loadWaitingCount(){
     if (!this.hasToken() || !window.UserCalls) { this.waitingCount = 0; return; }
@@ -2376,7 +2475,7 @@ function app(){
       const list = await window.UserCalls.list();
       await this.appViewsReady;   // the hide list comes with the sidebar
       const hidden = c => this.isRepoHidden(String(c.file || c.pr || '').split(/[@#:]/)[0]);
-      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && c.purpose !== 'consultation' && !hidden(c)).length, list.unread);
+      this.waitingCount = window.GH.atLeast(list.filter(c => c.open && !hidden(c)).length, list.unread);
     }
     catch (e) {
       this.waitingCount = '?';
@@ -2689,7 +2788,12 @@ function app(){
     this.view = 'landing';
     this.syncUrl();
   },
+  // Pages, Files and Atlas are views of their own, which the sidebar opens too:
+  // both menus go to the one address. The front page keeps Overview and App.
   goLandingTab(tab){
+    if (tab === 'pages') return this.goPages();
+    if (tab === 'files') return this.goFiles();
+    if (tab === 'atlas') return this.goAtlas();
     this.landingTab = tab;
     this.syncUrl();
   },
@@ -2807,22 +2911,24 @@ function app(){
   anchorMenu(ev, rows, opts = {}){
     const b = triggerOf(ev)?.getBoundingClientRect?.();
     if (!b) return null;
-    const w = opts.width || this.MENU_W;
+    const w = opts.width || this.MENU_W, cap = Math.round(innerHeight * 0.6);
     // How tall the panel will be, which decides the flip. A caller whose panel is not a
     // list of rows passes its own height.
     const h = opts.height
-      ? Math.min(opts.height, Math.round(innerHeight * 0.6))
-      : Math.min(rows * this.MENU_ROW + 8, Math.round(innerHeight * 0.6));
+      ? Math.min(opts.height, cap)
+      : Math.min(rows * this.MENU_ROW + 8, cap);
     if (opts.side === 'right' && b.right + 2 + w <= innerWidth - 8)
       return { x: b.right + 2, y: Math.max(8, Math.min(b.top, innerHeight - h - 8)) };
-    const below = innerHeight - b.bottom > h + 8;
-    const x = opts.align === 'left' ? b.left : b.right - w;
-    return {
-      x: Math.max(8, Math.min(x, innerWidth - w - 8)),
-      y: below ? b.bottom + 2 : Math.max(8, b.top - h - 2),
-    };
+    // Over the trigger it is held by its bottom edge, so a menu shorter than `h` still
+    // meets the trigger.
+    const p = window.PanelTip?.place(b, null, { width: w, height: h, maxHeight: cap, gutter: 8, gap: 2, align: opts.align === 'left' ? 'start' : 'end' })
+      || { left: b.left, top: b.bottom + 2 };
+    return { x: p.left, y: p.top, mh: p.maxHeight, ...(p.above ? { up: Math.round(innerHeight - b.top + 2) } : {}) };
   },
-  menuStyle(at){ return at ? 'left:' + at.x + 'px;top:' + at.y + 'px' : 'left:-9999px;top:-9999px'; },
+  menuStyle(at){
+    if (!at) return 'left:-9999px;top:-9999px';
+    return 'left:' + at.x + 'px;' + (at.up != null ? 'bottom:' + at.up + 'px' : 'top:' + at.y + 'px') + (at.mh ? ';max-height:' + at.mh + 'px' : '');
+  },
   closeRepoMenu(){ this.repoMenuAt = null; this.cancelMenuClose(); },
   // A click on a trigger whose menu is already showing puts it away, so the
   // same control both opens and dismisses. Matters most on desktop, where the
@@ -3050,6 +3156,10 @@ function app(){
         const tab = this.programTab !== PROGRAM_TABS[0] && this.programTab;
         put(p, { program: this.programName, tab, area: !tab && this.programArea, pick: this.programPick, board: !this.programPick && this.programBoard });
       } },
+    // Personas: one persona by its name, and its tab where that is not its first.
+    { key: 'personas',
+      open(u){ if (u.persona) this.goPersona(u.persona, u.tab); else { this.personaGroup = u.group || ''; this.goPersonas(u.item); } },
+      stamp(p){ put(p, this.personaName ? { persona: this.personaName, tab: this.personaTab } : { group: this.personaGroup, item: this.personaItem }); } },
     // The repo's Files view (alpineComponents/file-browser.js): `path` is the folder
     // the tree opens on, and `file` the open file, which routeFromUrl hands to
     // openFile.
@@ -3120,10 +3230,11 @@ function app(){
     // Rendered: each page or app view with the merged changes that reached it
     // and the walkthroughs that open on it, an Activity pill
     // (lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not
-    // the default By page, and `item` the open row's target.
+    // the default By page, and `item` the open row's target, or the page
+    // the Walkthroughs tab is narrowed to.
     { key: 'rendered', open(u){ this.goRendered({ tab: u.tab, item: u.item }); },
       stamp(p){
-        put(p, { tab: this.renderedTab, item: !this.renderedTab && this.renderedItem });
+        put(p, { tab: this.renderedTab, item: this.renderedItem });
       } },
     // App views, by the promoted page and not the open repository. ?app= takes a slug a
     // manifest declares, or `owner/repo[@ref]:path`; the five appRepo… keys, the older
@@ -3178,7 +3289,7 @@ function app(){
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'role', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched', 'in', 'watch', 'author', 'q', 'filter',
-              ...Object.keys(MAP_CTX_TAB), 'program', 'status', 'subject', 'area', 'board', 'pick', 'family',
+              ...Object.keys(MAP_CTX_TAB), 'program', 'persona', 'status', 'subject', 'area', 'board', 'pick', 'family',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -3189,6 +3300,9 @@ function app(){
   // on a restore there is nothing left to try and the landing is the answer.
   async routeFromUrl(url){
     if (!url) return false;
+    // An older link to an inquiry record's Markdown opens the record.
+    const inquiry = /\.md$/.test(url.file || '') && window.RepoAddress.inquiryAt({ repo: url.repo, ref: url.ref, path: url.file });
+    if (inquiry) url = { ...url, file: '', view: 'inquiries', item: inquiry };
     if (url.file) { await this.openFile(url.file, url.col && url.row ? { col: url.col, row: url.row } : null); return true; }
     const r = this.routeFor(url.view) || (url.repo ? this.routeFor('landing') : null);
     if (!r || (r.when && !r.when(url))) return false;
@@ -3597,23 +3711,24 @@ function app(){
   async ensureBrowser(repo, ref){
     repo = repo || this.DEFAULT_REPO;
     const ask = this._browserAsk = (this._browserAsk || 0) + 1;   // of two asked for at once, the later one opens
-    const gh = Alpine.store('browser').gh;
     const repoEl = document.getElementById('repo');
     if (!await waitFor(() => repoEl.__repo)) { notify('Repo component never mounted.'); return; }
     if (!this._setup){
       this._setup = true;
       const rc = repoEl.__repo;
-      const syncAuth = () => {
-        this._authState = rc.auth ? 'auth' : (rc.tokenExpired ? 'expired' : 'public');
-        this._authUser = rc.user || '';
-      };
-      this.$watch(() => rc.auth + '|' + rc.user + '|' + rc.tokenExpired, syncAuth);
-      rc.setup(gh, { quiet: true }).then(syncAuth).catch(e => console.warn('repo setup:', e?.message || e));
+      this.$watch(() => rc.auth + '|' + rc.user + '|' + rc.tokenExpired, () => this.syncAuth());
+      this.signIn();
     }
     if (Alpine.store('browser').repo !== repo || (ref && Alpine.store('browser').ref !== ref)){
       try { await repoEl.__repo.pickByName(repo, { ...(ref && { ref }), still: () => this._browserAsk === ask }); }
       catch(e){ notify(this.openRepoError(repo, e)); }
     }
+  },
+
+  syncAuth(){
+    const rc = document.getElementById('repo').__repo;
+    this._authState = rc.auth ? 'auth' : (rc.tokenExpired ? 'expired' : 'public');
+    this._authUser = rc.user || '';
   },
 
   // A file of the open repo, at the ref being browsed, in the Files view: the tree
@@ -3645,7 +3760,7 @@ function app(){
   },
 
   // The views the estate component draws, on one mount.
-  get isEstate(){ return ['stage', 'lists', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'props', 'calls', 'research', 'token-usage'].includes(this.view); },
+  get isEstate(){ return ['stage', 'lists', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'props', 'calls', 'research', 'token-usage', 'tending'].includes(this.view); },
   // The panes that fill the pane and scroll inside themselves, so the page must not and
   // the chain down to them needs a definite height. Here, since the two ancestors that
   // take the classes are this file's.
@@ -3699,8 +3814,8 @@ function app(){
       // One stop, named Stage, over the two things a surface is for, switched
       { view: 'stage',
         icon: 'ph-stack',        label: 'Stage',    go: () => this.stageFloor() },
-      // The Program view stays in the Map navigation group.
-      { view: 'map', views: ['map', 'program'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
+      // The Program and Personas views stay in the Map navigation group.
+      { view: 'map', views: ['map', 'program', 'personas'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
       // State: what the estate keeps derived, and how old each piece is. A
       // standing entry: the answer to "is what I am looking at current" has to be
       // reachable before you know you need it, which is the failure the four
@@ -4210,7 +4325,7 @@ function app(){
   // `repo` is a filter a Repos card or a branch row hands in, deliberately not
   // stamped: it narrows a reading, and a shared link should open the whole set.
   goTending(opts = {}){
-    this.tendingSeen = true; this.view = 'tending';
+    this.estateSeen = true; this.tendingSeen = true; this.view = 'tending';
     this.tendingTab = opts.tab === 'settled' ? 'settled' : '';
     this.tendingItem = opts.item || '';
     if ('repo' in opts) this.tendingRepo = opts.repo || '';
@@ -4224,9 +4339,28 @@ function app(){
     if (at || this.programName !== n || area) { this.programBoard = at?.board || ''; this.programPick = at?.pick || ''; }
     this.programName = n;
     tab = programTabOf(tab);
-    this.programTab = n && PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
+    // Kept with no program too, so the one picked from the list opens on it.
+    this.programTab = PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = n && !this.programTab && area ? String(area) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
+  },
+  // The Personas view, on one persona or, with no name, on all of them. A tab the
+  // persona lacks is drawn as its first (personas.js, tab).
+  goPersona(name, tab = ''){
+    this.personaName = String(name || '').trim();
+    this.personaTab = this.personaName && PERSONA_TABS.indexOf(tab) > 0 ? tab : '';
+    this.personasSeen = true; this.view = 'personas'; this.syncUrl();
+  },
+  // Every persona, with the one named picked.
+  goPersonas(item){
+    if (item) this.personaItem = String(item);
+    this.goPersona('');
+  },
+  setPersonaGroup(key){ this.pickIn('personas', 'personaGroup', key || ''); },
+  setPersonaItem(name){ if (name) this.pickIn('personas', 'personaItem', name); },
+  sidebarPersonaGo(name){
+    this.goPersona(name);
+    if (!this.wideViewport) this.sidebarOpen = false;
   },
   // The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while
   // it is open and dropped when it closes, as the branch takeover's &detail= is.
@@ -4570,19 +4704,6 @@ function app(){
     });
   },
 
-  // iOS Safari zooms a page when an input whose text is under 16px takes focus, and
-  // leaves it zoomed. maximum-scale=1 on the TOP document's viewport tag stops that,
-  // and iOS ignores it for pinch zoom. iOS only, since Android Chrome does honor it for
-  // a pinch (kits/annotate.js does the same for its note box).
-  guardFocusZoom(){
-    try {
-      const os = window.BrowserKind?.detect().os;
-      if (os !== 'iPhone' && os !== 'iPad') return;
-      const meta = window.top.document.querySelector('meta[name=viewport]');
-      if (meta && !/maximum-scale/.test(meta.content)) meta.content += ', maximum-scale=1';
-    } catch {}
-  },
-
   // Ctrl or Cmd+R reads the view's caches again, for a view whose caches the shell
   // keeps (VIEW_CACHES): one listing of state/ and any file that moved. A crawl, which
   // may write, is State's own Refresh and never this key. kits/view-declarations.js
@@ -4785,7 +4906,7 @@ function app(){
   // Alpine's first render.
   fullAppPending: namesFullApp(Object.fromEntries(new URLSearchParams(location.search))),
   saveFullAppHint(views){
-    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path, ...(v.slug ? [v.slug] : [])]);
+    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path, ...(v.slug ? [v.slug] : []), ...(v.formerSlugs || [])]);
     try { localStorage.setItem(FULL_APPS, JSON.stringify(names)); } catch {}
   },
   // The app views the crawl last resolved, kept in this browser so that the boot can
@@ -4793,7 +4914,7 @@ function app(){
   // resolves it to the same frame, which is kept. A stale one costs one frame.
   APP_VIEW_HINT: 'wt:appViews',
   saveAppViewHint(views){
-    const keep = ['repo', 'ref', 'path', 'declaredBy', 'label', 'baseLabel', 'icon', 'order', 'slug', 'query', 'key', 'fullApp'];
+    const keep = ['repo', 'ref', 'path', 'declaredBy', 'label', 'baseLabel', 'icon', 'order', 'slug', 'formerSlugs', 'query', 'key', 'fullApp'];
     const slim = views.map(v => Object.fromEntries(keep.filter(k => v[k] !== undefined).map(k => [k, v[k]])));
     try { localStorage.setItem(this.APP_VIEW_HINT, JSON.stringify(slim)); } catch {}
   },
@@ -4906,7 +5027,9 @@ function app(){
         // and the caller opens the dashboard. It may carry a ref, `<slug>@<ref>` or
         // `<slug>@<branch>@<commit>`, read by splitPin.
         const at = url.app.indexOf('@');
-        const v = views.find(v => v.slug === (at < 0 ? url.app : url.app.slice(0, at))) || null;
+        const name = at < 0 ? url.app : url.app.slice(0, at);
+        // A current name wins over another page's former one.
+        const v = views.find(v => v.slug === name) || views.find(v => (v.formerSlugs || []).includes(name)) || null;
         if (!v || at < 0) return v;
         const rest = url.app.slice(at + 1);
         const pin = window.RepoAddress ? window.RepoAddress.splitPin(rest) : { ref: rest };
@@ -5055,6 +5178,8 @@ function app(){
   // worked out once for a config, since a redraw of that list asks many times.
   get sidebarPrograms(){ return this.declaredIn('rows'); },
   get sidebarStanding(){ return this.declaredIn('standing'); },
+  // The cabinet members that have a session, for the sidebar's row of glyphs.
+  get sidebarCabinet(){ return this.sidebarStanding.filter(s => s.persona); },
   declaredIn(kind){
     const P = window.Programs, s = Alpine.store('browser');
     const config = P && (this.estateConfigs?.[P.HOME] || (s.repo === P.HOME ? s.config : null));

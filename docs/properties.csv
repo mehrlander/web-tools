@@ -21,6 +21,7 @@ harness,layer,computed,node/build/tools-index.mjs,value,column,yes,python;python
 harness,lines,computed,node/build/tools-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 harness,invocation,computed,node/build/tools-index.mjs,value,column,yes,,,value,"the route execution arrives on: pulled (npm:<script>, argv, imported, driver) or event-fired (env:build, git:<name>, session:SessionStart, hook:<event>, ci:<events>), with 'none found' the warning state"
 harness,callers,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"what runs the file: a harness file that imports it, runs it by path, runs its npm script or finds it through plugin_script; node/test/ when the suite imports it; a tracked .md that gives the command to run it. A file more than 40 others run lists their top folders instead"
+harness,loaded_by,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"the callers that only load the file for its functions, by an import or as a module found by path, and never start it"
 harness,emits,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,writes a file: a generator rather than a reader
 harness,named,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,its path or basename appears in tracked prose
 harness,tested,computed,node/build/tools-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ exercises it
@@ -35,7 +36,7 @@ commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs ar
 components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
 components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
 components,gloss,computed,node/build/components-index.mjs,counted,column,yes,,,value,"the first sentence of the component's own description property, or of its leading comment where it has none. Read rather than authored; blank where neither opens with a sentence"
-components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,file length
+components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,"the component's own lines: the whole file in lib/alpineComponents/, and the factory it names where a page or the shell defines it"
 components,routes,computed,node/build/components-index.mjs,value,column,yes,,,value,how many rows of docs/app-routes.csv name the file among their files
 components,views,computed,node/build/components-index.mjs,none,column,yes,,,value,"the keys of the docs/app-routes.csv rows that name the file, in that file's order; ?view=<key> opens each"
 components,leads,computed,node/build/components-index.mjs,none,column,yes,,,value,"the app views it draws whole: the keys of the docs/app-routes.csv rows where, of the components the row names, no other mounts this one"
@@ -57,9 +58,9 @@ components,tested,computed,node/build/components-index.mjs,value,column,yes,yes;
 kits,namespace,computed,node/build/kits-index.mjs,value,column,yes,,,value,"the public handle: the last window.<name> assignment in the file, which the shelf's shape rule makes the namespace. Blank is the warning state: a kit nothing can reach by name"
 kits,gloss,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the first sentence of the kit's own header comment, its filename prefix stripped. The header is the kit's authoritative doc, so this is read rather than authored; blank where the file opens with code, and blanks are counted rather than hidden"
 kits,lines,computed,node/build/kits-index.mjs,value,column,yes,,,value,file length
-kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,gh-boot.js loads it on every chain-boot page: a fact about what a page pays to start
+kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;app;no,,label,yes: gh-boot.js loads it on every chain-boot page; app: app/index.html loads it each time the app opens; no: on request
 kits,demo,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,lib/kits/demos/<name>.html exists
-kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name the kit by its load path; zero is the warning state"
+kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/, app/ and docs/prototypes/ name the kit by its load path; zero is the warning state"
 kits,used_by,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the files counted in users, `;`-joined: the pages and components that load the kit, which lib/kits/page-reach.js reads to place a kit's change"
 kits,tested,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ names it
 content,creation_mode,recorded,,none,column,yes,supplied;mechanical;human-authored;model-authored;hybrid-authored;mixed,,label,what the artifact IS epistemically; the portable content skill owns the convention
@@ -156,6 +157,7 @@ registries,gate,recorded,,value,column,yes,,,locator,the test that fails when th
 registries,key_primitive,recorded,,value,column,yes,id;locator,,label,the column primitive of the registry's key
 registries,title,recorded,,value,column,yes,,,value,display name
 registries,gloss,recorded,,value,column,yes,,,value,one line on what the registry is for
+registries,layer,recorded,,value,column,yes,software;deployment;operational,,label,The subject of the registry. A deployment registry can publish reusable definitions and resolve owner assignments privately.
 registries,renders_in,computed,node/build/registries-reach.mjs,counted,column,no,,,label,"the lib/, pages/ and app/ files naming the path in code; empty marks a registry no app surface reads"
 properties,mode,recorded,,value,column,yes,recorded;computed,,label,whether the value is authored or derived
 properties,deriver,recorded,,counted,column,yes,,,locator,"the script that computes the value, required when mode is computed"
@@ -209,20 +211,47 @@ cite-kinds,example,recorded,,value,column,yes,,,value,"an id in one of the kind'
 cite-kinds,gloss,recorded,,value,column,yes,,,value,what the kind cites and how its id is written
 idle-prod-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
 idle-prod-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that idle-prod.py fills"
+hook-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+hook-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that the hook fills"
+reading-column-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+reading-column-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that reading-column.py or its guard fills"
+session-detail-caption-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+session-detail-caption-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that session-detail-caption.py fills"
+session-dispatch-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+session-dispatch-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that session-dispatch.sh fills"
+standing-pass-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+standing-pass-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that standing-pass.py fills"
+standing-sessions-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+standing-sessions-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that standing-sessions.py fills"
+wake-quiet-hint-strings,when,recorded,,value,column,yes,,,value,the case in which the hook sends the string or the larger string it fills
+wake-quiet-hint-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that wake-quiet-hint.sh fills"
+in-flight-strings,when,recorded,,value,column,yes,,,value,the case in which the script prints the string or the larger string it fills
+in-flight-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that in-flight.py fills"
+showing-strings,when,recorded,,value,column,yes,,,value,the case in which the script prints the string or the larger string it fills
+showing-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that showing.py fills"
+user-call-strings,when,recorded,,value,column,yes,,,value,the case in which the script prints the string or the larger string it fills
+user-call-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that user-call.py fills"
+doc-hold-strings,when,recorded,,value,column,yes,,,value,the case in which the script prints the string or the larger string it fills
+doc-hold-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that doc-hold.py fills"
+agent-prompts-strings,when,recorded,,value,column,yes,,,value,the case in which the app sends the string and what stands beside it
+agent-prompts-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that the file that sends it fills"
+swarm-strings,when,recorded,,value,column,yes,,,value,the case in which the script writes the string and what stands beside it
+swarm-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that swarm.py or dome.py fills"
 run-methods,machines,recorded,,none,list,no,,machines,value,"the machines this method's script runs on, docs/machines.csv keys, where the machine decides what the script reaches; none for a script run in a browser page. An errand's run.venue must be one when the method lists any"
-run-methods,filed_by,recorded,,value,list,no,,writers,value,"the writers that file an errand of this method, docs/writers.csv keys: a Claude session for most methods, Codex or Gemini on the Lenovo for claude-errand. The harness map draws each errand route from a filer's machine to a machine the method runs on"
+run-methods,filed_by,recorded,,value,list,no,,writers,value,Supported writer keys for filing an errand of this method.
 run-methods,output_return,recorded,,value,column,yes,direct-to-clipboard;courier-message;report-pasted;job-log;self-filed,,value,how the script's output comes back; filled into run.outputReturn when a record omits it
 run-methods,rules,recorded,,value,list,no,,,value,"what a script written for this method must do; the contract a session writes the script to"
 run-methods,gloss,recorded,,value,column,yes,,,value,what a person does to run it
 writers,name,recorded,,value,column,yes,,,value,"the program, as a reader names it; never a person, who goes in kind"
 writers,kind,recorded,,value,column,yes,agent;process;person,,value,"who decided what a commit contains at the moment the commit was made: agent, a model writes the bytes, so a Claude Code session is an agent; process, code with no model deciding; person, you, through a program that only carries your edit. Not who authored the text, which the content registry's creation_mode records"
 writers,machine,recorded,,none,column,yes,,machines,value,"the machine the writer's code executes on, a docs/machines.csv key, which decides what it can reach: files, apps, the git credential, whether it is awake. For an agent it is where the harness runs, not the model. Blank for a page, which runs in whatever browser opens it"
-writers,credential,recorded,,value,column,yes,,credentials,label,"what the writer commits with, a docs/credentials.csv key"
+writers,credential,recorded,,none,column,yes,,credentials,label,"what the writer commits with, a docs/credentials.csv key"
 writers,model,recorded,,none,column,yes,claude;gemini;gpt,,value,the model an agent writer uses; blank for a process or a person
 writers,starts,recorded,,counted,list,no,,,value,"what starts it directly: a request from you, an event, or a schedule; blank where only another writer starts it"
 writers,started_by_writer,recorded,,none,list,no,,writers,value,"other writers that start this one, by their writer key"
 writers,polls,recorded,,none,column,yes,yes,,value,"yes where the writer finds its start by polling, so a schedule stands in for the event it waits for"
 writers,sets_on,recorded,,value,list,no,,,value,"where what it sets lands: a local copy, a working branch, or main directly"
+writers,branch,recorded,,none,list,no,,,value,"which branches it sets on, where one is a standing branch that no pull request merges: that one by name, and working where it sets a working branch too; blank where it sets only working branches"
 writers,mode,recorded,,value,list,no,,,value,"how it sets: replace a file, append a record, propose a branch, or merge one"
 writers,write_kind,recorded,,counted,list,no,,,value,the Writes view kinds its commits read as (lib/kits/write-kinds.js); blank where not yet measured
 writers,defined_in,recorded,,value,column,yes,,,locator,"the file that defines or documents it, a path here or owner/repo@ref:path"
@@ -233,9 +262,9 @@ machines,gloss,recorded,,value,column,yes,,,value,"what the machine is, in one l
 machines,reaches,recorded,,value,column,yes,,,value,"what work there can read and change; who works there, and what starts them, are docs/writers.csv's"
 machines,runners,recorded,,none,list,no,,,value,"the runners of scheduled tasks that run on this machine, as the runner column of web-tools-private's data/design/scheduled-tasks.csv names them, semicolon-separated; blank where no scheduled task runs. The Writers tab links the Scheduled tab from a machine that has one"
 credentials,label,recorded,,value,column,yes,,,value,the credential as a reader names it
-credentials,kind,recorded,,value,column,yes,,,label,"what sort of credential it is: an app installation, a personal access token, a git credential, a web session or a workflow token"
+credentials,kind,recorded,,value,column,yes,,,value,"the authentication method, such as a personal access token, a web session or a workflow token"
 credentials,held_at,recorded,,none,column,yes,,machines,label,"the machine that holds it, a docs/machines.csv key; blank for what a browser keeps, a token saved in it or a signed-in session, which each browser holds on its own"
-credentials,commits_as,recorded,,value,column,yes,,,label,"whose name a commit made with it carries"
+credentials,commits_as,recorded,,none,column,yes,,,label,"whose name a commit made with it carries"
 credentials,gloss,recorded,,value,column,yes,,,value,"what the credential is and who writes with it, in a sentence"
 direct-to-main,target_repo,recorded,,value,column,yes,,,value,"the repository whose main the process writes, by its name; all where every estate repository has the paths"
 direct-to-main,path_pattern,recorded,,value,list,no,,,value,"the paths the process owns on that main, as glob patterns, comma separated"
@@ -270,8 +299,10 @@ context-links,gloss,recorded,,value,column,yes,,,value,the condition and meaning
 context-topics,label,recorded,,value,column,yes,,,value,the topic as a reader would name it
 context-topics,verdict,recorded,,value,column,yes,layered;redundant;conflicting;transitional,,label,"whether the overlap is layered by design, redundant, conflicting, or transitional while a replacement lands"
 context-topics,gloss,recorded,,value,column,yes,,,value,"who says what about the topic, in a sentence or two"
+context-topics,sides,recorded,,none,column,yes,,,value,"on a conflicting topic, the sources that disagree: each `source id: what it says`, semicolon-separated; blank elsewhere"
 hook-events,phase,recorded,,value,column,yes,session;prompt;tool;agents,,label,"which part of a session the event belongs to: the session's own lifecycle, a prompt and its reply, a tool call, or subagents, teammates and tasks"
 hook-events,summary,recorded,,value,column,yes,,,value,"when the event fires, in the words of Claude Code's /hooks menu"
+hook-events,self_named,recorded,,value,column,yes,yes;no,,label,"whether the summary only says the event's name again, so the Events view keeps it for the tip on the name"
 hook-events,version,recorded,,value,column,yes,,,value,"the Claude Code release that added the event: the one whose changelog names it as added, or, where no line does, the first published package whose code names it. Code can precede the changelog line: the Agent SDK's types name Elicitation 13 releases before it"
 hook-events,released,recorded,,value,column,yes,,,value,"the date that release was published to npm, in UTC"
 hook-events,basis,recorded,,value,column,yes,changelog;package,,label,"how the release was found: a changelog line naming the event as added, or, where no line names it, the first published package whose code names it"
@@ -353,6 +384,7 @@ agents,model,recorded,,counted,column,yes,haiku;sonnet;opus;inherit;claude-fable
 agents,tools,recorded,,none,column,no,,,value,"the tools a definition is limited to, semicolon-separated, a COPY of its frontmatter held by the gate; blank on an inline reader, which runs with the tools of the agent type it is spawned as"
 agents,preloads,recorded,,none,column,no,,,value,"the skills a definition preloads at startup through its `skills` frontmatter, a COPY held by the gate; this is the agent's backing documentation"
 agents,memory,recorded,,none,column,yes,user;project;local,,label,"a definition's persistent memory scope, a COPY of its `memory` frontmatter: project keeps the memory folder in the repository, where it is reviewed and committed like any file; blank where the agent keeps none"
+agents,called_by,recorded,,none,column,no,,,value,"the skills whose text names the definition as the agent to run, semicolon-separated; the gate requires each to name it. Blank where no skill does, and on an inline reader, whose id gives its skill"
 agents,role,recorded,,value,column,yes,,,value,"what the agent does, in one or two sentences a reader can act on"
 peeves,name,recorded,,value,column,yes,,,value,"the peeve in a few words, the label a row shows before its statement is opened"
 peeves,area,recorded,,value,column,yes,writing;naming;chat-reply;questions;reporting;process;git-pr;page-design;code,,label,the kind of work the peeve is about
@@ -384,7 +416,7 @@ fab-signals,label,recorded,,value,column,yes,,,value,the signal's name as a read
 fab-signals,icon,recorded,,none,column,yes,,,value,"the glyph or badge mark: a Phosphor class, or the path of a drawn SVG; blank on a tint, which has no mark of its own"
 fab-signals,tone,recorded,,value,column,yes,primary;warning;error;info;success;accent;tint,,label,"the colour the signal is drawn in, or tint for a glyph that takes the FAB's current colour"
 fab-signals,when,recorded,,value,column,yes,,,value,"the condition that shows it, and what it outranks where two signals compete for one part"
-fab-signals,gloss,recorded,,value,column,yes,,,value,"what the signal means, for a reader who has not met it"
+fab-signals,gloss,recorded,,counted,column,yes,,,value,"what the signal means, for a reader who has not met it; blank where when says it"
 fab-signals,note,recorded,,none,column,yes,,,value,"what a tap on the FAB, or on the badge itself, does while the signal shows, where that differs from opening the FAB sidebar; blank where it does not"
 fab-signals,status,recorded,,value,column,yes,live;proposed,,label,"whether fab.js draws the signal today, which the gate checks, or the row describes a signal not yet built"
 formats,contract,recorded,,value,column,yes,,,locator,"the one file that defines the format: a path here, or owner/repo:path in another repository"
@@ -417,6 +449,7 @@ harness-tools,version,recorded,,counted,column,yes,,,value,"for Claude Code, the
 harness-tools,arrived,recorded,,counted,column,yes,,,value,"the date the tool arrived, by the basis given; blank where no source gives one"
 harness-tools,basis,recorded,,counted,column,yes,changelog;changelog-mention;release-notes;repo-history;first-use;docs-only,,label,how the arrival date was found
 harness-tools,evidence,recorded,,counted,column,yes,,,locator,"a link that shows the arrival date: a changelog, a release, a documentation page or a session record"
+harness-tools,not_offered,recorded,,counted,column,yes,,,value,"the date of a session checked for the tool that did not offer it; blank where it was offered or not checked"
 harness-tools,first_use,recorded,,counted,column,yes,,,value,the date of the earliest session record in web-tools-private sessions/ whose tools field counts a call to the tool
 harness-tools,first_use_session,recorded,,counted,column,yes,,,value,"that record's short id, which opens pages/session.html#id=<short>"
 harness-limits,subject,recorded,,value,column,yes,,,value,"the tool or layer the limit constrains: a tool name, the proxy, the GitHub proxy, the container or the harness"
@@ -479,15 +512,15 @@ view-models,on,computed,node/build/view-models.mjs,counted,column,yes,,,value,th
 view-models,cache,computed,node/build/view-models.mjs,counted,column,yes,,,value,a browser store that can serve the source without a fetch; blank where the declaration names none
 view-models,note,computed,node/build/view-models.mjs,counted,column,yes,,,value,a remark the declaration makes on the source; blank where none
 view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,the file that holds the declaration
-document-kinds,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this kind
-document-kinds,title,recorded,,value,column,yes,,,value,the kind as a reader sees it
-document-kinds,gloss,recorded,,value,column,yes,,,value,the sentence that defines the kind
-document-types,kind,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,document-kinds,label,"the kind the type belongs to, a row of document-kinds.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
-document-types,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the type has no kind to take it from"
-document-types,title,recorded,,value,column,yes,,,value,the type as a reader sees it
-document-types,gloss,recorded,,value,column,yes,,,value,"what one document of this type is, in a sentence"
-document-types,unit,recorded,,value,column,yes,file;folder;item,,label,what counts as one document of this type
-document-types,properties,recorded,,counted,list,no,,,value,the properties the type's contract or check asks of every document; blank where none is stated yet
-document-types,held_in,recorded,,counted,column,yes,front-matter;json;registry;body,,label,where the properties are kept; blank where none is stated yet
-document-types,contract,recorded,,counted,column,yes,,,locator,the document that states the type's form; blank where none does yet
-document-types,check,recorded,,counted,column,yes,,,locator,the script or test that reads a document of this type and reports a missing property; blank where none does yet
+document-families,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this family
+document-families,title,recorded,,value,column,yes,,,value,the family as a reader sees it
+document-families,gloss,recorded,,value,column,yes,,,value,the sentence that defines the family
+document-classes,family,recorded,,counted,column,yes,policy;resources;description;process;research;records;papers,document-families,label,"the family the class belongs to, a row of document-families.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
+document-classes,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the class has no family to take it from"
+document-classes,title,recorded,,value,column,yes,,,value,the class as a reader sees it
+document-classes,gloss,recorded,,value,column,yes,,,value,"what one document of this class is, in a sentence"
+document-classes,unit,recorded,,value,column,yes,file;folder;item,,label,what counts as one document of this class
+document-classes,properties,recorded,,counted,list,no,,,value,the properties the class's contract or check asks of every document; blank where none is stated yet
+document-classes,held_in,recorded,,counted,column,yes,front-matter;json;registry;body,,label,where the properties are kept; blank where none is stated yet
+document-classes,contract,recorded,,counted,column,yes,,,locator,the document that states the class's form; blank where none does yet
+document-classes,check,recorded,,counted,column,yes,,,locator,the script or test that reads a document of this class and reports a missing property; blank where none does yet

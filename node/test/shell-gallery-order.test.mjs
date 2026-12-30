@@ -154,3 +154,14 @@ test('a card opens its file at a branch with a slash in its name, and asks again
   await h.gallery.show(card, 'html');
   assert.equal(card.source, '<b>');
 });
+
+test('a search that finds nothing in the folder shown counts what the others hold', async () => {
+  const { gallery, win } = makeShell();
+  win.__app = appStub({});
+  const page = (label) => ({ label, title: label, note: '' });
+  gallery.groups = [{ top: 'main', items: [page('links')] }, { top: 'kit-demos', items: [page('wring'), page('wring two')] }];
+  gallery.filter = 'main'; gallery.q = 'wring';
+  assert.deepEqual([gallery.filteredGroups.length, gallery.elsewhere], [0, 2]);
+  gallery.filter = 'all';
+  assert.deepEqual([gallery.filteredGroups.length, gallery.elsewhere], [1, 0]);
+});

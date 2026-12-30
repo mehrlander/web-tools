@@ -92,6 +92,27 @@ test('a second visit asks for what merged since, in one search over every reposi
   assert.equal(asked(/\/files$/), 1, 'the new one\'s files alone');
 });
 
+test('a first visit asks one question for the repositories with few pull requests, and one for each with many', async () => {
+  const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 19) + 'Z', repo = (prReach) => ({ defaultBranch: 'main', openPRs: [], prReach });
+  const of = (name, n) => ({ ...merged(n), repository_url: 'https://api.github.com/repos/me/' + name });
+  github([], { '/search/issues': ({ query: { q } }) => (/ repo:me\/busy$/.test(q) ? { total_count: 1, items: [of('busy', 1)] } : /user:me /.test(q) ? { total_count: 3, items: [of('small', 2), of('old', 3), of('unlisted', 4)] } : 500) },
+    { 'state/activity.json': { repos: { 'me/busy': repo(day(3)), 'me/small': repo(''), 'me/old': repo(day(40)) } } });
+  d.openFloor('new');
+  await d.loadPages(true); await read();
+  assert.deepEqual(gh.requests.filter((r) => /search/.test(r.full)).map((r) => r.query.q.replace(/^.*merged:>=\S+ /, '')).sort(), ['repo:me/busy', 'user:me -repo:me/busy']);
+  assert.deepEqual([...d.pageRows].map((r) => r.repo + '#' + r.number).sort(), ['me/busy#1', 'me/old#3', 'me/small#2'], 'and none of a repository the cache does not cover');
+});
+
+test('a question for several repositories that fails names each of them', async () => {
+  const repo = { defaultBranch: 'main', openPRs: [], prReach: '' };
+  github([], { '/search/issues': ({ query: { q } }) => (/user:me$/.test(q) ? 500 : { total_count: 1, items: [merged(1)] }) },
+    { 'state/activity.json': { repos: { [HUB]: repo, 'me/a': repo, 'me/b': repo } } });
+  d.openFloor('new');
+  await d.loadPages(true); await read();
+  assert.match(d.pagesLeft.text, /: a, b$/);
+  assert.equal(d.pageRows.length, 1);
+});
+
 test('the next page shows the last list before the search answers', async () => {
   github([merged(500), merged(501)]);
   d.openFloor('new');

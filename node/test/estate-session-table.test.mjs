@@ -108,6 +108,17 @@ test('Discussion controls follow both of the Sessions Table\'s grains', () => {
   assert.equal(data.sessionDiscussionTab, true);
 });
 
+test('a phone\'s Table folds its chip rows behind Filter, and keeps a row whose filter is set', () => {
+  data.sessionTab = 'table';
+  assert.equal(data.tableFold(''), 'max-sm:hidden');
+  assert.equal(data.tableFold('web-tools'), '', 'a filter in force stays in sight');
+  data.tableFiltersOpen = true;
+  assert.equal(data.tableFold(''), '');
+  data.tableFiltersOpen = false;
+  data.sessionTab = 'list';
+  assert.equal(data.tableFold(''), '', 'Cards keeps its rows');
+});
+
 // Two sessions, one of them across two repos, so the pair grain is genuinely
 // wider than the session grain and the count has something to get wrong.
 const NOW = Date.now();
@@ -188,22 +199,25 @@ test('the pair grain fans a session out per repo-branch, and keeps a pair whose 
   assert.equal(unreached._branch, null);
 });
 
-test('the count names its unit, because a pair count read as a session count is wrong', () => {
+test('the count names its unit, and says nothing the lit chip already says', () => {
   data.sessionGrain = 'session';
   assert.equal(data.tableCount, '', 'under the cards no row is counted');
   data.sessionTab = data.branchTab = 'table';
-  assert.equal(data.tableCount, '2 sessions');
+  assert.equal(data.tableCount, '', 'the lit chip counts the whole set');
   data.sessionGrain = 'edge';
-  assert.equal(data.tableCount, '3 pairs');
+  assert.equal(data.tableCount, '3 rows');
   // Every unit's plural is declared, because unit + 's' shipped "149 branchs".
   useGrain('branch');
-  assert.equal(data.tableCount, '1 branch');
+  assert.equal(data.tableCount, '');
+  Object.assign(data, { openRepoFilter: data.openRepos[0].repo, openAssistantFilter: data.openAssistants[0].key });
+  assert.equal(data.tableCount, '1 branch', 'no chip counts a repo and an assistant together');
+  Object.assign(data, { openRepoFilter: '', openAssistantFilter: '' });
   assert.match(data.GRAINS.map(g => g.units).join(' '), /branches/);
   // A narrowed table says how many of how many, in the same unit.
   useGrain('edge');
   data.tabulator = {};
   data.tableShown = 1;
-  assert.equal(data.tableCount, '1 of 3 pairs');
+  assert.equal(data.tableCount, '1 of 3 rows');
   data.tabulator = null;
   data.tableShown = 0;
   data.sessionGrain = 'session';
@@ -431,6 +445,8 @@ test('a repo is a glyph it declares, and the tap that names it is not a navigati
   const tap = (sel) => on.rowClick({ target: box.querySelector(sel) }, { getData: () => ({ id: 'aaa11111' }) });
   try {
     await data.mountTable();
+    const deps = window.Alpine.reactive({ table: data.tabulator });
+    assert.equal(deps.table, window.Alpine.raw(data.tabulator), 'the table stays out of the proxy, so a scroll does not feed it again');
     tap('[data-title-tip]');
     assert.deepEqual(opened, []);
     tap('b');
@@ -461,17 +477,15 @@ test('a repo\'s tone colours its mark, and the table\'s state colour replaces it
   assert.equal(data.repoIcon('shortcut-tools'), 'ph-lightning', 'the glyph alone, for a header that takes a class');
 });
 
-test('past four repos the overflow is counted, not clipped', () => {
-  // The 95th percentile is 4 repos and the maximum is 7. Sizing for 7 spends
-  // 60px of every row on 3% of them; clipping silently would make the cell lie
-  // about what a session touched.
-  const cell = data.repoIconCell('a b c d e f');
+test('past six repos the overflow is counted, not clipped', () => {
+  // Clipping silently would make the cell lie about what a session touched.
+  const cell = data.repoIconCell('a b c d e f g h');
   // These repos declare no mark and have no parent, so each is its first
   // letter in a dashed ring (repoMarkHtml).
-  assert.equal((cell.match(/border-dashed/g) || []).length, 4, 'four marks drawn');
+  assert.equal((cell.match(/border-dashed/g) || []).length, 6, 'six marks drawn');
   assert.match(cell, />\+2</, 'and the rest counted');
-  assert.match(cell, /data-title-tip="e, f"/, 'the counter names who it stands for');
-  assert.ok(!data.repoIconCell('a b c d').includes('+'), 'exactly four needs no counter');
+  assert.match(cell, /data-title-tip="g, h"/, 'the counter names who it stands for');
+  assert.ok(!data.repoIconCell('a b c d e f').includes('+'), 'exactly six needs no counter');
 });
 
 test('duration magnitude is quantized to five bands, and the bands are the distribution\'s', () => {
@@ -691,7 +705,7 @@ test('the name cell marks a launched session, and only a launched one', () => {
     const marked = name(cell(launched, title));
     assert.match(marked, /data-session-launched-mark/);
     assert.match(marked, /ph-robot/);
-    assert.match(marked, /data-title-tip="Launched by another Claude session"/);
+    assert.match(marked, /data-title-tip="Started by another session"/);
     assert.doesNotMatch(name(cell(own, title)), /ph-robot/, 'an owner session is not marked');
   }
   assert.ok(name(cell(launched, '')).includes('bot00001'), 'an unnamed row still shows its id');
@@ -908,12 +922,14 @@ test('each table draws its rows in words, and a tap on a row, a count or a badge
 
 // DrawnTable with the three things a reader changes in Tabulator: which columns
 // show, what a header filter leaves, and the rows themselves. Like Tabulator it
-// sends dataFiltered while the rows the last pass left are still the active ones.
+// sends dataFiltered while the rows the last pass left are still the active ones,
+// and hands over the rows this pass leaves.
 class LiveTable extends DrawnTable {
   constructor(host, opts) { super(host, opts); LiveTable.last = this; LiveTable.building++; setTimeout(() => LiveTable.building--); this.typed = {}; this.left = opts.data; }
   redrawn() {
-    this.on_.dataFiltered?.();
-    this.left = this.opts.data.filter((d) => this.opts.columns.every((c) => !this.typed[c.field] || c.headerFilterFunc(this.typed[c.field], d[c.field], d)));
+    const left = this.opts.data.filter((d) => this.opts.columns.every((c) => !this.typed[c.field] || c.headerFilterFunc(this.typed[c.field], d[c.field], d)));
+    this.on_.dataFiltered?.([], left);
+    this.left = left;
     new DrawnTable(this.host, { ...this.opts, data: this.left }).on_ = { rowClick: this.on_.rowClick };
   }
   type(field, term) { this.typed[field] = term; this.redrawn(); }
@@ -959,11 +975,11 @@ test('a column ticked in the menu shows, and unticked goes', () => onLiveTable('
 test('the count beside the table follows rows that land, and a tap lists what a filter left', () =>
   onLiveTable('session', SESSIONS, async ({ opened, controls, table, rows }) => {
     const counts = (words) => until(() => readerSees(controls).split('\n').at(-1) === words, words);
-    await counts('2 sessions');
     data.sessionRows_ = [...SESSIONS, { ...SESSIONS[1], id: 'ccc33333', failures: 0 }];
-    await counts('3 sessions');
+    await until(() => rows().length === 3, 'the third session');
     table.type('failures', '3');
     assert.equal(rows().length, 1);
+    await counts('1 of 3 sessions');
     rows()[0].click();
     assert.deepEqual(opened, ['session bbb22222 of bbb22222']);
   }));
@@ -992,4 +1008,22 @@ test('work on the default branch is said to be on it, whatever that branch is ca
   return onLiveTable('session', [{ ...SESSIONS[0], repos: [{ name: 'web-tools', branch: 'trunk', lines: 3 }], branches: ['trunk'] }], async ({ host }) => {
     assert.equal(host.querySelector('[data-field="repos"] [data-title-tip]').dataset.titleTip, 'web-tools: committed straight to the default branch');
   });
+});
+
+test('a session\'s Repos cell holds what the chips count it under, and its mark speaks for every branch there', () => {
+  const was = data.activity;
+  data.activity = { 'me/web-tools': { defaultBranch: 'main', prReach: '',
+    openPRs: [{ head: 'claude/live', draft: false }], branchPRs: [{ head: 'claude/done', state: 'merged' }] } };
+  const kid = (name, pr) => ({ repo: 'me/web-tools', name, ...pr });
+  const node = { row: { id: 'x', repos: [] }, children: [kid('claude/live', { pr: { draft: false } }), kid('claude/done', { prLast: { state: 'merged' } })] };
+  const row = data.recordGrainRow(node);
+  assert.equal(row.repos, 'web-tools', 'the record names none, its branches live in one');
+  assert.match(data.repoIconCell(row.repos, row), /data-title-tip="web-tools: 2 branches: 1 open, 1 merged"/);
+  assert.equal(data.repoEntryState('web-tools', 'HEAD', '2026-09-01T00:00:00Z'), 'nobranch', 'a detached checkout is on no branch');
+  data.activity = was; data._activityRev++;
+});
+
+test('Last gives an age inside the last day and a date before it', () => {
+  assert.equal(data.lastText(new Date(Date.now() - 41 * 6e4).toISOString()), '41m');
+  assert.equal(data.lastText('2026-09-08T14:03:00Z'), '9/08');
 });

@@ -20,6 +20,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pageShot } from '../build/shot-store.mjs';
+import { findRepositoryCheckout } from '../workspace-paths.mjs';
 
 export const PHONE = { width: 390, height: 844 };
 
@@ -126,19 +127,19 @@ async function probePixels([before, after]) {
 }
 
 // The stored thumbnail a page's shot is compared with: the page's shot in
-// web-tools-private's thumbs/, beside this checkout, as node/build/pages-shots.mjs
-// names it (node/build/shot-store.mjs). With no store beside the checkout, as in
+// web-tools-private's thumbs/, where node/build/pages-shots.mjs writes it
+// (node/build/shot-store.mjs). With no checkout of the store, as in
 // CI, there is none to compare with.
 export function thumbFor(repoRoot, pagePath) {
   const rel = pagePath.split(path.sep).join('/');
   if (!/^(pages\/|lib\/kits\/demos\/|skills\/[^/]+\/demo\.html$)/.test(rel)) return null;
-  const fp = path.join(repoRoot, '..', 'web-tools-private', pageShot(rel));
-  return existsSync(fp) ? fp : null;
+  const store = findRepositoryCheckout(repoRoot, 'web-tools-private'), fp = store && path.join(store, pageShot(rel));
+  return fp && existsSync(fp) ? fp : null;
 }
 
 // Desktop first, on the page as shot; then the phone width, with its own PNG;
 // then the viewport is put back so a caller's later steps see what they expect.
-export async function measure(page, { repoRoot, pagePath, pngPath, phonePng }) {
+export async function measure(page, { repoRoot, pagePath, pngPath, phonePng, style }) {
   const t0 = Date.now();
   const desktop = await page.evaluate(probeDom);
   const thumb = thumbFor(repoRoot, pagePath);
@@ -152,7 +153,7 @@ export async function measure(page, { repoRoot, pagePath, pngPath, phonePng }) {
   await page.setViewportSize(PHONE);
   await page.waitForTimeout(400);
   const phone = await page.evaluate(probeDom);
-  if (phonePng) await page.screenshot({ path: phonePng });
+  if (phonePng) await page.screenshot({ path: phonePng, style });
   await page.setViewportSize(vp);
   return { page: pagePath, viewport: vp, desktop, phone, pixels, ms: Date.now() - t0 };
 }

@@ -30,6 +30,7 @@ import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import { MAP_FILES } from './map-source.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
 // A declaration outside web-tools-private is ignored with one console warning
@@ -178,7 +179,7 @@ const csvs = {
 // one another program's.
 const inq = (id, title, status, program) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n\n# ${title}\n`;
 const inquiries = { 'a.md': inq('a', 'A', 'draft', 'surfacing'), 'b.md': inq('b', 'B', 'closed', 'surfacing'),
-  'c.md': inq('c', 'C', 'open', 'app'), 'e.md': inq('e', 'Draft the page', 'open', 'surfacing') };
+  'c.md': inq('c', 'C', 'open', 'app'), 'e.json': print(toData(inq('e', 'Draft the page', 'open', 'surfacing'))) };
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
@@ -217,6 +218,7 @@ window.GH = class {
       return Object.keys(inquiries).map(name => ({ type: 'file', name }));
     const e = new Error('Not found'); e.status = 404; throw e;
   }
+  async textAt(file){ return (await this.get(file)).text; }
   async get(file, opts){
     asked.push({ ...this.opts, file, cache: opts?.cache });
     if (file.startsWith('inquiries/') && this.opts.repo === 'mehrlander/web-tools-private' && inquiries[file.slice(10)])
@@ -513,6 +515,7 @@ test('a program\'s colour is its drawn mark\'s first fill, read with its icon', 
   window.Programs.color(p);
   for (let i = 0; i < 10 && !window.Programs.color(p); i++) await tick();
   assert.equal(window.Programs.color(p), '#0891b2');
+  assert.ok(window.Programs.iconSrc({ ...p, ref: '' }), 'and one named with no ref is the same file, read once');
   assert.equal(window.Programs.color({ repo: hub, icon: 'ph-gauge', iconFile: '' }), '', 'a glyph has none');
   assert.equal(data.programColor({ repo: hub, iconFile: '' }), 'var(--color-primary)', 'and the view falls back to primary');
   assert.equal(el.querySelector('[data-program-areas]').style.getPropertyValue('--program'), 'var(--color-primary)',
@@ -1119,7 +1122,8 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.match(top.textContent, /Both files at once/);
   assert.doesNotMatch(top.textContent, /Body/, 'the subject line only');
   assert.equal(top.querySelector('a').getAttribute('href'), 'https://github.com/' + hub + '/commit/c3c3c3c3c3');
-  assert.equal(top.querySelector('a').textContent, 'c3c3c3c');
+  assert.equal(top.querySelector('a').textContent, 'Both files at once', 'the subject opens the commit');
+  assert.equal(top.querySelector('[data-part="meta"]').textContent, 'c3c3c3c');
   assert.deepEqual([...data.commitsOf(p).rows[0].paths], ['docs/CONVERSATION.md', 'python/showing.py']);
   const reads = asked.filter(a => a.file.startsWith('commits?') && !new URLSearchParams(a.file.slice(8)).get('since'));
   assert.ok(reads.length && reads.every(a => a.repo === hub && new URLSearchParams(a.file.slice(8)).get('per_page') === '5'),
@@ -1132,7 +1136,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   const tasks = [...page.querySelectorAll('[data-program-task]')];
   assert.deepEqual(tasks.map(t => t.querySelector('a').textContent), ['Draft the page', 'A'], 'titles, open first');
   assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
-  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.md'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
+  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.json'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
   assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'),
     'https://mehrlander.github.io/web-tools/app/?use=codex/program-preview&view=inquiries&program=surfacing', 'in the version this page runs at');
 
@@ -1376,6 +1380,25 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   assert.equal(data.measureDayLast(m, 'wall_s'), '200');
   assert.deepEqual(plain(v.latest.rows), [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']]);
   delete data.measureData[m]; delete data.measureValue[m];
+});
+
+test('a daily series holding an incomplete run draws it, with no figure for what is unknown', async () => {
+  const { dailyFromRecords } = await import('../testing/daily.mjs');
+  const m = 'owner/private@background:data/tests/daily.json', plain = x => JSON.parse(JSON.stringify(x));
+  const row = (n, complete = true) => ({ path: `node/test/${n}.test.mjs`, complete, exit_code: complete ? 0 : null, elapsed_ms: complete ? 100 : null });
+  const run = (id, day, more) => ({ schema: 'web-tools-test-run/1', mode: 'full', complete: true, exit_code: 0, run: { id, attempt: '1' },
+    finished_at: `2026-11-${day}T10:00:00.000Z`, wall_ms: 200000, sum_process_wall_ms: 400000, tests: [row('a'), row('b')], ...more });
+  const short = { complete: false, sum_process_wall_ms: 100, tests: [row('a'), row('b', false)] };
+  data.measureData[m] = { state: 'ok', authed: true, data: plain(dailyFromRecords([run('1', 23), run('2', 24, short), run('3', 25, { ...short, exit_code: 1 })])) };
+  try {
+    assert.deepEqual(plain(data.measureWeeks(m)[0].counts), { passed: 2, failed: 1 });
+    data.measureValue[m] = 'process_s';
+    assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])), [['2026-11-23', 400, 100], ['2026-11-24', null, 0], ['2026-11-25', null, 0]]);
+    data.measureValue[m] = 'wall_s';
+    assert.deepEqual(plain(data.measureDays(m).map(d => d.n)), [200, 200, null]);
+    const latest = Object.fromEntries(plain(data.measureView(m).latest.rows));
+    assert.deepEqual([latest['Accumulated process time'], latest['Failing files'], latest['Worker observations']], ['unknown', 'unknown', 'incomplete']);
+  } finally { delete data.measureData[m]; delete data.measureValue[m]; }
 });
 
 test('a measure with only per-day figures draws a bar a day, in the tab and on a tile', () => {

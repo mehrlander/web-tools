@@ -22,9 +22,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import * as acorn from 'acorn';
 import { JSDOM } from 'jsdom';
 import { repoRoot as ROOT } from '../repo-root.mjs';
-import { until } from './bootstrap.mjs';
+import { py } from './python.mjs';
+import { fakeClock, fakeLayout, tick, until } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
 const stubs = fs.readdirSync(path.join(ROOT, 'userscripts'))
@@ -161,7 +163,7 @@ test('launcher body includes the swipe deck and artifact definitions, and no err
     root.querySelector('.more-btn').click();
     assert.equal(menu.hidden, false, 'the three dots open the one menu');
     assert.ok(root.querySelector('.more-btn svg'));
-    assert.deepEqual([...menu.children].map((c) => c.className.replace('head-menu-row ', '')), ['btn-recapture', 'btn-merge', 'btn-store', 'btn-stage'],
+    assert.deepEqual([...menu.children].map((c) => c.className.match(/btn-\w+/)[0]), ['btn-recapture', 'btn-merge', 'btn-store', 'btn-stage'],
       'Paste, Read aloud and Details are not repeated in it');
     assert.equal(root.querySelector('.head-intro'), null, 'the old button row is gone');
 
@@ -244,14 +246,22 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
   }
 });
 
+// The launcher's shadow root is closed, so a page cannot read it. The test keeps
+// what attachShadow gave the launcher.
+const launcherRoots = new WeakMap();
+
 // A page with what jsdom lacks, for the launcher to run in.
 function launcherPage(html, { url, fetch, autoCheck }) {
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
-  window.CSSStyleSheet = class { replaceSync() {} };
-  window.HTMLElement.prototype.setPointerCapture = () => {};
-  window.Element.prototype.scrollTo = () => {};
-  window.HTMLElement.prototype.scrollTo = () => {};
+  window.CSSStyleSheet = class { replaceSync(css) { window.sheet = css; } };
+  fakeLayout(window);
+  const attach = window.Element.prototype.attachShadow;
+  window.Element.prototype.attachShadow = function (init) {
+    const root = attach.call(this, init);
+    launcherRoots.set(this, root);
+    return root;
+  };
   window.requestAnimationFrame = () => 0;
   window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
   window.fetch = fetch || (async () => ({ ok: false, status: 404, text: async () => '' }));
@@ -261,7 +271,7 @@ function launcherPage(html, { url, fetch, autoCheck }) {
 
 // Tap the launcher's button; its shadow root, or null where none is mounted.
 function openDrawer(window) {
-  const root = window.document.getElementById('wt-launcher')?.shadowRoot ?? null;
+  const root = launcherRoots.get(window.document.getElementById('wt-launcher')) ?? null;
   const btn = root?.querySelector('.btn');
   btn?.dispatchEvent(Object.assign(new window.Event('pointerdown'), { clientX: 10, clientY: 10, pointerId: 1 }));
   btn?.dispatchEvent(new window.Event('pointerup'));
@@ -626,9 +636,8 @@ test('Bridge visit registration reaches Web Tools through closure GM without a s
     await flush();
     assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
     assert.equal(offSiteMount.window.document.documentElement.getAttribute('data-wt-bridge-registered-url'), null, 'ordinary third-party pages do not receive a registration attribute');
-    const trioLinks = Array.from(offSiteMount.root.querySelectorAll('.dock-trio .dock-link'));
-    assert.equal(trioLinks.length, 3, 'all three AI tools must render as labeled dock-link tiles');
-    assert.deepEqual(trioLinks.map(el => el.querySelector('span')?.textContent), ['Claude Code', 'Codex', 'Gemini']);
+    const dock = Array.from(offSiteMount.root.querySelectorAll('.dock .dock-link'));
+    assert.deepEqual(dock.map(el => el.querySelector('span')?.textContent), ['Tools', 'Bridge', 'Antigravity', 'Claude Code', 'Codex', 'Gemini'], 'every link wears its name');
   } finally {
     offSiteMount.dom.window.close();
   }
@@ -796,9 +805,10 @@ test('sidebar update banner prompts one-tap wrapper reinstall when real GM bridg
   }
 });
 
+const stubSrc = fs.readFileSync(path.join(ROOT, 'userscripts', 'launcher.user.js'), 'utf8');
+const stubExpr = stubSrc.slice(stubSrc.indexOf('(async () =>')).replace(/;\s*$/, '');
+
 async function runRealStubInJsdom(html, { url = 'https://example.test/article', gmStore = new Map(), cspEvalBlock = false, fetch = null, autoCheck = false } = {}) {
-  const stubSrc = fs.readFileSync(path.join(ROOT, 'userscripts', 'launcher.user.js'), 'utf8');
-  const stubExpr = stubSrc.slice(stubSrc.indexOf('(async () =>')).replace(/;\s*$/, '');
   const dom = launcherPage(html, { url, fetch, autoCheck });
   const { window } = dom;
   const ctx = dom.getInternalVMContext();
@@ -808,7 +818,7 @@ async function runRealStubInJsdom(html, { url = 'https://example.test/article', 
   const closureGm = {
     getValue: async k => (gmStore.has(k) ? gmStore.get(k) : null),
     setValue: async (k, v) => { gmStore.set(k, v); },
-    xmlHttpRequest: req => fetch?.().then(async r => req.onload({ status: r.status, responseText: await r.text() })),
+    xmlHttpRequest: req => fetch?.(req.url).then(async r => req.onload({ status: r.status, responseText: await r.text() })),
   };
   const fnCtor = cspEvalBlock
     ? function BlockedFunction() {
@@ -886,3 +896,885 @@ test('real generated launcher.user.js stub passes closure GM across fresh instal
     cspMount.dom.window.close();
   }
 });
+
+test('a stub is pinned to main unless a branch is named', () => {
+  const [ref] = py('python/userscript-stub.py', `
+import pathlib, re, shutil, tempfile
+at = pathlib.Path(tempfile.mkdtemp())
+(at / 'userscripts/lib').mkdir(parents=True); (at / 'bookmarklets').mkdir()
+(at / 'userscripts/lib/demo.js').write_text("const BUILD = 'x';\\nconst REF = 'x';\\nwindow.wtDemo = 1;\\n")
+m.ROOT = at
+sys.argv = ['x', 'demo', '--name', 'n', '--description', 'd', '--match', '*']
+m.main()
+got = re.findall(r"REF = '(.*)'", (at / 'userscripts/lib/demo.js').read_text())
+shutil.rmtree(at)
+got`);
+  assert.equal(ref, 'main');
+});
+
+const ARTICLE = '<!doctype html><html><head><title>Article</title></head><body><p>Article</p></body></html>';
+const FAR = '2099-01-01T00:00:00Z';
+const bodyOf = (build, text = LAUNCHER) => text.replace(STAMP, `const BUILD = '${build}';`);
+// GitHub, with one build published: `body` is what its launcher.js holds.
+const publishes = (build, body) => {
+  const asked = [];
+  const fetch = async url => {
+    asked.push(String(url));
+    return { ok: true, status: 200, text: async () => /builds\.json/.test(url) ? JSON.stringify({ launcher: { build, built: FAR } }) : body };
+  };
+  return Object.assign(fetch, { bodies: () => asked.filter(u => /lib\/launcher\.js/.test(u)).length, asked });
+};
+
+test('a stored build that throws as it mounts leaves the installed launcher, and its repair still arrives', async () => {
+  const gmStore = new Map([['wt_launcher_code', 'window.wtLauncher = () => { throw new Error("broken at mount"); };'],
+    ['wt_launcher_build', 'badbad1'], ['wt_launcher_built', '2098-01-01T00:00:00Z']]);
+  const repaired = bodyOf('eeeeeee');
+  const { dom, root } = await runRealStubInJsdom(ARTICLE, { gmStore, fetch: publishes('eeeeeee', repaired) });
+  try {
+    assert.ok(root, 'the copy the stub came with is on the page');
+    await until(() => gmStore.get('wt_launcher_build') === 'eeeeeee', 'the repaired build');
+    assert.equal(gmStore.get('wt_launcher_code'), repaired);
+  } finally { dom.window.close(); }
+});
+
+// A stub installed before 2026-12-27 calls the body with nothing round it, so
+// the body answers for its own mistakes.
+test('the body lets no throw out, and starts the copy it replaced', async () => {
+  const dom = launcherPage(ARTICLE, { url: 'https://example.test/article' });
+  const { window } = dom;
+  const ctx = dom.getInternalVMContext();
+  const gmStore = new Map();
+  const gm = { getValue: async k => gmStore.get(k) ?? null, setValue: async (k, v) => { gmStore.set(k, v); } };
+  try {
+    LAUNCHER_SCRIPT.runInContext(ctx);
+    window.Function(bodyOf('badbad1').replace("const ID = 'wt-launcher';", "throw new Error('broken at https://box.fixture.ts.net/now');"))();
+    window.wtLauncher({ gm });
+    assert.ok(window.document.getElementById('wt-launcher'), 'the older copy is on the page');
+    const [kept] = await until(() => JSON.parse(gmStore.get('wt_launcher_failures') || 'null'), 'the failure to be kept');
+    assert.equal(kept.build, 'badbad1');
+    assert.equal(kept.why, 'broken at (address)', 'no address goes into the record');
+  } finally { window.close(); }
+});
+
+test('the stub stores a body only under its own build, and does nothing in a frame', async () => {
+  const gmStore = new Map();
+  const fetch = publishes('eeeeeee', LAUNCHER);
+  const { dom } = await runRealStubInJsdom(ARTICLE, { gmStore, fetch });
+  try {
+    await until(() => fetch.bodies() === 1, 'the file to be read');
+    await tick();
+    assert.equal(gmStore.has('wt_launcher_code'), false, 'an old body is not kept under the new name');
+  } finally { dom.window.close(); }
+
+  const calls = [];
+  const gm = { getValue: async k => { calls.push(k); }, setValue: async k => { calls.push(k); }, xmlHttpRequest: q => { calls.push(q.url); } };
+  await vm.runInNewContext(`(GM, window) => (${stubExpr})`)(gm, { top: 1, self: 2, wtLauncher: () => { calls.push('mounted'); } });
+  assert.deepEqual(calls, []);
+});
+
+test('the update check says how it ended, and asks for a build once', async () => {
+  const mountWith = (store, xhr) => mountLauncherInJsdom(ARTICLE, { passGmArg: true, gmStore: store, xhr });
+  const answer = (fetch) => req => { fetch(req.url).then(async r => req.onload({ status: r.status, responseText: await r.text() })); };
+  const check = async root => {
+    root.querySelector('[data-menu-update]').click();
+    await until(() => !root.querySelector('[data-menu-update]').disabled, 'the check to end');
+    return [root.querySelector('.head-sub-host').textContent, root.querySelector('[data-menu-update]').textContent];
+  };
+
+  let store = new Map(), away = mountWith(store, req => req.onload({ status: 500, responseText: '' }));
+  try {
+    assert.deepEqual(await check(away.root), ['Check failed (HTTP 500)', 'Check failed (HTTP 500)']);
+    await until(() => store.has('wt_launcher_failures'), 'the failure to be kept');
+  } finally { away.dom.window.close(); }
+
+  away = mountWith(new Map(), req => req.onload({ status: 200, responseText: '{"other":{"build":"1234567"}}' }));
+  try { assert.match((await check(away.root))[0], /^Check failed \(the list of builds has no launcher row\)$/); } finally { away.dom.window.close(); }
+
+  // A newer build is read once, then waits for a reload.
+  store = new Map();
+  let fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
+  away = mountWith(store, answer(fetch));
+  try {
+    for (let i = 0; i < 3; i++) assert.match((await check(away.root))[0], /Build eeeeeee ready/);
+    assert.equal(fetch.bodies(), 1);
+  } finally { away.dom.window.close(); }
+
+  // An old body that an earlier updater kept under the new name is replaced.
+  store = new Map([['wt_launcher_code', LAUNCHER], ['wt_launcher_build', 'eeeeeee']]);
+  fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
+  away = mountWith(store, answer(fetch));
+  try {
+    assert.match((await check(away.root))[0], /ready/);
+    assert.equal(store.get('wt_launcher_code'), bodyOf('eeeeeee'));
+  } finally { away.dom.window.close(); }
+
+  // The build was in the store before this page and did not run: a reload will not help.
+  store = new Map([['wt_launcher_code', bodyOf('eeeeeee')], ['wt_launcher_build', 'eeeeeee']]);
+  fetch = publishes('eeeeeee', bodyOf('eeeeeee'));
+  away = mountWith(store, answer(fetch));
+  try {
+    await check(away.root);
+    assert.match(away.root.querySelector('.stale').textContent, /installed build · Reinstall for build eeeeeee/);
+    assert.equal(fetch.bodies(), 0);
+  } finally { away.dom.window.close(); }
+});
+
+test('the bookmarklet is not told to update a wrapper it does not have', async () => {
+  const currentBuild = LAUNCHER.match(STAMP)[1];
+  const { dom, root } = mountLauncherInJsdom(ARTICLE.replace('</body>', '<script src="https://mehrlander.github.io/web-tools/userscripts/lib/launcher.js"></script></body>'), {
+    fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ launcher: { build: currentBuild } }) }),
+  });
+  try {
+    root.querySelector('[data-menu-update]').click();
+    await until(() => /is current/.test(root.querySelector('.stale').textContent), 'the check');
+    assert.equal(root.querySelector('.stale a'), null);
+  } finally { dom.window.close(); }
+});
+
+const BRIDGE = 'https://box.fixture.ts.net/';
+
+const awake = window => Object.defineProperty(window.document, 'hidden', { value: false, configurable: true });
+const settleStrip = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('the launcher keeps subscription readings private and switches one detail above the dock', async () => {
+  const now = Date.now(), requests = [];
+  const period = (durationMinutes, usedPercent, left, label = 'All models') => ({
+    durationMinutes, usedPercent, label, resetsAt: new Date(now + left * 60000).toISOString(),
+  });
+  const usage = [
+    { provider: 'claude', observedAt: new Date(now).toISOString(), status: 'available',
+      windows: [period(300, 22, 100), period(10080, 99, 3000, 'Model'), period(10080, 62, 3000)] },
+    { provider: 'codex', observedAt: new Date(now - 900000).toISOString(), status: 'available',
+      windows: [period(300, 0, 100)] },
+    { provider: 'gemini', status: 'available', observedAt: new Date(now).toISOString(),
+      windows: [period(300, 70, -4), period(300, 101, 20)] },
+  ];
+  const { dom, window, root } = mountLauncherInJsdom(ARTICLE, {
+    before: awake, gmStore: new Map([['wt_bridge_url', BRIDGE]]), xhr: opts => { requests.push(opts); },
+  });
+  try {
+    await settleStrip();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, BRIDGE + 'api/v1/now');
+    const host = root.querySelector('[data-wt-allowances]');
+    assert.ok(host.nextElementSibling.matches('[data-wt-dock]'));
+    assert.equal(host.shadowRoot, null);
+    const box = launcherRoots.get(host), panel = box.querySelector('.panel');
+    requests[0].onload({ status: 200, responseText: JSON.stringify({ usage, items: [{ title: 'private thread' }] }) });
+    const [claude, codex, gemini] = box.querySelectorAll('.meter');
+    assert.equal(claude.querySelector('strong').textContent, '62%');
+    assert.ok(claude.querySelector('.tick'));
+    assert.equal(codex.querySelector('strong').textContent, 'Stale');
+    assert.equal(codex.querySelector('.rail'), null);
+    assert.equal(codex.querySelector('.tick'), null);
+    assert.equal(gemini.querySelector('.fill'), null);
+    assert.equal(panel.hidden, true);
+    claude.click();
+    assert.equal(panel.querySelectorAll('.info').length, 3);
+    assert.match(panel.textContent, /22% used/);
+    codex.click();
+    assert.match(panel.textContent, /Codex allowance.*Last reading/);
+    assert.equal(claude.getAttribute('aria-expanded'), 'false');
+    codex.click();
+    assert.ok(panel.hidden);
+    gemini.click();
+    assert.match(panel.textContent, /Waiting for a new reading/);
+    gemini.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    assert.ok(panel.hidden);
+    assert.equal(host.hidden, false);
+    assert.doesNotMatch(box.textContent, /private thread/);
+    assert.doesNotMatch(window.document.body.textContent, /62%/);
+    openDrawer(window);
+    assert.ok(host.hidden);
+    assert.doesNotMatch(box.textContent, /62%/);
+  } finally { dom.window.close(); }
+});
+
+test('the app requests allowances only on open and ignores a response after close', async () => {
+  const calls = [];
+  const { dom, window } = mountLauncherInJsdom('<html data-wt-bridge-url="https://wrong.fixture.ts.net/"><body></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/', before: awake,
+    gmStore: new Map([['wt_bridge_url', BRIDGE]]), xhr: req => { calls.push(req); },
+  });
+  try {
+    await settleStrip();
+    const slot = window.document.createElement('div');
+    slot.setAttribute('data-fab-allowances', '');
+    window.document.body.append(slot);
+    const toggle = active => {
+      slot.toggleAttribute('data-active', active);
+      window.dispatchEvent(new window.Event('wt:allowance-drawer'));
+    };
+    assert.equal(calls.length, 0);
+    toggle(true);
+    assert.equal(calls[0].url, BRIDGE + 'api/v1/now');
+    toggle(false);
+    calls[0].onload({ status: 200, responseText: '{"usage":[]}' });
+    assert.ok(slot.hidden);
+    toggle(true);
+    calls[1].onerror();
+    const box = launcherRoots.get(slot);
+    assert.equal(box.querySelector('.retry').hidden, false);
+    box.querySelector('.retry').click();
+    calls[2].onload({ status: 200, responseText: '{"usage":[]}' });
+    assert.equal(box.querySelectorAll('.meter').length, 3);
+    assert.equal(box.querySelector('.fill'), null);
+    assert.equal(slot.shadowRoot, null);
+    assert.equal(slot.textContent, '');
+  } finally { dom.window.close(); }
+});
+
+test('a bookmarklet, non-tailnet shortcut or imitation app cannot request allowances', async () => {
+  for (const [url, saved] of [['https://example.org/', null], ['https://example.org/', 'https://other.example/'],
+    ['https://fake.example/web-tools/', BRIDGE]]) {
+    const calls = [];
+    const { dom } = mountLauncherInJsdom(saved === BRIDGE
+      ? '<body><div data-web-tools-fab><div data-fab-allowances data-active></div></div></body>' : ARTICLE, {
+      url, before: awake, localBridgeUrl: BRIDGE, gmStore: saved ? new Map([['wt_bridge_url', saved]]) : null,
+      xhr: req => { calls.push(req.url); },
+    });
+    try {
+      await settleStrip();
+      assert.ok(!calls.some(path => path.endsWith('/api/v1/now')));
+    } finally { dom.window.close(); }
+  }
+});
+
+test('launcher embeds into header plaque on open, yields to native allowances, and falls back to account-usage.json', async () => {
+  const token = 'ghp_testtoken1234567890abcdefghij';
+  const now = new Date().toISOString();
+  const reset = new Date(Date.now() + 3600000).toISOString();
+  const calls = [];
+  const away = mountLauncherInJsdom(ARTICLE, {
+    before: awake,
+    gmStore: new Map([['wt_gh_token', token]]),
+    xhr: req => {
+      calls.push(req);
+      if (req.url.includes('state/account-usage.json')) {
+        req.onload({
+          status: 200,
+          responseText: JSON.stringify({
+            schema: 1,
+            observedAt: now,
+            providers: [
+              { provider: 'claude', status: 'stale', notice: 'Sign in to Claude Code on the Lenovo to connect usage.',
+                observedAt: new Date(Date.now() - 86400000).toISOString(),
+                windows: [{ id: 'five_hour', label: 'All models', usedPercent: 41, resetsAt: new Date(Date.now() - 60000).toISOString(), durationMinutes: 300 }] },
+              { provider: 'codex', status: 'available', observedAt: now, windows: [{ id: 'codex:primary', label: 'Codex', usedPercent: 12, resetsAt: reset, durationMinutes: 300 }] },
+              { provider: 'gemini', status: 'available', observedAt: now, windows: [{ id: 'gemini-weekly', label: 'Gemini', usedPercent: 60, resetsAt: reset, durationMinutes: 10080 }] },
+            ],
+          }),
+        });
+      }
+    },
+  });
+  try {
+    assert.doesNotMatch(away.window.sheet, /padding:\s*\.3rem\s+5\.25rem/, 'dock removes reserved corner gutter');
+    await settleStrip();
+    assert.ok(away.root.querySelector('.wrap').classList.contains('embedded'), 'wrap embeds on open');
+    assert.ok(away.root.querySelector('.btn').classList.contains('embedded'), 'button switches to embedded state');
+    assert.ok(away.root.querySelector('.plaque').classList.contains('hosted'), 'plaque hides duplicate glyph');
+    assert.ok(calls.some(r => r.url.includes('state/account-usage.json')), 'falls back to published account-usage.json');
+    const host = away.root.querySelector('[data-wt-allowances]');
+    assert.equal(host.hidden, false);
+    const box = launcherRoots.get(host);
+    const claude = box.querySelector('.meter');
+    assert.match(claude.textContent, /Sign in/);
+    assert.equal(claude.querySelector('.rail'), null);
+    claude.click();
+    assert.match(box.querySelector('.panel').textContent, /Sign in to Claude Code on the Lenovo.*Last reading/);
+    assert.doesNotMatch(box.textContent, /41%/);
+    assert.match(box.textContent, /12%/);
+    away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerdown'));
+    away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerup'));
+    assert.equal(away.root.querySelector('.wrap').classList.contains('embedded'), false, 'wrap unembeds on close');
+  } finally { away.dom.window.close(); }
+
+  const nativeCalls = [];
+  const hub = mountLauncherInJsdom('<body><div data-web-tools-fab><div data-fab-allowances data-native="1" data-active></div></div></body>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+    before: w => { w.localStorage.setItem('ghToken', token); },
+    gmStore: new Map([['wt_bridge_url', BRIDGE]]),
+    xhr: req => { nativeCalls.push(req.url); },
+  });
+  try {
+    await settleStrip();
+    hub.window.dispatchEvent(new hub.window.Event('wt:allowance-drawer'));
+    await settleStrip();
+    assert.equal(hub.window.document.querySelector('[data-fab-allowances]').shadowRoot, null, 'yields to native allowance slot');
+    assert.ok(!nativeCalls.some(u => u.endsWith('/api/v1/now')), 'does not attach competing Bridge strip on native slot');
+  } finally { hub.dom.window.close(); }
+});
+
+test('GitHub document propositions surface badge, minimal icon-led slide, surgical redline preview, and keep token private', async () => {
+  const token = 'ghp_testtoken1234567890abcdefghij';
+  const propDoc = {
+    schema: 'proposition/1',
+    n: 108,
+    animal: '🐰',
+    role: 'background',
+    title: 'Job placement rule',
+    why: 'Keep placement concise.',
+    status: 'open',
+    needs: [{ pull: 'mehrlander/web-tools#2500' }],
+    documents: [{
+      status: 'held',
+      draft: 2,
+      file: 'mehrlander/web-tools:docs/machines.md',
+      base: 'main',
+      summary: 'Clarify Lenovo daemon placement.',
+      edits: [{
+        from: [
+          '- First bullet stays identical in the rendered document.',
+          '- The Lenovo daemon polls `main`: errands and scheduled rows wait while asleep.',
+          '- No machine is the default for unattended work today.',
+          '- Last bullet also stays completely untouched.',
+        ].join('\n'),
+        to: [
+          '- First bullet stays identical in the rendered document.',
+          '- The Lenovo daemon polls `main`: errands and the scheduled jobs it runs wait while asleep.',
+          '- Choose the `runner` in order ([Reserved decisions](WORKING-MANDATE.md#reserved-decisions)).',
+          '- Added guidance bullet for future jobs.',
+          '- Last bullet also stays completely untouched.',
+        ].join('\n'),
+        why: 'Matches current practice.',
+      }],
+    }],
+  };
+  const ghHtml = [
+    '<!doctype html><html><head><title>machines.md</title></head><body><article class="markdown-body"><ul>',
+    '<li>First bullet stays identical in the rendered document.</li>',
+    '<li>The Lenovo daemon polls <code>main</code>: errands and scheduled rows wait while asleep.</li>',
+    '<li>No machine is the default for unattended work today.</li>',
+    '<li>Last bullet also stays completely untouched.</li>',
+    '</ul></article></body></html>',
+  ].join('');
+  const away = mountLauncherInJsdom(ghHtml, {
+    url: 'https://github.com/mehrlander/web-tools/blob/main/docs/machines.md',
+    gmStore: new Map([['wt_gh_token', token]]),
+    xhr: req => {
+      if (req.url.includes('/git/trees/main:propositions')) {
+        req.onload({ status: 200, responseText: JSON.stringify({ tree: [{ type: 'blob', path: '108.json', sha: 'sha108' }] }) });
+      } else if (req.url.includes('/git/blobs/sha108')) {
+        req.onload({ status: 200, responseText: JSON.stringify(propDoc) });
+      } else {
+        req.onload({ status: 404, responseText: '' });
+      }
+    },
+  });
+  try {
+    await until(() => away.root.querySelector('.fab-prop-badge') && !away.root.querySelector('.fab-prop-badge').hidden, 'prop badge visible');
+    assert.equal(away.root.querySelector('.fab-prop-badge').textContent, '1');
+    assert.doesNotMatch(JSON.stringify({ ...away.window.localStorage }), /ghp_testtoken/, 'token never enters github.com localStorage');
+    openDrawer(away.window);
+    await settleStrip();
+    const slide = away.root.querySelector('.props-body');
+    assert.match(slide.textContent, /#108 · Job placement rule/);
+    assert.equal(slide.querySelector('.props-diff-wrap'), null, 'sidebar omits inline diff box');
+    const hrefs = [...slide.querySelectorAll('a')].map(a => a.getAttribute('href') || '');
+    assert.ok(hrefs.some(h => h.includes('view=props&item=108-1')), 'Web Tools diff link');
+    assert.ok(hrefs.some(h => h.includes('pages/matter.html#id=108')), 'Web Tools matter link');
+    assert.ok(hrefs.some(h => h.includes('propositions/108.json')), 'GitHub record JSON link');
+    assert.ok(hrefs.some(h => h.includes('/pull/2500')), 'GitHub coupled PR link');
+
+    const docRef = away.window.document;
+    const origItems = [...docRef.querySelectorAll('article li')].map(li => li.textContent);
+    slide.querySelector('[data-prop-preview="108-1"]').click();
+    assert.ok(docRef.getElementById('wt-prop-preview-style'), 'preview stylesheet mounts');
+    const liveLis = [...docRef.querySelectorAll('article ul > li')];
+    assert.equal(liveLis[0].hasAttribute('data-wt-prop-preview'), false, 'unchanged first bullet left untouched');
+    assert.equal(liveLis[liveLis.length - 1].hasAttribute('data-wt-prop-preview'), false, 'unchanged last bullet left untouched');
+    assert.ok(docRef.querySelector('del.wt-rl-del'), 'word-level deletion rendered');
+    assert.ok(docRef.querySelector('ins.wt-rl-ins'), 'word-level insertion rendered');
+    assert.deepEqual([...docRef.querySelectorAll('del.wt-rl-del')].map(el => el.textContent.trim()), ['rows'], 'only changed word struck');
+    assert.deepEqual([...docRef.querySelectorAll('ins.wt-rl-ins')].map(el => el.textContent.trim()), ['the', 'jobs it runs'], 'only inserted words highlighted while keeping scheduled equal');
+    assert.ok(docRef.querySelector('li.wt-rl-removed'), 'rewritten bullet marked removed');
+    const addedLis = [...docRef.querySelectorAll('li.wt-rl-added')];
+    assert.equal(addedLis.length, 2, 'two added bullets rendered as native list items');
+    assert.equal(addedLis[0].querySelector('code')?.textContent, 'runner', 'added bullet renders inline code');
+    assert.equal(
+      addedLis[0].querySelector('a')?.getAttribute('href'),
+      'https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#reserved-decisions',
+      'relative link resolves against GitHub file URL'
+    );
+    assert.ok(docRef.querySelector('.wt-rl-pill'), 'quiet Web Tools pill attached');
+
+    away.root.querySelector('[data-prop-preview="108-1"]').click();
+    assert.equal(docRef.querySelector('[data-wt-prop-preview="108-1"]'), null, 'restore reverts DOM');
+    assert.equal(docRef.querySelector('.wt-rl-pill'), null, 'restore removes pill');
+    assert.equal(docRef.getElementById('wt-prop-preview-style'), null, 'restore removes stylesheet');
+    assert.deepEqual([...docRef.querySelectorAll('article li')].map(li => li.textContent), origItems, 'exact original list restored');
+  } finally { away.dom.window.close(); }
+});
+// Everything the page itself can read of the launcher and the Bridge address.
+const pageSees = ({ document, localStorage }) => {
+  const host = document.getElementById('wt-launcher');
+  return [document.documentElement.outerHTML, host?.shadowRoot?.innerHTML, JSON.stringify({ ...localStorage })].join('\n');
+};
+
+test('a visited page cannot read the Bridge address or the Sandbox', async () => {
+  // Ours are told by what a stranger can have by chance too: an element with id="gh".
+  for (const html of [ARTICLE, ARTICLE.replace('<p>', '<p id="gh">'), ARTICLE.replace('<p>', '<p id="__fabHosted">')]) {
+    const { dom, window, root } = mountLauncherInJsdom(html, { gmStore: new Map([['wt_bridge_url', BRIDGE]]) });
+    try {
+      assert.ok(root, 'the launcher is there');
+      await until(() => root.querySelector('[data-bridge-link]').hasAttribute('href'), 'the address');
+      root.querySelector('.sb-compose-btn').click();
+      root.querySelector('.paste-input').value = 'words from another app';
+      root.querySelector('.paste-save-btn').click();
+      assert.match(root.querySelector('.sb-list').textContent, /words from another app/);
+      assert.doesNotMatch(pageSees(window), /fixture\.ts\.net|words from another app/);
+    } finally { dom.window.close(); }
+  }
+});
+
+test('without extension storage the Bridge address stays out of the site and is said to be temporary', async () => {
+  const { dom, window, root } = mountLauncherInJsdom(ARTICLE, { localBridgeUrl: 'https://older.fixture.ts.net/', prompt: () => BRIDGE });
+  try {
+    assert.doesNotMatch(pageSees(window), /fixture\.ts\.net/, 'what an earlier build left there is taken out');
+    root.querySelector('[data-bridge-link]').click();
+    await tick();
+    assert.equal(root.querySelector('[data-bridge-link]').getAttribute('href'), BRIDGE);
+    assert.match(root.querySelector('[data-bridge-display]').textContent, /kept until this page is reloaded/);
+    assert.doesNotMatch(pageSees(window), /fixture\.ts\.net/);
+  } finally { dom.window.close(); }
+});
+
+test('Jina is sent an address only when it opens nothing private, and its answer stays in its own view', async () => {
+  const ask = (url, answer) => {
+    const sent = [];
+    const xhr = req => { if (/r\.jina\.ai/.test(req.url)) { sent.push(req.url); answer?.(req); } else req.onload({ status: 404, responseText: '' }); };
+    const away = mountLauncherInJsdom(ARTICLE, { url, gmStore: new Map(), xhr });
+    const pick = engine => away.root.querySelector(`.slide-tools [data-md-engine="${engine}"]`).click();
+    return { ...away, sent, pick, shows: () => away.root.querySelector('.md-raw-wrap').textContent };
+  };
+  for (const url of ['https://raw.example.test/x.md?token=ABC', 'https://files.example.test/f?X-Amz-Signature=1', 'https://example.test/?accessToken=1', BRIDGE, 'http://192.168.1.4/']) {
+    const away = ask(url);
+    try {
+      away.pick('jina');
+      assert.deepEqual(away.sent, [], url);
+      assert.match(away.shows(), /not sent to r\.jina\.ai/);
+      assert.equal(away.root.querySelector('.jina-ext').hidden, true);
+    } finally { away.dom.window.close(); }
+  }
+
+  let reply;
+  const away = ask('https://example.test/a?page=2&keyword=x#part', req => { reply = req; });
+  try {
+    away.pick('jina');
+    assert.deepEqual(away.sent, ['https://r.jina.ai/https://example.test/a?page=2&keyword=x']);
+    away.pick('local');
+    reply.onload({ status: 200, responseText: 'FROM THE SERVICE' });
+    await tick();
+    assert.match(away.shows(), /Article/, 'Local still shows the page');
+    away.pick('jina');
+    assert.equal(away.shows(), 'FROM THE SERVICE');
+    assert.equal(away.sent.length, 1);
+  } finally { away.dom.window.close(); }
+
+  const no = ask('https://example.test/a', req => req.onload({ status: 503, responseText: '' }));
+  try {
+    no.pick('jina');
+    await until(() => /HTTP 503/.test(no.shows()), 'the reason');
+    for (const id of ['links', 'md', 'links', 'md']) no.root.querySelector(`.deck-tab[data-slide-id="${id}"]`).click();
+    assert.equal(no.sent.length, 1, 'a refusal is kept until Jina is tapped again');
+    no.pick('jina');
+    assert.equal(no.sent.length, 2);
+    await until(() => /HTTP 503/.test(no.shows()), 'the second reason');
+  } finally { no.dom.window.close(); }
+});
+
+// Mounted with a clipboard that keeps what it is given, or refuses it.
+function mountWithClipboard(html, { refuse = false, before, ...options } = {}) {
+  const copied = [];
+  const away = mountLauncherInJsdom(html, { gmStore: new Map(), ...options, before(window) {
+    Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: {
+      writeText: async text => { if (refuse) throw new Error('refused'); copied.push(text); } } });
+    before?.(window);
+  } });
+  const q = sel => away.root.querySelector(sel);
+  return { ...away, copied, q, all: sel => [...away.root.querySelectorAll(sel)], click: sel => q(sel).click(), slide: id => q(`.deck-tab[data-slide-id="${id}"]`).click() };
+}
+const plain = away => away.q('.md-text-wrap').textContent;
+const linked = a => JSON.parse(new URL(a.href).searchParams.get('text'));
+const row = n => `<p class="row">Row number ${n} of the feed, long enough to be collected.</p>`;
+
+test('collecting keeps what it has until Clear, and says when it stops', () => {
+  const away = mountWithClipboard(`<!doctype html><html><body><main>${row(1)}${row(2)}</main></body></html>`);
+  const main = away.window.document.querySelector('main'), banner = () => away.q('.head-collect-banner');
+  try {
+    away.click('.btn-merge');
+    away.click('.btn-stop-merge');
+    assert.match(banner().textContent, /Collected· 2 blocks/);
+    assert.equal(away.q('.btn-stop-merge').hidden, true);
+    main.innerHTML = row(3);
+    away.click('.btn-collect-now');
+    assert.match(banner().textContent, /3 blocks/);
+    for (const n of [1, 2, 3]) assert.match(away.q('.md-raw-wrap').textContent, new RegExp(`Row number ${n} `));
+
+    away.click('.btn-merge');
+    for (let i = 0; i < 3; i++) { main.innerHTML = `<p>${i} ${'word '.repeat(21000)}</p>`; away.click('.btn-collect-now'); }
+    assert.match(banner().textContent, /Stopped at 200,000 characters\. Copy, then Clear, to go on\./);
+    away.click('.btn-clear-merge');
+    assert.equal(banner().hidden, true);
+  } finally { away.dom.window.close(); }
+});
+
+test('a slide with nothing on it is not copied over the clipboard or sent', async () => {
+  const away = mountWithClipboard(ARTICLE);
+  try {
+    away.slide('links');
+    away.click('.copy-btn');
+    assert.match(away.q('.copy-btn').textContent, /Empty/);
+    away.click('.more-btn');
+    await tick();
+    for (const name of ['store', 'stage']) {
+      assert.equal(away.q('.btn-' + name).hasAttribute('href'), false);
+      assert.match(away.q(`.${name}-menu-sub`).textContent, /Nothing on this slide yet/);
+    }
+    away.click('.btn-store');
+    assert.deepEqual(away.copied, []);
+  } finally { away.dom.window.close(); }
+});
+
+test('the menu carries the record by the way it names, and copies one no link can carry', async () => {
+  let away = mountWithClipboard(ARTICLE);
+  try {
+    away.click('.more-btn');
+    const sent = linked(away.q('.btn-store'));
+    assert.match(sent.content, /Article/);
+    away.click('.btn-store');
+    assert.match(away.q('.store-menu-label').textContent, /^Opening Shortcuts/);
+    await until(() => /record copied/.test(away.q('.store-menu-label').textContent), 'the copy');
+    assert.deepEqual(JSON.parse(away.copied[0]), sent);
+  } finally { away.dom.window.close(); }
+
+  away = mountWithClipboard(`<!doctype html><html><body><main><p>${'word '.repeat(4000)}</p></main></body></html>`);
+  try {
+    away.click('.more-btn');
+    await until(() => /Copy the record/.test(away.q('.store-menu-label').textContent), 'the way out'); // jsdom packs nothing
+    assert.equal(away.q('.btn-store').hasAttribute('href'), false);
+    assert.equal(away.q('.btn-store').classList.contains('off'), false);
+    away.click('.btn-store');
+    await until(() => /Record copied/.test(away.q('.store-menu-label').textContent), 'the copy');
+    assert.equal(JSON.parse(away.copied[0]).content.length > 20000, true);
+  } finally { away.dom.window.close(); }
+});
+
+test('a packing that ends late does not fill the menu of the next slide', async () => {
+  const waiting = [];
+  const away = mountWithClipboard(ARTICLE.replace('<p>', '<p><a href="https://example.test/other">Other</a> '), { before(window) {
+    Object.assign(window, { TextEncoder, CompressionStream, Blob, Response: class { constructor(s) { this.s = s; } arrayBuffer() { return new Promise(r => waiting.push(async () => r(await new Response(this.s).arrayBuffer()))); } } });
+  } });
+  const sub = () => away.q('.stage-menu-sub').textContent;
+  try {
+    away.click('.more-btn');
+    away.slide('links');
+    await until(() => waiting.length === 2, 'both packings');
+    waiting[1]();
+    await until(() => /Send Links/.test(sub()), 'the link for this slide');
+    await waiting[0]();
+    await tick();
+    assert.match(sub(), /Send Links/);
+  } finally { away.dom.window.close(); }
+});
+
+test('words typed in the Sandbox outlive whatever draws it again', async () => {
+  const away = mountWithClipboard(ARTICLE);
+  const type = (sel, value) => { const el = away.q(sel); el.value = value; el.dispatchEvent(new away.window.Event('input', { bubbles: true })); };
+  const add = value => { if (away.q('.paste-composer').hidden) away.click('.sb-compose-btn'); type('.paste-input', value); away.click('.paste-save-btn'); };
+  try {
+    add('first'); add('second');
+    away.click('[data-sb-edit="0"]');
+    type('[data-sb-ta="0"]', 'first, and more');
+    away.click('[data-sb-autoname="1"]');
+    away.slide('md'); away.slide('sandbox');
+    assert.equal(away.q('[data-sb-ta="0"]').value, 'first, and more');
+    away.click('[data-sb-edit-cancel="0"]');
+    away.click('[data-sb-edit="0"]');
+    assert.equal(away.q('[data-sb-ta="0"]').value, 'first', 'Cancel gives the change up');
+
+    // The box for a new unit: closed, opened again, and passed by a paste.
+    away.click('.sb-compose-btn');
+    type('.paste-input', 'half a thought');
+    away.click('.sb-compose-btn'); away.click('.sb-compose-btn');
+    assert.equal(away.q('.paste-input').value, 'half a thought');
+    away.window.navigator.clipboard.readText = async () => 'pasted';
+    Object.defineProperty(away.window, 'isSecureContext', { value: true });
+    away.click('.sb-paste-btn');
+    await until(() => away.all('.sb-card').length === 3, 'the pasted unit');
+    assert.equal(away.q('.paste-input').value, 'half a thought');
+    assert.equal(away.q('.paste-composer').hidden, false);
+  } finally { away.dom.window.close(); }
+});
+
+test('what was gathered comes back after the reload the launcher asks for', async () => {
+  const gmStore = new Map();
+  const xhr = req => req.onload({ status: 200, responseText: /builds/.test(req.url) ? JSON.stringify({ launcher: { build: 'eeeeeee', built: FAR } }) : bodyOf('eeeeeee') });
+  let away = mountWithClipboard(ARTICLE, { gmStore, xhr });
+  try {
+    away.click('.sb-compose-btn');
+    away.q('.paste-input').value = 'kept over the reload';
+    away.click('.paste-save-btn');
+    away.click('.head-sub');
+    await until(() => /reload/.test(away.q('.head-sub').textContent), 'the new build');
+    away.click('.head-sub');
+    await until(() => gmStore.get('wt_launcher_carried'), 'the Sandbox to be put by');
+    await tick();
+  } finally { away.dom.window.close(); }
+  away = mountWithClipboard(ARTICLE, { gmStore });
+  try {
+    await until(() => away.all('.sb-card').length || /Sandbox \(1\)/.test(away.q('.deck-tab[data-slide-id="sandbox"]').textContent), 'the Sandbox');
+    away.slide('sandbox');
+    assert.match(away.q('.sb-list').textContent, /kept over the reload/);
+    assert.equal(gmStore.get('wt_launcher_carried'), '', 'and is not kept longer');
+  } finally { away.dom.window.close(); }
+});
+
+test('a word on a button gives way to its label, however often it is tapped', async t => {
+  const away = mountWithClipboard(ARTICLE, { refuse: true, before(window) { window.getSelection = () => ({ toString: () => 'Para one.\n\nPara two.', rangeCount: 0 }); } });
+  const clock = fakeClock(t, away.window);
+  try {
+    assert.equal(away.q('.sel-quote').textContent, 'Para one.\n\nPara two.', 'the breaks of a selection are kept');
+    for (let i = 0; i < 2; i++) {
+      away.click('.copy-sel-quote');
+      await clock.advance(300);
+      assert.equal(away.q('.copy-sel-quote').textContent, 'Blocked', 'a refusal is told');
+    }
+    await clock.advance(2000);
+    assert.equal(away.q('.copy-sel-quote').textContent, 'Copy Quote');
+  } finally { away.dom.window.close(); }
+});
+
+test('the hold menu sends a short selection, and opens the drawer for a long one', () => {
+  let words = 'Short.';
+  const away = mountWithClipboard(ARTICLE, { before(window) { window.getSelection = () => ({ toString: () => words, rangeCount: 0 }); } });
+  const hold = () => away.q('.btn').dispatchEvent(new away.window.Event('contextmenu'));
+  try {
+    hold();
+    assert.match(linked(away.q('[data-capture]')).md, /> Short\./);
+    words = 'word '.repeat(3000);
+    hold();
+    assert.equal(away.q('[data-capture]').hasAttribute('href'), false);
+    words = '';
+    away.click('[data-capture]');
+    assert.ok(away.q('.panel').classList.contains('open'));
+    assert.match(away.q('.sel-quote').textContent, /^word word/, 'the selection that was held, though a tap has ended it');
+  } finally { away.dom.window.close(); }
+});
+
+test('a page that changes its address without a load is captured under its new name', () => {
+  const away = mountWithClipboard('<!doctype html><html><head><title>One</title></head><body><main><p>Words of one.</p></main></body></html>');
+  const { window } = away;
+  const tapButton = () => { for (const type of ['pointerdown', 'pointerup']) away.q('.btn').dispatchEvent(Object.assign(new window.Event(type), { clientX: 1, clientY: 1, pointerId: 1 })); };
+  try {
+    tapButton();
+    window.history.pushState({}, '', '/two');
+    window.document.title = 'Two';
+    window.document.querySelector('main').innerHTML = '<p>Words of two.</p>';
+    tapButton();
+    away.click('.more-btn');
+    const sent = linked(away.q('.btn-store'));
+    assert.deepEqual([sent.title, sent.url, sent.meta.slug], ['Two', 'https://example.test/two', 'example-test-two-md']);
+    assert.match(sent.content, /^# Two\n\nhttps:\/\/example\.test\/two[\s\S]*Words of two\.$/);
+    away.click('.slide-tools [data-md-engine="text"]');
+    assert.equal(plain(away), 'Words of two.');
+  } finally { away.dom.window.close(); }
+});
+
+// One page of the shapes a capture has to carry, and what it comes to.
+const SHAPES = `<!doctype html><html><head><title>Shapes</title></head><body>
+<header><p>The site's own header.</p></header>
+<article>
+<header><h1>The headline</h1><p>By the writer</p></header>
+<p>${'An opening paragraph long enough to be the content. '.repeat(5)}</p>
+<pre>def f(x):
+    if x:
+
+        return 1</pre>
+<ul><li>A<ul><li>B<ol start="3"><li>C</li><li>D</li></ol></li></ul></li><li>E</li></ul>
+<table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody><tr><td>x</td><td>9</td></tr></tbody></table>
+<table><tr><td><table><tr><td>Laid out once.</td></tr></table></td></tr></table>
+<p style="display:none">Words the page hides.</p>
+<div style="visibility:hidden"><p>A closed menu.</p></div>
+${'<div>'.repeat(45)}<p>Words forty-five deep.</p>${'</div>'.repeat(45)}
+<footer>Share this.</footer>
+</article></body></html>`;
+const opening = 'An opening paragraph long enough to be the content. '.repeat(5).trim();
+
+test('an article is captured as it is written: code, outlines, tables, its header and its depth', () => {
+  const away = mountWithClipboard(SHAPES);
+  try {
+    assert.equal(away.q('.md-raw-wrap').textContent, ['# Shapes', '', 'https://example.test/article', '', '---', '',
+      '# The headline', '', 'By the writer', '', opening, '',
+      '```', 'def f(x):', '    if x:', '', '        return 1', '```', '',
+      '- A', '  - B', '    3. C', '    4. D', '- E', '',
+      '| Key | Value |', '| --- | --- |', '| x | 9 |', '',
+      '| Laid out once. |', '| --- |', '',
+      'Words forty-five deep.'].join('\n'));
+
+    const list = away.q('.md-preview-wrap ol');
+    assert.equal(list.getAttribute('start'), '3', 'the preview keeps the numbers');
+    assert.deepEqual([...list.children].map(li => li.textContent), ['C', 'D']);
+    assert.equal(list.parentElement.closest('ul').parentElement.closest('ul').children.length, 2, 'and the depth');
+    assert.equal(away.q('.md-preview-wrap pre').textContent, 'def f(x):\n    if x:\n\n        return 1');
+
+    away.click('.slide-tools [data-md-engine="text"]');
+    assert.equal(plain(away), ['The headline', 'By the writer', opening,
+      'def f(x):\n    if x:\n\n        return 1', 'A', 'B', 'C', 'D', 'E', 'Key Value', 'x 9', 'Laid out once.', 'Words forty-five deep.'].join('\n\n'));
+    away.click('.slide-tools [data-md-scope]');
+    assert.match(plain(away), /Words the page hides\./, 'Full takes what the page hides');
+    assert.doesNotMatch(plain(away), /The site's own header/);
+  } finally { away.dom.window.close(); }
+
+  const long = mountWithClipboard(`<!doctype html><html><body><main><p>${'word '.repeat(24000)}the end</p></main></body></html>`);
+  try {
+    long.click('.slide-tools [data-md-engine="text"]');
+    assert.match(plain(long), /the end$/);
+  } finally { long.dom.window.close(); }
+});
+
+test('collecting takes every sentence once, whatever it stands in, and lets one grow', () => {
+  const says = n => `Sentence ${n} is long enough to be collected.`;
+  const away = mountWithClipboard(`<!doctype html><html><body><header><p>The header of the whole site.</p></header><main>
+    <header><h1>${says(6)}</h1></header>
+    <blockquote><p>${says(1)}</p><p>${says(2)}</p>Said without a paragraph.</blockquote>
+    <ul><li>Outer item<ul><li>${says(3)}</li><li>Short one</li></ul></li></ul>
+    <p id="grows">An answer that is</p><p id="row">${says(4)}</p></main></body></html>`);
+  const at = id => away.window.document.getElementById(id);
+  const collected = () => { away.click('.btn-collect-now'); return away.q('.md-raw-wrap').textContent; };
+  const count = (text, words) => text.split(words).length - 1;
+  try {
+    away.click('.btn-merge');
+    for (const grown of [' still being written', ' still being written, and now is done.']) { at('grows').textContent = 'An answer that is' + grown; collected(); }
+    at('row').textContent = says(5);
+    const found = collected();
+    for (const words of [says(1), says(2), says(3), says(4), says(5), says(6), 'Said without a paragraph.', 'Outer item', 'Short one', 'An answer that is']) assert.equal(count(found, words), 1, words);
+    assert.match(found, /and now is done\./);
+    assert.doesNotMatch(found, /whole site/);
+  } finally { away.dom.window.close(); }
+});
+
+test('settings are the same on every site, and are not written into one', async () => {
+  const gmStore = new Map([['wt_autocheck_updates', false], ['wt_tts_rate', 1.75], ['wt_tts_code', 'read']]);
+  const away = mountWithClipboard(ARTICLE, { gmStore, autoCheck: true, xhr: () => assert.fail('the check is off') });
+  try {
+    await until(() => away.q('.tts-rate-btn').textContent === '1.75x', 'the settings');
+    assert.equal(away.q('.meta-pref-btn[data-toggle-autocheck]').textContent, 'OFF');
+    assert.ok(away.q('[data-code="read"]').classList.contains('on'));
+    away.click('.tts-rate-btn');
+    assert.equal(gmStore.get('wt_tts_rate'), 2);
+    assert.equal(away.window.localStorage.getItem('wt_tts_rate'), null);
+  } finally { away.dom.window.close(); }
+});
+
+test('a shortcut list that comes broken leaves the kept one', async () => {
+  const kept = JSON.stringify([{ label: 'Kept', url: 'shortcuts://run-shortcut?name=Kept' }]);
+  for (const responseText of ['{"links": [{"label": "Cut', '<html>Sign in to this network</html>', '{"message":"moved"}']) {
+    const gmStore = new Map([['wt_shortcut_links', kept]]);
+    const away = mountWithClipboard(ARTICLE, { gmStore, xhr: req => req.onload({ status: 200, responseText }) });
+    try {
+      away.slide('shortcuts');
+      await until(() => away.q('.shortcuts-error'), 'the reason');
+      assert.match(away.q('[data-shortcuts-list]').textContent, /Refresh failed \(showing cached\).*Kept/);
+      assert.equal(gmStore.get('wt_shortcut_links'), kept);
+    } finally { away.dom.window.close(); }
+  }
+});
+
+test('a request that is never answered ends, and the slide can be tried again', async t => {
+  const away = mountWithClipboard(ARTICLE, { xhr: () => {} });
+  const clock = fakeClock(t, away.window);
+  try {
+    away.slide('shortcuts');
+    await clock.advance(16000);
+    assert.match(away.q('.shortcuts-error').textContent, /no answer in 15 s/);
+    assert.equal(away.q('[data-shortcuts-refresh]').disabled, false);
+  } finally { away.dom.window.close(); }
+});
+
+test('reading aloud says why it could not, and reads names and sums as they stand', async () => {
+  const spoken = [];
+  let fails = true;
+  const away = mountWithClipboard(`<!doctype html><html><body><main><p>Run build_index_file, then 4 * 6 or 2 * 12.</p><p>${'word '.repeat(80)}</p></main></body></html>`, { before(window) {
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    window.speechSynthesis = { getVoices: () => [], cancel() {}, speak(u) { if (fails) setTimeout(() => u.onerror({ error: 'synthesis-failed' })); else { spoken.push(u.text); setTimeout(() => u.onend()); } } };
+  } });
+  try {
+    away.click('.tts-head-btn');
+    await until(() => /Could not read aloud: synthesis-failed\. Tap play again\./.test(away.q('.tts-status').textContent), 'the reason');
+    fails = false;
+    away.click('.tts-play-btn');
+    await until(() => spoken.length > 3 && away.q('.tts-play-btn').title === 'Play', 'the page to be read');
+    assert.ok(spoken.includes('Run build_index_file, then 4 * 6 or 2 * 12.'), String(spoken));
+    assert.ok(spoken.every(s => s.length <= 180), 'no piece is longer than a voice takes');
+  } finally { away.dom.window.close(); }
+});
+
+test('the button answers the keyboard, a touch taken over opens nothing, and a tap on the page closes the menu', async t => {
+  const away = mountWithClipboard(ARTICLE);
+  const clock = fakeClock(t, away.window);
+  const btn = away.q('.btn'), menu = away.q('.menu'), open = () => away.q('.panel').classList.contains('open');
+  const { document, KeyboardEvent } = away.window;
+  const send = (el, type, more = {}) => el.dispatchEvent(Object.assign(new away.window.Event(type, { bubbles: true, composed: true }), { clientX: 1, clientY: 1, pointerId: 1 }, more));
+  try {
+    assert.equal(open(), true);
+    for (const [key, then] of [['Enter', false], [' ', true]]) { btn.dispatchEvent(new KeyboardEvent('keydown', { key })); assert.equal(open(), then); }
+
+    send(btn, 'pointerdown'); send(btn, 'pointercancel');
+    await clock.advance(700);
+    assert.equal(menu.hidden, true);
+    send(btn, 'pointerdown');
+    await clock.advance(700);
+    assert.equal(menu.hidden, false, 'a held finger opens it');
+    send(menu, 'pointerdown');
+    assert.equal(menu.hidden, false);
+    send(document.body, 'pointerdown');
+    assert.equal(menu.hidden, true);
+
+    // What is typed in the launcher's boxes stays there, but for Escape.
+    const heard = [];
+    document.addEventListener('keydown', e => heard.push(e.key));
+    away.click('.sb-compose-btn');
+    for (const key of ['s', '/', 'Escape']) away.q('.paste-input').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+    assert.deepEqual(heard, ['Escape']);
+  } finally { away.dom.window.close(); }
+});
+
+test('the launcher uses no name and no colour that it does not have', () => {
+  const away = mountWithClipboard(ARTICLE);
+  try {
+    // What jsdom has not and a browser has.
+    const browser = 'GM GM_getValue GM_setValue GM_xmlhttpRequest Blob TextEncoder CompressionStream Response ClipboardItem fetch SpeechSynthesisUtterance Highlight CSS XMLSerializer'.split(' ');
+    // own way: the names in the file are what is held
+    assert.deepEqual([...freeNames(LAUNCHER)].filter(([name]) => !(name in away.window) && !(name in globalThis) && !browser.includes(name)), []);
+    const css = away.window.sheet;
+    const has = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(x => x[1]));
+    assert.deepEqual([...css.matchAll(/var\((--[\w-]+)\)/g)].map(x => x[1]).filter(name => !has.has(name)), []);
+  } finally { away.dom.window.close(); }
+});
+
+// The names a script uses where it has not declared them, with a line for each.
+// A misplaced one is found only when its line runs, which here was on the phone.
+function freeNames(src) {
+  const free = new Map();
+  const bound = p => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(x => bound(x.value || x.argument))
+    : p.type === 'ArrayPattern' ? p.elements.flatMap(bound) : bound(p.left || p.argument);
+  const inside = n => Object.entries(n).filter(([k]) => k !== 'loc').flatMap(([k, v]) => [v].flat().filter(x => x?.type).map(x => [k, x]));
+  const declared = (n, top = true) => inside(n).flatMap(([, c]) => {
+    if (/^(Function|Class)/.test(c.type)) return top && c.id ? [c.id.name] : [];
+    if (c.type === 'ArrowFunctionExpression') return [];
+    return [...(c.type === 'VariableDeclaration' && (top || c.kind === 'var') ? c.declarations.flatMap(d => bound(d.id)) : []), ...declared(c, false)];
+  });
+  const walk = (n, scopes, key, up) => {
+    if (n.type === 'Identifier') {
+      const isLabel = (up.type === 'MemberExpression' && key === 'property' && !up.computed) || (up.type === 'Property' && key === 'key' && !up.computed && !up.shorthand);
+      if (!isLabel && !scopes.some(s => s.has(n.name))) free.set(n.name, n.loc.start.line);
+      return;
+    }
+    const own = /Function/.test(n.type) ? [...n.params.flatMap(bound), n.id?.name, 'arguments'] : n.type === 'CatchClause' ? bound(n.param) : declared(n);
+    for (const [k, c] of inside(n)) walk(c, [new Set(own), ...scopes], k, n);
+  };
+  walk(acorn.parse(src, { ecmaVersion: 'latest', locations: true }), [], '', {});
+  return free;
+}

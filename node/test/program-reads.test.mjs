@@ -24,7 +24,7 @@ const FILES = {
   'programs/one/brief.json': { mission: 'What it is for.', plots: { Forms: 'A line.' } },
   'programs/two/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg" fill="#0891b2"/>',
   'inquiries/a.md': '---\nid: a\ntitle: An inquiry\nstatus: open\nprogram: one\n---\n',
-  'inquiries/b.md': '---\nid: b\ntitle: Another\nstatus: open\nprogram: one\n---\n',
+  'inquiries/b.json': '{ "id": "b", "title": "Another", "status": "open", "program": "one" }',
   'notes/notes.jsonl': JSON.stringify({ id: 'n1', at: '2026-12-24T03:00:00Z', author: 'owner', about: AT + 'programs/one/README.md', text: 'The first note' }) + '\n',
   'progress/index.json': { daily: [{ label: '2026-12-02', path: 'progress/d.json', counts: { one: 1 } }], weekly: [] },
   'progress/d.json': { items: [{ kind: 'note', at: '2026-12-02', title: 'x', text: 'Moved', programs: ['one'] }] },
@@ -197,6 +197,7 @@ test('a panel, a board or a mark whose first load fails opens at the next try', 
   await until(() => noted.includes('The program two shows a stock icon'), 'the mark\'s failure');
   const { data } = page, mark = page.el.querySelector('h1'), now = window.Date.now;
   refusedKit = 'kits/panel-tip.js';
+  window.PanelTip = undefined;
   await data.toggleChartTip('k', mark, { title: 'A mark' });
   assert.equal(data.chartTip, null);
   assert.ok(noted.includes('The panel of a chart mark did not open'));

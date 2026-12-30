@@ -38,7 +38,7 @@ const docs = (q) => app(APP + '?view=docs&' + q);
 const branches = { 'mehrlander/web-tools': ['main', 'docs/skills.naming', 'claude/x-1', 'feat'] };
 const CASES = [
   // document: a link naming a hub document at main opens its Map entry
-  [TOSS + '#data=mehrlander/web-tools:skills/look-markers/SKILL.md', { rule: 'document', ...map('tab=skills&skill=look-markers') }, {}, 'a toss #data= link to a skill'],
+  [TOSS + '#data=mehrlander/web-tools:skills/showing/SKILL.md', { rule: 'document', ...map('tab=skills&skill=showing') }, {}, 'a toss #data= link to a skill'],
   [TOSS + '#gh=mehrlander/web-tools@main:docs/APP.md', { rule: 'document', ...docs('doc=docs/APP.md') }, {}, 'a #gh= toss naming a document, at main'],
   [TOSS + '#data=mehrlander/web-tools:skills/agents/closer.md', { rule: 'document', ...map('tab=agents&agent=closer') }],
   [ORIGIN + '/web-tools/pages/data-view.html#src=python/showing.py', { rule: 'document', ...map('tab=harness&tool=python/showing.py') }, {}, 'a bare src is the hub\'s'],
@@ -114,6 +114,11 @@ const CASES = [
   ['https://github.com/other/thing/blob/main/a.md', null, {}, 'outside the estate stages, as before'],
   ['https://github.com/mehrlander/web-tools/issues/12', null, {}, 'no view shows an issue'],
   ['https://github.com/mehrlander/web-tools/commit/9a038ac2765a', null, {}, 'no view shows one commit'],
+  // an inquiry record on the registry's main opens in the Inquiries view, whichever extension the link names
+  ...[`https://github.com/mehrlander/${'web-tools-private'}/blob/main/inquiries/tiles-ab12cd.md`, `https://github.com/mehrlander/${'web-tools-private'}/blob/main/inquiries/tiles-ab12cd.json`,
+    'mehrlander/web-tools-private@main:inquiries/tiles-ab12cd.md', TOSS + '#data=mehrlander/web-tools-private@main:inquiries/tiles-ab12cd.md']
+    .map((t) => [t, { rule: 'document', ...app(APP + '?view=inquiries&item=tiles-ab12cd') }]),
+  [`https://github.com/mehrlander/${'web-tools-private'}/blob/claude/x-1/inquiries/tiles-ab12cd.md`, { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/web-tools-private', ref: 'claude/x-1', path: 'inquiries/tiles-ab12cd.md', query: '' } }, {}, 'a branch copy opens as the file it is'],
   // session
   ['https://claude.ai/code/session_01Xqmvcv6DYk3xkw5zWHZqR7', { rule: 'session', kind: 'session', agent: 'session_01Xqmvcv6DYk3xkw5zWHZqR7' }],
   ['session_01Xqmvcv6DYk3xkw5zWHZqR7', { rule: 'session', kind: 'session', agent: 'session_01Xqmvcv6DYk3xkw5zWHZqR7' }],

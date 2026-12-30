@@ -11,7 +11,7 @@
 <script>AppCssProbe.start()</script>
 <script src="https://cdn.jsdelivr.net/combine/npm/@phosphor-icons/web"></script>
 <style type="text/tailwindcss">@theme inline{--color-primary:var(--color-primary);--color-secondary:var(--color-secondary);--color-accent:var(--color-accent);--color-neutral:var(--color-neutral);--color-base-100:var(--color-base-100);--color-base-200:var(--color-base-200);--color-base-300:var(--color-base-300);--color-base-content:var(--color-base-content);--color-info:var(--color-info);--color-success:var(--color-success);--color-warning:var(--color-warning);--color-error:var(--color-error);--color-primary-content:var(--color-primary-content);--color-secondary-content:var(--color-secondary-content);--color-accent-content:var(--color-accent-content);--color-neutral-content:var(--color-neutral-content);--color-info-content:var(--color-info-content);--color-success-content:var(--color-success-content);--color-warning-content:var(--color-warning-content);--color-error-content:var(--color-error-content);}</style>
-<script defer src="https://unpkg.com/alpinejs"></script>
+<script defer src="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js"></script>
 
 <!--
   shortcut-edit.html — a proposed hand edit to a shortcut, shown where it goes.
@@ -22,10 +22,12 @@
   line numbers and no search, so the place has to be recognisable by what
   surrounds it. This page is that reference, open in Safari beside the editor.
 
-  THE LINK CARRIES EVERYTHING. shortcut-tools' tools/edit.py applies the cards
-  to the newest exported copy of the shortcut, sketches it before and after,
-  and gzips {name, before, after, cards} into #gz=. No token and no fetch, so
-  the page opens anywhere and cannot disagree with what was proposed.
+  THREE WAYS IN. shortcut-tools' tools/edit.py applies the cards to the newest
+  exported copy of the shortcut, sketches it before and after, and gzips
+  {name, before, after, cards} into #gz=, which opens anywhere with no token and
+  no fetch. ?proposal=<file> names one in shortcut-tools' proposals/, and with
+  neither the page lists them all, each with where it stands. That standing is
+  read from the phone's private exports, with the saved token (verdict).
 
   WHAT IS SHOWN. The after listing, in the Workflows view's form (index gutter,
   nesting kept as indent, verb in bold), with added lines marked and removed
@@ -50,7 +52,8 @@
     <button x-show="body" @click="expandAll()" class="btn btn-ghost btn-sm btn-square" aria-label="Expand all"><i class="ph ph-arrows-out-line-vertical text-lg"></i></button>
   </header>
 
-  <p x-show="err" class="text-error px-3 py-3" x-text="err" data-error></p>
+  <p x-show="err || left" role="alert" class="text-error px-3 py-3 flex flex-wrap items-center gap-2">
+    <span x-text="err || left" data-error></span><button x-show="again" @click="boot()" class="btn btn-sm">Try again</button></p>
 
   <!-- The list: every open proposal, with where it stands. -->
   <!-- data-pattern and data-part declare this a List and name its parts
@@ -137,6 +140,7 @@ const depth = s => s.match(/^ */)[0].length;
 const TOOLS = 'mehrlander/shortcut-tools', STORE = 'mehrlander/web-tools-private';
 const Q = new URLSearchParams(location.search);
 const REF = Q.get('ref') || 'main';   // the shortcut-tools ref proposals are read at
+const archives = new Map();           // an export's path -> the zip, opened
 
 // The action identifiers of one workflow plist, in order, or null when the
 // export does not parse.
@@ -150,6 +154,18 @@ function actionIds(xml) {
     const k = [...d.children].find(c => c.tagName === 'key' && c.textContent === 'WFWorkflowActionIdentifier');
     return k ? k.nextElementSibling.textContent : '';
   });
+}
+
+const token = () => { try { return localStorage.getItem('ghToken') || ''; } catch { return ''; } };
+// One read of GitHub: null for a 404, and an error that names any other
+// refusal. A public file is read with no token (`open`).
+async function ask(url, { open = false, headers = {} } = {}) {
+  const t = open ? '' : token();
+  const r = await fetch(url, { cache: 'no-store', headers: { ...headers, ...(t && { Authorization: 'token ' + t }) } })
+    .catch(() => { throw new Error('GitHub did not answer'); });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(r.status === 401 ? 'GitHub refused the token (401)' : `GitHub refused the read (${r.status})`);
+  return r;
 }
 
 async function inflate(b64) {
@@ -205,6 +221,8 @@ function path(lines, k) {
 document.addEventListener('alpine:init', () => Alpine.data('edit', () => ({
   body: null,
   err: '',
+  left: '',         // the proposals that could not be read, by name
+  again: false,     // GitHub refused, so asking again can help
   proposals: [],
   loading: false,
   status: null,
@@ -229,10 +247,8 @@ document.addEventListener('alpine:init', () => Alpine.data('edit', () => ({
     return 'shortcuts://open-shortcut?name=' + encodeURIComponent(this.body.name);
   },
 
-  // Three ways in: a proposal carried whole in #gz=, one named by
-  // ?proposal=<file>, or none, which lists every file in shortcut-tools'
-  // proposals/ with where it stands.
   async boot() {
+    this.err = this.left = ''; this.again = false;
     const m = /[#&]gz=([^&]+)/.exec(location.hash);
     if (m) {
       try { this.show(await inflate(m[1])); } catch (e) { this.err = 'This link does not decode: ' + e.message; }
@@ -240,23 +256,29 @@ document.addEventListener('alpine:init', () => Alpine.data('edit', () => ({
     }
     this.loading = true;
     try {
+      if (REF !== 'main') await import('../lib/own-version.js').then(m => m.own([[TOOLS, REF]]));
       const want = Q.get('proposal');
-      const r = await fetch(`https://api.github.com/repos/${TOOLS}/contents/proposals?ref=${encodeURIComponent(REF)}`, { cache: 'no-store' });
-      const files = r.ok ? (await r.json()).filter(f => f.name.endsWith('.json')).map(f => f.name) : [];
-      this.proposals = await Promise.all(files.map(async file => ({
-        file, status: { state: 'checking', label: 'checking' },
-        body: await (await fetch(`https://raw.githubusercontent.com/${TOOLS}/${REF}/proposals/${encodeURIComponent(file)}`, { cache: 'no-store' })).json(),
-      })));
+      const r = await ask(`https://api.github.com/repos/${TOOLS}/contents/proposals?ref=${encodeURIComponent(REF)}`, { open: true });
+      const files = r ? (await r.json()).filter(f => f.name.endsWith('.json')).map(f => f.name) : [], unread = [];
+      this.proposals = (await Promise.all(files.map(async file => {
+        try {
+          const at = await fetch(`https://raw.githubusercontent.com/${TOOLS}/${REF}/proposals/${encodeURIComponent(file)}`, { cache: 'no-store' });
+          if (!at.ok) throw new Error('GitHub answered ' + at.status);
+          return { file, status: { state: 'checking', label: 'checking' }, body: await at.json() };
+        } catch (e) { unread.push({ file, why: e.message }); return null; }
+      }))).filter(Boolean);
       this.proposals.sort((a, b) => (b.body.created || '').localeCompare(a.body.created || ''));
+      if (unread.length) { this.left = 'Could not be read: ' + unread.map(u => `${u.file} (${u.why})`).join(', '); this.again = true; }
       const one = want && this.proposals.find(p => p.file === want);
-      if (want && !one) this.err = `No proposal ${want} at ${REF}.`;
+      if (want && !one && !unread.some(u => u.file === want)) this.err = `No proposal ${want} at ${REF}.`;
       if (one) this.pick(one);
       for (const p of this.proposals) {
         p.status = await this.verdict(p.body);
         if (this.body === p.body) this.status = p.status;
       }
     } catch (e) {
-      this.err = String(e.message || e);
+      this.err = 'The proposals could not be read: ' + (e.message || e);
+      this.again = true;
     } finally {
       this.loading = false;
     }
@@ -268,10 +290,25 @@ document.addEventListener('alpine:init', () => Alpine.data('edit', () => ({
     return { applied: 'badge-success', pending: 'badge-warning', differs: 'badge-error' }[st && st.state] || 'badge-ghost';
   },
   async check() {
+    // Another proposal may be open by the time the answer comes. The folders are
+    // listed again, since this is tapped right after an export.
+    const body = this.body, p = this.proposals.find(x => x.body === body);
+    this.zips = null;
     this.status = { state: 'checking', label: 'checking', detail: '' };
-    this.status = await this.verdict(this.body);
-    const p = this.proposals.find(x => x.body === this.body);
-    if (p) p.status = this.status;
+    const status = await this.verdict(body);
+    if (p) p.status = status;
+    if (this.body === body) this.status = status;
+  },
+  // The phone's exports, newest first, listed once for all the proposals.
+  zips: null,
+  exports() {
+    const list = async dir => {
+      const r = await ask(`https://api.github.com/repos/${STORE}/contents/shortcuts/${dir}`);
+      return r ? (await r.json()).filter(f => f.name.endsWith('.zip')).map(f => `shortcuts/${dir}/${f.name}`) : [];
+    };
+    // incoming/ is emptied into dumps/, and git keeps no empty folder, so its 404 is an empty list.
+    return this.zips ??= Promise.all([list('incoming'), list('dumps')]).then(all => all.flat()
+      .sort((x, y) => y.split('/').pop().localeCompare(x.split('/').pop())), e => { this.zips = null; throw e; });
   },
 
   // Where a proposal stands, from the newest export of its shortcut: the
@@ -283,28 +320,20 @@ document.addEventListener('alpine:init', () => Alpine.data('edit', () => ({
   // card pasted in place and then changed still reads as applied.
   async verdict(b) {
     if (!b.expect) return { state: 'unknown', label: 'no check', detail: 'This proposal carries no sequence to check against.' };
-    let token = '';
-    try { token = localStorage.getItem('ghToken') || ''; } catch {}
-    if (!token) return { state: 'unknown', label: 'unchecked', detail: 'Needs the GitHub token the other Web Tools pages use.' };
-    const H = { Authorization: 'token ' + token };
-    const list = async dir => {
-      const r = await fetch(`https://api.github.com/repos/${STORE}/contents/shortcuts/${dir}`, { headers: H, cache: 'no-store' });
-      return r.ok ? (await r.json()).filter(f => f.name.endsWith('.zip')).map(f => `shortcuts/${dir}/${f.name}`) : [];
-    };
+    if (!token()) return { state: 'unknown', label: 'unchecked', detail: 'Needs the GitHub token the other Web Tools pages use.' };
     const raw = async path => {
-      const r = await fetch(`https://api.github.com/repos/${STORE}/contents/${path}`,
-        { headers: { ...H, Accept: 'application/vnd.github.raw' }, cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status + ' ' + path);
+      const r = await ask(`https://api.github.com/repos/${STORE}/contents/${path}`, { headers: { Accept: 'application/vnd.github.raw' } });
+      if (!r) throw new Error('GitHub has no ' + path);
       if (!/json/.test(r.headers.get('content-type') || '')) return r.arrayBuffer();
       const j = await r.json();
       return Uint8Array.from(atob((j.content || '').replace(/\n/g, '')), c => c.charCodeAt(0)).buffer;
     };
     try {
       const JSZip = window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;
-      const zips = [...await list('incoming'), ...await list('dumps')]
-        .sort((x, y) => y.split('/').pop().localeCompare(x.split('/').pop()));
-      for (const path of zips.slice(0, 6)) {
-        const z = await JSZip.loadAsync(await raw(path));
+      for (const path of (await this.exports()).slice(0, 6)) {
+        // An archive's name never changes what it holds, so each is fetched once a visit.
+        if (!archives.has(path)) archives.set(path, JSZip.loadAsync(await raw(path)));
+        const z = await archives.get(path);
         const f = z.file(b.name + '.wflow');
         if (!f) continue;
         const ids = actionIds(await f.async('string')), file = path.split('/').pop();
@@ -317,7 +346,7 @@ document.addEventListener('alpine:init', () => Alpine.data('edit', () => ({
       }
       return { state: 'unknown', label: 'no export', detail: `No recent export holds ${b.name}. Tap 3 to make one.` };
     } catch (e) {
-      return { state: 'unknown', label: 'unchecked', detail: String(e.message || e) };
+      return { state: 'unknown', label: 'unchecked', detail: 'The exports could not be read: ' + (e.message || e) };
     }
   },
 

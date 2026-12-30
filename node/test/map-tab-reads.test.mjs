@@ -12,6 +12,8 @@ const { window, gh, shown, open, Alpine } = await mapPage({ answers: {
   'actions/workflows/*/runs': { workflow_runs: [{ created_at: '2026-12-20T09:00:00Z', event: 'schedule', conclusion: 'success' }] },
 } });
 const { document } = window;
+// Patterns dates its markup check by the commits instances.csv names.
+gh.answers['commits/*'] = { commit: { committer: { date: '2026-10-02T00:00:00Z' } } };
 const configs = repos => ({ [REGISTRY + ':state/configs.json']: { repos: Object.fromEntries(Object.entries(repos).map(([r, config]) => [ME + '/' + r, { config: { estate: true, ...config } }])) } });
 const plain = x => JSON.parse(JSON.stringify(x));
 const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
@@ -268,7 +270,7 @@ test('Zoning draws a folder as large as its files are many, and a tap on one say
   const m = await open('zoning', { token: true, files: { ...ZONING, [DIR + 'group-files.json']: more } });
   const lot = (name) => m.el.querySelector(`[data-at="diagram-map-zoning-lots"] [data-node][aria-label^="${name}, one"]`);
   await until(() => lot('log') && lot('skills'), 'the map');
-  assert.deepEqual([...new Set([...m.el.querySelectorAll('[data-zone-pick]')].map((b) => words(b)))].sort(), ['Garden2 files', 'Stream6 files', 'Unzoned2 files']);
+  assert.deepEqual([...new Set([...m.el.querySelectorAll('[data-zone-pick]')].map((b) => words(b)))].sort(), ['Garden2 files', 'Garden2 files · edited in place', 'Stream6 files', 'Stream6 files · written once', 'Unzoned2 files']);
   const size = ({ style }) => parseFloat(style.width) * parseFloat(style.height);
   const ratio = size(lot('log')) / size(lot('skills'));
   assert.ok(ratio > 2.8 && ratio < 3.2, 'six files to two: ' + ratio);
@@ -312,20 +314,19 @@ test('Zoning names the file it could not read, and draws no count without it', a
 });
 
 // ── Relations ──────────────────────────────────────────────────────────────
-test('Relations names each registry on both sides and each join in words, and a tap says it under the matrix', async () => {
+test('Relations names each registry on both sides and each join in words, and a switch names those no cell joins', async () => {
   const m = await open('relations', { host: '', files: {
     [HUB + ':docs/registries.csv']: 'id,title,path,key\npages,Pages,p.csv,path\nkinds,Kinds,k.csv,kind\nroles,Roles,r.csv,role\nloose,Loose,l.csv,id\n',
     [HUB + ':docs/properties.csv']: 'registry,property,references,gloss\npages,kind,kinds,\npages,role,roles,\nkinds,under,kinds,\nroles,title,,\n' } });
   const box = await until(() => m.el.querySelector('[data-diagram="map-relations-matrix"]'), 'the matrix');
-  await until(() => /^3\s+of 4\s+registries/m.test(m.sees()), 'how many of them join another');
+  await until(() => /3\s+registries\s*joined by a declared reference\s*1\s*no declared reference/.test(m.sees()), 'how many of them join another');
   const label = b => [words(b), b.dataset.titleTip];
-  assert.deepEqual([...box.querySelectorAll('[data-rel^="r:"]')].map(label), [['Kinds', 'k.csv'], ['Roles', 'r.csv'], ['Pages2', 'p.csv'], ['Kinds', 'k.csv']], 'the columns, then the rows with how many each names');
+  assert.deepEqual([...box.querySelectorAll('[data-rel^="r:"]')].map(label), [['Kinds', 'k.csv'], ['Roles', 'r.csv'], ['Pages', 'p.csv'], ['Kinds', 'k.csv']], 'the columns, then the rows');
   assert.deepEqual([...box.querySelectorAll('[data-rel^="e:"]')].map(b => b.getAttribute('aria-label')), ['Pages, kind → Kinds', 'Pages, role → Roles', 'Kinds, under → itself']);
-  const said = () => words(m.el.querySelector('[data-part="compact-caption"]'));
-  box.querySelector('[data-rel="e:kinds:kinds"]').click();
-  await until(() => /Kinds references its own keys/.test(said()), 'the join tapped');
-  m.el.querySelector('[data-rel="r:pages"]').click();
-  await until(() => /p\.csv · names 2 registries, named by 0/.test(said()), 'the registry tapped');
+  const picked = () => m.el.querySelector('[data-rel][aria-pressed="true"]')?.dataset.rel;
+  for (const rel of ['e:kinds:kinds', 'r:pages']) { m.el.querySelector(`[data-rel="${rel}"]`).click(); await until(() => picked() === rel, rel); }
+  m.el.querySelector('[data-at="relations-lone"]').click();
+  await until(() => words(m.el.querySelector('[data-at="relations-lone-list"]')) === 'Loose', 'the one no cell joins');
   m.done();
 });
 
@@ -383,7 +384,7 @@ test('each Records filter leaves its rows, and the others count what they would 
   assert.equal(pills('Relation')[0], 'same 3', 'a field one program keeps has nothing to be the same as');
   same.click();
   await until(() => rows() === 'title,model,branch', 'the fields that compare as the same');
-  assert.deepEqual(pills('Relation'), ['same 3', 'analog 1', 'native 1'], 'what each of the others would leave');
+  assert.deepEqual(pills('Relation'), ['same 3', 'analog 1', "[A provider's own material] native 1"], 'what each of the others would leave');
   assert.deepEqual(pills('Kept by'), ['Claude + Codex 2', 'Claude only 0', 'All three 1']);
   m.el.querySelector('input[type="checkbox"]').click();
   await until(() => rows() === 'model', 'the one renamed');
@@ -454,10 +455,15 @@ test('Patterns draws a square per page, checked pages first, and a square opens 
   const states = list.units.map(u => m.part.patState(list, u));
   assert.deepEqual([...states], [...states].sort(), 'those that declare it, those that do not, then the rest');
   assert.ok(states.includes(0) && states.includes(2));
-  assert.ok(figure.units.every(u => m.part.patState(figure, u) === 2), 'a pattern without parts has nothing to declare');
+  assert.ok(figure.units.some(u => u.inst) && figure.units.every(u => (m.part.patState(figure, u) === 2) === !u.inst), 'only a page the check never loaded is not checked');
   const opened = []; m.part.openPatternDeck = (units, at, name) => opened.push([units[at].unit, name]);
   m.el.querySelectorAll('[data-pat-page="3"]')[rows.indexOf(list)].click();
   assert.deepEqual(opened, [[list.units[3].unit, 'List']]);
+  // A press between two squares takes the nearer; one on the name takes the first page.
+  const box = m.el.querySelectorAll('[data-pat-pages]')[rows.indexOf(list)];
+  [...box.querySelectorAll('[data-pat-page]')].forEach((s, i) => { s.getBoundingClientRect = () => ({ left: i * 15, top: 0, width: 12, height: 12 }); });
+  assert.equal(m.part.patPageAt({ target: box, clientX: 43, clientY: 6 }), 2);
+  assert.equal(m.part.patPageAt({ target: box.closest('button'), clientX: 43, clientY: 6 }), 0);
   m.done();
 });
 
@@ -486,11 +492,14 @@ test('Icons names each mark as the app does, pairs a repository\'s mark with its
   const family = f => m.el.querySelector(`[data-at="icons-${f}"]`);
   const names = f => [...family(f)?.querySelectorAll('[data-part="item"]') || []].filter(b => b.style.display !== 'none').map(b => words(b.querySelector('[data-part="title"]')));
   await until(() => names('tools').length === 2 && names('repositories').length === 2 && names('map').length === 3 && family('repositories').querySelector('[aria-label="home glyph"] .ph-house'), 'the families');
-  assert.deepEqual(['repositories', 'map', 'agents', 'subjects', 'tools'].map(names), [['web-tools', 'home'], ['Browser', 'Phone outpost', 'Spare'], ['critic'], ['Homes', 'Leaves'], ['Flower press', 'tools/gear.py']]);
+  assert.deepEqual(['repositories', 'map', 'agents', 'subjects', 'tools'].map(names), [['web-tools', 'home'], ['Browser', 'Phone', 'Spare'], ['critic'], ['Homes', 'Leaves'], ['Flower press', 'tools/gear.py']]);
   assert.equal(family('repository-glyphs'), null, 'the glyphs stand beside the marks, not in a list of their own');
-  assert.match(readerSees(family('repositories')), /bare, no drawn mark/);
+  assert.match(readerSees(family('repositories')), /bare/);
+  assert.ok(family('repositories').querySelector('[aria-label="bare, no drawn mark"]'));
+  assert.match(readerSees(family('repositories')), /2 of 3/, 'the marks there are, of the repositories listed');
+  assert.match(readerSees(family('map')).replace(/\s+/g, ' '), /Tabs Browser Outposts Phone/);
   assert.deepEqual([...m.el.querySelectorAll('[data-icon-shared]')].map(r => [...r.querySelectorAll('button')].map(words).sort()),
-    [['Homes Subjects', 'home Repository glyphs'], ['Flower press Tools', 'Leaves Subjects']]);
+    [['Homes', 'home'], ['Flower press', 'Leaves']]);
   family('repositories').querySelector('[aria-label="home glyph"]').click();
   await until(() => /home Repository glyphs · ph-house/.test(readerSees(document.querySelector('#map-icon-tip')).replace(/\s+/g, ' ')), "the glyph's own card");
   // The hub's own glyph is the thirteenth, and the leaf and the house are one icon each.
@@ -518,14 +527,13 @@ test('an icon\'s card goes when its tab is left or its glyph is looked for in th
 });
 
 // ── Model ──────────────────────────────────────────────────────────────────
-test('Model draws the page and its kinds with each mark under its name, and a tap says what one is', async () => {
+test('Model draws the page as a tree of named rows, and a tap says what one is', async () => {
   const m = await open('model', { host: '', files: committed(...UI) });
-  const kinds = () => [...m.el.querySelectorAll('[data-diagram="map-model-kinds"] [data-model-term]')];
-  await until(() => kinds().length > 10, 'the figures');
-  assert.match(words(m.el.querySelector('[data-diagram="map-model-tree"]')), /^Shell.*Page.*Frame.*Body.*Object.*Collection.*Item.*Overlay/);
-  for (const g of kinds()) assert.equal(words(g), g.getAttribute('aria-label') + '›', 'a sketch holds shapes alone, and its name stands beside it');
-  kinds().find(g => g.dataset.modelTerm === 'body:source-beside').dispatchEvent(new window.Event('click', { bubbles: true }));
-  await until(() => m.part.modelSel === 'body:source-beside', 'the mark tapped');
+  const rows = () => [...m.el.querySelectorAll('[data-diagram="map-model-tree"] [data-row]')];
+  await until(() => rows().length > 20, 'the tree');
+  assert.match(words(m.el.querySelector('[data-diagram="map-model-tree"]')), /^Shell.*Page.*Pattern.*Single object.*Host.*Part.*Frame.*Pane.*Object.*Simple.*Tool.*Collection.*Deck page$/);
+  rows().find(r => r.dataset.row === 'body:source-beside').click();
+  await until(() => m.part.modelSel === 'body:source-beside', 'the row tapped');
   m.done();
 });
 

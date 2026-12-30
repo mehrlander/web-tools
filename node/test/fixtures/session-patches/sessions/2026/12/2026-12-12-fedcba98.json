@@ -1,0 +1,65 @@
+{
+  "schema": 18,
+  "session_id": "fedcba98-0000-0000-0000-000000000000",
+  "short": "fedcba98",
+  "day": "2026-12-12",
+  "started": "2026-12-12T00:00:00.000Z",
+  "ended": "2026-12-12T00:00:04.000Z",
+  "not_kept": {},
+  "format": "sharded/1",
+  "keys": [
+    "schema",
+    "session_id",
+    "short",
+    "day",
+    "started",
+    "ended",
+    "prompts",
+    "agents",
+    "not_kept"
+  ],
+  "shards": [
+    {
+      "seq": 1,
+      "path": "sessions/shards/2026/12/2026-12-12-fedcba98/0001.json",
+      "level": 0,
+      "rows": 3,
+      "bytes": 1543,
+      "sha256": "419ccb2b8b788d6be98061ff7e259bf0dbf0a13527b3a34dbafc1d8487b03763",
+      "first": "2026-12-12T00:00:00.000Z",
+      "last": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "seq": 2,
+      "path": "sessions/shards/2026/12/2026-12-12-fedcba98/0002.json",
+      "level": 0,
+      "rows": 2,
+      "bytes": 1161,
+      "sha256": "ad4c3113b58a3d80a2d8bd47098afe81b227a59dd615fc9e7c47849fe2d601a5",
+      "first": "2026-12-12T00:00:01.000Z",
+      "last": "2026-12-12T00:00:01.000Z"
+    },
+    {
+      "seq": 3,
+      "path": "sessions/shards/2026/12/2026-12-12-fedcba98/0003.json",
+      "level": 0,
+      "rows": 2,
+      "bytes": 892,
+      "sha256": "043de40869272b20c80d7b3679fc41c6c78953887f5df95e9c700a72f5e56137",
+      "first": "2026-12-12T00:00:02.000Z",
+      "last": "2026-12-12T00:00:02.000Z"
+    },
+    {
+      "seq": 4,
+      "path": "sessions/shards/2026/12/2026-12-12-fedcba98/0004.json",
+      "level": 0,
+      "rows": 4,
+      "bytes": 1974,
+      "sha256": "56f518008e17cc168a0ecbee2739403941dd64f0b1451158f96ff319145dab93",
+      "first": "2026-12-12T00:00:03.000Z",
+      "last": "2026-12-12T00:00:03.000Z"
+    }
+  ],
+  "record_sha256": "e13894fe76fcbc8ca2b3e5b3de5b0007e3c55dd86deaa761d60608b0d1449507",
+  "record_bytes": 5490
+}

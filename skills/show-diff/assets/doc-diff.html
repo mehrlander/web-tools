@@ -32,11 +32,15 @@
 <body>
 
 <!-- Fill these two blocks with the document before and after, HTML-escaped (& < >).
+     Keep the line break after each opening tag: a browser drops the first one, and
+     without it a blank line at the top of the document would not be shown.
      Set the .name label below to the document under review. Nothing else to change. -->
-<pre id="a" hidden>title: draft
+<pre id="a" hidden>
+title: draft
 count: 1</pre>
 
-<pre id="b" hidden>title: draft
+<pre id="b" hidden>
+title: draft
 count: 2
 note: a new line</pre>
 

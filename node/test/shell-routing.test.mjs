@@ -654,6 +654,15 @@ test('the floor\'s search keys round-trip beside a view, and a retired Search vi
   assert.equal(u.repo, 'me/a'); assert.equal(u.ref, 'dev'); assert.equal(u.file, 'docs/x.md');
 });
 
+test('a ?file= address naming an inquiry\'s Markdown opens the record', async () => {
+  for (const [ref, want] of [['', 'inquiries/tiles-ab12cd'], ['&ref=claude/x', '']]) {
+    const { shell: s } = makeShell({ search: '?repo=mehrlander/web-tools-private&file=inquiries/tiles-ab12cd.md' + ref, browserStore: { repo: '' } });
+    s.syncUrl = () => {}; s.openRepo = s.goFiles = s.goRepo = async () => {};
+    await s.routeFromUrl(s.parseUrl()).catch(() => {});
+    assert.equal(s.view === 'inquiries' ? s.view + '/' + s.inquiriesItem : '', want, ref);
+  }
+});
+
 // ?view=files carries a scope of its own: the folder the tree opens on.
 test('?view=files opens the tree on its ?path= folder', () => {
   const files = makeShell({ search: '?repo=mehrlander/home&view=files&path=docs',
@@ -906,6 +915,7 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     // Categories became Zoning on 2026-12-17; its old address still opens it.
     ['?view=map&tab=categories', 'zoning', {}],
     ['?view=context&tab=categories', 'zoning', {}],
+    ['?view=context&tab=types', 'classes', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
     // Skills left Map › Harness for the Context view on 2026-12-16.
     ['?view=map&tab=skills', 'skills', {}],
@@ -1162,8 +1172,8 @@ test('what is picked inside a view is in its address: opening one is an entry, m
      'replace view=inquiries&group=program&status=open&item=q1', 'replace view=inquiries&group=program&item=q1']);
   assert.deepEqual(walk(['goState'], ['setStateItem', 'pins', push], ['setStateItem', 'looks'], ['setStateItem', '']),
     ['push view=state', 'push view=state&item=pins', 'replace view=state&item=looks', 'replace view=state']);
-  assert.deepEqual(walk(['goRendered'], ['setRendered', { item: 'view/map' }], ['setRendered', { tab: 'walkthroughs' }]),
-    ['push view=rendered', 'replace view=rendered&item=view/map', 'replace view=rendered&tab=walkthroughs']);
+  assert.deepEqual(walk(['goRendered'], ['setRendered', { item: 'view/map' }], ['setRendered', { tab: 'walkthroughs', item: '' }], ['setRendered', { tab: 'walkthroughs', item: 'view/map' }]),
+    ['push view=rendered', 'replace view=rendered&item=view/map', 'replace view=rendered&tab=walkthroughs', 'replace view=rendered&tab=walkthroughs&item=view/map']);
   assert.deepEqual(walk(['goProgram', 'surfacing'], ['setProgramBoard', 'reach'], ['setProgramBoard']),
     ['push view=program&program=surfacing', 'push view=program&program=surfacing&board=reach', 'push view=program&program=surfacing']);
   // A pane off screen settling on a row leaves the address of the view that is on.

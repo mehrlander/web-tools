@@ -89,12 +89,8 @@ for (cls, msg), lines in by_class.items():
         where += f", and {len(lines) - 8} more"
     parts.append(f"{msg} ({where})")
 
-reason = (
-    f"{os.path.basename(path)} would still narrow text to a reading column after this edit.\n\n"
-    + "\n\n".join(parts)
-    + f"\n\nFix every line above in this edit; the check reads the whole resulting file, "
-      f"not just the part you changed. A genuine exception takes a `{OPT_OUT}` comment on the line."
-)
+reason = rc.strings_file.refusal("reading-column-strings.csv", "reading_column_guard",
+                                 file=os.path.basename(path), findings="\n\n".join(parts), opt_out=OPT_OUT)
 
 print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "PreToolUse",

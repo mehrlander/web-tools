@@ -6,7 +6,7 @@
 <title>Annotate</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>✎</text></svg>">
 <!--
-  annotate.html — read a document and pin notes to pieces of it.
+  annotate.html: read a document and pin notes to pieces of it.
 
   The page half of kits/annotate.js: it fetches one file (markdown rendered,
   anything else as text), turns the annotator on, and gets out of the way.
@@ -28,58 +28,60 @@
      dropped from the combine after a field test showed double bullet markers:
      the version jsDelivr serves draws its own li::before dot on top of the
      native list marker. One stylesheet, one bullet. */
-  #doc h1{font-size:1.6rem;font-weight:700;margin:1.2rem 0 .6rem}
-  #doc h2{font-size:1.3rem;font-weight:700;margin:1.1rem 0 .5rem}
-  #doc h3{font-size:1.1rem;font-weight:600;margin:1rem 0 .4rem}
+  #doc h1{font-size:1.6em;font-weight:700;margin:1.2rem 0 .6rem}
+  #doc h2{font-size:1.3em;font-weight:700;margin:1.1rem 0 .5rem}
+  #doc h3{font-size:1.1em;font-weight:600;margin:1rem 0 .4rem}
   #doc p,#doc ul,#doc ol,#doc blockquote,#doc pre,#doc table{margin:.5rem 0}
   #doc ul{list-style:disc;padding-left:1.4rem}
   #doc ol{list-style:decimal;padding-left:1.4rem}
   #doc blockquote{border-left:3px solid #d4d4d8;padding-left:.8rem;color:#52525b}
   #doc pre{background:#f4f4f5;border-radius:8px;padding:.6rem .8rem;overflow-x:auto;font-size:.85em}
   #doc table{border-collapse:collapse}
-  #doc th,#doc td{border:1px solid #e4e4e7;padding:.25rem .5rem;font-size:.9em}
+  #doc th,#doc td{border:1px solid #e4e4e7;padding:.25rem .5rem}
 </style>
 <script type="module">
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
   await gh.load('kits/dictate.js');     // the voice buffer; annotate reads it at the point of use
   await gh.load('kits/peek.js');        // the DOM reading behind the card's fourth chip
   await gh.load('kits/src-doc.js');      // the declaration kit md-doc announces through
   await gh.load('kits/md-doc.js');      // the declared render: heading menus + section notes
   await gh.load('kits/annotate.js');
-  // Where they do not load, markdownHtml shows the text and md-doc finds no
-  // sections.
-  await window.markdownHtml.load().catch((e) => window.__note?.(e, { where: 'pages/annotate.html', why: 'The document is shown as its source' }));
+  // Marked and DOMPurify, waited for where a document is drawn and not here: gh-boot.js
+  // takes a pause in this chain for its end. Where they do not load, markdownHtml shows
+  // the text and md-doc finds no sections.
+  const libraries = window.markdownHtml.load().catch((e) => window.__note?.(e, { where: 'pages/annotate.html', why: 'The document is shown as its source' }));
 
   const DEFAULT_DOC = 'docs/CONVERSATION.md';
 
-  // owner/repo[@ref]:path (lib/kits/repo-address.js), or a plain path in this repo.
-  const parseSpec = (s) => window.RepoAddress.parse(s) || { repo: '', ref: '', path: s || '' };
-
-  const fetchText = async (spec) => {
-    const s = parseSpec(spec);
-    if (!s.repo) return (await gh.get(s.path)).text;
-    // No @ref: the selection's ref for this file, else the default branch.
-    const ref = s.ref || window.GH.refFor(s.repo, s.path);
-    const at = ref ? `?ref=${encodeURIComponent(ref)}` : '';
-    const data = await gh.req(`/repos/${s.repo}/contents/${s.path}${at}`);
-    if (Array.isArray(data)) throw new Error('that path is a directory, not a file');
-    const content = data.content || (await gh.req(`/repos/${s.repo}/git/blobs/${data.sha}`)).content;
-    return gh.decode(content);
+  // The file an address names: owner/repo[@ref]:path (lib/kits/repo-address.js), or a
+  // plain path in this repo. Its version is the address's, else the one the page's link
+  // chose for the file. The read, the link and the section menu all take it from here.
+  const fileOf = (spec) => {
+    const s = window.RepoAddress.parse(spec) || { path: spec };
+    const repo = s.repo || 'mehrlander/web-tools', ref = s.ref || window.GH.refFor(repo, s.path);
+    return { spec, repo, ref: ref || 'main', at: ref, path: s.path, url: window.RepoAddress.github.blob(repo, ref || 'main', s.path) };
   };
 
-  const blobUrl = (spec) => {
-    const s = parseSpec(spec);
-    const repo = s.repo || 'mehrlander/web-tools';
-    return window.RepoAddress.github.blob(repo, s.ref || window.GH?.refFor?.(repo, s.path) || 'main', s.path);
+  // Not GH.get: with no version named it reads main, and this the repository's default branch.
+  const fetchText = async ({ repo, at, path }) => {
+    const data = await gh.req(`/repos/${repo}/contents/${window.GH.path(path)}${at ? '?ref=' + encodeURIComponent(at) : ''}`);
+    if (Array.isArray(data)) throw new Error('that path is a directory, not a file');
+    const content = data.content || (await gh.req(`/repos/${repo}/git/blobs/${data.sha}`)).content;
+    return gh.decode(content);
   };
 
   window.annotatePage = () => ({
     spec: '',
     err: '',
-    loading: false,
-    pasted: false,
-    from: null,      // the file on screen: {repo, ref, path, url}, or null for pasted text
+    loading: true,
+    asked: 0,        // counts the documents asked for, so that a late answer is dropped
+    shown: '',       // the name of the document on screen
+    from: null,      // its file (fileOf), or null for pasted text
     mark: '',        // its repository's mark, drawn once its manifest is read
     card: false,     // the notes card is up, so a wide window keeps a column for it
 
@@ -88,42 +90,45 @@
       const h = new URLSearchParams(location.hash.slice(1));
       const q = new URLSearchParams(location.search);
       this.spec = h.get('doc') || q.get('doc') || DEFAULT_DOC;
-      await this.load();
+      await this.load('arrival');
     },
 
-    async load() {
+    async load(cause = 'tap') {
+      const file = fileOf(this.spec.trim()), mine = ++this.asked;
       this.err = '';
       this.loading = true;
-      this.pasted = false;
-      try {
-        const text = await fetchText(this.spec.trim());
-        this.render(text, this.spec.trim());
-      } catch (e) {
-        this.err = e && e.message || String(e);
-      } finally {
-        this.loading = false;
-      }
+      let text, why;
+      // A 404 is an address mistyped more often than a failure, so the page's record leaves it out.
+      try { text = await window.GH.job('Annotate: the document', cause, () => window.GH.found(fetchText(file))); }
+      catch (e) { why = window.GH.why(e); }
+      await libraries;
+      if (mine !== this.asked) return;
+      this.loading = false;
+      if (text != null) return this.render(text, file.spec, file);
+      this.err = `${file.spec} could not be read: ${why || window.GH.why({ status: 404 })}.` + (this.shown ? ` ${this.shown} is still on the page.` : '');
+      if (!this.shown) document.getElementById('doc').textContent = '';
     },
 
     // Paste mode: annotate text that lives nowhere, straight from the clipboard.
     async paste() {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (!text) { this.err = 'clipboard is empty'; return; }
-        this.err = '';
-        this.pasted = true;
-        this.render(text, 'pasted text');
-      } catch (e) {
-        this.err = 'clipboard read failed: ' + (e && e.message || e);
-      }
+      let text;
+      try { text = await navigator.clipboard.readText(); }
+      catch (e) { this.err = 'clipboard read failed: ' + (e && e.message || e); return; }
+      if (!text) { this.err = 'clipboard is empty'; return; }
+      this.asked++;   // a file still on its way does not take its place
+      this.loading = false;
+      this.err = '';
+      await libraries;
+      this.render(text, 'pasted text', null);
     },
 
-    render(text, name) {
+    // `file` is where the text was read, or null for text that lives nowhere.
+    render(text, name, file) {
       const el = document.getElementById('doc');
       const isMd = /\.(md|markdown)$/i.test(name) || name === 'pasted text' && /^#{1,6}\s/m.test(text);
       if (isMd) {
         el.innerHTML = window.markdownHtml(text);
-        el.className = 'max-w-none leading-relaxed [overflow-wrap:anywhere] [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:[overflow-wrap:normal]';
+        el.className = 'max-w-none text-xl leading-8 [overflow-wrap:anywhere] [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:[overflow-wrap:normal]';
         // DECLARE the render, which is what turns this page from a viewer into
         // the thing the annotator was built against: every heading gets a menu
         // over that section's SOURCE, and a note anywhere in the box reads
@@ -133,40 +138,31 @@
         // address costs nothing to supply. It went without one until
         // 2026-08-29 purely because nobody wired it: the Section chip was
         // therefore never offered on the one page built for annotating.
-        if (window.mdDoc) {
-          const sp = parseSpec(name);
-          window.mdDoc.enhance(el, text, this.pasted ? {} : {
-            addr: { repo: sp.repo || 'mehrlander/web-tools', ref: sp.ref || 'main',
-                    path: sp.path, url: blobUrl(name) },
-          });
-        }
+        if (window.mdDoc) window.mdDoc.enhance(el, text, file ? { addr: { repo: file.repo, ref: file.ref, path: file.path, url: file.url } } : {});
       } else {
         el.textContent = '';
         const pre = document.createElement('pre');
-        pre.className = 'whitespace-pre-wrap text-sm font-mono';
+        pre.className = 'whitespace-pre-wrap [overflow-wrap:anywhere] leading-7 font-mono';
         pre.textContent = text;
-        el.className = 'max-w-none';
+        el.className = 'max-w-none text-lg';
         el.appendChild(pre);
       }
-      const s = parseSpec(name), repo = s.repo || 'mehrlander/web-tools';
-      this.from = this.pasted ? null
-        : { repo, ref: s.ref || window.GH?.refFor?.(repo, s.path) || 'main', path: s.path, url: blobUrl(name) };
+      this.shown = name;
+      this.from = file;
       this.mark = '';
-      if (this.from) window.RepoMark?.of(repo).then((m) => { if (m && this.from?.repo === repo) this.mark = window.RepoMark.html(m, {}); });
-      document.title = 'Annotate — ' + name;
-      window.Annotate.enable({
-        subject: this.pasted
-          ? { title: name, url: '' }
-          : { title: name, url: blobUrl(name) },
-      });
+      if (file) window.RepoMark?.of(file.repo).then((m) => { if (m && this.from?.repo === file.repo) this.mark = window.RepoMark.html(m, {}); });
+      document.title = name + ' · Annotate';
+      // On a phone the empty card would cover half of the document, so it opens folded.
+      window.Annotate.enable({ subject: { title: name, url: file ? file.url : '' }, folded: matchMedia('(max-width: 40rem)').matches });
     },
   });
 
   await gh.load('alpine-bundle.js');
 </script>
 </head>
-<body class="bg-base-100 min-h-screen" x-data="annotatePage()" x-init="init()">
-  <div class="px-4 py-4" :class="card && 'xl:pl-[24.5rem]'">
+<body class="bg-base-100 min-h-screen" x-data="annotatePage()">
+  <!-- Below xl the card lies over the foot of the page, so the page ends that much lower. -->
+  <div class="px-4 py-4" :class="card && 'xl:pl-[24.5rem] max-xl:pb-[calc(min(408px,60vh)+2rem)]'">
     <div class="flex flex-wrap items-center gap-2 mb-4">
       <span class="text-base text-base-content/70">✎ Annotate</span>
       <template x-if="from">
@@ -180,12 +176,12 @@
       <input x-model="spec" @keydown.enter="load()" spellcheck="false"
              class="input input-bordered input-sm flex-1 min-w-48 font-mono text-[16px]"
              placeholder="path, or owner/repo[@ref]:path">
-      <button @click="load()" class="btn btn-sm btn-primary" :disabled="loading"
-              x-text="loading ? 'Loading…' : 'Load'"></button>
+      <button @click="load()" class="btn btn-sm btn-primary min-w-20" :disabled="loading"
+              x-text="loading ? 'Loading…' : 'Load'">Load</button>
       <button @click="paste()" class="btn btn-sm" data-title-tip="Annotate text from the clipboard instead">Paste</button>
     </div>
     <div x-show="err" x-cloak class="alert alert-warning text-sm mb-4"><span x-text="err"></span></div>
-    <div id="doc"></div>
+    <div id="doc" class="text-base">Loading…</div>
   </div>
 </body>
 </html>

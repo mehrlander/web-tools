@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { fakeLayout, makeWindow, mount, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 import { later } from './lists-github.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const record = (id, { status = 'open', program = 'content', body = '' } = {}) =>
   `---\nid: ${id}\ntitle: Title of ${id}\nstatus: ${status}\nprogram: ${program}\nopened: 2026-12-01\n---\n\n## Goal\n\nKnow about ${id}.\n${body}`;
@@ -24,7 +25,7 @@ let down = null;
 const calls = later();   // the store of calls, read after the records
 const { GH, files } = fakeGH({ files: {
   'inquiries/maps.md': record('maps', { body: '\n## Questions\n\n1. **Which tiles?** The open one.\n2. **Which colors?** Settled.\n\nSee [the closed one](old.md) and [a call](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c1-tiles.json).\n' }),
-  'inquiries/speed.md': record('speed', { program: 'domain', body: '\n## Questions\n\n1. **How fast?** The open one.\n' }),
+  'inquiries/speed.json': print(toData(record('speed', { program: 'domain', body: '\n## Questions\n\n1. **How fast?** The open one.\n' }))),   // one kept as data
   'inquiries/old.md': record('old', { status: 'closed' }),
   'user-calls/c1-tiles.json': call('c1-tiles', { inquiry_record: { id: 'maps', questions: [1] } }),
 }, answers: { '/graphql': 404, 'git/trees/main:*': async (r) => {

@@ -52,7 +52,7 @@ test('a mark compares the program path with the session/1 path', () => {
 
 test('each row gets its part, depth, cover and renamed flag', () => {
   assert.deepEqual(rows.map(r => r.part),
-    ['session', 'session', 'source', 'usage', 'counts', 'rows', 'rows', 'rows', 'session']);
+    ['session', 'session', 'source', 'usage', 'counts', 'rows', 'rows', 'rows', 'rows']);
   assert.deepEqual(rows.filter(r => r.depth).map(r => r.unified), ['prompts[].src', 'injected[].text']);
   assert.equal(by.program.cover, 'codex+antigravity');
   assert.equal(by.results.cover, 'antigravity');
