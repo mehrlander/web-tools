@@ -20804,7 +20804,7 @@ else document.addEventListener('alpine:init', registerFloorMatters);\n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -21075,21 +21075,33 @@ else document.addEventListener('alpine:init', registerFloorPrompts);\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
  \n\
  \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+const LIST_AT = (() => {\n\
+  let at = '';\n\
+  try { at = new URLSearchParams(location.search).get('questions') || ''; } catch (e) {}\n\
+  return /^inquiries\\/materials\\/(?:[\\w-][\\w.-]*\\/)+[\\w-][\\w.-]*\\.json$/.test(at) ? at : 'lists/questions.json';\n\
+})();\n\
 function registerFloorQuestions() {\n\
   Alpine.data('floorQuestionsTab', () => {\n\
 \n\
@@ -21107,7 +21119,7 @@ function registerFloorQuestions() {\n\
     },\n\
     async loadFloorQuestions(force, auto) {\n\
       list ||= {\n\
-        paths: ['lists/questions.json'], has: () => groups, draw: () => this._floorQuestionsDraw(),\n\
+        paths: [LIST_AT], has: () => groups, draw: () => this._floorQuestionsDraw(),\n\
         take: (files) => { for (const [path, text] of files) {\n\
           if (text == null) throw new Error('main holds no ' + path);\n\
           groups = this.floorQuestionGroups(JSON.parse(text).items);\n\
@@ -21142,7 +21154,7 @@ function registerFloorQuestions() {\n\
       return [...by.entries()].map(([key, asks]) => ({ key, asks: asks.sort((x, y) => y.at - x.at) })).sort((x, y) => y.asks[0].at - x.asks[0].at);\n\
     },\n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -21154,6 +21166,7 @@ function registerFloorQuestions() {\n\
       const askOf = ({ it, at }) => {\n\
         const turn = (Array.isArray(it.hits) ? it.hits : []).find(h => h && h.kind === 'page' && String(h.url || '').startsWith(SITE + 'pages/turn.html'));\n\
         return { id: String(it.id), at, text: String(it.text).trim(), cue: String(it.cue || it.text).trim(),\n\
+                 restated: typeof it.restated === 'string' ? it.restated.trim() : '',\n\
                  age: at ? this._age(new Date(at).toISOString()) : '', when: this.floorWhen(at), href: turn ? turn.url : '',\n\
                  page: turn ? turn.url.slice(SITE.length) : (it.session ? 'pages/session.html#id=' + encodeURIComponent(String(it.session)) : ''),\n\
                  asked: this._askedMark(window.Lists.askedIn(it), seats) };\n\
@@ -21169,7 +21182,7 @@ function registerFloorQuestions() {\n\
           kind: m.kind, count: m.asks.length, asks: m.asks, href: m.asked ? m.asked.href : '',\n\
           emoji: m.asked ? m.asked.emoji : '', pending: !!m.asked && m.asked.pending, icon: m.asked ? m.asked.icon : 'ph-question',\n\
           word: (m.asked ? m.asked.tip : 'Asked in an unnamed session') + (m.asks.length > 1 ? ', ' + m.asks.length + ' times' : '') }));\n\
-        return { id: key, cuePlain: lead.cue, text: lead.text, age: lead.age, when: lead.when, page: lead.page,\n\
+        return { id: key, cuePlain: lead.restated || lead.cue, restated: lead.restated, text: lead.restated || lead.text, age: lead.age, when: lead.when, page: lead.page,\n\
                  times: asks.length, marks, asks };\n\
       });\n\
     },\n\
@@ -21183,7 +21196,7 @@ function registerFloorQuestions() {\n\
                   :class=\"findTip &amp;&amp; findTip.id === q.id ? 'bg-primary/5' : ''\">\n\
                 <a :href=\"recentPageHref(q.page)\" @click.prevent=\"findTipShut(); recentGoPage(q.page)\" data-fab-question-link data-fab-find-tipper\n\
                    @mouseenter=\"findTipHover(q, $el)\" @mouseleave=\"findTipLeave()\"\n\
-                   class=\"order-1 min-w-0 flex-1 truncate text-sm text-base-content/80 rounded hover:text-primary cursor-pointer\" x-text=\"q.cuePlain\" :aria-label=\"q.text\"></a>\n\
+                   class=\"order-1 min-w-0 flex-1 text-sm text-base-content/80 rounded hover:text-primary cursor-pointer\" :class=\"q.restated ? 'line-clamp-3 leading-snug' : 'truncate'\" x-text=\"q.cuePlain\" :aria-label=\"q.text\"></a>\n\
                 <span class=\"order-3 shrink-0 font-mono text-xs tabular-nums text-base-content/50\" x-text=\"q.age\" :data-title-tip=\"q.when\" data-fab-question-age></span>\n\
                 <span class=\"order-2 shrink-0 flex items-center gap-0.5 text-base-content/70\" data-fab-question-flair>\n\
                   <template x-for=\"m in q.marks\" :key=\"m.kind\">\n\
@@ -108717,8 +108730,10 @@ const FIND_TIP = `\n\
 \n\
 \n\
 \n\
+\n\
                     <template x-if=\"findTipRow &amp;&amp; findTip.list === 'questions'\">\n\
                       <div class=\"flex flex-col gap-1 p-3 text-sm\" data-part=\"asks\" :data-kind=\"findTip.kind\">\n\
+                        <p x-show=\"findTipRow.restated\" class=\"leading-snug break-words pb-1\" x-text=\"findTipRow.restated\" data-part=\"restated\"></p>\n\
                         <a x-show=\"findTipMark\" :href=\"findTipMark ? findTipMark.href : ''\" @click=\"floorLink($event, findTipMark &amp;&amp; findTipMark.href)\" data-part=\"asks-head\"\n\
                            class=\"flex items-center gap-1.5 min-w-0 text-xs font-medium text-base-content/60 rounded cursor-pointer hover:text-primary\">\n\
                           <span x-show=\"findTipMark &amp;&amp; findTipMark.emoji\" class=\"text-[13px] leading-none\" x-text=\"findTipMark ? findTipMark.emoji : ''\"></span>\n\
@@ -189527,6 +189542,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/file-review.js");
   await window.gh.load("alpineComponents/find-pill.js");
   await window.gh.load("alpineComponents/floor-anatomy.js");
+  await window.gh.load("alpineComponents/floor-questions.js");
   await window.gh.load("alpineComponents/gallery.js");
   await window.gh.load("alpineComponents/held-doc.js");
   await window.gh.load("alpineComponents/here-view.js");
