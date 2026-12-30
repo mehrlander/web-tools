@@ -824,7 +824,9 @@
 ["comment",[
 "The floor panel's address (?floor=, &floor.session=; the app's",
 "readFloorParams says what each means). A filter with no view names New,",
-"the panel's Pages list."
+"the panel's Pages list.",
+"`&floor.activity=1` (fab.js ACTIVITY) is read here, as the page opens: fab.js can load",
+"after the first address write, which has to keep the key for it."
 ],[],[]],
 
 ["comment",[
@@ -13808,9 +13810,18 @@
 ],[],[]],
 
 ["comment",[
+"THE ACTIVITY TAB, on trial (floor-tab-groups-ptuo4j): with &floor.activity=1 on",
+"the page's address the New tab is named Activity and holds the threads too, a",
+"pull request a thread claims under that thread (kits/fab-new.js, pageSegments),",
+"and the Threads tab is left out. Read once, as this file runs."
+],[],[]],
+
+["comment",[
 "`again` is what the header's ring reads anew on that tab, and `timed` marks a",
 "tab the clock reads too, every RECENT_EVERY; the rest wait to be asked."
 ],[],[]],
+
+["comment","The views this page shows.",[],[]],
 
 ["comment",[
 "A tab's first content, by one of its rows or by what it says in their place:",
@@ -17376,16 +17387,6 @@
 "opening the page, once per opening of the panel (floorThreadsAt",
 "clears when it is put away), and on a tap of the ring; never on the",
 "clock's tick."
-],[],[]],
-
-["comment",[
-"A Threads row's state as an icon and its hue: moving, waiting on",
-"someone, landed, or idle past the list's window."
-],[],[]],
-
-["comment",[
-"Where a Threads row's title goes: a page of this app in the page",
-"area, a pull request in a new tab."
 ],[],[]]
 ]],
 ["lib/alpineComponents/gallery.js",[
@@ -61308,7 +61309,10 @@
 "track to its page (_floorTrackTo)."
 ],[],[]],
 
-["comment","THE THREADS TAB: floor-threads.js (FLOOR_PARTS).",[],[]],
+["comment",[
+"THE THREADS TAB: floor-threads.js (FLOOR_PARTS), left out where the",
+"Activity tab holds the threads."
+],[],[]],
 
 ["comment",[
 "THE MATTERS TAB: floor-matters.js (FLOOR_PARTS). The page",
@@ -62308,6 +62312,16 @@
 ],[],[]],
 
 ["comment",[
+"A Threads row's state as an icon and its hue: moving, waiting on",
+"someone, landed, or idle past the list's window."
+],[],[]],
+
+["comment",[
+"Where a Threads row's title goes: a page of this app in the page",
+"area, a pull request in a new tab."
+],[],[]],
+
+["comment",[
 "── Staying in the app ──────────────────────────────────────────────",
 "The owner's rule (2026-12-05): a tap in Recent or Front opens its",
 "target in the app's page area while the panel stays put, and a tap",
@@ -62444,7 +62458,15 @@
 "an address (&floor.session=, floorAddress), the list opens on a strip that",
 "says so, with an \"All work\" control that clears it. The newest FLOOR_FINDS",
 "rows are drawn, then as many more per tap of \"Show more\"; a band's count and",
-"the count waiting for review are of every row."
+"the count waiting for review are of every row.",
+"",
+"THE ACTIVITY TAB (&floor.activity=1, fab.js ACTIVITY; floor-tab-groups-ptuo4j)",
+"is this list with the workthreads in it (kits/inquiry-records.js, workthreads).",
+"Each day holds the threads and the pull requests no thread claims, newest",
+"first. A thread draws THREAD_HEAD and under it the pull requests it claims that",
+"this list holds, THREAD_ROWS of them until its \"Show\" is tapped; the head names",
+"the rest by number. A pull request two threads claim is under both. A thread's",
+"day is that of its newest pull request here, or of its own last activity."
 ],[],[]],
 
 ["comment",[
@@ -62560,12 +62582,27 @@
 
 ["comment","Every row's items, the pages the changes reach.",[],[]],
 
+["comment","Rows, or whatever has an `at`, by the local day of it.",[],[]],
+
 ["comment",[
 "The bands as far as the rows shown are drawn (floorReach), each with its",
 "full count (`n`)."
 ],[],[]],
 
 ["comment","Cut by Show more, not by a first draw still on its way down.",[],[]],
+
+["comment",[
+"The threads, each with its listed pull requests, and the pull requests no",
+"thread claims, one { at, rows, thread } each, newest first. Narrowed to one",
+"session, only the threads that hold a row."
+],[],[]],
+
+["comment",[
+"The first `left` entries as the sections the list draws: a thread is one,",
+"and so is each run of pull requests between two. The first of a day has its name."
+],[],[]],
+
+["comment","The rows the list shows, whatever has been drawn of them so far.",[],[]],
 
 ["comment",[
 "Either source alone still draws its rows; the page says in their place",
@@ -113913,6 +113950,22 @@
 "reason archived has to work without one."
 ],[],[]]
 ]],
+["node/render/scenarios/fab-activity-page.mjs",[
+["header",[
+"The floor panel's Activity tab, on trial with &floor.activity=1: New with the",
+"workthreads in it, each with the pull requests it claims under it.",
+"",
+"  FAB_THREADS_WORKTHREADS=<current.json> npm run shot -- app/index.html --query floor.activity=1 \\",
+"    --script node/render/scenarios/fab-activity-page.mjs",
+"",
+"FAB_THREADS_WORKTHREADS is a sessions/workthreads/current.json; without it one",
+"sample thread claims the newest pull request the page lists. The activity cache",
+"is the checkout's beside this one. The script throws where the Threads tab still",
+"shows, no thread draws, or a claimed pull request is not under its thread.",
+"",
+"test:browser: needs=web-tools-private app/index.html --query floor.activity=1 --width 1280 --height 800"
+],[],[]]
+]],
 ["node/render/scenarios/fab-branch-view.mjs",[
 ["header",[
 "Drive the fab's branch view to seeded, token-free states: the Render tab's",
@@ -132185,6 +132238,16 @@
 ["comment","by parent label, then name: \"tools\", \"tools\", \"tools › Re\"",[],[]],
 
 ["comment","The badge opens the parent, or the project when the parent is one.",[],[]]
+]],
+["node/test/fab-activity-tab.test.mjs",[
+["header",[
+"The floor panel's Activity tab, on trial with &floor.activity=1",
+"(floor-tab-groups-ptuo4j): the New list with the workthreads in it. A pull",
+"request a thread claims is under that thread, the rest are listed by day, and",
+"the Threads tab is gone."
+],[],[]],
+
+["comment","the page's arrays are another realm's",[],[]]
 ]],
 ["node/test/fab-bindings.test.mjs",[
 ["header",[
