@@ -377,14 +377,6 @@
 ],[],[]],
 
 ["comment",[
-"Which ref THIS PAGE is running at (ref-switch.js), last in the row behind a",
-"hairline. Not the Files view's ref picker, which chooses the ref of the",
-"browsed repo. It navigates to the toss renderer, since ?use= alone re-pins",
-"only the lib a page loads and would leave the shell at the deployed version.",
-"Below sm it is a single glyph."
-],[],[]],
-
-["comment",[
 "The sidebar toggle. Not shown on a desktop with nothing in the sidebar",
 "(showSidebar); a phone keeps it, where the sidebar is also the way out of the",
 "view."
@@ -116091,33 +116083,6 @@
 "settled once no read is under way and its text has stood still for 700 ms, or",
 "after 15 seconds."
 ],[],[]]
-]],
-["node/render/scenarios/ref-switch.mjs",[
-["header",[
-"test:browser: app/index.html",
-"Drive the app's header ref switch to a seeded, token-free state, so the",
-"control renders headlessly. Its branch list normally comes from a GraphQL",
-"scan over the viewer's token, which the sandbox has neither of; this stubs",
-"window.GH so load() resolves against a fixed list. What the shot proves is",
-"the rendering and the states, not the fetch.",
-"",
-"  npm run shot -- app/index.html --script node/render/scenarios/ref-switch.mjs",
-"",
-"STATE=closed  the box alone in the header, nothing open",
-"STATE=open    the box plus the branch list panel            (the default)",
-"STATE=typed   mid-paste: the box edited, the list filtered, the Go row up",
-"",
-"The RIDING state is not a STATE here, because it is not something to fake:",
-"add `--ref <branch>` and the shot's own address carries ?use=, which is the",
-"real read. Faking it from this script cannot work anyway, since the script",
-"runs after the component has mounted and the chip's binding has already been",
-"evaluated.",
-"",
-"  npm run shot -- app/index.html --ref claude/some-branch \\",
-"    --script node/render/scenarios/ref-switch.mjs"
-],[],[]],
-
-["comment","The mount is the only refSwitch on the page.",[],[]]
 ]],
 ["node/render/scenarios/rendered.mjs",[
 ["header",[
