@@ -110,6 +110,13 @@
     }
     throw e;
   }
+  // The app's second file (FIRST in node/build/build-app.mjs), once a view shows its
+  // content or five seconds have passed. A part asked for sooner fetches it itself.
+  {
+    const rest = () => { removeEventListener('web-tools:content', rest); clearTimeout(late); GH.rest?.(); };
+    const late = setTimeout(rest, 5000);
+    addEventListener('web-tools:content', rest);
+  }
   // A Tailwind class dist/app.css lacks, logged, with the browser compiler
   // loaded in its place (kits/app-css-probe.js).
   window.gh?.load?.('kits/app-css-probe.js').then(() => window.AppCssProbe?.start({ link: document.querySelector('[data-app-css]'), vocabUrl: '../dist/app-css.json' })).catch(() => {});

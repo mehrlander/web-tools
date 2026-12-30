@@ -39,8 +39,8 @@ test('a file\'s size in a build is its source, not another line naming it', () =
   const map = JSON.parse(built.stdout);
   const small = map.files.flatMap(f => Object.entries(f.bundle || {}).filter(([, b]) => b.raw < 2 * (f.lines - (read(f.path).endsWith('\n') ? 0 : 1))).map(([k, b]) => `${f.path} (${f.lines} lines) is ${b.raw} bytes in ${k}`));
   assert.deepEqual(small, []);
-  for (const { key, path: out } of map.bundles) {
-    const sum = map.files.reduce((t, f) => t + (f.bundle?.[key]?.raw || 0), 0), size = Buffer.byteLength(read(out));
+  for (const { key, path: out, later } of map.bundles) {
+    const sum = map.files.reduce((t, f) => t + (f.bundle?.[key]?.raw || 0), 0), size = Buffer.byteLength(read(out)) + (later ? Buffer.byteLength(read(later)) : 0);
     assert.ok(sum > size * 0.9 && sum < size, `${key}: its files add up to ${sum} of ${out}'s ${size} bytes`);
   }
 });

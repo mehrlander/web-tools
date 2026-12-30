@@ -40,8 +40,9 @@ function merge(dir, base, left, right) {
 
 // The text of each cached file, as the page that imports the build gets it.
 function cacheOf(built) {
-  const at = parse(built, { ecmaVersion: 'latest', sourceType: 'module' }).body
-    .flatMap(n => n.declarations || []).find(d => d.id.name === '__CACHE').init;
+  // The app's second file is its texts alone, as the module's default.
+  const { body } = parse(built, { ecmaVersion: 'latest', sourceType: 'module' }), second = body[0].type === 'ExportDefaultDeclaration';
+  const at = second ? body[0].declaration : body.flatMap(n => n.declarations || []).find(d => d.id.name === '__CACHE').init;
   return vm.runInNewContext('(' + built.slice(at.start, at.end) + ')');
 }
 const emit = (cache) => buildKit.emit({ ghApiSrc: 'export default class GH {}\n// Auto-bootstrap when loaded\n', cache, repo: 'o/r', defaultRef: 'main', bare: true });
@@ -80,7 +81,7 @@ test('a bundled text is the file\'s, whatever characters it holds', () => {
 });
 
 test('the committed bundles hold each file\'s text on lines of its own', () => {
-  for (const f of ['dist/app.js', 'dist/web-tools.js', 'dist/budget-lens.js', 'dist/dictate.js']) {
+  for (const f of ['dist/app.js', 'dist/app-later.js', 'dist/web-tools.js', 'dist/budget-lens.js', 'dist/dictate.js']) {
     const built = read(f), cache = cacheOf(built), entries = bundleEntries(built);
     for (const [file, text] of Object.entries(cache))
       assert.ok(text === bundleText(path.join(repoRoot, file)) || stripComments(text, file) === stripComments(read(file), file), `${f}: ${file} is not the file's text`);

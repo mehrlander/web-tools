@@ -78,6 +78,7 @@ docs/prototypes/lenovo-jobs-ideas.json edit=write-once
 dist/web-tools.js                     edit=regenerated linguist-generated
 dist/budget-lens.js                   edit=regenerated linguist-generated
 dist/app.js                           edit=regenerated linguist-generated
+dist/app-later.js                     edit=regenerated linguist-generated
 dist/app.css                          edit=regenerated linguist-generated
 dist/app-css.json                     edit=regenerated linguist-generated
 dist/pages.css                        edit=regenerated linguist-generated
