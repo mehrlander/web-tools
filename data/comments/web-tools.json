@@ -18051,6 +18051,9 @@
 "reader's own choice is what the stars pick), and no dialog hides the brief (html-style",
 "rule 12). An SVG sketch renders as an image, so it cannot run script and its",
 "marker ids cannot collide; an HTML sketch renders inline, cleaned first.",
+"What a board holds and what a reader's picks and notes become is",
+"kits/idea-board-model.js's, which pages/inspection.html reads a board through",
+"too; this file is the page.",
 "Picks and notes stay in this browser, keyed by the board's address without",
 "its ref. They leave as text through Copy, and through Send when the board is",
 "opened on a pick call (user-call); docs/idea-board.md (Returning picks)",
@@ -18087,80 +18090,17 @@
 
 ["comment","Out of the tab order: the row is the list's one tab stop, and its card carries the same star.",[],[]],
 
-["comment",[
-"An HTML sketch is drawn inline, so it can use the page's Tailwind and",
-"Phosphor; whatever could run, or send what is typed elsewhere, goes first."
-],[],[]],
-
-["comment",[
-"An idea's number goes into markup and selectors, so a board whose numbers",
-"are not numbers is not drawn."
-],[],[]],
-
-["comment",[
-"A commentary's formatting: paragraphs at blank lines, line breaks kept,",
-"the marks markdownHtml.line reads, everything else escaped."
-],[],[]],
-
 ["comment","The page's own address, read when the host passes no param(): the hash first, then the query.",[],[]],
-
-["comment",[
-"Each of the four principal differences the design-sprint skill names keeps one color, on an idea's",
-"number wherever the number shows (html-style rule 9); any other kind stays neutral. Green is kept for",
-"the board's own selection and amber for the reader's stars, so no kind takes either."
-],[],[]],
-
-["comment",[
-"A note box: a plain textarea with a microphone at its right, as a",
-"dictation control sits at the end of the field it fills, and `lead` (an",
-"idea card's star) at its left. The microphone always shows, crossed out",
-"where the browser has no speech recognizer, so its absence is never",
-"mistaken for a page that has not updated. note() wires both."
-],[],[]],
 
 ["comment","Slide 0 is the brief, 1 to n the ideas, and the last the selection.",[],[]],
 
 ["comment","Rows carry a thumbnail only when every sketch is an SVG one.",[],[]],
 
-["comment",[
-"Keyed by the board, not the call, so picks made on the board's own link",
-"are still there when it is opened on a call."
-],[],[]],
+["comment","What the reader has made of the board, as the kit takes it.",[],[]],
 
 ["comment","The kits the board draws with, each loaded only where the host has not.",[],[]],
 
 ["comment","the #gz= codec",[],[]],
-
-["comment","DOMPurify, for an HTML sketch",[],[]],
-
-["comment",[
-"book, bulb, speech bubble, stamp",
-"the note box's microphone",
-"postAnswer and prOf, for a pick call"
-],[],[]],
-
-["comment",[
-"The reader starts from the latest answer sent to the call, or from what",
-"this browser kept where that is newer: picks changed and not sent."
-],[],[]],
-
-["comment","what cannot be read starts again",[],[]],
-
-["comment","A closed call has moved to user-calls/closed/, and its board still opens.",[],[]],
-
-["comment","What the board's own selection made of idea n: 'base', the graft's text, or ''.",[],[]],
-
-["comment",[
-"A board whose ideas have encounter and helps in place of commentary",
-"(docs/prototypes/md-edit-ideas.json, a write-once record) is read with",
-"the two joined as its commentary."
-],[],[]],
-
-["comment",[
-"[label, text] pairs: the brief's Background and Methodology. A brief of",
-"result and musts[] (docs/prototypes/md-edit-ideas.json again) is one",
-"unlabelled paragraph: the result, then what a concept must show."
-],[],[]],
 
 ["comment",[
 "An idea's number on its kind's color, in the list, the card header and the selection. In the",
@@ -18195,48 +18135,15 @@
 ["comment","Strip and deck each draw a slide, so a pick or a note repaints its twin.",[],[]],
 
 ["comment",[
-"A note box bound to notes[k], for an idea's number or 'selection'. The",
-"strip and the deck each draw one, so every write goes to both."
-],[],[]],
-
-["comment",[
-"── Dictation ───────────────────────────────────────────────────────────",
-"The browser's own recognizer through kits/dictate.js, which keeps the",
-"microphone open across pauses and ends a sentence where the speaker",
-"pauses. One note at a time. What is heard is added after the note's",
-"text; the words still being heard show under the box, and the box is",
-"read-only until the microphone stops, so typing and speech never write",
-"the note at once. Stopping keeps the words still being heard. The kit",
-"leaves capitals to the engine, which not every engine gives, so a",
-"sentence the note or the kit's pause period has just closed is armed",
-"for one."
-],[],[]],
-
-["comment",[
 "One card: the commentary first, then the sketch, then the reader's star",
 "and note. Where the card is 56rem wide or more (a container query, so the",
 "strip in a docked takeover counts its own width) the sketch takes the",
 "right-hand column beside both."
 ],[],[]],
 
-["comment",[
-"The brief is its Background and its Methodology, a paragraph each under",
-"its label, on a tinted panel so it is not taken for a ninth idea, with the",
-"board's date beneath."
-],[],[]],
+["comment","On a tinted panel, so the brief is not taken for a ninth idea.",[],[]],
 
-["comment",[
-"The selection carries no labels (html-style rule 17): each concept it",
-"uses is its sketch and its name, the base marked base and a graft",
-"followed by what it lends; then the rationale as prose, and the open",
-"questions it rests on, a question mark leading each."
-],[],[]],
-
-["comment",[
-"── Sending to a pick call ─────────────────────────────────────────────",
-"A pick's id names the card the way user-call.py's `answers` prints it;",
-"`n` brings the picks back as the starting state when the call reopens."
-],[],[]]
+["comment","── Sending to a pick call ─────────────────────────────────────────────",[],[]]
 ]],
 ["lib/alpineComponents/inquiries.js",[
 ["header",[
@@ -67667,6 +67574,149 @@
 "Every edit is placed on the reading as rendered, before any is drawn,",
 "and an element another holds is drawn after it: two calls can each hold",
 "an edit to one list, on different lines of it."
+],[],[]]
+]],
+["lib/kits/idea-board-model.js",[
+["header",[
+"idea-board-model.js — what an idea board (docs/idea-board.md) holds and what a",
+"reader's stars and notes on it become, apart from any page that draws it. Two",
+"draw one: alpineComponents/idea-board.js, the form's own page, and",
+"pages/inspection.html. A star or a note made on either is on the other, since",
+"both keep them here under one key, and both answer a pick call in one shape.",
+"",
+"  IdeaBoardModel.load()         the kits this one draws on, those not yet loaded",
+"  .read(board)                  the board, its numbers checked and each idea given",
+"                                `src` (an SVG sketch, as an image) or `html` (an",
+"                                HTML one, cleaned)",
+"  .readAt(address)              that board's JSON, through the viewer's token",
+"  .openCall(address)            { call, at, board, answers, sent, err } for a pick",
+"                                call: `board` the address it names, `sent` the",
+"                                latest answer, `err` why the answers did not read",
+"  .idea(B, n), .role(B, n)      an idea by number; 'base', the graft's text, or ''",
+"  .commentary(d), .prose(t)     an idea's commentary; a text as cleaned HTML",
+"  .sketchHTML, .chipHTML, .briefHTML, .proposedHTML, .noteBox   markup",
+"  .key(addr, B), .kept, .keep   the browser's copy, by the address without its ref",
+"  .start(B, sent, kept)         the { picks, notes } a reader starts from",
+"  .toggled(picks, n)            the picks with n in or out",
+"  .text(B, addr, a), .copyLabel(a, copied)   the Copy button's text and label",
+"  .answer(B, a), .has(a)        a pick call's answer from { picks, notes }",
+"  .sendState(c, B, a, sending)  { closed, sent, can, label, tip } for Send",
+"  .send(c, B, a)                posts it, and returns the line as filed",
+"  .noteKeeper({ get, set })     the note boxes, a slide's and its twin's, and",
+"                                their microphone: bind(el, k), dictate(k), stop()",
+"",
+"A note is keyed by its idea's number, or by 'selection'. Attaches to",
+"window.IdeaBoardModel, loaded via gh.load('kits/idea-board-model.js')."
+],["docs/idea-board.md"],[]],
+
+["comment","DOMPurify, for an HTML sketch",[],[]],
+
+["comment",[
+"book, bulb, speech bubble, stamp",
+"the note box's microphone",
+"postAnswer and prOf, for a pick call"
+],[],[]],
+
+["comment",[
+"An HTML sketch is drawn inline, so it can use the page's Tailwind and",
+"Phosphor; whatever could run, or send what is typed elsewhere, goes first."
+],[],[]],
+
+["comment",[
+"An idea's number goes into markup and selectors, so a board whose numbers",
+"are not numbers is not drawn."
+],[],[]],
+
+["comment","A closed call has moved to user-calls/closed/, and its board still opens.",[],[]],
+
+["comment","What the board's own selection made of idea n: 'base', the graft's text, or ''.",[],[]],
+
+["comment",[
+"── its words ───────────────────────────────────────────────────────────",
+"A commentary's formatting: paragraphs at blank lines, line breaks kept,",
+"the marks markdownHtml.line reads, everything else escaped."
+],[],[]],
+
+["comment",[
+"A board whose ideas have encounter and helps in place of commentary",
+"(docs/prototypes/md-edit-ideas.json, a write-once record) is read with",
+"the two joined as its commentary."
+],[],[]],
+
+["comment",[
+"[label, text] pairs: the brief's Background and Methodology. A brief of",
+"result and musts[] (docs/prototypes/md-edit-ideas.json again) is one",
+"unlabelled paragraph: the result, then what a concept must show."
+],[],[]],
+
+["comment",[
+"Each of the four principal differences the design-sprint skill names keeps one color, on an idea's",
+"number wherever the number shows (html-style rule 9); any other kind stays neutral. Green is kept for",
+"the board's own selection and amber for the reader's stars, so no kind takes either."
+],[],[]],
+
+["comment","An idea's number on its kind's color; `small` for a row of them.",[],[]],
+
+["comment",[
+"The brief is its Background and its Methodology, a paragraph each under",
+"its label, with the board's date beneath."
+],[],[]],
+
+["comment",[
+"The selection carries no labels (html-style rule 17): each concept it",
+"uses is its sketch and its name, the base marked base and a graft",
+"followed by what it lends; then the rationale as prose, and the open",
+"questions it rests on, a question mark leading each. [data-go] on each",
+"concept names its idea, for the host to open."
+],[],[]],
+
+["comment",[
+"── the reader's stars and notes ────────────────────────────────────────",
+"Keyed by the board, not the call, so picks made on the board's own link",
+"are still there when it is opened on a call."
+],[],[]],
+
+["comment","'' once kept, else what to tell the reader.",[],[]],
+
+["comment",[
+"The reader starts from the latest answer sent to the call, or from what",
+"this browser kept where that is newer: picks changed and not sent."
+],[],[]],
+
+["comment",[
+"── sending to a pick call ──────────────────────────────────────────────",
+"A pick's id names the card the way user-call.py's `answers` prints it;",
+"`n` brings the picks back as the starting state when the call reopens."
+],[],[]],
+
+["comment","`c` is openCall's, or null for a board opened on no call.",[],[]],
+
+["comment",[
+"── the note boxes ──────────────────────────────────────────────────────",
+"A note box: a plain textarea with a microphone at its right, as a",
+"dictation control sits at the end of the field it fills, and `lead` (an",
+"idea card's star) at its left. The microphone always shows, crossed out",
+"where the browser has no speech recognizer, so its absence is never",
+"mistaken for a page that has not updated. noteKeeper wires both."
+],[],[]],
+
+["comment",[
+"`get(k)` reads a note and `set(k, v)` keeps it. The strip and the deck each",
+"draw a box for one note, so every write goes to both."
+],[],[]],
+
+["comment","{ k, h, base } while the microphone is on",[],[]],
+
+["comment",[
+"The browser's own recognizer through kits/dictate.js, which keeps the",
+"microphone open across pauses and ends a sentence where the speaker",
+"pauses. One note at a time. What is heard is added after the note's",
+"text; the words still being heard show under the box, and the box is",
+"read-only until the microphone stops, so typing and speech never write",
+"the note at once. Stopping keeps the words still being heard. The kit",
+"leaves capitals to the engine, which not every engine gives, so a",
+"sentence the note or the kit's pause period has just closed is armed",
+"for one."
 ],[],[]]
 ]],
 ["lib/kits/inquiry-records.js",[
@@ -138070,6 +138120,16 @@
 
 ["comment","The data where a record has both forms, by its id or by either path.",[],[]]
 ]],
+["node/test/inspection-board.test.mjs",[
+["header",[
+"pages/inspection.html: a saved idea board opens there as it is, and what the",
+"reader sends from it is what the board's own page would send."
+],[],[]],
+
+["comment","The form's older fields, its sketches in HTML.",[],[]],
+
+["comment","The page listens on the document, and the one before it is gone by then.",[],[]]
+]],
 ["node/test/inspection-cards.test.mjs",[
 ["header",[
 "pages/inspection.html: a payload that declares `fields` is drawn as records, and",
@@ -173347,7 +173407,16 @@
 "  ?src=owner/repo[@ref]:path   a committed inspection/1 payload, read and saved",
 "                               through the viewer's token (also #src=)",
 "  #gz=<base64url>              a gzipped payload carried in the link",
+"  #user-call=owner/repo[@ref]:path",
+"                               a pick call, whose saved idea board opens here",
 "  (neither)                    the embedded sample",
+"",
+"Either address may name a saved idea board (docs/idea-board.md) in place of a",
+"payload. It is read as runs, an idea to each, and drawn by the section \"idea",
+"boards\" below: every idea a thumbnail in the list, its sketch on the card, its",
+"commentary and the board's brief behind a button each, and the board's own",
+"selection as the last card. Its stars and notes are the idea board's own",
+"(lib/kits/idea-board-model.js).",
 "",
 "A list beside, or over, a strip of cards (html-style rule 11, linked-swiper),",
 "whose door opens the same cards as a deck. What a run's outputs are to each",
@@ -173387,7 +173456,7 @@
 "tabs for its picture, sized to fit, its text as Markdown, and the run's",
 "input for it, over a footer with the output's flair, verdict and note. A",
 "block of an input belongs to the assignment its id names, else to all."
-],["docs/envelopes/inspection.md"],[]],
+],["docs/envelopes/inspection.md","docs/idea-board.md"],[]],
 
 ["comment",[
 "The sample: two of the house style's rules, as a preference flagger",
@@ -173481,6 +173550,11 @@
 "the list. A run without its own model takes the payload's."
 ],[],[]],
 
+["comment",[
+"An idea board as runs, one to an idea: its sketch is the run's one output,",
+"its kind the run's meta. The rest of the board stays with it."
+],[],[]],
+
 ["comment","Why GitHub was no use, in words, with its own where it gave any.",[],[]],
 
 ["comment",[
@@ -173490,11 +173564,17 @@
 "where it fits, and left there for the other."
 ],[],[]],
 
+["comment","The pick call a board was opened on, or null.",[],[]],
+
+["comment","The splitter is loaded before the list is attached, which draws one only then.",[],[]],
+
 ["comment","Its producer, in mehrlander/home, still writes `kind`.",[],[]],
 
 ["comment","The shared input, as versions, is a row and a card of its own, first.",[],[]],
 
 ["comment","The groups the filter holds open; none open shows every run.",[],[]],
+
+["comment","An idea board's own selection, its last row and card.",[],[]],
 
 ["comment",[
 "A group's colour: the payload names a daisyUI one, drawn in a Tailwind",
@@ -173616,6 +173696,37 @@
 ["comment","A tab's number, filled in its output's verdict's tone, as the list's is.",[],[]],
 
 ["comment","A tab opens its pane at its top, in every card that shows the run.",[],[]],
+
+["comment",[
+"── idea boards ─────────────────────────────────────────────────────────",
+"What the reader makes of a board: { picks, notes }, kept in this browser as",
+"they change, under the key the board's own page uses."
+],[],[]],
+
+["comment",[
+"Whether the cards show their commentary, one choice for every card, and",
+"the button in each card's head that says so."
+],[],[]],
+
+["comment","What the board's own selection made of an idea: the one it builds on, or one it takes from.",[],[]],
+
+["comment",[
+"A row: the sketch small, then the number, the board's mark and the star over",
+"the title and the kind. An HTML sketch is drawn at a fifth of its size."
+],[],[]],
+
+["comment",[
+"The number of the idea in view is ringed in the Proposed row (rule 16),",
+"which stays at the list's foot, so the picked row is brought clear of it."
+],[],[]],
+
+["comment",[
+"An idea's card: its commentary, once opened, over its sketch, drawn whole in",
+"the rest of the room, over the reader's star and note. The Proposed card is the",
+"ideas it uses, why, and what it rests on, over a note of its own."
+],[],[]],
+
+["comment","A card's head: the idea's number, title and kind, and what the board made of it.",[],[]],
 
 ["comment",[
 "── shared assignments ──────────────────────────────────────────────────",
@@ -173800,6 +173911,11 @@
 
 ["comment","The list and the card, side by side or stacked.",[],[]],
 
+["comment",[
+"Eight ideas in view at once: two to a line over the card, one beside it,",
+"more as the list is drawn wider."
+],[],[]],
+
 ["comment","The deck holds the strip's cards, in the strip's order.",[],[]],
 
 ["comment","To an output's card: in the deck when the tap was in it, else in the strip.",[],[]],
@@ -173834,6 +173950,8 @@
 "An assignment's card tabs sit in the head row, before the counter.",
 "For text assignments the head is its group's icon, the run and the version."
 ],[],[]],
+
+["comment","A star, in a row or on a card, leaves the selection where it is, as a pin does.",[],[]],
 
 ["comment",[
 "A row's pin sets the baseline and leaves the row unpicked: it runs",

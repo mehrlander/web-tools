@@ -340,9 +340,9 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1459,
-   "bytes": 104618,
-   "tests": 7,
+   "lines": 1646,
+   "bytes": 119542,
+   "tests": 8,
    "boot": "prebuild"
   },
   {
@@ -1511,17 +1511,17 @@
    "path": "lib/alpineComponents/idea-board.js",
    "layer": "component",
    "family": "alpineComponents/idea-board",
-   "lines": 528,
-   "bytes": 35966,
+   "lines": 332,
+   "bytes": 20974,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 28584,
-     "gz": 8840
+     "raw": 16282,
+     "gz": 5022
     },
     "lib": {
-     "raw": 28584,
-     "gz": 8840
+     "raw": 16282,
+     "gz": 5022
     }
    }
   },
@@ -3329,7 +3329,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 98,
    "bytes": 5975,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 3532,
@@ -3930,7 +3930,7 @@
    "family": "kits/dictate-*",
    "lines": 1816,
    "bytes": 99923,
-   "tests": 13,
+   "tests": 14,
    "bundle": {
     "lib": {
      "raw": 41303,
@@ -5142,6 +5142,24 @@
     "lib": {
      "raw": 23507,
      "gz": 7494
+    }
+   }
+  },
+  {
+   "path": "lib/kits/idea-board-model.js",
+   "layer": "kit",
+   "family": "shared:both",
+   "lines": 277,
+   "bytes": 20120,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 14250,
+     "gz": 5172
+    },
+    "lib": {
+     "raw": 14250,
+     "gz": 5172
     }
    }
   },
@@ -6552,7 +6570,7 @@
    "family": "kits/repo-*",
    "lines": 318,
    "bytes": 18653,
-   "tests": 105,
+   "tests": 106,
    "bundle": {
     "app": {
      "raw": 8239,
@@ -7428,7 +7446,7 @@
    "family": "shared:both",
    "lines": 2104,
    "bytes": 120338,
-   "tests": 90,
+   "tests": 91,
    "bundle": {
     "app": {
      "raw": 52922,
@@ -7716,7 +7734,7 @@
    "family": "shared:pages",
    "lines": 148,
    "bytes": 7548,
-   "tests": 15,
+   "tests": 16,
    "bundle": {
     "app": {
      "raw": 2649,
@@ -12270,6 +12288,7 @@
     "lib/kits/git-attributes.js",
     "lib/kits/guide-render.js",
     "lib/kits/gz-payload.js",
+    "lib/kits/idea-board-model.js",
     "lib/kits/inquiry-records.js",
     "lib/kits/io.js",
     "lib/kits/kept-files.js",
@@ -14049,37 +14068,17 @@
   },
   {
    "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/call-answer.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/call-marks.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/dictate.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/guide-render.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/idea-board.js",
    "to": "lib/kits/gz-payload.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/swipe-deck.js",
+   "to": "lib/kits/idea-board-model.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/user-calls.js",
+   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
@@ -16523,6 +16522,31 @@
    "kind": "loads"
   },
   {
+   "from": "lib/kits/idea-board-model.js",
+   "to": "lib/kits/call-answer.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/idea-board-model.js",
+   "to": "lib/kits/call-marks.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/idea-board-model.js",
+   "to": "lib/kits/dictate.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/idea-board-model.js",
+   "to": "lib/kits/guide-render.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/idea-board-model.js",
+   "to": "lib/kits/user-calls.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/kits/inquiry-records.js",
    "to": "lib/kits/kept-files.js",
    "kind": "loads"
@@ -17784,12 +17808,27 @@
   },
   {
    "from": "pages/inspection.html",
+   "to": "lib/kits/call-marks.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/inspection.html",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/inspection.html",
    "to": "lib/kits/guide-render.js",
    "kind": "loads"
   },
   {
    "from": "pages/inspection.html",
    "to": "lib/kits/gz-payload.js",
+   "kind": "loads"
+  },
+  {
+   "from": "pages/inspection.html",
+   "to": "lib/kits/idea-board-model.js",
    "kind": "loads"
   },
   {
