@@ -24645,7 +24645,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-    pageHref(r) { return window.RepoAddress.page('inquiry.html', '#id=' + encodeURIComponent(r.id)); },\n\
+    pageHref(r) { return window.RepoAddress.ownPage('inquiry.html', '#id=' + encodeURIComponent(r.id)); },\n\
     pageLink(r, card = false) {\n\
       const tip = 'Inquiry page';\n\
       return `<a href=\"${esc(this.pageHref(r))}\" target=\"_blank\" rel=\"noopener\" data-inquiry-page=\"${esc(r.id)}\"`\n\
@@ -61975,7 +61975,7 @@ document.addEventListener('alpine:init', function() {\n\
     src(r) { return r.repo + (r.ref && r.ref !== 'main' ? '@' + r.ref : '') + ':' + r.path; },\n\
  \n\
  \n\
-    pageHref(r) { return window.RepoAddress.page('probe.html', '#src=' + encodeURIComponent(this.src(r))); },\n\
+    pageHref(r) { return window.RepoAddress.ownPage('probe.html', '#src=' + encodeURIComponent(this.src(r))); },\n\
     };\n\
   }));\n\
 })();\n\
@@ -64649,7 +64649,7 @@ document.addEventListener('alpine:init', function() {\n\
         const u = tv?.usage;\n\
         const use = u ? kt(u.start) + (u.end !== u.start ? (u.end > u.start ? '+' : '\\u2212') + kt(Math.abs(u.end - u.start)) : '') : '';\n\
         const closing = tv?.closing;\n\
-        const full = this.path && tv ? siteUrl('pages/turn.html#id=' + this.shortId + '&turn=' + (k + 1)) : '';\n\
+        const full = this.path && tv ? siteUrl('pages/turn.html?standalone=1#id=' + this.shortId + '&turn=' + (k + 1)) : '';\n\
         return window.linkedSwiper.head({ when: tight ? '' : [this.turnInfo.rows[k]?.day, at.slice(0, 5)].filter(Boolean).join(' '), code: use, title: this.turnTitle(k), pill: closing?.glyph || '' }, i, n, 'turn', { deck: !tight, tight })\n\
           + (full ? '<a href=\"' + esc(full) + '\" class=\"btn btn-xs btn-ghost btn-square cursor-pointer hover:text-primary\" data-turn-full'\n\
             + ' aria-label=\"This turn full screen\" data-title-tip=\"This turn full screen\"><i class=\"ph ph-arrows-out text-base\"></i></a>' : '');\n\
@@ -135236,7 +135236,7 @@ window.FabTuck = {\n\
   });\n\
 \n\
   const page = (m) => (m?.id ? APP + '?view=inquiries&floor=matters&floor.matter=' + encodeURIComponent(m.id) : '');\n\
-  const standalone = (m) => (m?.id ? APP.replace(/app\\/$/, 'pages/') + 'matter.html#id=' + encodeURIComponent(m.id) : '');\n\
+  const standalone = (m) => (m?.id ? APP.replace(/app\\/$/, 'pages/') + 'matter.html?standalone=1#id=' + encodeURIComponent(m.id) : '');\n\
 \n\
 \n\
  \n\
@@ -148678,7 +148678,7 @@ window.ProgramDecks = {\n\
         const addr = pick || board;\n\
         const deck = boardDeck = window.swipeDeck.open({\n\
           count: 1, start: 0, title: 'Idea board', subtitle: addr.split(':').pop(), icon: 'ph-squares-four',\n\
-          link: { href: window.RepoAddress.page('idea-board.html', '#' + (pick ? 'user-call=' : 'gh=') + addr), icon: 'ph-arrow-square-out', title: 'Open the board on its own page' },\n\
+          link: { href: window.RepoAddress.ownPage('idea-board.html', '#' + (pick ? 'user-call=' : 'gh=') + addr), icon: 'ph-arrow-square-out', title: 'Open the board on its own page' },\n\
           index: () => ({ title: 'Idea board', subtitle: addr, icon: 'ph-squares-four' }),\n\
           render: (i, slide) => this.mountBoard(slide, { board, pick }),\n\
           release: (i, slide) => { slide.replaceChildren(); },\n\
@@ -154001,6 +154001,10 @@ window.ProgramTalk = {\n\
   const page = (name, tail = '') => SITE + 'pages/' + (running() ? 'toss-render.html#gh=' + HUB + '@' + running() + ':pages/' : '') + name + tail;\n\
  \n\
 \n\
+ \n\
+  const ownPage = (name, tail = '') => page(name + (running() ? '' : '?standalone=1'), tail);\n\
+ \n\
+\n\
   const toss = (addr, query = '') => '../pages/toss-render.html#gh=' + fmt(addr) + (query ? '?' + query.replace(/^\\?/, '') : '');\n\
 \n\
  \n\
@@ -154025,7 +154029,7 @@ window.ProgramTalk = {\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, inquiryId, inquiryAt, ADDR_RE };\n\
+  window.RepoAddress = { page, ownPage, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, inquiryId, inquiryAt, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/repo-checks.js": " \n\
@@ -179464,7 +179468,7 @@ window.StageTransform = {\n\
     el.replaceChildren();\n\
     if (!m || !(m.views.length || m.turn.other.length)) { o.discussion?.(el); return { destroy() { el.replaceChildren(); } }; }\n\
     let j = Math.max(0, Math.min(m.views.length + (m.turn.other.length ? 1 : 0), o.start || 0)), gone = false;\n\
-    const expandTo = (i) => (o.expand ? o.expand(i) : SITE + 'pages/turn.html#id=' + m.short + '&turn=' + m.turn.n + '&card=' + i);\n\
+    const expandTo = (i) => (o.expand ? o.expand(i) : SITE + 'pages/turn.html?standalone=1#id=' + m.short + '&turn=' + m.turn.n + '&card=' + i);\n\
 \n\
     el.setAttribute('data-turn-view', 'card');\n\
     const shell = document.createElement('div');\n\

@@ -4318,6 +4318,10 @@ window.copy.text = (text) => {\n\
   const page = (name, tail = '') => SITE + 'pages/' + (running() ? 'toss-render.html#gh=' + HUB + '@' + running() + ':pages/' : '') + name + tail;\n\
  \n\
 \n\
+ \n\
+  const ownPage = (name, tail = '') => page(name + (running() ? '' : '?standalone=1'), tail);\n\
+ \n\
+\n\
   const toss = (addr, query = '') => '../pages/toss-render.html#gh=' + fmt(addr) + (query ? '?' + query.replace(/^\\?/, '') : '');\n\
 \n\
  \n\
@@ -4342,7 +4346,7 @@ window.copy.text = (text) => {\n\
 \n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, inquiryId, inquiryAt, ADDR_RE };\n\
+  window.RepoAddress = { page, ownPage, app, toss, from, declared, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, inquiryId, inquiryAt, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "\n\
