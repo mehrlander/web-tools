@@ -59406,24 +59406,15 @@ document.addEventListener('alpine:init', () => {\n\
   "lib/alpineComponents/token-usage.js": " \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
 \n\
  \n\
 \n\
  \n\
 \n\
- \n\
-\n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -59434,15 +59425,6 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -59452,7 +59434,30 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
 \n\
 \n\
@@ -59489,7 +59494,11 @@ document.addEventListener('alpine:init', () => {\n\
     { key: 'reloads', label: 'Re-loads', icon: 'ph-hourglass', tip: 'Re-loads: calls that wrote a large context again, by what came before' },\n\
     { key: 'continue', label: 'Next message', icon: 'ph-chat-circle-dots', tip: 'Next message: what the next message to each session costs now' },\n\
     { key: 'compactions', label: 'Compactions', icon: 'ph-arrows-in-line-vertical', tip: 'Compactions: what each cost against what it saved' },\n\
+    { key: 'limit', label: 'Weekly limit', icon: 'ph-gauge', tip: 'Weekly limit: how tokens become percent of the week' },\n\
   ];\n\
+  const LIMIT = 'sessions/limit/stretches.json';\n\
+  const SNAPSHOT = 'state/account-usage.json';\n\
+  const PRICING = 'https://platform.claude.com/docs/en/about-claude/pricing';\n\
   const PERIODS = [{ days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 0, label: 'All' }];\n\
  \n\
   const PARTS = [\n\
@@ -59672,10 +59681,11 @@ document.addEventListener('alpine:init', () => {\n\
   let root = null, reader = null, clock = 0, size = null, plot = null;\n\
   let part = '', pick = '', mark = null, row = '';\n\
   return {\n\
-    description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. Five readings behind five pills: the spend split four ways and per session, model calls per prompt, idle re-loads by what ended the gap, what the next message to each session would cost now, and what each compaction cost against what it saved.',\n\
+    description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. Five readings behind five pills: the spend split four ways and per session, model calls per prompt, idle re-loads by what ended the gap, what the next message to each session would cost now, and what each compaction cost against what it saved. A sixth pill, Weekly limit, sets the tokens beside Claude\\'s weekly limit: tokens to API dollars to percent of the week.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'spend', scope: 'all', days: 0, r: null, readAt: 0,\n\
+    limit: null, live: null, limitError: '', limitPick: '',\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
 \n\
@@ -59855,6 +59865,12 @@ document.addEventListener('alpine:init', () => {\n\
             </template>\n\
           </section>\n\
 \n\
+          <section x-show=\"pane === 'limit'\" data-at=\"usage-limit\" data-at-open=\"usage-tab-limit\" class=\"min-w-0\">\n\
+            <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
+            <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
+            <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
+          </section>\n\
+\n\
         </div>\n\
       </div>`,\n\
 \n\
@@ -59876,7 +59892,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
       window.ViewDeclarations?.declare?.('token-usage', { model: {}\n\
- \n\
+\n\
  \n\
 \n\
 \n\
@@ -59884,6 +59900,8 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
  \n\
+\n\
+\n\
  \n\
  });\n\
       window.ViewDeclarations?.declare?.('token-usage', { refresh: [{\n\
@@ -59902,6 +59920,7 @@ document.addEventListener('alpine:init', () => {\n\
       if (!window.SessionUsage) await gh.load('kits/session-usage.js');\n\
       if (!window.UsageChart) await gh.load('kits/usage-chart.js');\n\
       if (!window.UsageReadings) await gh.load('kits/usage-readings.js');\n\
+      if (!window.LimitRates) await gh.load('kits/limit-rates.js');\n\
       if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
       if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
     },\n\
@@ -59911,7 +59930,7 @@ document.addEventListener('alpine:init', () => {\n\
         await this.deps();\n\
         if (!this.token) return;\n\
         reader = new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
-        await this.read();\n\
+        await Promise.all([this.read(), this.readLimit()]);\n\
       } catch (e) {\n\
         this.error = ROOT + ': ' + (e?.message || e);\n\
         note(e, this.r ? 'the readings stay as they were last drawn' : 'there is nothing to draw');\n\
@@ -59974,6 +59993,37 @@ document.addEventListener('alpine:init', () => {\n\
       try { indexedDB.deleteDatabase('usage'); } catch {}\n\
       this.readAt = Date.now();\n\
       this.refold();\n\
+    },\n\
+\n\
+\n\
+    async readLimit() {\n\
+      this.limitError = '';\n\
+      try {\n\
+        const [file, snap] = await Promise.all([\n\
+          reader.get(LIMIT, window.GH.FRESH),\n\
+          new GH({ token: this.token, repo: this.store, ref: 'background' }).get(SNAPSHOT, window.GH.FRESH).catch((e) => { note(e, 'the weekly limit shows its last counted reading'); return null; }),\n\
+        ]);\n\
+        this.limit = Object.freeze(JSON.parse(file.text));\n\
+        const claude = snap && JSON.parse(snap.text).providers?.find((p) => p.provider === 'claude' && p.status === 'available');\n\
+        const w = claude?.windows?.find((x) => x.id === 'seven_day');\n\
+        this.live = w ? { percent: w.usedPercent, at: Date.parse(claude.observedAt), resets: Date.parse(w.resetsAt) } : null;\n\
+      } catch (e) {\n\
+        this.limitError = LIMIT + ': ' + (e?.message || e);\n\
+        note(e, this.limit ? 'the weekly limit stays as it was last drawn' : 'there is no weekly limit to draw');\n\
+      }\n\
+    },\n\
+    get limitHtml() {\n\
+      if (!this.limit) return '';\n\
+      const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
+      return window.LimitRates.html(window.LimitRates.fold(this.limit, { since: this.days ? Date.now() - this.days * 864e5 : 0 }), {\n\
+        pick: this.limitPick, live: this.live,\n\
+        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) },\n\
+      });\n\
+    },\n\
+\n\
+    limitTap(e) {\n\
+      const el = e.target instanceof Element ? e.target.closest('[data-limit-row]') : null;\n\
+      if (el) this.limitPick = el.getAttribute('data-limit-row');\n\
     },\n\
  \n\
  \n\
@@ -96734,6 +96784,7 @@ window.FabTuck = {\n\
     'claude-fable-5-2': { input: 8, output: 40, cacheRead: 0.20 },\n\
     'claude-sonnet-5-6': { input: 2, output: 10, cacheRead: 0.10 },\n\
     'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.10 },\n\
+    'claude-haiku-5-5': { input: 1, output: 5, cacheRead: 0.10 },\n\
   };\n\
   const WRITE_1H = 2;\n\
   const WRITE_5M = 1.25;\n\
@@ -105823,6 +105874,7 @@ const __LATER = new Set([
   "lib/kits/idea-board-model.js",
   "lib/kits/json-explorer.js",
   "lib/kits/land.js",
+  "lib/kits/limit-rates.js",
   "lib/kits/lineup.js",
   "lib/kits/link-referent.js",
   "lib/kits/list-facets.js",
