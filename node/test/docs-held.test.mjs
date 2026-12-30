@@ -542,7 +542,7 @@ test('a held row carries its program mark, the empty mark without one, and no ru
   assert.match(row.innerHTML, /ph-circle-dashed/, 'no program reads as the empty mark');
   for (const r of el.querySelectorAll('[data-docs-row]')) assert.doesNotMatch(r.textContent, /\b\d+\s?(d|w|mo|days?|weeks?)\b|2026-/, 'the filing age leaves the row');
   for (const v of el.querySelectorAll('[data-docs-verdict]')) assert.equal(v.textContent.trim(), '', 'the critic shows its icon alone');
-  assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+d ago$/, 'the filing date leads the critic mark\'s tip');
+  assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+(d|w|mo|y) ago$/, 'the filing date leads the critic mark\'s tip');
   delete CALLS[0].review;
   data.progs = { content: { name: 'content', label: 'Content', icon: 'ph-pen' } };
   assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
