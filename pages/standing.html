@@ -9,26 +9,28 @@
 <script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
 <script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
   import { start } from '../lib/start.js';
-  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js',
-    'kits/session-export.js', 'kits/closing-state.js', 'kits/watch-feed.js', 'kits/state-files.js',
-    'kits/user-calls.js']);
+  await start(['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js', 'kits/closing-state.js',
+    'kits/watch-feed.js', 'kits/state-files.js', 'kits/user-calls.js', 'kits/programs.js', 'kits/inquiry-records.js',
+    'kits/repo-sessions-cache.js', 'kits/title-tip.js', 'alpineComponents/standing-role.js']);
 </script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
-  standing.html — the owner's standing program sessions, one row each.
+  standing.html: the owner's standing sessions, one row each, and a page for
+  each one's role.
 
-  A standing session is one long-lived session per program, started by another
-  session with create_session and tagged `program-session` and
-  `program:<name>`. A worker is a session a standing session started. Neither
-  fact is in the child's own record: the PARENT's record names each child it
-  started, and the sessions index carries that as `spawned` from ROW_V 28
-  (kits/repo-sessions-cache.js, spawnedOf). So the five are found, not listed
-  here: every `spawned` entry tagged `program-session` is a standing session.
+  A standing role (Bach, Content) is held by one long-lived session after
+  another. web-tools-private's .web-tools.json declares each with the session
+  that holds it now, under `programs` or `standing`; where that file cannot be
+  read, the rows are the sessions another session started with the tag
+  `program-session`. A worker is a session a standing session started, which
+  the sessions index carries on the PARENT's row as `spawned` from ROW_V 28
+  (kits/repo-sessions-cache.js, spawnedOf).
 
   Read through the viewer's stored token, all from web-tools-private:
+    .web-tools.json (main)              the roles, and the session holding each
     state/sessions.json (main)          rows: state, ended, branches, spawned
     sessions/topics/<path> (background) Gemini's companion: agenda, topic_status
     user-calls/<short>-*.json (main)    open user calls
@@ -37,15 +39,22 @@
   Live status (running, idle, needs_action) is the session API's and no page
   can reach it. "Last activity" is the record's `ended`, its last Stop.
 
-  A tap on a row opens the five session briefs as a swipe deck at that row,
-  the component session.html mounts (alpineComponents/session-brief.js), so
-  stepping between them needs no navigation between pages.
+  A tap on a row opens its role's page in place of the list
+  (alpineComponents/standing-role.js), an address of its own, and Back returns
+  to the row.
 
-    #open=<program>   opens the deck on that program's session
+    #role=<name>[&tab=work|inquiries|sessions][&item=<id>]
+    #open=<name>      the role's page, from before 2026-12-30
 -->
 </head>
-<body class="[&[x-cloak]]:!hidden min-h-dvh bg-base-100 text-base-content" x-data="standingPage()" x-cloak>
+<body class="[&[x-cloak]]:!hidden min-h-dvh bg-base-100 text-base-content" :class="role && 'h-dvh overflow-hidden'" x-data="standingPage()" x-cloak>
 
+  <!-- One role, in place of the list. -->
+  <template x-if="role">
+    <div class="h-full" x-data="standingRole(roleOptions())"></div>
+  </template>
+
+  <div x-show="!role">
   <header class="sticky top-0 z-10 bg-base-100 border-b border-base-300">
     <div class="px-4 py-2 flex items-center gap-3">
       <span class="text-lg">🎙️</span>
@@ -80,17 +89,17 @@
     <span class="loading loading-spinner loading-lg text-primary"></span>
   </div>
 
-  <!-- One row per program. The columns line up from lg, so the five compare
+  <!-- One row per role. The columns line up from lg, so the rows compare
        down the page; below lg each row stacks its cells in the same order. -->
   <div class="hidden lg:grid grid-cols-[14rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-4 px-4 pt-3 pb-1 text-xs opacity-60" x-show="programs.length">
-    <span>Program · last activity</span><span>Now</span><span>Waits on you</span><span>Workers</span>
+    <span>Role · last activity</span><span>Now</span><span>Waits on you</span><span>Workers</span>
   </div>
   <ul class="divide-y divide-base-300">
-    <template x-for="(p, i) in programs" :key="p.id">
+    <template x-for="p in programs" :key="p.id">
       <li :id="'p-' + p.program"
           class="scroll-mt-14 grid lg:grid-cols-[14rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2 px-4 py-3 cursor-pointer hover:bg-base-200"
           :class="last === p.id && 'bg-base-200 shadow-[inset_3px_0_0_var(--color-primary)]'"
-          @click="openDeck(i)">
+          @click="openRole(p)">
 
         <!-- Identity: name, closing state, last activity, the page link. -->
         <div class="flex items-start gap-2 min-w-0">
@@ -126,7 +135,7 @@
           <template x-for="w in p.waits" :key="w">
             <div class="flex gap-2"><i class="ph ph-hand-palm opacity-50 mt-1"></i><span x-text="w"></span></div>
           </template>
-          <a x-show="p.calls.length" class="flex gap-2 cursor-pointer hover:text-primary" @click.stop :href="window.RepoAddress.session(p.short, '&pane=calls')">
+          <a x-show="p.calls.length" class="flex gap-2 cursor-pointer hover:text-primary" @click.stop :href="window.RepoAddress.app({ view: 'calls', session: p.short })">
             <span>⚖️</span><span class="tabular-nums" x-text="p.calls.length + ' open'"></span></a>
           <template x-for="pr in p.prs.slice(0, PR_SHOWN)" :key="pr.url">
             <a class="flex gap-2 min-w-0 cursor-pointer hover:text-primary" @click.stop :href="pr.url">
@@ -140,7 +149,7 @@
 
         <!-- Workers, one line each, check-ins first; only a check-in is coloured. -->
         <div class="min-w-0 text-sm flex flex-col gap-1">
-          <template x-for="w in p.workers" :key="w.id">
+          <template x-for="w in p.workers.slice(0, WORKERS_SHOWN)" :key="w.id">
             <a class="flex gap-2 min-w-0 cursor-pointer hover:text-primary" @click.stop
                :class="w.kind === 'checkin' ? 'text-amber-700' : w.kind === 'finished' ? 'opacity-50' : ''"
                :href="window.RepoAddress.session(w.short || w.id)">
@@ -156,6 +165,7 @@
       </li>
     </template>
   </ul>
+  </div>
 
 <script>
   const STORE = 'mehrlander/web-tools-private';
@@ -174,35 +184,39 @@
     finished: { label: 'finished', icon: 'ph-check' },
   };
   const ORDER = Object.keys(KIND);
-  const PR_SHOWN = 3;
+  const PR_SHOWN = 3, WORKERS_SHOWN = 5;   // the role's page lists every worker
 
   const noted = (e, why) => window.__note?.(e, { where: 'pages/standing.html', why });
   document.addEventListener('alpine:init', () => {
     Alpine.data('standingPage', () => ({
-      KIND, PR_SHOWN, programs: [], busy: false, err: '', unread: {}, noToken: false, stale: '', indexAt: '', now: Date.now(),
-      last: '',   // the session the deck was closed on, marked in the list
+      KIND, PR_SHOWN, WORKERS_SHOWN, programs: [], declared: [], rows: [], busy: false, err: '', unread: {}, noToken: false, stale: '', indexAt: '', now: Date.now(),
+      role: '',   // the role whose page is open, by name
+      place: {},  // the tab and item its address names
+      last: '',   // the session whose page was closed, marked in the list
       get sessionsIndexUrl() { return window.RepoAddress?.github.blob(STORE, 'main', 'state/sessions.json') || ''; },
 
       async init() {
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/standing', { model: /* view-model */ {
-          shape: 'collection', row: 'One standing session: a long-lived session that keeps one program, with the workers it started.',
-          key: 'the Claude session id; the address names one by its program',
+          shape: 'collection', row: 'One standing role: a role one long-lived session holds after another, with the workers its session started.',
+          key: 'the role\'s name',
           sources: [
-            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'base', note: "rows are the `spawned` entries tagged program-session; the same file gives each one's own row and its workers" },
+            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'the Claude session id', note: "each role's session and its workers; its `spawned` entries tagged program-session are the rows where the roles cannot be read" },
+            { source: 'mehrlander/web-tools-private:.web-tools.json', kind: 'file', role: 'base', note: 'its `programs` and `standing` entries that name a session' },
             { source: 'mehrlander/web-tools-private:sessions/topics/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'joined', on: 'session day and short id', note: 'read at the background branch: what the session is on now, and what waits on the owner' },
             { source: 'mehrlander/web-tools-private:user-calls/*.json', kind: 'file', role: 'joined', on: 'the short session id that begins the call id', note: 'open calls; the folder is listed and each match read' },
             { source: 'GET /repos/{owner}/{repo}/pulls', kind: 'endpoint', role: 'joined', on: 'the head branch, against the branches of the session and its workers', note: 'open pull requests in each repository those sessions touched' },
-            { source: 'mehrlander/web-tools-private:sessions/{yyyy}/{mm}/{day}-{id}.json', kind: 'file', role: 'joined', on: 'session day and short id', note: "read when a row is opened; the opened session's further sources are those of pages/session.html" },
+            { source: 'mehrlander/web-tools-private:sessions/workthreads/current.json', kind: 'file', role: 'joined', on: 'the short session id, in the thread\'s sessions', note: "read at the background branch when a role opens: the Work tab" },
+            { source: 'mehrlander/web-tools-private:inquiries/*.json', kind: 'file', role: 'joined', on: 'the role named in the next step, and the record ids a work thread links', note: 'read when a role opens: the Inquiries tab, and the titles the Work tab links' },
+            { source: 'mehrlander/web-tools-private:state/session-topics.json', kind: 'file', role: 'joined', on: 'short session id', note: 'read at the background branch when a role opens: session titles, summaries and open topics' },
           ],
         } /* /view-model */ });
         setInterval(() => { this.now = Date.now(); }, 60000);
         window.__loadAsk?.('page/standing', 0);
         window.__loadPlace?.('page/standing', () => this.$root, { asked: true, rows: 'ul > li' });
         await this.load();
-        const open = new URLSearchParams(location.hash.replace(/^#/, '')).get('open');
-        const i = this.programs.findIndex(p => p.program === open || p.short === open);
-        if (i >= 0) this.openDeck(i);
+        this.follow();
+        addEventListener('popstate', () => this.follow());
       },
 
       token() { return window.GH.token(); },
@@ -225,6 +239,9 @@
         this.busy = true; this.err = ''; this.unread = {}; this.stale = ''; this.noToken = false;
         try {
           if (!this.token()) { this.noToken = true; throw new Error('The session store is private; this browser has no GitHub token saved.'); }
+          const config = await this.ask('the roles', () => this.json('.web-tools.json', 'main', fresh));
+          const from = [{ repo: STORE, config }];
+          this.declared = config ? [...window.Programs.rows(from), ...window.Programs.standing(from)] : [];
           // The list this device last read shows while GitHub is asked.
           let drawn;
           const draw = (index) => { if (!this.programs.length) this.takeIndex(drawn = index); };
@@ -245,8 +262,8 @@
       // One row per standing session of the index, with what its later reads add.
       takeIndex(index) {
         this.indexAt = index?.generatedAt || ''; this.stale = '';
-        const rows = index?.rows || [];
-        const standing = window.WatchFeed.standing(rows);
+        const rows = this.rows = index?.rows || [];
+        const standing = window.WatchFeed.standing(rows, this.declared);
         if (!standing.length) {
           const v = Math.max(0, ...rows.map(r => r.v || 0));
           this.stale = v < 28
@@ -255,8 +272,7 @@
         }
         const programs = standing.map(s => ({
           ...s, icon: s.icon || '•',
-          workers: s.workers.map(w => ({ ...w, short: w.row?.id || '', agent: window.RepoAddress.session(w.id),
-                                         label: w.title.replace(/^.*?(worker:|·)\s*/, ''), kind: 'recent' })),
+          workers: s.workers.map(w => ({ ...w, short: w.row?.id || '', kind: 'recent' })),
           now: null, waits: [], calls: [], prs: [],
         }));
         this.programs = programs;
@@ -327,49 +343,36 @@
           .map(([k, n]) => n + ' ' + KIND[k].label).join(' · ');
       },
 
-      openDeck(i) {
-        if (!window.swipeDeck) { location.href = window.RepoAddress.session(this.programs[i].short); return; }
-        const list = this.programs.filter(p => p.short);
-        const start = Math.max(0, list.indexOf(this.programs[i]));
-        let deck = null, at = start;
-        deck = window.swipeDeck.open({
-          count: list.length, start, slideScroll: false, innerClass: 'h-full w-full min-w-0',
-          icon: 'ph-terminal-window', title: list[start].icon + ' ' + list[start].name,
-          index: k => ({ title: list[k].icon + ' ' + list[k].name, subtitle: list[k].short }),
-          onSlide: k => {
-            at = k;
-            deck?.setTitle?.(list[k].icon + ' ' + list[k].name);
-            deck?.setLink?.({ href: window.RepoAddress.session(list[k].id), title: 'Open this session in Claude Code',
-                              svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) });
-            try { history.replaceState(history.state, '', '#open=' + list[k].program); } catch {}
-          },
-          render: (k, slide, ctx) => {
-            const key = '__standingSlide' + k;
-            window[key] = { ...this.recordAt(list[k]), repo: STORE, framed: true, lent: false, chrome: ctx?.setChrome,
-                            onMeta: m => { if (m?.path) deck?.setSubtitle?.(list[k].short + ' · ' + (m.path.match(/\d{4}-\d{2}-\d{2}/) || [''])[0]); } };
-            const el = document.createElement('div');
-            el.className = 'h-full';
-            el.setAttribute('x-data', `sessionBrief(window.${key})`);
-            slide.append(el);
-            Alpine.initTree(el);
-          },
-          onClose: () => {
-            try { history.replaceState(history.state, '', location.pathname + location.search); } catch {}
-            this.last = list[at].id;
-            // Once the deck has given the page its scroll back.
-            setTimeout(() => {
-              const row = document.getElementById('p-' + list[at].program);
-              row?.scrollIntoView?.({ block: row.offsetHeight < innerHeight * 0.7 ? 'center' : 'start' });
-            }, 50);
-          },
-        });
+      // ── One role's page ──
+      // The address says which is open: a tap adds an entry, so Back closes it, and a
+      // tab or a pick replaces the entry it stands on.
+      follow() {
+        if (this.role && location.hash === this.followed) return;   // one Back fires popstate and hashchange
+        this.followed = location.hash;
+        const at = new URLSearchParams(location.hash.replace(/^#/, '')), want = at.get('role') || at.get('open') || '';
+        const p = want && this.programs.find(p => p.program === want || p.short === want);
+        if (!p && !this.role) return;
+        this.place = { tab: at.get('tab') || '', item: at.get('item') || '' };
+        const left = this.programs.find(x => x.program === this.role);
+        this.role = '';
+        if (p) this.$nextTick(() => { this.role = p.program; });
+        else {
+          this.last = left?.id || '';
+          // Once the list is drawn and the browser has put back its own scroll.
+          setTimeout(() => document.getElementById('p-' + left?.program)?.scrollIntoView?.({ block: 'center' }), 50);
+        }
       },
-
-      // The record's path from the index row, so the brief reads it without
-      // resolving the id; the id is the fallback for a row with no day.
-      recordAt(p) {
-        const d = p.row?.day || '';
-        return /^\d{4}-\d{2}-\d{2}$/.test(d) ? { path: `sessions/${d.slice(0, 4)}/${d.slice(5, 7)}/${d}-${p.short}.json` } : { id: p.short };
+      hashOf(name, { tab, item }) { return '#' + new URLSearchParams({ role: name, ...(tab ? { tab } : {}), ...(item ? { item } : {}) }); },
+      openRole(p) { history.pushState({ role: p.program }, '', this.hashOf(p.program, {})); this.follow(); },
+      closeRole() {
+        if (history.state?.role) return history.back();
+        history.replaceState(null, '', location.pathname + location.search);
+        this.follow();
+      },
+      roleOptions() {
+        const name = this.role;
+        return { role: this.programs.find(p => p.program === name), programs: this.programs, rows: this.rows, ...this.place,
+                 onPlace: (at) => { if (this.role === name) try { history.replaceState(history.state, '', this.followed = this.hashOf(name, at)); } catch {} }, onBack: () => this.closeRole() };
       },
       glyph(state) { return window.ClosingState?.GLYPH?.[state] || (state ? '•' : ''); },
       // A closing line as written, its bold lead kept apart so it can stay bold.

@@ -1046,7 +1046,8 @@ test('the launcher keeps subscription readings private and switches one detail a
       windows: [period(300, 22, 100), period(10080, 99, 3000, 'Model'), period(10080, 62, 3000)] },
     { provider: 'codex', observedAt: new Date(now - 900000).toISOString(), status: 'available',
       windows: [period(300, 0, 100)] },
-    { provider: 'gemini', windows: [period(300, 70, -4), period(300, 101, 20)] },
+    { provider: 'gemini', status: 'available', observedAt: new Date(now).toISOString(),
+      windows: [period(300, 70, -4), period(300, 101, 20)] },
   ];
   const { dom, window, root } = mountLauncherInJsdom(ARTICLE, {
     before: awake, gmStore: new Map([['wt_bridge_url', BRIDGE]]), xhr: opts => { requests.push(opts); },
@@ -1063,7 +1064,8 @@ test('the launcher keeps subscription readings private and switches one detail a
     const [claude, codex, gemini] = box.querySelectorAll('.meter');
     assert.equal(claude.querySelector('strong').textContent, '62%');
     assert.ok(claude.querySelector('.tick'));
-    assert.equal(codex.querySelector('strong').textContent, '0%*');
+    assert.equal(codex.querySelector('strong').textContent, 'Stale');
+    assert.equal(codex.querySelector('.rail'), null);
     assert.equal(codex.querySelector('.tick'), null);
     assert.equal(gemini.querySelector('.fill'), null);
     assert.equal(panel.hidden, true);
@@ -1076,7 +1078,7 @@ test('the launcher keeps subscription readings private and switches one detail a
     codex.click();
     assert.ok(panel.hidden);
     gemini.click();
-    assert.match(panel.textContent, /Reset passed/);
+    assert.match(panel.textContent, /Waiting for a new reading/);
     gemini.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
     assert.ok(panel.hidden);
     assert.equal(host.hidden, false);
@@ -1155,7 +1157,9 @@ test('launcher embeds into header plaque on open, yields to native allowances, a
             schema: 1,
             observedAt: now,
             providers: [
-              { provider: 'claude', status: 'available', observedAt: now, windows: [{ id: 'five_hour', label: 'All models', usedPercent: 41, resetsAt: reset, durationMinutes: 300 }] },
+              { provider: 'claude', status: 'stale', notice: 'Sign in to Claude Code on the Lenovo to connect usage.',
+                observedAt: new Date(Date.now() - 86400000).toISOString(),
+                windows: [{ id: 'five_hour', label: 'All models', usedPercent: 41, resetsAt: new Date(Date.now() - 60000).toISOString(), durationMinutes: 300 }] },
               { provider: 'codex', status: 'available', observedAt: now, windows: [{ id: 'codex:primary', label: 'Codex', usedPercent: 12, resetsAt: reset, durationMinutes: 300 }] },
               { provider: 'gemini', status: 'available', observedAt: now, windows: [{ id: 'gemini-weekly', label: 'Gemini', usedPercent: 60, resetsAt: reset, durationMinutes: 10080 }] },
             ],
@@ -1174,7 +1178,13 @@ test('launcher embeds into header plaque on open, yields to native allowances, a
     const host = away.root.querySelector('[data-wt-allowances]');
     assert.equal(host.hidden, false);
     const box = launcherRoots.get(host);
-    assert.match(box.textContent, /41%/);
+    const claude = box.querySelector('.meter');
+    assert.match(claude.textContent, /Sign in/);
+    assert.equal(claude.querySelector('.rail'), null);
+    claude.click();
+    assert.match(box.querySelector('.panel').textContent, /Sign in to Claude Code on the Lenovo.*Last reading/);
+    assert.doesNotMatch(box.textContent, /41%/);
+    assert.match(box.textContent, /12%/);
     away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerdown'));
     away.root.querySelector('.btn').dispatchEvent(new away.window.Event('pointerup'));
     assert.equal(away.root.querySelector('.wrap').classList.contains('embedded'), false, 'wrap unembeds on close');
@@ -1196,7 +1206,7 @@ test('launcher embeds into header plaque on open, yields to native allowances, a
   } finally { hub.dom.window.close(); }
 });
 
-test('GitHub document propositions surface badge, all four slide approaches, reversible preview, and keep token private', async () => {
+test('GitHub document propositions surface badge, minimal icon-led slide, surgical redline preview, and keep token private', async () => {
   const token = 'ghp_testtoken1234567890abcdefghij';
   const propDoc = {
     schema: 'proposition/1',
@@ -1214,13 +1224,31 @@ test('GitHub document propositions surface badge, all four slide approaches, rev
       base: 'main',
       summary: 'Clarify Lenovo daemon placement.',
       edits: [{
-        from: 'Jobs run wherever a checkout happens to exist today.',
-        to: 'Jobs run on the Lenovo daemon checkout of main.',
+        from: [
+          '- First bullet stays identical in the rendered document.',
+          '- The Lenovo daemon polls `main`: errands and scheduled rows wait while asleep.',
+          '- No machine is the default for unattended work today.',
+          '- Last bullet also stays completely untouched.',
+        ].join('\n'),
+        to: [
+          '- First bullet stays identical in the rendered document.',
+          '- The Lenovo daemon polls `main`: errands and the scheduled jobs it runs wait while asleep.',
+          '- Choose the `runner` in order ([Reserved decisions](WORKING-MANDATE.md#reserved-decisions)).',
+          '- Added guidance bullet for future jobs.',
+          '- Last bullet also stays completely untouched.',
+        ].join('\n'),
         why: 'Matches current practice.',
       }],
     }],
   };
-  const ghHtml = '<!doctype html><html><head><title>machines.md</title></head><body><article class="markdown-body"><p>Jobs run wherever a checkout happens to exist today.</p></article></body></html>';
+  const ghHtml = [
+    '<!doctype html><html><head><title>machines.md</title></head><body><article class="markdown-body"><ul>',
+    '<li>First bullet stays identical in the rendered document.</li>',
+    '<li>The Lenovo daemon polls <code>main</code>: errands and scheduled rows wait while asleep.</li>',
+    '<li>No machine is the default for unattended work today.</li>',
+    '<li>Last bullet also stays completely untouched.</li>',
+    '</ul></article></body></html>',
+  ].join('');
   const away = mountLauncherInJsdom(ghHtml, {
     url: 'https://github.com/mehrlander/web-tools/blob/main/docs/machines.md',
     gmStore: new Map([['wt_gh_token', token]]),
@@ -1242,21 +1270,40 @@ test('GitHub document propositions surface badge, all four slide approaches, rev
     await settleStrip();
     const slide = away.root.querySelector('.props-body');
     assert.match(slide.textContent, /#108 · Job placement rule/);
+    assert.equal(slide.querySelector('.props-diff-wrap'), null, 'sidebar omits inline diff box');
     const hrefs = [...slide.querySelectorAll('a')].map(a => a.getAttribute('href') || '');
     assert.ok(hrefs.some(h => h.includes('view=props&item=108-1')), 'Web Tools diff link');
     assert.ok(hrefs.some(h => h.includes('pages/matter.html#id=108')), 'Web Tools matter link');
     assert.ok(hrefs.some(h => h.includes('propositions/108.json')), 'GitHub record JSON link');
     assert.ok(hrefs.some(h => h.includes('/pull/2500')), 'GitHub coupled PR link');
-    assert.match(slide.querySelector('.props-diff-wrap').textContent, /Jobs run on the Lenovo daemon/);
 
+    const docRef = away.window.document;
+    const origItems = [...docRef.querySelectorAll('article li')].map(li => li.textContent);
     slide.querySelector('[data-prop-preview="108-1"]').click();
-    assert.ok(away.window.document.querySelector('[data-wt-prop-preview="108-1"]'), 'in-place preview mounts on GitHub DOM');
-    assert.ok(away.window.document.getElementById('wt-prop-preview-style'), 'preview stylesheet mounts');
+    assert.ok(docRef.getElementById('wt-prop-preview-style'), 'preview stylesheet mounts');
+    const liveLis = [...docRef.querySelectorAll('article ul > li')];
+    assert.equal(liveLis[0].hasAttribute('data-wt-prop-preview'), false, 'unchanged first bullet left untouched');
+    assert.equal(liveLis[liveLis.length - 1].hasAttribute('data-wt-prop-preview'), false, 'unchanged last bullet left untouched');
+    assert.ok(docRef.querySelector('del.wt-rl-del'), 'word-level deletion rendered');
+    assert.ok(docRef.querySelector('ins.wt-rl-ins'), 'word-level insertion rendered');
+    assert.deepEqual([...docRef.querySelectorAll('del.wt-rl-del')].map(el => el.textContent.trim()), ['rows'], 'only changed word struck');
+    assert.deepEqual([...docRef.querySelectorAll('ins.wt-rl-ins')].map(el => el.textContent.trim()), ['the', 'jobs it runs'], 'only inserted words highlighted while keeping scheduled equal');
+    assert.ok(docRef.querySelector('li.wt-rl-removed'), 'rewritten bullet marked removed');
+    const addedLis = [...docRef.querySelectorAll('li.wt-rl-added')];
+    assert.equal(addedLis.length, 2, 'two added bullets rendered as native list items');
+    assert.equal(addedLis[0].querySelector('code')?.textContent, 'runner', 'added bullet renders inline code');
+    assert.equal(
+      addedLis[0].querySelector('a')?.getAttribute('href'),
+      'https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#reserved-decisions',
+      'relative link resolves against GitHub file URL'
+    );
+    assert.ok(docRef.querySelector('.wt-rl-pill'), 'quiet Web Tools pill attached');
+
     away.root.querySelector('[data-prop-preview="108-1"]').click();
-    assert.equal(away.window.document.querySelector('[data-wt-prop-preview="108-1"]'), null, 'restore reverts DOM');
-    assert.equal(away.window.document.getElementById('wt-prop-preview-style'), null, 'restore removes stylesheet');
-    const docArticle = away.window.document.querySelector('article');
-    assert.match(docArticle.textContent, /wherever a checkout happens/);
+    assert.equal(docRef.querySelector('[data-wt-prop-preview="108-1"]'), null, 'restore reverts DOM');
+    assert.equal(docRef.querySelector('.wt-rl-pill'), null, 'restore removes pill');
+    assert.equal(docRef.getElementById('wt-prop-preview-style'), null, 'restore removes stylesheet');
+    assert.deepEqual([...docRef.querySelectorAll('article li')].map(li => li.textContent), origItems, 'exact original list restored');
   } finally { away.dom.window.close(); }
 });
 // Everything the page itself can read of the launcher and the Bridge address.

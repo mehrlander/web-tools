@@ -1629,6 +1629,7 @@ return (async () => {\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      if (kind === 'content') window.dispatchEvent(new CustomEvent('web-tools:content', { detail: view }));\n\
       if (row.cold) loadSoon();\n\
       else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
         keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
@@ -10951,6 +10952,69 @@ return (async () => {\n\
     return tools;\n\
   }\n\
 \n\
+  // ── Footnotes ─────────────────────────────────────────────────────────────\n\
+  // marked has no notion of GitHub's footnotes. It showed `[^id]` in the text as\n\
+  // written, and ran the notes together as one paragraph, their line breaks gone.\n\
+  // Here each reference becomes a raised, bracketed number and the notes a\n\
+  // numbered list at the end, in the order the text first cites them, a note\n\
+  // nothing cites last. A reference without a note stays as written.\n\
+  //\n\
+  // DONE ON THE MOUNTED BOX, not in html(): a caller of html() may map the drawn\n\
+  // text onto its source (kits/md-surface.js), which a number is not in.\n\
+  //\n\
+  // BUTTONS, NOT `#` LINKS: a page that routes on its hash would reload, and\n\
+  // linkInRepo takes a bare fragment for a link into the file.\n\
+  const NOTE_AT = /^ {0,3}\\[\\^([^\\]\\s]+)\\]:/;\n\
+  function footnotes(box, src) {\n\
+    if (!/^ {0,3}\\[\\^[^\\]\\s]+\\]:/m.test(src) || !window.marked?.lexer || box.querySelector('[data-md-notes]')) return;\n\
+    const notes = new Map();\n\
+    // A note that is a bare address reads to marked as a link's definition.\n\
+    for (const tok of window.marked.lexer(src)) {\n\
+      if ((tok.type !== 'paragraph' && tok.type !== 'def') || !NOTE_AT.test(tok.raw)) continue;\n\
+      for (const raw of tok.raw.split(/\\n(?= {0,3}\\[\\^[^\\]\\s]+\\]:)/)) {\n\
+        const id = NOTE_AT.exec(raw)[1];\n\
+        if (!notes.has(id)) notes.set(id, raw.replace(NOTE_AT, '').trim());\n\
+      }\n\
+    }\n\
+    if (!notes.size) return;\n\
+    for (const p of box.querySelectorAll(':scope > p')) if (NOTE_AT.test(p.textContent)) p.remove();\n\
+    for (const a of box.querySelectorAll('a')) if (a.textContent[0] === '^' && notes.has(a.textContent.slice(1))) a.replaceWith('[' + a.textContent + ']');\n\
+    box.normalize();\n\
+\n\
+    const seen = [], from = new Map(), rows = new Map();\n\
+    const go = (to) => {\n\
+      to.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
+      to.focus({ preventScroll: true });\n\
+    };\n\
+    const walk = document.createTreeWalker(box, 4), texts = [];\n\
+    while (walk.nextNode()) if (walk.currentNode.data.includes('[^') && !walk.currentNode.parentElement.closest('pre, code, a')) texts.push(walk.currentNode);\n\
+    for (const node of texts) {\n\
+      const parts = node.data.split(/\\[\\^([^\\]\\s]+)\\]/);\n\
+      node.replaceWith(...parts.map((part, i) => {\n\
+        if (i % 2 === 0) return part;\n\
+        if (!notes.has(part)) return '[^' + part + ']';\n\
+        if (!seen.includes(part)) seen.push(part);\n\
+        const n = seen.indexOf(part) + 1;\n\
+        const b = el('button', { type: 'button', class: 'cursor-pointer text-primary', 'data-md-note-ref': n, 'aria-label': 'Note ' + n, text: '[' + n + ']' });\n\
+        b.addEventListener('click', () => { from.set(part, b); go(rows.get(part)); });\n\
+        if (!from.has(part)) from.set(part, b);\n\
+        return el('sup', {}, b);\n\
+      }));\n\
+    }\n\
+    const list = el('ol', { 'data-md-notes': '' });\n\
+    for (const id of [...seen, ...[...notes.keys()].filter((k) => !seen.includes(k))]) {\n\
+      const li = el('li', { tabindex: '-1', class: 'rounded outline-offset-4', html: window.markdownHtml(notes.get(id), { inline: true }) });\n\
+      if (from.has(id)) {\n\
+        const back = el('button', { type: 'button', class: 'cursor-pointer text-primary ml-1', 'aria-label': 'Back to the text', text: '↩' });\n\
+        back.addEventListener('click', () => go(from.get(id)));\n\
+        li.append(back);\n\
+      }\n\
+      rows.set(id, li);\n\
+      list.append(li);\n\
+    }\n\
+    box.append(list);\n\
+  }\n\
+\n\
   // ENHANCE takes markup SOMEBODY ELSE produced and does the rest: contain it,\n\
   // stamp its headings, declare its source. It exists because this kit is not\n\
   // the only markdown renderer in the estate and should not have to be:\n\
@@ -10968,6 +11032,7 @@ return (async () => {\n\
   function enhance(box, source, o = {}) {\n\
     if (!box) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
+    footnotes(box, src);\n\
     contain(box, o);\n\
     const full = String(o.full ?? o.edit?.full ?? src);\n\
     const above = full.endsWith(src) ? full.slice(0, full.length - src.length).split('\\n').length - 1 : 0;\n\
@@ -16243,6 +16308,7 @@ window.copy.text = (text) => {\n\
     if (page === 'pages/session.html') {\n\
       if (only('id', 'branch'))\n\
         return { kind: 'session-short', id: id.toLowerCase(), report: false, fallback: framed };\n\
+      if (only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
       if (only('id', 'branch', 'pane') && SESSION_PANES.includes(f.get('pane'))) return sessionsAt(loc, id, f.get('pane'), '');\n\
     }\n\
     if (page === 'pages/turn.html' && only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
@@ -22189,7 +22255,26 @@ window.copy.text = (text) => {\n\
       // In the target's own document, which for a framed target is not this one.\n\
       const doc = el.ownerDocument;\n\
       doc.addEventListener('click', onTap, true);\n\
-      r.unbind = () => doc.removeEventListener('click', onTap, true);\n\
+      // A control that cancels its touches gets no click: the launcher does, to\n\
+      // hold a drag. Its tap is read from the touch, short and still.\n\
+      let press = null;\n\
+      const onTouch = (e) => {\n\
+        const t = e.changedTouches?.[0];\n\
+        press = t && e.touches.length < 2 ? { e, at: e.timeStamp, detail: 1, target: e.target, clientX: t.clientX, clientY: t.clientY } : null;\n\
+      };\n\
+      const onLift = (e) => {\n\
+        const t = e.changedTouches?.[0], p = press;\n\
+        press = null;\n\
+        if (p && t && p.e.defaultPrevented && e.timeStamp - p.at < 700\n\
+          && Math.hypot(t.clientX - p.clientX, t.clientY - p.clientY) < 10) onTap(p);\n\
+      };\n\
+      doc.addEventListener('touchstart', onTouch, { capture: true, passive: true });\n\
+      doc.addEventListener('touchend', onLift, { capture: true, passive: true });\n\
+      r.unbind = () => {\n\
+        doc.removeEventListener('click', onTap, true);\n\
+        doc.removeEventListener('touchstart', onTouch, true);\n\
+        doc.removeEventListener('touchend', onLift, true);\n\
+      };\n\
     } else {\n\
       // A tint laid over the element, unblended: the layer is a stacking context,\n\
       // so a blend would have no page beneath it.\n\

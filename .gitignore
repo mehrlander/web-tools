@@ -6,8 +6,10 @@ __pycache__/
 *.pyc
 dist/*
 !dist/web-tools.js
+!dist/web-tools-later.js
 !dist/budget-lens.js
 !dist/app.js
+!dist/app-later.js
 !dist/dictate.js
 !dist/app.css
 !dist/app-css.json

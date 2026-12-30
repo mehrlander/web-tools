@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { runAt } from '../../lib/own-version.js';
+import { bundleEntries } from '../build/bundle-text.mjs';
 
 const PARTS = ['gist-editor', 'annotate', 'citations', 'compression-helper', 'peek', 'transform', 'xlsx-picker'];
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
@@ -111,4 +112,20 @@ test('a page that takes Alpine from a CDN by its own tag says when it does not c
     new Function('document', tag.match(/ onerror="([^"]*)"/)?.[1] || '')({ body: { prepend: (t) => says.push(t) } });
     assert.match(says.join(), /did not start, because Alpine did not load/, name);
   }
+});
+
+test('the rest of the library comes once the page shows, and no file a page starts with is in it', async () => {
+  const heard = {};
+  let asks = 0;
+  const win = { addEventListener: (type, fn) => { heard[type] = fn; }, removeEventListener: (type) => { delete heard[type]; }, GH: { rest: () => { asks++; } } };
+  await start({ win, comes: true, files: ['kits/a.js'], gh: async () => {} });
+  assert.equal(asks, 0, 'not while the page starts');
+  heard['web-tools:content']();
+  assert.deepEqual([asks, Object.keys(heard)], [1, []]);
+  const first = new Set(bundleEntries(read('dist/web-tools.js')).map((e) => e.path));
+  const pages = execFileSync('git', ['ls-files', 'pages/*.html'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n').filter((f) => read(f).includes('lib/start.js'));
+  assert.ok(pages.length > 20, pages.length + ' pages');
+  // The annotator is 32 KB, and one page starts with it: that page waits, not the rest.
+  const waits = pages.flatMap((f) => [.../\bstart\(\[([^\]]*)\]/.exec(read(f))?.[1].matchAll(/'([^']+)'/g) || []].filter(([, k]) => k !== 'kits/annotate.js' && !first.has('lib/' + k)).map(([, k]) => f + ': ' + k));
+  assert.deepEqual(waits, [], 'add it to FIRST in node/build/build-lib.mjs, or the page waits for the second file');
 });

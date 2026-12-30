@@ -45,8 +45,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'f5d0e7b';
-const BUILT = '2026-12-29T16:37:20Z';
+const BUILD = '9b8d2b6';
+const BUILT = '2026-12-29T23:30:41Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -254,6 +254,8 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
         .meter+.meter:before{content:'';width:1px;background:var(--line);height:19px;position:absolute;left:0}
         .meter[aria-expanded=true],button:hover{background:color-mix(in srgb, var(--color) 7%,transparent)}
         .row{display:flex;align-items:baseline;gap:4px;font-size:11px;white-space:nowrap}
+        .issue{font-size:10px;color:#92400e}
+        @media(prefers-color-scheme:dark){.issue{color:#fcd34d}}
         b{font-weight:600}strong{font-weight:700;margin-left:auto}small{font-size:9.5px;color:var(--dim)}
         .rail,.fill,.extra,.tick{display:block;border-radius:5px;height:4px}
         .rail{position:relative;background:var(--pale);width:100%}
@@ -326,7 +328,15 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       }
       rows.sort((a, b) => a.expired - b.expired || (b.m === 10080) - (a.m === 10080)
         || (a.m || Infinity) - (b.m || Infinity) || b.account - a.account || b.used - a.used);
-      return { rows, at, old };
+      // The collector can keep a previous window alongside a sign-in notice.
+      const notice = typeof p?.notice === 'string' ? p.notice.trim() : '';
+      const signIn = p?.status === 'signin_required' || /^sign in\b/i.test(notice);
+      const issue = signIn ? 'Sign in' : !rows.length ? 'No data' : old ? 'Stale' : rows[0].expired ? 'Waiting' : '';
+      const detail = !issue ? '' : notice || (signIn ? 'Sign in to refresh usage.'
+        : issue === 'Waiting' ? 'The limit reset. Waiting for a new reading.' : 'Could not get a recent usage reading.');
+      const last = issue && rows.length && Number.isFinite(at) && at <= now
+        ? 'Last reading · ' + new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      return { rows: issue ? [] : rows.filter(row => !row.expired), issue, detail, last };
     };
 
     let selected = '', readings = {};
@@ -342,17 +352,17 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
       const close = add(head, 'button', 'close', '×');
       close.setAttribute('aria-label', 'Close details');
       close.onclick = () => { show(''); buttons[key].focus(); };
-      const { rows, at, old } = readings[key];
-      if (!rows.length) add(panel, 'div', 'note', 'No usage reading available.');
+      const { rows, detail, last } = readings[key];
+      if (detail) add(panel, 'div', 'info', detail);
+      if (last) add(panel, 'div', 'note', last);
       for (const row of rows) {
         const line = add(panel, 'div', 'info');
         add(line, 'b', '', row.period + (row.account ? '' : ' · ' + row.label));
-        add(line, 'div', '', row.expired ? 'Reset passed' : +row.used.toFixed(1) + '% used');
-        add(line, 'span', '', row.expired ? 'Awaiting reading' : 'Resets ' + clock(row.reset));
+        add(line, 'div', '', +row.used.toFixed(1) + '% used');
+        add(line, 'span', '', 'Resets ' + clock(row.reset));
         draw(panel, row);
         if (row.tick != null) add(panel, 'div', 'note', Math.round(row.tick) + '% of the period has elapsed.');
       }
-      if (old && rows.length) add(panel, 'div', 'note', Number.isFinite(at) ? '* Last reading · ' + clock(at) : '* Reading time unknown');
     };
     box.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !selected) return;
@@ -369,17 +379,21 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     const render = (usage, maxAgeMs = 600000) => {
       const now = Date.now();
       for (const [key, title] of Object.entries(names)) {
-        const { rows, old } = readings[key] = reading(key, usage.find(p => p?.provider === key), now, maxAgeMs);
-        const first = rows[0], button = buttons[key];
-        const value = !first || first.expired ? '–' : Math.round(first.used) + '%' + (old ? '*' : '');
+        const { rows, issue } = readings[key] = reading(key, usage.find(p => p?.provider === key), now, maxAgeMs);
+        const button = buttons[key];
         button.replaceChildren();
         const line = add(button, 'span', 'row');
         add(line, 'b', '', title);
-        add(line, 'small', 'long', first?.expired ? 'Reset' : first?.period || 'N/A');
-        add(line, 'small', 'short', first?.expired ? 'Due' : first?.period === 'Week' ? '7d' : first?.period || 'N/A');
+        if (issue) {
+          add(line, 'strong', 'issue', issue);
+          button.setAttribute('aria-label', title + ', ' + issue + '. Show details');
+          continue;
+        }
+        const first = rows[0], value = Math.round(first.used) + '%';
+        add(line, 'small', 'long', first.period);
+        add(line, 'small', 'short', first.period === 'Week' ? '7d' : first.period);
         add(line, 'strong', '', value);
-        button.setAttribute('aria-label', title + ', ' + (!first ? 'Usage unavailable' : first.expired
-          ? 'Waiting for a new reading' : first.period + ', ' + value + ' used' + (old ? ', last reading' : '')));
+        button.setAttribute('aria-label', title + ', ' + first.period + ', ' + value + ' used');
         draw(button, first);
       }
       const focused = panel.contains(box.activeElement), scroll = panel.scrollTop;
@@ -444,7 +458,7 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
                 const raw = Array.isArray(parsed?.providers) ? parsed.providers
                   : (Array.isArray(parsed?.usage) ? parsed.usage : null);
                 if (raw) {
-                  list = raw.map(p => ({ ...p, observedAt: p?.observedAt || parsed?.observedAt || null }));
+                  list = raw.map(p => ({ ...p, observedAt: p?.observedAt || (p?.status === 'available' ? parsed?.observedAt : null) }));
                 }
               }
             } catch {}
@@ -2842,44 +2856,68 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     }
     /* Propositions slide (GitHub document context) */
     .props-head {
-      display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
-      padding-bottom: .45rem; border-bottom: 1px solid var(--wt-b300); margin-bottom: .6rem;
+      display: flex; align-items: center; justify-content: space-between; gap: .4rem;
+      padding-bottom: .45rem; border-bottom: 1px solid var(--wt-b300); margin-bottom: .55rem;
     }
     .props-path {
-      font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: var(--wt-bc); overflow-wrap: anywhere; flex: 1 1 100%; min-width: 0;
+      font: 500 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: ${mix('var(--wt-bc)', 72)}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      flex: 1 1 auto; min-width: 0;
     }
-    .props-count {
-      font: 700 10.5px ui-sans-serif, system-ui, sans-serif;
-      padding: .1rem .42rem; border-radius: 9999px;
-      background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; flex: none;
+    .props-head-actions {
+      display: inline-flex; align-items: center; gap: .2rem; flex: none;
     }
     .props-card {
-      border: 1px solid var(--wt-b300); border-radius: .6rem; background: var(--wt-b100);
-      padding: .625rem; margin-bottom: .625rem; box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+      border: 1px solid var(--wt-b300); border-radius: .55rem; background: var(--wt-b100);
+      padding: .6rem .65rem; margin-bottom: .5rem;
     }
     .props-card-top {
-      display: flex; align-items: flex-start; gap: .4rem; margin-bottom: .35rem;
+      display: flex; align-items: flex-start; gap: .38rem; margin-bottom: .28rem;
     }
-    .props-animal { font-size: 16px; line-height: 1.2; flex: none; }
+    .props-animal { font-size: 14px; line-height: 1.35; flex: none; }
     .props-title {
-      font: 600 13px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--wt-bc); flex: 1; min-width: 0;
-    }
-    .props-meta {
-      display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .4rem;
-    }
-    .props-pill {
-      font: 600 10px/1.2 ui-sans-serif, system-ui, sans-serif;
-      padding: .14rem .4rem; border-radius: 9999px;
-      background: var(--wt-b200); color: ${mix('var(--wt-bc)', 78)}; border: 1px solid var(--wt-b300);
+      font: 600 12.5px/1.35 ui-sans-serif, system-ui, sans-serif; color: var(--wt-bc); flex: 1; min-width: 0;
     }
     .props-summary {
-      font: 400 12px/1.42 ui-sans-serif, system-ui, sans-serif; color: ${mix('var(--wt-bc)', 82)};
-      margin: 0 0 .5rem;
+      font: 400 11.5px/1.4 ui-sans-serif, system-ui, sans-serif; color: ${mix('var(--wt-bc)', 70)};
+      margin: 0 0 .45rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .props-cta-row {
-      display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .5rem;
+    .props-actions {
+      display: flex; align-items: center; justify-content: space-between; gap: .4rem;
+      padding-top: .4rem; border-top: 1px solid ${mix('var(--wt-b300)', 75)};
     }
+    .props-meta-quiet {
+      font: 500 11px/1 ui-sans-serif, system-ui, sans-serif; color: ${mix('var(--wt-bc)', 55)};
+      white-space: nowrap;
+    }
+    .props-icon-row {
+      display: inline-flex; align-items: center; gap: .2rem; flex: none;
+    }
+    .props-icon-btn {
+      width: 28px; height: 28px; padding: 0; border-radius: .4rem;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid transparent; background: transparent;
+      color: ${mix('var(--wt-bc)', 70)}; text-decoration: none; cursor: pointer;
+      transition: background-color .15s, border-color .15s, color .15s; flex: none;
+    }
+    .props-icon-btn:hover, .props-icon-btn:focus-visible {
+      background: var(--wt-b200); border-color: var(--wt-b300); color: var(--wt-bc); outline: none;
+    }
+    .props-icon-btn.accent {
+      background: ${mix(P, 12)}; border-color: ${mix(P, 26)}; color: var(--wt-p);
+    }
+    .props-icon-btn.accent:hover, .props-icon-btn.accent:focus-visible {
+      background: ${mix(P, 20)}; border-color: ${mix(P, 42)}; color: var(--wt-p);
+    }
+    .props-icon-btn.active {
+      background: #fef3c7; border-color: #f59e0b; color: #92400e;
+    }
+    .props-icon-btn.active:hover, .props-icon-btn.active:focus-visible {
+      background: #fde68a; border-color: #d97706; color: #78350f;
+    }
+    .props-icon-btn.spin svg { animation: wt-props-spin .85s linear infinite; }
+    .props-icon-btn svg { width: 15px; height: 15px; display: block; flex: none; }
+    @keyframes wt-props-spin { to { transform: rotate(360deg); } }
     .props-btn {
       display: inline-flex; align-items: center; gap: .28rem;
       padding: .3rem .55rem; border-radius: .4rem; text-decoration: none; cursor: pointer;
@@ -2890,38 +2928,8 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .props-btn:hover { border-color: ${mix(P, 50)}; color: var(--wt-p); }
     .props-btn.primary { background: var(--wt-p); color: #fff; border-color: var(--wt-p); }
     .props-btn.primary:hover { opacity: .92; color: #fff; }
-    .props-btn.active { background: #fef3c7; border-color: #d97706; color: #92400e; }
-    .props-diff-wrap {
-      border: 1px solid var(--wt-b300); border-radius: .45rem; overflow: hidden; margin-bottom: .45rem;
-    }
-    .props-diff-wrap summary {
-      padding: .3rem .5rem; background: var(--wt-b200); cursor: pointer;
-      font: 600 11px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--wt-bc);
-    }
-    .props-edit {
-      padding: .45rem .5rem; border-top: 1px solid var(--wt-b300);
-      font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .props-edit-del, .props-edit-add {
-      white-space: pre-wrap; word-break: break-word; padding: .28rem .4rem; border-radius: .3rem; margin-bottom: .25rem;
-    }
-    .props-edit-del { background: #fef2f2; color: #991b1b; border-left: 2.5px solid #dc2626; }
-    .props-edit-add { background: #f0fdf4; color: #166534; border-left: 2.5px solid #16a34a; margin-bottom: 0; }
-    .props-edit-why {
-      font: 400 11px/1.35 ui-sans-serif, system-ui, sans-serif;
-      color: ${mix('var(--wt-bc)', 70)}; margin-top: .28rem;
-    }
-    .props-gh-row {
-      display: flex; flex-wrap: wrap; gap: .28rem; align-items: center;
-      padding-top: .4rem; border-top: 1px dashed var(--wt-b300);
-    }
-    .props-gh-label {
-      font: 600 10px ui-sans-serif, system-ui, sans-serif; text-transform: uppercase;
-      letter-spacing: .04em; color: ${mix('var(--wt-bc)', 55)}; margin-right: .15rem;
-    }
-    .props-note {
-      font: 400 10.5px/1.35 ui-sans-serif, system-ui, sans-serif;
-      color: ${mix('var(--wt-bc)', 60)}; margin: .35rem 0 0;
+    .props-cta-row {
+      display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .5rem;
     }
     .props-setup {
       border: 1px dashed var(--wt-b300); border-radius: .55rem; padding: .75rem;
@@ -6838,15 +6846,370 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     .trim()
     .toLowerCase();
 
-  let activePreviewNodes = [];
+  // ── Surgical md-diff-style redline preview on GitHub's native DOM ─────────
+  const PROP_ABSORB = 4;
+  const PROP_REWRITE = 0.6;
+  const PROP_PAIR_FLOOR = 0.34;
+  const PROP_BIGRAM_FLOOR = 0.5;
+  const PROP_MAX_WORDS = 700;
+
+  const propFlatText = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const propTokens = s => String(s || '').toLowerCase().match(/[\w']+/g) || [];
+  const propBigrams = s => {
+    const t = String(s || '').toLowerCase().replace(/[^\w]+/g, ' ').trim();
+    const out = [];
+    for (let k = 0; k + 1 < t.length; k++) {
+      if (t[k] !== ' ' && t[k + 1] !== ' ') out.push(t.slice(k, k + 2));
+    }
+    return out;
+  };
+  const propDice = (a, b) => {
+    if (!a.length || !b.length) return 0;
+    const have = new Map();
+    for (const w of a) have.set(w, (have.get(w) || 0) + 1);
+    let hit = 0;
+    for (const w of b) {
+      const n = have.get(w);
+      if (n) { hit++; have.set(w, n - 1); }
+    }
+    return (2 * hit) / (a.length + b.length);
+  };
+
+  // Unwrap soft line wraps inside list items and paragraphs, and resolve relative
+  // markdown links against the GitHub file URL before calling renderMarkdownToHtml.
+  const propPrepareMd = (md, baseUrl) => {
+    const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let inFence = false;
+    const isStart = line => /^(?:\s*(?:[-*+]|\d+[.)])\s+|#{1,6}\s+|>\s?|\|.+\|\s*$|---+\s*$)/.test(line);
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (/^(?:`{3,}|~{3,})/.test(trimmed)) {
+        inFence = !inFence;
+        out.push(rawLine);
+        continue;
+      }
+      if (inFence) { out.push(rawLine); continue; }
+      if (!trimmed) { out.push(''); continue; }
+      if (isStart(rawLine)) {
+        out.push(rawLine.replace(/^(\s*\d+)\)\s+/, '$1. '));
+        continue;
+      }
+      const prev = out.length ? out[out.length - 1] : '';
+      if (prev && !/^(?:---+\s*$|#{1,6}\s+|\|.+\|\s*$)/.test(prev.trim())) {
+        out[out.length - 1] = prev.replace(/\s+$/, '') + ' ' + trimmed;
+      } else {
+        out.push(rawLine);
+      }
+    }
+    let text = out.join('\n');
+    if (baseUrl) {
+      const parts = text.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+      text = parts.map((chunk, idx) => {
+        if (idx % 2 === 1) return chunk;
+        return chunk.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, target) => {
+          if (/^(?:https?:\/\/|mailto:)/i.test(target)) return m;
+          try {
+            return `[${label}](${new URL(target, baseUrl).href})`;
+          } catch {
+            return m;
+          }
+        });
+      }).join('');
+    }
+    return text;
+  };
+
+  const propRenderMd = (md, baseUrl) => renderMarkdownToHtml(propPrepareMd(md, baseUrl));
+
+  const propStripClasses = root => {
+    const walker = (root.ownerDocument || document).createTreeWalker(root, 1);
+    for (let el = root; el; el = walker.nextNode()) {
+      if (el.nodeType === 1 && el.hasAttribute?.('class')) {
+        const kept = String(el.getAttribute('class') || '').split(/\s+/).filter(c => c && !c.startsWith('md-'));
+        if (kept.length) el.setAttribute('class', kept.join(' '));
+        else el.removeAttribute('class');
+      }
+      if (el.nodeType === 1 && el.hasAttribute?.('data-tts-block')) {
+        el.removeAttribute('data-tts-block');
+      }
+    }
+  };
+
+  const propExtractBlocks = html => {
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    const out = [];
+    for (const child of Array.from(box.children)) {
+      if (child.tagName === 'DIV' && child.hasAttribute('data-tts-block')) {
+        for (const inner of Array.from(child.children)) {
+          propStripClasses(inner);
+          out.push(inner);
+        }
+      } else {
+        propStripClasses(child);
+        out.push(child);
+      }
+    }
+    return out;
+  };
+
+  const propWordRuns = (oldText, newText) => {
+    const os = String(oldText || ''), ns = String(newText || '');
+    const oa = os.split(/(\s+)/).filter(Boolean);
+    const na = ns.split(/(\s+)/).filter(Boolean);
+    if (!oa.length && !na.length) return [];
+    if (oa.length > PROP_MAX_WORDS || na.length > PROP_MAX_WORDS) {
+      return os === ns ? [{ type: 'equal', text: os }] : [{ type: 'change', o: os, n: ns }];
+    }
+    const n = oa.length, m = na.length;
+    const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = oa[i] === na[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const coarse = [];
+    let cur = null;
+    const flush = () => {
+      if (cur) { coarse.push({ type: 'change', o: cur.o, n: cur.n }); cur = null; }
+    };
+    const pushEq = text => {
+      flush();
+      const prev = coarse[coarse.length - 1];
+      if (prev && prev.type === 'equal') prev.text += text;
+      else coarse.push({ type: 'equal', text });
+    };
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (oa[i] === na[j]) { pushEq(oa[i++]); j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { (cur ||= { o: '', n: '' }).o += oa[i++]; }
+      else { (cur ||= { o: '', n: '' }).n += na[j++]; }
+    }
+    while (i < n) (cur ||= { o: '', n: '' }).o += oa[i++];
+    while (j < m) (cur ||= { o: '', n: '' }).n += na[j++];
+    flush();
+    for (let again = true; again;) {
+      again = false;
+      for (let k = 1; k < coarse.length - 1; k++) {
+        const e = coarse[k];
+        if (e.type === 'equal' && e.text.trim().length <= PROP_ABSORB
+            && coarse[k - 1].type === 'change' && coarse[k + 1].type === 'change') {
+          const x = coarse[k - 1], y = coarse[k + 1];
+          coarse.splice(k - 1, 3, { type: 'change', o: x.o + e.text + y.o, n: x.n + e.text + y.n });
+          again = true;
+          break;
+        }
+      }
+    }
+    return coarse;
+  };
+
+  const propChangedShare = (rs, a, b) => {
+    let n = 0;
+    for (const r of rs) if (r.type === 'change') n += (r.o || '').length + (r.n || '').length;
+    return a.length + b.length ? n / (a.length + b.length) : 0;
+  };
+
+  // Port of lib/kits/md-diff.js mark() using numeric 4 for createTreeWalker (NodeFilter.SHOW_TEXT).
+  const propMarkDom = (root, coarse) => {
+    const doc = root.ownerDocument || document;
+    const walker = doc.createTreeWalker(root, 4);
+    const nodes = [];
+    let total = 0;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      nodes.push({ node: n, start: total, len: n.data.length });
+      total += n.data.length;
+    }
+    const real = t => t && t.trim();
+    const ops = [];
+    let pos = 0;
+    for (const r of coarse) {
+      if (r.type === 'equal') { pos += r.text.length; continue; }
+      if (real(r.o)) ops.push({ kind: 'del', at: pos, text: r.o });
+      if (r.n) {
+        if (real(r.n)) {
+          const lead = r.n.length - r.n.replace(/^\s+/, '').length;
+          const trail = r.n.length - r.n.replace(/\s+$/, '').length;
+          ops.push({ kind: 'ins', at: pos + lead, to: pos + r.n.length - trail });
+        }
+        pos += r.n.length;
+      }
+    }
+    const perNode = new Map();
+    const pushOp = (rec, op) => {
+      if (!perNode.has(rec)) perNode.set(rec, []);
+      perNode.get(rec).push(op);
+    };
+    const last = [...nodes].reverse().find(r => real(r.node.data)) || nodes[nodes.length - 1];
+    const mk = (tag, cls, txt) => {
+      const el = doc.createElement(tag);
+      el.className = cls;
+      if (txt != null) el.textContent = txt;
+      return el;
+    };
+    for (const op of ops) {
+      if (op.kind === 'ins') {
+        for (const rec of nodes) {
+          const s = Math.max(op.at, rec.start), e = Math.min(op.to, rec.start + rec.len);
+          if (e > s && real(rec.node.data.slice(s - rec.start, e - rec.start))) {
+            pushOp(rec, { kind: 'ins', from: s - rec.start, to: e - rec.start });
+          }
+        }
+      } else {
+        let rec = nodes.find(r => op.at >= r.start && op.at < r.start + r.len);
+        if (rec && !real(rec.node.data) && op.at === rec.start) {
+          rec = nodes.find(r => r.start + r.len === op.at && real(r.node.data)) || rec;
+        }
+        rec = rec || last;
+        if (!rec) { root.append(mk('del', 'wt-rl-del', op.text)); continue; }
+        pushOp(rec, { kind: 'del', from: Math.min(op.at - rec.start, rec.len), text: op.text });
+      }
+    }
+    const rank = o => (o.kind === 'ins' ? 0 : 1);
+    for (const [rec, list] of perNode) {
+      list.sort((x, y) => y.from - x.from || rank(x) - rank(y));
+      for (const op of list) {
+        const tail = rec.node.splitText(op.from);
+        if (op.kind === 'del') {
+          tail.parentNode.insertBefore(mk('del', 'wt-rl-del', op.text), tail);
+        } else {
+          if (op.to - op.from < tail.data.length) tail.splitText(op.to - op.from);
+          const ins = mk('ins', 'wt-rl-ins');
+          tail.replaceWith(ins);
+          ins.append(tail);
+        }
+      }
+    }
+    return root;
+  };
+
+  // Dice + bigram pairing over a non-equal gap, modeled on lib/kits/md-diff.js pairUp().
+  const propPairUp = (olds, news) => {
+    if (!olds.length) return news.map((el, j) => ({ kind: 'added', o: null, n: el, oi: -1, ni: j, at: j }));
+    if (!news.length) return olds.map((el, i) => ({ kind: 'removed', o: el, n: null, oi: i, ni: -1, at: 0 }));
+    if (olds.length === 1 && news.length === 1 && olds[0].tagName === news[0].tagName) {
+      return [{ kind: 'changed', o: olds[0], n: news[0], oi: 0, ni: 0, at: 0 }];
+    }
+    const ot = olds.map(el => propTokens(el.textContent));
+    const nt = news.map(el => propTokens(el.textContent));
+    const ob = olds.map(el => propBigrams(el.textContent));
+    const nb = news.map(el => propBigrams(el.textContent));
+    const cand = [];
+    for (let i = 0; i < olds.length; i++) {
+      for (let j = 0; j < news.length; j++) {
+        const score = propDice(ot[i], nt[j]);
+        if (score >= PROP_PAIR_FLOOR) { cand.push({ i, j, score }); continue; }
+        const b = olds[i].tagName === news[j].tagName ? propDice(ob[i], nb[j]) : 0;
+        if (b >= PROP_BIGRAM_FLOOR) cand.push({ i, j, score: PROP_PAIR_FLOOR * b });
+      }
+    }
+    cand.sort((x, y) => y.score - x.score);
+    const forOld = new Array(olds.length).fill(-1);
+    const forNew = new Array(news.length).fill(-1);
+    for (const c of cand) {
+      if (forOld[c.i] >= 0 || forNew[c.j] >= 0) continue;
+      forOld[c.i] = c.j; forNew[c.j] = c.i;
+    }
+    const events = [];
+    for (let j = 0; j < news.length; j++) {
+      events.push(forNew[j] >= 0
+        ? { at: j, rank: 1, kind: 'changed', o: olds[forNew[j]], n: news[j], oi: forNew[j], ni: j }
+        : { at: j, rank: 1, kind: 'added', o: null, n: news[j], oi: -1, ni: j });
+    }
+    for (let i = 0; i < olds.length; i++) {
+      if (forOld[i] >= 0) continue;
+      let at = news.length;
+      for (let k = i + 1; k < olds.length; k++) if (forOld[k] >= 0) { at = forOld[k]; break; }
+      events.push({ at, rank: 0, kind: 'removed', o: olds[i], n: null, oi: i, ni: -1 });
+    }
+    events.sort((x, y) => x.at - y.at || x.rank - y.rank);
+    return events;
+  };
+
+  const propAlignUnits = (oldEls, newEls) => {
+    const ot = oldEls.map(el => propFlatText(el.textContent));
+    const nt = newEls.map(el => propFlatText(el.textContent));
+    const n = ot.length, m = nt.length;
+    const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = ot[i] === nt[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const out = [];
+    let pendO = [], pendN = [];
+    const flush = () => {
+      if (!pendO.length && !pendN.length) return;
+      const evs = propPairUp(pendO, pendN);
+      const expanded = [];
+      for (const e of evs) {
+        if (e.kind !== 'changed') { expanded.push(e); continue; }
+        const aTxt = propFlatText(e.o.textContent);
+        const bTxt = propFlatText(e.n.textContent);
+        const rs = propWordRuns(aTxt, bTxt);
+        if (propChangedShare(rs, aTxt, bTxt) > PROP_REWRITE) {
+          expanded.push({ kind: 'removed', o: e.o, n: null });
+          expanded.push({ kind: 'added', o: null, n: e.n });
+        } else {
+          expanded.push({ kind: 'changed', o: e.o, n: e.n, runs: rs });
+        }
+      }
+      // Keep removals ordered before additions inside each contiguous run.
+      for (let a = 0; a < expanded.length;) {
+        let b = a;
+        while (b < expanded.length && expanded[b].kind !== 'changed') b++;
+        if (b > a) {
+          const part = expanded.slice(a, b);
+          expanded.splice(a, b - a, ...part.filter(x => x.kind === 'removed'), ...part.filter(x => x.kind !== 'removed'));
+          a = b;
+        } else {
+          a++;
+        }
+      }
+      out.push(...expanded);
+      pendO = []; pendN = [];
+    };
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (ot[i] === nt[j]) {
+        flush();
+        out.push({ kind: 'same', o: oldEls[i++], n: newEls[j++] });
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        pendO.push(oldEls[i++]);
+      } else {
+        pendN.push(newEls[j++]);
+      }
+    }
+    while (i < n) pendO.push(oldEls[i++]);
+    while (j < m) pendN.push(newEls[j++]);
+    flush();
+    return out;
+  };
+
+  const propUnitMatches = (liveEl, oldEl) => {
+    const lt = normalizePlain(liveEl.textContent);
+    const ot = normalizePlain(oldEl.textContent);
+    if (!ot || !lt) return false;
+    if (lt === ot) return true;
+    const prefix = ot.slice(0, Math.min(40, ot.length));
+    return prefix.length >= 16 && (lt.startsWith(prefix) || ot.startsWith(lt.slice(0, Math.min(40, lt.length))));
+  };
+
+  let activePreviewReplaced = [];
+  let activePreviewInserted = [];
+  let activePreviewTags = [];
   let activePreviewBanners = [];
   const clearPagePreviews = () => {
-    for (const item of activePreviewNodes) {
-      try {
-        if (item.wrapper.parentNode) item.wrapper.replaceWith(item.clone);
-      } catch {}
+    for (const tag of activePreviewTags) { try { tag.remove(); } catch {} }
+    activePreviewTags = [];
+    for (const el of activePreviewInserted) { try { el.remove(); } catch {} }
+    activePreviewInserted = [];
+    for (let i = activePreviewReplaced.length - 1; i >= 0; i--) {
+      const r = activePreviewReplaced[i];
+      try { if (r.current.parentNode) r.current.replaceWith(r.original); } catch {}
     }
-    activePreviewNodes = [];
+    activePreviewReplaced = [];
     for (const b of activePreviewBanners) { try { b.remove(); } catch {} }
     activePreviewBanners = [];
     document.getElementById('wt-prop-preview-style')?.remove();
@@ -6856,17 +7219,107 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     const st = document.createElement('style');
     st.id = 'wt-prop-preview-style';
     st.textContent = `
-      .wt-prop-inline{margin:.5rem 0;border:1.5px solid #d97706;border-radius:8px;background:#fffbeb;padding:8px 10px;font-family:ui-sans-serif,-apple-system,system-ui,sans-serif;color:#1f2937}
-      .wt-prop-inline-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:700;color:#92400e;margin-bottom:6px}
-      .wt-prop-inline-head a{color:#1d4ed8;text-decoration:none;font-weight:600}
-      .wt-prop-inline-head a:hover{text-decoration:underline}
-      .wt-prop-del{background:#fef2f2;color:#991b1b;border-left:3px solid #dc2626;padding:4px 7px;border-radius:4px;font-size:12.5px;text-decoration:line-through;white-space:pre-wrap;margin-bottom:4px}
-      .wt-prop-add{background:#f0fdf4;color:#166534;border-left:3px solid #16a34a;padding:4px 7px;border-radius:4px;font-size:12.5px;white-space:pre-wrap}
-      .wt-prop-banner{margin:0 0 12px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:8px;padding:8px 12px;font-size:12.5px;font-family:ui-sans-serif,-apple-system,system-ui,sans-serif}
-      .wt-prop-banner a{color:#1d4ed8;font-weight:600}
+      .wt-rl-changed{border-left:3px solid rgba(217,119,6,.68);padding-left:10px;margin-left:-13px;border-radius:1px}
+      li.wt-rl-changed{padding-left:8px;margin-left:-11px}
+      .wt-rl-ins{background:rgba(22,163,74,.16);border-radius:2px;padding:0 2px;text-decoration:none;color:inherit}
+      .wt-rl-del{background:rgba(220,38,38,.16);border-radius:2px;padding:0 2px;text-decoration:line-through;text-decoration-color:rgba(185,28,28,.7);color:inherit}
+      .wt-rl-removed{background:rgba(220,38,38,.055);border-left:3px solid rgba(220,38,38,.58);padding:4px 8px 4px 10px;margin:4px 0 4px -13px;border-radius:3px;text-decoration:line-through;text-decoration-color:rgba(185,28,28,.55);opacity:.8}
+      li.wt-rl-removed{list-style:none;padding:4px 8px;margin:4px 0 4px -11px}
+      .wt-rl-added{background:rgba(22,163,74,.06);border-left:3px solid rgba(22,163,74,.68);padding:4px 8px 4px 10px;margin:4px 0 4px -13px;border-radius:3px}
+      li.wt-rl-added{list-style:none;padding:4px 8px;margin:4px 0 4px -11px}
+      .wt-rl-added ul,.wt-rl-added ol{margin-top:4px;margin-bottom:2px;padding-left:1.35em}
+      .wt-rl-added li{margin:3px 0}
+      .wt-rl-pill{display:inline-flex;align-items:center;gap:3px;font:600 10.5px/1.2 ui-sans-serif,-apple-system,system-ui,sans-serif;padding:2px 6px;border-radius:9999px;background:rgba(241,245,249,.94);border:1px solid rgba(148,163,184,.42);color:#475569;text-decoration:none;margin:0 6px 2px 0;vertical-align:middle}
+      .wt-rl-pill:hover{background:#e2e8f0;color:#0f172a;text-decoration:none}
+      .wt-prop-banner{margin:0 0 12px;border:1px solid rgba(148,163,184,.35);border-left:3px solid rgba(217,119,6,.68);background:rgba(248,250,252,.9);color:#334155;border-radius:6px;padding:7px 10px;font:12px/1.4 ui-sans-serif,-apple-system,system-ui,sans-serif}
+      .wt-prop-banner a{color:#1d4ed8;font-weight:600;text-decoration:none}
+      @media (prefers-color-scheme:dark){
+        .wt-rl-ins{background:rgba(46,160,67,.28)}
+        .wt-rl-del{background:rgba(248,81,73,.28);text-decoration-color:rgba(255,123,114,.8)}
+        .wt-rl-removed{background:rgba(248,81,73,.1);border-left-color:rgba(248,81,73,.65);text-decoration-color:rgba(255,123,114,.6)}
+        .wt-rl-added{background:rgba(46,160,67,.12);border-left-color:rgba(46,160,67,.7)}
+        .wt-rl-pill{background:rgba(30,41,59,.92);border-color:rgba(100,116,139,.45);color:#cbd5e1}
+        .wt-rl-pill:hover{background:#334155;color:#f8fafc}
+        .wt-prop-banner{background:rgba(30,41,59,.6);border-color:rgba(100,116,139,.4);color:#e2e8f0}
+        .wt-prop-banner a{color:#60a5fa}
+      }
     `;
     document.head.append(st);
   };
+
+  const makePropPill = (item, openUrl) => {
+    const a = document.createElement('a');
+    a.className = 'wt-rl-pill';
+    a.href = openUrl;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = `${item.animal ? item.animal + ' ' : ''}#${item.n} \u2197`;
+    return a;
+  };
+
+  const attachPill = (targetEl, item, openUrl) => {
+    if (!targetEl) return;
+    const pill = makePropPill(item, openUrl);
+    targetEl.insertBefore(pill, targetEl.firstChild);
+    activePreviewTags.push(pill);
+  };
+
+  const applyAlignedToLive = (aligned, liveMatches, parentEl, item, openUrl) => {
+    let firstTouched = null;
+    let cursor = 0;
+    const nextLiveAfter = idx => {
+      for (let k = idx; k < aligned.length; k++) {
+        if (aligned[k].kind === 'same' || aligned[k].kind === 'changed' || aligned[k].kind === 'removed') {
+          const hit = aligned[k].live;
+          if (hit && hit.parentNode === parentEl) return hit;
+        }
+      }
+      return null;
+    };
+    const oldLiveList = [];
+    for (const op of aligned) {
+      if (op.o) op.live = liveMatches[cursor++] || null;
+      if (op.live) oldLiveList.push(op.live);
+    }
+    const afterLast = oldLiveList.length ? oldLiveList[oldLiveList.length - 1].nextSibling : null;
+
+    for (let k = 0; k < aligned.length; k++) {
+      const op = aligned[k];
+      if (op.kind === 'same') continue;
+      if (op.kind === 'changed' && op.live && op.live.parentNode) {
+        const original = op.live.cloneNode(true);
+        const replacement = op.n.cloneNode(true);
+        propMarkDom(replacement, op.runs);
+        replacement.classList.add('wt-rl-changed');
+        replacement.setAttribute('data-wt-prop-preview', item.holdId);
+        op.live.replaceWith(replacement);
+        op.live = replacement;
+        activePreviewReplaced.push({ current: replacement, original });
+        if (!firstTouched) firstTouched = replacement;
+      } else if (op.kind === 'removed' && op.live && op.live.parentNode) {
+        const original = op.live.cloneNode(true);
+        const removedEl = op.live.cloneNode(true);
+        removedEl.classList.add('wt-rl-removed');
+        removedEl.setAttribute('data-wt-prop-preview', item.holdId);
+        op.live.replaceWith(removedEl);
+        op.live = removedEl;
+        activePreviewReplaced.push({ current: removedEl, original });
+        if (!firstTouched) firstTouched = removedEl;
+      } else if (op.kind === 'added') {
+        const addedEl = op.n.cloneNode(true);
+        addedEl.classList.add('wt-rl-added');
+        addedEl.setAttribute('data-wt-prop-preview', item.holdId);
+        const before = nextLiveAfter(k + 1) || afterLast;
+        if (before && before.parentNode === parentEl) parentEl.insertBefore(addedEl, before);
+        else parentEl.append(addedEl);
+        activePreviewInserted.push(addedEl);
+        if (!firstTouched) firstTouched = addedEl;
+      }
+    }
+    if (firstTouched) attachPill(firstTouched, item, openUrl);
+    return firstTouched;
+  };
+
   const applyPagePreviews = () => {
     clearPagePreviews();
     const selected = state.propsItems.filter(it => state.propsPreviewAll || state.propsPreviewIds.has(it.holdId));
@@ -6874,44 +7327,92 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     const container = document.querySelector('article.markdown-body, .markdown-body');
     if (!container) return;
     ensurePreviewStyle();
-    const blocks = Array.from(container.querySelectorAll('p, li, h1, h2, h3, h4, blockquote, pre'));
     const unmatched = [];
     let firstEl = null;
+
     for (const item of selected) {
       const openUrl = `https://mehrlander.github.io/web-tools/app/?view=props&item=${encodeURIComponent(item.holdId)}`;
-      const edits = item.new ? [{ from: '', to: item.content || '', why: 'New document proposed' }] : (item.edits || []);
+      const baseUrl = `https://github.com/${item.repo}/blob/${encodeURIComponent(item.base || 'main')}/${item.path}`;
+      const edits = item.new ? [{ from: '', to: item.content || '' }] : (item.edits || []);
       for (const ed of edits) {
-        const needle = normalizePlain(ed.from);
-        let hit = null;
-        if (needle.length >= 12) {
-          const snippet = needle.slice(0, Math.min(48, needle.length));
-          hit = blocks.find(el => {
-            if (!el.isConnected || el.closest('.wt-prop-inline')) return false;
-            const txt = normalizePlain(el.textContent);
-            return txt.includes(needle) || (snippet.length >= 20 && txt.includes(snippet));
-          });
+        if (!ed.from) {
+          unmatched.push({ item, openUrl });
+          continue;
         }
-        if (hit && hit.parentNode) {
-          const clone = hit.cloneNode(true);
-          const wrapEl = document.createElement('div');
-          wrapEl.className = 'wt-prop-inline';
-          wrapEl.setAttribute('data-wt-prop-preview', item.holdId);
-          wrapEl.innerHTML = `<div class="wt-prop-inline-head"><span>${esc((item.animal || '📄') + ' Prop #' + item.n + ': ' + item.title)}</span><a href="${esc(openUrl)}" target="_blank" rel="noopener">Open in Web Tools</a></div>`
-            + (ed.from ? `<div class="wt-prop-del">${esc(ed.from)}</div>` : '')
-            + `<div class="wt-prop-add">${esc(ed.to || '')}</div>`;
-          hit.replaceWith(wrapEl);
-          activePreviewNodes.push({ wrapper: wrapEl, clone });
-          if (!firstEl) firstEl = wrapEl;
+        const oldBlocks = propExtractBlocks(propRenderMd(ed.from, baseUrl));
+        const newBlocks = propExtractBlocks(propRenderMd(ed.to || '', baseUrl));
+        let touched = null;
+
+        // Single-list edit fast path: patch individual <li> elements inside GitHub's native list.
+        if (oldBlocks.length === 1 && newBlocks.length === 1
+            && (oldBlocks[0].tagName === 'UL' || oldBlocks[0].tagName === 'OL')
+            && (newBlocks[0].tagName === 'UL' || newBlocks[0].tagName === 'OL')) {
+          const oldLis = Array.from(oldBlocks[0].children).filter(el => el.tagName === 'LI');
+          const newLis = Array.from(newBlocks[0].children).filter(el => el.tagName === 'LI');
+          const lists = Array.from(container.querySelectorAll('ul, ol'));
+          let matchList = null, matchSlice = null;
+          for (const ul of lists) {
+            const kids = Array.from(ul.children).filter(el => el.tagName === 'LI' && !el.hasAttribute('data-wt-prop-preview'));
+            if (kids.length < oldLis.length) continue;
+            for (let start = 0; start <= kids.length - oldLis.length; start++) {
+              let ok = true;
+              for (let k = 0; k < oldLis.length; k++) {
+                if (!propUnitMatches(kids[start + k], oldLis[k])) { ok = false; break; }
+              }
+              if (ok) { matchList = ul; matchSlice = kids.slice(start, start + oldLis.length); break; }
+            }
+            if (matchList) break;
+          }
+          if (matchList && matchSlice) {
+            const aligned = propAlignUnits(oldLis, newLis);
+            touched = applyAlignedToLive(aligned, matchSlice, matchList, item, openUrl);
+          }
+        }
+
+        // General block path: match top-level blocks sequentially inside container.
+        if (!touched && oldBlocks.length) {
+          const liveBlocks = Array.from(container.querySelectorAll('p, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol, table'))
+            .filter(el => !el.hasAttribute('data-wt-prop-preview') && !el.closest('[data-wt-prop-preview]'));
+          const topBlocks = liveBlocks.filter(el => !el.parentElement?.closest('li, blockquote'));
+          let matchSlice = null, parentEl = null;
+          for (const pool of [topBlocks, liveBlocks]) {
+            for (let start = 0; start <= pool.length - oldBlocks.length; start++) {
+              let ok = true;
+              for (let k = 0; k < oldBlocks.length; k++) {
+                if (!propUnitMatches(pool[start + k], oldBlocks[k])) { ok = false; break; }
+              }
+              if (ok) {
+                const candidate = pool.slice(start, start + oldBlocks.length);
+                const p0 = candidate[0]?.parentNode;
+                if (p0 && candidate.every(el => el.parentNode === p0)) {
+                  matchSlice = candidate;
+                  parentEl = p0;
+                  break;
+                }
+              }
+            }
+            if (matchSlice) break;
+          }
+          if (matchSlice && parentEl) {
+            const aligned = propAlignUnits(oldBlocks, newBlocks);
+            touched = applyAlignedToLive(aligned, matchSlice, parentEl, item, openUrl);
+          }
+        }
+
+        if (touched) {
+          if (!firstEl) firstEl = touched;
         } else {
-          unmatched.push({ item, ed, openUrl });
+          unmatched.push({ item, openUrl });
         }
       }
     }
     if (unmatched.length) {
+      const seen = new Set();
+      const unique = unmatched.filter(u => !seen.has(u.item.holdId) && seen.add(u.item.holdId));
       const banner = document.createElement('div');
       banner.className = 'wt-prop-banner';
-      banner.innerHTML = `<strong>${unmatched.length} proposed change${unmatched.length === 1 ? '' : 's'}</strong> shown here (not matched to a single rendered block): `
-        + unmatched.map(u => `<a href="${esc(u.openUrl)}" target="_blank" rel="noopener">${esc((u.item.animal || '') + '#' + u.item.n)}</a>`).join(', ');
+      banner.innerHTML = `${unique.length} proposition${unique.length === 1 ? '' : 's'} not matched inline: `
+        + unique.map(u => `<a href="${esc(u.openUrl)}" target="_blank" rel="noopener">${esc((u.item.animal ? u.item.animal + ' ' : '') + '#' + u.item.n)} \u2197</a>`).join(', ');
       container.prepend(banner);
       activePreviewBanners.push(banner);
       if (!firstEl) firstEl = banner;
@@ -7086,12 +7587,24 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     }
   };
 
+  const PROP_ICONS = {
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c6.5 0 10 8 10 8a17.5 17.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-6.5 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>',
+    open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>',
+    json: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4C6.5 4 6 5 6 6.5V9c0 1.2-.5 2-1.8 2.5V12.5C5.5 13 6 13.8 6 15v2.5C6 19 6.5 20 8 20"/><path d="M16 4c1.5 0 2 1 2 2.5V9c0 1.2.5 2 1.8 2.5v1C18.5 13 18 13.8 18 15v2.5c0 1.5-.5 2.5-2 2.5"/></svg>',
+    pr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>',
+    branch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>',
+  };
+
   function renderPropsSlide() {
     const body = q('.props-body');
     if (!body) return;
     const ghDoc = state.ghDoc;
     if (!ghDoc) { body.innerHTML = '<p class="none">Open a GitHub file or repo page to check propositions.</p>'; return; }
-    const labelPath = ghDoc.isRoot ? `${ghDoc.repo}:README.md` : `${ghDoc.repo}:${ghDoc.rest}`;
+    const fullPath = ghDoc.isRoot ? `${ghDoc.repo}:README.md` : `${ghDoc.repo}:${ghDoc.rest}`;
+    const shortPath = ghDoc.isRoot ? 'README.md' : (ghDoc.rest || ghDoc.repo);
     if (state.propsStatus === 'no-gm') {
       body.innerHTML = `<div class="props-setup"><p class="props-setup-text">Propositions lookup requires the installed Userscripts extension (GM storage &amp; cross-origin fetch).</p></div>`;
       return;
@@ -7117,67 +7630,49 @@ const mountLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm
     }
     const count = state.propsItems.length;
     const headHtml = `<div class="props-head">
-      <span class="props-path">${esc(labelPath)}</span>
-      <span class="props-count">${count} open</span>
-      <button type="button" class="props-btn" data-props-refresh>${state.propsStatus === 'loading' ? 'Checking…' : 'Refresh'}</button>
-      ${count > 0 ? `<button type="button" class="props-btn ${state.propsPreviewAll ? 'active' : ''}" data-props-preview-all>${state.propsPreviewAll ? 'Restore page' : 'Preview all'}</button>` : ''}
+      <span class="props-path" title="${esc(fullPath)}">${esc(shortPath)}</span>
+      <span class="props-head-actions">
+        ${count > 0 ? `<button type="button" class="props-icon-btn ${state.propsPreviewAll ? 'active' : ''}" data-props-preview-all title="${state.propsPreviewAll ? 'Restore page' : 'Preview all on page'}" aria-label="${state.propsPreviewAll ? 'Restore page' : 'Preview all on page'}">${state.propsPreviewAll ? PROP_ICONS.eyeOff : PROP_ICONS.eye}</button>` : ''}
+        <button type="button" class="props-icon-btn ${state.propsStatus === 'loading' ? 'spin' : ''}" data-props-refresh title="Refresh propositions" aria-label="Refresh propositions">${PROP_ICONS.refresh}</button>
+      </span>
     </div>`;
     let inner = '';
     if (state.propsStatus === 'loading' && !count) {
-      inner = '<p class="none">Checking propositions in web-tools-private…</p>';
+      inner = '<p class="none">Checking propositions…</p>';
     } else if (state.propsStatus === 'error') {
       inner = `<p class="none">Could not load propositions (${esc(state.propsError)}).</p>`;
     } else if (!count) {
       inner = '<p class="none">No open propositions affect this document.</p>';
     } else {
-      inner = state.propsItems.map((it, idx) => {
+      inner = state.propsItems.map(it => {
         const wtItemUrl = `https://mehrlander.github.io/web-tools/app/?view=props&item=${encodeURIComponent(it.holdId)}`;
         const wtMatterUrl = `https://mehrlander.github.io/web-tools/pages/matter.html#id=${encodeURIComponent(it.n)}`;
-        const wtListUrl = `https://mehrlander.github.io/web-tools/app/?view=props&group=matter&matter=${encodeURIComponent(it.n)}`;
         const recordUrl = `https://github.com/${PROPS_REPO}/blob/main/propositions/${encodeURIComponent(it.n)}.json`;
-        const historyUrl = `https://github.com/${it.repo}/commits/${encodeURIComponent(it.base || 'main')}/${it.path.split('/').map(encodeURIComponent).join('/')}`;
         const branchUrl = it.branch ? `https://github.com/${it.repo}/blob/${it.branch.split('/').map(encodeURIComponent).join('/')}/${it.path.split('/').map(encodeURIComponent).join('/')}` : '';
         let prLink = '';
         const prRef = it.pr || (it.needs.find(x => x?.pull)?.pull || '');
         const prMatch = String(prRef).match(/^([^/#]+)\/([^/#]+)#(\d+)$/);
         if (prMatch) prLink = `https://github.com/${prMatch[1]}/${prMatch[2]}/pull/${prMatch[3]}`;
         const isPreview = state.propsPreviewAll || state.propsPreviewIds.has(it.holdId);
-        const editsHtml = it.new
-          ? `<div class="props-edit"><div class="props-edit-add">${esc(it.content || '')}</div></div>`
-          : (it.edits || []).map(ed => `<div class="props-edit">
-              ${ed.from ? `<div class="props-edit-del">${esc(ed.from)}</div>` : ''}
-              <div class="props-edit-add">${esc(ed.to || '')}</div>
-              ${ed.why ? `<div class="props-edit-why">${esc(ed.why)}</div>` : ''}
-            </div>`).join('');
+        const editCount = it.new ? 'New doc' : `${(it.edits || []).length} edit${(it.edits || []).length === 1 ? '' : 's'}`;
+        const showSummary = it.summary && it.summary !== it.title;
         return `<article class="props-card" data-prop-hold="${esc(it.holdId)}">
           <div class="props-card-top">
             <span class="props-animal">${esc(it.animal || '📄')}</span>
             <div class="props-title">#${esc(it.n)} · ${esc(it.title)}</div>
           </div>
-          <div class="props-meta">
-            ${it.role ? `<span class="props-pill">${esc(it.role)}</span>` : ''}
-            <span class="props-pill">${it.new ? 'New doc' : `${(it.edits || []).length} edit${(it.edits || []).length === 1 ? '' : 's'}`}</span>
-            <span class="props-pill">hold ${esc(it.holdId)}</span>
+          ${showSummary ? `<p class="props-summary">${esc(it.summary)}</p>` : ''}
+          <div class="props-actions">
+            <span class="props-meta-quiet">${esc(editCount)}</span>
+            <span class="props-icon-row">
+              <button type="button" class="props-icon-btn ${isPreview ? 'active' : ''}" data-prop-preview="${esc(it.holdId)}" title="${isPreview ? 'Restore page' : 'Preview on page'}" aria-label="${isPreview ? 'Restore page' : 'Preview on page'}">${isPreview ? PROP_ICONS.eyeOff : PROP_ICONS.eye}</button>
+              <a class="props-icon-btn accent" href="${esc(wtItemUrl)}" target="_blank" rel="noopener" title="Open diff in Web Tools" aria-label="Open diff in Web Tools">${PROP_ICONS.open}</a>
+              <a class="props-icon-btn" href="${esc(wtMatterUrl)}" target="_blank" rel="noopener" title="Proposition #${esc(it.n)}" aria-label="Proposition #${esc(it.n)}">${PROP_ICONS.doc}</a>
+              <a class="props-icon-btn" href="${esc(recordUrl)}" target="_blank" rel="noopener" title="Record JSON on GitHub" aria-label="Record JSON on GitHub">${PROP_ICONS.json}</a>
+              ${prLink ? `<a class="props-icon-btn" href="${esc(prLink)}" target="_blank" rel="noopener" title="PR #${esc(prMatch[3])}" aria-label="PR #${esc(prMatch[3])}">${PROP_ICONS.pr}</a>` : ''}
+              ${branchUrl ? `<a class="props-icon-btn" href="${esc(branchUrl)}" target="_blank" rel="noopener" title="Branch ${esc(it.branch)}" aria-label="Branch ${esc(it.branch)}">${PROP_ICONS.branch}</a>` : ''}
+            </span>
           </div>
-          ${it.summary ? `<p class="props-summary">${esc(it.summary)}</p>` : ''}
-          <div class="props-cta-row">
-            <a class="props-btn primary" href="${esc(wtItemUrl)}" target="_blank" rel="noopener">Open diff in Web Tools</a>
-            <a class="props-btn" href="${esc(wtMatterUrl)}" target="_blank" rel="noopener">Prop #${esc(it.n)}</a>
-            <a class="props-btn" href="${esc(wtListUrl)}" target="_blank" rel="noopener">Props list</a>
-            <button type="button" class="props-btn ${isPreview ? 'active' : ''}" data-prop-preview="${esc(it.holdId)}">${isPreview ? 'Restore page' : 'Preview on page'}</button>
-          </div>
-          <details class="props-diff-wrap" ${idx === 0 ? 'open' : ''}>
-            <summary>Inline diff (${it.new ? 'new file' : `${(it.edits || []).length} hunk${(it.edits || []).length === 1 ? '' : 's'}`})</summary>
-            ${editsHtml}
-          </details>
-          <div class="props-gh-row">
-            <span class="props-gh-label">On GitHub</span>
-            <a class="props-btn" href="${esc(recordUrl)}" target="_blank" rel="noopener">Record JSON</a>
-            ${prLink ? `<a class="props-btn" href="${esc(prLink)}" target="_blank" rel="noopener">PR #${esc(prMatch[3])}</a>` : ''}
-            ${branchUrl ? `<a class="props-btn" href="${esc(branchUrl)}" target="_blank" rel="noopener">Branch ${esc(it.branch)}</a>` : ''}
-            <a class="props-btn" href="${esc(historyUrl)}" target="_blank" rel="noopener">File history</a>
-          </div>
-          ${!branchUrl && !prLink ? '<p class="props-note">Held inline in web-tools-private (no branch or commit on this repo yet).</p>' : ''}
         </article>`;
       }).join('');
     }

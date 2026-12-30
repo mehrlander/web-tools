@@ -1626,6 +1626,7 @@ return (async () => {\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      if (kind === 'content') window.dispatchEvent(new CustomEvent('web-tools:content', { detail: view }));\n\
       if (row.cold) loadSoon();\n\
       else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
         keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
@@ -4817,6 +4818,7 @@ window.copy.text = (text) => {\n\
     if (page === 'pages/session.html') {\n\
       if (only('id', 'branch'))\n\
         return { kind: 'session-short', id: id.toLowerCase(), report: false, fallback: framed };\n\
+      if (only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
       if (only('id', 'branch', 'pane') && SESSION_PANES.includes(f.get('pane'))) return sessionsAt(loc, id, f.get('pane'), '');\n\
     }\n\
     if (page === 'pages/turn.html' && only('id', 'at') && f.get('at')) return sessionsAt(loc, id, 'turns', f.get('at'));\n\
@@ -12261,7 +12263,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
                 <li x-show=\"${FILTERABLE_EXPR}\"><button type=\"button\" :data-facet-filter=\"k\" :data-pill-scope=\"dragScope\" @click=\"open = false\">\n\
                   <i class=\"ph ph-funnel\" aria-hidden=\"true\"></i>Filter values…</button></li>\n\
                 <li><button type=\"button\" class=\"text-base-content/60\" data-crumb-remove @click=\"open = false; toggleGroup(k)\">\n\
-                  <i class=\"ph ph-x\" aria-hidden=\"true\"></i>Remove</button></li>\n\
+                  <i class=\"ph ph-minus-circle\" aria-hidden=\"true\"></i>Remove</button></li>\n\
               </ul>\n\
             </span>\n\
           </template>\n\

@@ -437,11 +437,11 @@ test('pane=log and pane=schema set the Record tab\'s switch', async () => {
   assert.equal(await at('record'), 'tree', 'the tree by default');
 });
 
-// One tab row (owner, 2026-11-17): it opens on Calls while a call waits on the
-// owner, else on the Overview, and a tab shows only when it has something.
-test('the row opens on a waiting call, else on the Overview, and a tab shows only with something in it', async () => {
+// One tab row (owner, 2026-11-17): it opens on the Overview, and a tab shows
+// only when it has something.
+test('the row opens on the Overview, and a tab shows only with something in it', async () => {
   const row = async (record) => (await brief({ repo: STORE, record })).data;  const bare = await row({ short: 'n', schema: 4 });
-  assert.deepEqual([...bare.tabs], ['overview', 'turns', 'record'], 'no calls, views or files');
+  assert.deepEqual([...bare.tabs], ['overview', 'turns', 'record'], 'no views or files');
   assert.equal(bare.pane, 'overview', 'the row opens on the Overview');
 
   const d = await row({ short: 't', schema: 4, files: { 'x/y.js': { read: 1 } } });
@@ -449,21 +449,17 @@ test('the row opens on a waiting call, else on the Overview, and a tab shows onl
   assert.equal(d.pane, 'overview', 'files alone do not take the row');
   d.work.views = [{ name: 'a.md', key: 'a' }];
   d.calls = [{ id: 'c1', status: 'open' }];
-  assert.deepEqual([...d.tabs], ['calls', 'overview', 'turns', 'views', 'files', 'record'], 'in the row\'s order');
-  assert.equal(d.pane, 'calls', 'a call waiting leads');
-  d.calls = [{ id: 'c1', status: 'closed' }];
-  assert.equal(d.pane, 'overview', 'a closed call does not');
+  assert.deepEqual([...d.tabs], ['overview', 'turns', 'views', 'files', 'record'], 'in the row\'s order, and calls are no tab');
+  assert.equal(d.pane, 'overview', 'a call waiting does not take the row');
   d.pane = 'files';
   assert.equal(d.pane, 'files', 'a tab asked for holds');
-  d.calls = [{ id: 'c2', status: 'open' }];
-  assert.equal(d.pane, 'files', 'and holds when a call arrives after it');
   d.pane = 'cost';
   assert.equal(d.pane, 'overview', 'an old name lands where its content went');
   // The tabs, in one row, in that order, and the ones that went are gone.
   await tick(4);
   const el = d.$el;
   const names = [...el.querySelectorAll('[data-at="tabs"] [role="tab"]')].map((t) => t.textContent.trim().match(/^[A-Za-z]+/)?.[0]);
-  assert.deepEqual(names, ['Calls', 'Overview', 'Turns', 'Views', 'Files', 'Record']);
+  assert.deepEqual(names, ['Overview', 'Turns', 'Views', 'Files', 'Record']);
   assert.equal(el.querySelectorAll('[role="tablist"][data-at="tabs"]').length, 1, 'one tab row');
   assert.equal(el.querySelector('[data-session-bottom]'), null, 'no second region');
 });
@@ -694,7 +690,7 @@ test('a document is read when its card asks, once', async () => {
   } finally { window.marked = was; window.DOMPurify = wasPurify; }
 });
 
-test('one container: the views are a tab and the calls are the Calls tab\'s alone', async () => {
+test('one container: the views are a tab and the calls are no part of the Overview', async () => {
   const { el, data } = await brief({ repo: STORE, record });
   await until(() => data.work.loaded, 'the page to have read its branches');
   data.calls = [{ id: 'c1', status: 'open', question: 'Which of the two?' }];

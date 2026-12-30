@@ -70,6 +70,8 @@ const CASES = [
     { rule: 'repo-page', ...app(hub('pages/turn.html', 'id=01ab23cd&turn=3')) }, {}, 'a turn named by number frames the page'],
   [ORIGIN + '/web-tools/pages/session.html#id=56f0064f&pane=turns',
     { rule: 'repo-page', ...app(APP + '?view=sessions&item=56f0064f&itemtab=turns') }, {}, 'a session page naming a tab opens the panel on it'],
+  [ORIGIN + '/web-tools/pages/session.html#id=56f0064f&at=2026-12-02T17:55:01Z',
+    { rule: 'repo-page', ...app(APP + '?view=sessions&item=56f0064f&itemtab=turns&at=2026-12-02T17:55:01Z') }, {}, 'a session page naming an instant opens the panel at that turn'],
   [ORIGIN + '/web-tools/pages/session.html?id=ab&use=feat',
     { rule: 'repo-page', ...app(hub('pages/session.html', 'id=ab', 'feat'), false) }, {}, 'the page query rides in the fragment; ?use= picks the build'],
   [ORIGIN + '/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/x&show=.pane&say=Here',

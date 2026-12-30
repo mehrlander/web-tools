@@ -642,7 +642,7 @@ session-brief.test.mjs
   load 1, style 2, wait 5
 session-call-redirect.test.mjs
   alpine 1, load 1, wait 1
-session-calls-tab.test.mjs
+session-calls.test.mjs
   style 3
 session-compaction.test.mjs
 session-cost.test.mjs

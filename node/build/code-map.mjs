@@ -240,20 +240,20 @@ for (const [from, es] of emits) for (const event of es) for (const [to, hs] of h
 events.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.event.localeCompare(b.event));
 
 // BUNDLE BYTES: each cache entry of each build, raw and gzipped alone.
-const BUILDS = [['app', 'dist/app.js'], ['lib', 'dist/web-tools.js']];
+const BUILDS = [['app', 'dist/app.js', 'dist/app-later.js'], ['lib', 'dist/web-tools.js', 'dist/web-tools-later.js']];
 const gz = b => gzipSync(b).length;
 const contrib = new Map(), bundles = [];
 // The library's build repeats nearly every entry of the app's, so an entry's
 // gzipped size is kept for the second build.
 const entryGz = new Map();
-for (const [key, out] of BUILDS) {
-  for (const { path: f, entry } of bundleEntries(readFileSync(path.join(repoRoot, out), 'utf8'))) {
+for (const [key, ...outs] of BUILDS) {
+  for (const { path: f, entry } of outs.flatMap((out) => bundleEntries(readFileSync(path.join(repoRoot, out), 'utf8')))) {
     const b = Buffer.from(entry);
     if (!contrib.has(f)) contrib.set(f, {});
     if (!entryGz.has(entry)) entryGz.set(entry, gz(b));
     contrib.get(f)[key] = { raw: b.length, gz: entryGz.get(entry) };
   }
-  bundles.push({ key, path: out, label: key === 'app' ? 'The app\'s pre-build' : 'The whole library\'s pre-build' });
+  bundles.push({ key, path: outs[0], ...(outs[1] && { later: outs[1] }), label: key === 'app' ? 'The app\'s pre-build' : 'The whole library\'s pre-build' });
 }
 
 const payload = {

@@ -12,8 +12,9 @@
 <!--
   open.html: #src=owner/repo[@ref]:path (or ?src=). Reads the document, finds
   its row of docs/formats.csv with kits/format-id.js, and replaces itself with
-  that row's page. A document it cannot place is shown with the ids it writes.
-  ?use=<ref>, or refs=mehrlander/web-tools@<ref>, pins the code and the registry.
+  that row's page, by its toss route where docs/routes-routes.csv has one. A
+  document it cannot place is shown with the ids it writes.
+  ?use=<ref>, or refs=mehrlander/web-tools@<ref>, pins the code and both lists.
   The next page receives both.
 -->
 <script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
@@ -48,15 +49,16 @@
     // With no @ref in the address, the version refs= chose for the file, else main.
     const read = (what, { repo, ref, path }) => GH.job('Open: ' + what, 'arrival', () => new GH({ token: window.TOKEN, repo, ...(ref && { ref }) }).get(path))
       .then((f) => f.text, (e) => { throw new Error(`${what}, ${repo}:${path}: ${GH.why(e)}`, { cause: e }); });
-    const [text, registry] = await Promise.all([
+    const [text, registry, routes] = await Promise.all([
       read('the document', a),
       read('the list of formats', { repo: 'mehrlander/web-tools', ref: gh.ref, path: 'docs/formats.csv' }),
+      read('the list of toss routes', { repo: 'mehrlander/web-tools', ref: gh.ref, path: 'docs/routes-routes.csv' }),
     ]);
     let doc;
     try { doc = JSON.parse(text); } catch { show('Not JSON', [['src', addr]], raw); throw null; }
 
     const hit = FormatId.pick(doc, Csv.rows(registry));
-    const t = hit && FormatId.target(hit.row, addr);
+    const t = hit && FormatId.target(hit.row, addr, Csv.rows(routes));
     if (!t) {
       const claims = FormatId.identify(doc).map((c) => [c.key, c.id]);
       show(hit ? `${hit.id}: no page opens it` : 'Unknown format', [['src', addr], ...claims], raw);

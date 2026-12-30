@@ -461,7 +461,7 @@
       place(f, zone, i >= 0 ? i : Infinity);
     } }))];
     if (zone === 'value' && st.value) items.push({ icon: 'ph-hash', label: 'count of rows', run: () => remove(st.value) });
-    if (cur && zone !== 'value') items.push({ icon: 'ph-x', label: 'Remove ' + cur, run: () => remove(cur, zone) });
+    if (cur && zone !== 'value') items.push({ icon: 'ph-minus-circle', label: 'Remove ' + cur, run: () => remove(cur, zone) });
     window.rowMenu.open({ ...at(el), items, dense: true });
   }
   const cycle = (f) => {

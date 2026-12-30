@@ -96,5 +96,9 @@
  ],
  "pages/inquiry.html": [
   "mehrlander/web-tools-private:sessions/workthreads/current.json"
+ ],
+ "pages/standing.html": [
+  "mehrlander/web-tools-private:state/session-menu.json",
+  "mehrlander/web-tools-private:state/session-titles.json"
  ]
 }

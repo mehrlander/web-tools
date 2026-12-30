@@ -440,3 +440,30 @@ test('Options hides the empty columns and shows them again, and the row count op
   container.querySelector('[aria-label="Browse 2 rows as cards"]').click();
   assert.deepEqual(decks, ['x.json']);
 });
+
+test('the Pivot tab still opens on its first look after a docked pane has read the rows', (t) => {
+  const rows = [{ Fund: 'Trust', Amount: 1 }, { Fund: 'Trust', Amount: 3 }, { Fund: 'Roads', Amount: 5 }];
+  const { container, explorer } = mounted(t, rows);
+  explorer.place('Fund', 'rows');
+  explorer.setView('pivot');
+  assert.ok(!container.textContent.includes('Choose a column for the rows.'));
+});
+
+test('opts.pivot starts the pane on a setup, and a narrow width opens it as the Pivot tab', (t) => {
+  const rows = [
+    { Fund: 'Trust', Year: '2026', Amount: 1 }, { Fund: 'Trust', Year: '2027', Amount: 3 }, { Fund: 'Roads', Year: '2026', Amount: 5 }];
+  const prior = window.Tabulator;
+  window.Tabulator = class { redraw() {} destroy() {} };
+  const container = window.document.createElement('div');
+  t.after(() => { window.Tabulator = prior; });
+  const pivot = { rows: ['Fund'], cols: ['Year'], value: 'Amount', agg: 'sum', filters: ['Fund'], excluded: { Fund: ['Roads'] }, ranges: {} };
+  const explorer = TabularExplorer.mount(container, { rows, name: 'x', opts: { pivot } });
+  assert.deepEqual(JSON.parse(JSON.stringify(explorer.state().pivot.rows)), ['Fund']);
+  explorer.fit(390);
+  const selects = [...container.querySelectorAll('select')].map(s => s.value);
+  assert.deepEqual(selects, ['Fund', '', 'Year', 'Amount', 'sum']);
+  assert.ok(container.querySelector('[data-pivot-filter="Fund"]'));
+  assert.ok(!/Roads/.test(container.querySelector('table').textContent), 'the item the setup leaves out');
+  assert.deepEqual(pivot.excluded, { Fund: ['Roads'] }, 'the caller\'s setup is not changed');
+  explorer.destroy();
+});

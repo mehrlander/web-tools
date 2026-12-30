@@ -1,6 +1,8 @@
 class,family,zone,title,gloss,unit,properties,held_in,contract,check
 agent-instructions,policy,,Agent instructions,A root file such as CLAUDE.md or AGENTS.md: the rules every session in that repository follows.,file,,,,
 convention,policy,,Convention,"A rule for how work is done that applies across jobs, such as how a reply closes.",file,,,,
+house-policy,policy,,House policy,"One preference of the owner's, stated as something to do.",item,id;text;group;note,json,,node/test/hub-lists.test.mjs
+peeve,policy,,Peeve,"A fault the owner has corrected in more than one session, stated so that a reviewer can check work for it.",item,id;text;note;look_for;area;detector;status;group,json,skills/peeves/SKILL.md,node/test/peeves-registry.test.mjs
 doctrine,policy,,Doctrine,"A belief and the distinctions that follow from it, set out for a large topic with far-reaching effects.",file,,,,
 skill,resources,,Skill,A folder that tells a session how to do one kind of job: SKILL.md and its references.,folder,name;description,front-matter,skills/skill-prefs/SKILL.md,node/test/skills-registry.test.mjs
 agent,resources,,Agent,"One subagent: its brief, tools and model.",file,name;description,front-matter,,node/test/agents-registry.test.mjs
@@ -8,14 +10,17 @@ role,resources,,Role,"One standing session: its name, purpose and context.",file
 charter,resources,,Charter,"One program: what it is for, what it measures and which files it governs.",file,,,skills/programs/SKILL.md,
 persona,resources,,Persona,"One writer or thinker, with samples to imitate.",file,,,,
 prompt,resources,,Prompt,Text a tool hands to a model each time it runs.,file,,,,
+invocation,resources,,Invocation,"A word or phrase the owner says to a session, with what saying it asks for.",item,id;text;note,json,,
 specification,resources,,Specification,"The form that one kind of file or data takes, for whoever writes or reads it.",file,,,,
 readme,description,,README,"What one folder, page or script holds.",file,,,,
 reference,description,,Reference,How one part of the system works.,file,,,,
 profile,description,,Profile,A page kept current about the owner or one repository.,file,,,,
+knowledge-tree,knowledge,,Knowledge tree,"A folder of linked pages that explain one subject outside our own system, each page with its sources.",folder,,,,
 inquiry,process,,Inquiry,"A question that takes more than one session, with its positions, log and materials.",folder,id;title;status;opened;program,json,skills/inquiries/SKILL.md,skills/inquiries/inquiry_check.py
 user-call,process,,User call,"One question for the owner, with what the answer rests on. A request for comment is one form.",file,question;brief;status,json,docs/envelopes/user-call.md,skills/user-calls/user-call.py
 proposition,process,,Proposition,"A proposed change to documentation, held for the owner.",file,title;why;status;documents,json,docs/envelopes/proposition.md,skills/documentation/doc-hold.py
 snag,process,,Snag,"A recurring defect, with the dates it was seen.",item,id;text;repo;seen,json,,
+insight,process,,Insight,"A change that made a page or a process clearer, or an observation not yet settled into a rule, with the dates it was seen.",item,id;text;note;kind;origin;seen,json,,
 errand,process,,Errand,A job for a machine or assistant the session cannot be.,file,,,skills/errands/SKILL.md,
 task,process,,Task,An item of work with a status. Retired in December 2026.,file,,,,
 probe,research,,Probe,A test that settles one uncertainty.,folder,date;title;question;summary,registry,docs/probes.md,python/probes.py

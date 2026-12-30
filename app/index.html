@@ -110,6 +110,13 @@
     }
     throw e;
   }
+  // The app's second file (FIRST in node/build/build-app.mjs), once a view shows its
+  // content or five seconds have passed. A part asked for sooner fetches it itself.
+  {
+    const rest = () => { removeEventListener('web-tools:content', rest); clearTimeout(late); GH.rest?.(); };
+    const late = setTimeout(rest, 5000);
+    addEventListener('web-tools:content', rest);
+  }
   // A Tailwind class dist/app.css lacks, logged, with the browser compiler
   // loaded in its place (kits/app-css-probe.js).
   window.gh?.load?.('kits/app-css-probe.js').then(() => window.AppCssProbe?.start({ link: document.querySelector('[data-app-css]'), vocabUrl: '../dist/app-css.json' })).catch(() => {});
@@ -1285,7 +1292,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // than in map(), since the shell reads ?tab= before that mounts. A tab shares its key
 // with the subview it lands on.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'concerns', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart (inquiry app-structure-089kht).
@@ -1397,7 +1404,10 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // The floor panel's address (?floor=, &floor.session=; the app's
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
-const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new', files: 'search' };
+// `&floor.activity=1` (fab.js ACTIVITY) is read here, as the page opens: fab.js can load
+// after the first address write, which has to keep the key for it.
+const FLOOR_ACTIVITY = new URLSearchParams(location.search).get('floor.activity') === '1';
+const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new', activity: 'new', files: 'search' };
 // `&floor.at=` names the row a reload left from (kits/fab-links.js _floorCarry), and
 // `&floor.find=` the find the Finds page opens on: read once, then taken out.
 // `&floor.q=` and its keys (SearchGroups.FLOOR_KEYS) are the Files page's query, group,
@@ -5501,6 +5511,7 @@ function app(){
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
     if (f.tab === 'matters' && f.matter) p.set('floor.matter', f.matter); else p.delete('floor.matter');
+    if (FLOOR_ACTIVITY) p.set('floor.activity', '1');
     p.delete('floor.at');
     p.delete('floor.find');
     if (window.SearchGroups) window.SearchGroups.floorParams(p, f.tab === 'search' ? f.search : null);

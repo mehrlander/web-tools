@@ -111,7 +111,7 @@ def nearest_ten(step):
 # a standalone page (a component, a kit, a doc) renders inside whichever page
 # hosts it and answers for nothing on its own.
 REACHES = re.compile(r'@theme inline|lib/(?:entry|start)\.js|gh-api\.js|gh-boot|dist/web-tools\.js'
-                     r'|dist/app\.js|dist/dictate\.js')
+                     r'|dist/app(?:-later)?\.js|dist/dictate\.js')
 LOADS_TAILWIND = re.compile(r'tailwindcss/browser')
 
 

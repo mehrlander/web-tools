@@ -464,6 +464,26 @@ test('the opened drawer reserves a header embed slot with full-width dock and re
     assert.match(text, /Claude[\s\S]*34%/);
     assert.match(text, /Codex[\s\S]*18%/);
     assert.match(text, /Gemini[\s\S]*52%/);
+    const button = strip.querySelector('[data-fab-allowance-meters] button');
+    const panel = strip.querySelector('[data-fab-allowance-panel]');
+    const current = d.allowanceProviders;
+    const prior = { provider: 'claude', status: 'stale', observedAt: new Date(Date.now() - 86400000).toISOString(),
+      notice: 'Sign in to Claude Code on the Lenovo to connect usage.',
+      windows: [{ id: 'past', usedPercent: 56, durationMinutes: 300, resetsAt: new Date(Date.now() - 60000).toISOString() }] };
+    d.allowanceProviders = [prior];
+    await until(() => button.textContent.includes('Sign in'), 'sign-in label');
+    assert.equal(button.querySelector('[aria-hidden]'), null, 'no expired fill or pace tick');
+    button.click();
+    await until(() => panel.textContent.includes('Last reading'), 'last successful reading');
+    assert.match(panel.textContent, /Sign in to Claude Code on the Lenovo/);
+    assert.doesNotMatch(panel.textContent, /56%/);
+    d.allowanceProviders = [{ ...prior, notice: '' }];
+    await until(() => button.textContent.includes('Stale'), 'stale label without a sign-in notice');
+    assert.match(panel.textContent, /recent usage reading/);
+    d.allowanceProviders = current;
+    await until(() => button.querySelector('[aria-hidden]'), 'meter after a fresh reading');
+    assert.match(button.textContent, /34%/);
+    assert.doesNotMatch(panel.textContent, /Last reading|Sign in/);
   } finally {
     window.TOKEN = prevToken;
     window.GH = prevGH;

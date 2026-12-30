@@ -95,7 +95,6 @@ const MAP_UNDECLARED = [
   'connections', 'links', 'coverage', 'structure', 'overview', 'reach', 'estate', 'distribution', 'showing', 'fab', 'anatomy', 'icons',
   'harness', 'lenovo', 'records', 'events', 'scheduled', 'tests', 'kits', 'components', 'code', 'agents', 'data', 'processes',
   'registries', 'outposts', 'checkouts', 'units', 'forms', 'dimensions', 'patterns', 'diagrams', 'projects', 'research', 'exploration',
-  'watch', 'public', 'names',
 ];
 
 // The map of this tree: the committed one is written on main only.
