@@ -71,7 +71,7 @@ const READS_THROUGH = {
   'token-usage': ['lib/alpineComponents/estate.js'],
   // A Map tab is mounted in the frame's scope and calls its loaders.
   map: ['lib/alpineComponents/map.js', 'lib/kits/map-ui.js'],
-  docs: ['lib/kits/map-ui.js', ...['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning', 'classes'].map(p => `lib/alpineComponents/map-${p}.js`)],
+  docs: ['lib/kits/map-ui.js', ...['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'classes'].map(p => `lib/alpineComponents/map-${p}.js`)],
 };
 // Reads every view may make without declaring them: the shell's crawl caches,
 // which a view's files name to ask the shell for a re-read.
