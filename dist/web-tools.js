@@ -101944,6 +101944,12 @@ return (async () => {\n\
  \n\
 \n\
  \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -101971,6 +101977,12 @@ return (async () => {\n\
     && s.decks.every(d => d.cards?.length && d.cards.every(c => c.told || plain(c.svg))));\n\
   const draw = (x, label, cls = '') => `<svg viewBox=\"0 0 358 ${+x.h || 100}\" class=\"${cls || 'block'} w-full h-auto overflow-visible\" role=\"img\" aria-label=\"${esc(label)}\">${x.svg}</svg>`;\n\
 \n\
+  const tag = (icon, text, attr, cls = '') => `<span ${attr} class=\"shrink-0 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-600 bg-amber-100 text-amber-800 px-2 text-sm leading-6 ${cls}\"><i class=\"ph ${icon}\" aria-hidden=\"true\"></i>${text}</span>`;\n\
+  const proposed = s => s.pieces?.state === 'proposed' ? s.pieces : null;\n\
+ \n\
+  const proposedHtml = s => proposed(s) ? tag('ph-flask', `<span class=\"@3xl:hidden\">${esc(s.pieces.short || s.pieces.says)}</span><span class=\"hidden @3xl:inline\">${esc(s.pieces.says)}</span>`, 'data-series-proposed') : '';\n\
+  const madeUpHtml = c => c.made_up ? tag('ph-pencil-simple-line', 'made up', 'data-series-made-up', 'font-normal') : '';\n\
+\n\
   const badge = (n, cls) => `<span class=\"shrink-0 rounded-full bg-slate-900 text-white font-semibold grid place-items-center ${cls}\">${esc(n)}</span>`;\n\
 \n\
  \n\
@@ -101992,8 +102004,9 @@ return (async () => {\n\
 \n\
  \n\
   const waitHtml = (w, small) => `<span ${w.back ? 'data-series-back ' : ''}class=\"whitespace-nowrap inline-flex items-center gap-1 rounded-full ${small ? 'px-1.5 @[90rem]:px-2 text-xs @[90rem]:text-sm leading-5 @[90rem]:leading-6' : 'px-2 text-sm leading-6'} ${w.slow ? 'bg-amber-100 text-amber-800 border border-amber-600' : w.back ? 'bg-teal-50 text-teal-700 border border-teal-600' : 'bg-slate-100'}\"><i class=\"${small && !w.back ? 'hidden @[90rem]:inline-block ' : ''}ph ${/^ph-[a-z0-9-]+$/.test(w.icon || '') ? w.icon : w.slow ? 'ph-hourglass-medium' : 'ph-clock'}\" aria-hidden=\"true\"></i>${esc(w.label)}</span>`;\n\
-\n\
-  const crossed = (s, i) => s.overview.rows.filter((r, k) => k < i && strays(s, k) && k > feeder(s, i)).length;\n\
+ \n\
+ \n\
+  const crossed = (s, i) => new Set(s.overview.rows.map((r, k) => k < i && strays(s, k) && k > feeder(s, i) ? feeder(s, k) : -1).filter(f => f >= 0 && f !== feeder(s, i))).size;\n\
 \n\
 \n\
   const acrossHtml = s => { const n = s.overview.rows.length, worded = s.overview.rows.some(r => r.flow?.out), at = i => (i + .5) / n * 100; return s.overview.rows.map((r, i) => `<button type=\"button\" role=\"option\" aria-selected=\"false\" data-series-deck=\"${esc(r.deck)}\"\n\
@@ -102002,7 +102015,7 @@ return (async () => {\n\
       ${r.flow?.out ? `<span class=\"@[90rem]:hidden text-sm font-semibold text-primary leading-tight\">${esc(r.flow.out)}</span>` : ''}\n\
       <span class=\"flex flex-wrap items-center justify-between gap-x-3 gap-y-1\">${r.flow ? `<svg viewBox=\"0 0 ${+r.flow.w} ${+r.flow.h}\" class=\"block ${worded ? (r.flow.out ? 'hidden @[90rem]:block ' : '') + 'shrink-0 h-6 w-auto max-w-full' : 'min-w-0 w-full max-w-56 h-auto'} overflow-visible\" role=\"img\" aria-label=\"${esc(r.title)}\">${r.flow.svg}</svg>` : ''}${r.waits?.length ? `<span class=\"basis-full flex flex-wrap items-center gap-1\">${r.waits.map(w => waitHtml(w, worded)).join('')}${readOwn(s, r, 'ml-auto')}</span>` : ''}</span>\n\
       ${follows(s, i + 1) ? '<i class=\"ph-bold ph-arrow-right absolute top-1/2 -right-[1.5rem] -translate-y-1/2 text-lg text-slate-500\" aria-hidden=\"true\"></i>' : ''}\n\
-    </button>`).join('') + s.overview.rows.map((r, i) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute border-2 border-b-0 border-primary rounded-t-lg\" style=\"top:${22 - 12 * (crossed(s, i) + 1)}px;height:${12 * (crossed(s, i) + 1)}px;left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 -bottom-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
+    </button>`).join('') + s.overview.rows.map((r, i) => [r, i]).reverse().map(([r, i]) => strays(s, i) ? `<span data-series-from data-series-stray class=\"pointer-events-none absolute border-2 border-b-0 border-primary rounded-t-lg\" style=\"top:${22 - 12 * (crossed(s, i) + 1)}px;height:${12 * (crossed(s, i) + 1)}px;left:${at(feeder(s, i))}%;right:${100 - at(i)}%\"><i class=\"ph-fill ph-caret-down absolute -right-2 -bottom-0.5 text-sm text-primary\" aria-hidden=\"true\"></i><span class=\"absolute right-8 -top-3 bg-base-100 px-2\">${stepLabel(feeder(s, i) + 1)}</span></span>` : '').join(''); };\n\
 \n\
   const find = (s, id) => {\n\
     for (const deck of adopt(s).decks) {\n\
@@ -102016,7 +102029,7 @@ return (async () => {\n\
 \n\
   const titleHtml = c => `<div class=\"flex items-start gap-2 min-h-7\">\n\
         ${partMark({ ...c, n: 0 }, 'size-7')}\n\
-        <h3 class=\"min-w-0 grow font-semibold text-lg @min-[900px]:text-2xl leading-7\">${esc(c.title)}</h3>\n\
+        <h3 class=\"min-w-0 grow font-semibold text-lg @min-[900px]:text-2xl leading-7\">${esc(c.title)}</h3>${madeUpHtml(c)}\n\
         ${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-sm\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}\n\
       </div>`;\n\
   const faultHtml = c => c.fault ? `<a href=\"${esc(c.fault.href)}\" target=\"_blank\" rel=\"noopener\" data-series-fault class=\"self-start inline-flex items-center gap-1.5 min-h-8 rounded-full border border-amber-600 bg-amber-100 text-amber-800 hover:bg-amber-200 px-3 text-sm\"><i class=\"ph ph-seal-question text-base\" aria-hidden=\"true\"></i>${esc(c.fault.label)}<i class=\"ph ph-arrow-square-out\" aria-hidden=\"true\"></i></a>` : '';\n\
@@ -102060,7 +102073,7 @@ return (async () => {\n\
     const c = deck.cards[i], n = deck.cards.length;\n\
     return `<div class=\"w-full min-w-0 flex flex-col gap-1.5 pt-1 pb-0.5\">\n\
       <div class=\"flex items-start gap-2 min-w-0 pr-1 text-slate-700\">${partMark({ ...c, n: 0 }, 'size-7')}\n\
-        <h3 class=\"min-w-0 grow font-semibold text-lg leading-7\">${esc(c.title)}</h3>\n\
+        <h3 class=\"min-w-0 grow font-semibold text-lg leading-7\">${esc(c.title)}</h3>${madeUpHtml(c)}\n\
         ${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-sm\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}\n\
         <button type=\"button\" data-swipe-cards class=\"btn btn-ghost btn-sm btn-square -my-0.5 shrink-0\" aria-label=\"Open full screen\" data-title-tip=\"Open full screen\"><i class=\"ph ${window.swipeDeck?.entry?.icon || 'ph-arrows-out'} text-lg\" aria-hidden=\"true\"></i></button></div>\n\
       <div data-series-dots role=\"img\" aria-label=\"Part ${i + 1} of ${n}\" class=\"flex items-center justify-center gap-2 pr-1.5\">${deck.cards.map((_, k) => `<span class=\"h-1.5 rounded-full ${k === i ? 'w-7 bg-primary' : 'w-1.5 bg-base-content/20'}\"></span>`).join('')}</div>\n\
@@ -102123,7 +102136,7 @@ return (async () => {\n\
     const equal = s.decks.every(d => { const z = d.cards.filter(c => !c.told).map(rank); return new Set(z).size === z.length; });\n\
 \n\
     const big = w => w >= 358 * 1.25;\n\
-    const lines = (c, w) => Math.ceil(c.title.length * (big(w) ? 10.4 : 8.4) / (w - 30 - (c.when ? c.when.length * 7 + 40 : 0)));\n\
+    const lines = (c, w) => Math.ceil(c.title.length * (big(w) ? 10.4 : 8.4) / (w - 30 - (c.when ? c.when.length * 7 + 40 : 0) - (c.made_up ? 90 : 0)));\n\
     const over = (i, w) => { const c = cards[i]; return (named(c) ? (big(w) ? 28 : 24) * lines(c, w) + 10 : 0) + (c.fault ? 40 : 0); };\n\
     const W = el.clientWidth;\n\
     const paint = H => {\n\
@@ -102131,7 +102144,7 @@ return (async () => {\n\
       const slack = a.cols.length > 1 ? Math.floor((W - a.ws.reduce((x, w) => x + w, 0)) / (a.cols.length - 1)) : 0;\n\
       const line = 'relative h-9 mb-3 border-b-2 border-slate-800';\n\
       const part = (c, w) => `<section data-series-card=\"${esc(c.id)}\" data-diagram=\"session-series-part\" tabindex=\"0\" aria-label=\"${esc(c.title)}: open full screen\" class=\"group relative flex flex-col rounded-md cursor-zoom-in hover:bg-base-200 focus-visible:bg-base-200 outline-[var(--color-primary)] outline-offset-4 text-slate-700\">\n\
-        ${named(c) ? `<div class=\"flex items-start gap-2 mb-2.5 ${big(w) ? 'text-xl leading-7' : 'text-base leading-6'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(c.icon || '') ? c.icon : 'ph-dot'} text-xl leading-[inherit] text-slate-500\" aria-hidden=\"true\"></i><h4 class=\"min-w-0 grow font-semibold\">${esc(c.title)}</h4>${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 text-sm leading-6\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}</div>` : ''}\n\
+        ${named(c) ? `<div class=\"flex items-start gap-2 mb-2.5 ${big(w) ? 'text-xl leading-7' : 'text-base leading-6'}\"><i class=\"ph ${/^ph-[a-z0-9-]+$/.test(c.icon || '') ? c.icon : 'ph-dot'} text-xl leading-[inherit] text-slate-500\" aria-hidden=\"true\"></i><h4 class=\"min-w-0 grow font-semibold\">${esc(c.title)}</h4>${madeUpHtml(c)}${c.when ? `<span class=\"shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 text-sm leading-6\"><i class=\"ph ph-clock\" aria-hidden=\"true\"></i>${esc(c.when)}</span>` : ''}</div>` : ''}\n\
         ${c.fault && !c.fault.below ? `<div class=\"flex mb-2\">${faultHtml(c)}</div>` : ''}${draw(c, c.title)}${c.fault?.below ? `<div class=\"flex mt-2\">${faultHtml(c)}</div>` : ''}<i class=\"ph ph-arrows-out absolute right-1 bottom-1 rounded-md bg-white p-1 text-lg text-primary shadow opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100\" aria-hidden=\"true\"></i></section>`;\n\
       el.innerHTML = `<div class=\"flex ${a.cols.length > 1 ? 'justify-between' : 'justify-center'}\">${a.cols.map((col, k) => {\n\
  \n\
@@ -102158,7 +102171,7 @@ return (async () => {\n\
     root.innerHTML = `<div data-diagram=\"session-series\" class=\"h-full min-w-0 min-h-0 flex flex-col gap-2\"><div class=\"flex items-center gap-1.5 min-w-0 ${o.among ? 'max-sm:flex-wrap' : ''}\">\n\
         ${o.among ? `<div role=\"radiogroup\" aria-label=\"Process\" class=\"shrink-0 max-sm:w-full flex rounded-lg bg-base-200 p-0.5 mr-2 max-sm:mr-0\">${o.among.labels.map((l, i) => `<button type=\"button\" role=\"radio\" data-series-among=\"${i}\" aria-checked=\"${i === o.among.on}\" class=\"max-sm:grow rounded-md px-3 h-8 text-sm font-medium cursor-pointer text-base-content/70 hover:text-base-content aria-checked:bg-white aria-checked:text-primary aria-checked:shadow-sm\">${esc(l)}</button>`).join('')}</div>` : ''}\n\
         <h3 class=\"min-w-0 ${o.among ? 'max-sm:text-sm max-sm:basis-1/2 max-sm:grow' : ''} truncate font-semibold text-base tracking-tight leading-tight\">${esc(s.overview.title)}</h3>\n\
-        <span data-series-read class=\"shrink-0 text-xs text-base-content/60 whitespace-nowrap\"></span>\n\
+        ${proposedHtml(s)}<span data-series-read class=\"${proposed(s) ? 'hidden @3xl:inline ' : ''}shrink-0 text-xs text-base-content/60 whitespace-nowrap\"></span>\n\
         <span class=\"grow ${o.among ? 'max-sm:hidden' : ''}\"></span><button type=\"button\" data-swipe-cards data-series-full hidden class=\"btn btn-ghost btn-sm px-1.5 font-normal text-base-content/70\" aria-label=\"Open full screen\"><i class=\"ph ph-arrows-out text-lg\" aria-hidden=\"true\"></i>Full screen</button>\n\
         ${o.action ? `<button type=\"button\" data-series-action class=\"btn btn-ghost btn-sm px-0.5 @3xl:px-1.5 font-normal text-base-content/70\" aria-label=\"${esc(o.action.title)}\" data-title-tip=\"${esc(o.action.title)}\"><i class=\"ph ${esc(o.action.icon)} text-lg\" aria-hidden=\"true\"></i><span class=\"hidden @3xl:inline\">${esc(o.action.title)}</span></button>` : ''}\n\
       </div>\n\
@@ -102276,7 +102289,7 @@ return (async () => {\n\
     const chips = () => {\n\
       const el = document.createElement('div');\n\
       el.className = 'flex flex-wrap gap-1.5 text-sm text-slate-600';\n\
-      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + [`step ${s.decks.indexOf(deck) + 1} of ${s.decks.length}`, ...(deck.chips || []), 'as of ' + day(deck.read || s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
+      el.innerHTML = `<h2 class=\"w-full lg:w-auto lg:mr-2 font-semibold text-base text-slate-700\">${esc(deck.title)}</h2>` + (proposed(s) ? tag('ph-flask', esc(s.pieces.says), 'data-series-proposed') : '') + [`step ${s.decks.indexOf(deck) + 1} of ${s.decks.length}`, ...(deck.chips || []), 'as of ' + day(deck.read || s.read)].map(t => `<span class=\"rounded-full bg-slate-100 px-2.5 py-0.5\">${esc(t)}</span>`).join('');\n\
       return el;\n\
     };\n\
     const show = (d, i, replace) => {\n\
