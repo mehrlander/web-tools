@@ -60,7 +60,7 @@
       <button @click="go()" class="btn btn-sm btn-primary">Open</button>
     </div>
   </div>
-  <div x-show="err" class="mt-4 px-4"><div class="alert alert-warning" x-text="err"></div></div>
+  <div x-show="err" data-shown="failed" class="mt-4 px-4"><div class="alert alert-warning" x-text="err"></div></div>
 
   <!-- THE VIEW IS NOT HERE: alpineComponents/inquiry-brief.js, mounted below. -->
   <div id="mount" class="min-h-0 grow flex flex-col"></div>
@@ -95,7 +95,11 @@
           ],
         } /* /view-model */ });
         const t = this.resolve();
-        if (t) { this.input = t.label || ''; await this.open(t); }
+        if (t) {
+          window.__loadAsk?.('page/inquiry', 0);
+          window.__loadPlace?.('page/inquiry', () => document.body, { asked: true, rows: '[data-part="frame"]' });
+          this.input = t.label || ''; await this.open(t);
+        }
         // A link that changes only the fragment does not reload the page: a
         // Related record's link, or a walkthrough step.
         addEventListener('hashchange', () => {

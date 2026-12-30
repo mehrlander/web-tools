@@ -28,6 +28,17 @@ test('another call opens in the same tab, and the words typed in the first are k
   assert.equal(p.data().src, at('one'));
 });
 
+test('the page says when the call shows, and that one which cannot be read has failed', async () => {
+  let place;
+  window.__loadPlace = (name, root, { rows }) => { place = { name, shows: () => root().querySelector(rows), failed: () => [...root().querySelectorAll('[data-shown="failed"]')].some((el) => el.style.display !== 'none') }; };
+  const p = await openPage(window, 'user-call.html', { gh, hash: '#src=' + at('one'), needs: ['kits/user-calls.js', 'alpineComponents/user-call-form.js'] });
+  await until(() => place?.shows(), 'the call');
+  assert.deepEqual([place.name, place.failed()], ['page/user-call', false]);
+  await openPage(window, 'user-call.html', { gh, hash: '#src=' + at('none'), needs: ['kits/user-calls.js', 'alpineComponents/user-call-form.js'] });
+  await until(() => place.failed(), 'the message');
+  assert.equal(place.shows(), null);
+});
+
 test('with no address the page takes one, a whole link included', async () => {
   const p = await openPage(window, 'user-call.html', { gh, hash: '', needs: ['kits/user-calls.js', 'alpineComponents/user-call-form.js'] });
   p.data().srcInput = 'https://mehrlander.github.io/web-tools/pages/user-call.html#src=' + at('two');

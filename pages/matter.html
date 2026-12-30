@@ -80,7 +80,11 @@
           ],
         } /* /view-model */ });
         this.id = this.resolve(); this.input = this.id;
-        if (this.id) this.mount();
+        if (this.id) {
+          window.__loadAsk?.('page/matter', 0);
+          window.__loadPlace?.('page/matter', () => document.body, { asked: true, rows: '[data-part="matter"]' });
+          this.mount();
+        }
         addEventListener('hashchange', () => { const n = this.resolve(); if (n && n !== this.id) { this.id = n; this.input = n; this.mount(); } });
       },
       resolve() {

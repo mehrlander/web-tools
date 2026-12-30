@@ -106,7 +106,7 @@
              class="input input-sm input-bordered font-mono flex-1 min-w-0">
       <button @click="go()" class="btn btn-sm btn-primary">Open</button>
     </div>
-    <p x-show="err" role="alert" class="px-4 pb-2 text-base text-error flex flex-wrap items-center gap-2"><span x-text="err"></span>
+    <p x-show="err" data-shown="failed" role="alert" class="px-4 pb-2 text-base text-error flex flex-wrap items-center gap-2"><span x-text="err"></span>
       <button x-show="failed" @click="open(failed)" class="btn btn-sm">Try again</button></p>
   </div>
 
@@ -154,7 +154,10 @@
         const t = this.resolve();
         if (!t) return;
         this.input = t.repo + (t.ref ? '@' + t.ref : '');
-        if (t.ref || t.pr) await this.open(t);
+        if (!t.ref && !t.pr) return;
+        window.__loadAsk?.('page/branch', 0);
+        window.__loadPlace?.('page/branch', () => document.body, { asked: true, rows: '[data-guide-section]' });
+        await this.open(t);
       },
 
       // The address, from wherever this page is being run.

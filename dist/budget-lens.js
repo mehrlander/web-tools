@@ -1565,7 +1565,8 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -1619,7 +1620,7 @@ return (async () => {\n\
     window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined, at = clock()) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
-      if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
+      if (LT.views.some((r) => !r.frame && r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
       const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
                     hidden: hiddenNow() || at - ask > KEPT.mostMs || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
@@ -1654,6 +1655,8 @@ return (async () => {\n\
 \n\
     const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
     const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+\n\
+    const framed = (el) => { try { return el.contentWindow.__loadTiming.views.find((r) => r.kind === 'content' && !r.frame)?.outcome || ''; } catch (e) { return ''; } };\n\
     const looking = new Map();\n\
 \n\
 \n\
@@ -1674,7 +1677,7 @@ return (async () => {\n\
       };\n\
       setTimeout(tick, 200);\n\
     };\n\
-    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"], .tabulator-row', asked = false, fresh = false } = {}) => {\n\
       if (!place) return;\n\
       if (!asked) window.__loadAsk(place, tapped());\n\
       const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
@@ -1682,10 +1685,10 @@ return (async () => {\n\
       const says = (box) => {\n\
         const shown = (el) => !before?.has(el) && seen(el);\n\
         let said = '';\n\
-        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
-          if (!shown(el)) continue;\n\
-          said = el.dataset.shown || 'content';\n\
-          if (said !== 'empty') return said;\n\
+        for (const el of inSight(box, rows + ', [data-shown], iframe')) {\n\
+          const one = shown(el) && (el.dataset.shown || (el.nodeName === 'IFRAME' ? framed(el) : 'content'));\n\
+          if (one) said = one;\n\
+          if (one && one !== 'empty') return one;\n\
         }\n\
         const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
         return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\

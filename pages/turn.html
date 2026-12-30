@@ -70,9 +70,9 @@
     <a class="link whitespace-nowrap" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
   </div>
 
-  <div x-show="err" class="px-4 pt-3"><div class="alert alert-warning" x-text="err"></div></div>
+  <div x-show="err" data-shown="failed" class="px-4 pt-3"><div class="alert alert-warning" x-text="err"></div></div>
 
-  <div x-show="large" class="flex flex-wrap items-center gap-2 px-4 py-4" data-at="large">
+  <div x-show="large" data-shown="empty" class="flex flex-wrap items-center gap-2 px-4 py-4" data-at="large">
     <span class="text-base">This session's record is <span x-text="large ? window.Traffic.fmtBytes(large) : ''"></span>. Read all of it?</span>
     <button type="button" class="btn btn-sm" @click="readAll()">Read it</button>
     <a class="btn btn-sm btn-ghost gap-1" :href="sessionUrl"><i class="ph ph-chat-circle-text"></i>Session</a>
@@ -92,7 +92,7 @@
     <span x-show="archiving" aria-live="polite" class="text-base text-base-content/60" x-text="archiving"></span>
   </div>
 
-  <div x-show="pending" class="px-4 py-8 flex flex-col items-start gap-3" data-at="pending">
+  <div x-show="pending" data-shown="empty" class="px-4 py-8 flex flex-col items-start gap-3" data-at="pending">
     <span class="text-base">This turn's record is not published yet</span>
     <div class="flex items-center gap-2">
       <button type="button" class="btn btn-sm btn-primary gap-1" @click="location.reload()"><i class="ph ph-arrows-clockwise"></i>Reload</button>
@@ -195,6 +195,8 @@
         this.noToken = !window.GH.token();
         if (this.noToken) return;
         if (this.want) {
+          window.__loadAsk?.('page/turn', 0);
+          window.__loadPlace?.('page/turn', () => document.body, { asked: true, rows: '[data-at="turn-head"]' });
           await this.open();
           if (!this.err) return;
         }

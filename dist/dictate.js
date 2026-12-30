@@ -1568,9 +1568,10 @@ return (async () => {\n\
   // on each frame, in the element root() gives, for the first thing in sight\n\
   // that what draws there has marked:\n\
   //   data-part=\"item\"   content, one row or card of a list, which most views\n\
-  //                      mark already (data/ui-units/codes.csv), or what `rows`\n\
-  //                      selects\n\
+  //                      mark already (data/ui-units/codes.csv), or a row of a\n\
+  //                      Tabulator table, or what `rows` selects\n\
   //   data-shown=\"…\"     content that is no list, or a message: its value is the outcome\n\
+  //   a frame            once the page in it has said what its own first content is\n\
   // An error's text or box counts as 'failed' once a failure has been noted since\n\
   // the ask and nothing there still loads. What the last place drew is still up for\n\
   // a frame or two: a view (`asked`) is looked at from the third, and a tab\n\
@@ -1622,7 +1623,7 @@ return (async () => {\n\
     window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined, at = clock()) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
-      if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
+      if (LT.views.some((r) => !r.frame && r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
       const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
                     hidden: hiddenNow() || at - ask > KEPT.mostMs || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
@@ -1657,6 +1658,8 @@ return (async () => {\n\
     // drawn, so the selector leaves out what x-show hides and is asked first.\n\
     const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
     const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+    // What a page in a frame said of its own first content, '' until it has or where it is another site's.\n\
+    const framed = (el) => { try { return el.contentWindow.__loadTiming.views.find((r) => r.kind === 'content' && !r.frame)?.outcome || ''; } catch (e) { return ''; } };\n\
     const looking = new Map();\n\
     // Whether a screen shows this page: five timers in a row on time, 200 ms apart, with\n\
     // no frame since the first was set. A page too busy to draw keeps no time either.\n\
@@ -1677,7 +1680,7 @@ return (async () => {\n\
       };\n\
       setTimeout(tick, 200);\n\
     };\n\
-    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"], .tabulator-row', asked = false, fresh = false } = {}) => {\n\
       if (!place) return;\n\
       if (!asked) window.__loadAsk(place, tapped());\n\
       const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
@@ -1685,10 +1688,10 @@ return (async () => {\n\
       const says = (box) => {\n\
         const shown = (el) => !before?.has(el) && seen(el);\n\
         let said = '';\n\
-        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
-          if (!shown(el)) continue;\n\
-          said = el.dataset.shown || 'content';\n\
-          if (said !== 'empty') return said;\n\
+        for (const el of inSight(box, rows + ', [data-shown], iframe')) {\n\
+          const one = shown(el) && (el.dataset.shown || (el.nodeName === 'IFRAME' ? framed(el) : 'content'));\n\
+          if (one) said = one;\n\
+          if (one && one !== 'empty') return one;\n\
         }\n\
         const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
         return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\
@@ -28383,12 +28386,16 @@ if (boot) {\n\
   const line = cells => cells.map(v => /[\",\\r\\n]/.test(v = String(v ?? '')) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
 \n\
   // Header-driven, so a column reorder upstream cannot silently shift meanings.\n\
+  // A row with more cells than the header has a comma outside quotes, which moves\n\
+  // every later cell to the wrong name, so it is told.\n\
   function rows(text) {\n\
     const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
     if (!lines.length) return [];\n\
     const head = parseLine(lines[0]).map(h => h.trim());\n\
-    return lines.slice(1).map(line => {\n\
+    return lines.slice(1).map((line, n) => {\n\
       const f = parseLine(line);\n\
+      if (f.length > head.length) window.__note?.(new Error(`Row ${n + 2}, ${f[0]}, has ${f.length} cells under ${head.length} headings (${head.slice(0, 3).join(', ')}…)`),\n\
+        { where: 'kits/csv.js', why: 'A row of a CSV file is read with its cells out of place' });\n\
       return Object.fromEntries(head.map((h, i) => [h, (f[i] ?? '').trim()]));\n\
     });\n\
   }\n\

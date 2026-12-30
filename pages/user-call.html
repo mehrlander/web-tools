@@ -70,6 +70,10 @@
           ],
         } /* /view-model */ });
         this.show();
+        if (this.src) {
+          window.__loadAsk?.('page/user-call', 0);
+          window.__loadPlace?.('page/user-call', () => document.body, { asked: true, rows: '[data-call-card]' });
+        }
         // A link to another call changes the fragment alone, which loads nothing.
         addEventListener('hashchange', () => this.show());
       },
