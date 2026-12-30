@@ -17,6 +17,7 @@ const prop = (n, more = {}) => JSON.stringify({ schema: 'proposition/1', n, titl
 const shut = { closed: { at: T0, decision: 'released', note: '' } };
 const said = (document, draft, ...ds) => JSON.stringify({ answer: 'x', at: T0, document, draft, decisions: ds.map((decision, i) => ({ edit: i + 1, decision })) }) + '\n';
 const fresh = { file: 'acme/widget:docs/new.md', edits: undefined, new: true, content: '# New\n' };
+const data = (id, program, status) => JSON.stringify({ id, title: `About: ${id}`, status, program, opened: '2026-12-01', goal: 'g.' }, null, 2);
 const inquiry = (id, program, status) => `---\nid: ${id}\ntitle: "About: ${id}"\nstatus: ${status}\nprogram: ${program}\nopened: 2026-12-01\n---\n# T\n\nGoal: g.\n\nstatus: open\n`;
 const FILES = {
   '.web-tools.json': JSON.stringify({ hidden: ['acme/hidden'], programs: [{ name: 'words', label: 'Words', emoji: '🖋️' }], standing: [{ name: 'bach', label: 'Bach', emoji: '🎼' }] }),
@@ -33,6 +34,9 @@ const FILES = {
   'propositions/11.json': prop(11, { documents: [] }),
   'inquiries/a-aaaaaa.md': inquiry('a-aaaaaa', 'words', 'open'), 'inquiries/b-aaaaaa.md': inquiry('b-aaaaaa', '"words"', 'open'),
   'inquiries/c-aaaaaa.md': inquiry('c-aaaaaa', 'words', 'closed'), 'inquiries/d-aaaaaa.md': inquiry('d-aaaaaa', 'wordsmith', 'open'),
+  // As data: the first in both forms, one open, one closed.
+  'inquiries/a-aaaaaa.json': data('a-aaaaaa', 'words', 'open'), 'inquiries/e-aaaaaa.json': data('e-aaaaaa', 'words', 'open'),
+  'inquiries/f-aaaaaa.json': data('f-aaaaaa', 'words', 'closed'),
 };
 const store = scratchRepo({ files: FILES });
 store.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -52,6 +56,8 @@ const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-b
   'lib/kits/user-calls.js', ...STATE_FILES, 'lib/kits/call-answer.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js',
   'lib/alpineComponents/inquiries.js']);
 Alpine.data('heldDoc', () => ({}));
+// A card of the Inquiries view draws this one when the runner is slow enough.
+Alpine.data('inquiryBrief', () => ({}));
 runLib(window, 'lib/kits/matters.js', 'lib/kits/propositions.js', 'lib/kits/doc-releases.js');
 
 async function props({ session = '', role = '' }) {
@@ -88,11 +94,11 @@ test('the role filter names its role, and its x shows every proposition', async 
 
 test('🎫 is the records the Inquiries view lists for the program with status open', async () => {
   assert.deepEqual(Object.fromEntries(Object.entries(counted).map(([k, [, i]]) => [k, i])),
-    { words: ['a-aaaaaa', 'b-aaaaaa'], bach: [], nobody: [], aaaa1111: [], bbbb2222: [] });
+    { words: ['a-aaaaaa', 'b-aaaaaa', 'e-aaaaaa'], bach: [], nobody: [], aaaa1111: [], bbbb2222: [] });
   for (const program of ['words', 'bach']) {
     window.__app = Alpine.reactive({ inquiriesPicks: { status: 'open', program, subject: '' }, setInquiriesPicks() {}, setInquiriesGroup() {}, syncUrl() {} });
     const v = await mount(window, 'inquiries()');
-    await until(() => v.data.rows.length === 4, 'the records to be read');
+    await until(() => v.data.rows.length === 6, 'the records to be read');
     assert.deepEqual(Array.from(v.data.shown, (r) => r.id).sort(), counted[program][1], program);
     v.done();
   }

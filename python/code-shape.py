@@ -112,6 +112,18 @@ def code_only(src):
     return RE_LINE_COMMENT.sub("", RE_BLOCK_COMMENT.sub("", src))
 
 
+def unreadable(root, rel):
+    """Whether the file holds a NUL byte or is not UTF-8. Asked of the bytes: a
+    source that writes the replacement character on purpose is neither."""
+    try:
+        with open(os.path.join(root, rel), "rb") as fh:
+            raw = fh.read()
+        raw.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return True
+    return b"\0" in raw
+
+
 def is_test(rel):
     return any(h in "/" + rel for h in TEST_HINTS)
 
@@ -309,12 +321,15 @@ def main(argv):
         i = argv.index("--root")
         root = argv[i + 1]
         del argv[i:i + 2]
-    prefixes = [a for a in argv[1:] if not a.startswith("-")] or ["lib", "python", "node", "scripts"]
+    prefixes = [a.rstrip("/") for a in argv[1:] if not a.startswith("-")] or ["lib", "python", "node", "scripts"]
 
     files = [
         f for f in tracked_files(root)
         if f.endswith(CODE_EXT) and any(f == p or f.startswith(p + "/") for p in prefixes)
     ]
+    if not files:
+        print(f"code-shape: no tracked code under {', '.join(prefixes)}", file=sys.stderr)
+        return 2
     boot_set = boot_loaded(root)
     npm_scripts = npm_script_map(root)
     node_imports = node_import_set(root, tracked_files(root))
@@ -328,7 +343,7 @@ def main(argv):
             "lines": src.count("\n") + 1 if src else 0,
             "test": is_test(rel),
             "side": "browser" if rel.startswith(BROWSER_PREFIX) else "node",
-            "nul": "\x00" in src or "�" in src,
+            "nul": unreadable(root, rel),
         }
         if row["side"] == "browser":
             row.update(browser_shape(rel, src, boot_set))
@@ -370,7 +385,7 @@ def main(argv):
 
     nul = [r for r in rows if r["nul"]]
     if nul:
-        print("Files carrying a NUL byte (invisible to grep, and to any scan "
+        print("Files carrying a NUL byte or not in UTF-8 (invisible to grep, and to any scan "
               "that reads text):")
         for r in nul:
             print("   ", r["path"])

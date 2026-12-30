@@ -107,16 +107,40 @@ test('a page with no closing body still gets the kit, at the end', async () => {
   assert.ok(out.startsWith('<p>bare fragment of html<script>window.Land'));
 });
 
+test('of two addresses asked for, the later is shown, whichever is read first', async () => {
+  const out = [], come = {};
+  const { showAddress, showHtml } = new Function('out', 'come', `
+    const SELECTED = {}, OWNERS = ['o'], RAW_MEDIA = '', forcedWidth = 0, window = {}, TOP = false, document = {};
+    const parse = a => ({ repo: 'o/r', ref: 'b', path: a.split(':')[1] });
+    const refusal = async () => '', refForIn = () => '', repoContentsUrl = (o, n, p) => p, ghHeaders = () => ({}), libRef = () => 'v1';
+    const read = p => new Promise(r => { come[p] = () => r({ ok: true, p }); }), readContents = async res => res.p, inlineRelativeDeps = async t => t;
+    const setSubject = () => {}, addressHtml = t => t, withLook = async t => t, showEmpty = m => { throw new Error(m); }, say = () => {}, note = () => {};
+    const guardHtml = t => t, mountFrame = h => out.push(h), adoptPayloadIcon = () => {}, reveal = () => {}, showTrusted = h => out.push(h);
+    let tossLinkFn;
+    ${/let turns = 0;\n.*\n/.exec(SRC)[0]}
+    ${lift(SRC, 'showAddress', 'showHtml')} return { showAddress, showHtml };`)(out, come);
+  const first = showAddress('o/r@b:a.html'), second = showAddress('o/r@b:b.html');
+  come['b.html'](); await second;
+  come['a.html'](); await first;
+  assert.deepEqual(out, ['b.html']);
+  const slow = showAddress('o/r@b:c.html');
+  showHtml('<p>pasted</p>');
+  come['c.html'](); await slow;
+  assert.deepEqual(out, ['b.html', '<p>pasted</p>'], 'nor does a slow address replace what was pasted meanwhile');
+});
+
 test('showAddress adds the look kit to addressHtml\'s output, not addressHtml to the kit\'s', async () => {
   const shown = async (TOP) => {
     const looked = [], out = [];
     const showAddress = new Function('TOP', 'withLook', 'out', `
       const SELECTED = {}, OWNERS = ['o'], RAW_MEDIA = '', forcedWidth = 0, window = {};
       const parse = () => ({ repo: 'o/r', ref: 'b', path: 'a.html#show=x' });
-      const refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'v1';
+      const refusal = async () => '', refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'v1';
       const fetch = async () => ({ ok: true }), readContents = async () => 'page', inlineRelativeDeps = async t => t + ' inlined';
       const topHidden = () => ['gh'], param = () => 'o/r:a.html', topAddressInQuery = () => {}, setSubject = () => {};
       const addressHtml = t => 'prelude + ' + t, showEmpty = m => { throw new Error(m); };
+      const say = () => {}, note = () => {}, read = fetch;
+      ${/let turns = 0;\n.*\n/.exec(SRC)[0]}
       const writeTop = h => out.push(['top', h]), showTrusted = h => out.push(['frame', h]);
       ${lift(SRC, 'showAddress')} return showAddress;`)(TOP, async (...a) => { looked.push(a); return a[0] + ' + look'; }, out);
     await showAddress('o/r@b:a.html#show=x');
@@ -189,7 +213,7 @@ test('top-mode pages that boot themselves, own a FAB or opt out keep their equip
   const { withLook } = build();
   const pages = [
     PAGE.replace('window.page = 1;', 'await import("https://mehrlander.github.io/web-tools/lib/entry.js");'),
-    PAGE.replace('window.page = 1;', 'await import("../dist/web-tools.js");'),
+    PAGE.replace('window.page = 1;', 'import { start } from "../lib/start.js"; await start();'),
     PAGE.replace('window.page = 1;', 'await import("../dist/app.js");'),
     PAGE.replace('window.page = 1;', 'window.__ghBlobBoot = { ref: "own" };'),
     PAGE.replace('window.page = 1;', 'window.gh = new GH();'),

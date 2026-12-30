@@ -104,3 +104,13 @@ test("a declaration's lifecycle is planning, investigating, concluded, maintaini
   assert.equal(r.status, 1);
   assert.match(r.stdout, /research one\/README\.md has lifecycle finished, not one of planning, investigating, concluded, maintaining, revising/);
 });
+
+test('a manifest that does not parse stops the check, and one that is not there is said', t => {
+  const root = fixture(t, GOOD);
+  put(root, '.web-tools.json', '{bad');
+  const r = run(root);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /\.web-tools\.json could not be read/);
+  rmSync(path.join(root, '.web-tools.json'));
+  assert.match(run(root).stdout, /no \.web-tools\.json in/);
+});

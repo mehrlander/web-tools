@@ -5,6 +5,9 @@
 // </div> in the launcher's drawer hid its Take section, its outputs and its
 // error lines on every page from 2026-12-12 to 2026-12-24 (lib/kits/fab-guide.js).
 //
+// Alpine also calls a component's init() by itself, so x-init="init()" beside its
+// x-data starts it twice, with every listener and every read doubled.
+//
 // A string may be one part of a larger piece of markup, so a closing tag with
 // nothing open before it is not a fault here.
 import test from 'node:test';
@@ -24,6 +27,7 @@ const TAG = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
 function faults(markup, whole) {
   const found = [], open = [];
   for (const { 1: close, 2: name, 3: attrs, 4: self, index } of markup.replace(/<!--[\s\S]*?-->/g, blank).matchAll(TAG)) {
+    if (/\sx-data\b/.test(attrs) && /\sx-init="\s*init\(\)/.test(attrs)) found.push([index, `<${name}> calls init(), which Alpine calls by itself`]);
     if (VOID.test(name)) continue;
     const top = open.at(-1);
     if (close) {
@@ -70,6 +74,8 @@ test('the scan sees both faults, and passes markup that is whole', () => {
   assert.match(faults('<template x-if="p"><div></div><div></div></template>')[0][1], /second element/);
   assert.match(faults('<section><div></section>')[0][1], /<\/section> closes a <div>/);
   assert.deepEqual(faults('<div><p></p>', true), [[0, '<div> is never closed']]);
+  assert.match(faults('<div x-data="page()" x-init="init()"></div>')[0][1], /which Alpine calls by itself/);
+  assert.deepEqual(faults('<div x-data="page()" x-init="load()"><p x-init="init()"></p></div>'), []);
 });
 
 test('no string in a component or kit closes a tag over one still open', () => {

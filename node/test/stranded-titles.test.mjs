@@ -16,6 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { py } from './python.mjs';
 import { put, scratch } from './scratch-git.mjs';
 
 const SCRIPT = 'python/stranded-titles.py';
@@ -200,4 +201,22 @@ test('an iframe title and a data-*-title attribute are not reported', () => {
     + '<a href="#" data-title="t">t</a><svg><text data-axis-title="x">x</text></svg>'
     + '<span title="still a tooltip">*</span>');
   assert.deepEqual(r.values, ['still a tooltip']);
+});
+
+test('the word before a slash is looked for in the last few characters, not in the whole script before it', () => {
+  // Asked of the whole, the time grows with the square of the file.
+  const [longest, titles] = py(SCRIPT, `
+import re
+real, seen = m.re.search, []
+class Watched:
+    def __getattr__(self, name): return getattr(re, name)
+    def search(self, pattern, text, *a):
+        if isinstance(pattern, str) and pattern.endswith(r'\\s*$'): seen.append(len(text))
+        return real(pattern, text, *a)
+m.re = Watched()
+src = 'x = a / b;\\n' * 400 + 'return /title="no"/;'
+out = m.mask_js(src, True)
+[max(seen), len(out) == len(src)]`);
+  assert.ok(longest <= 64, 'searched ' + longest + ' characters');
+  assert.equal(titles, true);
 });

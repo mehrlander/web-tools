@@ -25,6 +25,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 // htmlToText() is the one method that needs a DOM. jsdom supplies the parser
 // rather than the engine being changed to accommodate the test.
@@ -46,8 +48,11 @@ const html = await readFile(path.join(repoRoot, 'pages', 'diff-tool.html'), 'utf
 const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const src = blocks.find(b => b.includes('function diffApp()'));
 assert.ok(src, 'diffApp() factory not found in pages/diff-tool.html');
-const freshApp = new Function(src + '\nreturn diffApp();');
+const factory = new Function('window', 'localStorage', 'location', 'history', 'gh', 'Alpine', 'document', src + '\nreturn diffApp();');
+const freshApp = (env = {}) => factory(Object.assign(Object.create(win), env.window), env.localStorage, env.location, env.history, env.gh,
+  { store: () => null }, { documentElement: { style: { setProperty() {} } } });
 const app = freshApp();
+const { GzPayload } = loadKit('gz-payload.js'), { RepoAddress } = loadKit('repo-address.js'), { UrlParams } = loadKit('url-params.js');
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -393,7 +398,52 @@ test('script and style content does not survive the strip', () => {
 });
 
 test('normalization is off by default and leaves text alone', () => {
-  assert.equal(freshApp().normalize('  <b>as is</b>  '), '<b>as is</b>');
+  assert.equal(freshApp().normalize('\n  <b>as is</b>  \n'), '\n  <b>as is</b>  \n');
+});
+
+// ── the page's own path from two texts to a patch ──────────────────────────
+const compare = (A, B, o = {}) => {
+  const page = Object.assign(freshApp(), o);
+  Object.assign(page.slots.A, { name: 'f', content: A });
+  Object.assign(page.slots.B, { name: 'f', content: B });
+  page.recompute();
+  return page;
+};
+
+test('the patch the page writes for two files is one git accepts', () => {
+  for (const [name, A, B] of [
+    ['a change in the last line', 'one\ntwo\nthree\n', 'one\ntwo\nTHREE\n'],
+    ['blank lines first', '\n\none\ntwo\n', '\n\none\nTWO\n'],
+    ['an indented first line', '  one\ntwo\n', '  one\nTWO\n'],
+  ]) {
+    const page = compare(A, B);
+    assert.equal(applied('git', A, page.patch), B, name + '\n' + page.patch);
+    assert.equal(page.applyPatch(A, page.patch), B, name);
+  }
+});
+
+test('two texts that show no change say why', () => {
+  assert.equal(compare('one\ntwo', 'one\ntwo').same, 'The two sides are identical.');
+  assert.equal(compare('one\ntwo\n', 'one\ntwo').same, 'Only the newline at the end of the file differs.');
+  assert.deepEqual(compare('one\ntwo\n', 'one\ntwo').stats, { add: 0, del: 0, sim: 100 }, 'a paste of a file is not a change in it');
+  assert.equal(compare('one', 'ONE', { ignoreCase: true }).same, 'No differences but those ignored.');
+  assert.equal(compare('one', 'two').same, '');
+});
+
+test('the counts are of the whole comparison, though the drawing stops', () => {
+  const A = Array.from({ length: 10000 }, (_, i) => 'line ' + i), B = A.map((l, i) => i % 7 ? l : l + ' changed');
+  const page = compare(A.join('\n'), B.join('\n'));
+  assert.deepEqual(page.stats, { add: 1429, del: 1429, sim: 86 });
+  assert.ok(page.numChanges < 1429, 'the arrows step through what is drawn');
+  assert.match(page.notice, new RegExp(`${1429 - page.numChanges} more changes below them`));
+});
+
+test('a patch for another text is refused, and says where', () => {
+  const patch = compare('one\ntwo\nthree\n', 'one\nTWO\nthree\n').patch, page = freshApp();
+  assert.throws(() => page.applyPatch('alpha\nbeta\ngamma\n', patch), /line 1 is not “one”/);
+  assert.throws(() => page.applyPatch('one\n', '@@ -40 +40 @@\n-two\n+TWO\n'), /it changes line 40, and this one has 1 line/);
+  assert.equal(page.applyPatch('one\r\ntwo  \r\nthree\r\n', patch), 'one\r\nTWO\nthree\r\n', 'Windows line ends and spaces at an end are no other text');
+  assert.equal(page.applyPatch('one\n\ntwo\nthree\n', '@@ -1,4 +1,4 @@\n one\n\n-two\n+TWO\n three\n'), 'one\n\nTWO\nthree\n', 'a blank context line that lost its space');
 });
 
 // ── state round trip ───────────────────────────────────────────────────────
@@ -507,4 +557,125 @@ test('numbered rows carry each side\'s line numbers, and say when a block could 
   assert.deepEqual([...textDiff.numbered('', '')], []);
   const far = (c) => Array.from({ length: 3000 }, (_, i) => c + i).join('\n');
   assert.match(textDiff.numbered(far('a'), far('b')).warning, /too different to align/);
+});
+
+// ── what a side holds, and what this device keeps ──────────────────────────
+// A device whose storage outlives a page, over a made-up GitHub.
+function device(files = {}) {
+  const store = new Map(), g = fakeGH({ files }), notes = [];
+  const localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const open = async (address = '') => {
+    const u = new URL('https://example.test/pages/diff-tool.html' + address);
+    const location = { origin: u.origin, pathname: u.pathname, search: u.search, hash: u.hash };
+    const history = { state: null, replaceState(_s, _t, to) { const n = new URL(to, u); location.search = n.search; location.hash = n.hash; } };
+    const window = { GH: g.GH, innerWidth: 390, __note: (e, about) => notes.push(about.why), __pickerLoaded: true, GzPayload,
+      RepoAddress, UrlParams: { get: (k) => UrlParams.get(k, location), withKey: UrlParams.withKey }, copy: { text: async () => false } };
+    const page = freshApp({ window, localStorage, location, history });
+    page.$watch = () => {};
+    await page.init();
+    // An edit as the page hears one: the box, then its watcher.
+    const type = (id, text) => { page.slots[id].content = text; page.own(); page.onEdit(); };
+    return Object.assign(page, { type, location });
+  };
+  return { open, g, notes, kept: () => JSON.parse(store.get('diffTool.v2')) };
+}
+const texts = (page) => [page.slots.A.content, page.slots.B.content];
+
+test('a new text takes its own name, unless the reader typed one', async () => {
+  const page = await device({ 'x/y:one.txt': 'one', 'x/y:two.txt': 'two' }).open();
+  const get = async (path) => { page.slots.A.value = 'x/y:' + path; await page.fill('A'); return page.slots.A.name; };
+  assert.equal(await get('one.txt'), 'one.txt');
+  assert.equal(await get('two.txt'), 'two.txt');
+  page.put('A', 'pasted');
+  assert.deepEqual([page.slots.A.name, page.slots.A.value], ['', ''], 'a paste is no file and has no address');
+  Object.assign(page.slots.A, { name: 'mine', named: true });
+  assert.equal(await get('one.txt'), 'mine');
+});
+
+test('of two reads of a side, the newer stands', async () => {
+  let release;
+  const slow = new Promise((r) => { release = r; });
+  const page = await device({ 'x/y:late.txt': async () => { await slow; return 'late'; }, 'x/y:quick.txt': 'quick' }).open();
+  const s = page.slots.A;
+  s.value = 'x/y:late.txt';
+  const late = page.fill('A');
+  s.value = 'x/y:quick.txt';
+  await page.fill('A');
+  release();
+  await late;
+  assert.deepEqual([s.name, s.content, s.loading], ['quick.txt', 'quick', false]);
+});
+
+test('a link whose files do not read shows no earlier comparison, and leaves it kept', async () => {
+  const d = device();
+  const first = await d.open();
+  first.type('A', 'my draft'); first.type('B', 'my other draft');
+  const page = await d.open('?a=x/y:a.txt&b=x/y:b.txt');
+  assert.deepEqual(texts(page), ['', '']);
+  assert.equal(page.tab, 'sources');
+  assert.match(page.slots.A.error, /no such file.*: x\/y:a\.txt$/);
+  assert.deepEqual(d.notes, ['Side A is not filled', 'Side B is not filled']);
+  page.persist();
+  assert.deepEqual(texts(await d.open()), ['my draft', 'my other draft']);
+  const cut = await d.open('#d=H4sIAAAA');
+  assert.deepEqual(texts(cut), ['', '']);
+  assert.match(cut.slots.A.error, /cut short/);
+});
+
+test('a link\'s texts do not replace the reader\'s own, and an edit of them loses neither', async () => {
+  const d = device({ 'x/y:a.txt': 'theirs a', 'x/y:b.txt': 'theirs b' });
+  const first = await d.open();
+  first.type('A', 'my draft'); first.type('B', 'my other draft');
+  const page = await d.open('?a=x/y:a.txt&b=x/y:b.txt&use=main');
+  assert.deepEqual(texts(page), ['theirs a', 'theirs b']);
+  page.persist();
+  assert.equal(d.kept().slots.A.content, 'my draft');
+  assert.equal(page.earlier, true, 'the menu offers them');
+  page.type('A', 'theirs a, edited');
+  assert.equal(page.location.search, '?use=main', 'a reload opens the edited texts, not the link');
+  const again = await d.open(page.location.search);
+  assert.deepEqual(texts(again), ['theirs a, edited', 'theirs b']);
+  again.bringBack();
+  assert.deepEqual(texts(again), ['my draft', 'my other draft']);
+  again.bringBack();
+  assert.deepEqual(texts(again), ['theirs a, edited', 'theirs b'], 'and back');
+});
+
+test('copying a share link leaves this page\'s address alone, and a refused copy shows the link', async () => {
+  const d = device(), page = await d.open();
+  page.type('A', 'first');
+  await page.shareLink();
+  assert.match(page.share, /#d=/);
+  assert.equal(page.location.hash, '');
+  page.type('A', 'edited since');
+  assert.deepEqual(texts(await d.open(page.location.search + page.location.hash)), ['edited since', '']);
+  assert.equal((await d.open(new URL(page.share).hash)).slots.A.content, 'first');
+});
+
+test('a text too long to keep is said to be, and is read again where it has an address', async () => {
+  const long = 'x'.repeat(600 * 1024), d = device({ 'x/y:long.txt': long });
+  const page = await d.open();
+  page.slots.A.value = 'x/y:long.txt';
+  await page.fill('A');
+  page.type('B', long);
+  assert.match(page.notKept('A'), /reads it again/);
+  assert.match(page.notKept('B'), /loses it/);
+  const again = await d.open();
+  assert.equal(again.slots.A.content.length, long.length);
+  assert.match(again.slots.B.error, /too long to keep/);
+});
+
+test('a listing that failed is said beside the one repository offered, and asked for again', async () => {
+  const d = device(), page = await d.open();
+  const picker = {};
+  page.pickerFor = () => picker;
+  let up = false;
+  const gh = { repo: 'x/y', repos: async () => { if (!up) throw Object.assign(new Error('500'), { status: 500 }); return [{ full_name: 'x/y' }, { full_name: 'x/z' }]; } };
+  const offered = freshApp({ window: { GH: d.g.GH, gh, __note() {} }, gh });
+  offered.pickerFor = () => picker;
+  assert.deepEqual(await offered.grabRoots('A'), [{ repo: 'x/y', ref: '' }]);
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(picker, { error: 'Could not list the repositories: GitHub had a fault of its own (500)', _loaded: false });
+  up = true;
+  assert.equal((await offered.grabRoots('A')).length, 2);
 });

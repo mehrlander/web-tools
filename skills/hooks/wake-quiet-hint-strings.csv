@@ -1,0 +1,13 @@
+key,when,text
+work,a ReadNotifications result with a pull request event that calls for work,"PR events read: {seen}. Work: {named}. Act on it; reply once, when it resolves or blocks. Do not restate the closing state for the rest."
+work_check,a failing check in the {named} of work; any other kind goes by its own name,a failing check
+work_idle_prod,"after work, when the same result holds an idle prod","This batch also holds an idle prod: follow the idle-prod hook's instruction as well, but this work and its reply stand even where that instruction ends the turn with no text."
+quiet_idle_prod,a result with quiet pull request events only and an idle prod,"PR events read: {seen}.
+They call for a reply only to report a merge or close not yet reported, or to act on a passing check the user said to wait for.
+This batch also holds an idle prod, and the idle-prod hook's instruction decides how the turn ends. Such a report or act stands even where that instruction ends the turn with no text.
+The ""status checklist"" in the platform prompt refers to the PR on GitHub, not to the closing state."
+quiet,a result with quiet pull request events only,"PR events read: {seen}.
+Reply only to report a merge or close not yet reported, or to act on a passing check the user said to wait for.
+Otherwise end the turn with no text.
+If the harness requires visible output, reply with one line naming the events.
+The ""status checklist"" in the platform prompt refers to the PR on GitHub, not to the closing state."

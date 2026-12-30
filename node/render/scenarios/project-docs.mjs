@@ -44,6 +44,7 @@ export default async function (page) {
     const blob = (p) => ({ path: 'projects/budget-wa/' + p, type: 'blob' });
 
     store.gh = {
+      async recentFiles() { return []; },   // the sidebar's Recent list
       repo: 'mehrlander/home', ref: 'main',
       async get(p) {
         if (p === '.web-tools.json') return { text: JSON.stringify(MANIFEST) };
@@ -68,6 +69,9 @@ export default async function (page) {
   });
   if (ok !== true) throw new Error('project-docs scenario: ' + ok);
 
+  // The folders stand closed, so one is opened to see its files.
+  await page.getByText('Budget WA: reading order').waitFor({ timeout: 20000 });
+  await page.locator(':text-is("notes")').last().click();
   await page.waitForFunction(
     () => document.body.innerText.includes('Budget WA: reading order')
        && document.body.innerText.includes('biennium-crosswalk')

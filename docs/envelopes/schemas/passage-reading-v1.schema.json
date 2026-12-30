@@ -19,6 +19,7 @@
       "properties": {
         "repo": { "type": "string", "pattern": "^[\\w.-]+/[\\w.-]+$" },
         "path": { "type": "string" },
+        "draft": { "type": "boolean" },
         "note": { "type": "string" }
       }
     },

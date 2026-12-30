@@ -10,8 +10,8 @@
 //
 // REGISTRY=<dir> names the web-tools-private checkout (default: beside this
 // one). TOPICS=<path> reads the rollup from that file, since it lives on the
-// background branch. AREA=<name> picks an area or a draft sub-area, KIND=<key>
-// a kind, MODE=<topics|threads|names|inquiries> the list on the right.
+// background branch. AREA=<name> picks an area, KIND=<key> a kind,
+// MODE=<topics|threads|names|inquiries> the list on the right.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

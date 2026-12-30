@@ -78,15 +78,16 @@
 // runs --rows, which writes the authored file, since a person fills its rows in
 // on the branch. docs/tests.csv is written on main, by `npm run tests-index`.
 
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { parseCsv, writeCsv, splitList } from './registries-load.mjs';
+import { readToRewrite, writeCsv } from './registries-load.mjs';
+import { carryMovedRoles, renamesIn } from './tools-index.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
 export const TEST_COLS = ['path', 'test_count', 'method', 'runner', 'boot_smoke', 'test_names'];
 const AUTHORED_COLS = ['path', 'kind', 'protects'];
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 
 // Two values, because `method` already answers the question the other five
 // were answering. component/kit/tool glossed to `alpine`/`kit`/`spawn` word
@@ -113,6 +114,7 @@ export const NOT_A_TEST = new Set([
   'fab-source.mjs',
   'fake-browser.mjs',
   'fake-gh.mjs',
+  'format-schema.mjs',
   'lift.mjs',
   'lists-github.mjs',
   'look-realm.mjs',
@@ -120,13 +122,15 @@ export const NOT_A_TEST = new Set([
   'map-page.mjs',
   'map-source.mjs',
   'one-home.mjs',
+  'open-page.mjs',
+  'page-loads.mjs',
   'part-facts.mjs',
+  'program-source.mjs', 'stage-source.mjs',
   'python.mjs',
   'runtime-command.cjs',
   'scratch-git.mjs',
   'shell-draw.mjs',
   'shell.mjs',
-  'program-source.mjs', 'stage-source.mjs',
   'viewer-source.mjs',
   'xlsx-parts.mjs',
 ]);
@@ -180,7 +184,9 @@ function bootSmoke(names) {
 }
 
 /**
- * Derive the machine-visible fields for every test file on disk.
+ * Derive the machine-visible fields for every test file git tracks. The commit
+ * hook stages the rows, and a row for a scratch file that is not in the commit
+ * would name nothing on GitHub.
  * @param {string} repoRoot
  * @returns {Map<string, {test_count:number, test_names:string[], method:string, runner:string, boot_smoke:number}>}
  */
@@ -188,7 +194,9 @@ export function deriveTests(repoRoot) {
   const dir = path.join(repoRoot, TEST_DIR);
   const scripts = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).scripts || {};
   const out = new Map();
-  for (const name of readdirSync(dir)) {
+  const names = execFileSync('git', ['ls-files', '-z', '--', TEST_DIR], { cwd: repoRoot, encoding: 'utf8' }).split('\0')
+    .filter(f => path.posix.dirname(f) === TEST_DIR && existsSync(path.join(repoRoot, f))).map(f => path.posix.basename(f));
+  for (const name of names) {
     if (NOT_A_TEST.has(name) || !name.endsWith('.mjs')) continue;
     const rel = `${TEST_DIR}/${name}`;
     const src = readFileSync(path.join(dir, name), 'utf8');
@@ -204,13 +212,13 @@ export function deriveTests(repoRoot) {
     // not fold a null into a total. Same rule the traffic accounting follows:
     // no total absorbs a figure it could not measure.
     const suite = name.endsWith('.test.mjs');
-    const names = suite ? assertionNames(src) : null;
+    const said = suite ? assertionNames(src) : null;
     out.set(rel, {
       test_count: suite ? testCount(src) : null,
-      test_names: names,
+      test_names: said,
       method: method(src),
       runner,
-      boot_smoke: names ? bootSmoke(names) : null,
+      boot_smoke: said ? bootSmoke(said) : null,
     });
   }
   return out;
@@ -218,18 +226,23 @@ export function deriveTests(repoRoot) {
 
 // ── CLI: write docs/tests.csv, or with --rows the rows of the authored half ──
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const derived = deriveTests(repoRoot);
   const paths = [...derived.keys()].sort((a, b) => a.localeCompare(b));
   if (process.argv.includes('--rows')) {
     const file = path.join(repoRoot, 'docs', 'tests-authored.csv');
-    const held = new Map(parseCsv(readFileSync(file, 'utf8')).map(a => [a.path, a]));
+    const held = new Map(readToRewrite(file, AUTHORED_COLS).map(a => [a.path, a]));
     // Scaffold rather than fail: a new test file gets a row saying plainly that
     // nobody has said what it protects yet.
     const rows = paths.map(p => held.get(p) || { path: p, kind: 'behavior', protects: '' });
+    const added = paths.filter(p => !held.has(p)), gone = [...held.keys()].filter(p => !derived.has(p));
+    // A renamed file keeps the words written about it.
+    const carried = added.length && gone.length
+      ? carryMovedRoles(new Map([...held, ...rows.map(r => [r.path, r])]), added, gone, ['kind', 'protects'], renamesIn(repoRoot)) : [];
     writeFileSync(file, writeCsv(rows, AUTHORED_COLS));
-    for (const p of paths) if (!held.has(p)) console.log('  added   ' + p + '  (protects is blank; say what it is for)');
-    for (const p of held.keys()) if (!derived.has(p)) console.log('  dropped ' + p);
+    for (const c of carried) console.log('  carried ' + c);
+    for (const p of added) if (!rows.find(r => r.path === p).protects) console.log('  added   ' + p + '  (protects is blank; say what it is for)');
+    for (const p of gone) console.log('  dropped ' + p);
   } else {
     const rows = paths.map(p => ({ path: p, ...derived.get(p) }));
     writeFileSync(path.join(repoRoot, 'docs', 'tests.csv'), writeCsv(rows, TEST_COLS));

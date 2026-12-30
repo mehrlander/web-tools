@@ -29,7 +29,7 @@ await until(() => heads().length === 5, 'the groups on the page');
 test('the groups follow docs/machines.csv, under its labels, read from the hub', () => {
   assert.deepEqual(problems, []);
   assert.deepEqual(plain(data.watchGroups.slice(0, 3).map(g => [g.machine, g.label, g.rows.map(r => r.id)])),
-    [['anthropic-cloud', labels['anthropic-cloud'], ['cloud']], ['lenovo', labels['lenovo'], ['ping', 'tools']], ['actions-hosted', labels['actions-hosted'], ['fork']]]);
+    [['anthropic-cloud', labels['anthropic-cloud'], ['cloud']], ['lenovo', labels['lenovo'], ['tools', 'ping']], ['actions-hosted', labels['actions-hosted'], ['fork']]]);
   assert.deepEqual([...heads()].map(h => h.textContent.trim()), [labels['anthropic-cloud'], labels['lenovo'], labels['actions-hosted'], 'Home laptop', 'Any machine']);
 });
 
@@ -56,6 +56,14 @@ test('a card escapes what the registry holds and labels only the fields a row ha
   assert.doesNotMatch(box.textContent, /Text that reaches it|Sources/);
 });
 
+test('an address\'s file is a link to its first line, and each line is one where there are several', () => {
+  const box = window.document.createElement('div'), real = data.namesFiles;
+  data.namesFiles = () => [{ repo: 'home', files: [{ repo: 'home', path: 'a.md', lines: [4] }, { repo: 'home', path: 'b.md', lines: [7, 9] }] }];
+  box.innerHTML = data.namesCard({ domain: 'x.org', addrs: [{ text: 'a@x.org', places: 3 }] }, true);
+  data.namesFiles = real;
+  assert.deepEqual([...box.querySelectorAll('a')].map(a => a.textContent + ' ' + a.hash), ['a.md L4 #L4', 'b.md #L7', 'L7 #L7', 'L9 #L9']);
+  assert.equal(box.querySelector('h2').textContent, 'x.org', 'full screen, the card names its domain');
+});
 test('a set of Public counts the files it lists, and a search cuts the list alone', async () => {
   const hit = { n: 1, hits: [[1, 'me@example.com']] }, today = new Date().toISOString();
   const pub = await open('public', { host: '', token: true, files: { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: triggers,
@@ -86,7 +94,68 @@ test('each tab\'s list is drawn at its first opening, and a file\'s lines when i
   file.querySelector('button').click();
   assert.match(readerSees(await until(() => file.querySelector('[data-part="body"]'), 'its lines')), /Emails[\s\S]*L7[\s\S]*me@example\.com/);
   await m.frame.setTab('names');
-  assert.match(readerSees(await until(() => items('names')[0], 'the domain')), /example\.com[\s\S]*1 address/);
-  await until(() => /me@example\.com[\s\S]*home:a\.md/.test(readerSees(of('names').querySelector('[data-part="detail"]'))), 'its card');
+  assert.match(readerSees(await until(() => items('names')[0], 'the domain')), /example\.com[\s\S]*1[\s\S]*home/);
+  await until(() => /me@example\.com[\s\S]*1 line[\s\S]*home[\s\S]*a\.md/.test(readerSees(of('names').querySelector('[data-part="detail"]'))), 'its card');
+  m.done();
+});
+
+const assessmentKey = REGISTRY + ':data/design/concerns.json';
+const sample = (id, concern) => ({
+  id, name: 'Sample ' + id, scenario: '<b>Example</b>', concerns: [concern], paths: ['ping'],
+  loss: 'Loss', depends: 'Input', starts: 'Event', authority: 'Read', cause: 'Mistake', impact: 'Delay',
+  evidence: 'Example evidence', detect: 'Check', limit: 'Limit', response: 'Proposal', recover: 'Restore', question: 'What next?',
+});
+const assessment = {
+  schemaVersion: 1, date: '2025-01-01',
+  concerns: [{ id: 'a', name: 'First', question: 'First question?' }, { id: 'b', name: 'Second', question: 'Second question?' }],
+  capabilities: [sample('one', 'a'), sample('two', 'b')],
+};
+
+test('Concerns works without a scan, filters branches, escapes text and opens only related paths', async () => {
+  const m = await open('concerns', { host: '', token: true,
+    files: { [assessmentKey]: assessment, [REGISTRY + ':data/design/triggers.csv']: triggers } });
+  const branches = () => [...m.el.querySelectorAll('[data-capability]')];
+  await until(() => branches().length === 2, 'both capabilities');
+  const select = m.el.querySelector('[data-at="concerns"] select');
+  select.value = 'b';
+  select.dispatchEvent(new window.Event('change'));
+  await until(() => branches().length === 1, 'one match');
+  assert.match(m.sees(), /Second question\?/);
+  const branch = branches()[0];
+  assert.equal(branch.dataset.capability, 'two');
+  assert.equal(branch.querySelector('b'), null);
+  assert.match(branch.textContent, /<b>Example<\/b>/);
+  branch.querySelector('summary').click();
+  assert.ok(branch.open);
+  assert.match(branch.textContent, /Proposed response[\s\S]*Proposal/);
+  let deck;
+  window.swipeDeck = { open: opts => { deck = opts; } };
+  branch.querySelector('button').click();
+  await until(() => deck, 'related paths');
+  assert.equal(deck.count, 1);
+  assert.equal(deck.index(0).title, 'A ping errand');
+  delete window.swipeDeck;
+  window.TOKEN = '';
+  window.__app.hasToken = () => false;
+  window.__app._authState = 'public';
+  await until(() => !branches().length && /Sign in/.test(m.sees()), 'private rows removed on sign-out');
+  assert.deepEqual(problems, []);
+  m.done();
+});
+
+test('Concerns requests authentication, handles an unknown reference and can retry', async () => {
+  const m = await open('concerns', { host: '', files: {
+    [assessmentKey]: { ...assessment, capabilities: [sample('one', 'missing')] },
+  } });
+  await until(() => /Sign in/.test(m.sees()), 'sign-in message');
+  window.TOKEN = 'gh_test';
+  window.__app.hasToken = () => true;
+  window.__app._authState = 'auth';
+  await until(() => /Assessment load failed/.test(m.sees()), 'load error');
+  assert.equal(m.el.querySelector('[data-capability]'), null);
+  gh.files[assessmentKey] = assessment;
+  m.el.querySelector('[data-at="concerns"] button').click();
+  await until(() => m.el.querySelector('[data-capability]'), 'retry');
+  assert.deepEqual(problems, []);
   m.done();
 });

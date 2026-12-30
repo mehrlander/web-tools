@@ -122,6 +122,7 @@ export default async function (page) {
     .units.filter(u => u.uid.startsWith(t.uid)), target);
   console.log('TOUCHED ' + JSON.stringify(touched));
 
-  await page.evaluate(() => document.querySelector('[x-ref="patch"]').showModal());
+  await page.locator('[data-patch]').click();
+  await page.locator('[x-ref="patch"]').waitFor();
   await page.waitForTimeout(500);
 }

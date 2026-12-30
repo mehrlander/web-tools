@@ -115,8 +115,8 @@ def load(rel):
     spec.loader.exec_module(m)
     return m
 load('skills/notes/note.py').append(store, 'notes', {'about': 'owner/repo', 'text': 'é'})
-load('skills/find-session/finds.py').write(store, lambda doc: doc['items'].append({'id': 'f-é'}), 'find')
-load('skills/notes/board.py').commit(store, 'lists/board.json', lambda old: '{\\n  "é": 1\\n}\\n', 'board')
+load('skills/find/finds.py').write(store, lambda doc: doc['items'].append({'id': 'f-é'}), 'find')
+load('skills/notes/store_main.py').main_of(store, 'board.py').save(lambda: {'lists/board.json': '{\\n  "é": 1\\n}\\n'}, 'board')
 load('python/look-link.py').push(store, 'looks/x.json', '{\\n  "é": 1\\n}\\n', 'look')
 load('skills/hooks/standing-pass.py').publish(store + '/../origin.git', {}, lambda text: text.replace('1', '2'), 'pass')
 `, repoRoot, store], { env: ENV, encoding: 'utf8' });

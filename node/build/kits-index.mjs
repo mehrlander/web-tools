@@ -21,11 +21,15 @@
 //              filename prefix stripped; blank where the file opens with code
 //   lines      file length
 //   boot       yes when gh-boot.js's BOOT manifest or FAB_BOOT loads it on
-//              every chain-boot page: a fact about cost, not about the folder
+//              every chain-boot page, app when app/index.html loads it each
+//              time the app opens, else no: a fact about cost, not about the
+//              folder
 //   demo       yes when lib/kits/demos/<name>.html exists
-//   users      how many other files under lib/, pages/ and app/ load the kit:
+//   users      how many other files under lib/, pages/, app/ and
+//              docs/prototypes/ load the kit:
 //              their code names its load path (kits/<name>.js, or
-//              ../<name>.js in a demo) outside a comment, or the app's
+//              ../<name>.js in a demo) outside a comment, or builds it from
+//              a list or table of names (builtLoads), or the app's
 //              bundle lists it (build-app.mjs); the demo counts, the kit
 //              itself does not
 //   used_by    those files, `;`-joined, so a reader can tell which pages
@@ -37,11 +41,12 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { stripComments } from './docs-reach.mjs';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
+import { AHEAD, fabManifest, manifest } from './registrations.mjs';
+import { countLines } from './counts.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
 export const KITS_COLS = ['path', 'namespace', 'gloss', 'lines', 'boot', 'demo', 'users', 'used_by', 'tested'];
@@ -109,17 +114,51 @@ export function namespaceOf(src) {
 }
 
 /**
- * Kit load paths gh-boot.js pulls in on every page (BOOT plus FAB_BOOT). Read
- * from those two declarations only: LOOK_BOOT, declared after them, loads on
- * demand, and a kit a page pays for only when asked is not a boot cost.
+ * Kit load paths the app's boot script awaits one after another. Its lines are
+ * indented once; a load inside a function, made on demand, is deeper.
  */
-function bootSet(repoRoot) {
-  const src = read(repoRoot, 'lib/gh-boot.js');
-  const start = src.indexOf('const BOOT = [');
-  const fab = src.indexOf('const FAB_BOOT = {');
-  const manifest = start === -1 || fab === -1 ? src : src.slice(start, src.indexOf('\n};', fab) + 3);
-  const out = new Set();
-  for (const m of manifest.matchAll(/['"](kits\/[\w-]+\.js)['"]/g)) out.add(m[1]);
+function appSet(repoRoot) {
+  return new Set([...read(repoRoot, 'app/index.html').matchAll(/^ {2}await gh\.load\('(kits\/[\w-]+\.js)'/gm)].map(m => m[1]));
+}
+
+// The text of the bracketed literal that opens at or after `at`.
+function literalAt(code, at) {
+  const from = code.slice(at).search(/\S/) + at;
+  if (!'[{'.includes(code[from])) return '';
+  let depth = 0, quote = '';
+  for (let i = from; i < code.length; i++) {
+    const c = code[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; }
+    else if ('\'"`'.includes(c)) quote = c;
+    else if ('[{'.includes(c)) depth++;
+    else if (']}'.includes(c) && !--depth) return code.slice(from, i + 1);
+  }
+  return '';
+}
+
+/**
+ * The kits whose load path a file joins from a name as it runs, as in
+ * gh.load('kits/' + kit + '.js'), _need(`kits/${kit}.js`) or a table's
+ * 'kits/' + KITS[name] + '.js'. The names are the strings of the list the loop
+ * runs over, or of the table, written there or in a const of the file; a name
+ * that comes from anywhere else is not read.
+ * @param {string} code a file's text, its comments cut
+ * @param {Set<string>} names every kit's basename, without .js
+ * @returns {Set<string>} load paths, kits/<name>.js
+ */
+export function builtLoads(code, names) {
+  const out = new Set(), read = text => { for (const m of text.matchAll(/(["'`])([\w-]+)(?:\.js)?\1/g)) if (names.has(m[2])) out.add('kits/' + m[2] + '.js'); };
+  const held = v => { for (const m of code.matchAll(new RegExp('\\b(?:const|let|var)\\s+' + v.replace(/\$/g, '\\$&') + '\\s*=', 'g'))) read(literalAt(code, m.index + m[0].length)); };
+  for (const m of code.matchAll(/(?:\bload|\b_need|\b_selfLoad)\(\s*(?:["'`]kits\/["'`]\s*\+\s*|`kits\/\$\{\s*)([A-Za-z_$][\w$]*)(\s*\[)?/g)) {
+    if (m[2]) { held(m[1]); continue; }
+    // The nearest loop before the call that names the variable.
+    let loop = null;
+    for (const f of code.slice(0, m.index).matchAll(/\bfor\s*\(\s*(?:const|let|var)\s+([^;()]*?)\s+of\s+/g))
+      if (f[1].match(/[\w$]+/g)?.includes(m[1])) loop = f;
+    if (!loop) continue;
+    const at = loop.index + loop[0].length, of = code.slice(at).match(/^(?:Object\.\w+\(\s*)?([A-Za-z_$][\w$]*)/);
+    if (of) held(of[1]); else read(literalAt(code, at));
+  }
   return out;
 }
 
@@ -131,19 +170,25 @@ function bootSet(repoRoot) {
 export function deriveKits(repoRoot) {
   const files = tracked(repoRoot);
   const kits = files.filter(f => /^lib\/kits\/[\w-]+\.js$/.test(f)).sort();
-  const boot = bootSet(repoRoot);
+  // What gh-boot.js pulls in on every page. LOOK_BOOT, declared after these two,
+  // loads on demand, and a kit a page pays for only when asked is no boot cost.
+  const ghBoot = read(repoRoot, 'lib/gh-boot.js');
+  const boot = new Set([...manifest(ghBoot), ...fabManifest(ghBoot)]);
+  const app = appSet(repoRoot);
   const tests = files.filter(f => f.startsWith('node/test/')).map(f => read(repoRoot, f)).join('\n');
   const readers = files.filter(f =>
-    (f.startsWith('lib/') || f.startsWith('pages/') || f.startsWith('app/')) &&
+    ['lib/', 'pages/', 'app/', 'docs/prototypes/'].some(d => f.startsWith(d)) &&
     /\.(html|js|mjs)$/.test(f));
   const sources = new Map(readers.map(f => [f, read(repoRoot, f)]));
   const names = [...sources.keys()];
   // A comment that names a kit loads nothing. A demo loads its kit beside it.
   const code = names.map(f => stripComments(f.startsWith('lib/kits/demos/') ? sources.get(f).replace(/(["'])\.\.\/([\w-]+\.js)/g, '$1kits/$2') : sources.get(f)));
   const holders = matcher(kits.map(rel => 'kits/' + path.posix.basename(rel))).within(code);
-  // The app's bundle carries the kits build-app.mjs lists, so the page that
+  const kitNames = new Set(kits.map(rel => path.posix.basename(rel, '.js')));
+  code.forEach((text, i) => { for (const load of builtLoads(text, kitNames)) if (!holders.get(load).includes(i)) holders.get(load).push(i); });
+  // The app's bundle carries the kits it loads ahead and those build-app.mjs lists, so the page that
   // loads the bundle loads them, with no path of its own to say so.
-  const bundled = new Set([...read(repoRoot, 'node/build/build-app.mjs').matchAll(/['"](kits\/[\w-]+\.js)['"]/g)].map(m => m[1]));
+  const bundled = new Set([...AHEAD, ...[...read(repoRoot, 'node/build/build-app.mjs').matchAll(/['"](kits\/[\w-]+\.js)['"]/g)].map(m => m[1])]);
   const inTests = matcher(kits.map(rel => path.posix.basename(rel))).present(tests);
 
   return kits.map(rel => {
@@ -156,8 +201,8 @@ export function deriveKits(repoRoot) {
       path: rel,
       namespace: namespaceOf(src),
       gloss: headlineOf(src, base),
-      lines: src.split('\n').length,
-      boot: boot.has(load) ? 'yes' : 'no',
+      lines: countLines(src),
+      boot: boot.has(load) ? 'yes' : app.has(load) ? 'app' : 'no',
       demo: existsSync(path.join(repoRoot, 'lib/kits/demos', base.replace(/\.js$/, '.html'))) ? 'yes' : 'no',
       users,
       used_by: usedBy.join(';'),
@@ -168,7 +213,7 @@ export function deriveKits(repoRoot) {
 
 // ── CLI: write docs/kits.csv ───────────────────────────────────────────────
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const rows = deriveKits(repoRoot);
   writeFileSync(path.join(repoRoot, 'docs', 'kits.csv'), writeCsv(rows, KITS_COLS));
   const n = (k) => rows.filter(r => r[k] === 'yes').length;

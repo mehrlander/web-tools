@@ -221,7 +221,7 @@ test('cite.py proposition reads GitHub first, then a checkout with its date, and
   const s = sandbox([prop(1, { animal: '🦉', pairs: ['prescriptive-new'] }), prop(2, { animal: '🐢', status: 'released', closed: shut('released'), documents: [{ ...doc('a.md', ED), status: 'released', closed: shut('released') }] }), prop(3)],
     { 'aaaa1111-guide': 1, 'aaaa1111-split': [1, 3] });
   const place = (name) => { const w = join(s.box, name, 'web-tools');
-    for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/documentation/propositions.py']) cpSync(at(f), join(w, f));
+    for (const f of ['python/cite.py', 'skills/default/cite_kinds.py', 'skills/default/cite-kinds.csv', 'skills/hooks/standing-sessions.py', 'skills/documentation/propositions.py', 'skills/inquiries/inquiry_text.py']) cpSync(at(f), join(w, f));
     return join(w, 'python/cite.py'); };
   const live = join(s.box, 'live'), bin = (name, body) => { const d = join(s.box, name); put(d, { gh: '#!/bin/sh\n' + body }); chmodSync(join(d, 'gh'), 0o755); return d; };
   put(live, { '1.json': prop(1, { animal: '🦉', title: 'Renamed today' }) });

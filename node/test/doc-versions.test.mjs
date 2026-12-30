@@ -120,7 +120,7 @@ test('every change to a listed document\'s words in this checkout\'s history add
 // A repository with version rows for two documents, and a store of holds.
 function sandbox(holds = {}) {
   const box = scratch('versions-');
-  const init = (name, files) => scratchRepo({ files, origin: true, at: join(box, name) }).dir;
+  const init = (name, files, owner = 'acme') => scratchRepo({ files, origin: true, at: join(box, owner, name) }).dir;
   const repo = init('widget', { 'docs/a.md': '# A\n\nAlpha one here.\n\nBeta one here.\n', 'docs/b.md': '# B\n\nGamma one here.\n', 'docs/c.md': '# C\n\nDelta one here.\n',
     [FILE]: 'document,version,date,propositions\ndocs/a.md,1,2026-12-24,\ndocs/b.md,1,2026-12-24,\n' });
   const store = init('store', { '.web-tools.json': '{"doc-releases":"doc-releases"}', ...Object.fromEntries(Object.entries(holds).map(([id, [doc, w]]) => [`doc-releases/${id}.json`,
@@ -172,7 +172,7 @@ test('the next commit raises it again, and a repository without the file gets no
     s.apply('one'); s.commit(SAID('a')); s.apply('two'); s.commit(SAID('a'));
     assert.deepEqual(s.rows().slice(0, 3), ['docs/a.md,1,D,', 'docs/a.md,2,D,one', 'docs/a.md,3,D,two']);
     assert.deepEqual(landings(s.repo).missed, []);
-    const other = s.init('other', { 'docs/a.md': 'Alpha one here.\n' });
+    const other = s.init('widget', { 'docs/a.md': 'Alpha one here.\n' }, 'bare/acme');
     assert.doesNotMatch(s.apply('one', other), /version/);
     assert.equal(git(other, 'status', '--porcelain', '-uall').trim(), 'M docs/a.md');
   } finally { s.done(); }

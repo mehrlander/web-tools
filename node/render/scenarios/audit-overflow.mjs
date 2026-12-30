@@ -8,7 +8,7 @@ export default async function (page) {
     return { docEl: [d.scrollWidth, d.clientWidth], box: [doc.scrollWidth, doc.clientWidth] };
   });
   console.log('READ   overflow', JSON.stringify(await read()));
-  await page.click('[aria-label="rendered"]');   // the eye: off is the raw source
+  await page.click('[data-form="raw"]:visible');   // the raw source
   await page.waitForTimeout(600);
   console.log('SOURCE overflow', JSON.stringify(await read()));
 }

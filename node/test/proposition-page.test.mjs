@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow();
 let make;
@@ -64,6 +65,55 @@ test('related: a proposition waiting on this one, the inquiries, calls and threa
 });
 
 test('a skill is listed by its folder', () => {
-  const h = hold(1, 1, 'skills/find-session/SKILL.md', [{ from: PASSAGE, to: 'x' }]);
-  assert.equal(page([prop(1, [h])], [h]).items[0].title, 'find-session');
+  const h = hold(1, 1, 'skills/find/SKILL.md', [{ from: PASSAGE, to: 'x' }]);
+  assert.equal(page([prop(1, [h])], [h]).items[0].title, 'find');
+});
+
+test('pages: those the wording names and the program whose charter it edits, not a link to a record', () => {
+  const to = 'See [the study](https://mehrlander.github.io/web-tools/pages/naming-study.html), `pages/standing.html`, the [Tests tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=tests), '
+    + '[💬](https://mehrlander.github.io/web-tools/pages/turn.html#id=x) and https://example.com/pages/other.html.';
+  const h = hold(1, 1, 'docs/fab.md', [{ from: PASSAGE, to }]);
+  const charter = { ...hold(1, 2, 'x', [{ from: PASSAGE, to: 'Bare pages/annotate.html.' }]), file: 'mehrlander/web-tools-private:programs/testing/README.md' };
+  const d = page([prop(1, [h, charter])], [h, charter]);
+  assert.deepEqual(JSON.parse(JSON.stringify(d.items.filter((x) => x.kindKey === 'page').map((x) => [x.title, x.sub]))), [
+    ['Naming study', 'Named in fab.md'], ['Standing', 'Named in fab.md'], ['Map view, Tests tab', 'Named in fab.md'],
+    ['Testing program', 'Its charter is programs/testing/README.md']]);
+});
+
+test('each category pill explains its own word', () => {
+  const d = page([prop(1, [one], { pairs: ['prescriptive-new', 'descriptive-correct'] })], [one]);
+  assert.equal(d.tags.map((t) => t.word).join(), 'rule,new,fix');
+  assert.equal(new Set(d.tags.map((t) => t.tip)).size, 3);
+  assert.equal(d.tags[0].tip, 'The text says what someone should do');
+});
+
+// The card shows the document whole, so each edit is placed in the document's
+// text (texts): main's for an open hold, the version it was written against
+// where main no longer fits, and main with the edits taken out once landed.
+const BEFORE = '# Tools\n\nThe reader keeps this line.\n\n' + PASSAGE + '\n';
+const AFTER = BEFORE.replace(PASSAGE, 'Two surfaces.');
+async function placed(o, { main, blob }) {
+  runLib(window, 'lib/kits/call-answer.js');
+  const gh = fakeGH({ files: { 'mehrlander/web-tools@main:docs/text-tools.md': main }, answers: { 'git/blobs/b10b': { encoding: 'base64', content: Buffer.from(blob).toString('base64') } } });
+  window.GH = gh.GH;
+  const h = { ...one, base_blob_sha: 'b10b', ...o }, d = page([prop(1, [h], o.status ? { status: 'released' } : {})], [h]);
+  const got = await d.texts(d.held[0]).catch((e) => ({ unplaced: !!e.unplaced }));
+  return { ...got, asked: gh.requests.map((r) => r.path.split('/').pop()) };
+}
+const LANDED = { status: 'closed', open: false, closed: { at: '2026-12-25', decision: 'released' } };
+
+test('an open edit is placed in the whole document as main has it', async () => {
+  assert.deepEqual(await placed({}, { main: BEFORE, blob: 'unread' }), { was: BEFORE, now: AFTER, asked: ['text-tools.md'] });
+});
+
+test('an open edit main no longer fits is placed on the version it was written against', async () => {
+  assert.deepEqual(await placed({}, { main: '# Rewritten\n', blob: BEFORE }), { was: BEFORE, now: AFTER, asked: ['text-tools.md', 'b10b'] });
+});
+
+test('a landed edit whose own version does not fit is taken back out of main', async () => {
+  assert.deepEqual(await placed(LANDED, { main: AFTER, blob: '# Other\n' }), { was: BEFORE, now: AFTER, asked: ['b10b', 'text-tools.md'] });
+});
+
+test('an edit no version holds is said to have no place, so the card shows its passage alone', async () => {
+  assert.equal((await placed({}, { main: '# A\n', blob: '# B\n' })).unplaced, true);
 });

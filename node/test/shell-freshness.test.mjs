@@ -239,3 +239,47 @@ test('a declared re-read moves the age beside it, or says why it did not', async
   await reread.run();
   assert.match(h.shell.cacheCheck.sessions.failed, /403/);
 });
+
+// ── A token saved ───────────────────────────────────────────────────────────
+// What each view shows after one is views-read-after-token.mjs's, in a browser.
+function signing({ view = 'here', state = 'public', typed = [], shows = {} } = {}) {
+  const h = stubbed({ view }), ran = [];
+  h.win.GH.token = () => 'new';
+  h.win.ViewDeclarations = {
+    all: () => Object.entries(shows).map(([id, rs]) => ({ id, refresh: rs })), refreshes: (id) => shows[id] || [], run: (r) => ran.push(r.label) };
+  Object.assign(h.shell, { $nextTick: (fn) => fn(), _authState: state, mapSeen: true, waitingSeen: true, tokenUsageSeen: true, estateSeen: true, hereSeen: true, authFail: { status: 401 } });
+  h.shell.wireToken();
+  for (const v of typed) { h.shell.view = v; h.fire('window', 'input', { target: { matches: () => true, closest: () => null } }); }
+  h.shell.view = view;
+  const seen = () => ['mapSeen', 'waitingSeen', 'tokenUsageSeen', 'estateSeen', 'hereSeen'].filter((k) => h.shell[k]);
+  return { ...h, ran, seen, save: () => h.fire('window', 'web-tools:token-changed') };
+}
+const own = [{ label: 'own', kind: 're-read' }], anew = [{ label: 'anew', kind: 're-read', remounts: true }];
+
+test('a saved token takes down the views out of sight, and keeps one with words typed in it', () => {
+  const h = signing({ typed: ['token-usage'], shows: { 'token-usage': own } });
+  h.save();
+  assert.deepEqual(h.seen(), ['tokenUsageSeen', 'estateSeen', 'hereSeen'], 'the next visit mounts the others anew');
+  assert.equal(h.shell.authFail, null);
+  assert.deepEqual(h.ran, []);
+  h.shell.view = 'token-usage'; h.shell.readOwed(); h.shell.readOwed();
+  assert.deepEqual([h.ran, h.shell.readOffer], [['own'], []], 'which reads again once, on its next visit');
+});
+
+test('the view on screen is mounted anew where it was signed out, and otherwise reads or offers to', () => {
+  const out = signing({ view: 'map', shows: { map: anew } }), flags = [];
+  let map = true;
+  Object.defineProperty(out.shell, 'mapSeen', { get: () => map, set: (v) => { flags.push(map = v); }, enumerable: true, configurable: true });
+  out.save();
+  assert.deepEqual([flags, out.shell.readOffer], [[false, true], []]);
+  for (const [over, ran, offer] of [
+    [{ view: 'map', state: 'auth', shows: { map: anew } }, [], ['map']],
+    [{ view: 'map', typed: ['map'], shows: { map: anew } }, [], ['map']],
+    [{ view: 'calls', typed: ['calls'], shows: { calls: own } }, ['own'], []],
+    [{ view: 'sessions', shows: { sessions: own } }, ['own'], []],
+  ]) {
+    const h = signing(over);
+    h.save();
+    assert.deepEqual([h.ran, h.shell.readOffer, h.seen().includes('mapSeen')], [ran, offer, over.view === 'map'], JSON.stringify(over));
+  }
+});

@@ -5,11 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>User call</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>⚖️</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/guide-render.js', 'kits/chat-render.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
-  user-call.html — one user call, on its own.
+  user-call.html: one user call, on its own.
 
   A user call is one decision a session needs from the owner (user-call/1,
   docs/envelopes/user-call.md; skills/user-calls/user-call.py writes them). The form is
@@ -22,54 +28,27 @@
 
   Read through the viewer's stored token, since calls usually live in the
   private store. Also read from ?query, for a context that strips fragments.
-  ?use=<ref> pins this page's lib chain to a ref, as session.html's does.
+  An address with no @ref is main, whatever refs= chooses: the form writes the
+  answer back where it read the call.
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  const bootFailed = (e) => {
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;border:1px solid #d9dee3;'
-      + 'border-radius:.75rem;background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
-    box.textContent = 'This page could not start: ' + (e?.message || e);
-    document.body?.replaceChildren(box);
-  };
-  try {
-    const ref = new URLSearchParams(location.search).get('use');
-    if (ref) {
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-      try { await import(url); } finally { URL.revokeObjectURL(url); }
-    } else {
-      await import('../dist/web-tools.js');
-    }
-    try {
-      await gh.load('kits/guide-render.js');
-      await gh.load('kits/chat-render.js');
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;
-  }
-</script>
 <style>
   [x-cloak]{display:none!important}
 </style>
 </head>
 <body class="h-[100dvh] flex flex-col bg-base-100 text-base-content" x-data="userCallPage()" x-cloak>
-  <div x-show="!src" class="mx-auto p-8 text-center opacity-60 text-sm">
-    Link to a user call: <code class="text-xs">#src=owner/repo[@ref]:user-calls/&lt;session&gt;-&lt;slug&gt;.json</code>
-  </div>
+  <form x-show="!src" class="flex gap-2 p-3" @submit.prevent="open()">
+    <input x-model="srcInput" class="input input-sm max-sm:text-base min-w-0 flex-1 font-mono" autocapitalize="off" spellcheck="false"
+           placeholder="owner/repo:user-calls/session-slug.json" aria-label="User call address">
+    <button class="btn btn-sm">Open</button>
+  </form>
   <div id="mount" class="flex-1 min-h-0 flex flex-col"></div>
 <script>
+  // One form a call for as long as the page is open: words typed in one and not
+  // sent are still in it when the reader comes back from another.
+  const callForms = new Map();
   document.addEventListener('alpine:init', () => {
     Alpine.data('userCallPage', () => ({
-      src: '',
+      src: '', srcInput: '',
       async init() {
         await window.__depsReady;
         window.ViewDeclarations?.declare?.('page/user-call', { model: /* view-model */ {
@@ -78,10 +57,11 @@
           sources: [
             { source: '{owner}/{repo}:user-calls/{id}.json', kind: 'file', role: 'base' },
             { source: '{owner}/{repo}:user-calls/closed/{id}.json', kind: 'file', role: 'base', note: 'read when the first address is not found, since a closed call moves there' },
-            { source: '{owner}/{repo}:user-calls/{id}.answers.jsonl', kind: 'file', role: 'joined', on: 'the call id' },
+            { source: '{owner}/{repo}:user-calls/{id}.answers.jsonl', kind: 'file', role: 'joined', on: 'the call id', note: 'beside the call file, in closed/ for a closed call' },
             { source: '{owner}/{repo}:{material}', kind: 'file', role: 'joined', on: "each file in the call's materials" },
             { source: '{owner}/{repo}:{document}', kind: 'file', role: 'joined', on: 'the file a documentation call edits' },
             { source: '{owner}/{repo}:{tree}.json', kind: 'file', role: 'joined', on: "the call's tree" },
+            { source: '{owner}/{repo}:user-calls/{other id}.json', kind: 'file', role: 'joined', on: 'each other call a decision in the tree names', note: 'whether that call is open or closed; one that has closed is read in closed/' },
             { source: '{owner}/{repo}:{glossary}.json', kind: 'file', role: 'joined', on: "the call's glossary" },
             { source: '{owner}/{repo}:{views}.json', kind: 'file', role: 'joined', on: "the call's views" },
             { source: 'mehrlander/web-tools:skills/peeves/peeves.csv', kind: 'file', role: 'joined', on: 'the peeve id in a critic run' },
@@ -89,21 +69,42 @@
             { source: 'GET /repos/{owner}/{repo}/commits/{sha}/check-runs', kind: 'endpoint', role: 'joined', on: "the pull request's newest commit" },
           ],
         } /* /view-model */ });
+        this.show();
+        // A link to another call changes the fragment alone, which loads nothing.
+        addEventListener('hashchange', () => this.show());
+      },
+      // An address typed or pasted, with or without the link before it.
+      open() {
+        const src = this.srcInput.trim().replace(/^.*[#?&]src=/, '');
+        if (src) location.hash = 'src=' + src;
+      },
+      show() {
         const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
-        this.src = hash.get('src') || new URLSearchParams(location.search).get('src') || '';
-        if (!this.src) return;
-        window.__callTarget = { src: this.src };
+        const src = hash.get('src') || new URLSearchParams(location.search).get('src') || '';
+        if (!src || src === this.src) return;
+        this.src = src;
         this.$nextTick(() => {
+          if (src !== this.src) return;
+          const old = document.getElementById('mount'), kept = callForms.get(src);
           // A fresh element: Alpine will not re-initialise a node it has
           // already walked, which is session.html's note too.
-          const old = document.getElementById('mount');
-          const el = document.createElement('div');
+          const el = kept || document.createElement('div');
+          // Out of Alpine's sight, which ends a form that leaves the page.
+          Alpine.mutateDom(() => old.replaceWith(el));
+          if (kept) return this.name(el);
           el.id = 'mount';
           el.className = old.className;
+          window.__callTarget = { src };
           el.setAttribute('x-data', 'userCallForm(window.__callTarget)');
-          old.replaceWith(el);
+          callForms.set(src, el);
           Alpine.initTree(el);
+          Alpine.effect(() => this.name(el));
         });
+      },
+      // The tab and the history entry take the call's name once it is read.
+      name(el) {
+        const c = Alpine.$data(el).c;
+        if (el.isConnected) document.title = (c ? (c.name || c.question || c.id) + ' · ' : '') + 'User call';
       },
     }));
   });

@@ -6,6 +6,8 @@ export async function fabParts(page, timeout = 20000) {
   await page.waitForFunction(() => window.Alpine && document.querySelector('[x-data^="fab"]')?._x_dataStack, null, { timeout });
   await page.evaluate(async () => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab"]'));
-    await Promise.all((window.FabParts?.kits || []).map(f => d.openPart(/fab-(\w+)\.js$/.exec(f)[1])));
+    const keys = (window.FabParts?.kits || []).map(f => /fab-(\w+)\.js$/.exec(f)[1]);
+    const open = await Promise.all(keys.map(k => d.openPart(k))), shut = keys.filter((k, i) => !open[i]);
+    if (shut.length) throw new Error('the launcher parts did not open: ' + shut.map(k => k + ', ' + d.partErr[k]).join('; '));
   });
 }

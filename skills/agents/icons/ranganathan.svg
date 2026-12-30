@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="ranganathan agent">
+  <title>ranganathan agent</title>
+  <desc>Three index cards, one behind another, the chat's 📇, for the agent that tests and designs the schemes that sort a set. Drawn on the drawn-mark box and rules (docs/favicons/README.md): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#0f766e">
+    <path d="M9 3 H23 V6 H9 Z"/>
+    <path d="M6 8.5 H26 V11.5 H6 Z"/>
+    <path d="M3 14 H29 V29 H3 Z M6 17 V19.5 H16 V17 Z M6 22.5 V25 H22 V22.5 Z"/>
+  </g>
+</svg>

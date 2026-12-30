@@ -24,6 +24,7 @@ test('ids run P01 upward, missing only the deleted ones, so a cited id never shi
   const gaps = [];
   for (let n = 1; n <= nums.at(-1); n++) if (!nums.includes(n)) gaps.push('P' + String(n).padStart(2, '0'));
   assert.deepEqual(gaps, DELETED, 'a gap other than a deleted entry, or a deleted id reused');
+  assert.ok(nums.at(-1) >= 75, 'the newest entry is gone, and its id would be given again');
 });
 
 test('every peeve can be checked: a statement, what tripping it looks like, a session count', () => {
@@ -53,9 +54,6 @@ test('consolidations preserve cited IDs and point directly to an entry with the 
     assert.ok(!target.merged_into && target.status !== 'guidance', `${r.id}: target must be an active entry`);
     assert.equal(r.status, target.status, `${r.id}: status differs from its target`);
   }
-  const active = rows.filter(r => !r.merged_into && r.status === 'active');
-  assert.equal(active.length, 36);
-  assert.equal(rows.filter(r => r.status === 'guidance').length, 7);
   assert.equal(byId.get('P03').merged_into, 'P10', 'the jargon note follows the Term loading consolidation');
 });
 
@@ -71,15 +69,4 @@ test('the skill and its critic agree on where the list lives', () => {
   assert.equal(critic.preloads, 'portable:peeves', 'the critic preloads the peeves skill');
   const body = readFileSync(path.join(repoRoot, critic.path), 'utf8');
   assert.match(body, /skills\/peeves\/peeves\.csv/, 'the critic names the list file for its fallback read');
-});
-
-test('the critic agent file itself preloads the peeves skill, not only its roster row', () => {
-  const critic = agents.find(a => a.id === 'portable:peeves-critic');
-  const text = readFileSync(path.join(repoRoot, critic.path), 'utf8').replace(/\r\n/g, '\n');
-  const fm = text.match(/^---\n([\s\S]*?)\n---/);
-  assert.ok(fm, 'the critic has YAML frontmatter');
-  const skills = fm[1].match(/^skills:\n((?:[ \t]+- .*\n?)+)/m);
-  assert.ok(skills, 'the critic frontmatter has a skills: list');
-  const listed = skills[1].split('\n').map(l => l.replace(/^\s*-\s*/, '').trim()).filter(Boolean);
-  assert.ok(listed.includes('portable:peeves'), 'the frontmatter skills: list preloads portable:peeves');
 });

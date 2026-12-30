@@ -7,7 +7,7 @@
 // questions this first cut answers provisionally.
 //
 //   node node/build/code-map.mjs            -> data/code-map/web-tools.json
-//   node node/build/code-map.mjs --check    -> exit 1 if the payload is stale
+//   node node/build/code-map.mjs --print    -> the same to stdout, nothing written
 //
 // EDGES are the two the app's pre-build walks (node/build/build-app.mjs):
 //   loads   a string literal naming a lib file (gh.load, _selfLoad, a BOOT
@@ -50,11 +50,8 @@
 // The sums stay out of this file: any change in lib/ would rewrite them, and two
 // open pull requests would conflict.
 //
-// SIZES ARE ABOUT. Each file's lines, bytes, tests and bundle bytes are stored
-// as counts.mjs stores a count: rounded, and moved only when more than a tenth
-// off. An edit then seldom changes this file, two branches that edit one source
-// merge, and a gzipped size that differs with Node's zlib does not count as
-// stale.
+// SIZES ARE EXACT: each file's lines, bytes, tests and bundle bytes. Only main
+// writes this file, so two branches cannot conflict over them.
 //
 // LAYER is the folder, as docs/code-layers.md admits files: entry (the shell,
 // app/index.html), component, kit, op, scaffolding (lib/ root).
@@ -81,8 +78,11 @@ import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
 import { stripModels } from './view-models.mjs';
 import { bundleEntries } from './bundle-text.mjs';
+import { countLines } from './counts.mjs';
 
 const OUT = 'data/code-map/web-tools.json';
+const odd = process.argv.slice(2).filter(a => a !== '--print');
+if (odd.length) { console.error(`code-map: no option ${odd.join(' ')}; --print is the only one`); process.exit(2); }
 const text = f => readFileSync(path.join(repoRoot, f), 'utf8').replace(/\r\n/g, '\n');
 const walk = dir => readdirSync(path.join(repoRoot, dir)).flatMap(n => {
   const rel = dir + '/' + n;
@@ -113,7 +113,7 @@ const PART_RE = /file: 'alpineComponents\/[\w-]+\.js', data: '([A-Za-z_$][\w$]*)
 
 const src = new Map(files.map(f => [f, text(f)]));
 // How a page boots: the import its code makes.
-const bootOf = f => { const c = code(src.get(f)); return /import\([^)]*dist\/web-tools\.js/.test(c) ? 'prebuild' : /import\([^)]*lib\/entry\.js/.test(c) ? 'loader' : 'standalone'; };
+const bootOf = f => { const c = code(src.get(f)); return /import [^;]*lib\/start\.js/.test(c) ? 'prebuild' : /import\([^)]*lib\/entry\.js/.test(c) ? 'loader' : 'standalone'; };
 const BOOT_TITLE = { prebuild: 'Pre-build pages', loader: 'Loader pages', standalone: 'Standalone pages' };
 const edges = [], reads = new Map();
 for (const f of files) {
@@ -122,7 +122,8 @@ for (const f of files) {
   const add = (to, kind) => { const k = to + '|' + kind; if (to !== f && !seen.has(k)) { seen.add(k); edges.push({ from: f, to, kind }); } };
   for (const m of c.matchAll(PATH_RE)) if (libSet.has(m[1])) add('lib/' + m[1], 'loads');
   for (const re of [XDATA_RE, PART_RE]) for (const m of c.matchAll(re)) { const to = componentByName.get(m[1]); if (to) add(to, 'mounts'); }
-  if (f.startsWith('pages/') && bootOf(f) === 'loader') add('lib/entry.js', 'imports');
+  const start = f.startsWith('pages/') && { prebuild: 'lib/start.js', loader: 'lib/entry.js' }[bootOf(f)];
+  if (start) add(start, 'imports');
 }
 edges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.kind.localeCompare(b.kind));
 
@@ -169,7 +170,7 @@ for (const [f, o] of shared) {
   assign.set(f, { key, kind: 'audience', title });
 }
 const famOf = new Map([...assign].map(([f, a]) => [f, a.key]));
-const lines = f => src.get(f).split('\n').length;
+const lines = f => countLines(src.get(f));
 const bytes = f => Buffer.byteLength(src.get(f));
 
 const groups = new Map();
@@ -191,7 +192,7 @@ const families = [...groups.values()].map(F => {
 // and a `calls` edge from each caller the registry names that is itself a
 // file on the map. The render scenarios (node/render/scenarios/) are test
 // drivers, one per page or view, and stay off the map.
-const csv = f => existsSync(path.join(repoRoot, f)) ? parseCsv(text(f)) : [];
+const csv = f => parseCsv(text(f));   // tracked, so a missing one is a fault and not an empty table
 const split = v => String(v || '').split(';').map(x => x.trim()).filter(Boolean);
 const harness = csv('docs/harness.csv').filter(r => r.layer !== 'node/render/scenarios' && existsSync(path.join(repoRoot, r.path)) && statSync(path.join(repoRoot, r.path)).isFile());
 const scripts = harness.map(r => ({ path: r.path, folder: r.layer, invocation: r.invocation, role: r.role, callers: split(r.callers) }));
@@ -246,7 +247,6 @@ const contrib = new Map(), bundles = [];
 // gzipped size is kept for the second build.
 const entryGz = new Map();
 for (const [key, out] of BUILDS) {
-  if (!existsSync(path.join(repoRoot, out))) continue;
   for (const { path: f, entry } of bundleEntries(readFileSync(path.join(repoRoot, out), 'utf8'))) {
     const b = Buffer.from(entry);
     if (!contrib.has(f)) contrib.set(f, {});
@@ -267,7 +267,7 @@ const payload = {
     { key: 'page', label: 'Pages', note: 'pages/*.html: standalone pages, by how each boots' },
     { key: 'script', label: 'Scripts', note: 'node/, python/ and hooks, from docs/harness.csv' },
   ],
-  edge_kinds: { loads: 'names the file as a lib path', mounts: 'names the component in x-data', imports: 'a page imports the loader, lib/entry.js', frames: 'the shell frames the page in a route (docs/app-routes.csv)', reads: 'names a repo data file (files[].reads)', calls: 'invokes or imports the script, per docs/harness.csv callers', events: 'sends a custom event the other file listens for, per docs/components.csv events and hears (events[])' },
+  edge_kinds: { loads: 'names the file as a lib path', mounts: 'names the component in x-data', imports: 'a page imports its start, lib/start.js or lib/entry.js', frames: 'the shell frames the page in a route (docs/app-routes.csv)', reads: 'names a repo data file (files[].reads)', calls: 'invokes or imports the script, per docs/harness.csv callers', events: 'sends a custom event the other file listens for, per docs/components.csv events and hears (events[])' },
   bundles,
   files: [
     ...files.map(f => {

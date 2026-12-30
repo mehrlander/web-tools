@@ -11,8 +11,9 @@ branch other than main or master, with an `origin` URL ending in owner/repo.
 
 Reads: `gh api` finds the branch's open PR, then reads its `mergeable_state`
 and head sha. One read per branch per PR_CONFLICT_HINT_INTERVAL seconds
-(default 300). Checkouts are read in parallel under one 11 s deadline; a read
-still running then is dropped and tried again next prompt.
+(default 300), or RETRY after one that failed, hung or was answered `unknown`.
+Checkouts are read in parallel under one 11 s deadline; a read still running
+then is dropped.
 
 Output: one notice per conflicted head sha. The sha is kept in a file under the
 temp directory, keyed by repo and branch; a clean read removes it. Any other
@@ -34,9 +35,12 @@ from pathlib import Path
 HERE = str(Path(__file__).resolve().parent)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import strings_file  # noqa: E402
 import pr_cache  # noqa: E402
 
+wording = strings_file.read("hook-strings.csv")
 DEFAULT_INTERVAL = 300
+RETRY = 60     # seconds before a read that gave no answer is tried again
 TIMEOUT = 5
 DEADLINE = 11  # all reads together, inside hooks.json's 15 s
 REMOTE = re.compile(r"[/:]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
@@ -121,10 +125,12 @@ def main():
             pass
         marks.mkdir(parents=True, exist_ok=True)
         polled.write_text("")
+        os.utime(polled, (time.time() - max(interval() - RETRY, 0),) * 2)
         full_repo = f"{owner}/{repo}"
         cached = pr_cache.get(full_repo, branch) if interval() > 0 else None
         if cached is not None:
             if not cached["open"]:
+                os.utime(polled)
                 return None
             number = str(cached["number"]) if cached.get("number") is not None else ""
         else:
@@ -138,10 +144,13 @@ def main():
                 pr_cache.put(full_repo, branch, is_open=True, number=int(number))
             else:
                 if ok:
+                    os.utime(polled)
                     pr_cache.put(full_repo, branch, is_open=False, number=None)
                 return None
         state, sha = json.loads(gh(f"repos/{owner}/{repo}/pulls/{number}",
                                    "[.mergeable_state, .head.sha]"))
+        if state not in ("unknown", None):  # which GitHub says while it works the answer out
+            os.utime(polled)
         if state != "dirty":
             if state == "clean" and announced.exists():
                 announced.unlink()
@@ -149,8 +158,7 @@ def main():
         if announced.exists() and announced.read_text().strip() == sha:
             return None
         announced.write_text(sha)
-        return (f"PR #{number} in {owner}/{repo} (branch {branch}) conflicts with its base "
-                f"at {sha[:8]}. GitHub will not run CI on it until the conflict is gone.")
+        return wording("pr_conflict_one").format(number=number, owner=owner, repo=repo, branch=branch, sha=sha[:8])
 
     found = checkouts(root)
     lines = []
@@ -164,10 +172,7 @@ def main():
                 lines.append(fut.result())
     if not lines:
         return
-    msg = (" ".join(lines) + " Merge the base into the branch locally and push, unless the owner "
-           "has said to leave it. A local merge runs the repository's merge drivers. GitHub does "
-           "not, and may report generated files as conflicted when they merge cleanly here. "
-           "Mention the conflict and what you did in one line of this reply.")
+    msg = wording("pr_conflict").format(conflicts=" ".join(lines))
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "UserPromptSubmit",
         "additionalContext": msg,
@@ -177,7 +182,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        pass
+    except Exception as e:
+        import hook_log
+        hook_log.note("pr-conflict-hint", e)
     sys.stdout.flush()
     os._exit(0)  # do not wait on a read still running past the deadline
