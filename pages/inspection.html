@@ -498,8 +498,8 @@
       const whole = VARIANTS ? os.filter(o => !VARIANTS.some(v => v.variant === o.variant)) : os;
       return `<section data-field="${esc(f.field)}" aria-label="${esc(f.label || f.field)}" class="border-b border-base-200 ${pad} py-2.5 ${across}">
           <h4 class="pb-0.5 text-sm leading-6 font-semibold ${VARIANTS ? 'text-base-content' : 'text-base-content/65'} @2xl:w-32 @2xl:flex-none @2xl:pt-1">${esc(f.label || f.field)}</h4>
-          ${!VARIANTS || whole.length ? `<div class="${cell}">${list(whole)}</div>` : `<div class="flex min-w-0 flex-1 flex-col gap-2 @2xl:flex-row @2xl:gap-6">${VARIANTS.map((v, i) =>
-            `<div class="${cell}">${vname(v, i, '@2xl:hidden')}${list(vs(v))}</div>`).join('')}</div>`}</section>`;
+          <div class="flex min-w-0 flex-1 flex-col gap-2">${!VARIANTS || whole.length ? `<div class="min-w-0">${list(whole)}</div>` : ''}${VARIANTS && (!os.length || whole.length < os.length) ? `<div class="flex flex-col gap-2 @2xl:flex-row @2xl:gap-6">${VARIANTS.map((v, i) =>
+            `<div class="${cell}">${vname(v, i, '@2xl:hidden')}${list(vs(v))}</div>`).join('')}</div>` : ''}</div></section>`;
     }).join('');
   }
 
@@ -670,9 +670,9 @@
     const tabs = [...r.outputs.map((o, i) => ({ id: o.id, label: o.title || 'Output ' + (i + 1), n: i + 1 })),
       ...(hasIn ? [{ id: INPUT_TAB, label: 'Input', icon: 'ph-file-text' }] : [])];
     const bar = tabs.length < 2 ? '' : `<div class="flex-none px-3 pt-2.5"><div role="tablist" aria-label="${esc(r.title)}"
-        class="tabs tabs-box tabs-xs pointer-coarse:tabs-sm flex-nowrap bg-base-200 p-0.5 min-w-0 max-w-full w-fit overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        class="scroll-strip flex w-fit min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       ${tabs.map(t => `<button type="button" role="tab" data-vtab="${esc(t.id)}" aria-selected="${t.id === on}"
-          class="tab flex-nowrap gap-1.5 whitespace-nowrap ${t.id === on ? 'tab-active' : ''}">${t.n
+          class="flex h-6 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium text-base-content/60 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-primary aria-selected:shadow-sm pointer-coarse:h-8 pointer-coarse:text-sm">${t.n
           ? `<span data-vnum="${esc(keyOf(r.id, t.id))}" class="${vnumCls(r.id, t.id)}">${t.n}</span>` : `<i class="ph ${t.icon}"></i>`}<span class="max-w-[16rem] truncate max-sm:max-w-[5.5rem]">${esc(t.label)}</span></button>`).join('')}
     </div></div>`;
     const panes = r.outputs.map((o, i) => `<article data-vpane="${esc(o.id)}" data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}"
@@ -693,7 +693,7 @@
     for (const card of document.querySelectorAll(`[data-vrun="${CSS.escape(run)}"]`)) {
       for (const b of card.querySelectorAll('[data-vtab]')) {
         const on = b.dataset.vtab === id;
-        b.classList.toggle('tab-active', on); b.setAttribute('aria-selected', String(on));
+        b.setAttribute('aria-selected', String(on));
       }
       for (const p of card.querySelectorAll('[data-vpane]')) p.classList.toggle('hidden', p.dataset.vpane !== id);
       const sc = card.querySelector('[data-scope]');

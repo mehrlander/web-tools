@@ -11,9 +11,10 @@
 // Every word in a file is the skill's; the generator adds none. The one lane
 // is the skill itself, since a Process section names no actors.
 //
-// data/skill-flows/index.json lists the skills drawn and, under `undrawn`,
-// each skill that has a Process section and no file, with the reason, so a
-// later edit to the skill can name its steps:
+// data/skill-flows/index.json (skill-flows/1) lists under `drawn` each skill
+// with a file, its path and its steps' labels, and under `undrawn` each skill
+// that has a Process section and no file, with the reason, so a later edit to
+// the skill can name its steps:
 //   unnamed     a numbered list in which at least one item opens without a bold name
 //   unnumbered  a Process section with no numbered list
 //

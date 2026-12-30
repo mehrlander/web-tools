@@ -1,8 +1,7 @@
 // docs/formats.csv: the JSON formats web-tools defines or renders, one row per
 // format, keyed by the id its documents write (`user-call/1`) or by a bare
 // name where they write none. The properties gate checks the columns' domains
-// and that each route is a key of docs/routes-routes.csv; this holds the rows
-// to the tree.
+// and format-id.test.mjs the `page` column; this holds the rows to the tree.
 //
 // The check that derives is the scan: every versioned id a tracked file writes
 // under schema, kind, format, profile or envelope must have a row, with that
@@ -23,7 +22,6 @@ import { sibling, reportStale } from '../sibling-checkout.mjs';
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 const rows = parseCsv(read('docs/formats.csv'));
 const byId = new Map(rows.map(r => [r.id, r]));
-const routes = new Set(parseCsv(read('docs/routes-routes.csv')).map(r => r.key));
 const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
 
 // owner/repo:path names a file in a sibling checkout; anything else is a path here.
@@ -40,7 +38,7 @@ reportStale(test, [...new Set(rows.flatMap(r => [r.contract, r.schema]).map(p =>
 test('every contract and schema exists, here or in a sibling checkout that is present', () => {
   for (const r of rows) {
     for (const col of ['contract', 'schema']) {
-      if (col === 'schema' && r.schema === 'none') continue;
+      if (col === 'schema' && !r.schema) continue;
       const { file } = where(r[col]);
       if (file) assert.ok(existsSync(file), `${r.id}: ${col} ${r[col]} does not exist`);
     }
@@ -54,25 +52,18 @@ test('a producer in this repository exists', () => {
   }
 });
 
-test('a schema lives under docs/envelopes/schemas/, and validated is yes only where a test reads it', () => {
-  const tests = tracked.filter(f => f.startsWith('node/test/') && f !== 'node/test/formats-registry.test.mjs');
-  const texts = tests.map(f => read(f));
-  for (const r of rows) {
-    if (r.schema === 'none') {
-      assert.equal(r.validated, 'no', `${r.id}: validated is yes, but there is no schema to validate against`);
-      continue;
-    }
+test('a schema lives under docs/envelopes/schemas/, named for its format', () => {
+  for (const r of rows.filter(r => r.schema)) {
     assert.ok(r.schema.startsWith('docs/envelopes/schemas/'), `${r.id}: schema ${r.schema} is outside docs/envelopes/schemas/`);
     assert.equal(path.basename(r.schema), r.id.replace('/', '-v') + '.schema.json', `${r.id}: the schema is another format's`);
-    // A comment that mentions the schema is not a test that reads it.
-    const named = texts.some(t => t.split('\n').some(l => l.includes(path.basename(r.schema)) && !/^\s*(\/\/|\*)/.test(l)));
-    assert.equal(r.validated, named ? 'yes' : 'no',
-      `${r.id}: validated is ${r.validated}, but ${named ? 'a test names' : 'no test names'} ${r.schema}`);
   }
 });
 
-test('every route is a toss route of docs/routes-routes.csv', () => {
-  for (const r of rows.filter(r => r.route)) assert.ok(routes.has(r.route), `${r.id}: route ${r.route} is not a toss route`);
+test('rows are in id order, and a gloss is one line of at most 140 characters', () => {
+  const ids = rows.map(r => r.id);
+  assert.deepEqual(ids, [...ids].sort());
+  assert.deepEqual(rows.filter(r => r.gloss.length > 140 || r.gloss.includes('\n')).map(r => `${r.id}: ${r.gloss.length}`), [],
+    'keep the detail in the file that defines the format');
 });
 
 test('a versioned id names the key its documents write it under', () => {

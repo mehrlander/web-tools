@@ -284,7 +284,7 @@
             <template x-for="(x,i) in splits" :key="i + ':' + x">
               <button class="badge badge-outline gap-1 font-mono" @click="removeDivider(i)"
                       :aria-label="`remove divider at ${Math.round(x)}`">
-                <span x-text="Math.round(x)"></span><i class="ph ph-x"></i>
+                <span x-text="Math.round(x)"></span><i class="ph ph-minus-circle"></i>
               </button>
             </template>
           </div>
@@ -421,7 +421,7 @@
               <i class="ph ph-bookmark-simple"></i><span x-text="v.name"></span>
             </button>
             <button class="btn btn-sm lg:btn-xs join-item px-1.5 btn-ghost" @click="removeView(i)"
-                    :data-title-tip="`forget ${v.name}`"><i class="ph ph-x"></i></button>
+                    :data-title-tip="`forget ${v.name}`"><i class="ph ph-minus-circle"></i></button>
           </span>
         </template>
       </div>
