@@ -65,8 +65,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5575,
-   "bytes": 324439,
+   "lines": 5574,
+   "bytes": 324400,
    "tests": 139,
    "reads": [
     "state/activity.json",
@@ -1094,17 +1094,17 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1906,
-   "bytes": 134557,
+   "lines": 1895,
+   "bytes": 133309,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 95428,
-     "gz": 25229
+     "raw": 95378,
+     "gz": 25227
     },
     "lib": {
-     "raw": 95428,
-     "gz": 25229
+     "raw": 95378,
+     "gz": 25227
     }
    },
    "reads": [
@@ -1710,17 +1710,17 @@
    "path": "lib/alpineComponents/map-classes.js",
    "layer": "component",
    "family": "alpineComponents/map-classes",
-   "lines": 349,
-   "bytes": 27264,
+   "lines": 350,
+   "bytes": 27540,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 25946,
-     "gz": 7073
+     "raw": 26237,
+     "gz": 7145
     },
     "lib": {
-     "raw": 25946,
-     "gz": 7073
+     "raw": 26237,
+     "gz": 7145
     }
    },
    "reads": [
@@ -2312,44 +2312,20 @@
    ]
   },
   {
-   "path": "lib/alpineComponents/map-zoning.js",
-   "layer": "component",
-   "family": "alpineComponents/map-zoning",
-   "lines": 495,
-   "bytes": 36407,
-   "tests": 0,
-   "bundle": {
-    "app": {
-     "raw": 29976,
-     "gz": 9532
-    },
-    "lib": {
-     "raw": 29976,
-     "gz": 9532
-    }
-   },
-   "reads": [
-    "research/2026-11-22-doc-catalog-codes/catalog-view.json",
-    "research/2026-11-22-doc-catalog-codes/first-desks.csv",
-    "research/2026-11-22-doc-catalog-codes/group-files.json",
-    "research/2026-11-22-doc-catalog-codes/zoning.csv"
-   ]
-  },
-  {
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 1682,
-   "bytes": 104859,
+   "lines": 1680,
+   "bytes": 104709,
    "tests": 43,
    "bundle": {
     "app": {
-     "raw": 74346,
-     "gz": 19972
+     "raw": 74190,
+     "gz": 19927
     },
     "lib": {
-     "raw": 74346,
-     "gz": 19972
+     "raw": 74190,
+     "gz": 19927
     }
    },
    "reads": [
@@ -11389,16 +11365,6 @@
    "head": "lib/alpineComponents/map-watch.js"
   },
   {
-   "key": "alpineComponents/map-zoning",
-   "title": "map-zoning",
-   "kind": "household",
-   "layer": "component",
-   "files": [
-    "lib/alpineComponents/map-zoning.js"
-   ],
-   "head": "lib/alpineComponents/map-zoning.js"
-  },
-  {
    "key": "alpineComponents/matter-brief",
    "title": "matter-brief",
    "kind": "household",
@@ -14445,16 +14411,6 @@
    "kind": "loads"
   },
   {
-   "from": "lib/alpineComponents/map-zoning.js",
-   "to": "lib/kits/repo-mark.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map-zoning.js",
-   "to": "lib/kits/treemap.js",
-   "kind": "loads"
-  },
-  {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/code-map.js",
    "kind": "mounts"
@@ -14767,16 +14723,6 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/map-watch.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/map.js",
-   "to": "lib/alpineComponents/map-zoning.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/map.js",
-   "to": "lib/alpineComponents/map-zoning.js",
    "kind": "mounts"
   },
   {
@@ -20970,7 +20916,6 @@
     "lib/alpineComponents/map-units.js",
     "lib/alpineComponents/map-views.js",
     "lib/alpineComponents/map-watch.js",
-    "lib/alpineComponents/map-zoning.js",
     "lib/alpineComponents/diagram-map.js",
     "lib/alpineComponents/lenovo-map.js",
     "lib/alpineComponents/records-map.js",

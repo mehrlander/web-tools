@@ -22,6 +22,10 @@ test('every class sits in one place: under a family, in a zone with no families,
   assert.deepEqual(CLASSES.filter(t => !t.family && !t.zone).map(t => t.class), ['source-bundle'], 'only captured material is beside the tree');
 });
 
+test('every family says what it leaves out', () => {
+  for (const k of FAMILIES) assert.ok(k.scope, `${k.family} does not say`);
+});
+
 test('every family has a class', () => {
   for (const k of FAMILIES) assert.ok(CLASSES.some(t => t.family === k.family), `${k.family} has no class`);
 });

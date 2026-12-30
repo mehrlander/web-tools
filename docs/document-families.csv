@@ -1,9 +1,9 @@
-family,zone,title,gloss
-policy,garden,Policy,Binds every session in its scope without being called up.
-resources,garden,Resources,Defines one named thing that a session takes up for a particular job.
-description,garden,Description,"Says what something of ours is or how it works, and is corrected when that thing changes."
-knowledge,garden,Knowledge,"Says what is known about a subject outside our own system, with its sources, and is corrected when the subject or the knowledge of it changes."
-process,managed,Process,"Carries one piece of work or one decision forward, with a status, until it closes."
-research,managed,Research,"Poses a question and reports what was found, in a declared form."
-records,managed,Records,"States what happened or what was produced at one time, and is not revised afterwards."
-papers,unmanaged,Working papers,"Working writing kept as written for later use, with no form promised and no review required."
+family,zone,title,gloss,scope
+policy,garden,Policy,Binds every session in its scope without being called up.,"The steps of one kind of job go in its skill, how a part of the system works in that part's reference page, and why a rule was chosen in the inquiry that settled it."
+resources,garden,Resources,Defines one named thing that a session takes up for a particular job.,"Rules that hold outside the job go in a policy document, how its code works in the code's README, and what one use produced in a report or research folder."
+description,garden,Description,"Says what something of ours is or how it works, and is corrected when that thing changes.","Rules for work elsewhere go in a policy document, the steps of a job in its skill, past states in Git, and findings in a report or research folder."
+knowledge,garden,Knowledge,"Says what is known about a subject outside our own system, with its sources, and is corrected when the subject or the knowledge of it changes.","How our own system handles the subject goes in a description, an open question in an exploration, and what we decide to do about the subject in an inquiry."
+process,managed,Process,"Carries one piece of work or one decision forward, with a status, until it closes.","Long findings go in its materials or a research folder, the rule or description that results in the document it changes, and other work met on the way in a record of its own."
+research,managed,Research,"Poses a question and reports what was found, in a declared form.","What to do about a finding goes in an inquiry or a user call, and a rule it leads to in the policy document or skill that adopts it."
+records,managed,Records,"States what happened or what was produced at one time, and is not revised afterwards.","What it means for later work goes in an inquiry or research folder, and what is true now in the description kept current."
+papers,unmanaged,Working papers,"Working writing kept as written for later use, with no form promised and no review required.","What a session must follow or rely on as current goes in a skill, a policy document or a description."

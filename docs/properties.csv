@@ -525,12 +525,13 @@ view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,
 document-families,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this family
 document-families,title,recorded,,value,column,yes,,,value,the family as a reader sees it
 document-families,gloss,recorded,,value,column,yes,,,value,the sentence that defines the family
+document-families,scope,recorded,,value,column,yes,,,value,"what a document of the family leaves out, and where that goes instead"
 document-classes,family,recorded,,counted,column,yes,policy;resources;description;knowledge;process;research;records;papers,document-families,label,"the family the class belongs to, a row of document-families.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
 document-classes,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the class has no family to take it from"
 document-classes,title,recorded,,value,column,yes,,,value,the class as a reader sees it
 document-classes,gloss,recorded,,value,column,yes,,,value,"what one document of this class is, in a sentence"
 document-classes,unit,recorded,,value,column,yes,file;folder;item,,label,what counts as one document of this class
-document-classes,properties,recorded,,counted,list,no,,,value,the properties the class's contract or check asks of every document; blank where none is stated yet
+document-classes,properties,recorded,,counted,list,no,,,value,"what each document of the class carries beyond a title and an opening sentence or more, which every document written in Markdown has; a title is listed where it is a field of its own; blank where the class adds nothing"
 document-classes,held_in,recorded,,counted,column,yes,front-matter;json;registry;body,,label,where the properties are kept; blank where none is stated yet
 document-classes,contract,recorded,,counted,column,yes,,,locator,the document that states the class's form; blank where none does yet
 document-classes,check,recorded,,counted,column,yes,,,locator,the script or test that reads a document of this class and reports a missing property; blank where none does yet
