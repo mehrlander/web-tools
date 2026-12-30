@@ -242,20 +242,26 @@ function meter(key,w){
  const unavailable=w.usedPercent===null||expired(w),pace=elapsed(w,key);
  return `<span class="quota-bar ${stale(key)||expired(w)?'last-reading':''} ${unavailable?'unavailable':''}" ${unavailable?'aria-hidden="true"':`role="progressbar" aria-label="${P[key].name} ${esc(w.labelText)} allowance used" aria-valuenow="${w.usedPercent}" aria-valuemin="0" aria-valuemax="${Math.max(100,w.usedPercent)}"`} style="--color:${P[key].color}">${!unavailable?`<span class="fill" style="width:${Math.min(100,w.usedPercent)}%"></span>`:''}${pace!==null?`<span class="elapsed" style="left:${pace}%"></span>`:''}</span>`;
 }
+// The footer, axis, guides and markers all use the same observations
+// during one render. Group each provider once for that render.
+const renderedGroups=new Map();
 function archiveGroups(key){
+ if(renderedGroups.has(key))return renderedGroups.get(key);
  const minutes=10080,current=currentRows(key)[0];
- const groups=new Map();
+ const groups=new Map(),zone=calendarZone();
  for(const record of HISTORY.periods||[]){
   if(record.provider!==key||record.minutes!==minutes||(current&&record.bucket!==current.id))continue;
   const reset=Date.parse(record.reset),at=Date.parse(record.last_at),value=numeric(record.last_used);
   if(!Number.isFinite(reset)||!Number.isFinite(at)||reset>=now||at>reset||value===null||value<0)continue;
-  const date=NowUsage.calendarDay(record.reset,calendarZone()),group=groups.get(date)||{key,id:key+'|saved|'+minutes+'|'+date,date,reset:record.reset,last:record.last_at,value,peak:numeric(record.peak),samples:0,revisions:0,kind:'recorded'};
+  const date=NowUsage.calendarDay(record.reset,zone),group=groups.get(date)||{key,id:key+'|saved|'+minutes+'|'+date,date,reset:record.reset,last:record.last_at,value,peak:numeric(record.peak),samples:0,revisions:0,kind:'recorded'};
   group.samples+=record.samples||0;group.revisions++;
   if(at>=Date.parse(group.last)){group.last=record.last_at;group.reset=record.reset;group.value=value;}
   group.peak=Math.max(group.peak??value,numeric(record.peak)??value);
   groups.set(date,group);
  }
- return [...groups.values()].sort((a,b)=>Date.parse(a.reset)-Date.parse(b.reset));
+ const rows=[...groups.values()].sort((a,b)=>Date.parse(a.reset)-Date.parse(b.reset));
+ renderedGroups.set(key,rows);
+ return rows;
 }
 function usageForecast(key,window=currentRows(key)[0]){
  if(!window||!window.durationMinutes||!window.resetsAt||window.usedPercent===null||expired(window)||stale(key))return null;
@@ -378,6 +384,7 @@ function calendarMarkerHTML(marker){
  return `<button class="history-usage-marker ${marker.kind} ${marker.kind==='decrease'?'allowance-drop':''} ${marker.unavailable?'is-unavailable':''}" data-usage-history-marker="${esc(marker.id)}" data-marker-at="${esc(marker.reset)}" style="left:${railX(marker.reset)}px" aria-label="${esc(label)}"><span class="history-usage-point">${['recorded','upcoming'].includes(marker.kind)?NowUsage.resetMarker():''}</span><span class="history-usage-value">${esc(timelineValue(marker))}</span></button>`;
 }
 function mountHistoryRail(force=false){
+ if(window.NowViews?.current?.()!=='usage')return;
  const viewport=$('reset-history-scroll');if(!viewport||!viewport.clientWidth)return;
  if(!force&&(timelinePointer||timelineLastScroll&&performance.now()-timelineLastScroll<180)){
   clearTimeout(timelineDeferred);timelineDeferred=setTimeout(()=>mountHistoryRail(),200);return;
@@ -390,7 +397,7 @@ function mountHistoryRail(force=false){
  const todayX=railX(plan.today),nowX=railX(now);
  canvas.innerHTML=`<div class="history-rail-dates">${dateHTML}</div>`+Object.keys(P).map(key=>{
   const source=document.querySelector(`.history-fixed-row[data-provider="${key}"]`),height=source?.getBoundingClientRect().height||76;
-  const markers=Object.keys(P).flatMap(timelineMarkers).filter(marker=>marker.key===key);
+  const markers=timelineMarkers(key);
   return `<div class="history-rail-lane" data-history-lane="${key}" style="height:${height}px;--color:${P[key].color}"><span class="history-day-shade" style="left:${todayX}px;width:${plan.cell}px"></span><span class="history-day-grid"></span><span class="history-now" style="left:${nowX}px"></span><span class="history-baseline"></span>${markers.map(calendarMarkerHTML).join('')}${calendarDailyHTML(plan,key)}</div>`;
  }).join('');
  const target=railX(timelineFollowToday?plan.home:timelineAnchor??plan.home);
@@ -413,26 +420,29 @@ function mountHistoryRail(force=false){
 }
 function placeCalendarLabels(){
  const rail=$('reset-history-scroll');if(!rail)return;
+ const scroll=rail.scrollLeft,viewportWidth=rail.clientWidth;
  for(const lane of rail.querySelectorAll('.history-rail-lane')){
   const visible=[];
   for(const marker of lane.querySelectorAll('.history-usage-marker')){
-   const center=parseFloat(marker.style.left)-rail.scrollLeft,label=marker.querySelector('.history-usage-value');if(!label)continue;
+   const center=parseFloat(marker.style.left)-scroll,label=marker.querySelector('.history-usage-value');if(!label)continue;
    let leader=marker.querySelector('.history-label-leader');
    if(!leader){leader=document.createElement('span');leader.className='history-label-leader';leader.setAttribute('aria-hidden','true');marker.prepend(leader);}
    label.style.visibility='hidden';leader.hidden=true;
-   if(center<0||center>rail.clientWidth)continue;
-   const width=label.getBoundingClientRect().width;
-   visible.push({marker,label,leader,center,width,left:Math.max(2,Math.min(rail.clientWidth-width-2,center-width/2))});
+   if(center>=0&&center<=viewportWidth)visible.push({label,leader,center});
+  }
+  for(const row of visible){
+   row.width=row.label.getBoundingClientRect().width;
+   row.left=Math.max(2,Math.min(viewportWidth-row.width-2,row.center-row.width/2));
   }
   visible.sort((a,b)=>a.center-b.center);
   let edge=2;
   for(const row of visible){row.left=Math.max(row.left,edge);edge=row.left+row.width+4;}
-  edge=rail.clientWidth-2;
+  edge=viewportWidth-2;
   for(const row of [...visible].reverse()){row.left=Math.min(row.left,edge-row.width);edge=row.left-4;}
   edge=2;
   for(const row of visible){
    // Dense histories keep every marker tappable; labels that cannot fit are disclosed on tap.
-   if(row.left<edge||row.left+row.width>rail.clientWidth-2)continue;
+   if(row.left<edge||row.left+row.width>viewportWidth-2)continue;
    const delta=row.left+row.width/2-row.center;
    row.label.style.visibility='visible';row.label.style.transform='translateX(calc(-50% + '+delta+'px))';edge=row.left+row.width+4;
    if(Math.abs(delta)>4){row.leader.hidden=false;row.leader.style.width=Math.hypot(delta,10)+'px';row.leader.style.transform='rotate('+Math.atan2(-10,delta)+'rad)';}
@@ -551,13 +561,18 @@ function showDailyDay(key,day){
  }
  function cacheRows(){return window.NowRecentUsage?.select(adaptedItems(),HISTORY.sessionUsage,{now})||[];}
  function setHTML(node,text){if(node&&node._usageHTML!==text){node.innerHTML=text;node._usageHTML=text;}}
+ let railScheduled=false;
  function render(){
+  // The swipe deck gives offscreen panels a width too. Keep collecting
+  // usage for Now, but let nowviewchange draw the calendar on entry.
+  if(window.NowViews?.current?.()!=='usage')return;
   if(window.NowSessionStorage?.active())return;
   host=$('usage');if(!host||rendering||!window.NowUsage)return;rendering=true;
   const scroll=window.NowViews?.scrollPosition?.('usage')??host.scrollTop,focus=document.activeElement;
   const focusKey=focus?.dataset.recentSession||focus?.dataset.allowanceProvider||focus?.dataset.availablePace;
   const focusType=focus?.dataset.recentSession?'recent-session':focus?.dataset.allowanceProvider?'allowance-provider':focus?.dataset.availablePace?'available-pace':'';
   now=Date.now();
+  renderedGroups.clear();
   try{
    if(!host.querySelector('.pu-shell')){
     host.innerHTML=`<div class="pu-shell"><section class="pu-current" aria-label="Current weekly allowances"><div class="flex items-center justify-between gap-3"><h2>Weekly allowances</h2><a href="#view=usage&report=session-storage" data-session-storage-entry class="inline-flex min-h-11 items-center gap-1 text-sm text-emerald-800">Session storage<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="size-4" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></div><div class="pu-accounts"></div></section>${NowUsage.workspace({timeline:rowChart()})}<div id="usage-recent-sessions"></div></div>`;
@@ -569,7 +584,10 @@ function showDailyDay(key,day){
    const footer=$('usage-calendar-footer');
    if(footer&&archiveSaved)footer.insertAdjacentHTML('beforeend','<p class="pu-saved">Saved history · '+esc(new Date(HISTORY.updatedAt).toLocaleString())+'</p>');
    if(focusType&&!focus.isConnected)[...host.querySelectorAll('[data-'+focusType+']')].find(node=>node.getAttribute('data-'+focusType)===focusKey)?.focus({preventScroll:true});
-   requestAnimationFrame(()=>mountHistoryRail());
+   if(!railScheduled){
+    railScheduled=true;
+    requestAnimationFrame(()=>{railScheduled=false;mountHistoryRail();});
+   }
    if(window.NowViews?.scrollTo)window.NowViews.scrollTo(scroll,'usage');else if(host.scrollTop!==scroll)host.scrollTop=scroll;
   }finally{rendering=false;}
  }
