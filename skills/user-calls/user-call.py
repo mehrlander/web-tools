@@ -100,6 +100,11 @@ except ImportError:
     def beside(_):
         return lambda key, /, **_: f"{key}: its words are in user-call-strings.csv, beside this script in mehrlander/web-tools."
 
+try:
+    import script_guide  # noqa: E402
+except ImportError:
+    script_guide = None  # fetched alone, as above
+
 wording = beside(__file__)
 
 
@@ -2365,6 +2370,8 @@ def main(argv):
             stream.reconfigure(encoding="utf-8", newline="\n")
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
+    if script_guide:
+        script_guide.answer(__file__, argv[1:])
     argv, at_store = flag(argv, "--store")
     if len(argv) < 2 or argv[1] not in COMMANDS:
         sys.exit(__doc__)

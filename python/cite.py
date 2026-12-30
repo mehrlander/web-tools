@@ -46,6 +46,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.append(str(ROOT / "skills" / "inquiries"))
 import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
+sys.path.append(str(ROOT / "skills" / "hooks"))
+try:
+    import script_guide  # noqa: E402
+except ImportError:
+    script_guide = None  # copied without skills/hooks, --help is argparse's
 
 
 def module():
@@ -229,13 +234,20 @@ def cite_proposition(ck, ident, as_json):
     print(json.dumps({"kind": "proposition", "text": md[1:md.index("](")], "url": url, "link": md}, ensure_ascii=False) if as_json else md)
 
 
-def main(argv=None):
+def parser():
     ap = argparse.ArgumentParser(description="Print the Markdown citation link for one cited thing.")
     ap.add_argument("kind", nargs="?")
     ap.add_argument("id", nargs="?")
     ap.add_argument("--text", help="link text for the caption form, in place of the glyph")
     ap.add_argument("--json", action="store_true", help="print kind, text, url and link as JSON")
     ap.add_argument("--list", action="store_true", help="print the kinds")
+    return ap
+
+
+def main(argv=None):
+    if script_guide:
+        script_guide.answer(__file__, argv)
+    ap = parser()
     args = ap.parse_args(argv)
     ck = module()
 

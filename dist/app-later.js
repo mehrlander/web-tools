@@ -10848,7 +10848,7 @@ function registerMapSkills() {\n\
         host.classList.replace('hidden', 'flex');\n\
       },\n\
       scriptGuideHtml(s){\n\
-        const does = s.rows.filter(r => r.name === 'does' && !r.required), facts = { run: 'Run it', prints: 'Prints', changes: 'Changes', refuses: 'Refuses' };\n\
+        const does = s.rows.filter(r => r.name === 'does' && !r.required), commands = does.filter(r => r.command !== '*'), facts = { run: 'Run it', prints: 'Prints', changes: 'Changes', refuses: 'Refuses' };\n\
         const part = (command) => {\n\
           const mine = s.rows.filter(r => r.command === command), args = mine.filter(r => r.required);\n\
           return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">`\n\
@@ -10859,8 +10859,8 @@ function registerMapSkills() {\n\
         return `<div data-script-guide=\"${esc(s.path)}\" class=\"flex min-w-0 flex-col gap-2 rounded-lg border border-base-300 p-3\">`\n\
           + `<a href=\"${esc(this.harnessBlob(addr))}\" target=\"_blank\" rel=\"noopener\" data-peek=\"${esc(addr)}\" class=\"self-start font-mono text-primary hover:underline\">${esc(s.path.split('/').pop())}</a>`\n\
           + `<p class=\"text-base\">${esc(does.find(r => r.command === '*')?.text || '')}</p>` + part('*')\n\
-          + `<div class=\"flex flex-col divide-y divide-base-200 border-t border-base-200\">` + does.filter(r => r.command !== '*').map(r =>\n\
-            `<details data-script-command=\"${esc(r.command)}\" class=\"group py-1.5\"><summary class=\"flex cursor-pointer list-none items-baseline gap-2\"><i class=\"ph ph-caret-right mt-1 shrink-0 self-start text-base-content/40 group-open:rotate-90\" aria-hidden=\"true\"></i><span class=\"shrink-0 font-mono text-sm font-semibold\">${esc(r.command)}</span><span class=\"min-w-0 text-base text-base-content/70 truncate group-open:whitespace-normal\">${esc(r.text)}</span></summary><div class=\"py-2 pl-6\">${part(r.command)}</div></details>`).join('') + '</div></div>';\n\
+          + (commands.length ? `<div class=\"flex flex-col divide-y divide-base-200 border-t border-base-200\">` + commands.map(r =>\n\
+            `<details data-script-command=\"${esc(r.command)}\" class=\"group py-1.5\"><summary class=\"flex cursor-pointer list-none items-baseline gap-2\"><i class=\"ph ph-caret-right mt-1 shrink-0 self-start text-base-content/40 group-open:rotate-90\" aria-hidden=\"true\"></i><span class=\"shrink-0 font-mono text-sm font-semibold\">${esc(r.command)}</span><span class=\"min-w-0 text-base text-base-content/70 truncate group-open:whitespace-normal\">${esc(r.text)}</span></summary><div class=\"py-2 pl-6\">${part(r.command)}</div></details>`).join('') + '</div>' : '') + '</div>';\n\
       },\n\
 \n\
 \n\

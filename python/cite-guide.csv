@@ -1,0 +1,10 @@
+command,name,required,text
+*,does,,"Prints the Markdown link a reply uses to cite one thing, such as a session, an inquiry, a pull request or a file."
+*,run,,From a web-tools checkout: python3 python/cite.py pr web-tools#12.
+*,kind,no,"What the thing is, by a name --list prints. Give it and an id, or --list."
+*,id,no,"The thing, in a form its kind takes. A session or turn also takes the session_ or cse_ id, or a standing session's name, where a web-tools-private checkout beside this one lists the session."
+*,--text,no,"The words of the link, in place of the glyph or name. For an inquiry or a user call, it is the name, set in italics after the glyph, and saves reading the record. A proposition takes none."
+*,--json,no,"Print the kind, text, address and link as JSON. With --list, print the kinds as JSON."
+*,--list,no,"Print each kind with an example of its id, and its glyph, the emoji its link shows in place of words."
+*,prints,,"The link, to paste into the reply as it stands. A warning on stderr says where a name could not be read, so the glyph stands alone, or came from a checkout and may be old."
+*,refuses,,"An unknown kind, an id in no form its kind takes, or a proposition it cannot read. It says why, with exit status 2."
