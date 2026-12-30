@@ -41,7 +41,7 @@ has been through something that returns a real boolean, and `!x` on a missing
 key is `true`, never undefined. A call WITH ARGUMENTS also ends the chain: the
 author wrote a function to answer this question and its return type is that
 function's contract, not a field that might not be there. Flagging those would
-have meant 12 findings instead of 12 and a great deal of noise from
+have meant a great deal of noise from
 `isStaging(row.repo, row.name)` and its kind.
 
 The fix is always the same: `!!`.
@@ -214,13 +214,19 @@ def main(argv):
     args = ap.parse_args(argv[1:])
     roots = args.roots or default_roots(DEFAULT_ROOTS)
 
-    found = []
+    gone = [r for r in args.roots if not os.path.exists(r)]
+    if gone:
+        print(f'bound-boolean-attrs: no such path: {", ".join(gone)}', file=sys.stderr)
+        return 2
+
+    found, read = [], 0
     for path in walk(roots):
         try:
             with open(path, encoding='utf-8', errors='replace') as fh:
                 text = fh.read()
         except OSError:
             continue
+        read += 1
         found.extend(scan_text(text, path))
 
     for path, line, attr, expr in sorted(found):
@@ -229,8 +235,11 @@ def main(argv):
         fix = f'!!{expr}' if len(split_top(expr)) == 1 else f'!!({expr})'
         print(f'{path}:{line}: :{attr}="{expr}" -> :{attr}="{fix}"')
 
+    if not read:
+        print(f'bound-boolean-attrs: read no files under {", ".join(roots)}', file=sys.stderr)
+        return 2
     if not found:
-        print('bound-boolean-attrs: none; every bound boolean attribute '
+        print(f'bound-boolean-attrs: none in {read} files; every bound boolean attribute '
               'resolves to a real boolean')
         return 0
 

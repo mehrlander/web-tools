@@ -35,11 +35,15 @@ DATED = re.compile(r"^(\d{4}-\d{2}-\d{2})-")
 
 
 def declarations(root):
-    """The research entries in root's .web-tools.json."""
+    """The research entries in root's .web-tools.json. One that does not parse
+    stops the check, which would otherwise pass over every registry."""
     try:
         entries = json.loads((root / ".web-tools.json").read_text(encoding="utf-8")).get("research") or []
-    except (OSError, ValueError, AttributeError):
+    except FileNotFoundError:
         return []
+    except (OSError, ValueError, AttributeError) as e:
+        print(f"probes: {root / '.web-tools.json'} could not be read: {e}", file=sys.stderr)
+        sys.exit(2)
     return entries if isinstance(entries, list) else []
 
 
@@ -101,6 +105,8 @@ def main():
         print(f"probes: wrote {reg}; declare the folder's README.md under research in .web-tools.json, kind probe")
         return
     failed, without = False, 0
+    if not (root / ".web-tools.json").exists():
+        print(f"probes: no .web-tools.json in {root}, so no folder is declared")
     for e in declarations(root):
         if isinstance(e, dict) and "lifecycle" in e and e["lifecycle"] not in LIFECYCLE:
             failed = True

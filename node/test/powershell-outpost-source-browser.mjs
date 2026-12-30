@@ -46,7 +46,7 @@ const fixture = { repo, revision, files, blobs: Object.fromEntries(Object.entrie
 // repo.js registers Alpine.data('repo'), as the app does; that name shadows the
 // view's repo inside the pane's x-data expression, which is how the 2026-09-25
 // break reached the app while this check stayed green.
-const scripts = ['kits/csv.js', 'kits/powershell-outpost.js', 'kits/sync-status.js', 'kits/text-diff.js', 'kits/repo-address.js', 'kits/github-links.js', 'kits/powershell-editor.js', 'kits/powershell-workspace.js', 'kits/powershell-language.js', 'kits/powershell-units.js', 'alpineComponents/repo.js', 'alpineComponents/powershell-file.js', 'alpineComponents/powershell-outpost-view.js'];
+const scripts = ['kits/csv.js', 'kits/panel-tip.js', 'kits/powershell-outpost.js', 'kits/sync-status.js', 'kits/text-diff.js', 'kits/repo-address.js', 'kits/github-links.js', 'kits/powershell-editor.js', 'kits/powershell-workspace.js', 'kits/powershell-language.js', 'kits/powershell-units.js', 'alpineComponents/repo.js', 'alpineComponents/powershell-file.js', 'alpineComponents/powershell-outpost-view.js'];
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>PowerShell outpost source pane verification</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
@@ -84,6 +84,10 @@ window.__app = { powershellOutpostItem: '', syncUrl() {}, goProject() {}, goStag
   pasteAnywhere() { this.pasted++; } };
 document.addEventListener('alpine:init', () => Alpine.store('browser',
   { repo: window.__fixture.repo, ref: 'main', defaultRef: 'main', gh: new window.GH({ repo: window.__fixture.repo, ref: 'main' }) }));
+// x-menu, as lib/alpine-bundle.js has it: this page starts Alpine alone.
+document.addEventListener('alpine:init', () => Alpine.directive('menu', (el, { modifiers }) => {
+  PanelTip.hold(el, () => el.parentElement.querySelector(':scope > button'), { align: modifiers.includes('end') ? 'end' : 'start' });
+}));
 </script>
 ${scripts.map(file => '<script defer src="/lib/' + file + '"></script>').join('\n')}
 <script defer src="/node_modules/alpinejs/dist/cdn.min.js"></script>

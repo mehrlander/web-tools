@@ -40,7 +40,7 @@ import path from 'node:path';
 import { readFile, appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
-import { serveRepo, guardAndRecord } from './net-harness.mjs';
+import { serveRepo, guardAndRecord, visit, numberOf } from './net-harness.mjs';
 import { endRender } from './api-tally.mjs';
 import { summarize, bootTable, frameStats } from './boot-stats.mjs';
 import { repoRoot } from '../repo-root.mjs';
@@ -90,7 +90,7 @@ async function loadOnce(browser, { origin, root = repoRoot }, page, query, cpu =
     tab.on('requestfinished', done);
     tab.on('requestfailed', done);
     const url = `${origin}/${page.split(path.sep).join('/')}${query ? '?' + query : ''}`;
-    await tab.goto(url, { waitUntil: 'load', timeout: 30000 });
+    await visit(tab, url, { waitUntil: 'load', timeout: 30000 });
     const start = Date.now();
     let capped = true;
     while (Date.now() - start < CAP) {
@@ -167,7 +167,7 @@ export async function timeBoots(pages, { runs = 3, reference = REFERENCE, refere
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const opt = name => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
-  const runs = +(opt('--runs') || 3), summaryFile = opt('--summary'), cpu = +(opt('--cpu') || 1), against = opt('--against');
+  const runs = numberOf('--runs', opt('--runs') ?? 3, 1), summaryFile = opt('--summary'), cpu = numberOf('--cpu', opt('--cpu') ?? 1, 1), against = opt('--against');
   // Against another checkout the pair is the comparison, so no reference page.
   const result = await timeBoots(args, { runs, cpu, against, ...(against ? { reference: null } : {}), log: m => console.error(m) });
   const md = bootTable(result.rows, result);

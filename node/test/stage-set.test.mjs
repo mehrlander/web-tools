@@ -157,6 +157,25 @@ test('a signed errand result pasted before the Stage was opened leads to its err
   finally { m.done(); data.errandFromStore = was; }
 });
 
+test('the errands heading opens and closes its list, and a card stands after the row it belongs to', async () => {
+  const root = window.document, was = data.errandsOpen;
+  data.errands = ['one', 'two', 'three'].map((id) => errand({ id, title: 'Errand ' + id }));
+  data.errandsOpen = false;
+  const fold = root.querySelector('[data-errands-fold]'), body = root.querySelector('[data-errands-body]');
+  const shut = () => /@max-\[42rem\]:hidden/.test(body.className);
+  await until(shut, 'a narrow stage showing the heading alone');
+  fold.click();
+  await until(() => !shut(), 'the list');
+  assert.equal(data.errandsOpen, true);
+  assert.equal(fold.getAttribute('aria-expanded'), 'true');
+  const rows = await until(() => { const all = [...body.querySelectorAll('[role=option]')]; return all.length === 3 && all; }, 'a row each');
+  rows[1].click();
+  await until(() => /Errand two/.test(body.querySelector('[data-part=detail]')?.textContent), 'its card');
+  const order = (e) => +e.style.order;
+  assert.ok(order(rows[1]) < order(body.querySelector('[data-part=detail]')) && order(body.querySelector('[data-part=detail]')) < order(rows[2]));
+  data.errands = []; data.errandsOpen = was;
+});
+
 test('files that would land on one path are not sent', async () => {
   store.stage = [{ repo: 'me/a', ref: '', path: 'x.md' }, { repo: 'me/b', ref: '', path: 'x.md' }];
   data.destSpec = 'me/dest:d';
@@ -301,6 +320,14 @@ test('the ?stage= form gives the paths the fragment form gives', () => {
   assert.equal(paths({ hash: '', search: '?' + spec }), 'x&y.md | c,d.md');
   assert.equal(paths({ hash: '#' + spec, search: '' }), 'x&y.md | c,d.md');
   assert.equal(paths({ hash: '', search: '?stage=me%2Fa%3Ax.md' }), 'x.md', 'and one a messenger encoded whole');
+});
+
+test('a ?stage= link reads the same encoded in part, and after the app has written its address', () => {
+  const read = (search) => window.StageLink.read({ hash: '', search }).items.map(window.StageLink.fmtItem).join(' | ');
+  assert.equal(read('?stage=me/a%40main:x.md;me%2Fb:y.md'), 'me/a@main:x.md | me/b:y.md');
+  assert.equal(read('?stage=me/a@claude%2Fx:docs/a.md'), 'me/a@claude/x:docs/a.md');
+  const written = window.UrlParams.text(new URLSearchParams('?view=stage&stage=me/a@main:x%26y.md,z.md;me/b:y.md'));
+  assert.equal(read(written), 'me/a@main:x&y.md | me/a@main:z.md | me/b:y.md', 'a reload opens the same files');
 });
 
 test('code is drawn at half its indentation and a document as it is', async () => {

@@ -111,3 +111,16 @@ test('notes already sent that cannot be read are said to be missing', async () =
   assert.match(said(el), /^Notes already sent are not shown: GitHub had a fault/);
   refuse = null;
 });
+
+test('notes already sent are shown on a page that has not loaded the notes kit', async (t) => {
+  const { Notes } = window, { load } = window.gh;
+  t.after(() => { window.Notes = Notes; window.gh.load = load; });
+  delete window.Notes;
+  const sent = { id: 'n9', at: TO, author: 'me', about: 'me/widget@main:docs/a.md', text: 'Sent before\n\nOn turn 96 of session ab12cd34 .' };
+  window.gh.load = async (p) => { if (p === 'kits/notes.js') window.Notes = { ...Notes, load: async () => [sent] }; };
+  runLib(window, 'lib/kits/turn-view.js');
+  answers({ commits: [] });
+  const el = card({ files: [doc('docs/a.md')] }, { n: 96 });
+  await until(() => /Sent before/.test(el.textContent) || said(el), 'the notes');
+  assert.equal(said(el), '');
+});

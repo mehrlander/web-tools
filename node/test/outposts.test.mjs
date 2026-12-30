@@ -6,8 +6,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, chmodSync, readdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -116,6 +116,30 @@ test('the hook waits for a manifest that has not appeared yet', () => {
     const r = hook(dir, folders(dir), { finish: { at: 4, text } });
     assert.deepEqual([r.status, r.waited], [0, 4]);
     assert.match(r.out, /1 upload differs from the plugin \(beta\)/);
+  });
+});
+
+test('a check that could not run says so, and a manifest caught half written is read once it is whole', () => {
+  withFixture((dir, put) => {
+    account(put);
+    assert.match(run(dir, ['--hook'], 'skill,want,twin\nalpha,on,alpha\n'),
+      /^Outpost check, claude\.ai account skills: could not run \(KeyError: 'name'\)\. Details: python3 /);
+    const text = readFileSync(path.join(dir, 'synced/manifest.json'), 'utf8');
+    put('synced/manifest.json', text.slice(0, 60));
+    put('declared.csv', decl(BASE));
+    const r = hook(dir, folders(dir), { finish: { at: 1, text } });
+    assert.deepEqual([r.status, r.waited], [0, 1]);
+    assert.match(r.out, /1 upload differs from the plugin \(beta\)/);
+    put('synced/manifest.json', text.slice(0, 60));
+    assert.match(run(dir, ['--hook', '--wait', '0']), /could not run \(JSONDecodeError: /);
+  });
+});
+
+test('by hand, an account with no skills and a declaration with no rows is said to be empty', () => {
+  withFixture((dir, put) => {
+    put('synced/manifest.json', '{"skills": []}');
+    put('plugin/x', '');
+    assert.match(run(dir, [], decl([]).trim() + '\n'), /\nno skills on the account$/);
   });
 });
 
@@ -284,5 +308,30 @@ test('the check tells a moved upstream from an unchanged one, and says less wher
     assert.match(out, /x\/b\s+studied\s+upstream moved since the pin \(bbbbbbbbbbbb → local\)/);
     assert.match(out, /x\/c\s+studied\s+upstream differs from the pinned copy \(no commit recorded/);
     assert.match(out, /x\/d\s+watching\s*$/m);
+  });
+});
+
+test('a pin is refused for a folder that is gone or has no commit, and an unreachable upstream has its own exit code', () => {
+  withFixture((dir, put) => {
+    put('up/skills/a/SKILL.md', 'a\n');
+    const reg = path.join(dir, 'reg.csv'), rows = 'id,author,upstream,status,pinned,digest,rationale,seen,ours,held\n' +
+      'x/a,X,x/up:skills/a,studied,,,r,2026-10-02,,\nx/z,X,x/up:skills/z,studied,,,r,2026-10-02,,\n';
+    writeFileSync(reg, rows);
+    const go = (...args) => spawnSync('python3', [UPSTREAM, '--registry', reg, ...args], { encoding: 'utf8' });
+    for (const [id, why] of [['x/z', /upstream folder is gone/], ['x/a', /no commit to record/]]) {
+      const r = go('--pin', id, '--write', '--from', 'x/up=' + path.join(dir, 'up'));
+      assert.equal(r.status, 1, id);
+      assert.match(r.stderr, why);
+    }
+    assert.equal(readFileSync(reg, 'utf8'), rows);
+    // A git that never answers from the network: the clone fails, and its folder goes with the run.
+    put('bin/git', '#!/bin/sh\necho "Cloning" >&2\necho "fatal: no such host" >&2\nexit 128\n');
+    chmodSync(path.join(dir, 'bin/git'), 0o755);
+    put('tmp/.keep', '');
+    const lost = spawnSync('python3', [UPSTREAM, '--registry', reg], { encoding: 'utf8',
+      env: { ...process.env, PATH: path.join(dir, 'bin') + ':' + process.env.PATH, TMPDIR: path.join(dir, 'tmp') } });
+    assert.equal(lost.status, 2, lost.stdout + lost.stderr);
+    assert.match(lost.stdout, /unreachable.*no such host/);
+    assert.deepEqual(readdirSync(path.join(dir, 'tmp')), ['.keep']);
   });
 });

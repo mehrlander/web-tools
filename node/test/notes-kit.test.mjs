@@ -84,14 +84,6 @@ test('several notes append as one write, and survive a write between the read an
   assert.equal(gh.S.puts, 2, 'one refused PUT and one that carried all three');
 });
 
-test('a note written between the read and the write survives the append', async () => {
-  const gh = registry({ interfere: () => gh.commit(gh.text() + JSON.stringify(note('a/b', 'theirs')) + '\n') });
-  gh.commit(JSON.stringify(note('a/b', 'mine')) + '\n');
-  const all = await N.append(gh, note('a/b', 'later'));
-  assert.deepEqual(all.map(n => n.text), ['mine', 'theirs', 'later']);
-  assert.equal(gh.S.puts, 2, 'the first PUT was refused and the second re-read');
-});
-
 test('a read served the copy this page just replaced is read as the copy it wrote', async () => {
   const gh = registry();
   await N.append(gh, note('a/b', 'one'));
@@ -277,4 +269,17 @@ test('a note may be a run note, the record a program run leaves, and no other ki
   assert.equal(N.make({ about: 'a/b:programs/x/README.md', text: 'Run of today.', author: 'me', kind: 'run' }).kind, 'run');
   assert.equal('kind' in note('a/b', 'plain'), false, 'a plain note carries no kind');
   assert.throws(() => N.make({ about: 'a/b', text: 'x', author: 'me', kind: 'chat' }), /kind/);
+});
+
+test('threading reads each note a few times, however many there are', () => {
+  let reads = 0;
+  const all = Array.from({ length: 600 }, (_, i) => {
+    const n = { id: 'n' + i, at: '2026-01-01T00:00:' + String(i).padStart(4, '0') + 'Z', author: 'a', text: 't' };
+    const about = i % 3 ? 'note:n' + (i - 1) : 'a/b@x';
+    return Object.defineProperty(n, 'about', { enumerable: true, get() { reads++; return about; } });
+  });
+  const ts = N.threads(all, () => true);
+  assert.equal(ts.length, 200);
+  assert.equal(ts[0].replies[0].replies[0].id, 'n599');
+  assert.ok(reads < all.length * 12, reads + ' reads of ' + all.length + ' notes');
 });

@@ -23,6 +23,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { writeCsv } from './registries-load.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 import { SHOT_REPO, pageShot } from './shot-store.mjs';
 
 // Fixed here so a regeneration cannot reorder the file.
@@ -131,6 +132,9 @@ const titleOf = src => (src.match(/<title>([^<]*)<\/title>/i)?.[1] ?? '').trim()
 // a promise it cannot keep. Listed by path rather than sniffed, since "has a
 // location.replace" would also catch a real page that routes on boot.
 const SKIP = new Set(['show-repo/show-repo.html']);
+// A stub the index and pages.csv leave out while pages/README.md, whose rows
+// change only with the owner's approval, still lists it.
+const README_ONLY = new Set(['data-view.html']);
 
 // Read title once per page; carry the metadata both outputs need. Each entry's
 // `rel` is its virtual path (grouping/thumb key); href/viewUrl/codeUrl resolve
@@ -214,7 +218,7 @@ function buildGroups() {
   });
   const groupsMap = new Map();
   for (const m of meta) {
-    if (m.rel === 'index.html') continue;
+    if (m.rel === 'index.html' || README_ONLY.has(m.rel)) continue;
     const dir = path.dirname(m.rel) === '.' ? '' : path.dirname(m.rel);
     (groupsMap.get(dir) ?? groupsMap.set(dir, []).get(dir)).push(toItem(m));
   }
@@ -247,13 +251,24 @@ function buildHtml() {
   // alpine-bundle.js loads Alpine itself, after fab.js has registered, so the
   // FAB's alpine:init listener is never missed.
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to main.
-  await import('https://${REPO.split('/')[0]}.github.io/${REPO.split('/')[1]}/lib/entry.js');
-  await gh.load('alpineComponents/fab.js');
-  await gh.load('alpine-bundle.js');
+  try {
+    await import('https://${REPO.split('/')[0]}.github.io/${REPO.split('/')[1]}/lib/entry.js');
+    await gh.load('kits/page-thumbs.js');
+    await gh.load('alpineComponents/fab.js');
+    await gh.load('alpine-bundle.js');
+  } catch (e) {
+    const boot = document.getElementById('boot');
+    if (boot) boot.textContent = 'This page did not start. ' + (e?.message || e);
+    throw e;
+  }
 </script>
 <style>[x-cloak]{display:none!important}</style>
 </head>
 <body class="bg-base-100 text-base-content min-h-screen">
+
+<!-- Outside what is hidden until Alpine starts, and taken away by init(): the page
+     is loading, or did not start. -->
+<p id="boot" class="p-6 text-base text-base-content/60">Loading…</p>
 
 <div class="max-w-6xl mx-auto px-4 py-10" x-data="index()" x-cloak>
 
@@ -298,7 +313,8 @@ function buildHtml() {
   </div>
 
   <p x-show="!filteredGroups.length" class="text-base-content/40 text-sm">
-    No pages match<span x-show="q"> “<span x-text="q"></span>”</span>.
+    No pages match<span x-show="q"> “<span x-text="q"></span>”</span> here.
+    <button x-show="elsewhere" class="link link-primary" @click="filter='all'" x-text="elsewhere + ' in other folders'"></button>
   </p>
 
   <template x-for="g in filteredGroups" :key="g.label">
@@ -319,7 +335,7 @@ function buildHtml() {
             </template>
             <div x-show="!p.img"
                  class="w-full h-full flex items-center justify-center text-base-content/30 text-xs gap-1">
-              <i class="ph ph-image-broken"></i> no screenshot
+              <i class="ph" :class="FACE[p.shotWhy][0]"></i><span x-text="FACE[p.shotWhy][1]"></span>
             </div>
           </a>
           <template x-if="p.view==='live'">
@@ -376,19 +392,21 @@ function index(){
   const PAGE_GROUPS = ${JSON.stringify(groups, null, 2).replace(/</g, '\\u003c')};
   // The shots are kept in ${SHOT_REPO} (node/build/shot-store.mjs), since a
   // page can show private data. A card reads its own as it nears the viewport,
-  // with the viewer's token; with no token, or no shot, it keeps its placeholder.
-  // The client stays outside Alpine's reactive state, which would wrap it.
-  let store = null;
+  // with the viewer's token (kits/page-thumbs.js), and says why it has none.
   return {
+    FACE: window.PageThumbs.FACE,
     filter: 'main',
     q: '',
     groups: PAGE_GROUPS.map(g => ({
       ...g,
-      items: g.items.map(p => ({ ...p, view: 'shot', source: '', img: '' })),
+      items: g.items.map(p => ({ ...p, view: 'shot', source: '', img: '', asked: 0,
+        shotWhy: !p.thumb ? 'none' : window.GH.token() ? 'loading' : 'token' })),
     })),
     // Boot from the URL (?filter=<chip>&q=<text>) and mirror changes back into
     // it, so a filtered view is a shareable deep link.
     init(){
+      document.getElementById('boot')?.remove();
+      this.$nextTick(() => window.__loadReady?.('pages index', 'content'));
       const p = new URLSearchParams(location.search);
       const f = p.get('filter');
       if (f && (f === 'all' || this.groups.some(g => g.top === f))) this.filter = f;
@@ -426,6 +444,11 @@ function index(){
       if (this.filter === 'all') return this.groups.filter(g => g.items.length);
       return this.groups.filter(g => g.top === this.filter && g.items.length);
     },
+    // How many pages of any folder the search finds, for when the one selected has none.
+    get elsewhere(){
+      const hit = window.hasWords(this.q);
+      return this.filter === 'all' ? 0 : this.groups.reduce((n, g) => n + g.items.filter(p => hit(p.label, p.title, p.note)).length, 0);
+    },
     // The selected location narrowed by the name/title search; empty groups drop out.
     get filteredGroups(){
       const hit = window.hasWords(this.q);
@@ -434,7 +457,7 @@ function index(){
         .filter(g => g.items.length);
     },
     watchShot(el, p){
-      if (p.img || !p.thumb || !window.GH?.token()) return;
+      if (p.img || p.shotWhy === 'none' || p.shotWhy === 'token') return;
       const io = new IntersectionObserver((seen) => {
         if (!seen.some(e => e.isIntersecting)) return;
         io.disconnect();
@@ -442,19 +465,35 @@ function index(){
       }, { rootMargin: '600px' });
       io.observe(el);
     },
+    // A card is drawn anew at each change of folder or search, so one whose read
+    // failed is asked for again only a minute on, and not while the hour is spent.
     async loadShot(p){
+      if (p.img || Date.now() - p.asked < 60000) return;
+      if (window.__ghRateWait?.() > 0) { p.shotWhy = 'failed'; return; }
+      p.asked = Date.now();
+      p.shotWhy = 'loading';
       try {
-        store ||= new window.GH({ token: window.GH.token(), repo: '${SHOT_REPO}', ref: 'main' });
-        const d = await store.req('contents/' + p.thumb + '?ref=main');
-        if (d && d.content) p.img = 'data:image/png;base64,' + d.content.replace(/\\s/g, '');
-      } catch { /* no shot: the card keeps its placeholder */ }
+        p.img = await window.GH.job('Page screenshots', 'arrival', async () => {
+          if (!window.UserCalls) await window.gh.load('kits/user-calls.js');   // the store page-thumbs.js keeps them in
+          return window.PageThumbs.src(p.thumb);
+        });
+        if (!p.img) p.shotWhy = 'none';
+      } catch (e) { p.shotWhy = 'failed'; window.__note?.(e, { where: 'pages/index.html', why: 'A page card has no screenshot' }); }
     },
     async show(p, v){
       p.view = v;
-      if (v === 'html' && !p.source){
-        p.source = 'Loading…';
-        try { p.source = await (await fetch(p.href)).text(); }
-        catch(e){ p.source = '// failed to load source: ' + e; }
+      if (v !== 'html' || p.sourceRead) return;
+      p.source = 'Loading…';
+      try {
+        p.source = await window.GH.job('Page source', 'tap', async () => {
+          const r = await fetch(p.href);
+          if (!r.ok) throw new Error('answered HTTP ' + r.status);
+          return r.text();
+        });
+        p.sourceRead = true;
+      } catch (e) {
+        p.source = 'The source could not be read: ' + (e?.message || e) + '. Tap it again to try once more.';
+        window.__note?.(e, { where: 'pages/index.html', why: 'The source of a page is not shown' });
       }
     },
   };
@@ -485,15 +524,15 @@ const csvText = writeCsv(cards, PAGE_COLS);
 const outputs = [[mdPath, md], [htmlPath, html], [csvPath, csvText]];
 
 if (process.argv.includes('--check')) {
-  let stale = false;
+  const stale = [];
   for (const [p, want] of outputs) {
     const cur = await readFile(p, 'utf8').catch(() => '');
-    if (cur !== want) {
-      console.error(`pages-index: ${path.relative(repoRoot, p)} is stale — run \`npm run pages-index\`.`);
-      stale = true;
-    }
+    if (cur !== want) stale.push(path.relative(repoRoot, p));
   }
-  if (stale) process.exit(1);
+  if (stale.length) {
+    console.error(behind(stale));
+    process.exit(1);
+  }
   console.log('pages-index: pages/README.md and pages/index.html are up to date.');
 } else {
   for (const [p, want] of outputs) await writeFile(p, want);

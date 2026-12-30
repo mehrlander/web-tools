@@ -18,7 +18,9 @@ ones.
   orphan            shares no history with main, as a store branch such as
                     web-tools-private's `background` does by design; listed by
                     name, not read for residue.
-  novel             the rest. Its residue is the added lines main's copy lacks.
+  novel             the rest. Its residue is the added lines main's copy lacks; a
+                    branch whose work is taking away has none, and is listed
+                    with the lines main still holds.
 
 merged-tip and closed-tip need each pull request's head commit, which the cache
 does not hold. A merge-commit repo's merged tips read as ancestor anyway; the
@@ -59,16 +61,30 @@ def git(co, *a):
 COMMON_BASENAME = 3
 
 
+def shown(co, spec):
+    return [l for l in git(co, "show", spec).splitlines() if l.strip()]
+
+
+def moved(co, ref, path, main_files):
+    """Whether main holds the file `path` under another folder: most of its lines
+    are in a file of that name there. The name alone proves nothing."""
+    ours = shown(co, f"{ref}:{path}")
+    name = os.path.basename(path)
+    return any(2 * sum(l in theirs for l in ours) > len(ours) for p in main_files if os.path.basename(p) == name
+               for theirs in [set(shown(co, f"origin/main:{p}"))])
+
+
 def classify(co, ref, main_files, main_blobs, basenames):
     mb = git(co, "merge-base", ref, "origin/main").strip()
     if not mb:
         return "orphan", {}
-    novel, residue = [], 0
+    novel, residue, taken = [], 0, 0
     fields = iter(git(co, "diff", "--name-status", "-z", "--no-renames", mb, ref).split("\0")[:-1])
     for st, path in zip(fields, fields):
         if st.startswith("D"):
             if path in main_files:
                 novel.append(path)          # the branch deleted what main keeps
+                taken += len(shown(co, f"origin/main:{path}")) or 1
             continue
         blob = git(co, "rev-parse", f"{ref}:{path}").strip()
         if path in main_files:
@@ -79,20 +95,24 @@ def classify(co, ref, main_files, main_blobs, basenames):
                 continue                    # main held these bytes since, then moved on
         elif blob in main_blobs:
             continue                        # landed: main holds these bytes at another path
-        elif 0 < basenames[os.path.basename(path)] < COMMON_BASENAME:
-            continue                        # moved: a lead, not a proof (stranded-triage.py)
-        elif git(co, "log", "origin/main", "--diff-filter=D", "--format=%H", "-1", "--", path).strip():
-            continue                        # retired on main
+        elif 0 < basenames[os.path.basename(path)] < COMMON_BASENAME and moved(co, ref, path, main_files):
+            continue
+        elif git(co, "log", f"{mb}..origin/main", "--diff-filter=D", "--format=%H", "-1", "--", path).strip():
+            continue                        # retired on main since the branch left it
         novel.append(path)
-        added = [l[1:] for l in git(co, "diff", "-U0", mb, ref, "--", path).splitlines()
-                 if l.startswith("+") and not l.startswith("+++")]
-        have = set(git(co, "show", f"origin/main:{path}").splitlines()) if path in main_files else set()
-        residue += sum(1 for l in added if l.strip() and l not in have)
+        diff = [l for l in git(co, "diff", "-U0", mb, ref, "--", path).splitlines()
+                if l[1:].strip() and not l.startswith(("+++", "---"))]
+        have = set(shown(co, f"origin/main:{path}")) if path in main_files else set()
+        added, cut = ([l[1:] for l in diff if l[0] == c] for c in "+-")
+        residue += sum(l not in have for l in added)
+        # A path cut down more than it was added to, where main keeps most of what was cut.
+        still = sum(l in have for l in cut)
+        taken += still if len(cut) > len(added) and 2 * still > len(cut) else 0
     if not novel:
         return "content-settled", {}
-    if not residue and all(p in main_files for p in novel):
+    if not residue and not taken and all(p in main_files for p in novel):
         return "residue-free", {}
-    return "novel", {"residue": residue, "paths": novel}
+    return "novel", {"residue": residue, "paths": novel, **({"taken": taken} if taken else {})}
 
 
 def main(argv):
@@ -102,10 +122,11 @@ def main(argv):
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     store_repo, store = note.find_store(a.store)
-    act = {}
-    raw = git(store_repo, "show", "origin/main:state/activity.json")
-    if raw:
-        act = json.loads(raw).get("repos") or {}
+    act = findings.activity(store_repo)
+    if act is None:
+        act = {}
+        print("branches.py: open pull requests unknown: state/activity.json could not be read, "
+              "so a branch under review is listed as novel", file=sys.stderr)
     out = []
     for repo, co in sorted(findings.checkouts(store_repo).items()):
         if a.repo and repo != a.repo:
@@ -153,6 +174,7 @@ def main(argv):
         print(repo, "  ".join(f"{k} {v}" for k, v in sorted(c.items())))
     for r in sorted((r for r in out if r["class"] in ("novel", "orphan")), key=lambda r: (r["class"], r["repo"], r["day"])):
         tail = f"  {r.get('residue', 0)} lines in {len(r.get('paths', []))} path(s)" if r["class"] == "novel" else ""
+        tail += f", {r['taken']} taken away that main keeps" if r.get("taken") else ""
         tail += (f"  [reassess {r['covered']}: pushed {r['moved'][:10]}]" if r.get("moved")
                  else f"  [covered by {r['covered']}]" if r.get("covered") else "")
         print(f"{r['class']:6} {r['repo']}@{r['branch']}  {r['day']}{tail}")

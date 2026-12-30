@@ -21,9 +21,9 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { writeCsv } from './registries-load.mjs';
+import { behind } from './commit-rules.mjs';
 
 export const FAB = 'lib/alpineComponents/fab.js';
 export const OUT = 'docs/floor-anatomy.csv';
@@ -86,14 +86,14 @@ export function deriveRows(root = repoRoot) {
   return rows;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const file = path.join(repoRoot, OUT);
   const rows = deriveRows();
   const bytes = writeCsv(rows, COLS);
   if (process.argv.includes('--check')) {
     let current = null;
     try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
-    if (current !== bytes) { console.error(OUT + ' is behind ' + FAB + '; run: npm run floor-anatomy'); process.exit(1); }
+    if (current !== bytes) { console.error(behind(OUT)); process.exit(1); }
     process.exit(0);
   }
   writeFileSync(file, bytes);

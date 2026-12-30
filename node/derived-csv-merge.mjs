@@ -5,8 +5,9 @@
 //   node node/derived-csv-merge.mjs <base> <ours> <theirs> <path>
 //
 // Git calls it with %O %A %B %P and reads the result back out of <ours>. Exit 0
-// means resolved; any non-zero exit leaves git to report a normal conflict,
-// which is this file's answer to everything it does not fully understand.
+// means resolved; any other exit is a conflict, which is this file's answer to
+// everything it does not fully understand. Git then keeps <ours> as the driver
+// left it, so a refusal first writes both sides and the conflict markers there.
 //
 // Rows are matched on the key column docs/registries.csv declares, and each
 // side's new rows are kept. A cell is merged three ways: one side changed it,
@@ -23,17 +24,29 @@
 // in git config and config is not cloned. GitHub runs no driver. Without it a
 // merge reports an ordinary conflict, resolved by hand.
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseCsv, writeCsv } from './build/registries-load.mjs';
 import { repoRoot } from './repo-root.mjs';
 
+const [basePath, oursPath, theirsPath, filePath] = process.argv.slice(2);
 
 // Exit 1 is not a failure of this script, it is its considered answer: hand the
 // file back to git as a normal conflict. Every unknown shape lands here.
-const bail = (why) => { console.error(`derived-csv-merge: ${why}; leaving a normal conflict`); process.exit(1); };
+const bail = (why) => {
+  if (theirsPath) {
+    const ours = readFileSync(oursPath);
+    const mark = () => spawnSync('git', ['merge-file', '-L', 'ours', '-L', 'base', '-L', 'theirs', oursPath, basePath, theirsPath]).status;
+    // The lines can join where the rows cannot: a key each side added in its own
+    // place. With an empty base, git's own temporary file, they conflict.
+    if (mark() === 0) { writeFileSync(oursPath, ours); writeFileSync(basePath, ''); mark(); }
+  }
+  console.error(`derived-csv-merge: ${why}; leaving a normal conflict`);
+  process.exit(1);
+};
+process.on('uncaughtException', (e) => bail(e.message));
 
-const [basePath, oursPath, theirsPath, filePath] = process.argv.slice(2);
 if (!basePath || !oursPath || !theirsPath || !filePath) bail('expected <base> <ours> <theirs> <path>');
 
 // Which registry is this, and what does it declare?

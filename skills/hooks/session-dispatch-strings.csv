@@ -1,0 +1,5 @@
+key,when,text
+twice,"a session's start, for a checkout whose settings.json declares SessionStart and that has session-*.sh files","[{name}] .claude/settings.json still declares SessionStart, and session-*.sh files exist. Those run twice when {name} is the project root. Drop the SessionStart block; this dispatcher owns them now."
+none,"a session's start, for a checkout whose settings.json declares SessionStart and that has no session-*.sh file","[{name}] .claude/settings.json declares SessionStart, but no .claude/hooks/session-*.sh exists, so none of {name}'s session work ran here. Give each entry its own session-*.sh file to make it discoverable from any project root."
+cut_assume,"the end of the warning that the start's output was cut, its first line","Whatever a session-start script was meant to tell you, assume it did not. Run"
+cut_run,the line after cut_assume,"/portable:default for the conventions, and shrink the script named above."

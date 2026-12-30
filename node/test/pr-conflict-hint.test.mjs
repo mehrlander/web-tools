@@ -105,6 +105,24 @@ test('within the interval a branch is not asked about again', () => {
   assert.equal(s.calls().filter((c) => c.endsWith('/pulls/42')).length, 1);
 });
 
+test('a read that gave no answer is tried again after a minute, not after five', () => {
+  const env = { PR_CONFLICT_HINT_INTERVAL: '300' };
+  for (const answer of [{ number: 42, state: 'unknown', sha: SHA }, { number: 42 }]) {
+    const s = setup();
+    assert.equal(s.run(answer, env), '');
+    const asked = s.calls().length;
+    s.run({ number: 42, state: 'dirty', sha: SHA }, env);
+    assert.equal(s.calls().length, asked, 'the next prompt does not wait on it again');
+    execFileSync('sh', ['-c', `for f in '${s.dir}'/pr-conflict-hint/*.polled; do touch -d "@$(($(stat -c %Y "$f") - 61))" "$f"; done`]);
+    assert.match(s.run({ number: 42, state: 'dirty', sha: SHA }, env), /conflicts with its base/);
+    s.run({ number: 42, state: 'dirty', sha: SHA }, env);
+    const settled = s.calls().length;
+    execFileSync('sh', ['-c', `for f in '${s.dir}'/pr-conflict-hint/*.polled; do touch -d "@$(($(stat -c %Y "$f") - 61))" "$f"; done`]);
+    s.run({ number: 42, state: 'dirty', sha: SHA }, env);
+    assert.equal(s.calls().length, settled, 'an answer holds for the whole interval');
+  }
+});
+
 test('a failing gh or a garbled payload never fails a turn', () => {
   const s = setup();
   assert.equal(s.run({ number: 5, state: 'dirty', sha: SHA }, { GH_STUB: path.join(s.dir, 'missing.json') }), '');

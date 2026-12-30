@@ -152,7 +152,7 @@ test('the first visit lists the store in one call and reads each file once, as a
 
 test('five pills, Spend open: each pane is a look anchor whose opener is its pill', () => {
   const tabs = $$('[role="tab"]');
-  assert.deepEqual(tabs.map((t) => t.textContent.trim()), ['Spend', 'Calls', 'Re-loads', 'Continue', 'Compactions']);
+  assert.deepEqual(tabs.map((t) => t.textContent.trim()), ['Spend', 'Per prompt', 'Re-loads', 'Next message', 'Compactions']);
   assert.deepEqual(tabs.map((t) => t.getAttribute('aria-selected')), ['true', 'false', 'false', 'false', 'false']);
   for (const key of ['spend', 'calls', 'reloads', 'continue', 'compactions']) {
     const pane = $(`[data-at="usage-${key}"]`);
@@ -163,43 +163,35 @@ test('five pills, Spend open: each pane is a look anchor whose opener is its pil
   assert.ok($('[data-pattern="figure"]'));
 });
 
-test('the five pills hold still: five equal columns of icons in a narrow pane, each named, and no choice moves one', async () => {
+test('the five pills carry their words at every width, in a strip that scrolls, and no choice changes one\'s shape', async () => {
   const strip = $('[data-slot="frame:subtabs"]');
   const tabs = $$('[role="tab"]');
-  assert.match(strip.className, /(?:^|\s)grid(?:\s|$)/);
-  assert.match(strip.className, /(?:^|\s)grid-cols-5(?:\s|$)/, 'five columns, one a pill, all on screen at once');
-  assert.match(strip.className, /(?:^|\s)shrink-0(?:\s|$)/, 'and the strip is never squeezed');
-  assert.doesNotMatch(strip.className, /overflow-x|flex-wrap|scrollbar/, 'nothing in it scrolls or wraps');
+  assert.match(strip.className, /overflow-x-auto/, 'a narrow pane scrolls the strip');
   for (const [i, t] of tabs.entries()) {
     const p = window.TokenUsage.PANES[i];
     assert.equal(t.getAttribute('aria-label'), p.label, 'its accessible name, where the icon stands alone');
     assert.equal(t.getAttribute('data-title-tip'), p.tip);
     assert.ok(p.tip.startsWith(p.label + ': '), 'the tip leads with the name');
-    assert.match(t.className, /(?:^|\s)w-10(?:\s|$)/, 'a fixed width in a narrow pane, whatever its name');
+    assert.match(t.className, /(?:^|\s)shrink-0(?:\s|$)/);
     assert.match(t.className, /(?:^|\s)h-9(?:\s|$)/);
     const icon = t.querySelector('i.ph');
     assert.ok(icon && !/hidden/.test(icon.className), p.label + ': its icon shows at every width');
-    assert.match(t.querySelector('span').className, /^hidden @2xl:inline$/, 'its name shows from 42rem');
+    assert.equal(t.querySelector('span').className, '', 'its name shows at every width');
   }
   // What a choice changes on a pill is its colour and its shadow: nothing
   // that has a size.
   const shape = (t) => t.className.split(/\s+/).filter((c) => !['bg-base-100', 'text-primary', 'shadow-sm', 'text-base-content/60', 'hover:text-base-content'].includes(c)).sort().join(' ');
   const names = tabs.map((t) => t.textContent);
-  const open = $('[data-usage-open]');
-  assert.match(open.className, /(?:^|\s)w-28(?:\s|$)/, 'the open reading\'s name has the widest name\'s room');
-  assert.match(open.className, /(?:^|\s)shrink-0(?:\s|$)/);
-  assert.match(open.className, /@2xl:hidden/, 'and goes where the pills carry their own');
   // A strip that did scroll would be wider than its box: nothing reads that.
   Object.defineProperty(strip, 'scrollWidth', { value: 500, configurable: true });
   Object.defineProperty(strip, 'clientWidth', { value: 300, configurable: true });
   moved();
-  for (const [i, key] of ['calls', 'reloads', 'continue', 'compactions', 'spend'].entries()) {
+  for (const key of ['calls', 'reloads', 'continue', 'compactions', 'spend']) {
     await show(key);
     assert.deepEqual(moved(), [], key + ': choosing it scrolls nothing and goes nowhere');
     assert.deepEqual(tabs.map((t) => t.getAttribute('aria-selected') === 'true'), tabs.map((t) => t.getAttribute('data-at') === 'usage-tab-' + key));
     assert.equal(new Set(tabs.map(shape)).size, 1, key + ': the chosen pill has the shape of the others');
     assert.deepEqual(tabs.map((t) => t.textContent), names, key + ': no pill gains or loses a word');
-    assert.equal(open.textContent, window.TokenUsage.PANES[(i + 1) % 5].label, 'the name beside the strip is the open reading\'s');
   }
   delete strip.scrollWidth; delete strip.clientWidth;
 });
@@ -223,21 +215,20 @@ test('what arrives later has its room: the reading line holds the progress and t
     'the host is as tall as the chart at either width');
 });
 
-test('Spend: one bar of four named parts, then a one-line row per session with the same four on one scale', () => {
+test('Spend: one bar of four named parts, then a one-line row per session with its own split', () => {
   const pane = $('[data-at="usage-spend"]');
   const legend = [...pane.querySelectorAll('span[data-usage-part]')].filter((x) => x.textContent.trim());
-  assert.deepEqual(legend.map(text), ['Reads $7.10 17%', 'Re-loads $13.28 33%', 'Writes $14.80 36%', 'Output $5.42 13%'], 'a label is one word');
+  assert.deepEqual(legend.map(text), ['Reads $7.10 17%', 'Re-loads $13.28 33%', 'Cache writes $14.80 36%', 'Output $5.42 13%']);
   assert.deepEqual(legend.map((x) => x.querySelector('[data-title-tip]').getAttribute('data-title-tip').split(':')[0]),
-    ['Context reads', 'Idle re-loads', 'Other cache writes', 'What the model wrote'], 'and its tip says the rest');
-  assert.match(text(pane), /total \$40\.60/);
+    ['Context reads', 'Re-loads', 'Other cache writes', 'What the model wrote'], 'and its tip says the rest');
+  assert.match(text(pane), /at API prices \$40\.60/);
   const total = widths(pane.querySelector('[role="img"]'));
   assert.equal(total.length, 4);
   assert.ok(Math.abs(total.reduce((a, b) => a + b, 0) - 100) < 0.05, 'the four parts fill the bar');
   const rows = [...pane.querySelectorAll('[data-usage-session]')];
   assert.deepEqual(rows.map((x) => x.getAttribute('data-usage-session')),
     ['2026-11-02-bbbb0002', '2026-11-01-aaaa0001', '2026-10-20-cccc0003', '2026-11-03-eeee0005'], 'dearest first; the unpriced session has no row');
-  assert.ok(Math.abs(widths(rows[0]).reduce((a, b) => a + b, 0) - 100) < 0.05, 'the dearest session fills the scale');
-  assert.ok(Math.abs(widths(rows[1]).reduce((a, b) => a + b, 0) - 100 * 11.104 / 26.28) < 0.05, 'the next is on the same scale');
+  for (const row of rows) assert.ok(Math.abs(widths(row).reduce((a, b) => a + b, 0) - 100) < 0.05, 'each bar is that session\'s own split');
   assert.match(text(rows[1]), new RegExp('^' + rx(dayOf('2026-11-01')) + ' A titled session 3 prompts 1 re-load \\$11\\.10$'), 'named by the sessions index');
   assert.match(text(rows[0]), new RegExp('^' + rx(dayOf('2026-11-02')) + ' A made-up session on the dearer model.* 2 prompts 2 re-loads \\$26\\.28$'), 'else by what it was first asked');
   assert.match(text(rows[3]), new RegExp('^' + rx(dayOf('2026-11-03')) + ' eeee0005 0 prompts 1 re-load \\$1\\.50$'), 'else by its short id');
@@ -256,7 +247,7 @@ test('Spend: one bar of four named parts, then a one-line row per session with t
   // at $8; the other 650k of writes at $8; 65k of output at $20. Four prompts,
   // one of which drew no call.
   assert.equal(rows[1].querySelector('[data-usage-part]').parentElement.getAttribute('data-title-tip'),
-    'Reads $2.60 · Re-loads $2.00 · Writes $5.20 · Output $1.30 · 3 prompts · 1 re-load', 'the short bar gives its four parts, and the counts, in its tip');
+    'Reads $2.60 · Re-loads $2.00 · Cache writes $5.20 · Output $1.30 · 3 prompts · 1 re-load', 'the short bar gives its four parts, and the counts, in its tip');
   assert.equal(rows[0].querySelector('a[data-usage-out]').getAttribute('href'), '?view=sessions&item=bbbb0002&itemtab=cost');
   assert.match(text(pane), /No price: claude-haiku-4-5 \(1 session\)/);
   assert.match(pane.querySelector('[data-usage-part="read"]').className, /bg-\[#2a78d6\]/, 'the chart\'s blue');
@@ -330,7 +321,7 @@ test('a tap on a session\'s row goes nowhere: it marks the row where it stands, 
   const out = rows[1].querySelector('a[data-usage-out]');
   assert.equal(out.getAttribute('aria-label'), 'Open the session\'s Cost tab');
   assert.equal(out.getAttribute('data-title-tip'), 'Open the session\'s Cost tab');
-  assert.ok(out.querySelector('i.ph-arrow-up-right'));
+  assert.ok(out.querySelector('i.ph-arrow-right'));
   assert.equal(out.previousElementSibling.textContent, 'A titled session', 'it follows the name');
   const click = tap(out.querySelector('i'));
   assert.equal(click.defaultPrevented, true);
@@ -339,6 +330,18 @@ test('a tap on a session\'s row goes nowhere: it marks the row where it stands, 
   assert.deepEqual(moved(), ['session aaaa0001']);
   tap(out, { ctrlKey: true });
   assert.deepEqual(moved(), ['link ?view=sessions&item=aaaa0001&itemtab=cost'], 'a modified click is the browser\'s, to open in a new tab');
+});
+
+test('the period narrows every reading, and All is the first view', async () => {
+  const total = data.r.spend.total;
+  assert.equal($('[data-at="usage-days-all"]').getAttribute('aria-pressed'), 'true');
+  $('[data-at="usage-days-7"]').click();
+  await settle();
+  assert.equal(data.r.sessions.length, 4, 'the session of Oct 20 is out');
+  assert.ok(data.r.spend.total < total);
+  $('[data-at="usage-days-all"]').click();
+  await settle();
+  assert.equal(data.r.spend.total, total);
 });
 
 test('Calls: a one-line row per bin, the share of prompts over the share of calls on one scale', async () => {
@@ -395,7 +398,7 @@ test('Re-loads: a one-line row per ender, the dearest first, its bar the dollars
     'Unlisted 1 $1.60']);
   const head = rows[0].previousElementSibling.previousElementSibling;
   assert.equal(text(head), 'ended by re-loads gap', 'the columns are named once, so a row carries figures alone');
-  assert.equal(head.querySelector('[data-title-tip]').getAttribute('data-title-tip'), 'Median idle gap before the re-load');
+  assert.equal(head.querySelector('[data-title-tip]').getAttribute('data-title-tip'), 'Median gap before the re-load');
   for (const row of rows) {
     assert.equal(tracks(head), tracks(row));
     assert.equal(cells(row).length, tracks(row), 'one line: the ender, the count, the gap, the bar, the figure');
@@ -421,10 +424,10 @@ test('Continue: one line a session, an orange bar where lapsed; where warm a gre
   assert.deepEqual(chips.map(text), ['All 5', 'Warm 1', 'Lapsed 4'], 'each chip counts the rows it narrows to');
   const rows = () => [...pane.querySelectorAll('[data-usage-session]')];
   assert.deepEqual(rows().map((a) => a.getAttribute('data-usage-session').slice(11)), ['aaaa0001', 'cccc0003', 'eeee0005', 'bbbb0002', 'dddd0004']);
-  assert.match(text(rows()[0]), /^2d A titled session 400k \$3\.20$/, 'how long idle, the name, the context\'s size, the figure');
+  assert.match(text(rows()[0]), /^2d A titled session 400k 400k \$3\.20$/, 'how long idle, the name, the context\'s size after it and, for a narrow pane, under the bar, the figure');
   assert.match(rows()[0].querySelector('span[style]').className, /bg-\[#eb6834\]/);
   const warm = rows()[3];
-  assert.match(text(warm), /^15m A made-up session on the dearer model.* 500k \$0\.10 45 min → \$8\.00$/);
+  assert.match(text(warm), /^15m A made-up session on the dearer model.* 500k 500k \$0\.10 45 min → \$8\.00$/);
   const bars = warm.querySelectorAll('span[style]');
   assert.equal(bars.length, 2);
   assert.match(bars[0].className, /bg-base-content\/40/, 'grey: what it costs now');

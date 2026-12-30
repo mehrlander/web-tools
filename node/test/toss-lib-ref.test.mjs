@@ -37,6 +37,9 @@ const { addressHtml, libRef } = new Function('let SELECTED = {};\n' +
 // changes what this test evaluates. `import.meta.url` becomes a parameter.
 const refExpr = (ENTRY.match(/const ref = ([\s\S]*?);\n/) || [])[1];
 assert.ok(refExpr, 'entry.js no longer declares `const ref = …;`');
+// lib/start.js answers the same question for a page on the whole library, so
+// every case below is put to it too.
+const START = fs.readFileSync(new URL('../../lib/start.js', import.meta.url), 'utf8').replace(/^export /gm, '');
 
 // Frame one tossed page: the prelude toss-render stamps into it, mounted in a
 // realm of its own, then entry.js's ref resolved inside that realm.
@@ -52,6 +55,7 @@ function libRefFor({ owner = 'mehrlander', name, ref, path = 'pages/x.html', pag
   // entry.js's surroundings: its repo, the page's own query, the selection.
   const lib = window.eval(`(function(u){ var repo = 'mehrlander/web-tools', q = new URLSearchParams(location.search),
     sel = window.__refs || {}; return ${refExpr.replace(/import\.meta\.url/g, 'u')}; })`)(importUrl);
+  if (!importUrl.includes('?')) assert.equal(window.eval(`(() => { ${START}\n return asked(); })()`), lib, 'lib/start.js reads another version');
   const other = extra ? window.eval(extra) : undefined;
   window.close();
   return { lib, other };
@@ -90,6 +94,21 @@ test('a cross-repo page with a plain entry.js import boots web-tools main', (t) 
   const { lib } = libRefFor({ name: 'shortcut-tools', ref: 'claude/x', path: 'pages/library.html' });
   t.diagnostic(`observed lib ref: ${lib}`);
   assert.equal(lib, 'main');
+});
+
+// The page's relative addresses resolve against the prelude's <base>, so at any
+// version the page asks the deployed site for lib/start.js. Main's library is
+// fetched ahead of it only where the toss asks for no other.
+test("a tossed page's start is the deployed site's, and it fetches no library it will not run", () => {
+  const page = fs.readFileSync(new URL('../../pages/turn.html', import.meta.url), 'utf8'), site = 'https://mehrlander.github.io/web-tools/';
+  const ahead = (lib) => {
+    const html = addressHtml(page.slice(0, page.indexOf('<link href="../dist/pages.css"')), { owner: 'mehrlander', name: 'web-tools', ref: lib, path: 'pages/turn.html', pageQuery: 'id=1', lib });
+    const { document } = new JSDOM(html, { runScripts: 'dangerously', url: 'https://mehrlander.github.io/' }).window;
+    return [new URL(/ from '([^']+)'/.exec(document.querySelector('script[type=module]').textContent)[1], document.baseURI).href,
+      ...[...document.querySelectorAll('link[rel=modulepreload]')].map((l) => l.href)];
+  };
+  assert.deepEqual(ahead(''), [site + 'lib/start.js', site + 'lib/start.js', site + 'dist/web-tools.js']);
+  assert.deepEqual(ahead('claude/x'), [site + 'lib/start.js', site + 'lib/start.js']);
 });
 
 // repo-atlas, shortcuts and shortcut-edit read a `ref` query of their own. The

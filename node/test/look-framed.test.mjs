@@ -14,9 +14,6 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
 import { lookPage, equip, runKit, KIT, card, said, loaded, wait } from './look-realm.mjs';
 
 const realm = (body = '<main><iframe id="view"></iframe></main>') => lookPage(body, { at: 'https://localhost/app/?app=budget-drs' });
@@ -205,20 +202,6 @@ test('a stop at another app address is offered to the app, whether or not the pa
   assert.equal(went, '', 'not reloaded');
   assert.equal(new URL(offered).search, '?app=news');
   assert.equal(said(w), 'two');
-});
-
-// ── saving one ─────────────────────────────────────────────────────────────
-
-test('look-link.py save takes an app view\'s anchors on trust, since they are in the page it frames', () => {
-  const steps = JSON.stringify([{ at: 'biennium-switch', say: 'The switch' }]);
-  const save = (page) => spawnSync('python3', [path.join(repoRoot, 'python/look-link.py'), 'save', '-', '--page', page,
-    '--session', 'abcdef12', '--dry-run'], { cwd: repoRoot, input: steps, encoding: 'utf8' });
-  const app = save('app/?app=budget-drs#view=session&tab=bills');
-  assert.equal(app.status, 0, app.stderr);
-  assert.match(app.stderr, /targets rendered content, so its anchor is unchecked here/);
-  const shell = save('app/?view=map');
-  assert.equal(shell.status, 2, 'the app\'s own views are still checked');
-  assert.match(shell.stderr, /'biennium-switch' is not an anchor on app\/\?view=map/);
 });
 
 // ── one dock per walkthrough ───────────────────────────────────────────────

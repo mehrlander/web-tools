@@ -108,8 +108,8 @@ test('a failing load is attempted once, however often the loader is re-entered',
 
 test('the error survives re-entry, so the pane keeps saying what went wrong', async () => {
   await data.loadChats();
-  assert.match(data.chatsErr, /frontier\.json/);
-  assert.match(data.chatsErr, /catalog_coverage\.py/, 'and names the generator, not just the gap');
+  assert.match(data.chatsErr, /404/, 'a 404, which may be a token that cannot see the repo');
+  assert.deepEqual([...data.chatsLost].map((f) => f.path.split('/').pop()), ['frontier.json', 'catalog_coverage.py'], 'and links the file and the script that writes it');
 });
 
 test('an explicit retry clears the guard and the backoff, and succeeds', async () => {
@@ -136,12 +136,14 @@ test('a refused month is a failure to retry, never an empty month', async () => 
   data.chatFrontier = JSON.parse(JSON.stringify(FRONTIER));
   gh.files['annotations/summaries/by-month/2026-06.json'] = 403;
   await data.loadMoreChats();
-  assert.match(data.chatsErr, /403/, 'the status reaches the reader');
+  assert.match(data.chatsMonthErr, /403/, 'the status reaches the reader');
+  assert.equal(data.chatsErr, '', 'and nothing says the archive did not open');
+  assert.equal(data.monthWord(data.chatsFailedMonth), 'Jun 2026');
   assert.deepEqual([...data.chatLoadedMonths], ['2026-07'], 'and the month does not count as loaded');
   gh.files['annotations/summaries/by-month/2026-06.json'] = [];
-  await data.retryChats();
-  assert.equal(data.chatsErr, '');
-  assert.deepEqual([...data.chatLoadedMonths], ['2026-07', '2026-06'], 'Retry asks for the month that failed');
+  await data.loadMoreChats();
+  assert.equal(data.chatsMonthErr, '');
+  assert.deepEqual([...data.chatLoadedMonths], ['2026-07', '2026-06'], 'the button asks for the month that failed');
 });
 
 test('reading again sees an export that landed since: the frontier and its months', async () => {

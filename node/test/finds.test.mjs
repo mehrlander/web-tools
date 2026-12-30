@@ -1,5 +1,5 @@
 // node/test/finds.test.mjs
-// The find-session skill's Finds writer (skills/find-session/finds.py), driven
+// The find skill's Finds writer (skills/find/finds.py), driven
 // against a throwaway registry: a bare origin holding lists/finds.json and a
 // clone parked on another branch, as a session's checkout usually sits.
 
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
-const FINDS = path.join(repoRoot, 'skills', 'find-session', 'finds.py');
+const FINDS = path.join(repoRoot, 'skills', 'find', 'finds.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   CLAUDE_CODE_SESSION_ID: 'a5dce315-433f-55ac-8ddb-58cb598688cf' };
 
@@ -31,7 +31,7 @@ git(reg, 'push', '-q', 'origin', 'main');
 git(reg, 'checkout', '-qb', 'claude/elsewhere');
 
 const run = (...args) => spawnSync('python3', [FINDS, '--repo', reg, ...args], { env: ENV, encoding: 'utf8' });
-const onMain = () => JSON.parse(git(reg, 'show', 'origin/main:lists/finds.json')).items;
+const onMain = () => JSON.parse(git(path.join(tmp, 'origin.git'), 'show', 'main:lists/finds.json')).items;
 
 const SESSION = 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca';
 const PR = 'https://github.com/mehrlander/web-tools/pull/1705';

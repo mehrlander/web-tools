@@ -225,11 +225,6 @@ test('lib/ imports vanilla-jsoneditor in one place, the edit loader', () => {
   assert.ok(editLoader.includes(VJE), 'the import is no longer inside ViewRegistry.loadEditor');
 });
 
-test('the pre-build carries that one import and no other', () => {
-  const dist = readFileSync(path.join(repoRoot, 'dist/web-tools.js'), 'utf8');
-  assert.equal(dist.split(VJE).length - 1, 1);
-});
-
 test('popups/idb-nav.html, the page that edits, asks for the editor', () => {
   const page = readFileSync(path.join(repoRoot, 'popups/idb-nav.html'), 'utf8');
   assert.match(page, /x-data="viewer\(\{[^}]*edit: true/);

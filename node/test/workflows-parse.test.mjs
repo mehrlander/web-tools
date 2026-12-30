@@ -28,3 +28,17 @@ for (const name of names) {
     }
   });
 }
+
+// A public repository's caches and artifacts can be read outside it, so a job
+// that holds a token for private repositories leaves nothing there.
+const STORES = /^actions\/(cache|upload-artifact|upload-pages-artifact)\b/;
+const secrets = (part) => [...JSON.stringify(part).matchAll(/secrets\.(\w+)/g)].map(m => m[1]).filter(n => n !== 'GITHUB_TOKEN');
+const leaves = (doc) => Object.entries(doc.jobs || {}).filter(([, job]) => (job.steps || []).some(s => STORES.test(s.uses || '')) && secrets([doc.env || {}, job]).length)
+  .map(([id, job]) => id + ' (' + [...new Set(secrets([doc.env || {}, job]))].join(', ') + ')');
+
+test('a job that holds a token for other repositories saves no cache and no artifact', () => {
+  const step = (uses) => ({ jobs: { crawl: { steps: [{ uses }, { run: 'x', env: { T: '${{ secrets.ESTATE_CRAWL_TOKEN }}' } }] } } });
+  assert.deepEqual(leaves(step('actions/cache@v4')), ['crawl (ESTATE_CRAWL_TOKEN)'], 'the rule catches one');
+  assert.deepEqual(leaves(step('actions/checkout@v5')), []);
+  assert.deepEqual(names.flatMap(n => leaves(yaml.load(readFileSync(path.join(dir, n), 'utf8'))).map(j => n + ': ' + j)), []);
+});

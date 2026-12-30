@@ -1,11 +1,10 @@
 # Text tools on the page at hand
 
-Three Web Tools surfaces read prose where it is displayed: the **Text tab** in
-the drawer of the FAB (the floating action button on every page), the **variant
-marks** beside headings in the file viewer's markdown Preview, and the viewer's
-**History** mode. The estate's other text instruments take a corpus or pasted
-text. None of the three calls a model or changes anything. The mechanics are in
-[`fab.js`](../lib/alpineComponents/fab.js) and the kits linked below.
+Two Web Tools surfaces read prose where it is displayed: the **Text tab** in
+the drawer of the FAB (the floating action button on every page) and the file
+viewer's **History** mode. The estate's other text instruments take a corpus or pasted
+text. Neither calls a model or changes anything. The mechanics are in
+[`fab-text.js`](../lib/kits/fab-text.js) and the kits linked below.
 
 ## The Text tab
 
@@ -53,16 +52,6 @@ ranked the pages backwards.
 **Open questions.** Are the figures and the file report one feature or two? Do
 house-rule counts belong on rendered output at all? Can terms be matched
 without a committed vocabulary?
-
-## The variant marks
-
-A heading whose section holds paragraphs with retained variants gets a mark
-counting those paragraphs, and a tap opens their variants in place. A filled
-mark means one of those variants is
-[proposed](#where-variants-and-proposals-come-from) for this file.
-[`kits/md-variants.js`](../lib/kits/md-variants.js) places the marks, and the
-FAB's Text tab turns them off. A variant whose paragraph has since been edited
-no longer matches.
 
 ## The History mode
 

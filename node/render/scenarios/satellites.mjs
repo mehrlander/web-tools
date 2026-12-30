@@ -95,6 +95,7 @@ export default async function (page) {
     const repo = at === 'working' ? 'mehrlander/home' : 'mehrlander/budget-wa-notices';
     const obj = ACCOUNT.find(r => r.full_name === repo);
     store.gh = {
+      async recentFiles() { return []; },   // the sidebar's Recent list
       repo, ref: 'main',
       async get(p) {
         const cfg = CONFIGS.repos[repo]?.config;

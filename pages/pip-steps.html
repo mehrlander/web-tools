@@ -10,10 +10,10 @@
 <script src="../lib/kits/app-css-probe.js"></script>
 <script>AppCssProbe.start()</script>
 <script src="https://cdn.jsdelivr.net/combine/npm/@phosphor-icons/web"></script>
-<script defer src="https://unpkg.com/alpinejs"></script>
+<script defer src="https://unpkg.com/alpinejs" onerror="document.body.prepend('This page did not start, because Alpine did not load. Reload it to try again.')"></script>
 
 <!--
-  pip-steps.html — a walkthrough that stays on screen while you work somewhere else.
+  pip-steps.html: a walkthrough that stays on screen while you work somewhere else.
 
   THE PROBLEM IT SOLVES. Handing over "do these nine taps in Settings" fails in
   a way a link cannot fix: the reader leaves the message to do the taps, and the
@@ -33,9 +33,10 @@
   webkitSetPresentationMode as the iOS spelling.
 
   Media Session gives the PiP transport real card boundaries, so a tap lands on
-  the start of a card instead of wherever a fixed skip interval falls. The card
-  duration is set to the skip interval anyway, which makes the bare video behave
-  too, but only the page can be exact.
+  the start of a card instead of wherever a fixed skip interval falls. A card
+  lasts the video's length divided by the number of cards. That is set to the skip
+  interval anyway, which makes the bare video behave too, but only the page can be
+  exact.
 
   Where no PiP API exists the same steps render as a list, from the same JSON the
   video was built from, so the page is never a dead end.
@@ -65,7 +66,11 @@
 
   <main class="overflow-y-auto p-4">
     <video x-ref="v" :src="video" class="w-full max-h-[60dvh] mx-auto object-contain rounded-box bg-black"
+           @loadedmetadata="length = $el.duration"
            playsinline muted loop controls autoplay autopictureinpicture preload="auto"></video>
+    <p class="mt-4 text-xl leading-8 [&[x-cloak]]:hidden" x-show="says" x-cloak x-text="says"></p>
+    <p class="mt-4 text-xl leading-8 text-error [&[x-cloak]]:hidden" x-show="stepsErr" x-cloak>
+      <span x-text="stepsErr"></span> <button class="btn btn-sm" @click="read()">Try again</button></p>
 
     <ol x-show="!canFloat || listed" class="mt-4 space-y-6">
       <template x-for="(c, i) in cards" :key="i">
@@ -81,7 +86,7 @@
   </main>
 
   <footer class="flex items-center gap-3 px-4 py-3 bg-base-100 border-t border-base-300">
-    <span class="text-xs font-mono opacity-60" x-text="`${cards.length} cards · ${seconds}s each · ${cards.length * seconds}s loop`"></span>
+    <span class="text-xs font-mono opacity-60" x-text="seconds ? `${cards.length} cards · ${+seconds.toFixed(1)}s each · ${Math.round(length)}s loop` : ''"></span>
     <span class="grow"></span>
     <button class="btn btn-ghost btn-sm" @click="listed = !listed" x-show="canFloat"
             x-text="listed ? 'Hide list' : 'Show list'"></button>
@@ -95,11 +100,14 @@ function pip() {
   return {
     video: q.get('v') || 'media/probe-automation.mp4',
     source: q.get('steps') || '../data/pip-steps/probe-automation.json',
-    seconds: Number(q.get('seconds') || 6),
+    length: 0,   // the video's, once it is known
     title: 'Floating steps',
     cards: [],
     listed: false,
     canFloat: false,
+    says: '', stepsErr: '',
+
+    get seconds() { return this.cards.length ? this.length / this.cards.length : 0; },
 
     async init() {
       const v = this.$refs.v;
@@ -109,9 +117,18 @@ function pip() {
       // The property, not just the attribute: Safari reads the IDL attribute, and
       // this is what floats the window on its own when the app is backgrounded.
       v.autoPictureInPicture = true;
-      const doc = await fetch(this.source).then(r => r.json());
-      this.title = doc.title || this.title;
-      this.cards = doc.cards || [];
+      if (v.duration) this.length = v.duration;   // known before the page listened for it
+      await this.read();
+    },
+    async read() {
+      this.stepsErr = '';
+      try {
+        const r = await fetch(this.source);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const doc = await r.json();
+        this.title = doc.title || this.title;
+        this.cards = doc.cards || [];
+      } catch (e) { this.stepsErr = `The steps could not be read: ${e.message} (${this.source}).`; return; }
       this.wireCardControls();
     },
 
@@ -119,9 +136,11 @@ function pip() {
     // rather than wherever a fixed skip interval happens to fall.
     wireCardControls() {
       if (!('mediaSession' in navigator) || !this.cards.length) return;
-      const v = this.$refs.v, s = this.seconds;
+      const v = this.$refs.v;
       const jump = n => () => {
-        const here = Math.floor(v.currentTime / s);
+        const s = this.seconds;
+        if (!s) return;
+        const here = Math.floor(v.currentTime / s + 0.01);   // a jump can land a hair before the card
         const next = Math.min(Math.max(here + n, 0), this.cards.length - 1);
         v.currentTime = next * s;
         v.play();
@@ -139,9 +158,20 @@ function pip() {
     // once the gesture that authorised it has been awaited away.
     float() {
       const v = this.$refs.v;
-      v.play();
-      if (typeof v.webkitSetPresentationMode === 'function') v.webkitSetPresentationMode('picture-in-picture');
-      else v.requestPictureInPicture().catch(() => { this.canFloat = false; });
+      // The button goes only where the browser cannot float a video at all. The list
+      // stands in for the window at every refusal but one, a tap before the video is in.
+      const refused = (e) => {
+        if (e.name === 'InvalidStateError') { this.says = 'The video is still loading. Tap Float again in a moment.'; return; }
+        this.listed = true;
+        if (e.name === 'NotSupportedError') this.canFloat = false;
+        else this.says = 'The browser refused to float the video: ' + e.message;
+      };
+      this.says = '';
+      v.play().catch(() => {});   // its own controls show whether it plays
+      try {
+        if (typeof v.webkitSetPresentationMode === 'function') v.webkitSetPresentationMode('picture-in-picture');
+        else v.requestPictureInPicture().catch(refused);
+      } catch (e) { refused(e); }
     },
   };
 }

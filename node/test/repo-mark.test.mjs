@@ -54,6 +54,7 @@ window.GH = class {
     if (t == null) throw Object.assign(new Error('404'), { status: 404 });
     return { text: t };
   }
+  async textAt(p, o) { return (await window.GH.found(this.get(p, o)))?.text ?? null; }
 };
 // vanilla-bundle and repo-address first, as gh-boot orders them: html()
 // escapes through window.esc, and a qualified mark path is RepoAddress's to parse.
@@ -226,6 +227,13 @@ test('a manifest or a file that could not be read is noted, stands for a minute,
   refused.clear();
   assert.ok((await M.of('me/late')).svg.ink);
   assert.equal(reads.filter(r => r === 'me/late:.web-tools.json').length, 2, 'the manifest that was read is kept');
+});
+
+test('a manifest that cannot be read is asked for once, however many rows want it', async (t) => {
+  t.after(() => refused.clear());
+  refused.add('.web-tools.json');
+  for (let i = 0; i < 25; i++) assert.equal(await M.manifest('me/busy'), null);
+  assert.equal(reads.filter((r) => r === 'me/busy:.web-tools.json').length, 1);
 });
 
 test('no mark is read in a way that hands the page to the token form when it is refused', () => {

@@ -6,6 +6,12 @@
 <title>Session survey</title>
 <script src="../lib/kits/page-forward.js"></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔭</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js', 'kits/title-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -17,7 +23,7 @@
 
   The survey file is written beside its survey.md. Read through the viewer's
   stored token, since surveys live in the private store, as user-call.html
-  reads a call. ?use=<ref> pins the lib chain to a ref.
+  reads a call.
 
   The list gives the next steps first, then the items in groups. `by` picks
   the grouping: a workstream is the items joined by the survey's connections
@@ -25,37 +31,6 @@
   item's own fields. The grading control on a card is for display only and
   saves nothing.
 -->
-<script>
-  window.__depsReady = new Promise(r => { window.__depsDone = r; });
-</script>
-<script type="module">
-  const bootFailed = (e) => {
-    document.body?.removeAttribute('x-cloak');
-    const box = document.createElement('div');
-    box.setAttribute('role', 'alert');
-    box.className = 'm-8 rounded-lg border border-base-300 bg-base-100 p-4 text-sm';
-    box.textContent = 'This page could not start: ' + (e?.message || e);
-    document.body?.replaceChildren(box);
-  };
-  try {
-    const ref = new URLSearchParams(location.search).get('use');
-    if (ref) {
-      if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-      try { await import(url); } finally { URL.revokeObjectURL(url); }
-    } else {
-      await import('../dist/web-tools.js');
-    }
-    try {
-      for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js', 'kits/title-tip.js']) await gh.load(k);
-    } finally { window.__depsDone(); }
-  } catch (e) {
-    bootFailed(e);
-    throw e;
-  }
-</script>
 </head>
 <body class="fixed inset-0 grid grid-rows-[auto_auto_minmax(0,1fr)] bg-base-200 text-base-content [&[x-cloak]]:hidden" x-data="surveyPage()" x-cloak>
   <header class="flex min-w-0 items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-2">
@@ -67,7 +42,7 @@
       <span class="max-sm:hidden" data-title-tip="Basis: checked against a primary source"><i class="ph ph-seal-check"></i> <span x-text="s && s.bases.checked"></span></span>
       <span class="max-sm:hidden" data-title-tip="Basis: the topic reading alone"><i class="ph ph-book-open"></i> <span x-text="s && s.bases.reading"></span></span>
       <span class="text-error max-sm:hidden" data-title-tip="Basis: contradicted by a primary source"><i class="ph ph-warning"></i> <span x-text="s && s.bases.contradicted"></span></span>
-      <a class="cursor-pointer text-base hover:text-primary" :href="mdUrl" target="_blank" rel="noopener" aria-label="survey.md" data-title-tip="survey.md"><i class="ph ph-file-text"></i></a>
+      <a class="cursor-pointer text-base hover:text-primary" :href="mdUrl" target="_blank" rel="noopener" aria-label="survey.md" data-title-tip="survey.md"><i class="ph ph-arrow-square-out"></i></a>
     </div>
   </header>
 
@@ -75,7 +50,7 @@
     <span class="flex-none text-xs text-base-content/60">Group</span>
     <template x-for="g in GROUPINGS" :key="g.key">
       <button type="button" class="btn btn-xs flex-none gap-1 rounded-full" :class="by === g.key ? 'btn-primary' : 'btn-ghost border-base-300'"
-              :aria-pressed="by === g.key" @click="group(g.key)">
+              :aria-pressed="by === g.key" @click="group(g.key)" :data-title-tip="g.key === 'initiative' && unnamed || null">
         <i class="ph" :class="g.icon"></i><span x-text="g.label"></span>
         <span class="font-mono tabular-nums opacity-70" x-text="groupCount(g.key)"></span>
       </button>
@@ -90,7 +65,8 @@
       <span class="loading loading-spinner loading-sm"></span><span x-text="src"></span>
     </div>
     <div x-show="error" role="alert" class="flex flex-wrap items-center gap-2 rounded-lg border border-base-300 bg-base-100 p-4 text-sm">
-      <i class="ph ph-warning text-error"></i><span x-text="error"></span>
+      <i class="ph ph-warning text-error"></i><span class="text-base" x-text="error"></span>
+      <button type="button" class="btn btn-sm" @click="init()">Try again</button>
       <button type="button" class="btn btn-xs btn-outline" @click="window.ghAuth?.prompt('Paste a GitHub token for private repos and branches.')">
         <i class="ph ph-key"></i> Token
       </button>
@@ -172,7 +148,7 @@
       contradicted: { icon: 'ph-warning', word: 'Contradicted', cls: 'text-error' },
     },
     kind: {
-      duplicate: { icon: 'ph-copy', word: 'Duplicate' },
+      duplicate: { icon: 'ph-equals', word: 'Duplicate' },
       'same target': { icon: 'ph-crosshair', word: 'Same target' },
       supersedes: { icon: 'ph-arrow-bend-up-right', word: 'Supersedes' },
       blocks: { icon: 'ph-prohibit', word: 'Blocks' },
@@ -197,9 +173,10 @@
         { key: 'initiative', label: 'Initiative', icon: 'ph-flag' },
         { key: 'area', label: 'Area', icon: 'ph-folder-simple' },
       ],
-      src: '', s: null, _inits: null, error: '', by: 'workstream', sel: '', day: '', mdUrl: '',
+      src: '', s: null, _inits: null, error: '', unnamed: '', by: 'workstream', sel: '', day: '', mdUrl: '',
       async init() {
         await window.__depsReady;
+        this.error = '';
         const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
         const q = new URLSearchParams(location.search);
         this.src = h.get('src') || q.get('src') || '';
@@ -208,13 +185,21 @@
         if (!this.src) return;
         const a = window.RepoAddress.parse(this.src);
         if (!a || !a.path) { this.error = 'Not a survey address: ' + this.src; return; }
-        const gh = (repo, ref) => new window.GH({ token: window.TOKEN, repo, ref });
+        if (!this.listening) {
+          this.listening = true;
+          window.addEventListener('hashchange', () => { if ((new URLSearchParams(location.hash.slice(1)).get('src') || this.src) !== this.src) location.reload(); });
+        }
+        const noted = (e, why) => window.__note?.(e, { where: 'pages/session-survey.html', why });
+        const read = (repo, ref, path) => window.GH.job('Session survey: read', 'arrival', () => new window.GH({ token: window.TOKEN, repo, ref }).get(path));
         let s;
-        try { s = JSON.parse((await gh(a.repo, a.ref || 'main').get(a.path)).text); }
-        catch (err) { this.error = `${a.repo}:${a.path} could not be read (${err.status || err.message || err})`; return; }
+        try { s = JSON.parse((await read(a.repo, a.ref || 'main', a.path)).text); }
+        catch (err) { this.error = `${a.repo}:${a.path} could not be read: ${window.GH.why(err)}`; return noted(err, 'The survey is not shown'); }
         let inits = [];
-        try { inits = this.csv((await gh('mehrlander/web-tools', 'main').get('docs/aims-initiatives.csv')).text); } catch {}
-        this.load(s, inits, a);
+        this.unnamed = '';
+        try { inits = window.Csv.rows((await read('mehrlander/web-tools', 'main', 'docs/aims-initiatives.csv')).text); }
+        catch (err) { this.unnamed = 'Their names could not be read, so the groups are headed by their keys: ' + window.GH.why(err); noted(err, 'The initiatives are shown by their keys'); }
+        try { this.load(s, inits, a); }
+        catch (err) { this.s = null; this.error = `${a.repo}:${a.path} is not a survey/1 file.`; noted(err, 'The survey is not shown'); }
       },
       // The file, given: the test calls this with a fixture.
       load(s, inits = [], a = null) {
@@ -226,13 +211,8 @@
         this.s = s;
         this.$nextTick(() => this.mount());
       },
-      csv(text) {
-        const rows = String(text).trim().split(/\r?\n/).map(l => [...l.matchAll(/("([^"]*(?:""[^"]*)*)"|[^,]*)(,|$)/g)]
-          .slice(0, -1).map(m => (m[2] !== undefined ? m[2].replace(/""/g, '"') : m[1])));
-        const [head, ...body] = rows;
-        return body.map(r => Object.fromEntries(head.map((k, i) => [k, r[i] ?? ''])));
-      },
-      groupCount(key) { return model && this.s ? model.groups[key].length : ''; },
+      // `s` first: a redraw waits for what it read, and `model` is a plain variable.
+      groupCount(key) { return this.s && model ? model.groups[key].length : ''; },
       group(key) {
         if (this.by === key) return;
         this.by = key;
@@ -275,8 +255,7 @@
       },
       stepRow(n) {
         const who = /owner/.test(n.who) ? M.waits.owner : M.waits.session;
-        return this.row(n.id, `<span class="w-8 flex-none font-mono text-xs text-base-content/60">${e(n.id)}</span>`
-          + this.chip(who, n.who)
+        return this.row(n.id, this.chip(who, n.who)
           + `<span class="min-w-0 flex-1 truncate">${e(surveyPlain(n.action))}</span>`
           + `<span class="flex-none font-mono text-xs tabular-nums text-base-content/60" data-title-tip="Closes ${e(n.closes.join(', '))}">→${n.closes.length}</span>`);
       },
@@ -293,11 +272,12 @@
       },
 
       // ── The cards ────────────────────────────────────────────────────────
-      goto(id) {
+      // An item is named by its id too, which the survey's prose cites; a step is not.
+      goto(id, big) {
         const t = model.items.get(id) || model.steps.get(id);
-        return `<button type="button" data-goto="${e(id)}" class="btn btn-sm btn-ghost h-auto min-h-7 max-w-full justify-start gap-1.5 border-base-300 py-0.5 text-left text-sm font-normal">`
-          + `<span class="flex-none font-mono text-xs text-base-content/60">${e(id)}</span>`
-          + `<span class="min-w-0 truncate">${e(t ? surveyPlain(t.item || t.action) : id)}</span></button>`;
+        return `<button type="button" data-goto="${e(id)}" class="btn btn-sm btn-ghost h-auto min-h-7 max-w-full justify-start gap-1.5 border-base-300 py-0.5 text-left ${big ? 'text-xl' : 'text-sm'} font-normal data-hot:bg-primary/10">`
+          + (model.steps.has(id) ? '' : `<span class="flex-none font-mono text-xs text-base-content/60">${e(id)}</span>`)
+          + `<span class="min-w-0 ${big ? 'whitespace-normal' : 'truncate'}">${e(t ? surveyPlain(t.item || t.action) : id)}</span></button>`;
       },
       label(icon, text) {
         return `<div class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-base-content/60"><i class="ph ${icon}"></i>${e(text)}</div>`;
@@ -308,8 +288,9 @@
           ? `<a class="badge badge-outline max-w-full cursor-pointer gap-1 hover:text-primary ${cls}" href="${e(href)}" target="_blank" rel="noopener">${inner}</a>`
           : `<span class="badge badge-ghost max-w-full gap-1 ${cls}">${inner}</span>`;
       },
-      card(id) {
-        if (model.steps.has(id)) return this.stepCard(model.steps.get(id));
+      // `big` is the takeover's reading size; the strip's card is a working surface.
+      card(id, big) {
+        if (model.steps.has(id)) return this.stepCard(model.steps.get(id), big);
         const i = model.items.get(id);
         if (!i) return '';
         const w = M.waits[i.waits_on], b = M.basis[i.basis];
@@ -327,26 +308,25 @@
         const cs = model.conns(id).map(c => {
           const k = M.kind[c.kind] || { icon: 'ph-link', word: c.kind };
           return `<div class="flex flex-col gap-1 rounded-lg border border-base-300 p-2">`
-            + `<div class="flex items-center gap-1.5"><i class="ph ${k.icon}"></i><span class="font-mono text-xs text-base-content/60">${e(c.id)}</span>`
-            + `<span class="font-semibold">${e(k.word)}</span></div>`
+            + `<div class="flex items-center gap-1.5"><i class="ph ${k.icon}"></i><span class="font-semibold">${e(k.word)}</span></div>`
             + `<div>${surveyMd(c.target)}</div>`
-            + `<div class="flex flex-wrap gap-1">${c.items.filter(x => x !== id).map(x => this.goto(x)).join('')}</div></div>`;
+            + `<div class="flex flex-wrap gap-1">${c.items.filter(x => x !== id).map(x => this.goto(x, big)).join('')}</div></div>`;
         }).join('');
-        const steps = model.closedBy(id).map(n => this.goto(n.id)).join('');
-        return `<div class="flex flex-1 flex-col gap-3 text-sm" data-card="${e(id)}">`
+        const steps = model.closedBy(id).map(n => this.goto(n.id, big)).join('');
+        return `<div class="flex flex-1 flex-col gap-3 ${big ? 'text-xl leading-8' : 'text-sm leading-6'}" data-card="${e(id)}">`
           + where + facts
-          + `<p class="leading-6">${surveyMd(i.state)}</p>` + links
+          + `<p>${surveyMd(i.state)}</p>` + links
           + (cs ? this.label('ph-graph', 'Connections') + cs : '')
           + (steps ? this.label('ph-list-checks', 'Next steps') + `<div class="flex flex-col items-start gap-1">${steps}</div>` : '')
           + this.grader(id) + `</div>`;
       },
-      stepCard(n) {
+      stepCard(n, big) {
         const who = /owner/.test(n.who) ? M.waits.owner : M.waits.session;
-        return `<div class="flex flex-1 flex-col gap-3 text-sm" data-card="${e(n.id)}">`
+        return `<div class="flex flex-1 flex-col gap-3 ${big ? 'text-xl leading-8' : 'text-sm leading-6'}" data-card="${e(n.id)}">`
           + `<div class="flex items-center gap-1.5"><i class="ph ${who.icon}"></i>${e(n.who)}</div>`
-          + `<p class="leading-6">${surveyMd(n.action)}</p>`
-          + this.label('ph-arrow-right', 'Closes')
-          + `<div class="flex flex-col items-start gap-1">${n.closes.map(x => this.goto(x)).join('')}</div>` + this.grader(n.id) + `</div>`;
+          + `<p>${surveyMd(n.action)}</p>`
+          + this.label('ph-flag-checkered', 'Closes')
+          + `<div class="flex flex-col items-start gap-1">${n.closes.map(x => this.goto(x, big)).join('')}</div>` + this.grader(n.id) + `</div>`;
       },
       grader(id) {
         const g = grades.get(id) || '';
@@ -359,7 +339,7 @@
       initName(k) { return this._inits?.get(k) || k; },
       name(id) {
         const i = model.items.get(id), n = model.steps.get(id);
-        return { code: id, title: i ? i.item : n ? surveyPlain(n.action) : id };
+        return { code: n ? '' : id, title: i ? i.item : n ? surveyPlain(n.action) : id };
       },
 
       // ── The strip and the takeover ───────────────────────────────────────
@@ -391,10 +371,12 @@
         if (!this._wired) {
           this._wired = true;
           // A card's link to another item marks that item's row while hovered
-          // or focused (html-style rule 16).
+          // or focused, and a row the links to it (html-style rule 16).
           const hot = (ev, on) => {
             const g = ev.target.closest?.('[data-goto]');
             if (g) document.querySelector(`#list [data-row="${g.dataset.goto}"]`)?.toggleAttribute('data-hot', on);
+            const r = ev.target.closest?.('#list [data-row]');
+            if (r) for (const x of document.querySelectorAll(`[data-goto="${r.dataset.row}"]`)) x.toggleAttribute('data-hot', on);
           };
           for (const [t, on] of [['mouseover', true], ['mouseout', false], ['focusin', true], ['focusout', false]])
             document.addEventListener(t, ev => hot(ev, on));
@@ -416,8 +398,11 @@
         deckIds = model.order(this.by);
         deck = window.swipeDeck.open({
           count: deckIds.length, start: Math.max(0, deckIds.indexOf(this.sel)), title: 'Session survey ' + this.day, icon: 'ph-binoculars',
-          index: i => ({ title: deckIds[i] + ' ' + this.name(deckIds[i]).title }),
-          render: (i, el) => { el.innerHTML = `<h2 class="mb-3 text-lg font-bold"><span class="mr-2 font-mono text-sm text-base-content/60">${e(deckIds[i])}</span>${e(this.name(deckIds[i]).title)}</h2>` + this.card(deckIds[i]); },
+          index: i => ({ title: [this.name(deckIds[i]).code, this.name(deckIds[i]).title].filter(Boolean).join(' ') }),
+          render: (i, el) => {
+            const { code, title } = this.name(deckIds[i]);
+            el.innerHTML = `<h2 class="mb-3 text-2xl font-bold">${code ? `<span class="mr-2 font-mono text-sm text-base-content/60">${e(code)}</span>` : ''}${e(title)}</h2>` + this.card(deckIds[i], true);
+          },
           onSlide: i => swiper.pick(deckIds[i], 'deck'),
           onClose: () => { deck = null; },
         });

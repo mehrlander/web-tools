@@ -68,6 +68,9 @@ def file_address(about):
 # The parsed `kind` decides what is a standoff.
 STANDOFF = '"standoff/1"'
 BAD = ("changed", "broken")
+# What could hold an annotation and could not be read, so that finding none can
+# be told from reading none.
+UNREAD = []
 
 
 def git(d, *args):
@@ -109,11 +112,15 @@ def notes(repos):
             folder = json.loads(show(d, ".web-tools.json") or b"{}").get("notes")
         except ValueError:
             folder = None
+            UNREAD.append(f"{d.name}/.web-tools.json")
         raw = show(d, f"{folder}/notes.jsonl") if folder else None
+        if folder and raw is None:
+            UNREAD.append(f"{d.name}/{folder}/notes.jsonl")
         for line in (raw or b"").decode("utf-8", "replace").splitlines():
             try:
                 n = json.loads(line)
             except ValueError:
+                UNREAD.append(f"a line of {d.name}/{folder}/notes.jsonl")
                 continue
             a = n.get("anchor")
             if isinstance(a, dict) and a.get("exact") and file_address(n.get("about")):
@@ -178,6 +185,7 @@ def standoffs(repos, root=None):
                 try:
                     raw = f.read_bytes()
                 except OSError:
+                    UNREAD.append(f"{slug}:{path}")
                     continue
                 found = marker in raw and _as_value(raw.decode("utf-8", "replace"))
             new[key] = [*stamp, found]
@@ -186,6 +194,7 @@ def standoffs(repos, root=None):
             try:
                 so = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
+                UNREAD.append(f"{slug}:{path}")
                 continue
             if isinstance(so, dict) and so.get("kind") == "standoff/1":
                 out.append((slug, path, so))
@@ -329,6 +338,8 @@ def main(argv=None):
     if top is None:
         sys.exit("anchors.py: run it inside a checkout")
     rows = run(Path(top.decode().strip()), a.staged)
+    if UNREAD:
+        print(f"anchors.py: could not read {len(UNREAD)} place(s) that may hold annotations, first {UNREAD[0]}", file=sys.stderr)
     shown = [r for r in rows if r["verdict"] != "ok"] if a.staged else rows
     for r in shown:
         print(json.dumps(r, ensure_ascii=False) if a.json

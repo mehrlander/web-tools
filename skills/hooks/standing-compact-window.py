@@ -153,6 +153,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        pass
+    except Exception as e:
+        import hook_log
+        hook_log.note("standing-compact-window", e)
     sys.exit(0)

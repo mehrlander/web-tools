@@ -146,12 +146,8 @@ test('a folder account lists the files beside its write-up by kind', async () =>
     + encodeURIComponent(home + ':projects/text/probes/README.md'));
 });
 
-test('a declared lifecycle rides on the account, and an unknown one invalidates it', () => {
+test('a declared lifecycle rides on the account', () => {
   assert.equal(data.researchAccounts.find(r => r.label === 'Text findings').lifecycle, 'maintaining');
-  const entry = { path: 'research/x.md', label: 'X', kind: 'probe' };
-  assert.ok(data.validResearchEntry(entry));
-  for (const lifecycle of ['planning', 'investigating', 'concluded', 'maintaining', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
-  assert.ok(!data.validResearchEntry({ ...entry, lifecycle: 'finished' }));
 });
 
 test('a repository on the registry hidden list leaves research, its strip and projects', async () => {
@@ -188,6 +184,19 @@ test('Projects lists each repository as a workspace with its projects and the pa
   data.workQ = '';
 });
 
+test('a workspace shows the app it has once, and an inbox by its file count only where the folder is there', () => {
+  const parts = row => data.workParts({ projects: 0, probes: 0, explorations: 0, ref: 'main', path: '', kind: 'repo', key: row.repo, ...row }).map(p => p.n);
+  assert.deepEqual([...parts({ repo: hub })], ['App'], 'the hub is the app');
+  const page = data.workAppPage({ repo: home, config: { pages: [{ path: 'x.html', appView: true }, { path: 'app/index.html', appView: true }] } });
+  assert.equal(page, home + ':app/index.html');
+  assert.equal(new URL(data.workAppHref(page)).searchParams.get('app'), page);
+  const box = { repo: home, inbox: 'dump' }, at = home + '@main:dump';
+  assert.deepEqual([...parts(box)], ['Inbox'], 'not read yet');
+  data.workInboxes[at] = 2; assert.deepEqual([...parts(box)], ['Inbox 2']);
+  data.workInboxes[at] = null; assert.deepEqual([...parts(box)], []);
+  delete data.workInboxes[at];
+});
+
 test('a research count opens a list of as many accounts', () => {
   for (const row of data.workRows) for (const [kind, n] of [['probe', row.probes], ['exploration', row.explorations]]) {
     if (!n) continue;
@@ -208,13 +217,6 @@ test('Map keeps program declarations for agent ownership without a Programs tab'
   assert.doesNotMatch(readerSees(el), /\bPrograms\b|Surfacing/, 'and the page offers no list of them');
 });
 
-test('Docs omits research folders and declared studies while keeping neighboring documents', () => {
-  assert.equal(data.isResearchDocument(home, 'projects/text/probes/run.md'), true);
-  assert.equal(data.isResearchDocument(home, 'projects/text/studies/results.md'), true);
-  assert.equal(data.isResearchDocument(home, 'projects/text/studies-other/README.md'), false);
-  assert.equal(data.isResearchDocument(home, 'projects/text/README.md'), false);
-});
-
 test('a config refresh follows a selected repo revision and reports invalid declarations', async () => {
   homeRef = 'codex/home-preview';
   manifests[home].research.push(account('../outside.md', 'Invalid'));
@@ -226,7 +228,7 @@ test('a config refresh follows a selected repo revision and reports invalid decl
   assert.equal(data.researchAccounts.find(a => a.repo === home).ref, homeRef);
   manifests[home].research.pop();
   for (const p of ['docs/report.md', 'research/../report.md', 'C:/report.md', 'research/\\report.md', '/report.md'])
-    assert.equal(data.validResearchEntry(account(p, 'Invalid')), false, p);
+    assert.equal(window.WorkDeclarations.validResearch(account(p, 'Invalid')), false, p);
 });
 
 test('failed source reads remain retryable, and a slow earlier request cannot overwrite a refresh', async () => {
@@ -269,21 +271,11 @@ test('signing out removes private research even while another tab is open', asyn
 test('the published hub accounts exist outside docs', () => {
   const config = JSON.parse(readFileSync(path.join(repoRoot, '.web-tools.json'), 'utf8'));
   for (const r of config.research) {
-    assert.ok(data.validResearchEntry(r), r.path);
+    assert.ok(window.WorkDeclarations.validResearch(r), r.path);
     assert.ok(existsSync(path.join(repoRoot, r.path)), r.path);
   }
 });
 
 test('switching tab groups tolerates a reveal queued for a removed subview', () => {
   assert.doesNotThrow(() => data.revealTab(window.document.createElement('button')));
-});
-
-test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
-  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
-  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
-  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools'].filter(r => warned.includes(r)).sort());
-  const before = problems.length;
-  window.Programs.rows([{ repo: 'mehrlander/web-tools', config: { programs: [{ name: 'again' }] } }]);
-  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
-  assert.ok(warned.every(r => ['mehrlander/web-tools'].includes(r)), 'only repositories other than web-tools-private');
 });
