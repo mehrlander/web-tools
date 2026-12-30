@@ -124,6 +124,12 @@ test('compact: a row per job in px, bands by what starts it, the steps numbered 
   assert.equal(new Set(more.map(a => a.rail)).size, 2, 'arrows that overlap take separate rails');
 });
 
+test('compact: steps are drawn, and their arrows, where no row is the one they run under', () => {
+  const c = L.compact(L.jobs(JOBS.map(r => r.id === 'poller' ? { ...r, tick_order: '', starts: 'elsewhere' } : r), EDGES, LANES));
+  assert.deepEqual(c.rows.filter(t => t.n).map(t => t.id), ['step1', 'cache', 'rows']);
+  assert.deepEqual(c.arrows.map(a => a.from + '>' + a.to).sort(), ['capture>poller', 'poller>step1', 'step2>threads']);
+});
+
 test('compactHtml: names, what starts each job, a key, the pick and its arrow marked', () => {
   const m = L.jobs(JOBS, EDGES, LANES), html = L.compactHtml(m, { sel: 'threads' });
   const row = id => html.match(new RegExp('<button[^>]*data-node="' + id + '"[\\s\\S]*?</button>'))[0];

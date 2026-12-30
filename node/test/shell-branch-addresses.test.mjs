@@ -205,3 +205,21 @@ test('a pick whose place was taken while it was read changes nothing', async () 
   await pickByName.call(on, 'me/c');
   assert.deepEqual(picked, ['me/b', 'me/c']);
 });
+
+test('a repository whose default branch the caller knows opens at once, and its facts follow while it is the one open', async () => {
+  const { window } = makeWindow(), made = {}, waits = [], store = { gh: { req: () => new Promise((done) => waits.push(done)) }, resetBranches() {} };
+  window.Alpine = { data: (name, build) => { made[name] = build; }, store: () => store };
+  runLib(window, 'lib/alpineComponents/repo.js');
+  window.document.dispatchEvent(new window.Event('alpine:init'));
+  const on = made.repo();
+  const facts = (repo, branch = 'main') => ({ full_name: repo, name: 'a', owner: { login: 'me' }, default_branch: branch, description: 'what it is' });
+  const open = async (repo, o) => { await on.pickByName(repo, { defaultRef: 'main', ...o }); return [store.repo, store.ref, store.defaultRef, store.repoObj.description]; };
+  assert.deepEqual(await open('me/a', { ref: 'claude/x' }), ['me/a', 'claude/x', 'main', undefined]);
+  waits[0](facts('me/a'));
+  await until(() => store.repoObj.description, 'its facts');
+  assert.equal(store.ref, 'claude/x');
+  await open('me/a'); await open('me/b');
+  waits[1](facts('me/a')); waits[2](facts('me/b', 'trunk'));
+  await until(() => store.repoObj.description, 'the second one\'s');
+  assert.deepEqual([store.repo, store.ref, store.defaultRef], ['me/b', 'trunk', 'trunk'], 'and a default branch that has moved is followed');
+});

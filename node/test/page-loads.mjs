@@ -27,7 +27,7 @@ export function browser(t, pages) {
     window.history.replaceState(null, '', at);
     for (const [k, v] of Object.entries(this.kept)) store.setItem(k, v);
     const entries = { navigation: [{ type, responseStart: 120, responseEnd: 180, ...nav }], resource: resources, 'visibility-state': seen };
-    Object.defineProperties(window.performance, { timeOrigin: { value: origin }, now: { value: () => Date.now() - origin }, getEntriesByType: { value: (k) => entries[k] || [] } });
+    Object.defineProperties(window.performance, { timeOrigin: { value: origin, configurable: true }, now: { value: () => Date.now() - origin }, getEntriesByType: { value: (k) => entries[k] || [] } });
     if (refuse) Object.defineProperty(window, 'localStorage', { value: { getItem: () => null, setItem() { throw new Error('The quota has been exceeded.'); }, removeItem() {} } });
     window.fetch = async () => new Response('{}');
     window.GH = gh.GH; window.gh = new gh.GH({ repo: 'mehrlander/web-tools' }); window.ghAuth = { resolve: () => 'ghp_fixture' };

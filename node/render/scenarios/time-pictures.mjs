@@ -51,6 +51,8 @@ export default async function (page) {
     await page.goto(new URL('?view=map&tab=tests', page.url().split('?')[0]).href);
     await page.waitForFunction(() => window.__loadTiming?.views.some((v) => v.kind === 'content' && v.view === 'map'), null, { timeout: 20000 });
     await page.evaluate(() => Alpine.$data(document.querySelector('[x-data^="fab"]')).openFloor('traffic'));
+    // The panel grows as its page comes in, and a tap in that time lands on the tab under the button.
+    await page.waitForFunction((sel) => { const at = document.querySelector(sel)?.getBoundingClientRect().top, was = window.__pillAt; window.__pillAt = at; return at > 0 && at === was; }, '[data-traffic-pill="live"]', { polling: 300, timeout: 20000 });
     await page.locator('[data-traffic-pill="live"]').click();
     await page.waitForSelector('[data-opening-lane]', { timeout: 10000 });
     await page.waitForTimeout(600);
