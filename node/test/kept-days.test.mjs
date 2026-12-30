@@ -164,6 +164,11 @@ test('a slow load says what it waited on, and is in the day\'s file', async (t) 
   assert.deepEqual(load.waits, { 'first byte': 120, page: 60, library: 8820, code: 100, Alpine: 200, drawn: 500 });
   assert.deepEqual([load.ms, load.longest, load.on.file, load.page, load.view, load.visit], [9800, 'library', 'mehrlander.github.io app.js', 'web-tools/app/index.html', 'map', 'first']);
   assert.deepEqual(load.library, { bytes: 1200000, from: 'network' });
+  // Safari moves the page's start by some milliseconds as it is asked again.
+  Object.defineProperty(window.performance, 'timeOrigin', { value: window.performance.timeOrigin + 13 });
+  window.__loadReady('map', 'content');
+  await b.time.advance(2500);
+  assert.deepEqual([...today().loads].map((l) => 'content' in l.waits), [true], 'the load is one row, now with its content');
   leave();
   await b.time.advance(DAY);
   await (await b.boot(1)).window.TrafficLog.fileTiming('test');

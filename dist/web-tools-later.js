@@ -1492,7 +1492,7 @@ function registerMapClasses() {\n\
                           <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"k.gloss\"></span>\n\
                         </div>\n\
                         <template x-for=\"t in k.classes\" :key=\"t.class\">\n\
-                          <div class=\"${GRID} items-center rounded border-b border-base-200\" :class=\"[dtAt && dtClassesOf(dtAt).includes(t.class) && 'bg-base-200', dtQ.trim() && !dtLive(t.class) && !dtOld(t.class) && 'opacity-40']\">\n\
+                          <div data-part=\"item\" class=\"${GRID} items-center rounded border-b border-base-200\" :class=\"[dtAt && dtClassesOf(dtAt).includes(t.class) && 'bg-base-200', dtQ.trim() && !dtLive(t.class) && !dtOld(t.class) && 'opacity-40']\">\n\
                             <button type=\"button\" @click=\"dtPick('class', t.class)\" :data-doc-class=\"t.class\" :aria-pressed=\"String(dtAt === 'class:' + t.class)\"\n\
                                     class=\"min-w-0 px-1 py-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" :class=\"dtAt === 'class:' + t.class && 'text-primary'\"><span x-text=\"t.title\"></span>\n\
                               <span x-show=\"dtOld(t.class)\" class=\"whitespace-nowrap text-sm font-normal tabular-nums text-base-content/50 lg:hidden\"><i class=\"ph ph-archive\" aria-label=\"archived\"></i><span x-text=\"dtOld(t.class)\"></span></span></button>\n\
@@ -32520,7 +32520,7 @@ window.EstateGemini = {\n\
  \n\
  \n\
     const topicItemRow = `\n\
-      <div class=\"flex items-baseline gap-2 min-w-0 py-1\">\n\
+      <div data-part=\"item\" class=\"flex items-baseline gap-2 min-w-0 py-1\">\n\
         <i class=\"ph text-base-content/50 shrink-0 self-center\" :class=\"topicKindIcon(i.kind)\"\n\
            :data-title-tip=\"(TOPIC_KINDS.find(k => k.key === i.kind) || {}).label || 'No kind'\"></i>\n\
         <button @click=\"openTopicItem(i)\" class=\"min-w-0 truncate text-left cursor-pointer hover:text-primary\"\n\
@@ -32586,7 +32586,7 @@ window.EstateGemini = {\n\
                 <p x-show=\"!gemini.error && gemini.loading && !gemini.rows.length\" class=\"text-base text-base-content/50\">Reading the topic summaries…</p>\n\
                 <ul class=\"flex flex-col divide-y divide-[var(--color-base-200)]\" role=\"list\" aria-label=\"Latest summaries\">\n\
                   <template x-for=\"s in gemini.rows\" :key=\"s.short\">\n\
-                    <li class=\"min-w-0\" data-at=\"gemini-summary\">\n\
+                    <li class=\"min-w-0\" data-part=\"item\" data-at=\"gemini-summary\">\n\
                       <a :href=\"geminiHref(s)\" @click=\"geminiGo($event, s)\"\n\
                          class=\"flex items-start gap-3 py-2 min-w-0 hover:text-primary transition-colors\">\n\
                         <span class=\"flex-1 min-w-0 flex flex-col gap-0.5\">\n\
@@ -32619,10 +32619,10 @@ window.EstateGemini = {\n\
               <p class=\"text-base text-base-content/50\"\n\
                  x-text=\"sessionTopicCoverage.have + ' of ' + sessionTopicCoverage.of + ' sessions have areas'\"></p>\n\
               <p x-show=\"sessionTopicsErr\" class=\"text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
-              <p x-show=\"!sessionTopicsErr && !sessionTopicRows.length\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
+              <p x-show=\"!sessionTopicsErr && !sessionTopicRows.length\" data-shown=\"empty\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
               <div class=\"flex flex-col divide-y divide-[var(--color-base-200)]\">\n\
                 <template x-for=\"a in sessionTopicRows\" :key=\"a.area\">\n\
-                  <button @click=\"openSessionTopic(a.area)\"\n\
+                  <button @click=\"openSessionTopic(a.area)\" data-part=\"item\"\n\
                           class=\"flex flex-col gap-0.5 py-2 text-left hover:text-primary transition-colors\">\n\
                     <span class=\"flex items-baseline gap-3 min-w-0\">\n\
                       <span class=\"text-base font-semibold truncate\" x-text=\"a.area\"\n\
@@ -32648,7 +32648,7 @@ window.EstateGemini = {\n\
 \n\
             <div x-show=\"authed && sessionPane === 'topic-map'\" class=\"grid gap-6 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]\" data-pattern=\"figure\" data-at=\"topic-map\">\n\
               <p x-show=\"sessionTopicsErr\" class=\"lg:col-span-2 text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
-              <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
+              <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" data-shown=\"empty\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
               <div x-show=\"topicWeb?.items.length\" class=\"min-w-0 flex flex-col gap-3\">\n\
                 <div class=\"flex items-center gap-1.5 overflow-x-auto\" role=\"radiogroup\" aria-label=\"Kind\" data-at=\"topic-kinds\">\n\
                   <template x-for=\"k in topicWebKinds\" :key=\"k.key\">\n\
@@ -51789,8 +51789,8 @@ window.FabTraffic = {\n\
   const CR = { w: 348, row: 32, band: 6, foot: 4, badge: 18, icon: 46, kid: 68, side: 18, rail: 9 };\n\
   const compact = m => {\n\
     if (!m || !m.lanes.length) return null;\n\
-    const T = CR, tick = m.lanes.find(l => l.head) || null, sides = m.lanes.filter(l => l !== tick);\n\
-    const feedsHead = l => tick && l.boxes.some(r => m.edges.some(e => e.from === r.id && e.to === tick.head.id));\n\
+    const T = CR, tick = m.lanes.find(l => l.head || l.steps.length) || null, sides = m.lanes.filter(l => l !== tick);\n\
+    const feedsHead = l => tick?.head && l.boxes.some(r => m.edges.some(e => e.from === r.id && e.to === tick.head.id));\n\
     const laneKey = new Map();\n\
     for (const l of m.lanes) for (const r of [l.head, ...l.steps.flatMap(s => s.rows.flatMap(x => [x, ...(m.inside.get(x.id) || []), ...(m.runs.get(x.id) || [])])), ...l.boxes]) if (r) laneKey.set(r.id, l.key);\n\
     const cross = m.edges.filter(e => laneKey.has(e.from) && laneKey.has(e.to) && laneKey.get(e.from) !== laneKey.get(e.to));\n\
@@ -76893,7 +76893,7 @@ window.ProgramTalk = {\n\
                   <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
                   <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"notesOf(p).err\"></p>\n\
                   <template x-if=\"talkSub === 'talk' && compose.open === 'new'\">${composer('new')}</template>\n\
-                  <p x-show=\"talkSub === 'talk' && notesOf(p).state === 'ok' && !notesOf(p).rows.length\" class=\"text-base text-base-content/50\">None yet.</p>\n\
+                  <p x-show=\"talkSub === 'talk' && notesOf(p).state === 'ok' && !notesOf(p).rows.length\" data-shown=\"empty\" class=\"text-base text-base-content/50\">None yet.</p>\n\
                   <div x-show=\"talkSub === 'talk'\" class=\"flex flex-col gap-3\" data-pattern=\"list\" data-part=\"list\">\n\
                     <template x-for=\"t in notesOf(p).rows\" :key=\"t.id\">\n\
                       <article class=\"min-w-0 rounded-box border border-base-300\" data-part=\"item\" data-talk-thread :data-id=\"t.id\">\n\
@@ -76924,7 +76924,7 @@ window.ProgramTalk = {\n\
                       </article>\n\
                     </template>\n\
                   </div>\n\
-                  <p x-show=\"talkSub === 'log' && notesOf(p).state === 'ok' && !notesOf(p).runs.length\" class=\"text-base text-base-content/50\">None yet.</p>\n\
+                  <p x-show=\"talkSub === 'log' && notesOf(p).state === 'ok' && !notesOf(p).runs.length\" data-shown=\"empty\" class=\"text-base text-base-content/50\">None yet.</p>\n\
                   <ol x-show=\"talkSub === 'log'\" class=\"flex flex-col\" data-talk-log>\n\
                     <template x-for=\"n in notesOf(p).runs\" :key=\"n.id\">\n\
                       <li class=\"grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2 py-2 border-b border-base-200 last:border-0\" data-talk-run>\n\

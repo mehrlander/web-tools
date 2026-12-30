@@ -2003,7 +2003,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-          <div x-show=\"error\" class=\"alert alert-warning shrink-0\">\n\
+          <div x-show=\"error\" data-shown=\"failed\" class=\"alert alert-warning shrink-0\">\n\
             <div class=\"flex flex-col gap-1 min-w-0\">\n\
               <div class=\"font-medium\" x-text=\"error\"></div>\n\
               <div x-show=\"errorHint\" class=\"text-sm opacity-80\" x-text=\"errorHint\"></div>\n\
@@ -21174,7 +21174,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <button type=\"button\" class=\"btn btn-ghost btn-xs btn-square text-base-content/50 shrink-0\" @click=\"reload()\"\n\
                         :disabled=\"dbState === 'loading'\" aria-label=\"Refresh\"><i class=\"ph ph-arrows-clockwise text-base\"></i></button>\n\
               </div>\n\
-              <div x-show=\"source === 'page' && pageErr\" class=\"shrink-0 text-sm text-warning px-3 py-2 break-words\" x-text=\"pageErr\"></div>\n\
+              <div x-show=\"source === 'page' && pageErr\" data-shown=\"failed\" class=\"shrink-0 text-sm text-warning px-3 py-2 break-words\" x-text=\"pageErr\"></div>\n\
 \n\
 \n\
               <div x-ref=\"list\" x-show=\"!(source === 'page' && pageErr)\" class=\"min-h-0 overflow-y-auto overscroll-contain p-1\" data-part=\"list\"\n\
@@ -23822,7 +23822,7 @@ document.addEventListener('alpine:init', function () {\n\
     template: `\n\
 <div class=\"@container flex min-h-0 grow flex-col bg-base-100 text-base-content\">\n\
   <div x-show=\"loading\" class=\"flex justify-center py-16\"><span class=\"loading loading-spinner loading-lg text-primary\"></span></div>\n\
-  <div x-show=\"err\" class=\"m-4 alert alert-warning\" x-text=\"err\"></div>\n\
+  <div x-show=\"err\" data-shown=\"failed\" class=\"m-4 alert alert-warning\" x-text=\"err\"></div>\n\
   <template x-if=\"rec\">\n\
 \n\
 \n\
@@ -28472,7 +28472,7 @@ document.addEventListener('alpine:init', function() {\n\
             </div>\n\
           </div>\n\
           <button type=\"button\" x-show=\"signedOut\" @click=\"window.__app?.goHere?.()\" class=\"btn btn-sm btn-primary btn-outline my-3\"><i class=\"ph ph-key\" aria-hidden=\"true\"></i>Connect GitHub</button>\n\
-          <p class=\"my-3 text-base\" role=\"status\" x-show=\"missing\"><span x-text=\"missing\" :data-title-tip=\"errorTip || null\"></span></p>\n\
+          <p class=\"my-3 text-base\" role=\"status\" x-show=\"missing\" data-shown=\"empty\"><span x-text=\"missing\" :data-title-tip=\"errorTip || null\"></span></p>\n\
           <p class=\"my-3 text-sm text-error\" role=\"status\" x-show=\"error\"><span x-text=\"error\" :data-title-tip=\"errorTip || null\"></span></p>\n\
           <p class=\"my-3 text-sm\" x-show=\"busy && !snapshot\">Reading the private observation…</p>\n\
           <template x-if=\"snapshot\">\n\
@@ -31820,7 +31820,7 @@ function registerMapRelations() {\n\
                   @click=\"relationsLone = !relationsLone; relationsReveal()\" data-at=\"relations-lone\"><span class=\"font-mono\" x-text=\"relationsUnjoined.length\"></span> no declared reference</button>`)}</div>\n\
 \n\
 \n\
-            <div x-show=\"propsReg\" class=\"grid gap-x-10 gap-y-4 items-start @4xl:grid-cols-[auto_minmax(0,1fr)]\">\n\
+            <div x-show=\"propsReg\" data-shown=\"content\" class=\"grid gap-x-10 gap-y-4 items-start @4xl:grid-cols-[auto_minmax(0,1fr)]\">\n\
               <div class=\"min-w-0 overflow-x-auto\" data-pattern=\"figure\" data-at=\"diagram-map-relations-matrix\"\n\
                    @click=\"relationsMatrixClick($event)\" x-html=\"relationsMatrixHtml\"></div>\n\
               <ul x-show=\"relationsLone\" class=\"min-w-0 columns-2 @5xl:columns-3 gap-x-6 text-base\" data-at=\"relations-lone-list\">\n\
@@ -34510,7 +34510,7 @@ function registerMapWatch() {\n\
                 <button type=\"button\" class=\"btn btn-sm mt-2\" x-show=\"hasToken()\" @click=\"loadConcerns()\">Retry</button>\n\
               </div>\n\
               <template x-if=\"concernData && mapTab==='concerns'\">\n\
-                <div>\n\
+                <div data-shown=\"content\">\n\
                   <div class=\"flex flex-wrap items-center justify-between gap-2\">\n\
                     <label class=\"flex gap-2 items-center\">\n\
                       <span class=\"text-sm font-medium\">Concern</span>\n\
@@ -36965,7 +36965,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     <button type=\"button\" @click=\"opts.onClose()\" class=\"relative cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
             aria-label=\"Close the proposition\" data-title-tip=\"Close, back to the propositions\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
   </div>\n\
-  <div x-show=\"err\" class=\"m-4 alert alert-warning\" x-text=\"err\"></div>\n\
+  <div x-show=\"err\" data-shown=\"failed\" class=\"m-4 alert alert-warning\" x-text=\"err\"></div>\n\
   <p x-show=\"left\" class=\"mx-4 mt-3 text-sm text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\" data-matter-unread></p>\n\
   <div x-show=\"loading &amp;&amp; !m\" class=\"m-4 text-base-content/60\">Reading the proposition…</div>\n\
     <template x-if=\"m\">\n\
@@ -62922,7 +62922,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
   const TEMPLATE = `\n\
     <div class=\"h-full flex flex-col min-h-0 bg-base-100\">\n\
-      <div x-show=\"err\" class=\"m-3 alert alert-warning\" x-text=\"err\"></div>\n\
+      <div x-show=\"err\" data-shown=\"failed\" class=\"m-3 alert alert-warning\" x-text=\"err\"></div>\n\
       <div x-show=\"!c && !err\" class=\"flex-1 flex items-center justify-center\">\n\
         <span class=\"loading loading-spinner text-primary\"></span></div>\n\
 \n\
@@ -70332,7 +70332,8 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -70369,7 +70370,9 @@ return (async () => {\n\
     const watch = (type, take) => {\n\
       try { new PerformanceObserver((list) => list.getEntries().forEach(take)).observe({ type, buffered: true }); } catch (e) {}\n\
     };\n\
-    const origin = () => { try { return performance.timeOrigin || (Date.now() - clock()); } catch (e) { return Date.now(); } };\n\
+ \n\
+\n\
+    const began = (() => { try { return performance.timeOrigin || (Date.now() - clock()); } catch (e) { return Date.now(); } })();\n\
     watch('paint', (e) => {\n\
       if (LT.paint[e.name] != null) return;\n\
       LT.paint[e.name] = Math.round(e.startTime);\n\
@@ -70377,7 +70380,7 @@ return (async () => {\n\
       loadSoon();\n\
       setTimeout(() => {\n\
         const fcp = LT.paint['first-contentful-paint'], lcp = LT.paint['largest-contentful-paint'] ?? null;\n\
-        upTo('__adoptTiming', { page: true, t: Math.round(origin() + fcp), fcp, lcp,\n\
+        upTo('__adoptTiming', { page: true, t: Math.round(began + fcp), fcp, lcp,\n\
                                 hidden: fcp > KEPT.mostMs || (LT.hidden != null && LT.hidden <= (lcp ?? fcp)) });\n\
       }, 3000);\n\
     });\n\
@@ -70386,17 +70389,17 @@ return (async () => {\n\
     window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined, at = clock()) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
-      if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
+      if (LT.views.some((r) => !r.frame && r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
       const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
                     hidden: hiddenNow() || at - ask > KEPT.mostMs || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
-      upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      upTo('__adoptTiming', { ...row, t: Math.round(began + at) });\n\
       if (kind === 'content') window.dispatchEvent(new CustomEvent('web-tools:content', { detail: view }));\n\
       if (row.cold) loadSoon();\n\
       else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
-        keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
+        keepSlow('openings', { t: Math.round(began + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(began + ask, began + at) });\n\
       }\n\
       return row;\n\
     };\n\
@@ -70421,6 +70424,8 @@ return (async () => {\n\
 \n\
     const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
     const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+\n\
+    const framed = (el) => { try { return el.contentWindow.__loadTiming.views.find((r) => r.kind === 'content' && !r.frame)?.outcome || ''; } catch (e) { return ''; } };\n\
     const looking = new Map();\n\
 \n\
 \n\
@@ -70441,7 +70446,7 @@ return (async () => {\n\
       };\n\
       setTimeout(tick, 200);\n\
     };\n\
-    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"], .tabulator-row', asked = false, fresh = false } = {}) => {\n\
       if (!place) return;\n\
       if (!asked) window.__loadAsk(place, tapped());\n\
       const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
@@ -70449,10 +70454,10 @@ return (async () => {\n\
       const says = (box) => {\n\
         const shown = (el) => !before?.has(el) && seen(el);\n\
         let said = '';\n\
-        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
-          if (!shown(el)) continue;\n\
-          said = el.dataset.shown || 'content';\n\
-          if (said !== 'empty') return said;\n\
+        for (const el of inSight(box, rows + ', [data-shown], iframe')) {\n\
+          const one = shown(el) && (el.dataset.shown || (el.nodeName === 'IFRAME' ? framed(el) : 'content'));\n\
+          if (one) said = one;\n\
+          if (one && one !== 'empty') return one;\n\
         }\n\
         const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
         return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\
@@ -70521,9 +70526,9 @@ return (async () => {\n\
         return { at: whole(r.responseEnd), bytes: bytes || 'unknown', from: r.deliveryType === 'cache' ? 'cache' : !says ? 'unknown'\n\
           : r.transferSize === 0 ? 'cache' : r.transferSize < bytes ? 'checked' : 'network' };\n\
       }\n\
-      const files = (window.__loadedScripts || []).filter((f) => f.status === 'ok' && !(f.endT - origin() > LT.alpine));\n\
+      const files = (window.__loadedScripts || []).filter((f) => f.status === 'ok' && !(f.endT - began > LT.alpine));\n\
       const bytes = files.reduce((n, f) => n + (window.__ghFiles?.['lib/' + f.path]?.bytes || 0), 0);\n\
-      return { at: whole(Math.max(0, ...files.map((f) => f.endT - origin()))), files: files.length, bytes: bytes || 'unknown', from: 'unknown' };\n\
+      return { at: whole(Math.max(0, ...files.map((f) => f.endT - began))), files: files.length, bytes: bytes || 'unknown', from: 'unknown' };\n\
     };\n\
     const fileOf = (url) => {\n\
       const u = new URL(url), name = u.pathname.split('/').pop();\n\
@@ -70557,7 +70562,7 @@ return (async () => {\n\
         const under = Math.min(longest.from + longest.ms, r.responseEnd) - Math.max(longest.from, r.startTime);\n\
         if (/^http/.test(r.name) && under > (on ? on.ms : longest.ms / 2)) on = { file: fileOf(r.name), ms: Math.round(under) };\n\
       }\n\
-      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib,\n\
+      return { t: Math.round(began), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib,\n\
                ...(leaving && at.painted != null && { open: Math.round(clock()) }) };\n\
     };\n\
     window.__loadOf = () => loadOf(false);\n\
@@ -75488,12 +75493,16 @@ return (async () => {\n\
   const line = cells => cells.map(v => /[\",\\r\\n]/.test(v = String(v ?? '')) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
 \n\
 \n\
+\n\
+ \n\
   function rows(text) {\n\
     const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
     if (!lines.length) return [];\n\
     const head = parseLine(lines[0]).map(h => h.trim());\n\
-    return lines.slice(1).map(line => {\n\
+    return lines.slice(1).map((line, n) => {\n\
       const f = parseLine(line);\n\
+      if (f.length > head.length) window.__note?.(new Error(`Row ${n + 2}, ${f[0]}, has ${f.length} cells under ${head.length} headings (${head.slice(0, 3).join(', ')}…)`),\n\
+        { where: 'kits/csv.js', why: 'A row of a CSV file is read with its cells out of place' });\n\
       return Object.fromEntries(head.map((h, i) => [h, (f[i] ?? '').trim()]));\n\
     });\n\
   }\n\

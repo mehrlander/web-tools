@@ -387,7 +387,7 @@
   <div x-show="loading" class="py-24 text-center"><span class="loading loading-dots loading-md opacity-20"></span></div>
   <div x-show="error" role="alert" class="text-sm text-error py-4">
     <span x-text="error"></span> <button class="btn btn-sm" @click="load()">Try again</button></div>
-  <div x-show="missing" class="text-sm py-4">
+  <div x-show="missing" data-shown="empty" class="text-sm py-4">
     <span x-text="`${at(PATH)} is not there, or this token cannot see it.`"></span>
     <button class="btn btn-sm" @click="start()">Start a board</button></div>
 
