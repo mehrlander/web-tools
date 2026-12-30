@@ -118,7 +118,7 @@ test("a row opens its role's page, an address from before opens it too, and clos
   await until(() => $$('[data-at="standing-role"]').length, 'the page the address names');
   assert.equal(d.role, 'bach');
   await p.tap($$('[aria-label="All standing sessions"]')[0]);
-  await until(() => !d.role);
+  await until(() => !d.role && !window.location.hash, 'the list again');
   assert.deepEqual([d.last, window.location.hash], [d.programs[1].id, '']);
   await p.tap($$('#p-code')[0]);
   await until(() => d.role === 'code');

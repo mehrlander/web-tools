@@ -347,6 +347,8 @@
       // The address says which is open: a tap adds an entry, so Back closes it, and a
       // tab or a pick replaces the entry it stands on.
       follow() {
+        if (this.role && location.hash === this.followed) return;   // one Back fires popstate and hashchange
+        this.followed = location.hash;
         const at = new URLSearchParams(location.hash.replace(/^#/, '')), want = at.get('role') || at.get('open') || '';
         const p = want && this.programs.find(p => p.program === want || p.short === want);
         if (!p && !this.role) return;
@@ -370,7 +372,7 @@
       roleOptions() {
         const name = this.role;
         return { role: this.programs.find(p => p.program === name), programs: this.programs, rows: this.rows, ...this.place,
-                 onPlace: (at) => { try { history.replaceState(history.state, '', this.hashOf(name, at)); } catch {} }, onBack: () => this.closeRole() };
+                 onPlace: (at) => { try { history.replaceState(history.state, '', this.followed = this.hashOf(name, at)); } catch {} }, onBack: () => this.closeRole() };
       },
       glyph(state) { return window.ClosingState?.GLYPH?.[state] || (state ? '•' : ''); },
       // A closing line as written, its bold lead kept apart so it can stay bold.
