@@ -64625,13 +64625,13 @@ document.addEventListener('alpine:init', function() {\n\
       turnBody(k, slide) {\n\
         const card = this.turnInfo.cards[k];\n\
         if (!card) return;\n\
-        const calls = document.createElement('div'), el = document.createElement('div'), frame = document.createElement('div');\n\
+\n\
+\n\
+        const calls = document.createElement('div'), el = document.createElement('div');\n\
         calls.dataset.turnCalls = k;\n\
-        calls.className = 'hidden flex-none border-b border-base-200 bg-base-200/50 py-0.5';\n\
-        el.className = 'min-h-0 flex-auto';\n\
-        frame.className = 'flex h-full min-h-0 flex-col';\n\
-        frame.append(calls, el);\n\
-        slide.replaceChildren(frame);\n\
+        calls.className = 'hidden -mx-3.5 -mt-3 border-b border-base-200 bg-base-200/50 py-0.5';\n\
+        el.className = 'h-full min-h-0';\n\
+        slide.replaceChildren(el);\n\
         this.fillTurnCalls(calls);\n\
         const note = this.turnNote(k);\n\
 \n\
@@ -64639,6 +64639,7 @@ document.addEventListener('alpine:init', function() {\n\
         const discussion = (target, footer) => {\n\
           const box = document.createElement('div');\n\
           box.className = 'flex flex-col gap-3';\n\
+          box.append(calls);\n\
           if (note?.summary) {\n\
             const p = document.createElement('p');\n\
             p.className = 'flex items-start gap-1.5 text-base leading-snug text-base-content/75';\n\
