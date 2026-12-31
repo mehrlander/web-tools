@@ -56960,6 +56960,7 @@ document.addEventListener('alpine:init', function() {\n\
       if (!window.UsageReadings) await gh.load('kits/usage-readings.js');\n\
       if (!window.LimitRates) await gh.load('kits/limit-rates.js');\n\
       if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
+      if (!window.Traffic) await gh.load('kits/traffic.js');\n\
       if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
     },\n\
 \n\
@@ -57084,7 +57085,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
     money(v) { return window.UsageChart.money(v); },\n\
 \n\
-    brief(v) { return v >= 999.5 ? '$' + +(v / 1000).toFixed(1) + 'k' : v >= 99.5 ? '$' + Math.round(v) : this.money(v); },\n\
+    brief(v) { return v >= 99.5 ? '$' + window.Traffic.fmtCount(Math.round(v)) : this.money(v); },\n\
     tok(v) { return v == null ? '?' : window.UsageChart.tok(v); },\n\
     count,\n\
 \n\
