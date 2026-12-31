@@ -107193,6 +107193,7 @@ return (async () => {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
  \n\
  \n\
@@ -107236,14 +107237,73 @@ export function inAddress(addr) {\n\
   })];\n\
 }\n\
 \n\
+\n\
+const COMMIT = /^[0-9a-f]{4,40}$|-g[0-9a-f]{4,}$/i;\n\
+const KEPT = 'wt:ownVersions';\n\
+const stored = (key) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };\n\
+const kept = () => { try { return JSON.parse(stored(KEPT)) || {}; } catch { return {}; } };\n\
+\n\
  \n\
  \n\
 \n\
-export async function own(more = []) {\n\
-  for (const [repo, ...names] of [...asked(), ...more]) for (const name of names) {\n\
+ \n\
+\n\
+async function known(repo, ref, branches, token) {\n\
+  const key = `${repo}@${ref}`.toLowerCase();\n\
+  if (kept()[key]) return;\n\
+  const quit = new AbortController(), late = setTimeout(() => quit.abort(), 20000);\n\
+  const read = async (path, auth = token) => {\n\
+    const url = `https://api.github.com/repos/${repo}/${path}`;\n\
+    const row = { url, method: 'GET', t: Date.now(), ms: 0, status: 0, error: null, caller: 'lib/own-version.js' };\n\
+    if (!window.__trafficWrapped) (window.__preTraffic ||= []).push(row);\n\
+    const res = await fetch(url, { signal: quit.signal, headers: auth ? { Authorization: 'Bearer ' + auth } : {} });\n\
+    Object.assign(row, { ms: Date.now() - row.t, status: res.status });\n\
+ \n\
+    if (auth && (res.status === 401 || res.status === 403)) {\n\
+      const open = await read(path, '');\n\
+      if (open) return open;\n\
+    }\n\
+    if (res.status === 404 || res.status === 422) return null;\n\
+    if (!res.ok) throw new Error('HTTP ' + res.status);\n\
+    return res.json();\n\
+  };\n\
+  const on = async (base) => (await read(`compare/${encodeURIComponent(base)}...${ref}?per_page=1`))?.ahead_by === 0;\n\
+ \n\
+  const pulled = async () => (await read(`commits/${ref}/pulls`) || [])\n\
+    .some(p => [p.head, p.base].every(end => end?.repo?.full_name?.toLowerCase() === repo.toLowerCase()));\n\
+  const asks = [pulled(), ...['main', ...branches].map(on)];\n\
+  try {\n\
+    await Promise.any(asks.map(async ask => { if (!await ask) throw null; }));\n\
+  } catch ({ errors }) {\n\
+    const lost = errors.find(Boolean);\n\
+    throw Object.assign(new Error(`This link asks for commit ${ref} of ${repo}. ` + (lost\n\
+      ? `GitHub could not be asked whether that is the repository's own (${lost.message}), so it does not get to use your saved GitHub token. Reload to ask again.`\n\
+      : 'It is not on main, nor in an open or merged pull request from one of the repository\\'s own branches. Anyone may have written it, so it does not get to use your saved GitHub token.')),\n\
+    { commit: true });\n\
+  } finally { clearTimeout(late); quit.abort(); }\n\
+  try { localStorage.setItem(KEPT, JSON.stringify({ ...kept(), [key]: 1 })); } catch {}\n\
+}\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+export async function own(more = [], { always } = {}) {\n\
+  const versions = [...asked(), ...more], saved = stored('ghToken'), token = saved.includes('🎟') ? '' : saved.trim();\n\
+  for (const [repo, ...names] of versions) for (const name of names) {\n\
     if (name && NO_NAME.test(name)) throw new Error(`This link asks for version \"${name}\" of ${repo}, and was not opened. `\n\
       + 'It names no branch, tag or commit there. A pull request can hold anyone\\'s code, which would run with your saved GitHub token.');\n\
   }\n\
+  if (!token && !always) return;\n\
+  const commits = new Map();\n\
+  for (const [repo, ref, branch] of versions) if (COMMIT.test(ref || '')) {\n\
+    const names = commits.get(repo + '@' + ref) || new Set();\n\
+    if (branch && branch !== 'main' && !COMMIT.test(branch)) names.add(branch);\n\
+    commits.set(repo + '@' + ref, names);\n\
+  }\n\
+  await Promise.all([...commits].map(([at, names]) => known(...at.split('@'), names, token)));\n\
 }\n\
 \n\
  \n\

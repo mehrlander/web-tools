@@ -21900,6 +21900,7 @@ document.addEventListener('alpine:init', function () {\n\
     const LS_OWNERS = [\n\
       [/^ghToken$/, 'GitHub token', 'lib/gh-auth.js'],\n\
       [/^wt:tokenMeta$/, 'Saved, last accepted', 'lib/gh-auth.js'],\n\
+      [/^wt:ownVersions$/, 'Commits found to be ours', 'lib/own-version.js'],\n\
       [/^wt:kept$/, 'Kept files: token', KIT + 'kept-files.js'],\n\
       [/^wt:browserNote$/, 'Browser name', COMP + 'here-view.js'],\n\
       [/^wt:navHistory$/, 'Navigation history', APP],\n\

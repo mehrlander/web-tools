@@ -63,7 +63,7 @@ const HELPERS = [
     seen: ["const token = () => window.TOKEN || window.ghAuth?.resolve() || '';", "tokenOk(){ const t = window.TOKEN; return !!t && !String(t).includes('🎟'); },"],
     others: { 'lib/gh-auth.js': 'gives a client the saved one in its place', 'lib/kits/fab-text.js': 'the saved one first, since an account switch comes ahead of the page\'s',
       'app/index.html': 'the page that holds the text, asked before GH is in', 'pages/repo-atlas.html': 'as app/index.html',
-      'pages/toss-render.html': 'reads the saved one before any library', 'pages/demos/repo-drag.html': 'a page with no library', 'pages/scratch/toss-top-probe.html': 'as toss-render.html' } },
+      'pages/toss-render.html': 'reads the saved one before any library', 'lib/own-version.js': 'asked before any library', 'pages/demos/repo-drag.html': 'a page with no library', 'pages/scratch/toss-top-probe.html': 'as toss-render.html' } },
   { call: 'window.RepoAddress.branch(repo, branch, pr)', home: 'lib/kits/repo-address.js', shape: /pages\/branch\.html#gh=['"`$]/, seen: ["  const branchUrl = (b) => 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' + b.slug"],
     others: { 'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no RepoAddress', 'lib/kits/recent-renders.js': 'node/walkthrough-check.mjs runs it alone',
       'lib/kits/fab-links.js': 'a path the floor panel opens in the app', 'lib/alpineComponents/floor-matters.js': 'as fab-links.js' } },

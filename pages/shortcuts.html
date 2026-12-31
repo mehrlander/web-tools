@@ -240,7 +240,7 @@ const INSTALL_ICON = 'ph-device-mobile';
 // an empty body, and `await r.json()` then fails with a parser message naming
 // neither the file nor the ref. Both failures say the same useful thing here.
 async function loadCatalog() {
-  if (REF !== 'main') await import('../lib/own-version.js').then(m => m.own([[TOOLS, REF]]));
+  if (REF !== 'main') await import('../lib/own-version.js').then(m => m.own([[TOOLS, REF]], { always: true }));
   const r = await fetch(CATALOG, { cache: 'no-store' });
   if (!r.ok) throw new Error(`catalog.json at ${REF}: HTTP ${r.status}`);
   const text = await r.text();

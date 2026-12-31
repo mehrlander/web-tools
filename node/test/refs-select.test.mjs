@@ -230,6 +230,127 @@ test('the renderer this one replaced is not opened, at any version, nor by a tos
     assert.match(await shown(addr), /was not opened[\s\S]*from any account/);
 });
 
+// ── whose commit it is ───────────────────────────────────────────────────────
+// A commit's id says nothing of who wrote it, and GitHub serves one from any
+// copy of the repository. GitHub's answers here are made up.
+const HUB = 'mehrlander/web-tools', SHA = '1014b1897601', LABEL = 'claude/x';
+const pr = (head, base = HUB) => ({ head: { repo: head && { full_name: head } }, base: { repo: { full_name: base } } });
+// Asks own() about SHA as a link does. answers: path => a body, a status, or an
+// error; what is not named is a 404. Returns what was said and what was asked.
+async function ask(answers, { token = 'the-token', named = [HUB, SHA, LABEL], also = [], store = {}, opts } = {}) {
+  at();
+  globalThis.window = {};
+  if (token) store.ghToken = token;
+  const urls = [], was = [globalThis.fetch, Object.getOwnPropertyDescriptor(globalThis, 'localStorage')];
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
+  globalThis.fetch = async (url, { headers }) => {
+    const path = decodeURIComponent(url.split(`/repos/${named[0]}/`)[1]).replace('?per_page=1', '');
+    urls.push(path + (headers.Authorization ? '' : ' (no token)'));
+    const a = typeof answers === 'function' ? answers(path, headers) : answers[path];
+    if (a instanceof Error) throw a;
+    return typeof a === 'object' ? { ok: true, status: 200, json: async () => a } : { ok: false, status: a || 404 };
+  };
+  try {
+    const e = await own([...also, named], opts).then(() => null, (e) => e);
+    return { said: e ? e.message : '', commit: e?.commit, urls, kept: Object.keys(JSON.parse(store['wt:ownVersions'] || '{}')), store };
+  } finally {
+    globalThis.fetch = was[0];
+    if (was[1]) Object.defineProperty(globalThis, 'localStorage', was[1]); else delete globalThis.localStorage;
+  }
+}
+const MAIN = `compare/main...${SHA}`, PULLS = `commits/${SHA}/pulls`, LINE = `compare/${LABEL}...${SHA}`;
+
+test('a commit runs once GitHub says it is the repository\'s own, and is not asked about again', async () => {
+  for (const [why, answers] of [['on main', { [MAIN]: { ahead_by: 0 } }], ['on the branch its link names', { [LINE]: { ahead_by: 0 } }],
+    ['in a pull request of ours', { [PULLS]: [pr('someone/web-tools'), pr(HUB)] }],
+    ['one yes, though the other questions fail', { [MAIN]: 503, [PULLS]: [pr(HUB)], [LINE]: new Error('Load failed') }]]) {
+    const first = await ask(answers);
+    assert.deepEqual([first.said, first.kept], ['', [`${HUB}@${SHA}`]], why);
+    const later = await ask({}, { store: first.store });
+    assert.deepEqual([later.said, later.urls], ['', []], why + ', opened again');
+  }
+});
+
+test('a commit named twice is asked about once, with the branch either name gave', async () => {
+  const got = await ask({ [LINE]: { ahead_by: 0 } }, { also: [[HUB, SHA]] });
+  assert.equal(got.said, '');
+  assert.deepEqual(got.urls.sort(), [LINE, MAIN, PULLS].sort());
+});
+
+test('a commit nobody vouches for does not run, and is asked about again', async () => {
+  for (const [why, answers, named] of [
+    ['GitHub knows nothing of it', {}],
+    ['past main and its branch', { [MAIN]: { ahead_by: 2 }, [LINE]: { ahead_by: 1 }, [PULLS]: [] }],
+    ['a stranger\'s pull request', { [PULLS]: [pr('someone/web-tools')] }],
+    ['one whose copy is gone', { [PULLS]: [pr(null)] }],
+    ['our branch merged in a stranger\'s copy', { [PULLS]: [pr(HUB, 'someone/web-tools')] }],
+    ['an answer without the count', { [MAIN]: {}, [LINE]: {} }],
+    ['a commit compared with itself', (p) => (p.startsWith('compare/main') ? { ahead_by: 1 } : p.startsWith('compare/') ? { ahead_by: 0 } : []), [HUB, SHA, SHA]],
+    ['or by git\'s other name for it', (p) => (p.startsWith('compare/main') ? { ahead_by: 1 } : p.startsWith('compare/') ? { ahead_by: 0 } : []), [HUB, SHA, 'v1-g' + SHA]],
+  ]) {
+    const got = await ask(answers, { named });
+    assert.match(got.said, /commit 1014b1897601 of mehrlander\/web-tools\. It is not on main[\s\S]*Anyone may have written it/, why);
+    assert.deepEqual([got.commit, got.kept], [true, []], why);
+  }
+});
+
+test('where GitHub does not answer the commit does not run, and the reader is told to reload', async () => {
+  for (const [answers, why] of [[() => 503, /HTTP 503/], [() => 403, /HTTP 403/], [() => new Error('Load failed'), /Load failed/]]) {
+    const got = await ask(answers);
+    assert.match(got.said, /could not be asked[\s\S]*Reload to ask again/);
+    assert.match(got.said, why);
+    assert.deepEqual([got.commit, got.kept], [true, []]);
+  }
+});
+
+test('a token GitHub turns away does not lock its reader out of a public commit', async () => {
+  for (const status of [401, 403]) {
+    const got = await ask((path, { Authorization }) => (Authorization ? status : path === MAIN ? { ahead_by: 0 } : 404));
+    assert.equal(got.said, '');
+    assert.ok(got.urls.includes(MAIN + ' (no token)'));
+    const hidden = await ask((path, { Authorization }) => (Authorization ? status : 404));
+    assert.match(hidden.said, new RegExp('could not be asked[\\s\\S]*HTTP ' + status), 'a private repository answers nobody then, which is no answer');
+  }
+});
+
+test('nothing is asked without a token to take, unless the version does harm by itself, nor about a name', async () => {
+  assert.deepEqual((await ask({}, { token: '' })).urls, []);
+  assert.deepEqual((await ask({}, { token: '🎟 a ticket' })).urls, []);
+  const always = await ask({}, { token: '', opts: { always: true } });
+  assert.match(always.said, /Anyone may have written it/);
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 404 });
+  globalThis.window = {};
+  try {
+    for (const page of ['pages/shortcuts.html', 'pages/shortcut-edit.html'])
+      assert.match(await readers[page](SHA), /Anyone may have written it/, page + ' hands over shortcuts to install, token or not');
+  } finally { globalThis.fetch = real; }
+  for (const ref of TAKEN) assert.deepEqual((await ask({}, { named: [HUB, ref] })).urls, [], ref);
+  for (const ref of ['ABCDEF1', 'abc1', 'a'.repeat(40), 'v1.2-3-gabcdef1']) assert.ok((await ask({}, { named: [HUB, ref] })).commit, ref);
+});
+
+test('a toss draws a commit nobody vouched for as a payload, and says why', async () => {
+  const drawn = async (error, later = false) => {
+    const log = [];
+    const showAddress = new Function('log', 'refusal', 'later', `const OWNERS = ['o'], RAW_MEDIA = '', TOP = true, window = {}, SELECTED = {};
+      const refForIn = () => '', repoContentsUrl = () => 'u', libRef = () => 'main', forcedWidth = 0, param = () => 1, topHidden = () => ['gh'];
+      const read = async () => ({ ok: true }), readContents = async () => 'page', inlineRelativeDeps = async t => t, addressHtml = t => t, withLook = async t => t;
+      let over = false, tossLinkFn;
+      const turn = () => () => over, note = () => {}, say = (t, busy) => { if (!busy) log.push(t); };
+      const showTrusted = () => log.push('trusted'), writeTop = () => log.push('trusted'), topAddressInQuery = () => {}, setSubject = () => {};
+      const showEmpty = () => log.push('panel'), showHtml = () => log.push('payload'), ask = refusal;
+      refusal = async () => { const e = await ask(); over = later; return e; };
+      ${lift(RENDER, 'ADDR_RE', 'parse', 'PIN_RE', 'splitPin', 'showAddress')}return showAddress;`)(log, async () => error, later);
+    await showAddress(`o/r@${SHA}:a.html`);
+    return log;
+  };
+  const commit = Object.assign(new Error('Why.'), { commit: true });
+  assert.deepEqual(await drawn(null), ['trusted']);
+  assert.deepEqual(await drawn(commit), ['payload', 'Why. The page is shown without it.']);
+  assert.deepEqual(await drawn(new Error('A name.')), ['panel']);
+  for (const e of [null, commit, new Error('A name.')]) assert.deepEqual(await drawn(e, true), [], 'nothing of it covers a page asked for since');
+});
+
 // ── a deployed page installs the selection from its own address ─────────────
 async function freshGhApi(search) {
   // __consoleLogs set skips the console capture, which needs a real window.
