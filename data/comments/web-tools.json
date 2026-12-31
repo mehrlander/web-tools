@@ -35675,8 +35675,8 @@
 ["lib/alpineComponents/token-usage.js",[
 ["header",[
 "token-usage.js — the Token usage tab of the app's Activity row: where token spending",
-"goes across every recorded session, as five readings behind five pills, and",
-"a sixth pill that sets those tokens beside Claude's weekly limit.",
+"goes across every recorded session, as one list of sessions with the picked",
+"session's detail beside it, and those tokens beside Claude's weekly limit.",
 "",
 "web-tools-private keeps one usage extract per session,",
 "sessions/usage/YYYY/MM/<record name>.json (schema usage/1, written at every",
@@ -35695,54 +35695,40 @@
 "  cfg.openCompaction(name)  open that summary in the Compactions tab",
 "  cfg.shown()               whether this tab is the one on screen",
 "",
-"A row is one line. Where it has a bar, the bar is short and inline, on one",
-"scale down its list (Spend's rows excepted: their figure carries the size), and the row ends in the bar and a dollar figure, so a",
-"figure keeps its place from reading to reading.",
+"SESSIONS is a list and its cards (kits/linked-swiper.js). The first row and",
+"card are all the sessions together; the others are one session each, dearest",
+"first. Every card has the same parts in the same order, because each is",
+"UsageReadings.fold over all the extracts or over one:",
 "",
-"  Spend        one stacked bar of the four things the money goes on, each",
-"               with its rounded dollars on it and named under it, then a",
-"               row per session: its day, its name, its own four-way split as",
-"               a full bar, its dollars. A pane of 48rem also has its prompts and its",
-"               idle re-loads; a narrower one gives them in the bar's tip.",
-"  Per prompt   a row per bin of calls per prompt: two bars on one scale, the",
-"               share of prompts, outlined, over the share of calls, filled,",
-"               then each share and count.",
-"  Re-loads     a row per thing that ended an idle gap: how many re-loads,",
-"               the median gap, and the dollars they wrote as its bar.",
-"  Next message a row per session: how long idle, its name, its context's",
-"               size, and what the next message would cost as its bar,",
-"               orange where the cache has lapsed; where it is warm, grey,",
-"               with the bar it becomes in outline and the minutes left.",
-"  Weekly limit  from its own file, sessions/limit/stretches.json: how tokens",
-"               become API dollars and dollars percent of the week, one",
-"               stretch at a time (kits/limit-rates.js draws it all). It is",
-"               drawn before its pill opens, so a look link can point into it.",
-"  Compactions  a dot per compaction over the break-even curve, then a row",
-"               per compaction, of two lines in a narrow pane.",
+"  the split     five parts of the spend, each with its figure",
+"  next message  what the next message costs now, and once the cache lapses",
+"  the chart     all: what each day used. One session: each prompt's cost",
+"                behind its context, with its compactions (kits/usage-chart.js)",
+"  re-loads      by what ended the idle gap",
+"  calls         prompts binned by their model calls",
+"  compactions   all: a dot each over the break-even curve, which picks its",
+"                session. One session: a row each, with the way to its summary",
 "",
-"NOTHING IN THE PANE MOVES THE READER UNLESS THEY ASKED TO LEAVE. A tap on a",
-"row, a bar or a dot marks it, and what else on the pane is the same thing,",
-"where it stands: a bar's part with its legend entry and the bars in its",
-"tone, a compaction's row with its dot. A tapped dot also gives its row's",
-"figures in a title-tip, at the dot, and the list does not scroll to the row.",
-"The one way out of a row is the small arrow after its name (OUT): a link",
-"to the session's Cost tab, the session, or the compaction's summary. The",
-"six pills carry their words at every width, in a strip that scrolls",
-"sideways where the pane is narrower. The period (7 days, 30 days, All)",
-"narrows all six readings. What arrives later has its room kept (rule 15): the",
-"reading line shows the progress and then the count in one slot, and the",
-"scatter's host is as tall as the chart before the chart is drawn.",
+"THE STRIP OVER THE LIST IS THE LEGEND AND THE SORT. A part tapped there, or",
+"on a card's split, orders the list by that part, puts that part's figure on",
+"each row, and fades the other parts wherever they are drawn.",
 "",
-"The three lists with a row per session or compaction are written as strings,",
-"one binding a list: a component's binding for each cell of a thousand rows",
-"stopped the page for a second at each pill.",
+"THE UNIT is percent of a week's limit, or dollars at API list prices. The",
+"percent is an estimate: dollars over the rate fitted to the readings of the",
+"limit (LimitRates.fold's `per`). Without that file the view shows dollars.",
 "",
-"A hue means one thing on every pane and on the session's own chart",
-"(UsageChart.HUES): blue is reading the context, orange an idle re-load, and",
-"grey is the rest of the spend. Calls is about neither, so it takes no hue:",
-"its two bars are the text colour, one filled and one outlined. An estimated",
-"figure (kits/usage-readings.js) leads with \"≈\", and \"→\" stands between",
-"a before and an after.",
+"WEEKLY LIMIT, the second tab, is kits/limit-rates.js's worksheet from",
+"sessions/limit/stretches.json. It is drawn before the tab opens, so a look",
+"link can point into it.",
+"",
+"A tap picks, sorts or marks where it stands. The ways out are the arrow in a",
+"session's card head, a compaction's arrow and its mark on the chart.",
+"",
+"A hue means one thing on every chart (UsageChart.HUES): blue is reading the",
+"context, orange an idle re-load, green the helpers a session started, and",
+"grey the rest. Calls per prompt is about none of them, so its two bars are",
+"the text colour, one filled and one outlined. \"≈\" leads an estimate, and \"→\"",
+"stands between a before and an after.",
 "",
 "The scatter's fill- and stroke- classes on theme colours compile because the",
 "app boots through lib/gh-boot.js, which registers the theme colours with",
@@ -35760,76 +35746,19 @@
 "hundred objects nothing on the page reacts to."
 ],[],[]],
 
-["comment","A pill's tip is its name and what the reading is of.",[],[]],
+["comment","A label is short, and its tip says the rest.",[],[]],
 
-["comment","A label is short, the same on every reading, and its tip says the rest.",[],[]],
+["comment","The list's order: a part, all of them, or the next message.",[],[]],
 
-["comment",[
-"A ROW IS ONE LINE, and it ends in the same two columns on every reading,",
-"a bar and a dollar figure, so a figure keeps its place from reading to",
-"reading. The bar is short and inline, in a faint track that is the list's",
-"one scale: the dearest row fills it. What a wider pane has room for goes",
-"between the name and the bar."
-],[],[]],
+["comment","The row and card of all the sessions together.",[],[]],
 
-["comment","A list's head row: its columns named once, so a row carries figures alone.",[],[]],
+["comment","A table's head row: its columns named once, so a row carries figures alone.",[],[]],
 
-["comment",[
-"Spend: the day, the session and its way out; from 48rem its prompts and",
-"its idle re-loads; the bar; the figure. On a phone the bar is a 1.5rem",
-"chip, so a name shows about 21 characters (decided 2026-11-21); the day has 3.25rem, or an iPhone's wider figures break it in two."
-],[],[]],
-
-["comment",[
-"Continue: how long idle, the session with its context's size, which a",
-"narrow pane sets under the bar to leave the name its line; the bar;",
-"the figure. A warm session's minutes left go under its row, or before",
-"the bar from 42rem, where every row keeps that room."
-],[],[]],
-
-["comment",[
-"Re-loads: what ended the gap, how many times, the median gap; the bar;",
-"the figure."
-],[],[]],
-
-["comment",[
-"Calls: the bin, its two bars one over the other, then a share and a count",
-"for the prompts and the same for the calls. The bars have what a narrow",
-"pane leaves them, and no more than 24rem of a wide one."
-],[],[]],
-
-["comment","A figure wider than its column runs left over the gap, never off the pane.",[],[]],
-
-["comment",[
-"A row a tap marks where it stands. A marked row drops its hover tint, or",
-"the tint would hide the mark from the pointer that made it."
-],[],[]],
-
-["comment",[
-"A row's way out, the one part of it that leaves the pane: a small arrow",
-"after the name, as a session's brief writes \"Open session\" before one",
-"(alpineComponents/session-brief.js). Its padding is the tap's room and",
-"adds nothing to the row's height."
-],[],[]],
-
-["comment","One row of a list: `on` where a tap has marked it.",[],[]],
-
-["comment",[
-"The row a tap marked says its whole name in a narrow pane, to three lines,",
-"since a name there can be a session's first prompt."
-],[],[]],
-
-["comment",[
-"A compaction's row has no bar: the chart over the list is its picture.",
-"Wide, six columns: when, whose, the context before and after, the calls",
-"that followed, the cost, the saving. Narrow, the calls sit at the end of",
-"the first line and the other three figures under it."
-],[],[]],
+["comment","A session's row: the day, the name, its split, its figure.",[],[]],
 
 ["comment",[
 "The scatter's plot is 170 tall under a 520px pane and 200 from there, with",
-"30 above it and 36 for the axis under it. HOLD is that height on the host,",
-"so the rows under the chart are in place before it is drawn."
+"30 above it and 36 for the axis under it."
 ],[],[]],
 
 ["comment",[
@@ -35837,7 +35766,7 @@
 "colour, the calls filled and the prompts outlined."
 ],[],[]],
 
-["comment","The share of the bar a figure such as $5.5k needs on a phone, and its ink.",[],[]],
+["comment","The share of a card's split that has room for its figure on a phone.",[],[]],
 
 ["comment",[
 "A day (YYYY-MM-DD) or a time as a short date, the day as written and the",
@@ -35851,9 +35780,7 @@
 "curve of the typical compaction dashed across, the ground under it tinted.",
 "A dot is named by data-usage-dot (the summary's name) and gives its row's",
 "figures in a title-tip, under the session's name (o.name, cut short: a",
-"title-tip does not scroll); the rows under the chart are the keyboard's",
-"way to each. A dot in focus is ringed by the chart's own mark, as one",
-"pointed at is, so it draws no outline box of its own."
+"title-tip does not scroll)."
 ],[],[]],
 
 ["comment","Break-even: under the curve a compaction has not yet paid for itself.",[],[]],
@@ -35871,15 +35798,11 @@
 ["comment","For the suite: the drawing and the vocabulary, without a page.",[],[]],
 
 ["comment",[
-"Not on `this`: a name Alpine does not know lands on the app. `part` and",
-"`pick` are the legend part and the compaction a tap keeps marked, `mark`",
-"the one marked now, `row` the marked session's id."
+"Not on `this`: a name Alpine does not know lands on the app. `usd` is the",
+"reading in dollars, `per` the rate, `sizes` the observer of drawn charts."
 ],[],[]],
 
-["comment",[
-"What the next message costs moves with the clock.",
-"What the reader has the focus in is left as it stands."
-],[],[]],
+["comment","What the next message costs moves with the clock.",[],[]],
 
 ["comment","A reader coming back to the tab gets the store as it is now.",[],[]],
 
@@ -35890,6 +35813,8 @@
 "what the rows are built from, for the FAB sidebar's Data tab and",
 "docs/view-models.csv. node/test/view-models.test.mjs holds it to this code."
 ],["docs/view-models.csv"],[]],
+
+["comment","Both, then one drawing: the figures are in the limit's unit.",[],[]],
 
 ["comment","A blob by its sha: an address whose content cannot change.",[],[]],
 
@@ -35918,8 +35843,10 @@
 ["comment","A tap on a stretch works it through beside the list.",[],[]],
 
 ["comment",[
-"The period narrows every reading: the turns that ran in it, with their",
-"re-loads, and the compactions and sessions in it."
+"The period narrows every figure: the turns that ran in it, with their",
+"re-loads and compactions.",
+"The current limit runs from its last reset: a week before the next one, or",
+"later where a reading fell since. Without a known reset it is seven days."
 ],[],[]],
 
 ["comment",[
@@ -35928,8 +35855,10 @@
 ],[],[]],
 
 ["comment",[
-"A pill changes the reading and nothing else: no pill moves, and the",
-"marks of the reading that closed go with it."
+"── Words and figures ────────────────────────────────────────────────",
+"The unit on screen: dollars wherever there is no rate.",
+"How many weekly limits the period drew on: one, and one more for each fall",
+"between two readings inside it. 0 where the readings begin after it does."
 ],[],[]],
 
 ["comment","Rounded for a glance: $15k, $5.5k, $941.",[],[]],
@@ -35942,16 +35871,6 @@
 ],[],[]],
 
 ["comment",[
-"What a session's row says of it beside its money: the prompts that",
-"drew a model call, as Calls counts them, and its idle re-loads."
-],[],[]],
-
-["comment",[
-"A session's bar is too short to read a part's dollars from, so its",
-"title-tip gives the four, and the two counts a narrow pane has no column for."
-],[],[]],
-
-["comment",[
 "The first read, in the slot the count of sessions then takes. The count",
 "so far is padded to the width of the total, so the line holds still."
 ],[],[]],
@@ -35959,80 +35878,46 @@
 ["comment","The view's jump-over: the folder it reads, on GitHub.",[],[]],
 
 ["comment",[
-"The whole spend's bar carries each part's rounded dollars, where the part",
-"has room for them: under ONBAR of the bar, its legend entry does."
+"── The list ─────────────────────────────────────────────────────────",
+"What a row's figure is: the part the list is sorted by, or the whole."
+],[],[]],
+
+["comment","The four or five parts of a spend, filling the bar.",[],[]],
+
+["comment","A warm session is the exception, so it alone has a mark: its minutes left.",[],[]],
+
+["comment",[
+"The list and the open card, drawn again. The cards are dealt again only",
+"when the rows or what they show changed."
+],[],[]],
+
+["comment","Read again at a later time: what the built cards say of the next message.",[],[]],
+
+["comment",[
+"── A card ───────────────────────────────────────────────────────────",
+"One reading, of every session or of one, and the same in dollars."
 ],[],[]],
 
 ["comment",[
-"The scale of the Continue bars: the dearest next message, or the dearest",
-"a warm session would become."
-],[],[]],
-
-["comment","── The lists, as strings: one binding a list ────────────────────────",[],[]],
-
-["comment",[
-"── Bars, as strings ─────────────────────────────────────────────────",
-"The four parts of a spend on a scale of `max`."
+"── A card's charts ──────────────────────────────────────────────────",
+"Each is drawn at its host's own width, and again when that changes. The",
+"host has the chart's height before it is drawn."
 ],[],[]],
 
 ["comment",[
-"The next message, in the row's track: an orange bar where the cache has",
-"lapsed; where it is warm, a grey one and then, in outline, the rest of",
-"the bar it becomes."
-],[],[]],
-
-["comment",[
-"A warm session's row says what is ahead of it: the minutes its cache has",
-"left, and what the next message costs after them."
+"Each local day's five parts, by when each prompt was sent, a day with",
+"nothing included. A turn begun before the period stands on its first day."
 ],[],[]],
 
 ["comment",[
 "── A part and what is drawn in its tone ─────────────────────────────",
-"A legend entry and the bars in its tone are one thing: pointing at any",
-"of them fades every other part in the pane, and a tap on any of them, a",
-"session's bar included, keeps the mark until the next tap."
+"Pointing at a part fades the others wherever they are drawn; the part",
+"the list is sorted by stays marked."
 ],[],[]],
 
-["comment","A tap on a row beside its bar is the row's (rowTap) and leaves the parts as they are.",[],[]],
+["comment","── A tap on a card ──────────────────────────────────────────────────",[],[]],
 
-["comment",[
-"── A row ────────────────────────────────────────────────────────────",
-"A tap on a session's row marks the row where it stands, and a second",
-"tap lets it go. It goes nowhere: the row's arrow is the way out, and a",
-"tap on the row's bar is its part's (partTap)."
-],[],[]],
-
-["comment","The app opens the session's card, as its own session links do.",[],[]],
-
-["comment",[
-"── The compactions scatter ──────────────────────────────────────────",
-"Drawn at the host's own width, and again when that or the readings",
-"change. The host keeps the chart's height (HOLD), so the rows under it",
-"do not move when the chart lands."
-],[],[]],
-
-["comment","A new drawing has no mark: the tapped compaction's is put back.",[],[]],
-
-["comment",[
-"A dot and its row are one compaction: marking either marks both, where",
-"each stands. Nothing here scrolls."
-],[],[]],
-
-["comment",[
-"Pointing marks for as long as the pointer stays; a tap keeps the mark",
-"(pick), and leaving returns to it."
-],[],[]],
-
-["comment",[
-"A tap on a dot marks it and its row, and opens the dot's title-tip: the",
-"row's figures, at the dot. The row may be out of view and stays there.",
-"A tap on the plot beside the dots lets the mark go."
-],[],[]],
-
-["comment",[
-"A tap on a row marks it and its dot; a second tap lets them go. The",
-"row's arrow is the way to its summary."
-],[],[]]
+["comment","The app opens the session's card, as its own session links do.",[],[]]
 ]],
 ["lib/alpineComponents/tools.js",[
 ["comment",[
@@ -68755,11 +68640,13 @@
 ["header",[
 "kits/limit-rates.js — Claude's weekly limit beside the tokens that used it:",
 "tokens to API dollars to percent of the week, for the Token usage view's",
-"Weekly limit pill.",
+"percent unit and its Rates tab.",
 "",
-"  LimitRates.fold(file, { since }) -> { periods, weeks, rows }",
+"  LimitRates.fold(file) -> { periods, weeks, rows, per }, where",
+"                                      per(model, t) is the dollars of that model",
+"                                      that used 1% of a week at time t",
 "  LimitRates.priced(model, tokens)         one model's tokens and dollars",
-"  LimitRates.html(r, { pick, live, links })   the pane, a string",
+"  LimitRates.html(r, { pick, links })   the pane, a string",
 "",
 "The file is web-tools-private's sessions/limit/stretches.json (schema",
 "limit/1, sessions/tools/limit_stretches.py): readings of the limit, and the",
@@ -68779,6 +68666,11 @@
 ],[],[]],
 
 ["comment","Dollars of Fable a period needs before a rate is fitted to them.",[],[]],
+
+["comment",[
+"The most of a week's limit that Fable may use on the Max and Ultra plans:",
+"https://support.claude.com/en/articles/15424964"
+],[],[]],
 
 ["comment",[
 "One model's tokens and dollars in the three kinds the worksheet shows:",
@@ -68815,12 +68707,7 @@
 "or divided by."
 ],[],[]],
 
-["comment","What 1% of the week buys, a period a row.",[],[]],
-
-["comment",[
-"This week so far, on a bar the whole week wide: the account's own figure,",
-"and what the records say it went on up to the last stretch counted."
-],[],[]]
+["comment","What 1% of the week buys, a period a row. Its head is the colors' key.",[],[]]
 ]],
 ["lib/kits/lineup.js",[
 ["header",[
@@ -87586,7 +87473,9 @@
 "much context it left behind.",
 "",
 "  SessionUsage.read(record) -> { prompts, compactions, totals }",
-"  SessionUsage.fromExtract(extract)  the same, from a usage extract",
+"  SessionUsage.fromExtract(extract, { per })  the same, from a usage extract;",
+"                             `per(model, t)` is what to divide dollars by, for",
+"                             costs in another unit",
 "  SessionUsage.PRICES        the price table, USD per million tokens",
 "  SessionUsage.isOwnerPrompt(row)  a prompt the owner typed",
 "  SessionUsage.stepCost(step)      { context, input, read, output, written, cost,",
@@ -87600,15 +87489,23 @@
 "sessions/README.md.",
 "",
 "A STEP is one row of `record.responses` (schema 16 on) that carries `usage`:",
-"one model call in the main conversation. Subagents' calls are not in that",
-"list, which is why the modelled total sits below the harness's own",
-"`cost.totalCostUSD`, which counts them. Its context is everything the call",
+"one model call in the main conversation. Its context is everything the call",
 "read in: fresh input, cache reads and cache writes.",
 "",
 "A PROMPT is a row of `record.prompts` with no `origin`: the owner typed it.",
 "Rows with an origin came from another session or the harness (session-render",
 "keeps the same distinction for search). Each step belongs to the latest",
 "prompt at or before it, and a step before the first prompt to the first.",
+"",
+"THE HELPERS are the subagents the session started, whose calls are in",
+"`record.agents[].responses`. Each prompt's `agents` is what they cost while it",
+"was the latest, and `totals.agents` their whole cost. No other figure counts",
+"them; the harness's own `cost.totalCostUSD` does.",
+"",
+"A COMPACTION HAPPENS AT ITS BOUNDARY, the compact_boundary row of",
+"`record.events`. The harness can write a summary ahead of need: the context",
+"then drops at the boundary, minutes or hours after the summary's own time,",
+"which its name keeps. sessions/tools/usage.py states the rule in full.",
 "",
 "AN IDLE RE-LOAD: the prompt cache lasts an hour, so a step after a longer gap",
 "writes the whole context again. Read off the step itself rather than the",
@@ -87646,6 +87543,11 @@
 ],[],[]],
 
 ["comment","The prompt a time belongs to: the latest at or before it, else the first.",[],[]],
+
+["comment",[
+"The time each compaction took effect: its own, or its boundary's where the",
+"summary was written ahead."
+],[],[]],
 
 ["comment",[
 "A compaction between the previous step and this one: this step opens",
@@ -96446,6 +96348,8 @@
 "(lib/vanilla-bundle.js)."
 ],[],[]],
 
+["comment","Reading the context, an idle re-load, a session's helpers.",[],[]],
+
 ["comment",[
 "The context line is drawn a touch lighter than its hue, so it sits",
 "back from the marks on it and the bars behind it."
@@ -96483,7 +96387,10 @@
 
 ["comment","The marked prompt's band across the panel, under the marks.",[],[]],
 
-["comment","Bars: the warm part from the axis, the idle re-load stacked on it.",[],[]],
+["comment",[
+"Bars: the warm part from the axis, the idle re-load stacked on it, and",
+"what the session's helpers used on that."
+],[],[]],
 
 ["comment",[
 "The context line. A compaction draws the climb to the context it",
@@ -96516,17 +96423,23 @@
 
 ["comment","Mark prompt k (or none): the band and the dot.",[],[]],
 
-["comment","The dot sits on the line's own vertex for this prompt.",[],[]]
+["comment","The dot sits on the line's own vertex for this prompt.",[],[]],
+
+["comment",[
+"What was spent each day, a column a day: the parts of `days`, each",
+"{ day, label, parts }, stacked in the order of `tones`",
+"([part, fill, opacity]). A day's title-tip gives its figure."
+],[],[]]
 ]],
 ["lib/kits/usage-readings.js",[
 ["header",[
 "kits/usage-readings.js — every session's usage extract folded into five",
 "readings of where token spending goes, for the app's Usage tab.",
 "",
-"  UsageReadings.fold(extracts, { now, since }) -> { now, sessions, spend, calls,",
+"  UsageReadings.fold(extracts, { now, since, per }) -> { now, sessions, spend, calls,",
 "      reloads, continue, compactions }",
 "  UsageReadings.since(extract, t)           its turns that ran at `t` or later, or null",
-"  UsageReadings.session(extract, now)       one session's part of each",
+"  UsageReadings.session(extract, now, per)  one session's part of each",
 "  UsageReadings.breakEven(before, typical)  the calls a typical compaction",
 "      of that context needs to pay for itself, or null",
 "",
@@ -96537,10 +96450,16 @@
 "when fold runs: this file holds no price. A model that table lacks adds",
 "nothing, and spend.unpriced names it.",
 "",
-"  spend        the cost in four parts: reading the context on each call",
+"`per(model, t)` is what those dollars are divided by, for every cost below in",
+"another unit: dollars per 1% of the weekly limit gives percent of a week.",
+"",
+"  spend        the cost in five parts: reading the context on each call",
 "               (cache reads, and the little input no cache held), idle",
 "               re-loads (what the steps that re-wrote a lapsed context",
-"               wrote), other cache writes, output. The same per session.",
+"               wrote), other cache writes, output, and everything the",
+"               session's helpers (its subagents) used. The same per session,",
+"               and `spent` is a session's parts turn by turn, with the time.",
+"               No other reading counts the helpers.",
 "               `earlier` is the part from turns begun before `since`.",
 "  calls        model calls per owner prompt, in bins of 1, 2-3, 4-7 and",
 "               doubling to 64 and over, as shares of prompts and of calls.",
@@ -96579,6 +96498,8 @@
 "`last_step_model`: the busiest model of the last prompt that used one."
 ],[],[]],
 
+["comment","Each hour it ran in, where the extract has them, else the turn whole.",[],[]],
+
 ["comment",[
 "The summarizing call, estimated: the old context read once and the",
 "summary written out. Then the first call after, as recorded. `fixed`",
@@ -96591,10 +96512,12 @@
 "summary's output and its first write), context afterwards and read price."
 ],[],[]],
 
+["comment","A turn cut to the hours that start at `from` or later, or null where it has none.",[],[]],
+
 ["comment",[
 "An extract cut to the turns still running at `t` or begun after it, or null",
-"where nothing did. An extract times no step but the last and the re-loads,",
-"so a turn (a prompt with its steps, or the steps of a session with no",
+"where nothing did. A turn that ran past the hour it began in has its sums by",
+"hour, and is cut at the hour `t` falls in. Any other turn (a prompt with its steps, or the steps of a session with no",
 "prompt) counts whole, by the last time known in it. Its re-loads go with it,",
 "so Spend and Re-loads count the same ones. `earlier` holds the kept turns",
 "that began before `t`: what the period counts from before its start."
@@ -117601,15 +117524,16 @@
 "proportions. Such a shot holds what each session was first asked, so it",
 "stays out of this repository.",
 "",
-"USAGE_PANE=spend|calls|reloads|continue|compactions|limit picks the reading;",
-"without it the pane is left on the one it opened on, or a look link chose.",
-"USAGE_SCOPE=warm|lapsed picks the Continue chip.",
+"USAGE_PANE=rates opens the Rates tab; without it the view stays where",
+"it opened, or where a look link took it.",
+"USAGE_DAYS=now|7|30|0 picks the period, USAGE_UNIT=week|usd the unit,",
+"USAGE_SORT=<part>|next the list's order, and USAGE_SEL=<n> the nth session of",
+"that list.",
 "USAGE_NOW=<ISO time> sets the page's clock, which Continue reads; without it",
 "the clock is twenty minutes after the newest session's last step, so at",
 "least one session is warm.",
 "USAGE_LIMIT=<file> is the weekly limit's stretches, the suite's fixture where",
-"it is not given, and USAGE_LIMIT_PICK=<n> taps the nth row of that list.",
-"USAGE_MARK=<n> marks the nth compaction row (1-based) and its dot.",
+"it is not given, USAGE_ACCOUNT=<file> the account's newest reading, and USAGE_LIMIT_PICK=<n> taps the nth row of that list.",
 "USAGE_TIP=<selector> hovers the first match, which opens its title-tip.",
 "USAGE_TAP=<selector> taps a match where it stands, with a finger under",
 "--touch and the mouse without, and prints `tap: {...}`: the page's address",
@@ -117619,7 +117543,7 @@
 "no other over it. The tap goes to the match's own place on the screen, so",
 "the driver scrolls nothing to reach it.",
 "",
-"The stand-in answers the two reads the pane makes: the listings under",
+"The stand-in answers the two reads the view makes: the tree of",
 "sessions/usage, each file with its git blob sha, and a blob by that sha."
 ],[],[]],
 
@@ -152453,7 +152377,9 @@
 ["comment",[
 "The fixture reaches what it is for: both re-load kinds, a priced and an",
 "unpriced model, a compaction inside a prompt, a prompt with no steps."
-],[],[]]
+],[],[]],
+
+["comment","The context drops at the boundary, not when the summary was written.",[],[]]
 ]],
 ["node/test/session-usage.test.mjs",[
 ["header",[
@@ -159425,13 +159351,11 @@
 "of sessions/usage, each file with its git blob sha, and a blob by that",
 "sha. The extracts are the made-up ones usage-readings.test.mjs works by",
 "hand; here the question is what reaches the page: which files are read and",
-"when, what each pane draws from a reading, and what a tap does. Nothing in",
-"the pane may move the reader unless they asked to leave, so every scroll",
-"the page could make and every link a click would follow is recorded below,",
-"and a tap on a row, a bar or a dot must leave both lists empty. jsdom has no",
-"layout, so the scatter is driven as the string it is and its host's width",
-"set by hand, and a row's one line is read off its grid: as many cells as",
-"its narrow template has tracks."
+"when, what the list and each card draw from a reading, and what a tap does.",
+"A tap picks, sorts or marks where it stands, so every scroll the page could",
+"make and every link a click would follow is recorded below. jsdom has no",
+"layout, so a chart's host is given its width by hand, and a row's one line is",
+"read off its grid: as many cells as its narrow template has tracks."
 ],[],[]],
 
 ["comment","The newest session's last step is 09:45; this is fifteen minutes on.",[],[]],
@@ -159482,50 +159406,6 @@
 "A row is one line where it has as many cells as its narrow grid has tracks:",
 "a cell that only a wider pane shows is `hidden` here."
 ],[],[]],
-
-["comment",[
-"What a choice changes on a pill is its colour and its shadow: nothing",
-"that has a size."
-],[],[]],
-
-["comment","A strip that did scroll would be wider than its box: nothing reads that.",[],[]],
-
-["comment",[
-"One line: the bar is a cell of the row, between the name and the figure,",
-"and the two counts are cells only a pane of 48rem shows."
-],[],[]],
-
-["comment",[
-"aaaa0001 by hand: 13M read at $0.20 and 1k of input at $4; 250k re-written",
-"at $8; the other 650k of writes at $8; 65k of output at $20. Four prompts,",
-"one of which drew no call."
-],[],[]],
-
-["comment","A tap on the total bar or the legend keeps the mark until the next tap.",[],[]],
-
-["comment","A tap on a session's bar is its part's too: it marks, and opens nothing.",[],[]],
-
-["comment","A tap on the row beside its bar is the row's, and leaves the part marked.",[],[]],
-
-["comment","The mark: one row at a time, where the row stands, until the next tap.",[],[]],
-
-["comment","The way out: the arrow after the name, named and tipped, to the Cost tab.",[],[]],
-
-["comment","The legend and the bars mark each other, as the spend's do.",[],[]],
-
-["comment","One scale for all: the dearest lapsed row is 3.20, the warm one becomes 8.00.",[],[]],
-
-["comment","A tap marks the row and goes nowhere; the arrow opens the session.",[],[]],
-
-["comment","A dot's tip is its row: the figures, under the session's name.",[],[]],
-
-["comment","The tap's mark stays: pointing elsewhere shows that one, leaving returns.",[],[]],
-
-["comment","A new drawing of the chart puts the mark back.",[],[]],
-
-["comment","A tap on a row marks it and its dot, goes nowhere, and a second lets go.",[],[]],
-
-["comment","A tap on the plot beside the dots lets a dot's mark go.",[],[]],
 
 ["comment",[
 "The note was hidden while a token was set; x-show reveals it a frame",

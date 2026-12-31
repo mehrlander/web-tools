@@ -1119,7 +1119,7 @@
    "family": "alpineComponents/drag-splitter",
    "lines": 116,
    "bytes": 5613,
-   "tests": 13,
+   "tests": 14,
    "bundle": {
     "app": {
      "raw": 3726,
@@ -1153,15 +1153,15 @@
    "layer": "component",
    "family": "alpineComponents/estate",
    "lines": 3567,
-   "bytes": 224444,
+   "bytes": 224464,
    "tests": 47,
    "bundle": {
     "app": {
-     "raw": 115465,
+     "raw": 115485,
      "gz": 29157
     },
     "lib": {
-     "raw": 115465,
+     "raw": 115485,
      "gz": 29157
     }
    },
@@ -2913,17 +2913,17 @@
    "path": "lib/alpineComponents/token-usage.js",
    "layer": "component",
    "family": "alpineComponents/token-usage",
-   "lines": 924,
-   "bytes": 62717,
+   "lines": 767,
+   "bytes": 55137,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 49607,
-     "gz": 13177
+     "raw": 46258,
+     "gz": 14011
     },
     "lib": {
-     "raw": 49607,
-     "gz": 13177
+     "raw": 46258,
+     "gz": 14011
     }
    },
    "reads": [
@@ -4101,7 +4101,7 @@
    "family": "shared:both",
    "lines": 230,
    "bytes": 12627,
-   "tests": 13,
+   "tests": 14,
    "bundle": {
     "app": {
      "raw": 8958,
@@ -5272,17 +5272,17 @@
    "path": "lib/kits/limit-rates.js",
    "layer": "kit",
    "family": "alpineComponents/token-usage",
-   "lines": 232,
-   "bytes": 18424,
+   "lines": 222,
+   "bytes": 17916,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 16654,
-     "gz": 5270
+     "raw": 15928,
+     "gz": 5119
     },
     "lib": {
-     "raw": 16654,
-     "gz": 5270
+     "raw": 15928,
+     "gz": 5119
     }
    }
   },
@@ -5342,7 +5342,7 @@
    "family": "shared:both",
    "lines": 671,
    "bytes": 36210,
-   "tests": 23,
+   "tests": 24,
    "bundle": {
     "app": {
      "raw": 23468,
@@ -6970,17 +6970,17 @@
    "path": "lib/kits/session-usage.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 260,
-   "bytes": 12019,
+   "lines": 306,
+   "bytes": 14381,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 9026,
-     "gz": 2495
+     "raw": 10833,
+     "gz": 2938
     },
     "lib": {
-     "raw": 9026,
-     "gz": 2495
+     "raw": 10833,
+     "gz": 2938
     }
    }
   },
@@ -7458,7 +7458,7 @@
    "family": "shared:both",
    "lines": 2104,
    "bytes": 120338,
-   "tests": 92,
+   "tests": 93,
    "bundle": {
     "app": {
      "raw": 52922,
@@ -7674,7 +7674,7 @@
    "family": "kits/traffic-*",
    "lines": 843,
    "bytes": 43183,
-   "tests": 14,
+   "tests": 15,
    "bundle": {
     "app": {
      "raw": 29217,
@@ -7762,17 +7762,17 @@
    "path": "lib/kits/usage-chart.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 282,
-   "bytes": 17004,
+   "lines": 319,
+   "bytes": 19864,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 13286,
-     "gz": 4458
+     "raw": 16040,
+     "gz": 5078
     },
     "lib": {
-     "raw": 13286,
-     "gz": 4458
+     "raw": 16040,
+     "gz": 5078
     }
    }
   },
@@ -7780,17 +7780,17 @@
    "path": "lib/kits/usage-readings.js",
    "layer": "kit",
    "family": "alpineComponents/token-usage",
-   "lines": 270,
-   "bytes": 15297,
+   "lines": 312,
+   "bytes": 18123,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 11739,
-     "gz": 3567
+     "raw": 14111,
+     "gz": 4287
     },
     "lib": {
-     "raw": 11739,
-     "gz": 3567
+     "raw": 14111,
+     "gz": 4287
     }
    }
   },
@@ -15620,12 +15620,27 @@
   },
   {
    "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
    "to": "lib/kits/limit-rates.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
    "to": "lib/kits/session-usage.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
