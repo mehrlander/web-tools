@@ -36777,15 +36777,18 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
 \n\
 \n\
-  const diffHtml = (from, to) => window.WordCounts.ops(from, to).map((o) => {\n\
+  const diffHtml = (from, to, all) => window.WordCounts.ops(from, to).map((o) => {\n\
     if (o.op === 'equal') {\n\
       const w = o.a;\n\
-      return esc(w.length > 20 ? [...w.slice(0, 8), '…', ...w.slice(-8)].join(' ') : w.join(' '));\n\
+      return esc(w.length > 20 && !all ? [...w.slice(0, 8), '…', ...w.slice(-8)].join(' ') : w.join(' '));\n\
     }\n\
     const del = o.a.length ? '<del class=\"rounded-sm bg-error/10 text-error\">' + esc(o.a.join(' ')) + '</del>' : '';\n\
     const ins = o.b.length ? '<ins class=\"rounded-sm bg-success/15 no-underline\">' + esc(o.b.join(' ')) + '</ins>' : '';\n\
     return [del, ins].filter(Boolean).join(' ');\n\
   }).join(' ');\n\
+\n\
+\n\
+  const whole = (from, to) => diffHtml(from, to, true);\n\
 \n\
  \n\
   const need = async () => {\n\
@@ -37334,12 +37337,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     },\n\
  \n\
 \n\
- \n\
+\n\
     docCard(x, el, h) {\n\
-      const d = x.doc;\n\
-      if (d.r.new || !/\\.md$/i.test(d.path) || !d.repo || !window.gh?.load) return this.editsCard(x, el);\n\
+      const d = x.doc, csv = /\\.csv$/i.test(d.path);\n\
+      if (d.r.new || !(csv || /\\.md$/i.test(d.path)) || !d.repo || !window.gh?.load) return this.editsCard(x, el);\n\
       el.innerHTML = '<p class=\"text-sm text-base-content/60\" data-part=\"reading\">Reading the document…</p>';\n\
-      this.drawWhole(x, el, h).catch((e) => {\n\
+      (csv ? this.drawCells(x, el) : this.drawWhole(x, el, h)).catch((e) => {\n\
         window.__note?.(e, { where: WHERE, why: 'The edits are shown without their document' });\n\
         if (el.isConnected) this.editsCard(x, el, 'Only the edited passages: ' + (e?.unplaced ? e.message : 'the document did not read, ' + window.GH.why(e)) + '.');\n\
       });\n\
@@ -37409,6 +37412,25 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       if (r.count && frontWas === frontNow) to(0);\n\
       const n = r.count;\n\
       if (n > 1) h?.setChrome?.({ actions: [this.stepper(n, () => r.at, to), ...this.cardLinks(x)] });\n\
+    },\n\
+\n\
+ \n\
+\n\
+    async drawCells(x, el) {\n\
+      const d = x.doc, { was, now } = await this.texts(d);\n\
+      if (!window.Csv) await window.gh.load('kits/csv.js');\n\
+      const rows = window.Csv.changes(was, now);\n\
+      if (!el.isConnected) return;\n\
+      if (!rows.length) return this.editsCard(x, el);\n\
+      const MARK = { added: ['new', 'badge-success badge-soft'], removed: ['removed', 'badge-error badge-soft'] };\n\
+      const text = (r, c) => (r.kind === 'changed' ? whole(c.was, c.now) : esc(r.kind === 'added' ? c.now : c.was));\n\
+      el.innerHTML = '<div data-card=\"' + esc(x.id) + '\" data-part=\"cells\" data-at=\"edits\" class=\"divide-y divide-base-200\">'\n\
+        + (d.others ? '<p class=\"px-4 pb-3 text-sm text-base-content/60\">' + esc(this.othersLine(d)) + '</p>' : '')\n\
+        + rows.map((r) => '<section data-part=\"row\" data-kind=\"' + r.kind + '\" class=\"px-4 py-4 first:pt-1\">'\n\
+          + '<h3 class=\"mb-2 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold break-all\">' + esc(r.key)\n\
+          + (MARK[r.kind] ? '<span class=\"badge badge-sm font-sans ' + MARK[r.kind][1] + '\">' + MARK[r.kind][0] + '</span>' : '') + '</h3>'\n\
+          + r.cells.map((c) => '<div data-part=\"cell\" class=\"mt-2\"><div class=\"font-mono text-xs text-base-content/60\">' + esc(c.col) + '</div>'\n\
+            + '<div class=\"text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + text(r, c) + '</div></div>').join('') + '</section>').join('') + '</div>';\n\
     },\n\
     othersLine(d) { return window.plural(d.others, 'more edit') + ' of this release under other propositions'; },\n\
 \n\
@@ -74981,6 +75003,34 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+ \n\
+\n\
+ \n\
+ \n\
+  function changes(was, now) {\n\
+    const read = (text) => {\n\
+      const [head = [], ...body] = cells(text);\n\
+      return { head: head.map(h => h.trim()), body: body.map(r => ({ r, id: line(r) })) };\n\
+    };\n\
+    const a = read(was), b = read(now), cols = [...new Set([...b.head, ...a.head])];\n\
+    const at = (t, x, col) => x?.r[t.head.indexOf(col)] ?? '';\n\
+    if (a.head.join() === b.head.join()) {\n\
+      const same = new Map();\n\
+      for (const x of a.body) same.set(x.id, [...(same.get(x.id) || []), x]);\n\
+      b.body = b.body.filter(x => { const twin = same.get(x.id)?.shift(); if (twin) twin.met = true; return !twin; });\n\
+      a.body = a.body.filter(x => !x.met);\n\
+    }\n\
+    const old = new Map();\n\
+    for (const x of a.body) old.set(x.r[0], [...(old.get(x.r[0]) || []), x]);\n\
+    const pairs = b.body.map(x => [old.get(x.r[0])?.shift(), x]);\n\
+    for (const left of old.values()) for (const x of left) pairs.push([x, null]);\n\
+    return pairs.map(([x, y]) => ({\n\
+      key: (y || x).r[0], kind: !x ? 'added' : !y ? 'removed' : 'changed',\n\
+      cells: cols.map(col => ({ col, was: at(a, x, col), now: at(b, y, col) })).filter((c, i) => c.was !== c.now && (i || (x && y))),\n\
+    })).filter(r => r.kind !== 'changed' || r.cells.length);\n\
+  }\n\
+\n\
+ \n\
 \n\
  \n\
  \n\
@@ -75002,7 +75052,7 @@ return (async () => {\n\
   const join = (xs) => xs.map(x => String(x).replace(/\\\\/g, '\\\\\\\\').replace(/;/g, '\\\\;')).join(';');\n\
   const list = (s) => (s ? split(s).map(x => x.trim()).filter(Boolean) : []);\n\
 \n\
-  window.Csv = { parseLine, line, cells, rows, list, split, join };\n\
+  window.Csv = { parseLine, line, cells, changes, rows, list, split, join };\n\
 })();\n\
 ",
   "lib/kits/dated-store.js": "\n\

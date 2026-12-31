@@ -14771,6 +14771,9 @@
     border-top-style: var(--tw-border-style);
     border-top-width: 0px;
   }
+  .first\:pt-1:first-child {
+    padding-top: var(--spacing);
+  }
   .last\:mb-0:last-child {
     margin-bottom: 0px;
   }

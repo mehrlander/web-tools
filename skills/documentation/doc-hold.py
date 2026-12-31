@@ -923,7 +923,7 @@ def base_text(file_path, ref, text):
     return old, None
 
 
-def placeable(old, new, found):
+def placeable(old, new, found, path=""):
     """The edits `found` between two copies of a document where they can be put
     back on `old`, else the same change as edits that can. UC.edits anchors an
     added block on its neighbour alone, which may stand twice in the document
@@ -932,7 +932,7 @@ def placeable(old, new, found):
     same = lambda es: UC.blocks(apply_edits_to_text(old, es)[0]) == UC.blocks(new)
     if same(found):
         return found
-    A, B = UC.tight_blocks(old), UC.tight_blocks(new)
+    A, B = UC.tight_blocks(old, path), UC.tight_blocks(new, path)
     parts = []
     for op, i, k, j, m in difflib.SequenceMatcher(a=[x for x, _ in A], b=[x for x, _ in B], autojunk=False).get_opcodes():
         if op == "replace" and k - i == m - j:
@@ -1029,7 +1029,7 @@ def cmd_draft(argv):
             obj["base_blob_sha"] = sha
         try:
             found = (UC.list_edits(old_text, new_text) if rel.endswith(".json") else
-                     placeable(old_text, new_text, UC.edits(old_text, new_text)))
+                     placeable(old_text, new_text, UC.edits(old_text, new_text, rel), rel))
             beside = unheld_changes(old_text, new_text) if rel.endswith(".json") else []
         except ValueError as e:
             sys.exit(f"doc-hold: {e}")
@@ -1244,7 +1244,7 @@ def cmd_review(argv, store_dir=None):
             if sha:
                 draft["base_blob_sha"] = sha
             try:
-                dropped = UC.refresh_edits(draft, placeable(old, text, UC.edits(old, text)))
+                dropped = UC.refresh_edits(draft, placeable(old, text, UC.edits(old, text, argv[3]), argv[3]))
             except ValueError as e:
                 sys.exit(f"doc-hold: {e}")
             warn(f"edit {k} matched no edit now and was dropped" for k in dropped)
