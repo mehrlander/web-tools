@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/mehrlander/web-tools/main/docs/authored-text.schema.json",
+  "title": "Authored text",
+  "description": "How to write each kind of short text that a person or a model fills into a field. A definition's description is the instruction to the writer, maxLength is the limit a check applies, and examples are texts to follow. The schema of a file format or of a document's front matter points a field at a definition with $ref, so that the instruction is kept once.",
+  "$defs": {
+    "short-title": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^\\S[^\\n]*$",
+      "description": "A label of 2 to 5 words, at most 45 characters where possible, that lets a reader find the item again in a list. Do not write a sentence describing the item.",
+      "examples": [
+        "Peeves cleanup",
+        "Demos on the move"
+      ]
+    },
+    "change-summary": {
+      "type": "string",
+      "maxLength": 240,
+      "pattern": "^\\S[^\\n]*$",
+      "description": "One active sentence, at most 140 characters where possible, that says what changes and where. Name the files, or count them. Do not give the reason, which belongs in the rationale.",
+      "examples": [
+        "Consolidate peeves into 28 single-word p: slugs across writing, process, page-design, and code."
+      ]
+    },
+    "document-summary": {
+      "type": "string",
+      "maxLength": 240,
+      "pattern": "^\\S[^\\n]*$",
+      "description": "One sentence that says what the document tells its reader, stating the main finding where there is one. Do not open with \"This document\" or list its headings.",
+      "examples": [
+        "PERS Plan 1 and TRS Plan 1 have no automatic cost-of-living adjustment for most retirees; the Legislature has passed six one-time increases since 2018."
+      ]
+    },
+    "rationale": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "^\\S[^\\n]*$",
+      "description": "One or two sentences that name the problem behind a change or a choice. Add the date the owner asked, where there is one; the date alone is not a reason.",
+      "examples": [
+        "web-tools#2663 relocates word-select to pages/demos/ and merges peek into the kit's own demo, leaving those two document references stale."
+      ]
+    },
+    "gloss": {
+      "type": "string",
+      "maxLength": 240,
+      "pattern": "^\\S[^\\n]*$",
+      "description": "One phrase or sentence, at most 140 characters where possible, that says what the row's subject is to a reader who has not met it.",
+      "examples": [
+        "A test that settles one uncertainty."
+      ]
+    }
+  }
+}

@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # pages/drop/
 
 Standalone HTML tools and experiments dropped in from outside the repo's usual

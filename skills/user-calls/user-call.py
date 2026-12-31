@@ -100,6 +100,11 @@ except ImportError:
     def beside(_):
         return lambda key, /, **_: f"{key}: its words are in user-call-strings.csv, beside this script in mehrlander/web-tools."
 
+try:
+    import script_guide  # noqa: E402
+except ImportError:
+    script_guide = None  # fetched alone, as above
+
 wording = beside(__file__)
 
 
@@ -148,7 +153,7 @@ CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 # A peeves-critic run's verdict, and how the session answered each trip in it.
 VERDICTS = {"pass", "fail", "unknown"}
 TRIP_ANSWERS = {"changed", "kept"}
-PEEVE = r"P\d{2,3}"
+PEEVE = r"(?:P\d{2,3}|p:[a-z][a-z0-9-]*)"
 # A trip's edit tag: E2 for the second span the critic was given, E- (or
 # `outside`) for a trip outside every edit.
 EDIT_TAG = r"\**(?:E(\d{1,2})|E\s?[-\u2013\u2014]|E0|outside)\**"
@@ -691,7 +696,7 @@ def review_errors(r):
         for j, t in enumerate(trips):
             tat = f"{at}.trips[{j}]"
             if not isinstance(t, dict) or not re.fullmatch(PEEVE, str(t.get("peeve") or "")):
-                errs.append(f"{tat} names its peeve, as P05"); continue
+                errs.append(f"{tat} names its peeve, as p:vague or P05"); continue
             if t["peeve"] not in report:
                 errs.append(f"{tat}: {t['peeve']} is not in the run's report")
             if t.get("quote") and flat(t["quote"]) not in flat(report):
@@ -1049,12 +1054,28 @@ def front_end(lines):
     return 0
 
 
-def line_blocks(lines):
+def row_lines(lines):
+    """A CSV file's rows as [first, last] line indexes. A line break inside
+    quotes stays in its row, as lib/kits/csv.js's cells() reads it."""
+    out, inside = [], False
+    for n, line in enumerate(lines):
+        if inside:
+            out[-1][1] = n
+        elif line.strip():
+            out.append([n, n])
+        inside ^= line.count('"') % 2 == 1
+    return out
+
+
+def line_blocks(lines, path=""):
     """A text's blocks as [first, last] line indexes: its runs of non-blank
     lines, except that in leading frontmatter each fence and each top-level
     property is a block, and the line after the closing fence starts one, so
     one changed field is one block and the title under it is another.
-    lib/kits/md-diff.js's blocks() splits the same way."""
+    lib/kits/md-diff.js's blocks() splits the same way. In a CSV file, by its
+    `path`, each row is a block."""
+    if path.lower().endswith(".csv"):
+        return row_lines(lines)
     out, start, close = [], None, front_end(lines)
     for n, line in enumerate(lines):
         cut = close and n <= close + 1 and (n in (close, close + 1) or FRONT_KEY.match(line))
@@ -1070,10 +1091,10 @@ def line_blocks(lines):
     return out
 
 
-def doc_blocks(text):
+def doc_blocks(text, path=""):
     """The text's blocks (line_blocks), each (text, first line, last line)."""
     lines = text.split("\n")
-    return [("\n".join(lines[a:z + 1]), a + 1, z + 1) for a, z in line_blocks(lines)]
+    return [("\n".join(lines[a:z + 1]), a + 1, z + 1) for a, z in line_blocks(lines, path)]
 
 
 def front_lines(text):
@@ -1167,10 +1188,11 @@ def spans_of(c, text, base=None):
     """The call's edits as spans of text, in order: {lines, from} each, and the
     base blocks each replaces when the base is given; None for an edit whose
     text is not there. A new document is one span, whole."""
-    db = doc_blocks(text)
+    path = str(c.get("file") or "")
+    db = doc_blocks(text, path)
     if c.get("new"):
         return [{"lines": [db[0][1], db[-1][2]], "from": ""}] if db else []
-    bb = doc_blocks(base) if base is not None else None
+    bb = doc_blocks(base, path) if base is not None else None
     out = []
     for e in c.get("edits") or []:
         s = edit_span(e, db, bb)
@@ -1552,11 +1574,12 @@ def name_taken(c, calls, cid):
     return ""
 
 
-def tight_blocks(text):
+def tight_blocks(text, path=""):
     """The text's blocks (line_blocks), each with whether it sits on the line
-    right after the block before it, as frontmatter's blocks do."""
+    right after the block before it, as frontmatter's blocks do. In a file whose
+    `path` ends .csv each row is a block."""
     lines = text.splitlines()
-    spans = line_blocks(lines)
+    spans = line_blocks(lines, path)
     return [("\n".join(lines[a:z + 1]), k > 0 and a == spans[k - 1][1] + 1) for k, (a, z) in enumerate(spans)]
 
 
@@ -1570,11 +1593,11 @@ def joined(run):
     return "".join(("\n" if tight else "\n\n") + b if k else b for k, (b, tight) in enumerate(run))
 
 
-def edits(old, new):
-    """A documentation call's edits from two copies of a document: home's
+def edits(old, new, path=""):
+    """A documentation call's edits from two copies of the document at `path`: home's
     propose.py pairing, kept the same so a pass filed either way pairs alike,
     except that frontmatter pairs by property (line_blocks)."""
-    A, B = tight_blocks(old), tight_blocks(new)
+    A, B = tight_blocks(old, path), tight_blocks(new, path)
     a, b = [x for x, _ in A], [x for x, _ in B]
     out = []
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
@@ -2365,6 +2388,8 @@ def main(argv):
             stream.reconfigure(encoding="utf-8", newline="\n")
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
+    if script_guide:
+        script_guide.answer(__file__, argv[1:])
     argv, at_store = flag(argv, "--store")
     if len(argv) < 2 or argv[1] not in COMMANDS:
         sys.exit(__doc__)
@@ -2452,7 +2477,7 @@ def main(argv):
                     sys.exit(f"user-call: could not read {argv[3]} at {ref}: "
                              + (wording("file_is_new") if why == "new" else why))
                 try:
-                    dropped = refresh_edits(draft, edits(old, text))
+                    dropped = refresh_edits(draft, edits(old, text, argv[3]))
                 except ValueError as e:
                     sys.exit(f"user-call: {e}")
                 warn(f"edit {k}'s why, background, proposal or notes matched no edit now, so they were dropped"

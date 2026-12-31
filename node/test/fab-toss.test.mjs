@@ -769,8 +769,9 @@ test('the disc rests where the framed page asks, over the footer, and at home on
     assert.match(d.wrapStyle, /^--fab-bottom:calc\(calc\(0px \+ 8\.5rem\) \+ 0px\);/);
     d.footerLift = 30;
     assert.match(d.wrapStyle, /^--fab-bottom:calc\(calc\(0px \+ 8\.5rem\) \+ 30px\);/);
+    const shut = d.wrapStyle;
     d.bottom = 'threads';
-    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:' + (d.HOME + d.launchLift) + 'px;'), 'on the floor panel, not on the page behind it');
+    assert.equal(d.wrapStyle, shut, 'the open floor panel does not move it');
     d.bottom = '';
     await told(null);
     assert.match(d.wrapStyle, /^--fab-bottom:54px;/);

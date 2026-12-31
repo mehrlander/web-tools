@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Data view: the payload contract
 
 The `#data=` route in [Toss Render](https://mehrlander.github.io/web-tools/pages/toss-render.html) reads files directly through the shared [viewer](../../lib/alpineComponents/viewer.js): tables, JSON trees, Markdown, source text and supported document previews. [The data-view component](../../lib/alpineComponents/data-view.js) handles payloads and item selection. Existing [data-view.html](https://mehrlander.github.io/web-tools/pages/data-view.html) links forward into Toss Render.

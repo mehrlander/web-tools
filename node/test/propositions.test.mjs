@@ -56,6 +56,8 @@ print(json.dumps([d.PR.errors(o, d.MT.errors, d.check) for o in json.load(sys.st
 test('propositions.py and the kit accept a valid record and refuse each fault with the same words', () => {
   const bad = [
     ['n', { ...GOOD, n: '41' }, /n is a whole number/],
+    ['animal_name', { ...GOOD, animal_name: 'Leopard!' }, /animal_name is a lowercase/],
+    ['a two-line summary', { ...GOOD, summary: 'one\ntwo' }, /summary is one line/],
     ['a pair not of the six', { ...GOOD, pairs: ['descriptive-correction'] }, /pairs is a list from/],
     ['no pairs list', { ...GOOD, pairs: undefined }, /pairs is a list from/],
     ['no documents list', { ...GOOD, documents: null }, /documents is a list/],

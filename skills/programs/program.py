@@ -239,7 +239,7 @@ def generator_written(repo, watched):
 
 
 def open_program_inquiries(repos, prog):
-    """The open and draft inquiry records whose program: is this program (or a
+    """The open inquiry records whose program: is this program (or a
     name its `formerly` gave it), read at origin/main of the first repository
     that holds inquiry records: inquiries/, or tracker/inquiries/ before the
     2026-12-09 move, with how many records could not be read. None where main
@@ -268,13 +268,13 @@ def open_program_inquiries(repos, prog):
             m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
             front = dict((k.strip(), v.strip()) for k, v in
                          (l.split(":", 1) for l in (m.group(1).splitlines() if m else []) if ":" in l))
-            if front.get("status") not in ("open", "draft") or front.get("program") not in names:
+            if front.get("status") != "open" or front.get("program") not in names:
                 continue
             log = [l for l in text.split("## Progress log", 1)[-1].splitlines() if l.startswith("- ")] if "## Progress log" in text else []
             nxt = log[-1].split("Next:", 1)[1].strip() if log and "Next:" in log[-1] else ""
             rows.append({"id": front.get("id") or f.rpartition(".")[0], "status": front["status"],
                          "next": nxt[:120], "title": front.get("title") or ""})
-        return sorted(rows, key=lambda r: (r["status"] != "open", r["id"])), len(set(files.values()) - set(blobs)) + broken
+        return sorted(rows, key=lambda r: r["id"]), len(set(files.values()) - set(blobs)) + broken
     return [], 0
 
 

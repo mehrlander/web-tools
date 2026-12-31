@@ -4,12 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>peek — the region under the pointer</title>
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link href="../../../dist/pages.css" rel="stylesheet" data-app-css="../../../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <script type="module">
   // The chain boot, so the FAB arrives and its Region take aims at this page;
   // the kit itself is loaded by name so the buttons below work without it.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
   await gh.load('kits/peek.js');
   // Peek escapes panel text through window.esc, which vanilla-bundle puts
   // there and gh-boot loads first; the page's own header waits for both.
@@ -66,6 +70,34 @@
     </table>
   </section>
 
+  <!-- The card is what you mean; the tap lands on a word in it. -->
+  <section class="space-y-2">
+    <h2 class="text-[11px] font-semibold uppercase tracking-widest text-base-content/40">A card grid</h2>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <article class="card bg-base-200 border border-base-300">
+        <div class="card-body p-4">
+          <h3 class="card-title text-base">Fund 600</h3>
+          <p>Two lanes, appropriated and not, under one number.</p>
+          <div class="card-actions justify-end"><button class="btn btn-xs">Open</button></div>
+        </div>
+      </article>
+      <article class="card bg-base-200 border border-base-300">
+        <div class="card-body p-4">
+          <h3 class="card-title text-base">Fund 722</h3>
+          <p>Plan 3 recordkeeping sits here.</p>
+          <div class="card-actions justify-end"><button class="btn btn-xs">Open</button></div>
+        </div>
+      </article>
+      <article class="card bg-base-200 border border-base-300">
+        <div class="card-body p-4">
+          <h3 class="card-title text-base">Fund 874</h3>
+          <p>Non-appropriated, and easy to misattribute.</p>
+          <div class="card-actions justify-end"><button class="btn btn-xs">Open</button></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
   <section class="space-y-2">
     <h2 class="text-[11px] font-semibold uppercase tracking-widest text-base-content/40">A nested list, where the second tap matters</h2>
     <ul class="menu bg-base-200 rounded-box w-64 text-[14px]">
@@ -79,6 +111,36 @@
       </li>
       <li><a>Two</a></li>
     </ul>
+  </section>
+
+  <!-- Bare divs with no useful classes, where the tag path is the only thing -->
+  <!-- that says where you are. node/render/scenarios/peek-walk.mjs taps here. -->
+  <section class="space-y-2">
+    <h2 class="text-[11px] font-semibold uppercase tracking-widest text-base-content/40">Nested, with no classes to name it</h2>
+    <div><div><div class="p-2 border border-base-300 rounded max-w-md">
+      <ul class="list-disc pl-5">
+        <li>One
+          <ul class="list-disc pl-5">
+            <li>One point one
+              <ul class="list-disc pl-5"><li>One point one point one</li></ul>
+            </li>
+            <li>One point two</li>
+          </ul>
+        </li>
+        <li>Two</li>
+      </ul>
+    </div></div></div>
+  </section>
+
+  <!-- Prose: a tap lands mid-sentence and the passage is the unit. -->
+  <section class="space-y-2">
+    <h2 class="text-[11px] font-semibold uppercase tracking-widest text-base-content/40">Prose</h2>
+    <div class="space-y-2">
+      <p>A tap lands on the smallest node under the finger. That is almost never
+      the node worth naming, and on a phone there is no modifier key to say so.</p>
+      <blockquote class="border-l-4 border-base-300 pl-3 italic">The chain is the unit, not the element.</blockquote>
+      <p>So the step is a proximity test, and it wraps.</p>
+    </div>
   </section>
 
   <section class="space-y-2">

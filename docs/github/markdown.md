@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # markdown — what GitHub-flavored markdown can render
 
 GitHub renders far more than paragraphs and lists. This page is a small gallery of

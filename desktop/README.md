@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Web Tools Studio
 
 A Windows desktop version of [Web Tools](https://mehrlander.github.io/web-tools/app/).

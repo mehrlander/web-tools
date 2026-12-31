@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Recovering structure from a PDF, in the browser
 
 Reference for [`lib/kits/pdf.js`](../lib/kits/pdf.js). What a PDF actually

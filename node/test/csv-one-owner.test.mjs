@@ -47,6 +47,13 @@ test('the registry loader exports the kit\'s own functions', async () => {
   assert.deepEqual(m.splitList(m.joinList(['x;y', 'z'])), ['x;y', 'z'], 'a delimiter inside a value survives the round trip');
 });
 
+test('a row with a comma outside quotes is told, by its number and first cell', async () => {
+  const { loadKit } = await import('../build/kit-shim.mjs'), told = [];
+  const { Csv } = loadKit(repoRoot, OWNER, { __note: (e, about) => told.push([e.message, about.why]) });
+  assert.equal(Csv.rows('id,writes,starts\na,"one, two",tick\nb,one, two,tick\nc,short\n')[1].starts, 'two');
+  assert.deepEqual(told, [['Row 3, b, has 4 cells under 3 headings (id, writes, starts…)', 'A row of a CSV file is read with its cells out of place']]);
+});
+
 test('list escaping round-trips backslashes, semicolons, Unicode and empty values', async () => {
   const registry = await import('../build/registries-load.mjs');
   const { Csv } = (await import('../build/kit-shim.mjs')).loadKit(repoRoot, OWNER);

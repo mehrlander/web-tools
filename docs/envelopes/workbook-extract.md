@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Workbook extract: the payload contract
 
 A workbook extract takes chosen parts of an `.xlsx` workbook out of the file as JSON, so the extract can be shared by link or committed to a repo without sending the workbook itself, which may hold private sheets. An extract is how a workbook dropped into the Web Tools app reaches a repo that has declared in advance which of the workbook's sheets it wants ([Receptions](#receptions-a-receiving-repos-standing-pick)). This document is the contract for that JSON, for anyone writing code that makes or reads an extract and for the author of a repo that receives one. An extract holds rows, cell records, formulas and pivot records; the workbook cannot be rebuilt from one. [`lib/kits/xlsx-extract.js`](../../lib/kits/xlsx-extract.js) writes extracts, [`pages/data-view.html`](../../pages/data-view.html) opens them without any change to that page, and [`schemas/workbook-extract-v2.schema.json`](schemas/workbook-extract-v2.schema.json) describes the current format. The original format keeps its [v1 schema](schemas/workbook-extract-v1.schema.json).

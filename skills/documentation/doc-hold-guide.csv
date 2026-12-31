@@ -42,6 +42,7 @@ hold,DRAFT,yes,The draft file.
 hold,--proposition,no,"The open proposition it joins, by number."
 hold,--new-proposition,no,"The title of a new proposition, in place of --proposition."
 hold,--proposition-why,no,Why the new proposition is needed.
+hold,--proposition-summary,no,"What the new proposition does, in one line."
 hold,--replaces,no,"The held document this takes the place of, by id."
 hold,--about,no,"What the hold is about, in one line."
 hold,--role,no,"The standing role a new proposition belongs to, where it is not the session's own."

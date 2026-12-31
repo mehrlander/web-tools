@@ -48,9 +48,24 @@
         <a id="web-tools-link" href="https://mehrlander.github.io/web-tools/app/?view=sessions" target="_blank" rel="noopener noreferrer" aria-label="Open sessions in Web Tools" class="flex size-9 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="size-5" aria-hidden="true"><path d="M14 4h6v6M20 4 10 14M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1-1v-5"/></svg></a>
       </div>
       <nav id="view-menu" hidden role="menu" aria-label="Choose view" class="absolute left-3 top-12 z-20 w-44 rounded-xl border border-stone-200 bg-white p-1 shadow-lg"><button role="menuitemradio" data-view="now" aria-current="page" aria-checked="true" class="block min-h-11 w-full rounded-lg px-3 text-left text-sm">Now</button><button role="menuitemradio" data-view="usage" aria-checked="false" class="block min-h-11 w-full rounded-lg px-3 text-left text-sm">Usage</button><button role="menuitemradio" data-view="errands" aria-checked="false" class="block min-h-11 w-full rounded-lg px-3 text-left text-sm">Errands</button><button role="menuitemradio" data-view="computer" aria-checked="false" class="block min-h-11 w-full rounded-lg px-3 text-left text-sm">Computer</button><button role="menuitemradio" data-view="files" aria-checked="false" class="block min-h-11 w-full rounded-lg px-3 text-left text-sm">Files</button><button role="menuitemradio" data-view="models" aria-checked="false" class="block min-h-11 w-full rounded-lg px-3 text-left text-sm">Models</button><button role="menuitemradio" data-view="scripts" aria-checked="false" class="block min-h-11 w-full rounded-lg px-3 text-left text-sm">Scripts</button><button role="menuitem" data-sync-status="menu" class="block min-h-11 w-full rounded-lg px-3 text-left text-sm">Connection status</button><button role="menuitem" data-interface-refresh class="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm"><span>Refresh</span><span data-interface-version class="text-xs text-stone-400">v26.35</span></button></nav>
-      <div id="snapshot-status" hidden class="flex items-center justify-between gap-2 border-t border-amber-200 bg-amber-50 px-3 text-xs text-amber-900 [&[hidden]]:hidden">
-        <span id="snapshot-age"></span>
-        <button id="snapshot-retry" class="min-h-10 px-2 font-semibold underline underline-offset-2 disabled:opacity-60">Retry</button>
+      <div id="snapshot-status" hidden class="border-t border-amber-200 bg-amber-50 px-3 text-xs text-amber-950">
+        <div class="flex items-center justify-between gap-2">
+          <button id="snapshot-toggle" type="button" aria-expanded="false" aria-controls="snapshot-details" class="group flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 text-left">
+            <svg aria-hidden="true" class="size-4 shrink-0 group-aria-expanded:rotate-90" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 3 5 5-5 5"/></svg>
+            <span><span id="snapshot-result" class="block font-semibold"></span><span id="snapshot-age" class="block text-amber-900"></span></span>
+            <span class="sr-only">Connection details</span>
+          </button>
+          <button type="button" id="snapshot-retry" class="min-h-11 min-w-14 px-1 font-semibold underline underline-offset-2 disabled:opacity-70">Retry</button>
+        </div>
+        <section id="snapshot-details" hidden aria-label="Connection details" class="max-h-[38dvh] overflow-y-auto border-t border-amber-200 py-2.5 leading-5">
+          <p id="snapshot-explanation"></p>
+          <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 tabular-nums [&_dd]:text-right [&_dt]:text-amber-900">
+            <dt>Checking</dt><dd>Bridge · Now activity</dd>
+            <dt>Last attempt</dt><dd id="snapshot-last"></dd>
+            <dt>Result</dt><dd id="snapshot-code" class="font-semibold"></dd>
+            <dt>Next check</dt><dd id="snapshot-next"></dd>
+          </dl>
+        </section>
       </div>
     </header>
     <div id="view-track" aria-label="Main views" class="flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_pre]:overscroll-x-contain [&_[data-panel-scroll]]:overscroll-x-contain [&_[data-no-swipe]]:overscroll-x-contain">

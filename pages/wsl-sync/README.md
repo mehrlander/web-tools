@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # WSL Sync & Pension Dashboard
 
 A pair of GitHub Pages apps tracking Washington State Legislature pension

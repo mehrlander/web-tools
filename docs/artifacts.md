@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Claude Code artifacts
 
 How artifacts work and where they fit among the surfacing links. Distilled

@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Case studies
 
 A case study is a short account of one finished episode in the owner's own work. A document, skill or agent states the episode's lesson in one line and links the case study for the evidence. A case study is filed as [research](CONSTELLATION.md#projects-and-research), beside the [probe](probes.md).

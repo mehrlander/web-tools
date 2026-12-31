@@ -1568,9 +1568,10 @@ return (async () => {\n\
   // on each frame, in the element root() gives, for the first thing in sight\n\
   // that what draws there has marked:\n\
   //   data-part=\"item\"   content, one row or card of a list, which most views\n\
-  //                      mark already (data/ui-units/codes.csv), or what `rows`\n\
-  //                      selects\n\
+  //                      mark already (data/ui-units/codes.csv), or a row of a\n\
+  //                      Tabulator table, or what `rows` selects\n\
   //   data-shown=\"…\"     content that is no list, or a message: its value is the outcome\n\
+  //   a frame            once the page in it has said what its own first content is\n\
   // An error's text or box counts as 'failed' once a failure has been noted since\n\
   // the ask and nothing there still loads. What the last place drew is still up for\n\
   // a frame or two: a view (`asked`) is looked at from the third, and a tab\n\
@@ -1605,7 +1606,9 @@ return (async () => {\n\
     const watch = (type, take) => {\n\
       try { new PerformanceObserver((list) => list.getEntries().forEach(take)).observe({ type, buffered: true }); } catch (e) {}\n\
     };\n\
-    const origin = () => { try { return performance.timeOrigin || (Date.now() - clock()); } catch (e) { return Date.now(); } };\n\
+    // Read once: Safari gives a page's start some milliseconds apart from one read to the\n\
+    // next, and a load kept twice, as it settles and as it is left, is one by this time.\n\
+    const began = (() => { try { return performance.timeOrigin || (Date.now() - clock()); } catch (e) { return Date.now(); } })();\n\
     watch('paint', (e) => {\n\
       if (LT.paint[e.name] != null) return;\n\
       LT.paint[e.name] = Math.round(e.startTime);\n\
@@ -1613,7 +1616,7 @@ return (async () => {\n\
       loadSoon();\n\
       setTimeout(() => {\n\
         const fcp = LT.paint['first-contentful-paint'], lcp = LT.paint['largest-contentful-paint'] ?? null;\n\
-        upTo('__adoptTiming', { page: true, t: Math.round(origin() + fcp), fcp, lcp,\n\
+        upTo('__adoptTiming', { page: true, t: Math.round(began + fcp), fcp, lcp,\n\
                                 hidden: fcp > KEPT.mostMs || (LT.hidden != null && LT.hidden <= (lcp ?? fcp)) });\n\
       }, 3000);\n\
     });\n\
@@ -1622,17 +1625,17 @@ return (async () => {\n\
     window.__loadReady = (view, kind = 'drawn', outcome = kind === 'content' ? kind : undefined, at = clock()) => {\n\
       if (!view) return null;\n\
       const ask = LT.asked[view] ?? 0;\n\
-      if (LT.views.some((r) => r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
+      if (LT.views.some((r) => !r.frame && r.view === view && r.kind === kind && r.ask === Math.round(ask))) return null;\n\
       const row = { n: ++LT.n, view: String(view), kind, ...(outcome && { outcome }), ask: Math.round(ask), at: Math.round(at),\n\
                     ms: Math.round(at - ask), cold: ask === 0,\n\
                     hidden: hiddenNow() || at - ask > KEPT.mostMs || (LT.lastHidden != null && LT.lastHidden >= Math.round(ask)) };\n\
       LT.views.push(row);\n\
       if (LT.views.length > LOAD_CAP) LT.views.splice(0, LT.views.length - LOAD_CAP);\n\
-      upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });\n\
+      upTo('__adoptTiming', { ...row, t: Math.round(began + at) });\n\
       if (kind === 'content') window.dispatchEvent(new CustomEvent('web-tools:content', { detail: view }));\n\
       if (row.cold) loadSoon();\n\
       else if (outcome && !row.hidden && row.ms >= KEPT.slowMs) {\n\
-        keepSlow('openings', { t: Math.round(origin() + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(origin() + ask, origin() + at) });\n\
+        keepSlow('openings', { t: Math.round(began + ask), page: pageName(), view: row.view, outcome, ms: row.ms, ...readsIn(began + ask, began + at) });\n\
       }\n\
       return row;\n\
     };\n\
@@ -1657,6 +1660,8 @@ return (async () => {\n\
     // drawn, so the selector leaves out what x-show hides and is asked first.\n\
     const inSight = (box, sel) => [...box.querySelectorAll(sel.split(', ').map((s) => s + ':not([hidden], [hidden] *, [style*=\"display: none\"], [style*=\"display: none\"] *)').join(', '))];\n\
     const seen = (el) => !el.checkVisibility || el.checkVisibility({ checkVisibilityCSS: true });\n\
+    // What a page in a frame said of its own first content, '' until it has or where it is another site's.\n\
+    const framed = (el) => { try { return el.contentWindow.__loadTiming.views.find((r) => r.kind === 'content' && !r.frame)?.outcome || ''; } catch (e) { return ''; } };\n\
     const looking = new Map();\n\
     // Whether a screen shows this page: five timers in a row on time, 200 ms apart, with\n\
     // no frame since the first was set. A page too busy to draw keeps no time either.\n\
@@ -1677,7 +1682,7 @@ return (async () => {\n\
       };\n\
       setTimeout(tick, 200);\n\
     };\n\
-    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"]', asked = false, fresh = false } = {}) => {\n\
+    window.__loadPlace = (place, root, { rows = '[data-part=\"item\"], .tabulator-row', asked = false, fresh = false } = {}) => {\n\
       if (!place) return;\n\
       if (!asked) window.__loadAsk(place, tapped());\n\
       const ask = LT.asked[place], kind = asked || fresh ? 'view' : place.split(':')[0], from = clock(), was = failures;\n\
@@ -1685,10 +1690,10 @@ return (async () => {\n\
       const says = (box) => {\n\
         const shown = (el) => !before?.has(el) && seen(el);\n\
         let said = '';\n\
-        for (const el of inSight(box, rows + ', [data-shown]')) {\n\
-          if (!shown(el)) continue;\n\
-          said = el.dataset.shown || 'content';\n\
-          if (said !== 'empty') return said;\n\
+        for (const el of inSight(box, rows + ', [data-shown], iframe')) {\n\
+          const one = shown(el) && (el.dataset.shown || (el.nodeName === 'IFRAME' ? framed(el) : 'content'));\n\
+          if (one) said = one;\n\
+          if (one && one !== 'empty') return one;\n\
         }\n\
         const err = failures > was && inSight(box, '.text-error:not(:empty), .alert-error, [role=\"alert\"]').some(shown);\n\
         return err && !inSight(box, '.loading').some(shown) ? 'failed' : said;\n\
@@ -1757,9 +1762,9 @@ return (async () => {\n\
         return { at: whole(r.responseEnd), bytes: bytes || 'unknown', from: r.deliveryType === 'cache' ? 'cache' : !says ? 'unknown'\n\
           : r.transferSize === 0 ? 'cache' : r.transferSize < bytes ? 'checked' : 'network' };\n\
       }\n\
-      const files = (window.__loadedScripts || []).filter((f) => f.status === 'ok' && !(f.endT - origin() > LT.alpine));\n\
+      const files = (window.__loadedScripts || []).filter((f) => f.status === 'ok' && !(f.endT - began > LT.alpine));\n\
       const bytes = files.reduce((n, f) => n + (window.__ghFiles?.['lib/' + f.path]?.bytes || 0), 0);\n\
-      return { at: whole(Math.max(0, ...files.map((f) => f.endT - origin()))), files: files.length, bytes: bytes || 'unknown', from: 'unknown' };\n\
+      return { at: whole(Math.max(0, ...files.map((f) => f.endT - began))), files: files.length, bytes: bytes || 'unknown', from: 'unknown' };\n\
     };\n\
     const fileOf = (url) => {\n\
       const u = new URL(url), name = u.pathname.split('/').pop();\n\
@@ -1793,7 +1798,7 @@ return (async () => {\n\
         const under = Math.min(longest.from + longest.ms, r.responseEnd) - Math.max(longest.from, r.startTime);\n\
         if (/^http/.test(r.name) && under > (on ? on.ms : longest.ms / 2)) on = { file: fileOf(r.name), ms: Math.round(under) };\n\
       }\n\
-      return { t: Math.round(origin()), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib,\n\
+      return { t: Math.round(began), page: pageName(), view: cold[0]?.view || viewName(), ms, waits, longest: longest.name, on, library: lib,\n\
                ...(leaving && at.painted != null && { open: Math.round(clock()) }) };\n\
     };\n\
     window.__loadOf = () => loadOf(false);   // for the Traffic pane (kits/traffic-openings.js)\n\
@@ -8799,7 +8804,7 @@ return (async () => {\n\
       // One height for all three readings. On iOS a scroller resized while a\n\
       // flick runs crosses the middle stop, or rests between two of them,\n\
       // which mandatory snap should forbid (measured on the device with\n\
-      // pages/probe-snap.html). So the box is sized once to the tallest\n\
+      // pages/scratch/probe-snap.html). So the box is sized once to the tallest\n\
       // reading, and a short one carries whitespace below it.\n\
       //\n\
       // Every slide is built up front rather than lazily. Three is not a\n\
@@ -18927,7 +18932,8 @@ window.copy.text = (text) => {\n\
 //\n\
 // `slots` says which property fills each place on the page, so the Data tab can\n\
 // draw the page with the properties' names in place of their values\n\
-// (kits/data-wireframe.js, which gives a slot's form and the page's marks).\n\
+// (kits/data-wireframe.js, which gives a slot's form and the page's marks),\n\
+// and what each value's icon and tooltip are.\n\
 //\n\
 // A view whose tabs live in files of their own declares its model in parts:\n\
 // each file declares the same id with `part: true` and its own `tabs`, and a\n\
@@ -24310,7 +24316,7 @@ if (boot) {\n\
       // way: a deck of forty file cards is flicked THROUGH, and stopping at\n\
       // every one would make that crawl. A deck of three readings is stepped.\n\
       //\n\
-      // Honoured only where every slide has one height (pages/probe-snap.html):\n\
+      // Honoured only where every slide has one height (pages/scratch/probe-snap.html):\n\
       // iOS overshoots a track whose slides differ, and the caller sets that.\n\
       //\n\
       // An inline style rather than Tailwind's `snap-always`, for the reason\n\
@@ -28383,14 +28389,46 @@ if (boot) {\n\
   const line = cells => cells.map(v => /[\",\\r\\n]/.test(v = String(v ?? '')) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
 \n\
   // Header-driven, so a column reorder upstream cannot silently shift meanings.\n\
+  // A row with more cells than the header has a comma outside quotes, which moves\n\
+  // every later cell to the wrong name, so it is told.\n\
   function rows(text) {\n\
     const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
     if (!lines.length) return [];\n\
     const head = parseLine(lines[0]).map(h => h.trim());\n\
-    return lines.slice(1).map(line => {\n\
+    return lines.slice(1).map((line, n) => {\n\
       const f = parseLine(line);\n\
+      if (f.length > head.length) window.__note?.(new Error(`Row ${n + 2}, ${f[0]}, has ${f.length} cells under ${head.length} headings (${head.slice(0, 3).join(', ')}…)`),\n\
+        { where: 'kits/csv.js', why: 'A row of a CSV file is read with its cells out of place' });\n\
       return Object.fromEntries(head.map((h, i) => [h, (f[i] ?? '').trim()]));\n\
     });\n\
+  }\n\
+\n\
+  // What differs between two copies of a file, by row and cell: a row both hold\n\
+  // is left out, and the rest pair by their first cell, a repeated one in order.\n\
+  // [{ key, kind: 'added' | 'removed' | 'changed', cells: [{ col, was, now }] }],\n\
+  // in the new copy's order with the removed rows last. A changed row gives the\n\
+  // cells that differ, an added or removed one each cell it fills but the first.\n\
+  function changes(was, now) {\n\
+    const read = (text) => {\n\
+      const [head = [], ...body] = cells(text);\n\
+      return { head: head.map(h => h.trim()), body: body.map(r => ({ r, id: line(r) })) };\n\
+    };\n\
+    const a = read(was), b = read(now), cols = [...new Set([...b.head, ...a.head])];\n\
+    const at = (t, x, col) => x?.r[t.head.indexOf(col)] ?? '';\n\
+    if (a.head.join() === b.head.join()) {\n\
+      const same = new Map();\n\
+      for (const x of a.body) same.set(x.id, [...(same.get(x.id) || []), x]);\n\
+      b.body = b.body.filter(x => { const twin = same.get(x.id)?.shift(); if (twin) twin.met = true; return !twin; });\n\
+      a.body = a.body.filter(x => !x.met);\n\
+    }\n\
+    const old = new Map();\n\
+    for (const x of a.body) old.set(x.r[0], [...(old.get(x.r[0]) || []), x]);\n\
+    const pairs = b.body.map(x => [old.get(x.r[0])?.shift(), x]);\n\
+    for (const left of old.values()) for (const x of left) pairs.push([x, null]);\n\
+    return pairs.map(([x, y]) => ({\n\
+      key: (y || x).r[0], kind: !x ? 'added' : !y ? 'removed' : 'changed',\n\
+      cells: cols.map(col => ({ col, was: at(a, x, col), now: at(b, y, col) })).filter((c, i) => c.was !== c.now && (i || (x && y))),\n\
+    })).filter(r => r.kind !== 'changed' || r.cells.length);\n\
   }\n\
 \n\
   // A blank cell means NOT ASSERTED. Where a column has to tell that from\n\
@@ -28415,7 +28453,7 @@ if (boot) {\n\
   const join = (xs) => xs.map(x => String(x).replace(/\\\\/g, '\\\\\\\\').replace(/;/g, '\\\\;')).join(';');\n\
   const list = (s) => (s ? split(s).map(x => x.trim()).filter(Boolean) : []);\n\
 \n\
-  window.Csv = { parseLine, line, cells, rows, list, split, join };\n\
+  window.Csv = { parseLine, line, cells, changes, rows, list, split, join };\n\
 })();\n\
 ",
   "lib/kits/md-edit-studio.js": "// kits/md-edit-studio.js — the section editor as a studio: the source and a live\n\

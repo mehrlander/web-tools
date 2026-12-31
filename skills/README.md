@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # skills
 
 Skills created or adapted here. A third-party skill one of these uses is not

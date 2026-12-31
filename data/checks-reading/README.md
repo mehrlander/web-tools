@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Checks reading
 
 A dated reading of every file under `tools/test/`, classified to one schema by

@@ -16,8 +16,8 @@ tests,test_names,computed,node/build/tests-index.mjs,counted,column,no,,,value,"
 tests,method,computed,node/build/tests-index.mjs,value,column,yes,kit;alpine;spawn;read;pure,,label,"how the check reaches its subject, strongest present wins"
 tests,runner,computed,node/build/tests-index.mjs,value,column,yes,,,locator,"suite for a *.test.mjs file, else the npm script that runs it, else unrun"
 tests,boot_smoke,computed,node/build/tests-index.mjs,counted,column,no,,,label,"which tests only check a component mounts, as indices into test_names; the property is per assertion, so a file-level count is the length rather than the record. Blank on the same browser-driven checks, for the same reason"
-harness,role,recorded,,counted,column,yes,,,value,what the file is for; blanks are counted rather than hidden
-harness,layer,computed,node/build/tools-index.mjs,value,column,yes,python;python/annotate;python/swarm;node;node/build;node/render;node/render/scenarios;node/render/boot;node/testing;.githooks;.claude;.claude/hooks;skills/hooks;.github/workflows,,label,"which folder the file sits in. The domain is closed and owned by harness.csv's own layers glossary block, the same arrangement as manifest-fields.consumer; docs/code-layers.md is the prose behind it"
+harness,role,recorded,,counted,column,yes,,,value,"what the file is for; a script with a guide beside it (<name>-guide.csv) takes the guide's `does` line; blanks are counted rather than hidden"
+harness,layer,computed,node/build/tools-index.mjs,value,column,yes,python;python/annotate;python/swarm;node;node/build;node/render;node/render/scenarios;node/render/boot;node/testing;.githooks;.claude;.claude/hooks;skills;skills/hooks;.github/workflows,,label,"which folder the file sits in; `skills` for a script in any skill's own folder. The domain is closed and owned by harness.csv's own layers glossary block, the same arrangement as manifest-fields.consumer; docs/code-layers.md is the prose behind it"
 harness,lines,computed,node/build/tools-index.mjs,value,column,yes,,,value,"file length, about: two significant figures, moved only when more than a tenth off (node/build/counts.mjs)"
 harness,invocation,computed,node/build/tools-index.mjs,value,column,yes,,,value,"the route execution arrives on: pulled (npm:<script>, argv, imported, driver) or event-fired (env:build, git:<name>, session:SessionStart, hook:<event>, ci:<events>), with 'none found' the warning state"
 harness,callers,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"what runs the file: a harness file that imports it, runs it by path, runs its npm script or finds it through plugin_script; node/test/ when the suite imports it; a tracked .md that gives the command to run it. A file more than 40 others run lists their top folders instead"
@@ -237,6 +237,14 @@ inquiry-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the comm
 inquiry-guide,text,recorded,,value,column,yes,,,value,"what inquiry.py --help and the skill card say about the command, the argument or the limit"
 doc-hold-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
 doc-hold-guide,text,recorded,,value,column,yes,,,value,"what doc-hold.py --help and the skill card say about the command, the argument or the limit"
+user-call-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
+user-call-guide,text,recorded,,value,column,yes,,,value,"what user-call.py --help and the skill card say about the command, the argument or the limit"
+inquiry-check-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
+inquiry-check-guide,text,recorded,,value,column,yes,,,value,"what inquiry_check.py --help and the skill card say about the command, the argument or the limit"
+look-link-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
+look-link-guide,text,recorded,,value,column,yes,,,value,"what look-link.py --help and the skill card say about the command, the argument or the limit"
+cite-guide,required,recorded,,none,column,yes,yes;no,,label,"whether the command refuses to run without the argument; blank on a row that is not an argument"
+cite-guide,text,recorded,,value,column,yes,,,value,"what cite.py --help and the skill card say about the command, the argument or the limit"
 agent-prompts-strings,when,recorded,,value,column,yes,,,value,the case in which the app sends the string and what stands beside it
 agent-prompts-strings,text,recorded,,value,column,yes,,,value,"the wording itself, each blank a name in braces that the file that sends it fills"
 swarm-strings,when,recorded,,value,column,yes,,,value,the case in which the script writes the string and what stands beside it
@@ -391,14 +399,12 @@ agents,memory,recorded,,none,column,yes,user;project;local,,label,"a definition'
 agents,called_by,recorded,,none,column,no,,,value,"the skills whose text names the definition as the agent to run, semicolon-separated; the gate requires each to name it. Blank where no skill does, and on an inline reader, whose id gives its skill"
 agents,role,recorded,,value,column,yes,,,value,"what the agent does, in one or two sentences a reader can act on"
 peeves,name,recorded,,value,column,yes,,,value,"the peeve in a few words, the label a row shows before its statement is opened"
-peeves,area,recorded,,value,column,yes,writing;naming;chat-reply;questions;reporting;process;git-pr;page-design;code,,label,the kind of work the peeve is about
+peeves,area,recorded,,value,column,yes,writing;process;page-design;code,,label,the kind of work the peeve is about
 peeves,peeve,recorded,,value,column,yes,,,value,"the behavior, stated so a reviewer can check a piece of work against it"
 peeves,look_for,recorded,,value,column,yes,,,value,"what tripping the peeve looks like in the work: the words, classes or moves a reviewer would find"
 peeves,owner,recorded,,counted,column,yes,,,value,"the document or check that already states the rule, when one does; that owner's wording governs and the row only points at it"
 peeves,detector,recorded,,value,column,yes,reader;lint;hook;measure,,label,"what catches a trip: a reader's judgment, a script, a hook at edit or commit time, or the page measures"
 peeves,sessions,recorded,,value,column,yes,,,value,"roughly how many recorded sessions show the owner making the correction, summed across the readers that mined them; an order of magnitude, not a count to compare closely"
-peeves,status,recorded,,value,column,yes,active;guidance,,label,active peeves appear in one list; guidance is contextual; merged rows inherit their target status
-peeves,merged_into,recorded,,counted,column,yes,,peeves,locator,"the retained peeve ID that receives examples, references and evidence from this row; a merged row stays available by its original ID"
 css-baseline,declarations,computed,python/css-blocks.py,value,column,yes,,,value,the most unexempt hand-written declarations the file may carry; --write lowers it to the measurement and never raises it
 dropped-reads,dropped,computed,node/build/dropped-reads.mjs,value,column,yes,,,value,"the most catches that drop a failed read the file may hold; the commit hook lowers it to the count, and it is never raised"
 unmarked-content,why,recorded,,value,column,yes,,,value,"what draws the place, or how it is opened, that leaves it without a mark; a place that is marked loses its row"
@@ -517,12 +523,15 @@ view-models,file,computed,node/build/view-models.mjs,value,column,yes,,,locator,
 document-families,zone,recorded,,value,column,yes,garden;managed;unmanaged;scaffold,,label,the upkeep promised to documents of this family
 document-families,title,recorded,,value,column,yes,,,value,the family as a reader sees it
 document-families,gloss,recorded,,value,column,yes,,,value,the sentence that defines the family
+document-families,scope,recorded,,value,column,yes,,,value,"what a document of the family leaves out, and where that goes instead"
 document-classes,family,recorded,,counted,column,yes,policy;resources;description;knowledge;process;research;records;papers,document-families,label,"the family the class belongs to, a row of document-families.csv; blank for a draft, which has only a zone, and for a source bundle, which has neither"
 document-classes,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only where the class has no family to take it from"
 document-classes,title,recorded,,value,column,yes,,,value,the class as a reader sees it
 document-classes,gloss,recorded,,value,column,yes,,,value,"what one document of this class is, in a sentence"
 document-classes,unit,recorded,,value,column,yes,file;folder;item,,label,what counts as one document of this class
-document-classes,properties,recorded,,counted,list,no,,,value,the properties the class's contract or check asks of every document; blank where none is stated yet
+document-classes,properties,recorded,,counted,list,no,,,value,"what each document of the class carries beyond a title, an opening sentence or more and its class, which every document written in Markdown has; a title is listed where it is a field of its own; a question mark ends one a document may leave out; blank where the class adds nothing"
 document-classes,held_in,recorded,,counted,column,yes,front-matter;json;registry;body,,label,where the properties are kept; blank where none is stated yet
+document-classes,sections,recorded,,counted,list,no,,,value,"the headings a document of the class has, in order; a question mark ends one it may leave out; blank where none is stated yet"
+document-classes,other_sections,recorded,,counted,column,yes,yes;no,,label,"whether a document of the class may have headings the list leaves out: no for a closed class, yes for an open one; blank where nobody has settled it"
 document-classes,contract,recorded,,counted,column,yes,,,locator,the document that states the class's form; blank where none does yet
 document-classes,check,recorded,,counted,column,yes,,,locator,the script or test that reads a document of this class and reports a missing property; blank where none does yet

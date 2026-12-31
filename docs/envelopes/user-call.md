@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # User calls: the envelope contract
 
 A **user call** is one question a session puts to the owner, answered on its page in the Web Tools app. This contract states its format, `user-call/1`, one of the [content envelopes](README.md), for whoever writes or reads a call. The [`user-calls`](../../skills/user-calls/SKILL.md) skill says how to file, read and close one with [`user-call.py`](../../skills/user-calls/user-call.py). That script checks each call against this format and names any limit a field breaks.

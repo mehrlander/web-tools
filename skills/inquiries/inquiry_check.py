@@ -76,7 +76,12 @@ from pathlib import Path
 
 # A hook loads this file by its path, which leaves its folder off sys.path.
 sys.path.append(str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
 from inquiry_text import as_markdown, chosen  # noqa: E402
+try:
+    import script_guide  # noqa: E402
+except ImportError:
+    script_guide = None  # copied without skills/hooks, --help is argparse's
 
 REPO = "mehrlander/web-tools"
 SECTIONS = ["Where things stand", "Questions", "Starting material", "Prior discussion",
@@ -671,7 +676,7 @@ def state(recs, days, offline, today, calls=None):
     return report
 
 
-def main():
+def parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", help="the repository checkout (default: the current one)")
     ap.add_argument("--json", action="store_true")
@@ -683,7 +688,13 @@ def main():
     s = sub.add_parser("pending"); s.add_argument("session"); s.add_argument("--today", type=date.fromisoformat)
     s.add_argument("--main", action="store_true", help="read origin/main, freshly fetched, not the working tree")
     sub.add_parser("queue")
-    a = ap.parse_args()
+    return ap
+
+
+def main():
+    if script_guide:
+        script_guide.answer(__file__)
+    a = parser().parse_args()
     root = root_dir(a.root)
     recs = main_records(root) if getattr(a, "main", False) else records(root)
     if not recs and not has_store(root):
@@ -746,10 +757,11 @@ def main():
         print(rid)
         for p in probs:
             print("  " + p)
-    print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, not yet taken up by the program's standing session")
-    for row in drafted:
-        print(row["id"])
-        print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
+    if drafted:
+        print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, not yet taken up by the program's standing session")
+        for row in drafted:
+            print(row["id"])
+            print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
     print(f"{len(seeds)} seed{'' if len(seeds) == 1 else 's'}, ideas not yet inquiries")
     for row in seeds:
         print(f"{row['id']}: {row['title']}")

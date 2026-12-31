@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Dragging inside an iOS sheet dismisses the sheet
 
 Measured on an actual iPhone, 2026-08-12, against a probe page carrying one cell

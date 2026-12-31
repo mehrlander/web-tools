@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Locators: how the estate points at things, and how it knows a pointer still holds
 
 A **locator** is a string that names something outside the record holding it: a

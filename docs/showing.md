@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Showing: how content reaches a viewer
 
 Showing follows the conversation rules ([CONVERSATION.md](CONVERSATION.md)): they decide

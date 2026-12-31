@@ -209,6 +209,9 @@ test('?view=program opens a program, and its first tab stays out of the address'
   s.goProgramTab('areas');
   p = s.deepLinkParams(new URLSearchParams());
   assert.equal(p.has('tab'), false, 'Areas is the first tab, so a bare address means it');
+  s.goProgramTab('changes');
+  s.goProgramTab('talk');
+  assert.equal(s.programTab, '', 'the retired Talk tab opens Plots, where its messages are');
   s.goProgramTab('bogus');
   assert.equal(s.programTab, '', 'a tab the view does not draw is ignored');
   s.goProgram('content', 'nowhere');
@@ -250,6 +253,26 @@ test("the Map's old program address opens the Program view and stamps the new on
   assert.equal(m.view, 'program');
   assert.equal(m.programName, '');
   assert.equal(m.deepLinkParams().has('tab'), false);
+});
+
+test('Map and sidebar routes open the same filtered Personas directory', () => {
+  const { shell: s } = makeShell({ search: '?view=map&tab=personas&group=agents&item=bach', browserStore: { repo: '' } });
+  s.syncUrl = () => {};
+  s.routeFor('map').open.call(s, s.parseUrl());
+  assert.deepEqual([s.view, s.personaGroup, s.personaItem], ['personas', 'agents', 'bach']);
+  const params = s.deepLinkParams();
+  assert.equal(params.get('view'), 'personas');
+  assert.equal(params.get('group'), 'agents');
+  assert.equal(params.get('item'), 'bach');
+  s.sidebarPersonaGo('bach');
+  assert.equal(s.deepLinkParams().get('persona'), 'bach');
+  s.sidebarPersonaGo('', 'lenses');
+  assert.deepEqual([s.view, s.personaName, s.personaGroup, s.personaItem], ['personas', '', 'lenses', '']);
+  s.sidebarPersonaGo('');
+  assert.equal(s.deepLinkParams().has('group'), false);
+  s.goMap('estate');
+  s.goMapTab('personas');
+  assert.equal(s.view, 'personas');
 });
 
 // Local work and Compactions left Activity's row on 2026-12-09 (owner). Each
@@ -911,10 +934,10 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     ['?view=map&tab=themes', 'themes', {}],
     ['?view=map&tab=glossary', 'glossary', {}],
     ['?view=map&tab=comments&about=loader', 'comments', { about: 'loader' }],
-    ['?view=map&tab=zoning', 'zoning', {}],
-    // Categories became Zoning on 2026-12-17; its old address still opens it.
-    ['?view=map&tab=categories', 'zoning', {}],
-    ['?view=context&tab=categories', 'zoning', {}],
+    // Zoning, once Categories, gave way to Classes on 2026-12-30.
+    ['?view=map&tab=zoning', 'classes', {}],
+    ['?view=context&tab=zoning', 'classes', {}],
+    ['?view=map&tab=categories', 'classes', {}],
     ['?view=context&tab=types', 'classes', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
     // Skills left Map › Harness for the Context view on 2026-12-16.
@@ -955,10 +978,10 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
   s.goDocs('themes'); s.goDocs();
   assert.equal(s.docsTab, 'themes', 'the Docs entry keeps the section in view');
   // In-app callers that named the Map land in the Docs view too.
+  s.goMap('glossary');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'glossary'], 'goMap of a moved tab opens it in the Docs view');
   s.goMap('zoning');
-  assert.deepEqual([s.view, s.docsTab], ['docs', 'zoning'], 'goMap of a moved tab opens it in the Docs view');
-  s.goMap('categories');
-  assert.deepEqual([s.view, s.docsTab], ['docs', 'zoning'], 'goMap of a retired section key opens the section it became');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'classes'], 'goMap of a retired section key opens the section it became');
   s.goMapTab('comments');
   assert.deepEqual([s.view, s.docsTab], ['docs', 'comments'], 'goMapTab of a moved tab opens it in the Docs view');
   s.goPolicy('bold');

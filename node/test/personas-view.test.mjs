@@ -14,7 +14,7 @@ const hand = { name: 'hand', motto: 'Rules and reason.', figure: 'Learned Hand (
   resources: [{ at: HUB + ':docs/house-policies.md', for: 'the policies' }, { at: HUB + ':skills/facets/SKILL.md', for: 'the procedure' }] };
 const readme = ['## Roster', '| Group | First | Second |', '| --- | --- | --- |', '| Scrutinize | [George Orwell](orwell.md) | [Carl Sagan](sagan.md) |',
   '### Data display', '| Persona | Sheet | Best for |', '| --- | --- | --- |', '| Darrell Huff | [huff.md](huff.md) | Misleading charts |'].join('\n');
-const agents = 'id,kind,team,path,icon,role\nportable:critic,definition,critic,skills/agents/critic.md,,Criticizes\n'
+const agents = 'id,kind,team,path,icon,role,model,tools,preloads,called_by\nportable:critic,definition,critic,skills/agents/critic.md,,Criticizes,sonnet,Read;Grep;Glob,portable:facets,review-panel\n'
   + 'portable:closer,definition,panel,skills/agents/closer.md,i.svg,Closes\nx:reader,inline,,skills/x/SKILL.md,,Reads\n';
 const config = { programs: [{ name: 'words', label: 'Words', emoji: '🖋️', session: 'session_01Words', scope: 'the words', context: ['facets', HOME + ':programs/words/memory.json'] },
     { name: 'idle', label: 'Idle' }],
@@ -24,6 +24,7 @@ const gh = fakeGH({
   files: { [HOME + ':personas/hand/persona.json']: JSON.stringify(hand), [HOME + ':personas/README.md']: readme,
     [HOME + ':personas/diderot/persona.json']: JSON.stringify({ name: 'diderot', label: 'Diderot', emoji: '🗄️', figure: 'An editor.' }),
     [HOME + ':personas/sparks.md']: '# Sparks\n\n## Sagan\n\n*Wonder, then the evidence.*\n\nSheet: [sagan.md](sagan.md)\n', [HUB + ':docs/agents.csv']: agents,
+    [HUB + ':skills/agents/critic.md']: '---\ndescription: Criticizes. Use when reviewing.\n---\n# Review', [HUB + ':skills/agents/closer.md']: '# Close',
     ...Object.fromEntries(['personas/hand/role.md', 'personas/sagan.md', 'programs/words/README.md'].map(p => [HOME + ':' + p, '# A document'])),
     [HOME + ':programs/words/memory.json']: JSON.stringify({ insights: [], owner: [{ id: 'a1', text: 'Likes `short` rows.', seen: ['2026-12-24'] }], mistakes: [] }) },
   answers: { 'GET git/trees/main:personas': { tree: tree.map(path => ({ type: 'blob', path })) } },
@@ -31,7 +32,7 @@ const gh = fakeGH({
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/' });
 Object.assign(window, { TOKEN: 't', GH: gh.GH, // No strip: the kit then draws the picked card alone, which jsdom can lay out.
   gh: { load: async (p) => p === 'kits/swipe-deck.js' || runLib(window, 'lib/' + p) } });
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/kits/map-ui.js', 'lib/alpineComponents/personas.js']);
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/kits/source-peek.js', 'lib/kits/map-ui.js', 'lib/alpineComponents/personas.js']);
 Alpine.data('viewer', () => ({}));
 const app = window.__app = Alpine.reactive({ personaName: '', personaItem: '', personaGroup: '', personaTab: '', hasToken: () => true, estateConfigs: { [HOME]: config },
   goPersona(name, tab = '') { this.personaName = name; this.personaTab = tab; },
@@ -41,11 +42,19 @@ await view.load();
 await until(() => el.querySelector('[data-persona-row]'), 'the list');
 const names = (key) => [...el.querySelectorAll(`[data-persona-group="${key}"] [data-persona-row]`)].map(b => b.dataset.personaRow);
 
+test('the sidebar uses four short group names and leaves the full labels in the directory', () => {
+  const groups = [...window.MapUi.personaGroups].filter(g => g.shortcut);
+  assert.deepEqual(groups.map(g => g.shortcut), ['Sessions', 'Voices', 'Lenses', 'Subagents']);
+  assert.deepEqual(groups.map(g => g.key), ['programs', 'voices', 'lenses', 'agents']);
+  for (const g of groups) assert.ok(el.querySelector(`[data-persona-filter="${g.key}"]`).textContent.includes(g.label));
+});
+
 test('a persona is listed once, in the group its record puts it in', () => {
   assert.deepEqual(names('cabinet'), ['diderot', 'hand']);
   assert.deepEqual(names('voices'), ['sagan'], 'the sheet Hand names is on Hand\'s page');
   assert.deepEqual(names('lenses'), ['huff']);
   assert.deepEqual(names('agents'), ['closer'], 'the subagent Hand names is on Hand\'s page, and an inline one has no document');
+  assert.match(el.querySelector('[data-persona-group="agents"] h2').textContent, /Other subagents/);
   assert.match(el.querySelector('[data-persona-row="sagan"]').textContent, /Wonder, then the evidence\./);
 });
 
@@ -80,6 +89,7 @@ test('a pick shows the persona under the list, and its card opens it as a page',
   assert.match(el.querySelector('[data-persona-open]').getAttribute('href'), /view=personas&persona=words$/);
   el.querySelector('[data-persona-open]').click();
   assert.equal(app.personaName, 'words', 'the page opens without a page load');
+  assert.equal(app.personaTab, 'memory', 'the page keeps the open tab');
 });
 
 test('a cabinet member opens on its role, with a tab for each record it has', async () => {
@@ -102,6 +112,28 @@ test('an unknown tab is drawn as the first, and an unknown name says so', async 
   app.goPersona('nobody');
   await until(() => el.querySelector('[data-persona="nobody"]'), 'no persona');
   assert.match(el.textContent, /No persona has this name\./);
+});
+
+test('Subagents includes the cabinet definitions and opens the same profile on its agent tab', async () => {
+  app.goPersonas('hand');
+  app.setPersonaGroup('agents');
+  await until(() => card()?.querySelector('[data-persona="hand"] [data-persona-agent]'), 'agent information');
+  assert.deepEqual(names('agents'), ['closer', 'hand']);
+  assert.equal(view.all.filter(r => r.name === 'hand').length, 1);
+  const facts = card().querySelector('[data-persona-agent]');
+  assert.match(facts.textContent, /sonnet/);
+  assert.match(facts.textContent, /read only/);
+  assert.deepEqual([...facts.querySelectorAll('[data-persona-skill]')].map(a => a.dataset.personaSkill), ['facets', 'review-panel']);
+  assert.equal(new URL(facts.querySelector('[data-show-agent]').href).searchParams.get('agent'), 'portable:critic');
+  el.querySelector('[data-persona-open="hand"]').click();
+  assert.deepEqual([app.personaName, app.personaTab], ['hand', 'agent']);
+  app.goPersona('critic', 'agent');
+  await until(() => el.querySelector('[data-persona="critic"] [data-persona-tab="agent"]'), 'agent name resolves to the cabinet profile');
+  await until(() => /when reviewing/.test(el.querySelector('[data-persona-agent]')?.textContent), 'the same guidance as Harness');
+  assert.equal(view.rowOf('critic').name, 'hand');
+  el.querySelector('[aria-label="All personas"]').click();
+  assert.equal(app.personaItem, 'hand', 'the list selects the canonical name');
+  app.setPersonaGroup('');
 });
 
 test('a record that cannot be read is named, and the rest still show', async () => {

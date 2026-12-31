@@ -534,7 +534,7 @@ function registerFloorMatters() {\n\
     get mattersOverlayBottom() {\n\
       let wide = false;\n\
       try { wide = window.matchMedia('(min-width: 1024px)').matches; } catch (e) {}\n\
-      return wide ? this.launchLift : 0;\n\
+      return wide ? this.panelLift : 0;\n\
     },\n\
     mattersStandalone(it) { return window.Matters?.standalone?.(it?.matter || it) || ''; },\n\
  \n\
@@ -642,11 +642,11 @@ function registerFloorMatters() {\n\
 \n\
                             <span class=\"w-5 shrink-0 pt-px text-right font-mono text-xs tabular-nums\" :class=\"it.n ? 'font-semibold text-base-content/80' : 'text-base-content/50'\" data-fab-matter-number\n\
                                   x-text=\"it.n || (Number.isFinite(it.order) ? it.order : '·')\"\n\
-                                  :data-title-tip=\"(it.n ? 'Proposition ' + it.n + '; ' : '') + (Number.isFinite(it.order) ? 'place ' + it.order + ' in the landing order' : 'no place in the landing order yet')\"></span>\n\
+                                  :data-title-tip=\"(it.n ? 'Proposition ' + it.n + (it.animalName ? ' · ' + it.animalName : '') + '; ' : '') + (Number.isFinite(it.order) ? 'place ' + it.order + ' in the landing order' : 'no place in the landing order yet')\"></span>\n\
                             <button type=\"button\" @click=\"mattersShow(it)\" data-fab-matter-link\n\
                                     class=\"flex-1 min-w-0 flex flex-col text-left cursor-pointer rounded hover:text-primary\" :aria-label=\"(it.n ? 'Show Proposition ' + it.n + ': ' : 'Show the matter: ') + it.title\">\n\
                               <span class=\"flex items-baseline gap-1.5 min-w-0\">\n\
-                                <span x-show=\"it.animal\" class=\"shrink-0 text-sm\" aria-hidden=\"true\" x-text=\"it.animal\" data-fab-matter-animal></span>\n\
+                                <span x-show=\"it.animal\" class=\"shrink-0 text-sm\" aria-hidden=\"true\" x-text=\"it.animal\" :data-title-tip=\"it.animalName || null\" data-fab-matter-animal></span>\n\
                                 <span class=\"min-w-0 truncate text-sm font-medium\" x-text=\"it.title\"></span>\n\
                                 <i x-show=\"it.drafted\" class=\"ph ph-scribble-loop shrink-0 self-center text-sm text-base-content/50\" role=\"img\" aria-label=\"Drafted\" data-fab-matter-drafted\n\
                                    data-title-tip-lead=\"Drafted\" data-title-tip=\"Drafted by a session from the release's own rationale, for the owner's review\"></i>\n\
@@ -1440,8 +1440,13 @@ function registerMapClasses() {\n\
  \n\
     const GRID = 'grid gap-x-0.5 grid-cols-[minmax(0,1fr)_repeat(var(--repos),2rem)_2.5rem] lg:grid-cols-[10rem_minmax(0,1fr)_repeat(var(--repos),3.75rem)_3rem_2.25rem]';\n\
 \n\
+\n\
+    const FACE = 'grid gap-x-3 gap-y-1 grid-cols-1 items-center lg:grid-cols-[10rem_minmax(0,3fr)_minmax(0,4fr)_minmax(0,3fr)_3.5rem]';\n\
+    const PLACES = [{ key: 'front-matter', title: 'Front matter', icon: 'ph-textbox' }, { key: 'body', title: 'Text', icon: 'ph-text-align-left' }, { key: 'record', title: 'Kept outside it', icon: 'ph-brackets-curly' }];\n\
+\n\
     return {\n\
       init() {\n\
+        if (new URLSearchParams(location.search).get('show') === 'interface') this.dtShow = 'interface';\n\
         this.partOpened('classes', this);\n\
         window.addEventListener('popstate', () => { if (this.dtDeep) this.dtShut(); });\n\
       },\n\
@@ -1459,14 +1464,52 @@ function registerMapClasses() {\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\" x-show=\"placed\">\n\
                     <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
                     <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0; dtOnly = ''; dtRepo = ''\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
-                  </label>`)}\n\
+                  </label>\n\
+                  <div class=\"join shrink-0\" role=\"radiogroup\" aria-label=\"Show\" data-at=\"class-show\">\n\
+                    <template x-for=\"v in [['documents', 'Documents', 'ph-file-text'], ['interface', 'Interface', 'ph-textbox']]\" :key=\"v[0]\">\n\
+                      <button type=\"button\" role=\"radio\" class=\"btn btn-sm join-item\" :class=\"dtShow === v[0] && 'btn-active'\" :aria-checked=\"String(dtShow === v[0])\" @click=\"dtShow = v[0]\"><i class=\"ph\" :class=\"v[2]\" aria-hidden=\"true\"></i> <span x-text=\"v[1]\"></span></button>\n\
+                    </template>\n\
+                  </div>`)}\n\
             <p x-show=\"dtErr\" class=\"text-base text-error font-mono\" x-text=\"dtErr\"></p>\n\
             <div x-show=\"docClasses\" x-ref=\"dtPanes\" class=\"max-lg:!h-auto grid gap-4 lg:grid-rows-1 lg:overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
 \n\
 \n\
 \n\
 \n\
-              <div :style=\"{ '--repos': dtRepoNames.length || 1 }\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"document-grid\">\n\
+\n\
+\n\
+              <div x-show=\"dtShow === 'interface'\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"class-interfaces\">\n\
+                <div class=\"${FACE} sticky top-0 z-10 border-b border-base-300 bg-base-100 pb-1 text-sm text-base-content/60 max-lg:hidden\">\n\
+                  <span></span><template x-for=\"p in dtPlaces\" :key=\"p.key\"><span><i class=\"ph\" :class=\"p.icon\" aria-hidden=\"true\"></i> <span x-text=\"p.title\"></span></span></template><span></span>\n\
+                </div>\n\
+                <div class=\"${FACE} rounded border-b border-base-200 py-1.5\">\n\
+                  <span class=\"px-1 text-base leading-5 font-medium\">Every Markdown document</span>\n\
+                  <span class=\"flex flex-wrap items-center gap-1\"><i class=\"ph ph-textbox lg:hidden text-base-content/50\" aria-label=\"Front matter\"></i><span class=\"badge badge-outline\">class</span></span><span class=\"flex flex-wrap items-center gap-1\"><i class=\"ph ph-text-align-left lg:hidden text-base-content/50\" aria-label=\"Text\"></i><span class=\"badge badge-outline\">title</span><span class=\"badge badge-outline\">opening</span></span>\n\
+                </div>\n\
+                <template x-for=\"k in dtFamilies\" :key=\"k.key\">\n\
+                  <section :data-face-family=\"k.key\">\n\
+                    <h3 class=\"rounded px-1 py-0.5 mt-2 text-sm font-medium\" :class=\"[k.bar, k.text]\" x-text=\"k.title\"></h3>\n\
+                    <template x-for=\"t in k.classes\" :key=\"t.class\">\n\
+                      <div data-part=\"item\" class=\"${FACE} rounded border-b border-base-200 py-1.5\" :class=\"dtAt === 'class:' + t.class && 'bg-base-200'\" :data-face=\"t.class\">\n\
+                        <button type=\"button\" @click=\"dtPick('class', t.class)\" class=\"min-w-0 px-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" x-text=\"t.title\"></button>\n\
+                        <template x-for=\"p in dtPlaces\" :key=\"p.key\">\n\
+                          <span class=\"flex flex-wrap items-center gap-1\" :class=\"!dtFace(t, p.key).length && !(p.key === 'body' && t.other_sections) && 'max-lg:hidden'\">\n\
+                            <i class=\"ph lg:hidden text-base-content/50\" :class=\"p.icon\" :aria-label=\"p.title\"></i>\n\
+                            <template x-for=\"f in dtFace(t, p.key)\" :key=\"f\">\n\
+                              <span class=\"badge badge-outline\" :class=\"f.endsWith('?') && 'border-dashed text-base-content/60'\" :aria-label=\"f.endsWith('?') ? f.slice(0, -1) + ', optional' : null\" x-text=\"f.replace(/\\\\?$/, '')\"></span></template>\n\
+                            <span x-show=\"p.key === 'body' && t.other_sections\" class=\"flex items-center gap-1 text-sm text-base-content/60\" data-face-others><i class=\"ph\" :class=\"t.other_sections === 'no' ? 'ph-lock-simple' : 'ph-plus'\" aria-hidden=\"true\"></i><span x-text=\"t.other_sections === 'no' ? 'no others' : t.sections.length ? 'any others' : 'any sections'\"></span></span>\n\
+                          </span>\n\
+                        </template>\n\
+                        <span class=\"flex items-center gap-2 px-1 text-lg leading-none\" :class=\"!t.check && !t.contract && 'max-lg:hidden'\">\n\
+                          <a x-show=\"t.contract\" :href=\"dtBlob(hub(), t.contract)\" target=\"_blank\" rel=\"noopener\" class=\"hover:text-primary\" aria-label=\"The document that states its form\"><i class=\"ph ph-scroll\"></i></a>\n\
+                          <a x-show=\"t.check\" :href=\"dtBlob(hub(), t.check)\" target=\"_blank\" rel=\"noopener\" class=\"text-success hover:text-primary\" aria-label=\"The check that reads it\"><i class=\"ph ph-seal-check\"></i></a></span>\n\
+                      </div>\n\
+                    </template>\n\
+                  </section>\n\
+                </template>\n\
+              </div>\n\
+\n\
+              <div x-show=\"dtShow === 'documents'\" :style=\"{ '--repos': dtRepoNames.length || 1 }\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"document-grid\">\n\
                 <div class=\"${GRID} sticky top-0 z-10 border-b border-base-300 bg-base-100 pb-1 text-xs text-base-content/60\">\n\
                   <span></span><span class=\"max-lg:hidden\"></span>\n\
                   <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
@@ -1492,7 +1535,7 @@ function registerMapClasses() {\n\
                           <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"k.gloss\"></span>\n\
                         </div>\n\
                         <template x-for=\"t in k.classes\" :key=\"t.class\">\n\
-                          <div class=\"${GRID} items-center rounded border-b border-base-200\" :class=\"[dtAt && dtClassesOf(dtAt).includes(t.class) && 'bg-base-200', dtQ.trim() && !dtLive(t.class) && !dtOld(t.class) && 'opacity-40']\">\n\
+                          <div data-part=\"item\" class=\"${GRID} items-center rounded border-b border-base-200\" :class=\"[dtAt && dtClassesOf(dtAt).includes(t.class) && 'bg-base-200', dtQ.trim() && !dtLive(t.class) && !dtOld(t.class) && 'opacity-40']\">\n\
                             <button type=\"button\" @click=\"dtPick('class', t.class)\" :data-doc-class=\"t.class\" :aria-pressed=\"String(dtAt === 'class:' + t.class)\"\n\
                                     class=\"min-w-0 px-1 py-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" :class=\"dtAt === 'class:' + t.class && 'text-primary'\"><span x-text=\"t.title\"></span>\n\
                               <span x-show=\"dtOld(t.class)\" class=\"whitespace-nowrap text-sm font-normal tabular-nums text-base-content/50 lg:hidden\"><i class=\"ph ph-archive\" aria-label=\"archived\"></i><span x-text=\"dtOld(t.class)\"></span></span></button>\n\
@@ -1525,15 +1568,18 @@ function registerMapClasses() {\n\
                     </span>\n\
                   </div>\n\
                   <p x-show=\"dtShown?.gloss\" class=\"text-base\" x-text=\"dtShown?.gloss\"></p>\n\
+                  <p x-show=\"dtShown?.leaves\" class=\"flex gap-2 text-base\" data-doc-leaves><i class=\"ph ph-sign-out mt-1 shrink-0 text-base-content/50\" aria-label=\"Goes elsewhere\" data-title-tip=\"Goes elsewhere\"></i><span x-text=\"dtShown?.leaves\"></span></p>\n\
                 </header>\n\
                 <dl x-show=\"dtShown?.near\" class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">\n\
                   <dt><i class=\"ph ph-target text-success\" aria-label=\"Example\"></i></dt><dd x-text=\"dtShown?.near?.example\"></dd>\n\
                   <dt><i class=\"ph ph-not-equals text-error\" aria-label=\"Near miss\"></i></dt>\n\
                   <dd><span x-text=\"dtMiss?.text\"></span> <button type=\"button\" x-show=\"dtMiss?.at\" @click=\"dtPick(...dtMiss.at)\" class=\"cursor-pointer whitespace-nowrap font-medium hover:text-primary\"><i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i> <span x-text=\"dtMiss?.title\"></span></button></dd>\n\
                 </dl>\n\
-                <div x-show=\"dtShown?.class && (dtShown.properties?.length || dtShown.contract || dtShown.check)\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
+                <div x-show=\"dtShown?.class && (dtShown.properties?.length || dtShown.sections?.length || dtShown.contract || dtShown.check)\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
                   <i x-show=\"dtShown?.properties?.length\" class=\"ph ph-textbox text-base-content/50\" aria-label=\"Properties it states\" data-title-tip=\"Properties it states\"></i>\n\
                   <template x-for=\"p in dtShown?.properties || []\" :key=\"p\"><span class=\"badge badge-outline\" x-text=\"p\"></span></template>\n\
+                  <i x-show=\"dtShown?.sections?.length\" class=\"ph ph-text-align-left text-base-content/50\" aria-label=\"Sections it has\" data-title-tip=\"Sections it has\"></i>\n\
+                  <template x-for=\"p in dtShown?.sections || []\" :key=\"p\"><span class=\"badge badge-outline\" :class=\"p.endsWith('?') && 'border-dashed text-base-content/60'\" x-text=\"p.replace(/\\\\?$/, '')\"></span></template>\n\
                   <a x-show=\"dtShown?.contract\" :href=\"dtBlob(hub(), dtShown?.contract)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-scroll\"></i> <span x-text=\"dtShown?.contract\"></span></a>\n\
                   <a x-show=\"dtShown?.check\" :href=\"dtBlob(hub(), dtShown?.check)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-seal-check\"></i> <span x-text=\"dtShown?.check\"></span></a>\n\
                 </div>\n\
@@ -1575,6 +1621,8 @@ function registerMapClasses() {\n\
       docClasses: null,\n\
       dtErr: '', dtLoading: false, placedErr: '', placedLoading: false,\n\
       dtQ: '',\n\
+ \n\
+      dtShow: 'documents', dtPlaces: PLACES,\n\
       dtMore: 0,\n\
       dtSel: 'family:policy',\n\
  \n\
@@ -1591,7 +1639,7 @@ function registerMapClasses() {\n\
       loadDocClasses(){\n\
         return this.readOnce('docClasses', 'dt', 'Classes', async () => {\n\
           const [classes, families, vocab] = await this.hubRows(CLASSES, FAMILIES, VOCAB);\n\
-          return { classes: classes.map(t => ({ ...t, properties: window.Csv.list(t.properties) })), families,\n\
+          return { classes: classes.map(t => ({ ...t, properties: window.Csv.list(t.properties), sections: window.Csv.list(t.sections) })), families,\n\
             zones: vocab.filter(v => v.registry === 'document-families' && v.property === 'zone') };\n\
         });\n\
       },\n\
@@ -1621,8 +1669,17 @@ function registerMapClasses() {\n\
           families: [...d.families.filter(k => k.zone === z.value).map(k => ({ ...k, classes: d.classes.filter(t => t.family === k.family) })),\n\
             { family: '', classes: d.classes.filter(t => !t.family && t.zone === z.value) }].filter(k => k.classes.length) }));\n\
         const rest = d.classes.filter(t => !t.family && !t.zone);\n\
-        if (this.placed?.classes.unsorted) rest.push({ class: 'unsorted', title: 'Unsorted', gloss: '', properties: [] });\n\
+        if (this.placed?.classes.unsorted) rest.push({ class: 'unsorted', title: 'Unsorted', gloss: '', properties: [], sections: [] });\n\
         return [...zones, { key: 'beside', title: 'Beside the tree', gloss: '', ...ZONE.beside, families: [{ family: '', classes: rest }] }];\n\
+      },\n\
+\n\
+      get dtFamilies(){\n\
+        return this.dtTree.flatMap(z => z.families.map(k => ({ key: z.key + ':' + k.family, title: k.title || z.title, bar: z.bar, text: z.text, classes: k.classes.filter(t => t.class !== 'unsorted') }))).filter(k => k.classes.length);\n\
+      },\n\
+ \n\
+      dtFace(t, place){\n\
+        const at = ['json', 'registry'].includes(t.held_in) ? 'record' : t.held_in;\n\
+        return [...(at === place ? t.properties : []), ...(place === 'body' ? t.sections : [])];\n\
       },\n\
  \n\
 \n\
@@ -1633,7 +1690,7 @@ function registerMapClasses() {\n\
         const [level, id] = this.dtAt.split(':');\n\
         const zone = k => d.zones.find(z => z.value === k)?.label || '', near = this.placed?.near?.[id];\n\
         if (level === 'zone') { const z = d.zones.find(x => x.value === id); return z && { title: z.label, place: '', gloss: z.gloss, near }; }\n\
-        if (level === 'family') { const k = d.families.find(x => x.family === id); return k && { title: k.title, place: zone(k.zone), gloss: k.gloss, near }; }\n\
+        if (level === 'family') { const k = d.families.find(x => x.family === id); return k && { title: k.title, place: zone(k.zone), gloss: k.gloss, leaves: k.scope, near }; }\n\
         const t = d.classes.find(x => x.class === id), k = d.families.find(x => x.family === t?.family);\n\
         if (!t) return id === 'unsorted' ? { class: id, title: 'Unsorted', place: '', gloss: '' } : null;\n\
         return { ...t, place: [zone(k?.zone || t.zone), k?.title].filter(Boolean).join(' · ') };\n\
@@ -5066,7 +5123,8 @@ function registerMapHarness() {\n\
           label: (x) => ({ title: this.toolTitle(x), subtitle: x.role || '' }),\n\
         });\n\
       },\n\
-      toolTitle(t){ return t.path.split('/').pop(); },\n\
+\n\
+      toolTitle(t){ return t.path.slice(t.layer.length + 1); },\n\
  \n\
 \n\
       invokeIcon(t){ return AUTOMATION_TRIGGERS.find(x => x.routes?.some(r => routeMatch(t.invocation, r)))?.i || (t.invocation === 'none found' ? 'ph-warning' : ''); },\n\
@@ -10634,27 +10692,13 @@ function registerMapSkills() {\n\
       },\n\
       agentCardHtml(it){\n\
         const a = it.agent, p = a ? this.agentProgram(a) : null;\n\
-        const pre = (a?.preloads || '').split(';').filter(Boolean);\n\
-        const fact = (k, v, cls = '') => `<span class=\"${cls}\"><span class=\"text-base-content/50\">${esc(k)} </span>${v}</span>`;\n\
- \n\
         const beside = '[[data-harness-root]:not([data-ls-stacked])_&]:hidden';\n\
-        const skills = v => v.map(s => this.harnessSkillLink(s.split(':').pop(), 'mr-2')).join('');\n\
-        const by = (a?.called_by || '').split(';').filter(Boolean);\n\
-\n\
- \n\
-        const tools = (a?.tools || '').split(';').filter(Boolean), more = tools.filter(t => !['Read', 'Grep', 'Glob'].includes(t));\n\
-        const toolsSaid = !tools.length ? (a?.kind === 'definition' ? 'all' : '') : more.length ? 'read, ' + more.join(', ') : 'read only';\n\
-        const facts = [\n\
-          it.skill ? fact('in', this.harnessSkillLink(it.skill)) : '',\n\
-          pre.length ? fact('preloads', skills(pre)) : '',\n\
-          by.length ? fact('called by', skills(by)) : '',\n\
-          it.model ? fact('model', `<span class=\"font-mono\">${esc(it.model)}</span>`, beside) : '',\n\
-          a?.memory ? fact('memory', `<span class=\"font-mono\">${esc(a.memory)}</span>`) : '',\n\
-          toolsSaid ? fact('tools', `<span data-title-tip=\"${esc(tools.join(', ') || 'No limit in its file')}\">${esc(toolsSaid)}</span>`) : '',\n\
-          ...this.agentTwins(it).map(t => fact('also in', `<a href=\"?${esc(new URLSearchParams({ view: 'map', tab: 'agents', agent: t.repo + ':' + t.name }).toString())}\" data-harness-agent=\"${esc(t.repo + ':' + t.name)}\" class=\"inline-flex items-center gap-1 text-primary hover:underline\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i>${esc(t.repo.split('/').pop())}</a>`)),\n\
-        ].filter(Boolean).join('');\n\
+        const twins = this.agentTwins(it).map(t => `<a href=\"?${esc(new URLSearchParams({ view: 'map', tab: 'agents', agent: t.repo + ':' + t.name }).toString())}\" data-harness-agent=\"${esc(t.repo + ':' + t.name)}\" class=\"inline-flex items-center gap-1 text-primary hover:underline\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i>${esc(t.repo.split('/').pop())}</a>`);\n\
+        const facts = window.MapUi.agentFacts(it, (name, cls) => this.harnessSkillLink(name, cls), beside, twins);\n\
+        const profile = a?.kind === 'definition' && this.hasToken()\n\
+          ? `<a class=\"inline-flex items-center gap-1 text-sm text-primary hover:underline\" href=\"?${esc(new URLSearchParams({ view: 'personas', persona: it.name, tab: 'agent' }).toString())}\" data-harness-persona=\"${esc(it.name)}\"><i class=\"ph ph-users-three\" aria-hidden=\"true\"></i>Persona</a>` : '';\n\
         return `<div data-harness-card=\"${esc(it.id)}\" data-harness-agent-card class=\"flex min-w-0 flex-col gap-4\">`\n\
-          + `<div class=\"flex flex-col gap-1.5\">${p ? `<div>${this.harnessProgramChip(p)}</div>` : ''}`\n\
+          + `<div class=\"flex flex-col gap-1.5\">${p || profile ? `<div class=\"flex items-center gap-4\">${this.harnessProgramChip(p)}${profile}</div>` : ''}`\n\
           + (it.sub ? `<p class=\"text-base text-base-content/70 ${beside}\">${esc(it.sub)}</p>` : '')\n\
           + (facts ? `<div class=\"flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm\">${facts}</div>` : '') + '</div>'\n\
           + this.harnessDocHtml(it, 'the agent file')\n\
@@ -10766,7 +10810,7 @@ function registerMapSkills() {\n\
 \n\
                 const about = head.fields.find(f => f.key === 'description')?.value || '';\n\
                 const rest = agent ? head.fields : head.fields.filter(f => f.key !== 'description' && !(f.key === 'name' && f.value === it.name));\n\
-                body.insertAdjacentHTML('afterbegin', agent ? this.harnessSummonHtml(head.fields, it.sub) : about ? `<p>${esc(about)}</p>` : '');\n\
+                body.insertAdjacentHTML('afterbegin', agent ? window.MapUi.agentSummon(head.fields, it.sub) : about ? `<p>${esc(about)}</p>` : '');\n\
                 if (rest.length) body.insertAdjacentHTML('beforeend', '<h4>File header</h4>' + window.SourcePeek.metaHtml(rest));\n\
               }\n\
               if (it.anchor) this.harnessAnchor(doc, it.anchor);\n\
@@ -10847,7 +10891,7 @@ function registerMapSkills() {\n\
         host.classList.replace('hidden', 'flex');\n\
       },\n\
       scriptGuideHtml(s){\n\
-        const does = s.rows.filter(r => r.name === 'does' && !r.required), facts = { run: 'Run it', prints: 'Prints', changes: 'Changes', refuses: 'Refuses' };\n\
+        const does = s.rows.filter(r => r.name === 'does' && !r.required), commands = does.filter(r => r.command !== '*'), facts = { run: 'Run it', prints: 'Prints', changes: 'Changes', refuses: 'Refuses' };\n\
         const part = (command) => {\n\
           const mine = s.rows.filter(r => r.command === command), args = mine.filter(r => r.required);\n\
           return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">`\n\
@@ -10858,8 +10902,8 @@ function registerMapSkills() {\n\
         return `<div data-script-guide=\"${esc(s.path)}\" class=\"flex min-w-0 flex-col gap-2 rounded-lg border border-base-300 p-3\">`\n\
           + `<a href=\"${esc(this.harnessBlob(addr))}\" target=\"_blank\" rel=\"noopener\" data-peek=\"${esc(addr)}\" class=\"self-start font-mono text-primary hover:underline\">${esc(s.path.split('/').pop())}</a>`\n\
           + `<p class=\"text-base\">${esc(does.find(r => r.command === '*')?.text || '')}</p>` + part('*')\n\
-          + `<div class=\"flex flex-col divide-y divide-base-200 border-t border-base-200\">` + does.filter(r => r.command !== '*').map(r =>\n\
-            `<details data-script-command=\"${esc(r.command)}\" class=\"group py-1.5\"><summary class=\"flex cursor-pointer list-none items-baseline gap-2\"><i class=\"ph ph-caret-right mt-1 shrink-0 self-start text-base-content/40 group-open:rotate-90\" aria-hidden=\"true\"></i><span class=\"shrink-0 font-mono text-sm font-semibold\">${esc(r.command)}</span><span class=\"min-w-0 text-base text-base-content/70 truncate group-open:whitespace-normal\">${esc(r.text)}</span></summary><div class=\"py-2 pl-6\">${part(r.command)}</div></details>`).join('') + '</div></div>';\n\
+          + (commands.length ? `<div class=\"flex flex-col divide-y divide-base-200 border-t border-base-200\">` + commands.map(r =>\n\
+            `<details data-script-command=\"${esc(r.command)}\" class=\"group py-1.5\"><summary class=\"flex cursor-pointer list-none items-baseline gap-2\"><i class=\"ph ph-caret-right mt-1 shrink-0 self-start text-base-content/40 group-open:rotate-90\" aria-hidden=\"true\"></i><span class=\"shrink-0 font-mono text-sm font-semibold\">${esc(r.command)}</span><span class=\"min-w-0 text-base text-base-content/70 truncate group-open:whitespace-normal\">${esc(r.text)}</span></summary><div class=\"py-2 pl-6\">${part(r.command)}</div></details>`).join('') + '</div>' : '') + '</div>';\n\
       },\n\
 \n\
 \n\
@@ -10903,16 +10947,6 @@ function registerMapSkills() {\n\
           };\n\
           return (await walk(dir, 0)).filter(p => p !== a.path).sort();\n\
         });\n\
-      },\n\
- \n\
-\n\
- \n\
-      harnessSummonHtml(fields, shown){\n\
-        const about = fields.find(f => f.key === 'description')?.value || '';\n\
-        const when = about === shown ? '' : about.split(/(?<=\\.)\\s+/).filter(x => /^(Summon|Use)\\b/.test(x)).join(' ');\n\
-\n\
-        const said = when.replace(/^(Summon|Use(?: it)?) (?=(when|on|after|before|for|as|to|while)\\b)/, '');\n\
-        return when ? `<p class=\"not-prose flex items-baseline gap-2 border-l-2 border-primary/40 pl-3\"><span class=\"text-base-content/50 shrink-0\">${said === when ? 'when to call' : 'summon'}</span><span>${esc(said)}</span></p>` : '';\n\
       },\n\
 \n\
  \n\
@@ -10994,11 +11028,13 @@ function registerMapSkills() {\n\
           const pg = !sk && e.target.closest?.('[data-harness-program]');\n\
           const bu = !sk && !pg && e.target.closest?.('[data-skill-bundle]');\n\
           const ag = !sk && !pg && !bu && e.target.closest?.('[data-harness-agent]');\n\
-          if (!sk && !pg && !bu && !ag) return;\n\
+          const persona = e.target.closest?.('[data-harness-persona]');\n\
+          if (!sk && !pg && !bu && !ag && !persona) return;\n\
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;\n\
           if (bu && !window.__app?.goDocs) return;\n\
           e.preventDefault();\n\
           for (const root of document.querySelectorAll('[data-harness-root]')) this.stripAt(root)?.closeDeck();\n\
+          if (persona) return window.__app?.goPersona?.(persona.dataset.harnessPersona, 'agent');\n\
           if (bu) return window.__app.goDocs('default');\n\
           if (ag) return window.__app?.goMapItem?.('agents', ag.dataset.harnessAgent);\n\
           if (sk) return window.__app?.goMapItem?.('skills', sk.dataset.harnessSkill);\n\
@@ -13365,502 +13401,6 @@ function registerMapUnits() {\n\
 if (window.Alpine?.data) registerMapUnits();\n\
 else document.addEventListener('alpine:init', registerMapUnits);\n\
 (window.__mapParts = window.__mapParts || {}).units = true;\n\
-",
-  "lib/alpineComponents/map-zoning.js": "\n\
-\n\
-\n\
-\n\
- \n\
-function registerMapZoning() {\n\
-  Alpine.data('mapZoning', function () {\n\
-    const {\n\
-      PROPS_VOCAB, treeOpener, LIT, memo,\n\
-    } = window.MapUi;\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-    const DOC_CATALOG = 'research/2026-11-22-doc-catalog-codes/catalog-view.json';\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-    const CAT_BAND = {\n\
-      policy: 'text-blue-600', resources: 'text-violet-600', 'description': 'text-cyan-600', procedural: 'text-emerald-600',\n\
-      research: 'text-fuchsia-600', domain: 'text-rose-600', records: 'text-stone-500',\n\
-    };\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-    const CAT_KIND_MAX = 10;\n\
-    const CAT_KIND = {\n\
-      contract: { label: 'Contract', icon: 'ph-handshake' },\n\
-      general: { label: 'General', icon: 'ph-book-open' },\n\
-      skill: { label: 'Skill', icon: 'ph-lightning' },\n\
-      reference: { label: 'Reference', icon: 'ph-bookmark-simple' },\n\
-      agent: { label: 'Agent', icon: 'ph-robot' },\n\
-      prompt: { label: 'Prompt', icon: 'ph-chat-text' },\n\
-      readme: { label: 'Readme', icon: 'ph-file-text' },\n\
-      other: { label: 'Other', icon: 'ph-dots-three' },\n\
-    };\n\
- \n\
-    const CAT_BLANK = { edit: 'undeclared', function: 'not coded' };\n\
- \n\
-    const bandsOf = memo(), zonesOf = memo(), lotsOf = memo();\n\
- \n\
-\n\
-    const DOC_GROUP_FILES = 'research/2026-11-22-doc-catalog-codes/group-files.json';\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-    const DOC_ZONING = 'research/2026-11-22-doc-catalog-codes/zoning.csv';\n\
-    const CAT_ZONE = {\n\
-      garden: { icon: 'ph-plant', gloss: 'tended, edited in place', short: 'edited in place',\n\
-        tone: { box: 'border-emerald-500/30 bg-emerald-500/5', text: 'text-emerald-700', lot: 'border-emerald-600/50 bg-emerald-500/20' },\n\
-        own: 'in place', marks: ['in-place'] },\n\
-      stream: { icon: 'ph-waves', gloss: 'written once, corrected by a later entry', short: 'written once',\n\
-        tone: { box: 'border-sky-500/30 bg-sky-500/5', text: 'text-sky-700', lot: 'border-sky-600/50 bg-sky-500/20' },\n\
-        own: 'write-once', marks: ['write-once'] },\n\
-      scaffold: { icon: 'ph-hammer', gloss: 'for one job, then promoted or deleted', short: 'temporary',\n\
-        tone: { box: 'border-amber-500/30 bg-amber-500/5', text: 'text-amber-700', lot: 'border-dashed border-amber-600/70 bg-amber-500/20' },\n\
-      },\n\
-      generated: { icon: 'ph-gear-six', gloss: 'rebuilt from a source',\n\
-        tone: { box: 'border-slate-500/30 bg-slate-500/5', text: 'text-slate-600', lot: 'border-slate-500/50 bg-slate-500/20' },\n\
-        own: 'generated', marks: ['regenerated', 'tool-written'] },\n\
-      unzoned: { icon: 'ph-question', gloss: 'no zoning row covers its folder',\n\
-        tone: { box: 'border-dashed border-base-300 bg-base-200/30', text: 'text-base-content/60', lot: 'border-dashed border-base-300 bg-base-200' } },\n\
-    };\n\
-\n\
- \n\
-    const catClash = (kind, zone) => Object.entries(CAT_ZONE).some(([k, z]) => z.own === kind.toLowerCase() && k !== zone);\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-    const DOC_DESKS = 'research/2026-11-22-doc-catalog-codes/first-desks.csv';\n\
- \n\
-    const CAT_FACE = {\n\
-      'Denis Diderot': 'bg-violet-100 text-violet-800',\n\
-      Plutarch: 'bg-orange-100 text-orange-800',\n\
-      'John Wilkins': 'bg-teal-100 text-teal-800',\n\
-      Justinian: 'bg-blue-100 text-blue-800',\n\
-      'Karl Baedeker': 'bg-cyan-100 text-cyan-800',\n\
-      'Samuel Pepys': 'bg-emerald-100 text-emerald-800',\n\
-      Herodotus: 'bg-fuchsia-100 text-fuchsia-800',\n\
-    };\n\
-    const catFace = persona => ({ cls: CAT_FACE[persona] || 'bg-base-200 text-base-content/60', initial: persona ? persona.split(' ').pop().charAt(0) : '–' });\n\
- \n\
-    const catMarksBuild = (zoning, desks) => {\n\
-      const zones = new Map(), edits = {};\n\
-      for (const r of zoning) {\n\
- \n\
-        for (const [, v, n] of (r.edit_now || '').matchAll(/([\\w-]+) (\\d+)/g)) (edits[r.zoning] ||= {})[v] = (edits[r.zoning][v] || 0) + +n;\n\
-        const pre = r.prefixes ? r.prefixes.split(';') : (/^[\\w./-]+$/.test(r.folder) ? [r.folder.replace(/\\/?$/, '/')] : null);\n\
-        if (!pre || !CAT_ZONE[r.zoning]) continue;\n\
-        if (!zones.has(r.repo)) zones.set(r.repo, []);\n\
-        for (const p of pre) zones.get(r.repo).push({ p, row: r });\n\
-      }\n\
-      const rows = [], paths = [];\n\
-      for (const d of desks.filter(d => d.remit_kind === 'documentation kind' && d.band)) {\n\
-        const desk = { key: d.desk, desk: d.desk, persona: d.persona, why: d.why_this_persona };\n\
-        for (const item of (d.kind_rows || '').split(';')) {\n\
-          const m = item.trim().match(/^(.*?)\\s+(\\d+)(?:\\s+\\((.*)\\))?$/);\n\
-          if (!m) continue;\n\
-          const band = m[3]?.match(/^(\\w+) band$/)?.[1];\n\
-          rows.push({ ...desk, band: band || d.band, kind: m[1].toLowerCase() });\n\
-        }\n\
-        const p = (d.also_by_path || '').match(/^(\\S+) (\\S+\\/) \\((\\d+) files the tab files under (.+?): (.+)\\)$/);\n\
-        if (p) paths.push({ ...desk, repo: p[1], prefix: p[2], bandLabel: p[4].toLowerCase(), kind: p[5].toLowerCase() });\n\
-      }\n\
-      return { zones, edits, rows, paths, of: new Map() };\n\
-    };\n\
- \n\
-\n\
-    const ZONE_MAP = [{ w: 340, h: 612, cls: '@3xl:hidden' }, { w: 768, h: 480, cls: 'hidden @3xl:@max-5xl:block' },\n\
-      { w: 1024, h: 480, cls: 'hidden @5xl:@max-7xl:block' }, { w: 1280, h: 480, cls: 'hidden @7xl:@max-[97rem]:block' },\n\
-      { w: 1552, h: 480, cls: 'hidden @[97rem]:block' }];\n\
-\n\
- \n\
-\n\
- \n\
-    const lotFolder = l => l.label.split(' (')[0];\n\
-\n\
-\n\
-    const lotName = (l, w, h, small) => {\n\
-      const full = lotFolder(l), seg = full.split('/'), short = [full, seg.slice(-2).join('/'), seg.at(-1)];\n\
-      const tries = (names, leads) => names.flatMap(name => leads.map(lead => [name, lead]));\n\
-      for (const [name, lead] of l.shared ? [...tries([l.repo + '/' + full], [16, 0]), ...(small ? tries(short, [16]) : [])] : tries(short, [16, 0])) {\n\
-        let rows = 1, at = lead;\n\
-        for (const part of name.split(/(?<=[/\\- ])/)) {\n\
-          const px = part.length * 6;\n\
-          if (px > w - 8) { rows = Infinity; break; }\n\
-          if (at + px > w - 8) { rows++; at = 0; }\n\
-          at += px;\n\
-        }\n\
-        if (rows * 15 + 4 <= h) return { name, lead, count: (rows + 1) * 15 + 4 <= h };\n\
-      }\n\
-      const n = l.weight.toLocaleString().length * 7 + 4;\n\
-      if (small && h >= 17 && w >= n) return { name: '', lead: w >= n + 16 ? 16 : 0, count: true };\n\
-      return null;\n\
-    };\n\
- \n\
- \n\
-    const filesOf = ({ catalog, extra }) => {\n\
-      const out = [], group = {};\n\
-      for (const b of catalog.hierarchy.bands) for (const g of b.groups) for (const r of g.rules) group[r.rule] = g.key;\n\
-      for (const [repo, rows] of Object.entries(catalog.repos)) for (const [path, r] of Object.entries(rows))\n\
-        out.push({ ...r, repo, path, id: repo + ':' + path, base: path.slice(path.lastIndexOf('/') + 1) });\n\
-      for (const [repo, dirs] of Object.entries(extra.repos)) for (const [dir, files] of Object.entries(dirs)) for (const [base, rule] of files) {\n\
-        const path = dir ? dir + '/' + base : base;\n\
-        out.push({ repo, path, base, group: group[rule] || '', rule, extra: true, id: repo + ':' + path });\n\
-      }\n\
-      return out;\n\
-    };\n\
-\n\
-    return {\n\
-      tokenReads() { if (this.mapTab === 'zoning') return this.tabReads('zoning'); },\n\
-\n\
-      tabReads() { return Promise.all([this.loadZoning(), this.loadZoneMap()]); },\n\
-\n\
-      tabSources({ add }) {\n\
-        add(DOC_CATALOG, 'Catalog', 'Documentation catalog codes, a research snapshot', this.registry());\n\
-        add(this.catSource + '/groups-rules.csv', 'Rules', 'The ordered rules that place each file in a band', this.registry());\n\
-        add(this.catSource + '/groups.py', 'Classifier', 'Sorts every Markdown file in the five repos into the bands', this.registry());\n\
-        add(this.catSource + '/build_view.py', 'Builder', 'Writes the catalog view, its hierarchy, dimensions and disagreements', this.registry());\n\
-        add(DOC_GROUP_FILES, 'Band files', 'The files outside the catalog, so a band lists every file it counts', this.registry());\n\
-        add(DOC_ZONING, 'Zoning', 'Each folder\\'s zone, which places its files', this.registry());\n\
-        add(DOC_DESKS, 'Desks', 'The first desks, and the kinds and folders each keeps', this.registry());\n\
-        add(PROPS_VOCAB, 'Vocabulary', 'The edit values\\' labels');\n\
-      },\n\
-\n\
-      template: `\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <section x-show=\"mapTab==='zoning'\" data-at=\"zoning\">\n\
-            <p x-show=\"!authed\" class=\"text-base text-base-content/60\" x-text=\"'Zoning reads ' + registry() + ', which only a token reads.'\"></p>\n\
-            <div x-show=\"zoneLoading\" class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
-            <p x-show=\"zoneErr\" class=\"text-base text-error font-mono\" x-text=\"zoneErr\"></p>\n\
-            <p x-show=\"authed && zoneData && !catHier\" class=\"text-base text-base-content/60\">The catalog on main carries no hierarchy.</p>\n\
-\n\
-            <div x-show=\"zoneView.length && zoneData?.catalog.generated\" class=\"mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums text-base-content/60\" data-zone-asof>\n\
-              <span x-text=\"window.plural(zoneView.reduce((n, z) => n + z.n, 0), 'Markdown file') + ' in ' + window.plural(zoneRepoCount, 'repo')\"></span>\n\
-              <span class=\"ml-auto\" data-title-tip=\"The day the files were sorted; a file added since is not counted\" x-text=\"'as of ' + zoneData?.catalog.generated\"></span></div>\n\
-            <div data-at=\"diagram-map-zoning-lots\">${treeOpener('map-zoning-lots', 'zoneMapHtml', 'zoneMapTap')}</div>\n\
-            <div x-show=\"zoneView.length && zoneMapTried\" data-zones class=\"flex flex-col gap-3 min-w-0 pt-3 pb-3\">\n\
-              <template x-for=\"z in zoneView.filter(z => z.key === zoneShown)\" :key=\"z.key\">\n\
-                <section data-shown=\"content\" :data-zone=\"z.key\" :aria-label=\"z.label + ' zone, ' + z.n.toLocaleString() + ' files'\"\n\
-                         class=\"rounded-box border-2 p-2 min-w-0 sm:p-3\" :class=\"z.tone.box\">\n\
-                  <header class=\"flex flex-wrap items-center gap-x-2 px-1 pb-2 min-w-0\">\n\
-                    <i class=\"ph-fill text-xl shrink-0\" :class=\"[z.icon, z.tone.text]\" aria-hidden=\"true\"></i>\n\
-                    <h3 class=\"text-base font-semibold\" :class=\"z.tone.text\" x-text=\"z.label\"></h3>\n\
-                    <span class=\"min-w-0 text-sm text-base-content/60 max-sm:order-last max-sm:basis-full\" x-text=\"z.rule\"></span>\n\
-                    <span x-show=\"z.marked\" class=\"ml-auto shrink-0 text-sm tabular-nums text-base-content/60\" data-zone-marked\n\
-                          :data-title-tip=\"z.marked?.tip\" x-text=\"z.marked?.text\"></span>\n\
-                  </header>\n\
-                  <div class=\"grid grid-cols-1 gap-2 min-w-0 md:grid-cols-2 2xl:grid-cols-3\">\n\
-                    <template x-for=\"d in z.desks\" :key=\"d.key\">\n\
-                      <div :data-zone-desk=\"d.key\" class=\"flex flex-col rounded-box border border-base-300 bg-base-100 min-w-0\">\n\
-                        <div class=\"flex items-center gap-2 border-b border-base-200 px-2 py-1.5 min-w-0\">\n\
-                          <span class=\"grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold\" :class=\"d.face.cls\" aria-hidden=\"true\" x-text=\"d.face.initial\"></span>\n\
-                          <span class=\"shrink-0 font-medium\" x-text=\"d.name\" :data-title-tip=\"d.tip\"></span>\n\
-                          <span class=\"min-w-0 truncate text-sm text-base-content/50\" x-text=\"d.desk\"></span>\n\
-                          <span class=\"ml-auto shrink-0 text-sm tabular-nums text-base-content/50\" x-text=\"d.n.toLocaleString()\"></span>\n\
-                        </div>\n\
-                        <div class=\"flex flex-col py-1 min-w-0\">\n\
-                          <template x-for=\"k in d.kinds\" :key=\"k.key\">\n\
-                            <button type=\"button\" :data-zone-kind=\"k.key\" @click=\"zoneOpen(z, k)\"\n\
-                                    :aria-label=\"k.label + ', ' + window.plural(k.n, 'file') + (k.of !== k.n ? ' of ' + k.of : '')\"\n\
-                                    class=\"flex items-center gap-2 px-2 py-0.5 text-left cursor-pointer hover:text-primary min-w-0\">\n\
-                              <i class=\"ph shrink-0\" :class=\"[k.icon, k.hue]\" aria-hidden=\"true\"></i>\n\
-                              <span class=\"shrink-0 max-w-full truncate\" x-text=\"k.label\" :data-title-tip=\"k.about || null\"></span>\n\
-                              <span x-show=\"k.about\" class=\"min-w-0 truncate text-sm text-base-content/50\" x-text=\"k.about\"></span>\n\
-                              <i x-show=\"k.clash\" class=\"ph ph-warning shrink-0 text-warning\" role=\"img\" :aria-label=\"k.clash\" :data-title-tip=\"k.clash\"></i>\n\
-                              <span class=\"ml-auto shrink-0 tabular-nums\" x-text=\"k.n.toLocaleString()\"></span>\n\
-                              <span class=\"w-14 shrink-0 text-right text-xs tabular-nums text-base-content/50\" :class=\"!k.split && 'invisible'\" x-text=\"'of ' + k.of.toLocaleString()\"\n\
-                                    :data-title-tip=\"k.split\"></span>\n\
-                            </button>\n\
-                          </template>\n\
-                        </div>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>\n\
-                </section>\n\
-              </template>\n\
-            </div>\n\
-          </section>\n\
-      `,\n\
-\n\
- \n\
- \n\
-\n\
-      zoneData: null,\n\
-      zoneLoading: false,\n\
-      zoneErr: '',\n\
-      async loadZoning(){\n\
-        if (this.hasToken()) await this.readOnce('zoneData', 'zone', 'Zoning', async () => {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const text = async p => { try { return (await reg.get(p)).text; } catch (e) { throw new Error(p.split('/').pop() + ': ' + window.GH.why(e)); } };\n\
-          const [catalog, extra, zoning, desks] = await Promise.all([...[DOC_CATALOG, DOC_GROUP_FILES, DOC_ZONING, DOC_DESKS].map(text), this.loadPropsReg()]);\n\
-          return { catalog: JSON.parse(catalog), extra: JSON.parse(extra), marks: catMarksBuild(window.Csv.rows(zoning), window.Csv.rows(desks)) };\n\
-        });\n\
-      },\n\
-\n\
-      get zoneRaw(){ return Alpine.raw(this.zoneData); },\n\
- \n\
-\n\
-      catZone(f){\n\
-        const { of: m, zones } = this.zoneRaw.marks;\n\
-        if (!m.has(f.id)) {\n\
-          let best = null;\n\
-          for (const z of zones.get(f.repo) || []) {\n\
-            const hit = z.p === '' ? !f.path.includes('/') : f.path.startsWith(z.p);\n\
-            if (hit && (!best || z.p.length > best.p.length)) best = z;\n\
-          }\n\
-          m.set(f.id, best?.row || null);\n\
-        }\n\
-        return m.get(f.id);\n\
-      },\n\
- \n\
-\n\
-      catDeskOf(f, c, k){\n\
-        const kind = k.label.toLowerCase(), { paths, rows } = this.zoneRaw.marks;\n\
-        return paths.find(d => d.bandLabel === c.label.toLowerCase() && d.kind === kind && d.repo === f.repo && f.path.startsWith(d.prefix))\n\
-          || rows.find(d => d.band === c.key && d.kind === kind) || null;\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      zonePick: '',\n\
- \n\
-      get zoneShown(){ return (this.zoneView.find(z => z.key === this.zonePick) || this.zoneLots.reduce((a, z) => !a || z.n > a.n ? z : a, null))?.key || ''; },\n\
-      get zoneView(){ return this.catHier ? zonesOf([this.zoneData, this.propsReg], () => this.zonesNow()) : []; },\n\
-      zonesNow(){\n\
-        const order = [...new Set(this.zoneRaw.marks.rows.map(d => d.key))];\n\
-        const zones = new Map(), totals = new Map();\n\
-        for (const c of this.catBands) for (const k of c.kinds) {\n\
-          for (const f of k.files) {\n\
-            const zk = this.catZone(f)?.zoning || 'unzoned', d = this.catDeskOf(f, c, k), dk = d?.key || '';\n\
-\n\
- \n\
-            const label = d?.prefix ? this.catFolderLabel(d.prefix, f) : k.label, key = c.key + ':' + label;\n\
-            if (!zones.has(zk)) zones.set(zk, new Map());\n\
-            const desks = zones.get(zk);\n\
-            if (!desks.has(dk)) desks.set(dk, { key: dk || 'unstaffed', name: d ? d.persona : 'Unstaffed', desk: d ? d.desk : '',\n\
-              tip: d ? d.persona + ' · ' + d.desk + ': ' + d.why : '', face: catFace(d?.persona || ''), n: 0, kinds: new Map() });\n\
-            const desk = desks.get(dk);\n\
-            if (!desk.kinds.has(key)) desk.kinds.set(key, { key, label, icon: d?.prefix ? 'ph-folder-simple' : k.icon, hue: CAT_BAND[c.key] || '', band: c.label, about: d?.prefix ? '' : k.about || '', files: [] });\n\
-            desk.kinds.get(key).files.push(f);\n\
-            desk.n++;\n\
-            if (!totals.has(key)) totals.set(key, new Map());\n\
-            totals.get(key).set(zk, (totals.get(key).get(zk) || 0) + 1);\n\
-          }\n\
-        }\n\
-        const rank = dk => dk ? (order.indexOf(dk) + 1 || order.length + 1) : order.length + 2;\n\
-        return Object.keys(CAT_ZONE).filter(zk => zones.has(zk)).map(zk => {\n\
-          const desks = [...zones.get(zk)].sort((a, b) => rank(a[0]) - rank(b[0])).map(([, d]) => ({ ...d,\n\
-            kinds: [...d.kinds.values()].sort((a, b) => b.files.length - a.files.length).map(k => {\n\
-              const t = totals.get(k.key), of = [...t.values()].reduce((a, b) => a + b, 0);\n\
-              return { ...k, n: k.files.length, of, clash: catClash(k.label, zk) ? 'Marked ' + k.label.toLowerCase() + ' in a folder zoned ' + zk : '', split: t.size > 1 ? [...t].filter(([z]) => z !== zk).map(([z, n]) => z + ' ' + n.toLocaleString()).join(' · ') : '' };\n\
-            }) }));\n\
-          return { key: zk, label: zk.charAt(0).toUpperCase() + zk.slice(1), icon: CAT_ZONE[zk].icon, tone: CAT_ZONE[zk].tone,\n\
-            rule: CAT_ZONE[zk].gloss, short: CAT_ZONE[zk].short || '', marked: this.zoneMarked(zk), n: desks.reduce((a, d) => a + d.n, 0), desks };\n\
-        });\n\
-      },\n\
- \n\
-\n\
-      catFolderLabel(p, f){\n\
-        const s = p.replace(/\\/$/, '').split('/').pop(), deep = (this.catZone(f)?.prefixes || '').split(';').find(x => x.length > p.length && x.startsWith(p) && f.path.startsWith(x));\n\
-        return s.charAt(0).toUpperCase() + s.slice(1) + (deep ? ' ' + deep.slice(p.length).replace(/\\/$/, '') : '');\n\
-      },\n\
-\n\
-\n\
-      zoneMarked(zk){\n\
-        const by = this.zoneRaw.marks.edits[zk], own = CAT_ZONE[zk].marks;\n\
-        if (!by || !own) return null;\n\
-        const name = v => v === 'blank' ? 'no marking' : this.vocabOf('gitattributes', 'edit', v)?.label || v;\n\
-        const n = own.reduce((s, v) => s + (by[v] || 0), 0);\n\
-        return { text: n.toLocaleString() + ' marked ' + own.map(v => name(v).toLowerCase()).join(' or '),\n\
-          tip: Object.entries(by).sort((a, b) => b[1] - a[1]).map(([v, k]) => name(v) + ' ' + k.toLocaleString()).join(' · ') };\n\
-      },\n\
-      get zoneRepoCount(){ return new Set(this.zoneLots.flatMap(z => z.lots.map(l => l.repo))).size; },\n\
- \n\
-      zoneOpen(z, k){\n\
-        return this.openRepoFiles(k.files, 0, { icon: CAT_ZONE[z.key].icon, key: 'zoning:' + z.key + ':' + k.key, context: z.label + ' · ' + k.label });\n\
-      },\n\
- \n\
- \n\
-      zoneMapReady: false,\n\
-      zoneMapTried: false,\n\
-      async loadZoneMap(){\n\
-        const kit = (has, path, why) => has || window.gh?.load?.(path).catch(e => this.noteOf(e, why));\n\
-        await Promise.all([kit(window.treemap?.squarify, 'kits/treemap.js', 'The map of the zones is left out'), kit(window.RepoMark, 'kits/repo-mark.js', 'The repositories show no marks')]);\n\
-        this.zoneMapReady = !!window.treemap?.squarify;\n\
-        this.zoneMapTried = true;\n\
-      },\n\
- \n\
-\n\
- \n\
-      get zoneLots(){\n\
-        const view = this.zoneView;\n\
-        return lotsOf([view], () => view.map(z => {\n\
-          const by = new Map();\n\
-          for (const d of z.desks) for (const k of d.kinds) for (const f of k.files) {\n\
-            const row = this.catZone(f), label = row?.folder || (f.path.includes('/') ? f.path.split('/')[0] : 'root'), key = f.repo + ':' + label;\n\
-            if (!by.has(key)) by.set(key, { key, label, repo: f.repo, reason: row?.reason || '', files: [] });\n\
-            by.get(key).files.push(f);\n\
-          }\n\
-          const names = [...by.values()].map(lotFolder);\n\
-          return { ...z, lots: [...by.values()].map(l => ({ ...l, weight: l.files.length, shared: names.filter(n => n === lotFolder(l)).length > 1 })).sort((a, b) => b.weight - a.weight) };\n\
-        }));\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      get zoneMapHtml(){\n\
-        if (!this.zoneMapReady || !this.zoneLots.length) return '';\n\
-        const esc = window.esc, zones = this.zoneLots, HD = 40, GAP = 8, at = k => zones.find(z => z.key === k);\n\
-        const left = at('stream'), right = ['garden', 'generated'].map(at).filter(Boolean), rest = zones.filter(z => z !== left && !right.includes(z));\n\
-        if (!left || !right.length) return '';\n\
-        const num = n => n.toLocaleString(), files = n => window.plural(n, 'file');\n\
-        const shown = this.zoneShown, marks = {};\n\
-        const mark = repo => marks[repo] ??= this.zoneRepoMark(repo);\n\
-        const draw = ({ w: W, h: H, cls }) => {\n\
-          const pct = x => (x / W * 100).toFixed(3) + '%', box = (x, y, w, h) => `left:${pct(x)};top:${y.toFixed(1)}px;width:${pct(w)};height:${h.toFixed(1)}px`;\n\
-          const foot = rest.length ? HD + GAP : 0, hl = H - foot - HD, hr = H - foot - right.length * HD - (right.length - 1) * GAP;\n\
-          const sum = right.reduce((n, z) => n + z.n, 0), px = (W - GAP) / (left.n / hl + sum / hr), wl = left.n * px / hl, xr = wl + GAP, wr = W - xr;\n\
-          const head = (z, x, y, w) => `<div class=\"absolute flex items-center min-w-0\" style=\"${box(x, y, w, HD)}\">`\n\
-            + `<button type=\"button\" data-zone-pick=\"${z.key}\" aria-pressed=\"${z.key === shown}\" class=\"flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-left cursor-pointer hover:bg-base-200 ${z.key === shown ? 'bg-base-200 ring-1 ring-current ' + z.tone.text : ''}\" data-title-tip=\"${esc(z.rule)}\">`\n\
-            + `<i class=\"ph-fill text-xl shrink-0 ${z.icon} ${z.tone.text}\" aria-hidden=\"true\"></i>`\n\
-            + `<span class=\"min-w-0 leading-tight\"><span class=\"block truncate font-semibold ${z.tone.text}\">${esc(z.label)}</span><span class=\"block text-xs tabular-nums text-base-content/60\">${files(z.n)}${W >= 768 && z.short ? ' · ' + esc(z.short) : ''}</span></span></button></div>`;\n\
-          const lot = (z, l, r) => {\n\
-            const t = lotName(l, r.w, r.h, W < 768);\n\
-            return `<button type=\"button\" data-node=\"${esc(l.key)}\" aria-label=\"${esc(l.label + ', ' + l.repo + ', ' + files(l.weight))}\"${t?.count && t.name ? '' : ` data-title-tip-lead=\"${esc(l.label)}\" data-title-tip=\"${esc(l.repo + ', ' + files(l.weight))}\"`} class=\"absolute cursor-pointer overflow-hidden rounded-sm border border-solid text-left hover:brightness-90 ${LIT} ${z.tone.lot}\" style=\"${box(r.x, r.y, r.w, r.h)}\">`\n\
-              + (t ? `<span class=\"absolute left-1 top-0.5 right-0 text-xs leading-[15px]\">${t.lead ? `<span class=\"mr-1 inline-flex align-[-1px]\">${mark(l.repo)}</span>` : ''}${esc(t.name).replace(/\\//g, '/<wbr>')}${t.count ? `<span class=\"${t.name ? 'block ' : ''}tabular-nums text-base-content/60\">${num(l.weight)}</span>` : ''}</span>` : '') + '</button>';\n\
-          };\n\
-          const fill = (z, x, y, w, h) => head(z, x, y, w) + window.treemap.squarify(z.lots, x, y + HD, w, h).map((r, i) => lot(z, z.lots[i], { x: r.x + 0.5, y: r.y + 0.5, w: Math.max(r.w - 1, 2), h: Math.max(r.h - 1, 2) })).join('');\n\
-          let out = fill(left, 0, 0, wl, hl), y = 0;\n\
-          for (const z of right) { const h = z.n * px / wr; out += fill(z, xr, y, wr, h); y += HD + h + GAP; }\n\
-          let x = 0;\n\
-          for (const z of rest) {\n\
-            const top = H - HD;\n\
-            const wide = 172; out += head(z, x, top, wide); x += wide + 8;\n\
-\n\
-\n\
-            for (const l of z.lots) {\n\
-              const s = Math.sqrt(l.weight * px); out += lot(z, l, { x, y: top + (HD - s) / 2, w: s, h: s }); x += s + 4;\n\
-              if (z.lots.length > 3) continue;\n\
-              const name = lotFolder(l).split('/').at(-1), wn = (Math.max(...name.split(/(?<=[- ])/).map(t => t.length)) * 6 + 4);\n\
-              out += `<span class=\"absolute flex items-center text-xs leading-[15px]\" style=\"${box(x, top, wn, HD)}\"><span>${esc(name)}<span class=\"block tabular-nums text-base-content/60\">${num(l.weight)}</span></span></span>`; x += wn + 4;\n\
-            }\n\
-            x += 12;\n\
-          }\n\
-          return `<div class=\"relative ${cls}\" style=\"height:${H}px\">${out}</div>`;\n\
-        };\n\
-        return `<div class=\"@container\" role=\"group\" aria-label=\"The documentation's folders by zone, each lot sized by its files\">${ZONE_MAP.map(draw).join('')}</div>`;\n\
-      },\n\
-      zoneMapTap(e){\n\
-        const pick = e.target.closest?.('[data-zone-pick]')?.getAttribute('data-zone-pick');\n\
- \n\
-        if (pick) {\n\
-          this.zonePick = pick;\n\
-          return void this.$nextTick(() => { if (this.$root.querySelector('[data-zones]')?.getBoundingClientRect().top > window.innerHeight * 2 / 3) this.openerReveal('[data-zones]'); });\n\
-        }\n\
-        const el = e.target.closest?.('[data-node]'), key = el?.getAttribute('data-node');\n\
-        const z = this.zoneLots.find(z => z.lots.some(l => l.key === key)), l = z?.lots.find(l => l.key === key);\n\
-        if (!l) return;\n\
-        this.zonePick = z.key;\n\
-        this.showNodeTip(el, { key, title: l.label, icon: z.icon, go: 'Open its files',\n\
-          lines: [l.repo + ' · ' + window.plural(l.weight, 'file'), z.label + ': ' + z.rule, l.reason].filter(Boolean),\n\
-          run: () => this.zoneOpen(z, l) });\n\
-      },\n\
- \n\
-      zoneRepoMarks: {},\n\
-      zoneRepoMark(name){\n\
-        const R = window.RepoMark, repo = this.wholeRepo(name);\n\
-        if (!R) return '';\n\
-        if (!(repo in this.zoneRepoMarks)) {\n\
-          this.zoneRepoMarks[repo] = null;\n\
-          R.of(repo).then(sp => { this.zoneRepoMarks = { ...this.zoneRepoMarks, [repo]: sp || R.spec(null, repo) }; }, () => {});\n\
-        }\n\
-        return R.html(this.zoneRepoMarks[repo] || R.spec(null, repo), { cls: 'text-[11px] leading-none', color: 'text-current', pending: 'glyph' });\n\
-      },\n\
-      get catHier(){ return this.zoneData?.catalog.hierarchy || null; },\n\
-      get catSource(){ return this.zoneData?.catalog.source || DOC_CATALOG.split('/').slice(0, -1).join('/'); },\n\
- \n\
- \n\
-      catKindRaw(f, c){\n\
-        const b = f.base, p = f.path;\n\
-        if (c.key === 'policy') return /^(CLAUDE|AGENTS|GEMINI)\\.md$/.test(b) ? 'contract' : 'general';\n\
-        if (c.key === 'resources') return /(^|\\/)agents\\//.test(p) ? 'agent' : b === 'SKILL.md' ? 'skill'\n\
-          : f.rule === 'script-prompts' || /(^|\\/)prompts?\\//.test(p) ? 'prompt' : b === 'README.md' ? 'readme' : 'reference';\n\
-        if (f.extra) return 'rule:' + f.rule;\n\
- \n\
-\n\
-        if (c.key === 'records' && !f.edit && f.repo === 'chat-histories' && /^\\d{4}-\\d\\d-\\d\\d-[^/]*-export\\//.test(p)) return 'rule:chat-export';\n\
-        return c.feedKey ? c.feedKey + ':' + (f[c.feedKey] || '').split(';')[0] : 'other';\n\
-      },\n\
-\n\
- \n\
- \n\
-      catKindInfo(raw){\n\
-        if (CAT_KIND[raw]) return { key: raw, ...CAT_KIND[raw] };\n\
-        const cut = raw.indexOf(':'), k = raw.slice(0, cut), v = raw.slice(cut + 1);\n\
-        const label = (['rule', 'edit'].includes(k) && this.vocabOf('gitattributes', 'edit', v)?.label) || (k === 'rule' ? v.replace(/-/g, ' ') : v || CAT_BLANK[k] || 'none');\n\
-        return { key: raw, label: label.charAt(0).toUpperCase() + label.slice(1), icon: k === 'rule' ? 'ph-signpost' : 'ph-tag',\n\
- \n\
-          about: k === 'rule' ? this.zoneRaw.catalog.hierarchy.bands.flatMap(b => b.groups).flatMap(g => g.rules).find(r => r.rule === v)?.reason || '' : '' };\n\
-      },\n\
- \n\
- \n\
- \n\
-      get catBands(){\n\
-        return bandsOf([this.zoneData, this.propsReg], () => {\n\
-          const all = filesOf(this.zoneRaw);\n\
-          return this.zoneRaw.catalog.hierarchy.bands.flatMap(b => b.groups).map(g => {\n\
-            const c = { key: g.key, label: g.label, feedKey: g.feeds[0]?.key || '' }, by = new Map();\n\
-            for (const f of all) if (f.group === c.key) { const k = this.catKindRaw(f, c); if (!by.has(k)) by.set(k, []); by.get(k).push(f); }\n\
-            let ks = [...by].sort((a, b) => b[1].length - a[1].length);\n\
-            if (ks.length > CAT_KIND_MAX) ks = [...ks.slice(0, CAT_KIND_MAX - 1), ['other', ks.slice(CAT_KIND_MAX - 1).flatMap(r => r[1])]];\n\
-            return { ...c, kinds: ks.map(([raw, files]) => ({ ...this.catKindInfo(raw), n: files.length, files })) };\n\
-          });\n\
-        });\n\
-      },\n\
-    };\n\
-  });\n\
-}\n\
-if (window.Alpine?.data) registerMapZoning();\n\
-else document.addEventListener('alpine:init', registerMapZoning);\n\
-(window.__mapParts = window.__mapParts || {}).zoning = true;\n\
 ",
   "lib/gh-transfer.js": "(() => {\n\
   if (!window.GH) {\n\
@@ -17276,6 +16816,9 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -17283,11 +16826,20 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
 \n\
  \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
  \n\
  \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 (() => {\n\
   if (window.DataWireframe) return;\n\
@@ -17306,7 +16858,31 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
   };\n\
   const pathOf = (s) => s.replace(/^[^:/\\s]+\\/[^:/\\s]+:/, '');\n\
 \n\
-  const COLORS = ['text-sky-600', 'text-amber-600', 'text-emerald-600', 'text-fuchsia-600', 'text-indigo-600', 'text-rose-600', 'text-stone-500'];\n\
+  const COLORS = ['text-sky-600', 'text-amber-600', 'text-emerald-600', 'text-fuchsia-600', 'text-indigo-600', 'text-rose-600', 'text-stone-500', 'text-lime-600', 'text-orange-700'];\n\
+\n\
+\n\
+ \n\
+ \n\
+  const ICON = 'i[class*=\"ph-\"], img, svg', EMOJI = /^(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}{2})[\\u200d\\ufe0f\\p{Extended_Pictographic}]*$/u;\n\
+  const wordsIn = (el) => (el.innerText ?? el.textContent ?? '').trim();\n\
+\n\
+  const bareOf = (el) => { const t = wordsIn(el).replace(/[\\d\\s]/g, ''); return !t || EMOJI.test(t); };\n\
+\n\
+  const tippedOf = (el) => !!(el.closest('[data-title-tip]') || (el.getBoundingClientRect().height <= 90 && el.querySelector('[data-title-tip]')));\n\
+  const iconOf = (i, char = '') => {\n\
+    const acts = i.closest('button, a, [role=button], [data-row-card]');\n\
+    return { cls: i.tagName === 'I' ? [...i.classList].filter(c => /^ph(-|$)/.test(c)).join(' ') : '', char, src: i.tagName === 'IMG' ? i.src : '', svg: /^svg$/i.test(i.tagName) ? i.outerHTML : '',\n\
+      color: i.ownerDocument.defaultView.getComputedStyle(i).color, tip: i.closest('[data-title-tip]')?.dataset.titleTip || '',\n\
+      says: i.getAttribute('aria-label') || i.alt || acts?.getAttribute('aria-label') || '', acts: acts ? (acts.tagName === 'A' ? 'link' : acts.dataset.rowCard ? 'card' : 'button') : '', el: i };\n\
+  };\n\
+  const iconsOf = (el) => {\n\
+ \n\
+    if (el.getBoundingClientRect().height > 90) return [];\n\
+    let l = el.matches(ICON) ? [el] : [...el.querySelectorAll(ICON)];\n\
+    if (!l.length) { const p = el.previousElementSibling; if (p?.matches(ICON) && !p.closest('[data-prop]')) l = [p]; }\n\
+    const on = l.filter(i => shown(i.getBoundingClientRect())).map(i => iconOf(i));\n\
+    return on.length ? on : [el, ...el.querySelectorAll('*')].filter(e => !e.children.length && EMOJI.test(e.textContent.trim())).map(e => iconOf(e, e.textContent.trim()));\n\
+  };\n\
 \n\
 \n\
  \n\
@@ -17329,7 +16905,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
       const R = root.getBoundingClientRect(), found = new Map();\n\
       const first = new Map();\n\
       for (const el of root.querySelectorAll('[data-prop]')) {\n\
-        const r = placeOf(el), mid = r.left + r.width / 2;\n\
+        let r = placeOf(el); const mid = r.left + r.width / 2;\n\
         if (!shown(r) || mid < R.left || mid > R.right || el.querySelector('[data-prop]') || el.closest('[data-props]') !== root) continue;\n\
         const key = el.dataset.prop, item = el.closest('[data-prop-each]'), set = item?.dataset.propEach || '';\n\
         let up = 0;\n\
@@ -17341,9 +16917,10 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
         }\n\
         const held = found.get(key);\n\
         if (held) { held.n++; held.els.push(el); continue; }\n\
-        const css = win.getComputedStyle(el);\n\
+        const css = win.getComputedStyle(el), icons = iconsOf(el), lead = icons[0]?.el.getBoundingClientRect();\n\
+        if (lead && lead.left < r.left && lead.left >= R.left) { r = { left: lead.left, top: r.top, width: r.left + r.width - lead.left, height: r.height }; }\n\
         found.set(key, { key, n: 1, els: [el], each: set, x: r.left - R.left, y: r.top - R.top - up, w: Math.min(r.width, R.right - r.left), h: r.height,\n\
-          bold: +css.fontWeight >= 500, italic: css.fontStyle === 'italic' });\n\
+          bold: +css.fontWeight >= 500, italic: css.fontStyle === 'italic', icons, bare: bareOf(el), tipped: tippedOf(el) });\n\
       }\n\
  \n\
       const slots = [...found.values()], edge = Math.min(...slots.map(s => s.x));\n\
@@ -17369,13 +16946,15 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     const fill = item?.fill || {}, has = item?.has || {}, src = model?.sources || [], out = {};\n\
     const words = (s) => String(s || '').replace(/\\{(\\w+)\\}/g, (m, k) => (fill[k] == null ? m : fill[k]));\n\
     for (const s of model?.slots || []) {\n\
-      const from = (s.from[item?.kind] || s.from.all || []).filter(f => !f.needs || has[f.needs]).map(f => {\n\
+      const read = (f) => {\n\
         const at = src.findIndex(x => pathOf(x.source) === f.in), whole = at < 0 ? '' : src[at].source;\n\
         const real = whole ? (filled?.(whole, fill) || [whole])[0] : '', cut = real.indexOf(':');\n\
         return { source: whole, repo: cut > 0 ? real.slice(0, cut) : '', file: cut > 0 ? real.slice(cut + 1) : real, field: words(f.field), note: words(f.note), or: !!f.or, color: at < 0 ? '' : COLORS[at % COLORS.length] };\n\
-      });\n\
+      };\n\
+      const from = (s.from[item?.kind] || s.from.all || []).filter(f => !f.needs || has[f.needs]).map(read), fl = s.flair || {};\n\
       const last = /(?:^|[.\\]])([A-Za-z_]\\w*)(?:\\[\\])?$/.exec(from[0]?.field || '');\n\
-      out[s.key] = { key: s.key, name: s.name || (last && !/\\s/.test(from[0].field) ? last[1] : s.key), says: s.name || s.key, from };\n\
+      out[s.key] = { key: s.key, name: s.name || (last && !/\\s/.test(from[0].field) ? last[1] : s.key), says: s.name || s.key, from, flair: { icon: fl.icon || '', tap: fl.tap || '', tip: (fl.tip || []).map(read) },\n\
+        panel: s.panel ? { each: s.panel.each || '', slots: s.panel.slots.map(p => ({ ...read(p), name: p.name, icon: p.icon || '' })) } : null };\n\
     }\n\
     return out;\n\
   };\n\
@@ -17383,10 +16962,12 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
  \n\
 \n\
+  const CHIP = 'fixed z-[76] flex cursor-pointer items-center gap-1 rounded-md bg-primary px-2 py-0.5 text-[13px] leading-5 text-primary-content shadow after:absolute after:-inset-2.5';\n\
+  const chipHtml = (says) => `<i class=\"ph ph-arrow-u-up-left text-sm\" aria-hidden=\"true\"></i>${esc(says)}`;\n\
   let ring = null;\n\
   const unring = () => { if (!ring) return; cancelAnimationFrame(ring.raf); ring.box.remove(); ring.chip?.remove(); ring.off?.(); ring = null; };\n\
   const frameAt = (win) => { if (win === window) return { left: 0, top: 0 }; try { return win.frameElement.getBoundingClientRect(); } catch { return { left: 0, top: 0 }; } };\n\
-  const drawRing = (win, els, { chip, color = '' } = {}) => {\n\
+  const drawRing = (win, els, { chip } = {}) => {\n\
     unring();\n\
     const box = document.createElement('div');\n\
     box.dataset.wireRing = ''; box.className = 'pointer-events-none fixed inset-0 z-[74] overflow-hidden';\n\
@@ -17397,7 +16978,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     if (chip && on.length) {\n\
       const b = ring.chip = document.createElement('button');\n\
       b.type = 'button'; b.dataset.wireChip = '';\n\
-      b.className = 'fixed z-[76] flex max-w-[calc(100vw-7rem)] cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-left text-sm text-primary-content shadow-lg';\n\
+      b.className = CHIP;\n\
       b.innerHTML = chip.html; b.addEventListener('click', (ev) => { ev.stopPropagation(); unring(); chip.back(); });\n\
       document.body.append(b);\n\
       const away = (ev) => { if (!b.contains(ev.target)) unring(); };\n\
@@ -17416,19 +16997,84 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
       const c = ring.chip;\n\
       if (c) {\n\
  \n\
-        const h = c.offsetHeight, low = window.innerHeight - h - 48, last = placeOf(chip.of || on[0]);\n\
-        c.style.left = '12px';\n\
-        c.style.top = (last.height < 90 && o.top + last.bottom > low - 8 && o.top + last.top < low + h ? 12 : low) + 'px';\n\
+        const f = placeOf(chip.of || on[0]);\n\
+        c.style.left = o.left + Math.max(2, Math.min(win.innerWidth - 2, f.right + 2) - c.offsetWidth) + 'px';\n\
+        c.style.top = o.top + (f.top > 34 ? f.top - c.offsetHeight - 4 : f.bottom + 4) + 'px';\n\
       }\n\
       ring.raf = requestAnimationFrame(follow);\n\
     };\n\
     follow();\n\
   };\n\
 \n\
+ \n\
+\n\
+ \n\
+  const kindOf = (d, tipped) => (d?.panel ? 'panel' : tipped ? 'title' : 'none');\n\
+  const FILL = { panel: 'bg-violet-200', title: 'bg-violet-50 inset-ring-1 inset-ring-violet-300', none: 'bg-base-300/60' };\n\
+  const SAYS = { title: 'title-tip', panel: 'panel-tip' };\n\
+  const caret = '<i class=\"ph-bold ph-caret-down shrink-0 text-[10px] text-violet-900\" aria-hidden=\"true\"></i>';\n\
+ \n\
+  const dots = (d, m) => [...new Map(d.from.filter(f => !f.or && f.color && placeIn(m, f) > 0).map(f => [f.source, f])).values()].map(f => `<i class=\"ph-fill ph-circle shrink-0 text-[8px] ${f.color}\" aria-hidden=\"true\"></i>`).join('');\n\
+ \n\
+  const icon = (m, big) => {\n\
+    const art = m.char ? esc(m.char) : m.src ? `<img src=\"${esc(m.src)}\" alt=\"\" class=\"size-full\">` : m.svg ? `<span class=\"block size-full [&>svg]:size-full\">${m.svg}</span>` : `<i class=\"${esc(m.cls)}\"></i>`;\n\
+    return `<span class=\"grid shrink-0 place-items-center leading-none ${big ? 'size-6 text-xl' : 'size-4 ' + (m.char ? 'text-[13px]' : 'text-base') + (m.acts ? ' box-content border-b-[1.5px] border-current pb-0.5' : '')}\" style=\"color:${esc(m.color)}\" aria-hidden=\"true\">${art}</span>`;\n\
+  };\n\
+  const once = (icons) => [...new Map((icons || []).map(m => [m.cls || m.char || m.src || m.svg, m])).values()];\n\
+\n\
+ \n\
+  const pathIn = (d) => { const f = d.from.find(x => !x.or)?.field || ''; return (/^\\S+$/.test(f) ? f : f.split(', ')[0].trim().replace(/\\s.*$/, '') || d.name).replace(/\\[(?!-)[^\\]]*\\]/g, '[]'); };\n\
+  const setPath = (r, set, slots) => r.slots.filter(s => s.each === set && slots[s.key]).map(s => /^(.*\\[\\])\\./.exec(pathIn(slots[s.key]))?.[1]).find(Boolean) || '';\n\
+\n\
+  const pathFor = (p, width) => { const room = Math.floor((width - 8) / 7.3), end = p.replace(/^.*(?=\\.)/, ''); return p.length <= room || end === p ? p : end.length < room ? '…' + end.slice(1) : end.slice(1); };\n\
+ \n\
+  const placeIn = (model, f) => model.sources.findIndex(x => x.source === f.source);\n\
+  const ACTS = { link: 'opens a link', card: 'opens a card' };\n\
+  const fieldHtml = (f) => (f.field ? `<div class=\"flex items-start gap-1.5 pt-0.5\"><i class=\"ph ph-brackets-curly mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Property\"></i><span class=\"min-w-0 break-words font-medium ${/\\s/.test(f.field) ? '' : 'font-mono'}\">${esc(f.field)}</span></div>` : '');\n\
+\n\
+  const tipHtml = (d, el, hidden) => {\n\
+    const now = wordsIn(el).replace(/\\s+/g, ' '), marks = once(iconsOf(el)).slice(0, 4), own = el.closest('[data-title-tip]')?.dataset.titleTip || '', fl = d.flair;\n\
+    const tips = [...new Set([...marks.map(m => m.tip), own].filter(Boolean))], acts = marks.find(m => m.acts)?.acts || '', tap = acts && (fl.tap || (d.panel ? '' : ACTS[acts]));\n\
+    return `\n\
+    <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
+      ${hidden ? '<button type=\"button\" data-wire-show aria-label=\"Show on the page\" class=\"-my-2 -mr-3 grid size-11 shrink-0 cursor-pointer place-items-center text-primary hover:opacity-75\"><i class=\"ph ph-crosshair text-xl\" aria-hidden=\"true\"></i></button>' : ''}</div>\n\
+    <div class=\"space-y-2.5 px-3 py-2.5 text-[13px]\">\n\
+      ${now && !EMOJI.test(now) && !/^\\d+$/.test(now) ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
+      ${marks.length ? `<div data-wire-icon class=\"flex items-start gap-2\"><span class=\"flex gap-1\">${marks.map(m => icon(m, true)).join('')}</span><span class=\"min-w-0 break-words pt-0.5\">${esc(fl.icon || marks[0].says || 'Icon')}</span></div>` : ''}\n\
+      ${tips.length ? `<div data-wire-tooltip><div class=\"flex items-start gap-1.5\"><i class=\"ph ph-chat-centered-text mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Tooltip\"></i><span class=\"min-w-0 break-words\">${tips.map(t => `“${esc(t)}”`).join(' ')}</span></div>\n\
+        <div class=\"pl-[22px] text-base-content/60\">${fl.tip.map(f => [f.field && `<span class=\"${/\\s/.test(f.field) ? '' : 'break-all font-mono'}\">${esc(f.field)}</span>`, f.field && f.source !== d.from[0]?.source ? `in ${esc(f.file)}` : '', f.note && esc(f.note)].filter(Boolean).join(' · ')).join('<br>') || 'Not in the model.'}</div></div>` : ''}\n\
+      ${tap ? `<div data-wire-tap class=\"flex items-start gap-1.5\"><i class=\"ph ph-hand-tap mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"A tap\"></i><span class=\"min-w-0 break-words\">${esc(tap[0].toUpperCase() + tap.slice(1))}</span></div>` : ''}\n\
+      ${d.panel ? `<div data-wire-panel class=\"rounded-md bg-violet-50 px-2 py-1.5\"><div class=\"flex items-center gap-1.5 pb-1 font-medium\">${caret}Panel-tip${d.panel.each ? `<span class=\"ml-auto font-mono font-normal text-base-content/60\">${esc(d.panel.each)}</span>` : ''}</div>\n\
+        <div class=\"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1\">${d.panel.slots.map(p => `<span class=\"flex items-center gap-1\">${p.icon ? `<i class=\"ph ${esc(p.icon)} text-base text-base-content/60\" aria-hidden=\"true\"></i>` : ''}${esc(p.name)}</span><span class=\"min-w-0\"><span class=\"break-words ${/\\s/.test(p.field) ? '' : 'font-mono'}\">${esc(d.panel.each && p.field.startsWith(d.panel.each) ? p.field.slice(d.panel.each.length) : p.field)}</span>${p.source && p.source !== d.from[0]?.source ? `<span class=\"block break-words text-base-content/60\"><i class=\"ph-fill ph-circle mr-1 text-[8px] ${p.color}\" aria-hidden=\"true\"></i>${esc(p.file)}</span>` : ''}${p.note ? `<span class=\"block text-base-content/60\">${esc(p.note)}</span>` : ''}</span>`).join('')}</div></div>` : ''}\n\
+      ${d.from.map(f => `<div data-wire-from>\n\
+        ${f.or ? '<div class=\"text-base-content/60\">where that is empty</div>' : ''}\n\
+        ${f.file ? `<a class=\"flex items-start gap-1.5 hover:text-primary\" target=\"_blank\" rel=\"noopener\" ${f.repo && !/[{]/.test(f.repo + f.file) ? `href=\"${esc(window.RepoAddress?.github?.blob?.(f.repo, 'main', f.file) || '')}\"` : ''}>\n\
+          <i class=\"ph-fill ph-circle mt-1.5 shrink-0 text-[10px] ${f.color}\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block break-all font-mono\">${esc(f.file)}</span><span class=\"block text-base-content/60\">${esc(f.repo)}</span></span></a>` : ''}\n\
+        ${fieldHtml(f)}\n\
+        ${f.note ? `<div class=\"pt-0.5 text-base-content/70 ${f.file ? 'pl-[22px]' : ''}\">${esc(f.note)}</div>` : ''}</div>`).join('') || '<p>No source is declared for this value.</p>'}\n\
+    </div>`; };\n\
+  const tipAt = (key, html, from) => {\n\
+    const tip = document.createElement('div');\n\
+    tip.dataset.wireTip = key;\n\
+    tip.className = 'fixed z-[90] overflow-y-auto rounded-xl border border-base-300 bg-base-100 text-base-content shadow-xl';\n\
+    tip.innerHTML = html;\n\
+    document.body.append(tip);\n\
+    window.PanelTip?.place(from, tip, { width: 328, gutter: 10, apply: true });\n\
+    return tip;\n\
+  };\n\
+\n\
+  const REST = 120, GONE = 220;\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const EARLY = 300;\n\
+  const pressShuts = (tip, shut) => tip.addEventListener('click', (ev) => { if (!ev.target.closest('a[href],button') && !String(window.getSelection?.() || '').trim()) shut(ev); });\n\
+\n\
 \n\
   let again = '';\n\
-  const mount = (host, { win = window, model, item, filled, source, aside, show, back }) => {\n\
-    let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false;\n\
+  const mount = (host, { win = window, model, item, filled, drew, aside, show, back }) => {\n\
+    let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false, kept = false, under = null, rest = 0, since = 0;\n\
     const boxes = (key) => [...host.querySelectorAll(`[data-wire=\"${key}\"]`)];\n\
 \n\
 \n\
@@ -17445,30 +17091,62 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
         const on = key ? ks.includes(b.dataset.wire) : !!file && slots[b.dataset.wire]?.from.some(f => f.source === file);\n\
         b.toggleAttribute('data-on', on);\n\
       });\n\
-      source?.(key ? (slots[key]?.from || []).map(f => f.source) : []);\n\
+      const read = key ? (slots[key]?.from || []).map(f => f.source) : [file];\n\
+      host.querySelectorAll('[data-wire-file]').forEach(b => b.toggleAttribute('data-on', read.includes(b.dataset.wireFile)));\n\
     };\n\
     const hover = (key) => { if (open || lit === key) return; lit = key; mark(key); key ? drawRing(win, elsOf(key)) : unring(); };\n\
-    const closeTip = () => { held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
+    const closeTip = () => { clearTimeout(rest); kept = false; held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
 \n\
-    const box = (s, w) => {\n\
-      const d = slots[s.key] || { name: s.key, from: [] }, tall = s.h > 90;\n\
-      const files = [...new Map(d.from.filter(f => !f.or && f.color).map(f => [f.source, f])).values()];\n\
-      return `<button type=\"button\" data-wire=\"${esc(s.key)}\" aria-label=\"${esc(d.name + ', ' + d.says)}\" style=\"flex:${Math.max(1, Math.round(100 * s.w / w))} 1 auto${tall ? ';min-height:' + Math.round(Math.min(150, 64 + s.h / 8)) + 'px' : ''}\"\n\
-        class=\"inline-flex min-w-0 max-w-full cursor-pointer ${tall ? 'items-start pt-1.5' : 'items-center'} gap-1 rounded border border-base-300 bg-base-100 px-1.5 py-0.5 text-left text-[13px] leading-5 pointer-coarse:min-h-9 hover:border-primary data-on:border-primary data-on:bg-primary/10 data-on:ring-1 data-on:ring-primary\">\n\
-        ${files.map(f => `<i class=\"ph-fill ph-circle text-[8px] ${tall ? 'mt-1.5' : ''} ${f.color}\" aria-hidden=\"true\"></i>`).join('')}<span class=\"truncate ${s.bold ? 'font-semibold' : ''} ${s.italic ? 'italic' : ''}\">${esc(d.name)}</span>${s.n > 1 && !s.each ? `<span class=\"text-xs tabular-nums text-base-content/60\">×${s.n}</span>` : ''}</button>`;\n\
+ \n\
+ \n\
+    const grid = (r) => {\n\
+      const all = lines(r), at = [0], starts = r.slots.map(s => s.x), near = Math.min(18, r.w * .05);\n\
+ \n\
+      const votes = (x) => starts.filter(y => Math.abs(y - x) < 4).length;\n\
+      [...starts].sort((a, b) => votes(b) - votes(a) || a - b).forEach(x => { if (at.every(a => Math.abs(a - x) > near)) at.push(x); });\n\
+      at.sort((a, b) => a - b).push(r.w);\n\
+      const end = at.length, col = (x) => at.reduce((b, a, i) => Math.abs(a - x) < Math.abs(at[b] - x) ? i : b, 0) + 1;\n\
+      let html = '', set = '';\n\
+      all.forEach((l, i) => {\n\
+        const first = l.each && l.each !== set; set = l.each;\n\
+        let next = 1;\n\
+        l.slots.forEach((s, k) => {\n\
+          const after = l.slots[k + 1], right = s.x + s.w, times = first && !after && r.sets[set] > 1 ? r.sets[set] : 0;\n\
+          const from = Math.max(next, Math.min(end - 1, col(s.x))), limit = after ? Math.max(from + 1, col(after.x)) : end;\n\
+\n\
+          const to = times || right > r.w * .85 ? end : after ? (after.x - right < r.w * .12 ? limit : from + 1) : right > at[from] ? col(right) : from + 1;\n\
+          next = Math.min(limit, Math.max(from + 1, to));\n\
+          html += cell(s, `grid-area:${i + 1}/${from}/${i + 2}/${next}`, times);\n\
+        });\n\
+      });\n\
+      return `<div data-wire-grid class=\"-mr-1 grid gap-y-1\" style=\"grid-template-columns:${at.slice(1).map((x, i) => `minmax(min-content,${Math.round(x - at[i])}fr)`).join(' ')}\">${html}</div>`;\n\
+    };\n\
+ \n\
+ \n\
+    const cell = (s, place, times) => {\n\
+      const d = slots[s.key] || { name: s.key, says: s.key, from: [] }, tall = s.h > 90, icons = once(s.icons).slice(0, 3);\n\
+      const kind = kindOf(d, s.tipped);\n\
+      const count = (n, cls = '') => (n > 1 ? `<span class=\"text-xs tabular-nums text-base-content/60 ${cls}\">×${n}</span>` : '');\n\
+      return `<button type=\"button\" data-wire=\"${esc(s.key)}\" data-wire-kind=\"${kind}\" aria-label=\"${esc([d.name, d.says, SAYS[kind]].filter(Boolean).join(', '))}\" style=\"${place}${tall ? ';min-height:' + Math.round(Math.min(110, 48 + s.h / 10)) + 'px' : ''}\"\n\
+        class=\"mr-1 flex min-h-7 cursor-pointer ${s.bare && icons.length ? 'justify-self-start' : ''} ${tall ? 'items-start pt-1' : 'items-center'} gap-1 overflow-hidden whitespace-nowrap rounded-sm ${FILL[kind]} px-1 py-0.5 text-left text-[13px] leading-5 hover:bg-primary/15 data-on:ring-2 data-on:ring-primary\">\n\
+        ${icons.map(m => icon(m)).join('')}${s.bare && icons.length ? '' : `<span class=\"min-w-0 truncate ${s.bold ? 'font-semibold' : ''}\">${esc(d.name)}</span>`}${dots(d, model())}${s.each ? '' : count(s.n)}${count(times, 'ml-auto')}${kind === 'panel' ? `<span class=\"leading-none ${times > 1 ? '' : 'ml-auto'}\">${caret}</span>` : ''}</button>`;\n\
     };\n\
 \n\
-    const line = (l, w) => {\n\
-      let x = 0, h = '';\n\
-      for (const s of l.slots) {\n\
-        const gap = Math.round(100 * (s.x - x) / w);\n\
-        if (gap > 3 && s.x - x > 20) h += `<span aria-hidden=\"true\" style=\"flex:${gap} 1 0\"></span>`;\n\
-        h += box(s, w); x = s.x + s.w;\n\
-      }\n\
-      const rest = Math.round(100 * (w - x) / w);\n\
-      return `<div class=\"flex flex-wrap items-center gap-1\">${h}${rest > 3 ? `<span aria-hidden=\"true\" style=\"flex:${rest} 1 0\"></span>` : ''}</div>`;\n\
+    const files = () => {\n\
+      const m = model(), src = window.ViewDeclarations?.fetched?.(m)?.sources || m?.sources || [], fill = item?.()?.fill || {};\n\
+      const used = new Set(regions.flatMap(r => r.slots.flatMap(s => (slots[s.key]?.from || []).map(f => f.source))));\n\
+      const list = src.map((s, i) => ({ s, i, on: used.has(s.source), at: (filled?.(s.source, fill) || [s.source])[0] })).filter(x => x.s.state !== 'absent');\n\
+      return [['Values come from', x => x.on && !x.i], ['Values with a dot also use', x => x.on && x.i], ['Also read', x => !x.on]].map(([says, is]) => [says, list.filter(is)]).filter(g => g[1].length)\n\
+        .map(([says, xs]) => `<div data-wire-files><div class=\"pb-0.5 text-[13px] font-medium text-base-content/70\">${says}</div>${xs.map(({ s, i, on, at }) => `<div data-wire-file=\"${esc(s.source)}\" class=\"flex items-center gap-1.5 rounded-sm py-0.5 text-[13px] data-on:bg-primary/10 ${on ? '' : 'text-base-content/60'}\">${on && i ? `<i class=\"ph-fill ph-circle text-[8px] ${COLORS[i % COLORS.length]}\" aria-hidden=\"true\"></i>` : ''}<span class=\"min-w-0 grow break-all font-mono\">${esc(pathOf(at).replace(/^GET \\/repos\\//, ''))}</span>${s.state === 'fetched' ? '<i class=\"ph ph-check-circle shrink-0 text-base text-success\" data-title-tip=\"Fetched by this page\" aria-label=\"Fetched by this page\"></i>' : ''}</div>`).join('')}</div>`).join('');\n\
+    };\n\
+\n\
+    const key = () => {\n\
+      const on = new Set(regions.flatMap(r => r.slots.map(s => kindOf(slots[s.key], s.tipped))));\n\
+      return ['title', 'panel'].filter(k => on.has(k)).map(k => `<span class=\"flex items-center gap-1 rounded-sm px-1.5 ${FILL[k]}\">${SAYS[k]}${k === 'panel' ? caret : ''}</span>`).join('');\n\
     };\n\
     const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'], part: ['ph-square-split-horizontal', 'Beside it'] };\n\
+ \n\
+    const fit = () => host.querySelectorAll('[data-wire-grid]').forEach(g => { if (g.clientWidth && g.scrollWidth > g.clientWidth + 5) g.style.gridTemplateColumns = g.style.gridTemplateColumns.replace(/minmax\\(min-content,[^)]*\\)/g, 'minmax(1.4rem,auto)'); });\n\
     const draw = () => {\n\
       if (dead) return;\n\
       regions = measure(win);\n\
@@ -17477,67 +17155,56 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
       const next = JSON.stringify([it?.kind, it?.fill, slots, regions.map(r => [r.region, r.name, Math.round(r.w), r.sets, r.slots.map(s => [s.key, s.n, Math.round(s.x / 8), Math.round(s.y / 8), Math.round(s.w / 8), Math.round(s.h / 8)])])]);\n\
       if (next === sig) return;\n\
       sig = next;\n\
-      const was = open; closeTip();\n\
+      const was = open, keep = kept; closeTip(); under = null;\n\
       host.hidden = !regions.length;\n\
-      host.innerHTML = regions.map(r => {\n\
-        const [icon, says] = REGION[r.region], name = esc(r.name || says);\n\
-        let html = '', set = '';\n\
-        for (const l of lines(r)) {\n\
-          if (l.each !== set) { if (set) html += '</div></div>'; set = l.each;\n\
-            if (set) html += `<div class=\"flex items-start gap-1.5\">${r.sets[set] > 1 ? `<span class=\"order-last w-7 pt-1 text-xs tabular-nums text-base-content/60\">×${r.sets[set]}</span>` : ''}<div class=\"min-w-0 grow space-y-1 border-l-2 border-base-300 pl-1.5\">`; }\n\
-          html += line(l, r.w);\n\
-        }\n\
-        if (set) html += '</div></div>';\n\
-        return `<div data-wire-region=\"${r.region}\"><div class=\"flex items-center gap-1.5 pb-1 text-[13px] font-medium\"><i class=\"ph ${icon} text-base text-base-content/60\" aria-hidden=\"true\"></i>${name}</div>\n\
-          <div class=\"space-y-1 rounded-lg border border-base-300 bg-base-200/50 p-1.5\">${html}</div></div>`;\n\
-      }).join('');\n\
-      if (was && boxes(was)[0]) pick(was, boxes(was)[0], false);\n\
+      host.innerHTML = regions.map((r, i) => {\n\
+        const [icon, says] = REGION[r.region];\n\
+        return `<div data-wire-region=\"${r.region}\"><div class=\"flex items-center gap-1.5 pb-1 text-[13px] font-medium text-base-content/70\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i><span class=\"shrink-0\">${esc(r.name || says)}</span><span class=\"min-w-0 grow truncate font-normal text-base-content/60\">${r.region === 'row' ? esc(model()?.row || '') : ''}</span>${i ? '' : '<button type=\"button\" data-wire-over class=\"-my-2 flex shrink-0 cursor-pointer items-center gap-1 py-2 font-normal text-primary hover:opacity-75\"><i class=\"ph ph-selection-all text-base\" aria-hidden=\"true\"></i>On the page</button>'}</div>${grid(r)}</div>`;\n\
+      }).join('') + (regions.length ? `<div data-wire-key class=\"flex flex-wrap gap-1.5 text-[13px] leading-5\">${key()}</div>` + files() : '');\n\
+      drew?.(regions.length > 0);\n\
+      fit(); setTimeout(fit, 500);\n\
+      if (was && boxes(was)[0]) pick(was, boxes(was)[0], false, keep);\n\
 \n\
       const to = again; again = '';\n\
       if (to) setTimeout(() => { const b = !dead && !open && boxes(to)[0]; if (b) pick(to, b, false); }, 400);\n\
     };\n\
 \n\
-\n\
-    const tipHtml = (d, now, hidden) => `\n\
-      <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
-        ${hidden ? `<button type=\"button\" data-wire-show class=\"btn btn-primary btn-sm shrink-0 font-normal pointer-coarse:h-11\"><i class=\"ph ph-crosshair text-base\" aria-hidden=\"true\"></i>Show on the page</button>` : ''}</div>\n\
-      <div class=\"space-y-2.5 px-3 py-2.5 text-[13px]\">\n\
-        ${now ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
-        ${d.from.map(f => `<div data-wire-from>\n\
-          ${f.or ? '<div class=\"text-base-content/60\">where that is empty</div>' : ''}\n\
-          ${f.file ? `<a class=\"flex items-start gap-1.5 hover:text-primary\" target=\"_blank\" rel=\"noopener\" ${f.repo && !/[{]/.test(f.repo + f.file) ? `href=\"${esc(window.RepoAddress?.github?.blob?.(f.repo, 'main', f.file) || '')}\"` : ''}>\n\
-            <i class=\"ph-fill ph-circle mt-1.5 shrink-0 text-[10px] ${f.color}\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block break-all font-mono\">${esc(f.file)}</span><span class=\"block text-base-content/60\">${esc(f.repo)}</span></span></a>` : ''}\n\
-          ${f.field ? `<div class=\"flex items-start gap-1.5 pt-0.5\"><i class=\"ph ph-brackets-curly mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Property\"></i><span class=\"min-w-0 break-words font-medium ${/\\s/.test(f.field) ? '' : 'font-mono'}\">${esc(f.field)}</span></div>` : ''}\n\
-          ${f.note ? `<div class=\"pt-0.5 text-base-content/70 ${f.file ? 'pl-[22px]' : ''}\">${esc(f.note)}</div>` : ''}</div>`).join('') || '<p>No source is declared for this value.</p>'}\n\
-      </div>`;\n\
-    const pick = (key, from, scroll = true) => {\n\
+ \n\
+    const pick = (key, from, scroll = true, keep = true) => {\n\
       const same = open === key;\n\
+      if (same && !kept && Date.now() - since < EARLY) return;\n\
       closeTip();\n\
       if (same) return;\n\
-      open = key; lit = '';\n\
-      const d = slots[key] || { name: key, says: key, from: [] }, els = elsOf(key), el = regions.findLast(r => r.slots.some(s => s.key === key))?.slots.find(s => s.key === key).els[0];\n\
+      open = key; lit = ''; kept = keep; since = Date.now();\n\
+      const d = slots[key] || { name: key, says: key, from: [], flair: { icon: '', tap: '', tip: [] } }, els = elsOf(key), el = regions.findLast(r => r.slots.some(s => s.key === key))?.slots.find(s => s.key === key).els[0];\n\
       if (scroll) el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });\n\
       mark(key); drawRing(win, els);\n\
       const cover = aside?.()?.getBoundingClientRect?.(), o = frameAt(win);\n\
       const hid = !!cover && els.every(e => { const r = e.getBoundingClientRect(); return o.left + r.left + Math.min(r.width / 2, 60) > cover.left; });\n\
-      tip = document.createElement('div');\n\
-      tip.dataset.wireTip = key;\n\
-      tip.className = 'fixed z-[90] overflow-y-auto rounded-xl border border-base-300 bg-base-100 text-base-content shadow-xl';\n\
-      tip.innerHTML = tipHtml(d, (el?.innerText ?? el?.textContent ?? '').replace(/\\s+/g, ' ').trim(), hid);\n\
-      document.body.append(tip);\n\
-      window.PanelTip?.place(from, tip, { width: 328, gutter: 10, apply: true });\n\
-      held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], label: 'data property' });\n\
+      tip = tipAt(key, el ? tipHtml(d, el, hid) : '', from);\n\
+      held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], stale: () => (kept ? 'geometry' : true), label: 'data property' });\n\
+      tip.addEventListener('pointerenter', () => clearTimeout(rest)); tip.addEventListener('pointerleave', leave);\n\
+ \n\
+      pressShuts(tip, (ev) => { closeTip(); under = document.elementFromPoint?.(ev.clientX, ev.clientY)?.closest('[data-wire]') || null; });\n\
       tip.querySelector('[data-wire-show]')?.addEventListener('click', () => {\n\
-        const file = d.from[0]?.file || '';\n\
         closeTip(); show?.();\n\
         el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });\n\
-        drawRing(win, els, { chip: { of: el, html: `<i class=\"ph ph-arrow-u-up-left text-lg\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block font-semibold\">${esc(d.name)}</span>${file ? `<span class=\"block truncate opacity-90\">${esc(file)}</span>` : ''}</span>`, back: () => { again = key; back?.(); } } });\n\
+        drawRing(win, els, { chip: { of: el, html: chipHtml(d.name), back: () => { again = key; back?.(); } } });\n\
       });\n\
     };\n\
 \n\
-    const onClick = (ev) => { const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b); };\n\
-    const over = (ev) => { if (ev.pointerType !== 'touch') hover(ev.target.closest('[data-wire]')?.dataset.wire || ''); };\n\
-    const leave = () => hover('');\n\
+    const onClick = (ev) => { \n\
+      if (ev.target.closest('[data-wire-over]')) { closeTip(); show?.(); setTimeout(() => overlay(win, { model, item, filled, back }), 350); return; }\n\
+      const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b, true, b !== under); };\n\
+    const over = (ev) => {\n\
+      if (ev.pointerType === 'touch') return;\n\
+      const b = ev.target.closest('[data-wire]'), key = b?.dataset.wire || '';\n\
+      hover(key);\n\
+      if (b === under) return;\n\
+      under = b; clearTimeout(rest);\n\
+      if (b && !kept && key !== open) rest = setTimeout(() => { if (!dead && !kept && b.isConnected) pick(key, b, false, false); }, REST);\n\
+    };\n\
+    const leave = () => { under = null; clearTimeout(rest); hover(''); if (open && !kept) rest = setTimeout(() => { if (!kept) closeTip(); }, GONE); };\n\
 \n\
     const onPage = (ev) => {\n\
       if (open || ev.pointerType === 'touch' || host.contains(ev.target)) return;\n\
@@ -17551,16 +17218,100 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     const later = () => { clearTimeout(timer); timer = setTimeout(() => { draw(); timer = setTimeout(draw, 500); }, 120); };\n\
     const MO = win.MutationObserver;\n\
     if (MO) {\n\
-      seen = new MO(ms => { if (ms.some(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && !t.closest('[data-fab-viewport],[data-wire-ring],[data-wire-tip],[data-wire-chip]') && t !== document.body; })) later(); });\n\
+      seen = new MO(ms => { if (ms.some(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && !t.closest('[data-fab-viewport],[data-wire-ring],[data-wire-tip],[data-wire-chip],[data-wire-page]') && t !== document.body; })) later(); });\n\
       seen.observe(win.document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'data-props'] });\n\
     }\n\
     win.addEventListener('resize', later);\n\
     draw();\n\
     return { draw, mark, get open() { return open; },\n\
-      destroy() { dead = true; clearTimeout(timer); seen?.disconnect(); win.removeEventListener('resize', later); win.document.removeEventListener('pointerover', onPage); if (tip || lit) { closeTip(); unring(); } host.replaceChildren(); } };\n\
+      destroy() { dead = true; clearTimeout(timer); clearTimeout(rest); seen?.disconnect(); win.removeEventListener('resize', later); win.document.removeEventListener('pointerover', onPage); if (tip || lit) { closeTip(); unring(); } host.replaceChildren(); } };\n\
   };\n\
 \n\
-  window.DataWireframe = { mount, measure, lines, slotsFor, COLORS, unring };\n\
+ \n\
+\n\
+\n\
+\n\
+  let over = null;\n\
+  const overlay = (win, { model, item, filled, back }) => {\n\
+    over?.();\n\
+    const m = model(), slots = slotsFor(m, item?.() || null, filled), doc = win.document, box = document.createElement('div'), chip = document.createElement('button');\n\
+    let all = [], tip = null, frame = 0, drag = null, kept = false, rest = 0, since = 0, under = null;\n\
+    box.dataset.wirePage = ''; box.className = 'fixed inset-0 z-[74] touch-none overflow-hidden bg-base-100/50';\n\
+    chip.type = 'button'; chip.dataset.wireChip = ''; chip.className = CHIP + ' bottom-16 left-4'; chip.innerHTML = chipHtml('Data');\n\
+    const seenAt = (e, b) => {\n\
+      let top = 0, bottom = win.innerHeight;\n\
+      for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll|hidden|clip/.test(win.getComputedStyle(a).overflowY)) { const c = a.getBoundingClientRect(); top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom); }\n\
+      if (b.top < top - 2 || b.top + Math.min(b.height, 20) > bottom + 2 || b.left > win.innerWidth - 8) return 0;\n\
+      const hit = doc.elementFromPoint ? doc.elementFromPoint(b.left + Math.min(6, b.width / 2), b.top + Math.min(b.height / 2, 14)) : e;\n\
+      return hit && (e.contains(hit) || hit.contains(e) && hit.closest('[data-props]')) ? bottom : 0;\n\
+    };\n\
+ \n\
+    const rowKeys = (r) => { const held = new Set(r.slots.map(s => s.key)); return [...r.slots, ...[...new Set([...doc.querySelectorAll('[data-props=\"row\"] [data-prop]')].map(e => e.dataset.prop))].filter(k => !held.has(k)).map(key => ({ key, each: '', els: [] }))]; };\n\
+\n\
+    const lead = (r, each, set) => { const l = r.slots.filter(x => x.each === each && slots[x.key] && pathIn(slots[x.key]).startsWith(set + '.')); return l.sort((a, b) => a.y - b.y || a.x - b.x).find(x => x.w > 140) || l.sort((a, b) => b.w - a.w)[0]; };\n\
+    const draw = () => {\n\
+      frame = 0; all = []; box.hidden = true;\n\
+      let html = '';\n\
+      for (const r of measure(win)) for (const s of r.region === 'row' ? rowKeys(r) : r.slots) {\n\
+        const d = slots[s.key]; if (!d) continue;\n\
+        const set = s.each ? setPath(r, s.each, slots) : '', p = pathIn(d), short = set && p.startsWith(set + '.');\n\
+        const els = r.region === 'row' ? [...doc.querySelectorAll(`[data-props=\"row\"] [data-prop=\"${s.key}\"]`)] : s.els;\n\
+        let first = short && s === lead(r, s.each, set);\n\
+        for (const e of els) {\n\
+          const b = placeOf(e), bottom = shown(b) && seenAt(e, b); if (!bottom) continue;\n\
+          const icons = iconsOf(e), bare = icons.length && bareOf(e), marks = (dots(d, m).match(/<i /g) || []).length + (kindOf(d) === 'panel'), kind = kindOf(d, tippedOf(e)), fill = kind === 'none' ? 'bg-base-300' : FILL[kind], left = Math.max(0, b.left - 3), width = Math.min(win.innerWidth, b.left + b.width + 3) - left, extra = marks && width > 100 ? 4 + 13 * marks : 0;\n\
+          html += `<button type=\"button\" data-over=\"${all.push({ s, d, e }) - 1}\" data-wire-kind=\"${kind}\" aria-label=\"${esc(d.name)}\" style=\"left:${left}px;top:${b.top - 1}px;width:${width}px;height:${Math.min(bottom, b.top + b.height + 1) - b.top + 1}px\"\n\
+            class=\"absolute flex cursor-pointer overflow-hidden rounded-sm px-1 text-left font-mono text-[12px] leading-4 text-base-content hover:ring-2 hover:ring-primary ${b.height > 40 ? 'items-start pt-0.5' : 'items-center'} ${bare ? 'justify-center ring-1 ring-base-100 ' + (kind === 'none' ? 'bg-base-100' : fill) : fill + ' ring-1 ring-base-100'}\">${bare ? once(icons).slice(0, Math.max(1, Math.floor(b.width / 26))).map(x => icon(x, b.width >= 26)).join('') + (kind === 'panel' && b.width >= 26 ? `<span class=\"absolute bottom-0 right-0.5 leading-none\">${caret}</span>` : '') : b.width < 26 ? '' : `<span class=\"truncate\">${first ? `<span class=\"text-base-content/60\">${esc(set)}</span>` : ''}${esc(pathFor(short ? p.slice(set.length) : p, width - extra))}</span>${extra ? `<span class=\"ml-1 flex h-4 shrink-0 items-center gap-1\">${dots(d, m)}${kind === 'panel' ? caret : ''}</span>` : ''}`}</button>`;\n\
+          first = false;\n\
+        }\n\
+      }\n\
+      box.innerHTML = html; box.hidden = false;\n\
+    };\n\
+    const shut = () => { clearTimeout(rest); tip?.remove(); tip = null; };\n\
+    const open = (b, keep) => {\n\
+      shut(); kept = keep; since = Date.now();\n\
+      const { s, d, e } = all[b.dataset.over];\n\
+      tip = tipAt(s.key, tipHtml(d, e, false), b); tip.dataset.of = b.dataset.over;\n\
+      tip.addEventListener('pointerenter', () => clearTimeout(rest)); tip.addEventListener('pointerleave', gone);\n\
+      pressShuts(tip, (ev) => { shut(); under = doc.elementsFromPoint?.(ev.clientX, ev.clientY).find(e => box.contains(e))?.closest('[data-over]') || null; });\n\
+    };\n\
+    const gone = () => { under = null; clearTimeout(rest); if (tip && !kept) rest = setTimeout(shut, GONE); };\n\
+    const later = () => { shut(); frame ||= requestAnimationFrame(draw); };\n\
+    const close = () => { if (over !== close) return; over = null; shut(); cancelAnimationFrame(frame); box.remove(); chip.remove();\n\
+      win.removeEventListener('resize', later); doc.removeEventListener('scroll', later, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', away, true); };\n\
+    const onKey = (ev) => { if (ev.key !== 'Escape') return; ev.stopPropagation(); tip ? shut() : close(); };\n\
+    const away = (ev) => { if (!ev.target.closest?.('[data-wire-page],[data-wire-chip],[data-wire-tip],[data-look]')) close(); };\n\
+    const scroll = (x, y, dy) => {\n\
+      const el = doc.elementsFromPoint?.(x, y).find(e => !box.contains(e));\n\
+      for (let a = el; a; a = a.parentElement) if (a.scrollHeight > a.clientHeight + 1 && /auto|scroll/.test(win.getComputedStyle(a).overflowY)) { const was = a.scrollTop; a.scrollTop += dy; if (a.scrollTop !== was) return; }\n\
+      win.scrollBy(0, dy);\n\
+    };\n\
+    box.addEventListener('wheel', (ev) => scroll(ev.clientX, ev.clientY, ev.deltaY), { passive: true });\n\
+    box.addEventListener('pointerdown', (ev) => { drag = { y: ev.clientY, moved: false }; });\n\
+    box.addEventListener('pointermove', (ev) => { if (!drag || ev.pointerType === 'mouse') return; const dy = drag.y - ev.clientY; if (!drag.moved && Math.abs(dy) < 6) return; drag = { y: ev.clientY, moved: true }; scroll(ev.clientX, ev.clientY, dy); });\n\
+    box.addEventListener('click', (ev) => {\n\
+      if (drag?.moved) { drag = null; return; }\n\
+      const b = ev.target.closest('[data-over]'), was = tip?.dataset.of;\n\
+      if (!b) return tip && kept ? shut() : close();\n\
+      if (was === b.dataset.over) { if (kept || Date.now() - since >= EARLY) shut(); return; }\n\
+      open(b, b !== under);\n\
+    });\n\
+    box.addEventListener('pointerover', (ev) => {\n\
+      if (ev.pointerType === 'touch' || tip && kept) return;\n\
+      const b = ev.target.closest('[data-over]');\n\
+      if (b && b === under) return;\n\
+      under = b; clearTimeout(rest);\n\
+      if (b ? tip?.dataset.of !== b.dataset.over : tip) rest = setTimeout(() => (b?.isConnected ? open(b, false) : shut()), b ? REST : GONE);\n\
+    });\n\
+    box.addEventListener('pointerleave', gone);\n\
+    chip.addEventListener('click', () => { close(); back?.(); });\n\
+    draw();\n\
+    document.body.append(box, chip);\n\
+    win.addEventListener('resize', later); doc.addEventListener('scroll', later, true); document.addEventListener('keydown', onKey, true); document.addEventListener('click', away, true);\n\
+    over = close;\n\
+    return close;\n\
+  };\n\
+  window.DataWireframe = { mount, overlay, measure, lines, slotsFor, COLORS, unring };\n\
 })();\n\
 ",
   "lib/kits/diagram-series.js": "\n\
@@ -18084,7 +17835,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -22103,7 +21854,7 @@ window.EstateGemini = {\n\
  \n\
  \n\
     const topicItemRow = `\n\
-      <div class=\"flex items-baseline gap-2 min-w-0 py-1\">\n\
+      <div data-part=\"item\" class=\"flex items-baseline gap-2 min-w-0 py-1\">\n\
         <i class=\"ph text-base-content/50 shrink-0 self-center\" :class=\"topicKindIcon(i.kind)\"\n\
            :data-title-tip=\"(TOPIC_KINDS.find(k => k.key === i.kind) || {}).label || 'No kind'\"></i>\n\
         <button @click=\"openTopicItem(i)\" class=\"min-w-0 truncate text-left cursor-pointer hover:text-primary\"\n\
@@ -22169,7 +21920,7 @@ window.EstateGemini = {\n\
                 <p x-show=\"!gemini.error && gemini.loading && !gemini.rows.length\" class=\"text-base text-base-content/50\">Reading the topic summaries…</p>\n\
                 <ul class=\"flex flex-col divide-y divide-[var(--color-base-200)]\" role=\"list\" aria-label=\"Latest summaries\">\n\
                   <template x-for=\"s in gemini.rows\" :key=\"s.short\">\n\
-                    <li class=\"min-w-0\" data-at=\"gemini-summary\">\n\
+                    <li class=\"min-w-0\" data-part=\"item\" data-at=\"gemini-summary\">\n\
                       <a :href=\"geminiHref(s)\" @click=\"geminiGo($event, s)\"\n\
                          class=\"flex items-start gap-3 py-2 min-w-0 hover:text-primary transition-colors\">\n\
                         <span class=\"flex-1 min-w-0 flex flex-col gap-0.5\">\n\
@@ -22202,10 +21953,10 @@ window.EstateGemini = {\n\
               <p class=\"text-base text-base-content/50\"\n\
                  x-text=\"sessionTopicCoverage.have + ' of ' + sessionTopicCoverage.of + ' sessions have areas'\"></p>\n\
               <p x-show=\"sessionTopicsErr\" class=\"text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
-              <p x-show=\"!sessionTopicsErr && !sessionTopicRows.length\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
+              <p x-show=\"!sessionTopicsErr && !sessionTopicRows.length\" data-shown=\"empty\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
               <div class=\"flex flex-col divide-y divide-[var(--color-base-200)]\">\n\
                 <template x-for=\"a in sessionTopicRows\" :key=\"a.area\">\n\
-                  <button @click=\"openSessionTopic(a.area)\"\n\
+                  <button @click=\"openSessionTopic(a.area)\" data-part=\"item\"\n\
                           class=\"flex flex-col gap-0.5 py-2 text-left hover:text-primary transition-colors\">\n\
                     <span class=\"flex items-baseline gap-3 min-w-0\">\n\
                       <span class=\"text-base font-semibold truncate\" x-text=\"a.area\"\n\
@@ -22231,7 +21982,7 @@ window.EstateGemini = {\n\
 \n\
             <div x-show=\"authed && sessionPane === 'topic-map'\" class=\"grid gap-6 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]\" data-pattern=\"figure\" data-at=\"topic-map\">\n\
               <p x-show=\"sessionTopicsErr\" class=\"lg:col-span-2 text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
-              <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
+              <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" data-shown=\"empty\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
               <div x-show=\"topicWeb?.items.length\" class=\"min-w-0 flex flex-col gap-3\">\n\
                 <div class=\"flex items-center gap-1.5 overflow-x-auto\" role=\"radiogroup\" aria-label=\"Kind\" data-at=\"topic-kinds\">\n\
                   <template x-for=\"k in topicWebKinds\" :key=\"k.key\">\n\
@@ -23898,13 +23649,12 @@ window.FabData = {\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
                         this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; this.wired(D, id, mine); },\n\
                       // The drawing of the item on screen, for a model with slots (kits/data-wireframe.js).\n\
-                      wire: null, drawn: '', lit: [], dead: false, wired(D, id, mine) {\n\
+                      wire: null, drawn: '', shows: false, dead: false, wired(D, id, mine) {\n\
                         const key = mine && this.m?.slots?.length && !this.pick ? id + ' ' + this.m.tab : '';\n\
                         if (key === this.drawn) { this.wire?.draw(); return; }\n\
-                        this.wire?.destroy(); this.wire = null; this.drawn = key;\n\
-                        if (key) this.drawWire(this.$refs.wire, D, () => this.m, (at) => { this.lit = at; }).then(w => { if (this.dead || this.drawn !== key) w?.destroy(); else this.wire = w; }); },\n\
+                        this.wire?.destroy(); this.wire = null; this.shows = false; this.drawn = key;\n\
+                        if (key) this.drawWire(this.$refs.wire, D, () => this.m, (on) => { this.shows = on; }).then(w => { if (this.dead || this.drawn !== key) w?.destroy(); else this.wire = w; }); },\n\
                       destroy() { this.dead = true; this.wire?.destroy(); },\n\
-                      dot(s) { return this.wire && this.m ? window.DataWireframe.COLORS[this.m.sources.findIndex(x => x.source === s.source) % window.DataWireframe.COLORS.length] : ''; },\n\
                       name: '', page: false, file: '', own: null, files: false,\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
@@ -23986,7 +23736,7 @@ window.FabData = {\n\
                     </template>\n\
                     <template x-if=\"m\">\n\
                       <div x-show=\"!own || files\" class=\"space-y-2\" data-shown=\"content\">\n\
-                        <div data-fab-data-row :data-shape=\"m.shape\">\n\
+                        <div x-show=\"!shows\" data-fab-data-row :data-shape=\"m.shape\">\n\
                           <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph text-base text-base-content/60\" :class=\"shape().icon\" aria-hidden=\"true\"></i><span data-fab-data-shape x-text=\"shape().says\"></span></div>\n\
                           <div class=\"text-[13px] leading-5\" x-text=\"m.row\"></div>\n\
                           <div x-show=\"m.key\" class=\"text-[12px] text-base-content/55 flex items-baseline gap-1\">\n\
@@ -23994,12 +23744,11 @@ window.FabData = {\n\
                           </div>\n\
                         </div>\n\
                         <template x-for=\"g in sets()\" :key=\"g.k\">\n\
-                          <div data-fab-data-sources :data-group=\"g.k\">\n\
+                          <div x-show=\"!shows\" data-fab-data-sources :data-group=\"g.k\">\n\
                             <div class=\"text-[13px] font-medium border-t border-base-200 pt-2\" x-text=\"g.label\"></div>\n\
                             <template x-for=\"s in g.items\" :key=\"s.source\">\n\
-                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\" data-fab-data-source :data-role=\"s.role\" :data-state=\"s.state\"\n\
-                                   :class=\"lit.includes(s.source) && 'rounded bg-primary/10'\" @pointerenter=\"wire?.mark('', s.source)\" @pointerleave=\"wire?.mark(wire.open)\">\n\
-                                <i class=\"ph shrink-0\" :class=\"dot(s) ? 'ph-fill ph-circle mt-1.5 mx-0.5 text-[12px] ' + dot(s) : 'text-base mt-0.5 text-base-content/50 ' + icon(s)\" :data-title-tip=\"kind(s)\" :aria-label=\"kind(s)\"></i>\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\" data-fab-data-source :data-role=\"s.role\" :data-state=\"s.state\">\n\
+                                <i class=\"ph shrink-0\" :class=\"'text-base mt-0.5 text-base-content/50 ' + icon(s)\" :data-title-tip=\"kind(s)\" :aria-label=\"kind(s)\"></i>\n\
                                 <div class=\"grow min-w-0\">\n\
                                   <template x-for=\"n in names(s)\" :key=\"n\"><div class=\"font-mono text-[13px] break-all\" x-text=\"n\"></div></template>\n\
                                   <div class=\"text-[12px] text-base-content/55 flex flex-wrap gap-x-2\">\n\
@@ -24065,12 +23814,12 @@ window.FabData = {\n\
         }\n\
       },\n\
       get fillingsShown() { return this.fillingsAll ? this.fillings : this.fillings.slice(0, 5); },\n\
-      async drawWire(host, D, model, source) {\n\
+      async drawWire(host, D, model, drew) {\n\
         try {\n\
           const W = await this._need('kits/data-wireframe.js', 'DataWireframe');\n\
           await this._need('kits/panel-tip.js', 'PanelTip');\n\
           if (!host?.isConnected) return null;\n\
-          return W.mount(host, { model, source, item: () => D.itemOf(), filled: D.filled, aside: () => host.closest('[data-fab-data-pane]'),\n\
+          return W.mount(host, { model, drew, item: () => D.itemOf(), filled: D.filled, aside: () => host.closest('[data-fab-data-pane]'),\n\
             show: () => this.close(), back: () => { this.activeTab = 'data'; this.open = true; } });\n\
         } catch (e) { window.__note?.(e, { where: 'kits/fab-data.js', why: 'The drawing of the page is left out of the Data tab' }); return null; }\n\
       },\n\
@@ -30649,9 +30398,9 @@ window.FabRing = {\n\
           this.radialShift = { dx: fit.dx, dy };\n\
         } else if (!this.tuckNow) {\n\
 \n\
- \n\
 \n\
-          const fit = radialFit(r, this.radialItems, W, H - this.launchLift, h);\n\
+\n\
+          const fit = radialFit(r, this.radialItems, W, H - this.footerLift, h);\n\
           const to = { x: b.x + fit.dx, y: b.y + fit.dy };\n\
           this._radialFrom = fit.dx || fit.dy ? { x: b.x, y: b.y, to } : null;\n\
           if (to.x !== this.x || to.y !== this.y) this._slide(to.x, to.y);\n\
@@ -34425,7 +34174,7 @@ window.FabTuck = {\n\
  \n\
 \n\
         const foot = !lift && open && this.deckFloor();\n\
-        this.peekLift = foot ? Math.max(0, foot - this.launchLift) + 12 : lift;\n\
+        this.peekLift = foot ? Math.max(0, foot - this.footerLift) + 12 : lift;\n\
         if (look !== this._lookDoc) this._lookWatch(look);\n\
       },\n\
     };\n\
@@ -34754,8 +34503,8 @@ window.FabTuck = {\n\
   const CR = { w: 348, row: 32, band: 6, foot: 4, badge: 18, icon: 46, kid: 68, side: 18, rail: 9 };\n\
   const compact = m => {\n\
     if (!m || !m.lanes.length) return null;\n\
-    const T = CR, tick = m.lanes.find(l => l.head) || null, sides = m.lanes.filter(l => l !== tick);\n\
-    const feedsHead = l => tick && l.boxes.some(r => m.edges.some(e => e.from === r.id && e.to === tick.head.id));\n\
+    const T = CR, tick = m.lanes.find(l => l.head || l.steps.length) || null, sides = m.lanes.filter(l => l !== tick);\n\
+    const feedsHead = l => tick?.head && l.boxes.some(r => m.edges.some(e => e.from === r.id && e.to === tick.head.id));\n\
     const laneKey = new Map();\n\
     for (const l of m.lanes) for (const r of [l.head, ...l.steps.flatMap(s => s.rows.flatMap(x => [x, ...(m.inside.get(x.id) || []), ...(m.runs.get(x.id) || [])])), ...l.boxes]) if (r) laneKey.set(r.id, l.key);\n\
     const cross = m.edges.filter(e => laneKey.has(e.from) && laneKey.has(e.to) && laneKey.get(e.from) !== laneKey.get(e.to));\n\
@@ -41993,7 +41742,7 @@ window.FabTuck = {\n\
   function fields(m, row = {}) {\n\
     const order = Number(row.order);\n\
     return {\n\
-      condition: m.condition || row.condition || m.why || '',\n\
+      condition: m.condition || row.condition || m.summary || m.why || '',\n\
       spot: Array.isArray(m.spot) ? m.spot.join(' | ') : (m.spot || row.passages || ''),\n\
 \n\
       state: STATES.some((s) => s.key === row.state) ? row.state : 'unplaced',\n\
@@ -42045,7 +41794,7 @@ window.FabTuck = {\n\
     const items = (matters || []).filter((m) => m.status === 'open').map((m) => {\n\
       const f = fields(m, rowOf(m));\n\
       const live = counts(m, rels);\n\
-      return { id: m.id, title: m.title, why: m.why, n: m.proposition?.n || 0, animal: m.proposition?.animal || '', drafted: !!m.drafted, matter: m, ...f, pairs: window.Matters?.pairsOf?.(m, pairs) || [],\n\
+      return { id: m.id, title: m.title, summary: m.summary || '', why: m.why, n: m.proposition?.n || 0, animal: m.proposition?.animal || '', animalName: m.proposition?.animal_name || '', drafted: !!m.drafted, matter: m, ...f, pairs: window.Matters?.pairsOf?.(m, pairs) || [],\n\
                holds: rels ? held(m, rels) : f.holds, live,\n\
                documents: live?.documents.length ? live.documents : f.documents };\n\
     });\n\
@@ -43383,7 +43132,7 @@ window.FabTuck = {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -48651,6 +48400,28 @@ window.FabTuck = {\n\
   window.mdTrack = { attach, edit, full, where, prompt, _drafts: drafts };\n\
 })();\n\
 ",
+  "lib/kits/memory-list.js": "\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+(() => {\n\
+  const LISTS = [['insights', 'Insights', 'ph-sparkle'], ['owner', 'The owner', 'ph-user'], ['mistakes', 'Mistakes to avoid', 'ph-warning']];\n\
+  const day = (d) => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
+  window.MemoryList = {\n\
+    count: (memory) => LISTS.reduce((n, [k]) => n + (memory?.[k]?.length || 0), 0),\n\
+    html: (memory) => { const esc = window.esc; return LISTS.filter(([k]) => memory?.[k]?.length).map(([k, title, icon]) => `<section class=\"pt-3\" data-memory-list=\"${k}\">\n\
+                <h2 class=\"flex items-center gap-2 pb-1 text-sm font-medium text-base-content/60\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i>${title}</h2>\n\
+                <ul class=\"divide-y divide-base-200\" data-pattern=\"list\">${memory[k].map(e => `<li class=\"py-2.5 text-base\" data-part=\"item\" data-memory-entry=\"${esc(e.id)}\" data-prop-each=\"memory\"><span data-prop=\"memory-text\">${window.markdownHtml.line(e.text)}</span>\n\
+                  <span class=\"whitespace-nowrap text-sm text-base-content/50\" data-prop=\"memory-seen\" data-title-tip=\"${esc((e.seen || []).join(', '))}\">${esc((e.seen || []).map(day).join(', '))}</span></li>`).join('')}</ul></section>`).join('')\n\
+      || '<p class=\"pt-3 text-base text-base-content/60\">No entries yet.</p>'; },\n\
+  };\n\
+})();\n\
+",
   "lib/kits/page-report.js": " \n\
 \n\
 \n\
@@ -50869,6 +50640,37 @@ window.ProgramDecks = {\n\
   },\n\
 };\n\
 ",
+  "lib/kits/program-memory.js": " \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+window.ProgramMemory = {\n\
+  seats: () => ({\n\
+    memory: `\n\
+                <section x-show=\"tabOf(p) === 'memory' && hasToken()\" x-effect=\"visible && tabOf(p) === 'memory' && loadMemory(p)\" role=\"tabpanel\" class=\"min-w-0 pb-8\" data-program-memory>\n\
+                  <p x-show=\"memoryOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
+                  <p x-show=\"memoryOf(p).state === 'none'\" data-shown=\"empty\" class=\"text-base text-base-content/50\">No entries yet.</p>\n\
+                  <p x-show=\"memoryOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"memoryOf(p).err\"></p>\n\
+                  <div x-show=\"memoryOf(p).state === 'ok'\" class=\"-mt-3\" x-html=\"memoryOf(p).html || ''\"></div>\n\
+                </section>`,\n\
+  }),\n\
+  members({ keep }) {\n\
+    return {\n\
+      memoryOf(p){ return this.memories[p.key] || { state: 'loading' }; },\n\
+      loadMemory(p){\n\
+        const [repo, path] = p.memory.split(/:(.*)/s);\n\
+        return keep(this.memories, p.key, 'memory', 'The memory of ' + p.label, async () => {\n\
+          if (!window.MemoryList) await window.gh.load('kits/memory-list.js', { retry: true });\n\
+          const { text } = await new window.GH({ token: window.TOKEN, repo, ref: repo === p.repo ? p.ref || 'main' : 'main' }).get(path);\n\
+          return { html: window.MemoryList.html(JSON.parse(text)) };\n\
+        }, { absent: 'none' });\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/program-plots.js": "\n\
  \n\
  \n\
@@ -51247,7 +51049,7 @@ window.ProgramPlots = {\n\
                   </div>`;\n\
     const railFrame = `\n\
                 <aside class=\"hidden @min-[60rem]:flex flex-col min-h-0 min-w-0 my-1 rounded-xl border border-base-300 bg-base-100 shadow-sm overflow-hidden\"\n\
-                       aria-label=\"Changes, inquiries and notes\" data-program-rail>\n\
+                       aria-label=\"Changes and inquiries\" data-program-rail>\n\
                   ${PART_SEAT('rail', 'rail', \"openPart('rail')\")}\n\
                 </aside>`;\n\
     return {\n\
@@ -51328,6 +51130,8 @@ window.ProgramPlots = {\n\
                       <button type=\"button\" @click=\"openCharter(p)\" class=\"inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\">\n\
                         <i class=\"ph ph-file-text\"></i><span>Read the charter</span></button>\n\
                     </div>\n\
+\n\
+                    ${PART_SEAT('talk', 'talk', \"openPart('talk')\")}\n\
                   </div>${railFrame}\n\
                 </div>`,\n\
     };\n\
@@ -51937,26 +51741,6 @@ window.ProgramRail = {\n\
                         </template>\n\
                       </ul>\n\
                     </div>\n\
-                  </section>\n\
-                  <section x-show=\"hasToken() && p.charter\" class=\"shrink-0 max-h-[32%] min-h-0 flex flex-col border-t border-base-200\" data-rail-talk>\n\
-                    ${railHead('ph-chats-circle', 'Talk', 'talk', \"notesOf(p).state === 'ok' ? notesOf(p).rows.length || '' : ''\")}\n\
-                    <div class=\"min-h-0 overflow-y-auto [scrollbar-gutter:stable] pl-3 pr-1 pb-2\">\n\
-                      <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
-                      <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error\">Could not read them.</p>\n\
-                      <p x-show=\"notesOf(p).state === 'ok' && !notesOf(p).rows.length\" class=\"text-sm text-base-content/50\">None yet.</p>\n\
-                      <ul class=\"flex flex-col gap-2\">\n\
-                        <template x-for=\"n in notesOf(p).rows\" :key=\"n.id\">\n\
-                          <li class=\"min-w-0\" data-rail-thread>\n\
-                            <p class=\"text-sm leading-5 whitespace-pre-line break-words line-clamp-2\" x-text=\"n.text\"></p>\n\
-                            <div class=\"flex flex-wrap items-center gap-x-2 text-xs leading-4 text-base-content/50\">\n\
-                              <span x-show=\"sectionOf(p, n)\" x-text=\"'§ ' + sectionOf(p, n)\"></span>\n\
-                              <span x-text=\"n.author\"></span><span class=\"tabular-nums\" x-text=\"n.day\"></span>\n\
-                              <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"window.plural(n.count, 'reply', 'replies')\"></span>\n\
-                            </div>\n\
-                          </li>\n\
-                        </template>\n\
-                      </ul>\n\
-                    </div>\n\
                   </section>`,\n\
     };\n\
   },\n\
@@ -52219,10 +52003,10 @@ window.ProgramSearch = {\n\
   },\n\
 };\n\
 ",
-  "lib/kits/program-talk.js": " \n\
-\n\
+  "lib/kits/program-talk.js": "\n\
  \n\
-\n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -52238,12 +52022,16 @@ const wording = (key, blanks) => ({\n\
 })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
  \n\
 \n\
+ \n\
+\n\
+const MORE = 10;\n\
+\n\
 window.ProgramTalk = {\n\
   seats() {\n\
 \n\
  \n\
     const composer = kind => `\n\
-                    <form @submit.prevent=\"post(p)\" class=\"${kind === 'reply' ? 'mx-3 mt-2' : ''} flex flex-col gap-2 rounded-box border border-base-300 p-2\" data-talk-compose=\"${kind}\">\n\
+                    <form @submit.prevent=\"post(p)\" class=\"${kind === 'reply' ? 'mt-2' : ''} flex flex-col gap-2 rounded-box border border-base-300 p-2\" data-talk-compose=\"${kind}\">\n\
                       ${kind === 'new' ? `<select x-model=\"compose.section\" class=\"select select-sm w-full sm:w-auto\" aria-label=\"Section\" data-talk-compose-section>\n\
                           <option value=\"\">Whole charter</option>\n\
                           <template x-for=\"sec in charterOf(p).sections\" :key=\"sec.slug\"><option :value=\"sec.slug\" x-text=\"'§ ' + sec.label\"></option></template>\n\
@@ -52257,6 +52045,12 @@ window.ProgramTalk = {\n\
                         <button type=\"button\" @click=\"compose.open = ''\" class=\"btn btn-sm btn-ghost cursor-pointer\">Cancel</button>\n\
                       </div>\n\
                     </form>`;\n\
+ \n\
+    const act = (icon, name, click, hook) => `<button type=\"button\" @click=\"${click}\" aria-label=\"${name}\" data-title-tip=\"${name}\" ${hook}\n\
+                                  class=\"size-6 pointer-coarse:size-9 grid place-items-center rounded-md text-base cursor-pointer hover:text-primary hover:bg-base-200\">\n\
+                            <i class=\"ph\" :class=\"${icon}\"></i></button>`;\n\
+    const said = m => `<i class=\"ph text-base\" :class=\"voiceOf(${m}.author)\"></i>\n\
+                          <span class=\"font-mono truncate\" data-part=\"meta\" x-text=\"${m}.author\"></span><span class=\"shrink-0 tabular-nums\" data-part=\"meta\" x-text=\"dayLabel(${m}.day)\"></span>`;\n\
     return {\n\
       talk: `\n\
 \n\
@@ -52265,83 +52059,68 @@ window.ProgramTalk = {\n\
 \n\
 \n\
 \n\
-                <section x-show=\"tabOf(p) === 'talk' && hasToken() && p.charter\" role=\"tabpanel\" class=\"flex flex-col gap-3 min-w-0 pb-8\" data-program-talk>\n\
-                  <div class=\"flex flex-wrap items-center gap-2\">\n\
-                    <div role=\"tablist\" aria-label=\"Talk or log\" class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
-                      <template x-for=\"s in [['talk', 'Talk', 'ph-chats-circle'], ['log', 'Log', 'ph-clock-counter-clockwise']]\" :key=\"s[0]\">\n\
-                        <button type=\"button\" role=\"tab\" @click=\"talkSub = s[0]\" :aria-selected=\"talkSub === s[0]\" :data-talk-sub=\"s[0]\"\n\
+\n\
+\n\
+                <section x-show=\"hasToken() && p.charter\" aria-label=\"Messages\" class=\"flex flex-col min-w-0 mt-5\" data-program-talk>\n\
+                  <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 pb-1.5 border-b border-base-300\">\n\
+                    <div role=\"group\" aria-label=\"Show\" class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
+                      <template x-for=\"s in [['all', 'All', 'ph-list'], ['rows', 'Talk', 'ph-chats-circle'], ['runs', 'Runs', 'ph-clock-counter-clockwise']]\" :key=\"s[0]\">\n\
+                        <button type=\"button\" @click=\"showTalk(s[0])\" :aria-pressed=\"String(talkSub === s[0])\" :data-talk-sub=\"s[0]\"\n\
                                 class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
                                 :class=\"talkSub === s[0] ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                          <i class=\"ph text-base\" :class=\"s[2]\"></i><span x-text=\"s[1]\"></span>\n\
-                          <span class=\"tabular-nums text-xs opacity-60\" x-text=\"s[0] === 'talk' ? notesOf(p).rows.length : notesOf(p).runs.length\"></span></button>\n\
+                          <i class=\"ph text-base hidden sm:inline\" :class=\"s[2]\"></i><span x-text=\"s[1]\"></span>\n\
+                          <span class=\"tabular-nums text-xs opacity-60\" x-text=\"notesOf(p)[s[0]].length || ''\"></span></button>\n\
                       </template>\n\
                     </div>\n\
-                    <template x-if=\"talkSub === 'talk'\">\n\
-                      <div class=\"flex items-center gap-2 ml-auto\">\n\
-                        <button type=\"button\" @click=\"invite(p)\" class=\"btn btn-sm btn-ghost cursor-pointer\" data-talk-invite\n\
-                                :disabled=\"notesOf(p).state !== 'ok'\"><i class=\"ph text-base\" :class=\"copied === 'invite' ? 'ph-check' : 'ph-copy'\"></i>Copy invite</button>\n\
-                        <button type=\"button\" @click=\"openCompose('new')\" class=\"btn btn-sm btn-primary cursor-pointer\" data-talk-new><i class=\"ph ph-plus text-base\"></i>New topic</button>\n\
-                      </div>\n\
-                    </template>\n\
+                    <div class=\"ml-auto flex items-center gap-1 text-base-content/60\">\n\
+                      ${act(\"copied === 'invite' ? 'ph-check' : 'ph-copy'\", 'Copy an invitation for a session', 'invite(p)', 'data-talk-invite')}\n\
+                      <button type=\"button\" @click=\"openCompose('new')\" class=\"btn btn-xs pointer-coarse:btn-sm btn-primary cursor-pointer\" aria-label=\"New topic\" data-talk-new><i class=\"ph ph-plus\"></i><span class=\"hidden sm:inline\">New topic</span></button>\n\
+                    </div>\n\
                   </div>\n\
-                  <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                  <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"notesOf(p).err\"></p>\n\
-                  <template x-if=\"talkSub === 'talk' && compose.open === 'new'\">${composer('new')}</template>\n\
-                  <p x-show=\"talkSub === 'talk' && notesOf(p).state === 'ok' && !notesOf(p).rows.length\" class=\"text-base text-base-content/50\">None yet.</p>\n\
-                  <div x-show=\"talkSub === 'talk'\" class=\"flex flex-col gap-3\" data-pattern=\"list\" data-part=\"list\">\n\
-                    <template x-for=\"t in notesOf(p).rows\" :key=\"t.id\">\n\
-                      <article class=\"min-w-0 rounded-box border border-base-300\" data-part=\"item\" data-talk-thread :data-id=\"t.id\">\n\
-                        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2.5 text-xs text-base-content/50\">\n\
-                          <i class=\"ph text-lg\" :class=\"voiceOf(t.author)\"></i>\n\
-                          <span class=\"font-mono\" data-part=\"meta\" x-text=\"t.author\"></span><span class=\"tabular-nums\" data-part=\"meta\" x-text=\"t.day\"></span>\n\
-                          <span x-show=\"sectionOf(p, t)\" class=\"badge badge-sm badge-ghost\" data-talk-section x-text=\"'§ ' + sectionOf(p, t)\"></span>\n\
+                  <p x-show=\"notesOf(p).state === 'loading'\" class=\"py-2 text-base text-base-content/40\">Loading…</p>\n\
+                  <p x-show=\"notesOf(p).state === 'error'\" class=\"py-2 text-sm text-error font-mono break-all\" x-text=\"notesOf(p).err\"></p>\n\
+                  <template x-if=\"composing(p, 'new')\"><div class=\"pt-2\">${composer('new')}</div></template>\n\
+                  <p x-show=\"notesOf(p).state === 'ok' && !notesOf(p)[talkSub].length\" data-shown=\"empty\" class=\"py-2 text-base text-base-content/50\">None yet.</p>\n\
+                  <div class=\"flex flex-col divide-y divide-base-200\" data-pattern=\"list\" data-part=\"list\">\n\
+                    <template x-for=\"t in notesOf(p)[talkSub].slice(0, talkLimit)\" :key=\"t.id\">\n\
+                      <article class=\"min-w-0 py-2\" data-part=\"item\" :data-talk-thread=\"t.run ? null : ''\" :data-talk-run=\"t.run ? '' : null\" :data-id=\"t.id\">\n\
+                        <div class=\"flex items-center gap-x-2 min-w-0 text-xs text-base-content/50\">\n\
+                          ${said('t')}\n\
+                          <i x-show=\"t.run\" class=\"ph ph-clock-counter-clockwise shrink-0 text-base\" data-title-tip=\"Run note\" aria-label=\"Run note\"></i>\n\
+                          <span x-show=\"sectionOf(p, t)\" class=\"badge badge-sm badge-ghost min-w-0 truncate\" data-talk-section x-text=\"'§ ' + sectionOf(p, t)\"></span>\n\
+                          <span class=\"ml-auto shrink-0 flex items-center\" data-part=\"actions\">\n\
+                            ${act(\"'ph-arrow-bend-up-left'\", 'Reply', 'openCompose(t.id)', 'data-talk-reply-open')}\n\
+                            ${act(\"copied === 'task:' + t.id ? 'ph-check' : 'ph-compass'\", 'Copy a prompt that opens an inquiry', 'makeTask(p, t)', 'data-talk-task')}\n\
+                          </span>\n\
                         </div>\n\
-                        <p class=\"px-3 mt-1 text-base whitespace-pre-line break-words\" data-part=\"body\" x-text=\"t.text\"></p>\n\
-                        <ul x-show=\"t.count\" class=\"mt-2 mx-3 flex flex-col gap-2\" data-part=\"body\">\n\
-                          <template x-for=\"r in t.replies\" :key=\"r.id\">\n\
-                            <li class=\"min-w-0 border-l-2 border-base-200 pl-3\" :style=\"{ marginLeft: Math.min(r.depth - 1, 3) + 'rem' }\" data-talk-reply>\n\
-                              <div class=\"flex flex-wrap items-center gap-x-2 text-xs text-base-content/50\">\n\
-                                <i class=\"ph text-base\" :class=\"voiceOf(r.author)\"></i>\n\
-                                <span class=\"font-mono\" x-text=\"r.author\"></span><span class=\"tabular-nums\" x-text=\"r.day\"></span>\n\
-                              </div>\n\
-                              <p class=\"text-base whitespace-pre-line break-words\" x-text=\"r.text\"></p>\n\
-                            </li>\n\
-                          </template>\n\
-                        </ul>\n\
-                        <template x-if=\"compose.open === t.id\">${composer('reply')}</template>\n\
-                        <div class=\"flex items-center gap-4 px-3 py-2 mt-2 border-t border-base-200 text-sm text-base-content/70\" data-part=\"actions\">\n\
-                          <button type=\"button\" @click=\"openCompose(t.id)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary\" data-talk-reply-open>\n\
-                            <i class=\"ph ph-arrow-bend-up-left\"></i>Reply</button>\n\
-                          <button type=\"button\" @click=\"makeTask(p, t)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary ml-auto\" data-talk-task>\n\
-                            <i class=\"ph\" :class=\"copied === 'task:' + t.id ? 'ph-check' : 'ph-copy'\"></i>Copy inquiry prompt</button>\n\
+                        <div class=\"cursor-pointer\" @click=\"openTalk(t.id)\" data-talk-open>\n\
+                          <p class=\"text-base whitespace-pre-line break-words\" :class=\"opened[t.id] ? '' : t.run ? 'line-clamp-2' : 'line-clamp-3'\" data-part=\"body\" x-text=\"t.text\"\n\
+                             role=\"button\" tabindex=\"0\" :aria-expanded=\"String(!!opened[t.id])\" @keydown.enter=\"openTalk(t.id)\"></p>\n\
+                          <button type=\"button\" x-show=\"!opened[t.id] && t.count > 1\" class=\"mt-1 text-sm tabular-nums text-base-content/60 hover:text-primary cursor-pointer\"\n\
+                                  data-talk-earlier x-text=\"'+' + window.plural(t.count - 1, 'earlier reply', 'earlier replies')\"></button>\n\
+                          <ul x-show=\"t.count\" class=\"mt-1.5 flex flex-col gap-1.5\" data-part=\"body\">\n\
+                            <template x-for=\"r in (opened[t.id] ? t.replies : t.newest)\" :key=\"r.id\">\n\
+                              <li class=\"min-w-0 border-l-2 border-base-300 pl-3\" :style=\"{ marginLeft: opened[t.id] ? Math.min(r.depth - 1, 3) + 'rem' : null }\" data-talk-reply>\n\
+                                <div class=\"flex items-center gap-x-2 min-w-0 text-xs text-base-content/50\">${said('r')}</div>\n\
+                                <p class=\"text-base whitespace-pre-line break-words\" :class=\"opened[t.id] ? '' : 'line-clamp-2'\" x-text=\"r.text\"></p>\n\
+                              </li>\n\
+                            </template>\n\
+                          </ul>\n\
                         </div>\n\
+                        <template x-if=\"composing(p, t.id)\">${composer('reply')}</template>\n\
                       </article>\n\
                     </template>\n\
                   </div>\n\
-                  <p x-show=\"talkSub === 'log' && notesOf(p).state === 'ok' && !notesOf(p).runs.length\" class=\"text-base text-base-content/50\">None yet.</p>\n\
-                  <ol x-show=\"talkSub === 'log'\" class=\"flex flex-col\" data-talk-log>\n\
-                    <template x-for=\"n in notesOf(p).runs\" :key=\"n.id\">\n\
-                      <li class=\"grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2 py-2 border-b border-base-200 last:border-0\" data-talk-run>\n\
-                        <span class=\"text-xs tabular-nums text-base-content/50 pt-1\" x-text=\"n.day.slice(5)\"></span>\n\
-                        <div class=\"min-w-0\">\n\
-                          <div class=\"flex items-center gap-1 text-xs text-base-content/50\"><i class=\"ph\" :class=\"voiceOf(n.author)\"></i><span class=\"font-mono\" x-text=\"n.author\"></span>\n\
-                            <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"'· ' + window.plural(n.count, 'reply', 'replies')\"></span>\n\
-                            <button type=\"button\" @click=\"opened[n.id] = !opened[n.id]\" :aria-expanded=\"String(!!opened[n.id])\" aria-label=\"Whole note\"\n\
-                                    class=\"ml-auto size-6 grid place-items-center rounded-md text-sm hover:text-primary hover:bg-base-200\" data-talk-run-open>\n\
-                              <i class=\"ph\" :class=\"opened[n.id] ? 'ph-caret-up' : 'ph-caret-down'\"></i></button></div>\n\
-                          <p class=\"text-base whitespace-pre-line break-words cursor-pointer\" :class=\"opened[n.id] ? '' : 'line-clamp-2'\" @click=\"opened[n.id] = !opened[n.id]\" x-text=\"n.text\"></p>\n\
-                        </div>\n\
-                      </li>\n\
-                    </template>\n\
-                  </ol>\n\
+                  <button type=\"button\" x-show=\"notesOf(p)[talkSub].length > talkLimit\" @click=\"talkLimit += ${MORE}\" data-talk-more\n\
+                          class=\"self-start py-2 text-sm tabular-nums text-base-content/60 hover:text-primary cursor-pointer\" x-text=\"'+' + (notesOf(p)[talkSub].length - talkLimit) + ' older'\"></button>\n\
                 </section>`,\n\
     };\n\
   },\n\
   members({ job }) {\n\
     return {\n\
-      talkSub: 'talk', compose: { open: '', text: '', section: '', busy: false, err: '' }, opened: {},\n\
+      talkSub: 'all', talkLimit: MORE, compose: { at: '', open: '', text: '', section: '', busy: false, err: '' }, opened: {},\n\
 \n\
- \n\
+\n\
 \n\
       voiceOf(author){\n\
         const a = String(author || '');\n\
@@ -52350,8 +52129,15 @@ window.ProgramTalk = {\n\
         if (/^(codex|gemini|grok)\\b/.test(a)) return 'ph-sparkle text-accent';\n\
         return 'ph-robot text-base-content/50';\n\
       },\n\
+      showTalk(k){ this.talkSub = k; this.talkLimit = MORE; },\n\
+\n\
+      openTalk(id){ if (!String(window.getSelection?.() || '')) this.opened[id] = !this.opened[id]; },\n\
+ \n\
+\n\
+      composing(p, key){ return this.compose.open === key && this.compose.at === p.key; },\n\
       openCompose(key){\n\
-        this.compose = { open: this.compose.open === key ? '' : key, text: '', section: '', busy: false, err: '' };\n\
+        const at = this.page?.key || '', shut = this.composing({ key: at }, key);\n\
+        this.compose = { at, open: shut ? '' : key, text: '', section: '', busy: false, err: '' };\n\
       },\n\
  \n\
 \n\
@@ -52368,9 +52154,13 @@ window.ProgramTalk = {\n\
             const author = this.login = await N.author(gh);\n\
             await N.append(gh, N.make({ about, text, author }));\n\
           }, 'tap');\n\
-          this.compose = { open: '', text: '', section: '', busy: false, err: '' };\n\
+ \n\
+          if (c.open === 'new' && this.talkSub === 'runs') this.showTalk('all');\n\
+\n\
+          if (this.compose === c) this.compose = { at: '', open: '', text: '', section: '', busy: false, err: '' };\n\
         } catch (e) {\n\
           c.busy = false; c.err = String(e?.message || e);\n\
+          if (this.compose !== c) window.__note?.(e, { where: 'kits/program-talk.js', why: 'a note was not posted' });\n\
         }\n\
       },\n\
  \n\
@@ -53068,9 +52858,6 @@ window.ProgramTalk = {\n\
   const isEmpty = (v) => v == null || (typeof v === 'string' && v.trim() === '');\n\
 \n\
 \n\
- \n\
-\n\
-\n\
 \n\
   const asText = (v) => {\n\
     if (v == null) return '';\n\
@@ -53163,34 +52950,59 @@ window.ProgramTalk = {\n\
   };\n\
 \n\
  \n\
+ \n\
 \n\
-\n\
+ \n\
+ \n\
+ \n\
+  const BASIS = ['basis-12', 'basis-16', 'basis-20', 'basis-24', 'basis-28', 'basis-32', 'basis-36', 'basis-40', 'basis-44', 'basis-48', 'basis-56', 'basis-64', 'basis-72', 'basis-80'];\n\
+  const REM = BASIS.map(b => b.slice(6) / 4);\n\
+  const NUMBER = /^[-+$(]*[\\d,]*\\.?\\d+[%)]?$/;\n\
+  const label = (c) => String(c.title ?? c.field).replace(/_+/g, ' ');\n\
+  const shape = (rows, c) => {\n\
+    const step = Math.ceil(rows.length / SAMPLE) || 1;\n\
+    const vals = [];\n\
+    let read = 0;\n\
+    for (let i = 0; i < rows.length; i += step) { read++; const v = asText(rows[i]?.[c.field]).trim(); if (v) vals.push(v); }\n\
+    const lens = vals.map(v => v.length).sort((a, b) => a - b), wide = lens[Math.min(lens.length - 1, Math.floor(.85 * lens.length))] || 0;\n\
+    const num = c.num || (vals.length > 0 && vals.every(v => NUMBER.test(v)));\n\
+    const list = vals.some(v => v.includes(';')) && vals.every(v => v.split(/;\\s*/).every(x => x.length <= 70));\n\
+    const need = Math.max(wide * .54, label(c).length * .47) + .8, at = REM.findIndex(w => w >= need);\n\
+    return { num, list, long: list || (!num && wide > 60), often: vals.length >= read / 2, basis: BASIS[at < 0 ? BASIS.length - 1 : at] };\n\
+  };\n\
 \n\
  \n\
 \n\
-  const fieldRow = (col, value, describe) => {\n\
-    const text = asText(value);\n\
-    const note = describe ? describe(col.field) : null;\n\
-    const dt = h('dt', { class: 'min-w-0 break-words text-[11px] uppercase tracking-wider text-base-content/40' },\n\
-      h('span', { text: col.title ?? col.field }),\n\
-      note ? h('span', { class: 'mt-0.5 block normal-case tracking-normal text-base-content/70', text: note }) : null);\n\
+  const MONEY = /(^|[_\\s])(amount|amt|cost|dollars?|total|price|balance|paid|revenue|expenditures?)$|^cost[_\\s]of[_\\s]/i;\n\
+  const shownText = (c, v) => {\n\
+    const text = asText(v), n = Number(text);\n\
+    return c.num && MONEY.test(c.field) && text.trim() && Number.isFinite(n) && (n === 0 || Math.abs(n) >= 1)\n\
+      ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : text;\n\
+  };\n\
+\n\
+ \n\
+\n\
+  const LABEL = 'min-w-0 break-words text-[13px] leading-[1.125rem] font-medium text-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-base-content))]';\n\
+  const VALUE = 'min-w-0 break-words px-1.5 py-0.5 text-base leading-[1.375rem]';\n\
+  const CELLS = 'flex flex-wrap pt-px pl-px', CELL = 'min-w-0 grow -mt-px -ml-px border border-base-300';\n\
+  const field = (c, value, describe) => {\n\
+    const text = asText(value), note = describe ? describe(c.field) : null, whole = c.long || note;\n\
+    const dt = h('dt', { class: `${LABEL} bg-primary/15 px-1.5` }, h('span', { text: label(c) }),\n\
+      note ? h('span', { class: 'block font-normal text-base-content/70', text: note }) : null);\n\
 \n\
     const link = /^https?:\\/\\/\\S+$/.test(text)\n\
       ? h('a', { class: 'link link-primary', href: text, target: '_blank', rel: 'noopener', text: text.replace(/^https?:\\/\\//, '') }) : null;\n\
-    const dd = h('dd', {\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-      class: 'min-w-0 break-words text-[15px] leading-snug '\n\
-        + (col.num ? 'font-mono tabular-nums' : ''),\n\
-      text: link ? null : text || '—',\n\
-    }, link);\n\
-    if (text && !link) wireCopy(dd, text);\n\
-    return h('div', { class: 'grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]' },\n\
-      dt, dd);\n\
+    const items = c.list && text ? h('ul', { class: 'grid gap-x-4 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]' },\n\
+      ...text.split(/;\\s*/).filter(Boolean).map(x => {\n\
+        const at = x.lastIndexOf('/') + 1;\n\
+        return h('li', { class: 'min-w-0 break-words' }, at ? h('span', { class: 'text-base-content/60', text: x.slice(0, at) }) : null, h('span', { text: x.slice(at) }));\n\
+      })) : null;\n\
+    const dd = h('dd', { class: `${VALUE} ${c.num ? 'tabular-nums' : ''} data-clamped:line-clamp-2`, 'data-clamped': whole ? null : 'yes', text: link || items ? null : shownText(c, value) || '–' }, link, items);\n\
+    if (text && !link) {\n\
+      wireCopy(dd, text);\n\
+      dd.addEventListener('click', () => dd.removeAttribute('data-clamped'));\n\
+    }\n\
+    return h('div', { class: `${CELL} ${whole ? 'basis-88' : c.basis}` }, dt, dd);\n\
   };\n\
 \n\
 \n\
@@ -53202,32 +53014,29 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
+\n\
  \n\
+\n\
   const renderRecord = (slide, row, i, o, { headline = true } = {}) => {\n\
-    const columns = o.columns;\n\
-    const filled = [], empty = [], named = headline ? headField(row, o.titleFields) : null;\n\
+    const named = headline ? headField(row, o.titleFields) : null;\n\
+    const has = (c) => !isEmpty(row?.[c.field]), cells = [], blocks = [], empty = [];\n\
 \n\
-    for (const c of columns) {\n\
+    for (const c of o.columns) {\n\
       if (c.field === named) continue;\n\
-      (isEmpty(row?.[c.field]) ? empty : filled).push(c);\n\
+      const whole = c.long || o.describe?.(c.field);\n\
+      if (whole ? has(c) : has(c) || c.often) (whole ? blocks : cells).push(field(c, row?.[c.field], o.describe));\n\
+      else empty.push(label(c));\n\
     }\n\
-\n\
     const note = named && o.describe ? o.describe(named) : null;\n\
-    const list = h('dl', { class: '' },\n\
-      ...filled.map(c => fieldRow(c, row?.[c.field], o.describe)));\n\
-\n\
-    const head = !headline ? null : h('div', { class: 'pb-3' },\n\
-      named\n\
-        ? h('p', { class: 'text-[11px] uppercase tracking-wider text-base-content/60', text: columns.find(c => c.field === named)?.title }) : null,\n\
-      h('h2', { class: 'break-words text-lg font-semibold leading-snug',\n\
-                text: headlineOf(row, o.titleFields, i) }),\n\
-      note ? h('p', { class: 'mt-0.5 text-[11px] text-base-content/70', text: note }) : null);\n\
-\n\
-    slide.replaceChildren(...[head, list].filter(Boolean));\n\
-\n\
-    if (!empty.length) return;\n\
-    slide.append(h('p', { class: 'mt-3 break-words text-sm text-base-content/70',\n\
-      text: 'Empty: ' + empty.map(c => c.title || c.field).join(', ') }));\n\
+    const head = !headline ? null : h('div', {},\n\
+      named ? h('p', { class: LABEL, text: o.columns.find(c => c.field === named)?.title }) : null,\n\
+      h('h2', { class: 'break-words text-lg font-semibold leading-snug', text: headlineOf(row, o.titleFields, i) }),\n\
+      note ? h('p', { class: 'mt-0.5 text-[13px] text-base-content/70', text: note }) : null);\n\
+    slide.replaceChildren(h('div', { class: 'flex flex-col gap-2' }, head,\n\
+      cells.length || blocks.length ? h('div', {},\n\
+        cells.length ? h('dl', { class: CELLS }, cells) : null,\n\
+        blocks.length ? h('dl', { class: `${CELLS} ${cells.length ? '-mt-px' : ''}` }, blocks) : null) : null,\n\
+      empty.length ? h('p', { class: 'break-words text-sm text-base-content/70', text: 'Blank: ' + empty.join(', ') }) : null));\n\
   };\n\
 \n\
 \n\
@@ -53236,7 +53045,7 @@ window.ProgramTalk = {\n\
     const columns = (given && given.length ? given : deriveColumns(rows))\n\
       .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
     const titleFields = o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)];\n\
-    return { columns, titleFields, describe: o.describe, name: (row, i) => headlineOf(row, titleFields, i) };\n\
+    return { columns: columns.map(c => ({ ...c, ...shape(rows, c) })), titleFields, describe: o.describe, name: (row, i) => headlineOf(row, titleFields, i) };\n\
   }\n\
 \n\
   function open(o = {}) {\n\
@@ -61389,27 +61198,15 @@ window.StageTransform = {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
  \n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -61418,7 +61215,6 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -61447,16 +61243,12 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
-  const NARROW_PX = 640;\n\
+ \n\
+  const NARROW_PX = 560;\n\
   const ROLE = { rows: 'Rows', cols: 'Across', value: 'Value', filters: 'Filter' };\n\
   const ROLE_ICON = { rows: 'ph-rows', cols: 'ph-columns', value: 'ph-sigma', filters: 'ph-funnel' };\n\
   const PIVOT_ZONES = ['rows', 'cols', 'value', 'filters'];\n\
@@ -61471,7 +61263,7 @@ window.StageTransform = {\n\
  \n\
 \n\
   const PivotFields = {\n\
-    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], excluded: {}, ranges: {} }),\n\
+    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], excluded: {}, ranges: {}, only: {}, text: {} }),\n\
     roleOf: (s, f) => s.rows.includes(f) ? 'rows' : s.cols.includes(f) ? 'cols' : s.value === f ? 'value' : null,\n\
     list: (s, zone) => zone === 'value' ? (s.value ? [s.value] : []) : s[zone],\n\
     isEmpty: (s) => !s.rows.length && !s.cols.length && !s.value && !s.filters.length,\n\
@@ -61482,6 +61274,8 @@ window.StageTransform = {\n\
       filters: [...s.filters],\n\
       excluded: Object.fromEntries(Object.entries(s.excluded || {}).map(([k, v]) => [k, [...v]])),\n\
       ranges: Object.fromEntries(Object.entries(s.ranges || {}).map(([k, v]) => [k, { ...v }])),\n\
+      only: Object.fromEntries(Object.entries(s.only || {}).map(([k, v]) => [k, [...v]])),\n\
+      text: { ...s.text },\n\
     }),\n\
     place(s, field, zone, isNum = false) {\n\
       const n = PivotFields.copy(s);\n\
@@ -61507,10 +61301,6 @@ window.StageTransform = {\n\
       n.rows = n.rows.filter(x => x !== field);\n\
       n.cols = n.cols.filter(x => x !== field);\n\
       if (n.value === field) n.value = null;\n\
-      if (!n.rows.includes(field) && !n.cols.includes(field) && n.value !== field && !n.filters.includes(field)) {\n\
-        delete n.excluded[field];\n\
-        delete n.ranges[field];\n\
-      }\n\
       return n;\n\
     },\n\
  \n\
@@ -61543,12 +61333,34 @@ window.StageTransform = {\n\
       else n.ranges[field] = cur;\n\
       return n;\n\
     },\n\
+ \n\
+    setOnly(s, field, values) {\n\
+      const n = PivotFields.copy(s);\n\
+      delete n.excluded[field];\n\
+      if (values?.length) n.only[field] = [...new Set(values.map((v) => String(v ?? '')))];\n\
+      else delete n.only[field];\n\
+      return n;\n\
+    },\n\
+    setText(s, field, want) {\n\
+      const n = PivotFields.copy(s);\n\
+      if (want) n.text[field] = String(want); else delete n.text[field];\n\
+      return n;\n\
+    },\n\
+    unfilter(s, field = null) {\n\
+      const n = PivotFields.copy(s);\n\
+      for (const k of ['excluded', 'ranges', 'only', 'text']) { if (field == null) n[k] = {}; else delete n[k][field]; }\n\
+      return n;\n\
+    },\n\
     isFiltered(s, field) {\n\
+      if (s.only?.[field]?.length || s.text?.[field]) return true;\n\
       if (s.excluded?.[field]?.length) return true;\n\
       const g = s.ranges?.[field];\n\
       return !!(g && (g.lo != null || g.hi != null));\n\
     },\n\
     filterBadge(s, field, allValues = []) {\n\
+      const only = s.only?.[field];\n\
+      if (only?.length) return only.length > 1 ? String(only.length) : only[0] || '(blank)';\n\
+      if (s.text?.[field]) return '“' + s.text[field] + '”';\n\
       const g = s.ranges?.[field];\n\
       if (g && (g.lo != null || g.hi != null)) {\n\
         return (g.lo != null ? '≥' + g.lo : '') + (g.lo != null && g.hi != null ? ' ' : '') + (g.hi != null ? '≤' + g.hi : '');\n\
@@ -61562,10 +61374,14 @@ window.StageTransform = {\n\
     keep(s, rows) {\n\
       const exKeys = Object.keys(s.excluded || {}).filter((f) => s.excluded[f]?.length);\n\
       const rangeKeys = Object.keys(s.ranges || {}).filter((f) => s.ranges[f] && (s.ranges[f].lo != null || s.ranges[f].hi != null));\n\
-      if (!exKeys.length && !rangeKeys.length) return rows;\n\
+      const only = Object.entries(s.only || {}).filter(([, v]) => v?.length).map(([f, v]) => [f, new Set(v.map((x) => x.trim()))]);\n\
+      const text = Object.entries(s.text || {}).filter(([, v]) => v).map(([f, v]) => [f, v.toLowerCase()]);\n\
+      if (!exKeys.length && !rangeKeys.length && !only.length && !text.length) return rows;\n\
       const exSets = Object.fromEntries(exKeys.map((f) => [f, new Set(s.excluded[f])]));\n\
       const parseNum = window.TableStats?.parseNum || ((v) => { const n = Number(v); return Number.isFinite(n) ? n : null; });\n\
       return rows.filter((r) => {\n\
+        if (!only.every(([f, set]) => set.has(String(r[f] ?? '').trim()))) return false;\n\
+        if (!text.every(([f, want]) => String(r[f] ?? '').toLowerCase().includes(want))) return false;\n\
         if (!exKeys.every((f) => !exSets[f].has(String(r[f] ?? '')))) return false;\n\
         if (!rangeKeys.every((f) => {\n\
           const g = s.ranges[f], v = parseNum(r[f]);\n\
@@ -61586,11 +61402,7 @@ window.StageTransform = {\n\
     mount(container, { rows = [], columns = null, name = 'data.csv', opts = {} } = {}) {\n\
       const profile = window.TableStats.profile(rows, { ...opts, columns });\n\
       const columnTitle = field => profile.columns.find(c => c.name === field)?.title ?? field;\n\
-      let activeView = 'data';\n\
       let hideEmptyCols = false;\n\
-      let colSearch = '';\n\
-      let colSort = 'index';\n\
-      let colTypeFilter = 'all';\n\
       let selectedColName = profile.columns[0]?.name || null;\n\
 \n\
  \n\
@@ -61599,9 +61411,9 @@ window.StageTransform = {\n\
 \n\
 \n\
       const header = h('div', { class: 'shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-base-300 bg-base-200/60 select-none' });\n\
-      const navGroup = h('div', { role: 'tablist', class: 'tabs tabs-box tabs-xs' });\n\
-      const actionGroup = h('div', { class: 'flex items-center gap-1' });\n\
-      header.append(navGroup, actionGroup);\n\
+      const colStrip = h('div', { class: 'flex-1 min-w-0 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] -my-1 py-1', 'data-pane': 'strip' });\n\
+      const actionGroup = h('div', { class: 'shrink-0 flex items-center gap-1' });\n\
+      header.append(colStrip, actionGroup);\n\
       root.append(header);\n\
 \n\
 \n\
@@ -61609,76 +61421,9 @@ window.StageTransform = {\n\
       root.append(stage);\n\
 \n\
       const dataStage = h('div', { class: 'absolute inset-0 flex flex-col' });\n\
-      const columnsStage = h('div', { class: 'absolute inset-0 flex flex-col overflow-hidden hidden' });\n\
-      const pivotStage = h('div', { class: 'absolute inset-0 flex flex-col overflow-hidden hidden' });\n\
-      stage.append(dataStage, columnsStage, pivotStage);\n\
+      stage.append(dataStage);\n\
 \n\
- \n\
-      const tabData = h('button', {\n\
-        role: 'tab',\n\
-        type: 'button',\n\
-        class: 'tab tab-active gap-1.5 font-medium',\n\
-        onClick: () => setView('data'),\n\
-      }, h('i', { class: 'ph ph-table text-xs' }),\n\
-         h('span', { text: 'Data' }),\n\
-         h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.rowCount.toLocaleString()})` }));\n\
-\n\
-\n\
- \n\
-      const seq = ++mountSeq;\n\
-      const tabScope = `tabx-${seq}-tab`, colScope = `tabx-${seq}-col`;\n\
-      const dockBtn = h('button', {\n\
-        type: 'button',\n\
-        class: 'btn btn-ghost btn-xs btn-square -mr-1.5 size-5 min-h-5 text-base-content/60 hover:text-primary cursor-pointer',\n\
-        'aria-label': 'Dock Columns beside the table',\n\
-        'data-title-tip': 'Dock beside the table',\n\
-        onClick: (e) => { e.stopPropagation(); dockColumns(true); },\n\
-      }, h('i', { class: 'ph ph-sidebar-simple text-xs' }));\n\
-      const tabCols = h('div', {\n\
-        role: 'tab',\n\
-        tabindex: '0',\n\
-        class: 'tab gap-1.5 font-medium select-none',\n\
-        'data-pill-drag': 'columns', 'data-pill-from': 'tabs', 'data-pill-scope': tabScope,\n\
-        onClick: () => setView('columns'),\n\
-        onKeydown: (e) => { if (e.target === tabCols && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setView('columns'); } },\n\
-      }, h('i', { class: 'ph ph-columns text-xs' }),\n\
-         h('span', { text: 'Columns' }),\n\
-         h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.colCount})` }),\n\
-         dockBtn);\n\
-\n\
-      const tabPivot = h('button', {\n\
-        role: 'tab',\n\
-        type: 'button',\n\
-        class: 'tab gap-1.5 font-medium',\n\
-        onClick: () => setView('pivot'),\n\
-      }, h('i', { class: 'ph ph-square-split-horizontal text-xs' }),\n\
-         h('span', { text: 'Pivot' }));\n\
-\n\
-      navGroup.append(tabData, tabCols, tabPivot);\n\
- \n\
-      navGroup.setAttribute('data-pill-zone', 'tabs');\n\
-      navGroup.setAttribute('data-pill-scope', tabScope);\n\
-      navGroup.classList.add('data-[pill-armed]:outline-2', 'data-[pill-armed]:outline-dashed', 'data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)]', 'data-[pill-over]:outline-solid', 'data-[pill-over]:outline-[var(--color-primary)]');\n\
-\n\
-      function setView(view) {\n\
-        activeView = view;\n\
-\n\
-        tabData.classList.toggle('tab-active', view === 'data');\n\
-        tabCols.classList.toggle('tab-active', view === 'columns');\n\
-        tabPivot.classList.toggle('tab-active', view === 'pivot');\n\
-\n\
-        dataStage.classList.toggle('hidden', view !== 'data');\n\
-        columnsStage.classList.toggle('hidden', view !== 'columns');\n\
-        pivotStage.classList.toggle('hidden', view !== 'pivot');\n\
-\n\
-        dockBtn.classList.toggle('hidden', narrow || view !== 'columns');\n\
-        renderHeaderActions();\n\
-        if (view === 'columns') renderColumnsView();\n\
-        else if (view === 'pivot') renderPivotView();\n\
-        else if (view === 'data' && tabulatorInstance) {\n\
-          requestAnimationFrame(() => tabulatorInstance?.redraw(true));\n\
-        }\n\
-      }\n\
+      const colScope = `tabx-${++mountSeq}-col`;\n\
 \n\
 \n\
  \n\
@@ -61694,11 +61439,9 @@ window.StageTransform = {\n\
       const tableWrap = h('div', { class: 'flex-1 min-w-0 min-h-0' });\n\
       const tableTarget = h('div', { class: 'h-full w-full' });\n\
       tableWrap.append(tableTarget);\n\
-      const dockZone = h('div', { class: `${EDGE} inset-y-0 left-0 w-28 flex-col`, 'data-pill-zone': 'dock', 'data-pill-scope': tabScope },\n\
-        h('i', { class: 'ph ph-sidebar-simple text-xl' }), h('span', { text: 'Dock' }));\n\
       const openZone = h('div', { class: `${EDGE} inset-x-0 bottom-0 h-16`, 'data-pill-zone': 'open', 'data-pill-scope': colScope },\n\
         h('i', { class: 'ph ph-rows text-xl' }), h('span', { text: 'Pivot by this' }));\n\
-      mainRow.append(sidePane, sideSplit, tableWrap, dockZone, openZone);\n\
+      mainRow.append(tableWrap, openZone);\n\
       const pivotSplit = h('div', { class: 'hidden shrink-0' });\n\
       const pivotHandle = h('div', { class: 'w-full h-2' });\n\
       pivotSplit.append(pivotHandle);\n\
@@ -61708,21 +61451,14 @@ window.StageTransform = {\n\
       const rowHandle = h('div', { class: 'w-full h-2' });\n\
       rowSplit.append(rowHandle);\n\
       const rowPane = h('div', { class: 'hidden shrink-0 min-h-28 border-t border-base-300 bg-base-100', 'data-pane': 'row' });\n\
-      dataStage.append(mainRow, rowSplit, rowPane, pivotSplit, pivotPane);\n\
+      const lowBar = h('div', { class: 'hidden shrink-0 items-center gap-2 px-2 min-h-9 py-0.5 border-t border-base-300 bg-base-200/60 text-xs select-none' });\n\
+      const work = h('div', { class: 'flex-1 min-w-0 min-h-0 flex flex-col' });\n\
+      work.append(mainRow, rowSplit, pivotSplit, lowBar, rowPane, pivotPane);\n\
+      dataStage.append(sidePane, sideSplit, work);\n\
+      dataStage.classList.remove('flex-col');\n\
 \n\
       let tabulatorInstance = null;\n\
- \n\
- \n\
-      let headerFiltersVisible = !(rows.length < (opts.filtersFrom || 0) && !opts.filter?.find);\n\
       const emptyColNames = profile.columns.filter(c => c.type === 'empty').map(c => c.name);\n\
- \n\
- \n\
-      const tapped = new Map();\n\
-      const headerMatch = (field) => (want, v) => {\n\
-        const has = String(v ?? '');\n\
-        return tapped.get(field) === want ? has.trim() === want : has.toLowerCase().includes(String(want).toLowerCase());\n\
-      };\n\
-\n\
       if (typeof Tabulator !== 'undefined') {\n\
         try {\n\
           const config = {\n\
@@ -61731,13 +61467,9 @@ window.StageTransform = {\n\
 \n\
 \n\
             columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
-              ...(headerFiltersVisible && { minWidth: 68 }), ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
-              headerFilter: 'input', headerFilterPlaceholder: 'Filter', headerFilterFunc: headerMatch(c.field),\n\
+              ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
             })),\n\
             nestedFieldSeparator: false,\n\
-            ...(opts.filter?.col && opts.filter?.find ? {\n\
-              initialHeaderFilter: [{ field: String(opts.filter.col), value: String(opts.filter.find) }],\n\
-            } : {}),\n\
             layout: 'fitData',\n\
             height: '100%',\n\
           };\n\
@@ -61746,14 +61478,11 @@ window.StageTransform = {\n\
           tabulatorInstance = window.rowMenu?.grid\n\
             ? window.rowMenu.grid(tableTarget, config, {\n\
                 noun: 'row', deck: { title: name },\n\
- \n\
- \n\
-                filters: { on: () => headerFiltersVisible, set: (on) => setHeaderFilters(on) },\n\
               })\n\
             : new Tabulator(tableTarget, config);\n\
           tableTarget.__tabulator = tabulatorInstance;\n\
           tableTarget.tabulator = tabulatorInstance;\n\
-          if (!headerFiltersVisible) tabulatorInstance.on?.('tableBuilt', () => setHeaderFilters(headerFiltersVisible));\n\
+          tabulatorInstance.on?.('tableBuilt', applyFilters);\n\
         } catch (e) {\n\
           tableTarget.innerHTML = `<div class=\"p-4 text-error font-mono text-xs\">Error building table: ${esc(e.message)}</div>`;\n\
         }\n\
@@ -61774,29 +61503,28 @@ window.StageTransform = {\n\
         renderHeaderActions();\n\
       }\n\
 \n\
-\n\
-      function setHeaderFilters(on) {\n\
-        headerFiltersVisible = on;\n\
-        if (tabulatorInstance) {\n\
-          if (window.rowMenu?.showFilters) window.rowMenu.showFilters(tabulatorInstance, on);\n\
-          else {\n\
-            tableTarget.querySelectorAll('.tabulator-header-filter').forEach(el => { el.style.display = on ? '' : 'none'; });\n\
-            tabulatorInstance.redraw(true);\n\
-          }\n\
-        }\n\
-        renderHeaderActions();\n\
-      }\n\
-\n\
-      function filterByColumnValue(colName, value) {\n\
-        if (!tabulatorInstance) return;\n\
-        setView('data');\n\
-\n\
  \n\
-        if (!headerFiltersVisible) setHeaderFilters(true);\n\
-        tabulatorInstance.clearFilter(true);\n\
-        tapped.clear();\n\
-        tapped.set(colName, value);\n\
-        tabulatorInstance.setHeaderFilterValue(colName, value);\n\
+\n\
+      let keptRows = rows;\n\
+      function applyFilters() {\n\
+        keptRows = PivotFields.keep(pv, rows);\n\
+        const kept = keptRows === rows ? null : new Set(keptRows);\n\
+        try {\n\
+          if (kept || drill) tabulatorInstance.setFilter((d) => (!kept || kept.has(d)) && (!drill || drill.test(d)));\n\
+          else tabulatorInstance.clearFilter();\n\
+        } catch {}\n\
+      }\n\
+      function setFilters(next) {\n\
+        pv = next; drill = null;\n\
+        applyFilters();\n\
+        renderStrip(); renderColumnList(); renderHeaderActions();\n\
+        const pill = colCardField && [...colStrip.children].find((e) => e.dataset.colPill === colCardField);\n\
+        if (pill) colStrip.scrollLeft = Math.min(pill.offsetLeft - colStrip.offsetLeft, Math.max(colStrip.scrollLeft, pill.offsetLeft - colStrip.offsetLeft + pill.offsetWidth - colStrip.clientWidth));\n\
+        renderLowBar(pivotOpen());\n\
+        if (pivotOpen()) renderPivotPane();\n\
+      }\n\
+      function filterByColumnValue(colName, value) {\n\
+        setFilters(PivotFields.setOnly(PivotFields.unfilter(pv, colName), colName, [value]));\n\
       }\n\
 \n\
 \n\
@@ -61807,7 +61535,7 @@ window.StageTransform = {\n\
 \n\
         const btnRecords = h('button', {\n\
           type: 'button',\n\
-          class: 'btn btn-xs btn-ghost gap-1 px-1.5 font-normal text-base-content/80 hover:text-base-content',\n\
+          class: 'shrink-0 btn btn-xs btn-ghost gap-1 px-1.5 font-normal text-base-content/80 hover:text-base-content',\n\
           'data-title-tip': `Browse ${profile.rowCount.toLocaleString()} rows as cards`,\n\
           'aria-label': `Browse ${profile.rowCount.toLocaleString()} rows as cards`,\n\
           onClick: async () => {\n\
@@ -61822,7 +61550,17 @@ window.StageTransform = {\n\
           },\n\
         }, h('i', { class: 'ph ph-cards-three text-sm' }),\n\
            h('span', { class: 'tabular-nums max-sm:hidden', text: window.plural(profile.rowCount, 'row') }));\n\
-        if (activeView !== 'data' || !rowOpen()) actionGroup.append(btnRecords);\n\
+        if (keptRows.length < rows.length) actionGroup.append(h('button', {\n\
+          type: 'button', 'data-clear-filters': '', 'aria-label': 'Clear every filter', 'data-title-tip': 'Clear every filter',\n\
+          class: 'shrink-0 flex items-center gap-1 rounded-full bg-primary/15 text-primary px-2 py-0.5 pointer-coarse:py-1 text-xs tabular-nums cursor-pointer hover:bg-primary/25',\n\
+          onClick: () => { setFilters(PivotFields.unfilter(pv)); closeColCard(); if (docked()) renderSide(); },\n\
+        }, `${keptRows.length.toLocaleString()}/${rows.length.toLocaleString()}`, h('i', { class: 'ph ph-x' })));\n\
+        else if (!rowOpen()) actionGroup.append(btnRecords);\n\
+\n\
+        if (!narrow && !docked()) actionGroup.append(h('button', {\n\
+          type: 'button', class: 'btn btn-xs btn-ghost btn-square cursor-pointer hover:text-primary',\n\
+          'aria-label': 'Columns as a list beside the table', 'data-title-tip': 'List beside the table', onClick: () => dockColumns(true),\n\
+        }, h('i', { class: 'ph ph-sidebar-simple text-sm' })));\n\
 \n\
  \n\
         const menuDetails = h('details', { class: 'dropdown dropdown-end', 'data-auto-close': '' });\n\
@@ -61833,21 +61571,6 @@ window.StageTransform = {\n\
         }, h('i', { class: 'ph ph-dots-three-vertical text-sm' }));\n\
 \n\
         const menuList = h('ul', { class: 'dropdown-content z-30 menu p-1.5 shadow-lg bg-base-200 rounded-box w-52 text-xs border border-base-300 mt-1' });\n\
-\n\
- \n\
-\n\
-        menuList.append(h('li', {},\n\
-          h('a', {\n\
-            class: 'flex items-center gap-2',\n\
-            onClick: () => {\n\
-              menuDetails.removeAttribute('open');\n\
-              setHeaderFilters(!headerFiltersVisible);\n\
-            },\n\
-          },\n\
-            h('i', { class: `ph ${headerFiltersVisible ? 'ph-funnel-x' : 'ph-funnel'}` }),\n\
-            h('span', { text: headerFiltersVisible ? 'Hide header filters' : 'Show header filters' })\n\
-          )\n\
-        ));\n\
 \n\
         if (rowKits && tall && rows.length > 0) menuList.append(h('li', {},\n\
           h('a', {\n\
@@ -61943,320 +61666,31 @@ window.StageTransform = {\n\
       }\n\
 \n\
 \n\
-      function renderColumnsView() {\n\
-        columnsStage.replaceChildren();\n\
+      function histogram(st) {\n\
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');\n\
+        svg.setAttribute('viewBox', '0 0 198 48');\n\
+        svg.setAttribute('preserveAspectRatio', 'none');\n\
+        svg.setAttribute('class', 'w-full h-10 block');\n\
 \n\
- \n\
+        const binW = 18;\n\
+        const gap = 2;\n\
+        st.bins.forEach((b, i) => {\n\
+          const hVal = Math.max(2, Math.round(b.pct * 40));\n\
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');\n\
+          rect.setAttribute('x', String(i * (binW + gap)));\n\
+          rect.setAttribute('y', String(44 - hVal));\n\
+          rect.setAttribute('width', String(binW));\n\
+          rect.setAttribute('height', String(hVal));\n\
+          rect.setAttribute('rx', '1');\n\
+          rect.setAttribute('fill', 'currentColor');\n\
+          rect.setAttribute('class', b.count > 0 ? 'text-primary opacity-70 hover:opacity-100' : 'text-base-300 opacity-40');\n\
 \n\
-        const topBar = h('div', { class: 'shrink-0 flex flex-col gap-1.5 px-3 py-2 border-b border-base-300 bg-base-100 text-xs' });\n\
-\n\
-        const infoLine = h('div', { class: 'flex items-center gap-3' },\n\
-          h('div', { class: 'flex-1 min-w-0 font-mono text-base-content/70 truncate' },\n\
-            h('span', { class: 'font-semibold text-base-content', text: `${profile.rowCount.toLocaleString()} rows` }),\n\
-            h('span', { class: 'opacity-40 mx-1.5', text: '·' }),\n\
-            h('span', { text: `${profile.colCount} columns` }),\n\
-            profile.typeCounts.empty ? h('span', { class: 'text-warning/80 ml-1', text: `(${profile.typeCounts.empty} empty)` }) : null,\n\
-            h('span', { class: 'opacity-40 mx-1.5', text: '·' }),\n\
-            h('span', { text: `${fmtPct(profile.fillRate)} filled` })\n\
-          )\n\
-        );\n\
-\n\
-        if (profile.colCount > 20) {\n\
-          infoLine.append(h('input', {\n\
-            type: 'search',\n\
-            placeholder: 'Column name',\n\
-            value: colSearch,\n\
-            class: 'input input-xs input-bordered w-28 sm:w-40 shrink-0 font-mono text-xs',\n\
-            onInput: (e) => { colSearch = e.target.value.toLowerCase(); updateSplitView(); },\n\
-          }));\n\
-        }\n\
-        topBar.append(infoLine);\n\
-\n\
-        function pillRow(label, options, current, pick) {\n\
-          const pills = options.map(o => h('button', {\n\
-            type: 'button',\n\
-            class: 'btn btn-xs rounded-full shrink-0 gap-1 font-mono font-normal text-xs',\n\
-            onClick: () => { pick(o.value); paint(o.value); updateSplitView(); },\n\
-          },\n\
-            h('span', { text: o.text }),\n\
-            o.count == null ? null : h('span', { class: 'opacity-60', text: String(o.count) })\n\
-          ));\n\
-          const paint = (value) => pills.forEach((b, i) => {\n\
-            const on = options[i].value === value;\n\
-            b.classList.toggle('btn-primary', on);\n\
-            b.classList.toggle('btn-ghost', !on);\n\
-            b.classList.toggle('bg-base-200', !on);\n\
-          });\n\
-          paint(current);\n\
-          return h('div', { class: 'flex items-center gap-1.5 overflow-x-auto' },\n\
-            h('span', { class: 'shrink-0 w-12 text-base-content/50', text: label }),\n\
-            ...pills\n\
-          );\n\
-        }\n\
-\n\
- \n\
-        const TYPES = [['categorical', 'Categorical'], ['text', 'Text'], ['numeric', 'Numeric'], ['temporal', 'Date/Year'], ['empty', 'Empty']]\n\
-          .filter(([k]) => profile.typeCounts[k]);\n\
-        if (TYPES.length > 1) {\n\
-          topBar.append(pillRow('Type',\n\
-            [{ value: 'all', text: 'All', count: profile.colCount },\n\
-             ...TYPES.map(([k, text]) => ({ value: k, text, count: profile.typeCounts[k] }))],\n\
-            colTypeFilter, v => { colTypeFilter = v; }));\n\
-        }\n\
-\n\
-\n\
-        topBar.append(pillRow('Order',\n\
-          [{ value: 'index', text: 'Original' }, { value: 'name', text: 'Name' },\n\
-           { value: 'missing', text: 'Filled' }, { value: 'cardinality', text: 'Distinct' }],\n\
-          colSort, v => { colSort = v; }));\n\
-\n\
-        columnsStage.append(topBar);\n\
-\n\
-\n\
-        const split = h('div', { class: 'flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden' });\n\
-        columnsStage.append(split);\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-        const listPane = h('div', { class: 'max-md:shrink-0 max-md:max-h-[45%] md:flex-1 min-h-0 overflow-y-auto bg-base-100 border-b md:border-b-0 md:border-r border-base-300' });\n\
- \n\
-        const detailPane = h('div', { class: 'max-md:flex-1 w-full md:w-80 lg:w-96 md:shrink-0 min-h-0 overflow-y-auto bg-base-200/40 p-3.5' });\n\
-        split.append(listPane, detailPane);\n\
-\n\
-        function updateSplitView() {\n\
-          listPane.replaceChildren();\n\
-\n\
-          let cols = profile.columns.slice();\n\
-          if (colTypeFilter !== 'all') cols = cols.filter(c => c.type === colTypeFilter);\n\
-          if (colSearch) cols = cols.filter(c => c.title.toLowerCase().includes(colSearch));\n\
-\n\
-          if (colSort === 'name') cols.sort((a, b) => a.title.localeCompare(b.title));\n\
-          else if (colSort === 'missing') cols.sort((a, b) => a.fillRate - b.fillRate || a.index - b.index);\n\
-          else if (colSort === 'cardinality') cols.sort((a, b) => b.distinctCount - a.distinctCount || a.index - b.index);\n\
-          else cols.sort((a, b) => a.index - b.index);\n\
-\n\
-          if (!cols.some(c => c.name === selectedColName)) {\n\
-            selectedColName = cols[0]?.name || null;\n\
-          }\n\
-\n\
-          if (!cols.length) {\n\
-            listPane.append(h('div', { class: 'p-8 text-center text-xs text-base-content/40 italic' }, 'No columns match this filter.'));\n\
-            detailPane.replaceChildren(h('div', { class: 'p-6 text-center text-xs text-base-content/40 italic' }, 'No column selected.'));\n\
-            return;\n\
-          }\n\
-\n\
-\n\
-\n\
- \n\
-          const tbl = h('table', { class: 'table table-xs table-pin-rows table-fixed w-full font-sans' });\n\
-          const thead = h('thead', {},\n\
-            h('tr', { class: 'bg-base-200 text-xs' },\n\
-              h('th', { class: 'hidden sm:table-cell w-8 text-base-content/40 font-mono text-[10px]' }, '#'),\n\
-              h('th', { class: 'w-28 sm:w-40' }, 'Column'),\n\
-              h('th', { class: 'hidden sm:table-cell w-32' }, 'Type'),\n\
-              h('th', { class: 'w-[4.5rem] sm:w-32' }, 'Filled'),\n\
-              h('th', { class: 'w-[4.5rem] sm:w-20 text-right' }, 'Distinct'),\n\
-              h('th', {}, 'Summary')\n\
-            )\n\
-          );\n\
-          tbl.append(thead);\n\
-\n\
-          const tbody = h('tbody', {});\n\
-          for (const col of cols) {\n\
-            const isSelected = col.name === selectedColName;\n\
-\n\
- \n\
-            let summaryNode;\n\
-            if (col.type === 'empty') {\n\
-              summaryNode = h('span', { class: 'opacity-40 italic text-xs' }, '100% blank');\n\
-            } else if (col.type === 'numeric' && col.numStats) {\n\
-              summaryNode = h('span', { class: 'block truncate font-mono text-xs text-base-content/70' },\n\
-                `${fmtNum(col.numStats.min)} · Med ${fmtNum(col.numStats.median)} · ${fmtNum(col.numStats.max)} (Sum: ${fmtNum(col.numStats.sum)})`\n\
-              );\n\
-            } else if (col.topValues.length) {\n\
- \n\
-\n\
- \n\
-\n\
-              const unique = col.distinctCount === col.filled;\n\
-              const chips = col.topValues.slice(0, 3).map(tv =>\n\
-                h('span', { class: 'inline-flex min-w-0 max-w-full sm:max-w-[16rem] rounded border border-base-300 bg-base-200 px-1.5 font-mono' },\n\
-                  h('span', { class: 'truncate', text: tv.value }),\n\
-                  unique ? null : h('span', { class: 'shrink-0 text-base-content/50', text: `: ${tv.count}` })\n\
-                )\n\
-              );\n\
-              summaryNode = h('div', { class: 'flex flex-wrap gap-1 max-h-[1.125rem] overflow-hidden text-xs' }, ...chips);\n\
-            } else {\n\
-              summaryNode = h('span', { class: 'font-mono text-xs text-base-content/50' }, `${col.filled} values`);\n\
-            }\n\
-\n\
-            const tr = h('tr', {\n\
-              class: `cursor-pointer transition-colors ${isSelected ? 'bg-primary/15 font-semibold text-primary' : 'hover:bg-base-200/50'}`,\n\
-              onClick: () => {\n\
-                selectedColName = col.name;\n\
-                updateSplitView();\n\
-              },\n\
-            },\n\
-              h('td', { class: 'hidden sm:table-cell font-mono text-[10px] opacity-50', text: String(col.index + 1) }),\n\
-              h('td', { class: 'font-mono text-xs font-semibold' },\n\
- \n\
-                h('div', { class: 'flex items-center gap-1 min-w-0' },\n\
-                  h('i', { class: `ph ${col.icon} sm:hidden shrink-0 ${col.color}` }),\n\
-                  h('span', { class: 'truncate', 'data-title-tip': col.title, text: col.title })\n\
-                )\n\
-              ),\n\
-              h('td', { class: 'hidden sm:table-cell' },\n\
-                h('span', { class: `badge badge-xs font-mono text-[10px] uppercase gap-1 ${col.color}` },\n\
-                  h('i', { class: `ph ${col.icon} text-[10px]` }),\n\
-                  h('span', { text: col.type })\n\
-                )\n\
-              ),\n\
-              h('td', {},\n\
-                h('div', { class: 'flex items-center gap-1.5 font-mono text-xs' },\n\
-                  h('div', { class: 'hidden sm:flex w-12 h-1.5 bg-base-300 rounded-full overflow-hidden shrink-0' },\n\
-                    h('div', { class: `h-full ${col.fillRate === 1 ? 'bg-success' : 'bg-primary'}`, style: `width: ${col.fillRate * 100}%` })\n\
-                  ),\n\
-                  h('span', { text: fmtPct(col.fillRate) }),\n\
-                  col.nulls > 0 ? h('span', { class: 'text-warning/80', text: `(${col.nulls})` }) : null\n\
-                )\n\
-              ),\n\
-              h('td', { class: 'text-right font-mono text-xs text-base-content/70', text: fmtDistinct(col) }),\n\
-              h('td', { class: 'align-middle' }, summaryNode)\n\
-            );\n\
-            tbody.append(tr);\n\
-          }\n\
-\n\
-          tbl.append(tbody);\n\
-          listPane.append(tbl);\n\
-\n\
-          renderInspector(cols.find(c => c.name === selectedColName) || cols[0]);\n\
-        }\n\
-\n\
- \n\
-        function renderInspector(col) {\n\
-          detailPane.replaceChildren();\n\
-          if (!col) return;\n\
-\n\
-          const panel = h('div', { class: 'flex flex-col gap-3 font-sans' });\n\
-\n\
-\n\
-          const hd = h('div', { class: 'flex items-start justify-between gap-2 pb-2 border-b border-base-300' },\n\
-            h('div', { class: 'min-w-0 flex-1' },\n\
-              h('div', { class: 'text-[10px] font-mono text-base-content/40', text: `Column #${col.index + 1}` }),\n\
-              h('h3', { class: 'font-mono text-sm font-bold truncate text-base-content', 'data-title-tip': col.title, text: col.title })\n\
-            ),\n\
-            h('span', { class: `badge badge-sm font-mono text-[10px] uppercase gap-1 shrink-0 ${col.color}` },\n\
-              h('i', { class: `ph ${col.icon}` }),\n\
-              h('span', { text: col.type })\n\
-            )\n\
-          );\n\
-          panel.append(hd);\n\
-\n\
- \n\
-          const qBox = h('div', { class: 'p-2 rounded bg-base-100 border border-base-300 text-xs font-mono flex flex-col gap-1' },\n\
-            h('div', { class: 'flex justify-between text-[11px] text-base-content/70' },\n\
-              h('span', { text: `${col.filled.toLocaleString()} filled (${fmtPct(col.fillRate)})` }),\n\
-              h('span', { class: col.nulls > 0 ? 'text-warning' : 'text-success', text: col.nulls > 0 ? `${col.nulls.toLocaleString()} null` : '0 null' })\n\
-            ),\n\
-            h('div', { class: 'w-full h-1.5 bg-base-300 rounded-full overflow-hidden flex' },\n\
-              h('div', { class: `h-full ${col.fillRate === 1 ? 'bg-success' : 'bg-primary'}`, style: `width: ${col.fillRate * 100}%` })\n\
-            )\n\
-          );\n\
-          panel.append(qBox);\n\
-\n\
- \n\
-          if (col.type === 'numeric' && col.numStats) {\n\
-            const st = col.numStats;\n\
-\n\
-\n\
-            const numGrid = h('div', { class: 'grid grid-cols-2 gap-1.5 text-xs font-mono p-2 rounded bg-base-100 border border-base-300' },\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Minimum'), h('span', { class: 'font-semibold', text: fmtNum(st.min) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Maximum'), h('span', { class: 'font-semibold', text: fmtNum(st.max) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Median'), h('span', { class: 'font-semibold', text: fmtNum(st.median) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Mean'), h('span', { class: 'font-semibold', text: fmtNum(st.mean) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Total Sum'), h('span', { class: 'font-semibold text-primary', text: fmtNum(st.sum) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Zeros / Negatives'), h('span', { text: `${st.zeros} / ${st.negatives}` }))\n\
-            );\n\
-            panel.append(numGrid);\n\
-\n\
-\n\
-            const histHeader = h('div', { class: 'text-[11px] font-mono text-base-content/70 mt-1' }, 'Distribution (10 bins):');\n\
-            panel.append(histHeader);\n\
-\n\
-            const histWrap = h('div', { class: 'p-2 rounded bg-base-100 border border-base-300', 'data-diagram': 'viewer-tabular-histogram' });\n\
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');\n\
-            svg.setAttribute('viewBox', '0 0 200 48');\n\
-            svg.setAttribute('class', 'w-full h-12 block');\n\
-\n\
-            const binW = 18;\n\
-            const gap = 2;\n\
-            st.bins.forEach((b, i) => {\n\
-              const hVal = Math.max(2, Math.round(b.pct * 40));\n\
-              const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');\n\
-              rect.setAttribute('x', String(i * (binW + gap)));\n\
-              rect.setAttribute('y', String(44 - hVal));\n\
-              rect.setAttribute('width', String(binW));\n\
-              rect.setAttribute('height', String(hVal));\n\
-              rect.setAttribute('rx', '1');\n\
-              rect.setAttribute('fill', 'currentColor');\n\
-              rect.setAttribute('class', b.count > 0 ? 'text-primary opacity-70 hover:opacity-100 transition-opacity cursor-pointer' : 'text-base-300 opacity-40');\n\
-\n\
-              const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');\n\
-              title.textContent = `${fmtNum(b.from)} to ${fmtNum(b.to)}: ${b.count} rows`;\n\
-              rect.append(title);\n\
-              svg.append(rect);\n\
-            });\n\
-            histWrap.append(svg);\n\
-\n\
-            const histFoot = h('div', { class: 'flex justify-between text-[10px] font-mono text-base-content/50 mt-1' },\n\
-              h('span', { text: fmtNum(st.min) }),\n\
-              h('span', { text: fmtNum(st.max) })\n\
-            );\n\
-            histWrap.append(histFoot);\n\
-            panel.append(histWrap);\n\
-          }\n\
-\n\
- \n\
-          if (col.topValues && col.topValues.length && col.type !== 'empty') {\n\
-            const freqTitle = h('div', { class: 'flex items-center justify-between text-[11px] font-mono text-base-content/70 mt-1' },\n\
-              h('span', { text: `Values (${fmtDistinct(col)} distinct):` }),\n\
-              h('span', { class: 'text-[10px] opacity-60', text: 'Tap to filter' })\n\
-            );\n\
-            panel.append(freqTitle);\n\
-\n\
-            const valList = h('div', { class: 'rounded border border-base-300 bg-base-100 max-h-60 overflow-y-auto' });\n\
-            for (const tv of col.topValues) {\n\
-              const row = h('div', {\n\
-                class: 'px-2.5 py-1.5 flex items-start justify-between gap-2 text-xs hover:bg-base-200/60 cursor-pointer transition-colors border-b border-base-200 last:border-b-0',\n\
-                'data-title-tip': `Filter Data view by ${col.title} = \"${tv.value}\"`,\n\
-                onClick: () => filterByColumnValue(col.name, tv.value),\n\
-              },\n\
-                h('span', { class: 'font-mono text-xs min-w-0 break-words line-clamp-2 text-base-content', text: tv.value }),\n\
-                h('div', { class: 'flex items-center gap-1.5 shrink-0 font-mono text-[11px] text-base-content/60' },\n\
-                  h('span', { text: tv.count.toLocaleString() }),\n\
-                  h('span', { class: 'opacity-50 text-[10px]', text: `(${fmtPct(tv.pct)})` }),\n\
-                  h('i', { class: 'ph ph-funnel-simple text-xs opacity-50 hover:opacity-100 hover:text-primary' })\n\
-                )\n\
-              );\n\
-              valList.append(row);\n\
-            }\n\
-            panel.append(valList);\n\
-          }\n\
-\n\
-          if (col.type === 'empty') {\n\
-            const empMsg = h('div', { class: 'p-4 rounded border border-base-300 bg-base-100 text-xs text-base-content/60 italic text-center' },\n\
-              `All ${profile.rowCount.toLocaleString()} rows are empty or blank in this column.`\n\
-            );\n\
-            panel.append(empMsg);\n\
-          }\n\
-\n\
-          detailPane.append(panel);\n\
-        }\n\
-\n\
-        updateSplitView();\n\
+          const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');\n\
+          title.textContent = `${fmtNum(b.from)} to ${fmtNum(b.to)}: ${b.count} rows`;\n\
+          rect.append(title);\n\
+          svg.append(rect);\n\
+        });\n\
+        return h('div', { 'data-diagram': 'viewer-tabular-histogram' }, svg);\n\
       }\n\
 \n\
 \n\
@@ -62267,96 +61701,7 @@ window.StageTransform = {\n\
  \n\
 \n\
       const P = () => window.TableStats.pivot;\n\
-      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum', pChosen = false;\n\
-\n\
-      function renderPivotView() {\n\
-        pivotStage.replaceChildren();\n\
-        if (!pChosen) {\n\
-\n\
-          pChosen = true;\n\
-          scan();\n\
-          const d = P().defaults(pScan, rows);\n\
-          pDim1 = d.dims[0] || pScan.cols[0] || '';\n\
-          pMeasure = d.measure;\n\
-          pAgg = d.agg;\n\
-          if (opts.pivot) {\n\
-            const c = PivotFields.cfg(pv);\n\
-            [pDim1 = pDim1, pDim2 = '', pAcross = ''] = [c.rows[0], c.rows[1], c.cols[0]];\n\
-            pMeasure = c.measure || '';\n\
-            pAgg = c.agg;\n\
-          }\n\
-        }\n\
-\n\
-        const cfgBar = h('div', { class: 'shrink-0 p-3 border-b border-base-300 bg-base-200/40 flex flex-wrap items-center gap-3 text-xs' });\n\
-        const selectOf = (label, currVal, options, onChange) => h('div', { class: 'flex items-center gap-1.5' },\n\
-          h('span', { class: 'font-semibold text-base-content/70', text: label }),\n\
-          h('select', {\n\
-            class: 'select select-xs select-bordered font-mono max-w-[14rem]',\n\
-            onChange: (e) => { onChange(e.target.value); renderPivotTable(); },\n\
-          }, ...options.map(opt => h('option', { value: opt.k, selected: opt.k === currVal, text: opt.l })))\n\
-        );\n\
-        const colOpts = profile.columns.filter(c => c.type !== 'empty').map(c => ({ k: c.name, l: c.title }));\n\
-        const none = (l) => [{ k: '', l }];\n\
-        const numOpts = pScan.cols.filter(c => pScan.isNum[c]).map(c => ({ k: c, l: columnTitle(c) }));\n\
-        cfgBar.append(...[\n\
-          selectOf('Rows:', pDim1, colOpts, (v) => { pDim1 = v; }),\n\
-          selectOf('then:', pDim2, [...none('(none)'), ...colOpts], (v) => { pDim2 = v; }),\n\
-          selectOf('Across:', pAcross, [...none('(none)'), ...colOpts], (v) => { pAcross = v; }),\n\
-          selectOf('Measure:', pMeasure, [...none('(count rows)'), ...numOpts], (v) => { pMeasure = v; if (!v) pAgg = 'count'; else if (pAgg === 'count') pAgg = 'sum'; renderPivotView(); }),\n\
-          pMeasure ? selectOf('Aggregate:', pAgg, [\n\
-            { k: 'sum', l: 'Sum' }, { k: 'avg', l: 'Average' }, { k: 'min', l: 'Minimum' }, { k: 'max', l: 'Maximum' },\n\
-          ], (v) => { pAgg = v; }) : null,\n\
-        ].filter(Boolean));\n\
-        const copyLabel = h('span', { text: 'Copy' });\n\
-        cfgBar.append(h('button', {\n\
-          type: 'button', class: 'btn btn-xs btn-ghost gap-1 ml-auto',\n\
-          onClick: async () => {\n\
-            const ok = await copyPivot();\n\
-            copyLabel.textContent = ok ? 'Copied' : 'Copy failed';\n\
-            setTimeout(() => { copyLabel.textContent = 'Copy'; }, 1200);\n\
-          },\n\
-        }, h('i', { class: 'ph ph-copy' }), copyLabel));\n\
-        pivotStage.append(cfgBar);\n\
-        if (seeded()) {\n\
-          const fields = [...new Set([...pv.filters, ...Object.keys(pv.excluded), ...Object.keys(pv.ranges)])];\n\
-          const over = [...pv.rows.slice(2), ...pv.cols.slice(1)].map(columnTitle);\n\
-          if (fields.length || over.length) pivotStage.append(h('div', { class: 'shrink-0 flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-base-300 text-xs' },\n\
-            ...fields.map(f => {\n\
-              const on = PivotFields.isFiltered(pv, f);\n\
-              const b = h('button', {\n\
-                type: 'button', 'data-pivot-filter': f, class: `btn btn-xs gap-1 font-mono ${on ? 'btn-soft btn-primary' : 'btn-ghost'}`,\n\
-                'aria-label': `Filter ${columnTitle(f)}`, onClick: () => openPivotFilter(b, f),\n\
-              }, h('i', { class: `${on ? 'ph-fill' : 'ph'} ph-funnel` }), columnTitle(f), on ? PivotFields.filterBadge(pv, f, allValsOf(f)) : null);\n\
-              return b;\n\
-            }),\n\
-            over.length ? h('span', { class: 'text-base-content/60', text: `Not grouped here by ${over.join(', ')}` }) : null));\n\
-        }\n\
-\n\
-        const tblWrap = h('div', { class: 'flex-1 min-h-0 overflow-auto p-4' });\n\
-        pivotStage.append(tblWrap);\n\
-\n\
-        let last = null;\n\
-        const cfgNow = () => {\n\
-          const dims = [pDim1, pDim2].filter((d, i, a) => d && a.indexOf(d) === i);\n\
-          const agg = pMeasure ? pAgg : 'count';\n\
-          return { rows: dims, cols: pAcross && !dims.includes(pAcross) ? [pAcross] : [], measure: pMeasure || null, agg, dec: P().decFor(pScan, pMeasure, agg) };\n\
-        };\n\
-        const copyPivot = () => copyPivotOf(last);\n\
-\n\
-        function renderPivotTable() {\n\
-          tblWrap.replaceChildren();\n\
-          const cfg = cfgNow();\n\
-          if (!cfg.rows.length) {\n\
-            tblWrap.append(h('div', { class: 'p-6 text-center text-xs text-base-content/40 italic' }, 'Choose a column for the rows.'));\n\
-            return;\n\
-          }\n\
-          last = pivotTable(seeded() ? PivotFields.keep(pv, rows) : rows, cfg);\n\
-          tblWrap.append(last.node);\n\
-          if (cfg.rows.length === 1 && last.skipped) tblWrap.append(h('div', { class: 'pt-2 text-xs text-base-content/60', text: last.note }));\n\
-        }\n\
-\n\
-        renderPivotTable();\n\
-      }\n\
+      let pScan = null;\n\
 \n\
 \n\
       async function copyPivotOf(out) {\n\
@@ -62370,8 +61715,16 @@ window.StageTransform = {\n\
         return window.copy.text(text);\n\
       }\n\
 \n\
- \n\
 \n\
+\n\
+      const drillable = (v) => v === '' || v == null ? '' : ' cursor-pointer hover:text-primary hover:underline';\n\
+      const blankKey = (x) => x == null || x === '' ? '(blank)' : String(x);\n\
+      function drillTo(cfg, r, key) {\n\
+        setDrill({\n\
+          label: [...cfg.rows.map(d => r[d]), key].filter(x => x != null && x !== '').join(' · '),\n\
+          test: (d) => cfg.rows.every(f => blankKey(d[f]) === String(r[f])) && (key == null || cfg.cols.map(f => blankKey(d[f])).join(' · ') === key),\n\
+        });\n\
+      }\n\
       function pivotTable(rowsIn, cfg) {\n\
         const res = P().tree(rowsIn, cfg);\n\
         const flat = P().flat(res, cfg);\n\
@@ -62384,7 +61737,7 @@ window.StageTransform = {\n\
         const maxAbs = Math.max(...leaves.map(r => Math.abs(r[valueCol] || 0))) || 1;\n\
         const fig = (n) => n === '' ? '' : fmtNum(n, Math.max(2, cfg.dec || 0));\n\
 \n\
-        const table = h('table', { class: 'table table-xs table-pin-rows w-full border border-base-300' });\n\
+        const table = h('table', { class: 'table table-xs table-pin-rows w-full' });\n\
         table.append(h('thead', {},\n\
           h('tr', { class: 'bg-base-200 text-xs font-semibold' },\n\
             ...cfg.rows.map(d => h('th', { text: columnTitle(d) })),\n\
@@ -62402,8 +61755,8 @@ window.StageTransform = {\n\
           tbody.append(h('tr', { class: 'hover:bg-base-200/50 transition-colors' },\n\
             ...cfg.rows.map((d, i) => h('td', { class: i ? 'text-base-content/70' : 'font-medium', text: r[d] })),\n\
             counting ? null : h('td', { class: 'text-right font-mono text-base-content/60', text: r[names.rows].toLocaleString() }),\n\
-            ...names.cells.map(k => h('td', { class: 'text-right font-mono tabular-nums', text: fig(r[k]) })),\n\
-            h('td', { class: 'text-right font-mono tabular-nums relative p-0 overflow-hidden' },\n\
+            ...names.cells.map((k, i) => h('td', { class: 'text-right font-mono tabular-nums' + drillable(r[k]), onClick: r[k] === '' ? null : () => drillTo(cfg, r, keys[i]), text: fig(r[k]) })),\n\
+            h('td', { class: 'text-right font-mono tabular-nums relative p-0 overflow-hidden' + drillable(v), onClick: () => drillTo(cfg, r, null) },\n\
               h('div', { class: 'absolute inset-y-0 right-0 bg-primary/15 rounded-l', style: `width: ${pct}%` }),\n\
               h('span', { class: `relative px-3 py-1.5 block font-semibold ${v < 0 ? 'text-warning' : 'text-base-content'}`, text: fig(v) })\n\
             )\n\
@@ -62411,7 +61764,7 @@ window.StageTransform = {\n\
         }\n\
         const note = res.skipped ? `${window.plural(res.skipped, 'row')} skipped: no number in ${columnTitle(cfg.measure)}` : `${leaves.length} groups`;\n\
         table.append(tbody, h('tfoot', {},\n\
-          h('tr', { class: 'bg-base-200/80 font-bold border-t-2 border-base-300 text-xs' },\n\
+          h('tr', { class: 'bg-base-200 font-bold border-t-2 border-base-300 text-xs' },\n\
             h('td', { text: 'Grand Total' }),\n\
             ...cfg.rows.slice(1).map((_, i) => h('td', { class: 'font-normal text-base-content/60', text: i === 0 ? note : '' })),\n\
             counting ? null : h('td', { class: 'text-right font-mono', text: total[names.rows].toLocaleString() }),\n\
@@ -62423,18 +61776,28 @@ window.StageTransform = {\n\
       }\n\
 \n\
  \n\
-      let dockPref = false;\n\
-      try { dockPref = window.localStorage?.getItem(DOCK_KEY) === 'columns'; } catch {}\n\
-      let narrow = false, dockPct = 26, pivotPct = opts.pivot ? 60 : 40, rowPct = 45;\n\
+      let dockPref = true;\n\
+      try { dockPref = window.localStorage?.getItem(DOCK_KEY) !== 'strip'; } catch {}\n\
+      let narrow = false, tight = false, dockPct = 26, pivotPct = opts.pivot ? 60 : 40, rowPct = 45;\n\
       let rowPref = true, tall = true, rowDetail = null, rowKits = false;\n\
       try { rowPref = window.localStorage?.getItem(ROW_KEY) !== 'off'; } catch {}\n\
-      let pv = PivotFields.copy({ ...PivotFields.blank(), ...opts.pivot }), paneLast = null, landed = !opts.pivot;\n\
+      let pv = PivotFields.copy({ ...PivotFields.blank(), ...opts.pivot,\n\
+        ...(opts.filter?.col && opts.filter?.find ? { text: { [opts.filter.col]: String(opts.filter.find) } } : {}) }), paneLast = null;\n\
       const scan = () => (pScan ||= P().scan(rows));\n\
       const isNum = (f) => !!scan().isNum[f];\n\
- \n\
-      const seeded = () => !!opts.pivot && narrow;\n\
       const docked = () => dockPref && !narrow;\n\
-      const pivotOpen = () => !narrow && !PivotFields.isEmpty(pv);\n\
+      const hasPivot = () => pv.rows.length + pv.cols.length > 0 || !!pv.value;\n\
+\n\
+\n\
+      let low = 'pivot', drill = null;\n\
+      const pivotOpen = () => hasPivot() && low === 'pivot';\n\
+      function setLow(v) { low = v; applyLayout(); }\n\
+\n\
+      function setDrill(d) {\n\
+        drill = d; if (d) low = 'row';\n\
+        applyFilters();\n\
+        applyLayout();\n\
+      }\n\
 \n\
       const rowOpen = () => rowPref && tall && rowKits && rows.length > 0 && !pivotOpen() && typeof tabulatorInstance?.getRows === 'function';\n\
       function setRowDetail(on) {\n\
@@ -62446,14 +61809,15 @@ window.StageTransform = {\n\
       function dockColumns(on) {\n\
         if (on && narrow) return;\n\
         dockPref = !!on;\n\
-        try { window.localStorage?.setItem(DOCK_KEY, dockPref ? 'columns' : ''); } catch {}\n\
+        try { window.localStorage?.setItem(DOCK_KEY, dockPref ? 'columns' : 'strip'); } catch {}\n\
         applyLayout();\n\
       }\n\
 \n\
       function setPivot(next) {\n\
-        pv = next;\n\
+        pv = next; low = 'pivot';\n\
+        drill = null;\n\
+        applyFilters();\n\
         applyLayout();\n\
-        if (seeded() && activeView === 'pivot') renderPivotView();\n\
       }\n\
       const placeField = (field, zone, from = '') => setPivot(PivotFields.move(pv, field, from, zone, isNum(field)));\n\
       const removeField = (field, zone) => setPivot(PivotFields.remove(pv, field, zone));\n\
@@ -62465,12 +61829,6 @@ window.StageTransform = {\n\
         sidePane.classList.toggle('flex', d);\n\
         sidePane.style.width = `${dockPct}%`;\n\
         sideSplit.classList.toggle('hidden', !d);\n\
-        tabCols.classList.toggle('hidden', d);\n\
-\n\
- \n\
-        dockBtn.classList.toggle('hidden', narrow || activeView !== 'columns');\n\
-        if (narrow) tabCols.removeAttribute('data-pill-drag');\n\
-        else tabCols.setAttribute('data-pill-drag', 'columns');\n\
         if (open) openZone.removeAttribute('data-pill-zone');\n\
         else openZone.setAttribute('data-pill-zone', 'open');\n\
         pivotSplit.classList.toggle('hidden', !open);\n\
@@ -62483,8 +61841,10 @@ window.StageTransform = {\n\
         rowPane.style.height = `${rowPct}%`;\n\
         if (detail && !rowDetail) rowDetail = window.gridDetail.attach(tabulatorInstance, rowPane, { title: name, at: opts.at });\n\
         else if (!detail && rowDetail) { rowDetail.destroy(); rowDetail = null; }\n\
+        header.classList.toggle('hidden', d);\n\
+        if (!d) header.append(actionGroup);\n\
+        renderStrip(); renderLowBar(open);\n\
         renderHeaderActions();\n\
-        if (d && activeView === 'columns') setView('data');\n\
         if (d) renderSide(); else sidePane.replaceChildren();\n\
         if (open) renderPivotPane(); else { pivotPane.replaceChildren(); paneLast = null; }\n\
         splitters.forEach(s => s.refresh());\n\
@@ -62496,22 +61856,139 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
+ \n\
+      function roleRow(col, after) {\n\
+        if (!col) return null;\n\
+        const f = col.name, role = PivotFields.roleOf(pv, f);\n\
+        return h('div', { class: 'shrink-0 grid grid-cols-3 gap-px rounded-field overflow-hidden border border-base-300 bg-base-300' },\n\
+          ...['rows', 'cols', 'value'].map(z => h('button', {\n\
+            type: 'button', 'aria-pressed': String(role === z),\n\
+            class: `flex items-center justify-center gap-1 py-1 pointer-coarse:py-2 text-xs cursor-pointer ${role === z ? 'bg-primary text-primary-content' : 'bg-base-100 hover:text-primary'}`,\n\
+            onClick: () => { if (role === z) removeField(f, z); else placeField(f, z); after(); },\n\
+          }, h('i', { class: `ph ${ROLE_ICON[z]} @max-[13rem]:hidden` }), ROLE[z])));\n\
+      }\n\
+      let colCard = null, colCardField = null;\n\
+      const closeColCard = () => { colCard?.classList.add('hidden'); colCardField = null; renderStrip(); };\n\
+      const gone = new AbortController(), until = { signal: gone.signal };\n\
+      window.document.addEventListener('pointerdown', (e) => {\n\
+        if (colCardField && !colCard.contains(e.target) && !e.target.closest?.('[data-col-pill]')) closeColCard();\n\
+      }, { capture: true, ...until });\n\
+      window.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && colCardField) closeColCard(); }, until);\n\
+      function openColCard(f, anchor = null) {\n\
+        if (colCardField === f) return closeColCard();\n\
+        if (!colCard) { colCard = h('div', { role: 'dialog', class: 'fixed z-[2147482000] w-72 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-2.5 shadow-lg flex flex-col gap-2 text-sm text-base-content' }); window.document.body.append(colCard); }\n\
+        colCardField = f;\n\
+        const col = profile.columns.find(c => c.name === f);\n\
+        colCard.replaceChildren(roleRow(col, closeColCard), columnCard(col));\n\
+        colCard.classList.remove('hidden');\n\
+        renderStrip();\n\
+        const pill = [...colStrip.querySelectorAll('[data-col-pill]')].find(e => e.dataset.colPill === f);\n\
+        window.PanelTip?.place(anchor || pill, colCard, { width: 288, gutter: 8, gap: 6, apply: true });\n\
+      }\n\
+\n\
+      const filterMark = (f) => !PivotFields.isFiltered(pv, f) ? null : h('span', { class: 'flex items-center gap-0.5 min-w-0 font-medium' },\n\
+        h('i', { class: 'ph-fill ph-funnel text-[10px] shrink-0' }),\n\
+        h('span', { class: 'truncate max-w-24', text: PivotFields.filterBadge(pv, f, allValsOf(f)) }));\n\
+\n\
+\n\
+\n\
+\n\
+      const FEW = 8, LISTED = 100;\n\
+      function columnCard(col) {\n\
+        if (!col) return null;\n\
+        const f = col.name, vals = valueCountsOf(f), numeric = col.type === 'numeric';\n\
+        const box = (attrs) => h('input', { class: 'input input-xs pointer-coarse:input-sm pointer-coarse:text-base w-full', autocomplete: 'off', ...attrs });\n\
+        const list = h('ul', { class: 'flex flex-col max-h-56 overflow-y-auto -mx-1' });\n\
+        const picked = () => new Set(pv.only?.[f] || (pv.excluded?.[f]?.length ? vals.map(([v]) => v).filter((v) => isValKept(f, v)) : []));\n\
+        function draw() {\n\
+          const want = (pv.text?.[f] || '').toLowerCase(), on = picked();\n\
+          const hits = vals.filter(([v]) => v.toLowerCase().includes(want));\n\
+          const counted = vals.length < rows.length;\n\
+          list.replaceChildren(...hits.slice(0, LISTED).map(([v, n]) => h('li', {}, h('button', {\n\
+            type: 'button', 'aria-pressed': String(on.has(v)),\n\
+            class: `w-full flex items-center gap-2 px-1 py-0.5 pointer-coarse:py-1.5 rounded text-left cursor-pointer ${on.has(v) ? 'bg-primary/15 text-primary font-medium' : 'hover:text-primary'}`,\n\
+            onClick: () => {\n\
+              const next = picked(); if (next.has(v)) next.delete(v); else next.add(v);\n\
+              setFilters(PivotFields.setOnly(pv, f, [...next])); draw();\n\
+            },\n\
+          }, h('span', { class: `flex-1 min-w-0 truncate ${v ? '' : 'italic opacity-60'}`, text: v || '(blank)' }),\n\
+             on.has(v) ? h('i', { class: 'ph ph-check shrink-0' }) : null,\n\
+             counted ? h('span', { class: 'shrink-0 font-mono tabular-nums opacity-60', text: n.toLocaleString() }) : null))),\n\
+          ...(hits.length > LISTED ? [h('li', { class: 'px-1 py-0.5 opacity-50', text: `+${(hits.length - LISTED).toLocaleString()} more` })] : []));\n\
+        }\n\
+        const card = h('div', { class: 'flex flex-col gap-2 text-xs' },\n\
+          h('div', { class: 'flex items-center gap-1.5 min-w-0' },\n\
+            h('i', { class: `ph ${col.icon} shrink-0 ${col.color}`, 'aria-label': col.type }),\n\
+            h('span', { class: 'min-w-0 truncate font-semibold', text: col.title }),\n\
+            h('span', { class: 'ml-auto shrink-0 opacity-60 tabular-nums', text: `${fmtDistinct(col)} ${col.distinctCount === 1 ? 'value' : 'values'}` }),\n\
+            col.nulls ? h('span', { class: 'shrink-0 opacity-60 tabular-nums', text: `${col.nulls.toLocaleString()} blank` }) : null));\n\
+        if (numeric && col.numStats) {\n\
+          const g = pv.ranges?.[f] || {}, st = col.numStats;\n\
+          const bound = (k, edge, label) => box({\n\
+            type: 'text', inputmode: 'decimal', 'aria-label': `${label} ${col.title}`, 'data-col-range': k, placeholder: fmtNum(edge), value: g[k] ?? '',\n\
+            onInput: (e) => setFilters(PivotFields.setRange(pv, f, k, e.target.value.replace(/[$,\\s]/g, ''))),\n\
+          });\n\
+          card.append(h('div', { class: 'flex items-center gap-1.5' }, bound('lo', st.min, 'Least'), h('span', { class: 'opacity-50', text: 'to' }), bound('hi', st.max, 'Most')),\n\
+            histogram(st),\n\
+            h('div', { class: 'flex justify-between gap-2 opacity-60 tabular-nums' }, h('span', { text: `median ${fmtNum(st.median)}` }), h('span', { text: `sum ${fmtNum(st.sum)}` })));\n\
+        } else if (vals.length > FEW || pv.text?.[f]) card.append(box({\n\
+          type: 'search', placeholder: 'Contains', 'aria-label': `${col.title} contains`, 'data-col-text': f, value: pv.text?.[f] || '',\n\
+          onInput: (e) => { setFilters(PivotFields.setText(pv, f, e.target.value)); draw(); },\n\
+        }));\n\
+        if (col.type !== 'text' && col.type !== 'empty' && (!numeric || vals.length <= FEW)) { draw(); card.append(list); }\n\
+        return card;\n\
+      }\n\
+      function renderStrip() {\n\
+        const x = colStrip.scrollLeft;\n\
+        colStrip.replaceChildren(...profile.columns.map(c => {\n\
+          const role = PivotFields.roleOf(pv, c.name), on = colCardField === c.name;\n\
+          const look = role ? 'border-primary bg-primary text-primary-content'\n\
+            : PivotFields.isFiltered(pv, c.name) ? 'border-primary bg-primary/15 text-primary'\n\
+            : on ? 'border-primary text-primary bg-base-100' : 'border-base-300 bg-base-100';\n\
+          return h('button', {\n\
+            type: 'button', 'data-col-pill': c.name, 'data-pill-drag': c.name, 'data-pill-from': 'list', 'data-pill-scope': colScope,\n\
+            class: `shrink-0 flex items-center gap-1 rounded-full border px-2 py-0.5 pointer-coarse:py-1 text-xs cursor-pointer ${look}`,\n\
+            onClick: () => openColCard(c.name),\n\
+          }, h('i', { class: `ph ${role ? ROLE_ICON[role] : c.icon + ' ' + c.color}` }), c.title, filterMark(c.name));\n\
+        }));\n\
+        colStrip.scrollLeft = x;\n\
+      }\n\
+\n\
+      function renderLowBar(open) {\n\
+        const show = hasPivot();\n\
+        lowBar.classList.toggle('hidden', !show); lowBar.classList.toggle('flex', show);\n\
+        if (!show) return;\n\
+        const tab = (v, icon, text) => h('button', { type: 'button', role: 'tab', class: `tab gap-1 ${(open ? 'pivot' : 'row') === v ? 'tab-active' : ''}`, onClick: () => setLow(v) }, h('i', { class: `ph ${icon}` }), text);\n\
+        const parts = [h('div', { role: 'tablist', class: 'tabs tabs-box tabs-xs shrink-0' }, tab('row', 'ph-article', 'Row'), tab('pivot', 'ph-table', 'Pivot'))];\n\
+        if (drill) parts.push(h('button', { type: 'button', 'aria-label': 'Show every row again', class: 'min-w-0 flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2 py-0.5 cursor-pointer', onClick: () => setDrill(null) },\n\
+          h('i', { class: 'ph ph-funnel' }), h('span', { class: 'truncate', text: drill.label }), h('i', { class: 'ph ph-x' })));\n\
+        lowBar.replaceChildren(...parts);\n\
+      }\n\
+\n\
       function renderSide() {\n\
         const sel = profile.columns.find(c => c.name === selectedColName) || profile.columns[0];\n\
         const head = h('div', { class: 'shrink-0 flex items-center gap-1.5 px-2 py-1 border-b border-base-300 bg-base-200/60 text-xs' },\n\
-          h('span', {\n\
-            class: 'flex items-center gap-1.5 font-medium select-none cursor-grab',\n\
-            'data-pill-drag': 'columns', 'data-pill-from': 'dock', 'data-pill-scope': tabScope,\n\
-          }, h('i', { class: 'ph ph-columns' }), h('span', { text: 'Columns' }),\n\
-             h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.colCount})` })),\n\
+          h('span', { class: 'min-w-0 flex items-center gap-1.5 font-medium select-none' },\n\
+            h('i', { class: 'ph ph-columns', 'aria-label': 'Columns' }), h('span', { class: tight ? 'hidden' : 'truncate', text: 'Columns' }),\n\
+             tight ? null : h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.colCount})` })),\n\
           h('button', {\n\
-            type: 'button', class: 'btn btn-ghost btn-xs btn-square ml-auto cursor-pointer hover:text-primary',\n\
-            'aria-label': 'Return Columns to a tab', 'data-title-tip': 'Return to a tab',\n\
+            type: 'button', class: 'btn btn-ghost btn-xs btn-square shrink-0 ml-auto cursor-pointer hover:text-primary',\n\
+            'aria-label': 'Columns as a strip above the table', 'data-title-tip': 'Strip above the table',\n\
             onClick: () => dockColumns(false),\n\
-          }, h('i', { class: 'ph ph-arrow-square-up-right' })));\n\
-        const list = h('ul', { class: 'flex-1 min-h-0 overflow-y-auto py-0.5' });\n\
+          }, h('i', { class: 'ph ph-sidebar-simple' })), actionGroup);\n\
+        sideList = h('ul', { class: 'flex-1 min-h-0 overflow-y-auto py-0.5' });\n\
+        const card = h('div', { class: '@container shrink-0 max-h-[60%] overflow-y-auto border-t border-base-300 bg-base-200/40 p-2 flex flex-col gap-2' }, roleRow(sel, () => {}), columnCard(sel));\n\
+        sidePane.replaceChildren(head, sideList, card);\n\
+        renderColumnList();\n\
+      }\n\
+      let sideList = null;\n\
+      function renderColumnList() {\n\
+        if (!sideList || !docked()) return;\n\
+        const sel = profile.columns.find(c => c.name === selectedColName) || profile.columns[0];\n\
+        const list = sideList, at = list.scrollTop;\n\
+        list.replaceChildren();\n\
         for (const c of profile.columns) {\n\
-          const on = sel && c.name === sel.name, role = PivotFields.roleOf(pv, c.name) || (pv.filters.includes(c.name) ? 'filters' : null);\n\
+          const on = sel && c.name === sel.name, role = PivotFields.roleOf(pv, c.name);\n\
           list.append(h('li', {\n\
             class: `flex items-center gap-1.5 px-2 py-1 text-xs font-mono cursor-pointer select-none ${on ? 'bg-primary/15 text-primary font-semibold' : 'hover:bg-base-200/60'}`,\n\
             'data-pill-drag': c.name, 'data-pill-from': 'list', 'data-pill-scope': colScope,\n\
@@ -62519,57 +61996,17 @@ window.StageTransform = {\n\
           },\n\
             h('i', { class: `ph ${c.icon} shrink-0 ${c.color}` }),\n\
             h('span', { class: 'flex-1 min-w-0 truncate', text: c.title }),\n\
+            filterMark(c.name) && h('span', { class: 'text-primary font-sans' }, filterMark(c.name)),\n\
             role ? h('i', { class: `ph ${ROLE_ICON[role]} shrink-0 text-primary`, 'aria-label': ROLE[role] }) : null,\n\
             h('span', { class: 'w-10 h-1.5 shrink-0 bg-base-300 rounded-full overflow-hidden', 'aria-label': `${fmtPct(c.fillRate)} filled` },\n\
               h('span', { class: `block h-full ${c.fillRate === 1 ? 'bg-success' : 'bg-primary'}`, style: `width: ${c.fillRate * 100}%` }))\n\
           ));\n\
         }\n\
-        const card = h('div', { class: 'shrink-0 max-h-[50%] overflow-y-auto border-t border-base-300 bg-base-200/40 p-2' }, shortCard(sel));\n\
-        sidePane.replaceChildren(head, list, card);\n\
+        list.scrollTop = at;\n\
       }\n\
 \n\
- \n\
-\n\
-      function shortCard(col) {\n\
-        if (!col) return null;\n\
-        const card = h('div', { class: 'flex flex-col gap-1.5 text-xs font-mono' },\n\
-          h('div', { class: 'flex items-center gap-1.5 min-w-0' },\n\
-            h('i', { class: `ph ${col.icon} shrink-0 ${col.color}` }),\n\
-            h('span', { class: 'flex-1 min-w-0 truncate font-bold', 'data-title-tip': col.title, text: col.title }),\n\
-            h('span', { class: `badge badge-xs shrink-0 uppercase text-[10px] ${col.color}`, text: col.type })),\n\
-          h('div', { class: 'flex justify-between gap-2 text-base-content/70' },\n\
-            h('span', { text: `${fmtPct(col.fillRate)} · ${fmtDistinct(col)} distinct` }),\n\
-            col.nulls ? h('span', { class: 'text-warning', text: `${col.nulls.toLocaleString()} null` }) : null));\n\
-        if (col.type === 'numeric' && col.numStats) {\n\
-          const st = col.numStats;\n\
-          card.append(h('div', { class: 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3' },\n\
-            ...[['min', st.min], ['median', st.median], ['max', st.max], ['sum', st.sum]].flatMap(([k, v]) => [\n\
-              h('span', { class: 'text-base-content/50', text: k }),\n\
-              h('span', { class: 'text-right tabular-nums truncate', text: fmtNum(v) }),\n\
-            ])));\n\
-        } else if (col.topValues?.length && col.type !== 'empty') {\n\
-          const top = col.topValues.slice(0, 5);\n\
-          card.append(h('ul', { class: 'flex flex-col' }, ...top.map(tv => h('li', {\n\
-            class: 'flex items-center gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-base-200 hover:text-primary',\n\
-            'data-title-tip': `Filter the table to ${tv.value}`,\n\
-            onClick: () => filterByColumnValue(col.name, tv.value),\n\
-          }, h('span', { class: 'flex-1 min-w-0 truncate', text: tv.value }),\n\
-             h('span', { class: 'shrink-0 tabular-nums text-base-content/60', text: tv.count.toLocaleString() })))));\n\
-          if (col.distinctCount > top.length) card.append(h('span', { class: 'text-base-content/50', text: `+${fmtDistinct(col, top.length)} more` }));\n\
-        }\n\
-        return card;\n\
-      }\n\
-\n\
-\n\
-\n\
- \n\
  \n\
       const ARMED = 'data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10';\n\
-      let filterCard = null, filterCardField = null;\n\
-      const closeFilterCard = () => {\n\
-        if (filterCard) filterCard.classList.add('hidden');\n\
-        filterCardField = null;\n\
-      };\n\
 \n\
       const counts = new Map();\n\
       const valueCountsOf = (f) => {\n\
@@ -62580,110 +62017,8 @@ window.StageTransform = {\n\
         }\n\
         return counts.get(f);\n\
       };\n\
-      const VALUES_DRAWN = 500;\n\
       const allValsOf = (f) => valueCountsOf(f).map(([v]) => v);\n\
       const isValKept = (f, v) => !pv.excluded?.[f]?.includes(v);\n\
-      const onDocDown = (e) => {\n\
-        if (!filterCard || filterCard.classList.contains('hidden')) return;\n\
-        if (!filterCard.contains(e.target) && !e.target?.closest?.('[data-pivot-filter]')) closeFilterCard();\n\
-      };\n\
-      const onDocKey = (e) => { if (e.key === 'Escape') closeFilterCard(); };\n\
-      window.document.addEventListener('pointerdown', onDocDown, true);\n\
-      window.document.addEventListener('keydown', onDocKey);\n\
-\n\
-      function renderFilterCardBody(field) {\n\
-        if (!filterCard) return;\n\
-        const numeric = isNum(field);\n\
-        const vals = valueCountsOf(field);\n\
-        const allVals = vals.map(([v]) => v);\n\
-        const most = Math.max(1, ...vals.map(([, n]) => n));\n\
-        const g = pv.ranges?.[field] || {};\n\
-        const head = h('div', { class: 'flex items-center justify-between gap-2 px-3 pb-1.5 font-medium text-xs border-b border-base-200' },\n\
-          h('span', { class: 'font-mono font-semibold truncate', text: columnTitle(field) }),\n\
-          h('span', { class: 'text-base-content/50 whitespace-nowrap', text: numeric ? 'number' : `${vals.length.toLocaleString()} values` }));\n\
-        const parts = [head];\n\
-        if (numeric) {\n\
-          const mkBound = (k, ph) => h('input', {\n\
-            type: 'number', inputmode: 'decimal', placeholder: ph, value: g[k] ?? '',\n\
-            'data-pivot-range': k, class: 'input input-xs w-full font-mono',\n\
-            onInput: (e) => { setPivot(PivotFields.setRange(pv, field, k, e.target.value)); },\n\
-          });\n\
-          parts.push(h('div', { class: 'flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs' },\n\
-            h('span', { class: 'text-base-content/60', text: 'from' }), mkBound('lo', 'any'),\n\
-            h('span', { class: 'text-base-content/60', text: 'to' }), mkBound('hi', 'any')));\n\
-          if (g.lo != null || g.hi != null) {\n\
-            parts.push(h('div', { class: 'px-3 pb-1.5 text-xs' },\n\
-              h('button', {\n\
-                type: 'button', class: 'link link-hover cursor-pointer text-primary',\n\
-                onClick: () => { setPivot(PivotFields.setRange(PivotFields.setRange(pv, field, 'lo', ''), field, 'hi', '')); renderFilterCardBody(field); },\n\
-              }, 'Clear bounds')));\n\
-          }\n\
-        }\n\
-        if (vals.length && (!numeric || vals.length <= 30)) {\n\
-          parts.push(h('div', { class: 'flex items-center gap-3 px-3 pt-1.5 pb-1 text-xs' },\n\
-            h('button', {\n\
-              type: 'button', class: 'link link-hover cursor-pointer text-base-content/70',\n\
-              onClick: () => { setPivot(PivotFields.setExcluded(pv, field, [])); renderFilterCardBody(field); },\n\
-            }, 'All'),\n\
-            h('button', {\n\
-              type: 'button', class: 'link link-hover cursor-pointer text-base-content/70',\n\
-              onClick: () => { setPivot(PivotFields.setExcluded(pv, field, allVals)); renderFilterCardBody(field); },\n\
-            }, 'None')));\n\
-          const ul = h('ul', { class: 'min-h-0 flex-1 overflow-y-auto border-t border-base-200 py-0.5 max-h-56' });\n\
-          for (const [v, n] of vals.slice(0, VALUES_DRAWN)) {\n\
-            const kept = isValKept(field, v);\n\
-            const cb = h('input', {\n\
-              type: 'checkbox', class: 'checkbox checkbox-xs flex-none', 'data-pivot-check': v,\n\
-              ...(kept ? { checked: 'checked' } : {}),\n\
-              onChange: () => {\n\
-                setPivot(PivotFields.toggleExclude(pv, field, v));\n\
-                renderFilterCardBody(field);\n\
-              },\n\
-            });\n\
-            const onlyBtn = h('button', {\n\
-              type: 'button', 'data-pivot-only': v,\n\
-              class: 'flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60',\n\
-              onClick: (e) => {\n\
-                e.preventDefault();\n\
-                setPivot(PivotFields.setExcluded(pv, field, allVals.filter((x) => x !== v)));\n\
-                renderFilterCardBody(field);\n\
-              },\n\
-            }, 'Only');\n\
-            ul.append(h('li', { class: 'group flex min-w-0 items-center gap-1.5 px-2.5 py-0.5 text-xs hover:bg-base-200/60' },\n\
-              h('label', { class: 'flex min-w-0 flex-1 cursor-pointer items-center gap-2' },\n\
-                cb,\n\
-                h('span', { class: `relative min-w-0 flex-1 truncate rounded-sm px-1${kept ? '' : ' opacity-45 line-through'}` },\n\
-                  h('span', { class: 'absolute inset-y-0 left-0 rounded-sm bg-primary/10', style: `width:${Math.round(n / most * 100)}%` }),\n\
-                  h('span', { class: 'relative', text: v === '' ? '(blank)' : v }))),\n\
-              onlyBtn,\n\
-              h('span', { class: 'flex-none font-mono text-[11px] tabular-nums text-base-content/60', text: String(n) })));\n\
-          }\n\
-          if (vals.length > VALUES_DRAWN) ul.append(h('li', { class: 'px-2.5 py-1 text-xs text-base-content/60', text: `${(vals.length - VALUES_DRAWN).toLocaleString()} rarer values not listed` }));\n\
-          parts.push(ul);\n\
-        }\n\
-        filterCard.replaceChildren(...parts);\n\
-      }\n\
-\n\
-      function openPivotFilter(anchor, field) {\n\
-        if (!filterCard) {\n\
-          filterCard = h('div', {\n\
-            role: 'dialog', 'data-pivot-filter-card': '',\n\
-            class: 'fixed z-[2147482000] flex max-h-80 w-72 max-w-[calc(100vw-2rem)] flex-col rounded-box border border-base-300 bg-base-100 py-1.5 text-sm text-base-content shadow-lg',\n\
-          });\n\
-          window.document.body.append(filterCard);\n\
-        }\n\
-        if (filterCardField === field && !filterCard.classList.contains('hidden')) { closeFilterCard(); return; }\n\
-        filterCardField = field;\n\
-        filterCard.dataset.field = field;\n\
-        renderFilterCardBody(field);\n\
-        filterCard.classList.remove('hidden');\n\
-        if (window.PanelTip?.place) window.PanelTip.place(anchor, filterCard, { maxHeight: 320, gutter: 8, gap: 6, apply: true });\n\
-        else {\n\
-          const r = anchor.getBoundingClientRect();\n\
-          filterCard.style.left = Math.max(8, Math.min(window.innerWidth - 288 - 8, r.left)) + 'px';\n\
-          filterCard.style.top = (r.bottom + 6) + 'px';\n\
-        }\n\
-      }\n\
 \n\
       function renderPivotPane() {\n\
         const sel = (value, options, onChange, label) => h('select', {\n\
@@ -62691,34 +62026,23 @@ window.StageTransform = {\n\
           onChange: (e) => onChange(e.target.value),\n\
         }, ...options.map(([k, l]) => h('option', { value: k, selected: k === value, text: l })));\n\
         const pill = (f, zone) => {\n\
-          const active = PivotFields.isFiltered(pv, f);\n\
-          const badge = active ? PivotFields.filterBadge(pv, f, allValsOf(f)) : '';\n\
-          const filterBtn = h('button', {\n\
-            type: 'button', 'data-pivot-filter': f,\n\
-            class: `inline-flex cursor-pointer items-center gap-0.5 self-stretch border-l border-base-content/15 px-1.5 text-[11px] leading-none hover:bg-base-300/60 ${active ? 'bg-warning/30 font-semibold text-base-content' : 'text-base-content/55'}`,\n\
-            'aria-label': `Filter ${columnTitle(f)}${badge ? ' (' + badge + ')' : ''}`,\n\
-            'data-title-tip': active ? `${columnTitle(f)}: ${badge} (click to edit filter)` : `Filter ${columnTitle(f)}`,\n\
-            onClick: (e) => { e.stopPropagation(); openPivotFilter(filterBtn, f); },\n\
-          },\n\
-            active ? h('i', { class: 'ph-fill ph-funnel text-[10px] text-amber-600' }) : null,\n\
-            active && badge ? h('span', { class: 'font-mono tabular-nums', text: badge }) : null,\n\
-            h('i', { class: 'ph ph-caret-down text-[10px] opacity-75' }));\n\
           return h('span', {\n\
-            class: `inline-flex items-stretch overflow-hidden rounded-full border font-mono text-xs select-none ${active ? 'border-amber-400/80 bg-primary/10' : 'border-primary/40 bg-primary/10'}`,\n\
+            class: 'inline-flex items-stretch overflow-hidden rounded-full border border-primary/40 bg-primary/10 text-xs select-none',\n\
             'data-pill-drag': f, 'data-pill-from': zone, 'data-pill-scope': colScope,\n\
-            onContextmenu: (e) => { e.preventDefault(); openPivotFilter(e.currentTarget, f); },\n\
           },\n\
-            h('span', { class: 'inline-flex cursor-grab items-center pl-2 pr-1.5 py-0.5 truncate max-w-40', text: columnTitle(f) }),\n\
-            filterBtn,\n\
+            h('button', {\n\
+              type: 'button', 'data-col-pill': f, class: 'inline-flex cursor-pointer items-center gap-1 pl-2 pr-1.5 py-0.5 hover:text-primary',\n\
+              onClick: (e) => { if (docked()) { selectedColName = f; renderSide(); } else openColCard(f, e.currentTarget); },\n\
+            }, h('span', { class: 'truncate max-w-40', text: columnTitle(f) }), tight ? null : filterMark(f)),\n\
             h('button', {\n\
               type: 'button', class: 'inline-flex cursor-pointer items-center border-l border-base-content/10 px-1.5 hover:bg-base-300/60 hover:text-error',\n\
-              'aria-label': `Remove ${columnTitle(f)}`, onClick: () => { closeFilterCard(); removeField(f, zone); },\n\
+              'aria-label': `Remove ${columnTitle(f)}`, onClick: () => removeField(f, zone),\n\
             }, h('i', { class: 'ph ph-x text-[10px]' })));\n\
         };\n\
         const zone = (z) => h('div', {\n\
-          class: `flex flex-wrap items-center gap-1 min-h-8 rounded-full bg-base-200/60 px-1 py-0.5 ${ARMED}`,\n\
+          class: `flex items-center gap-1 min-h-7 rounded-full bg-base-100/70 px-1 py-0.5 ${tight ? 'shrink-0' : 'flex-wrap'} ${ARMED}`,\n\
           'data-pill-zone': z, 'data-pill-scope': colScope,\n\
-        }, h('span', { class: 'flex items-center gap-1 px-1.5 text-base-content/50' }, h('i', { class: `ph ${ROLE_ICON[z]}` }), ROLE[z]),\n\
+        }, h('span', { class: 'flex items-center gap-1 px-1.5 text-base-content/50' }, h('i', { class: `ph ${ROLE_ICON[z]}` }), tight ? null : ROLE[z]),\n\
            ...PivotFields.list(pv, z).flatMap(f => [\n\
              pill(f, z),\n\
              z === 'value' && isNum(f) ? sel(pv.agg, [['sum', 'Sum'], ['avg', 'Average'], ['min', 'Minimum'], ['max', 'Maximum'], ['count', 'Count']],\n\
@@ -62726,7 +62050,7 @@ window.StageTransform = {\n\
            ]));\n\
         const copyLabel = h('span', { text: 'Copy' });\n\
         const bar = h('div', { class: 'shrink-0 flex items-start gap-2 px-2 py-1.5 border-b border-base-300 bg-base-200/40 text-xs' },\n\
-          h('div', { class: 'flex-1 min-w-0 flex flex-wrap items-center gap-1.5' }, ...PIVOT_ZONES.map(zone)),\n\
+          h('div', { class: `flex-1 min-w-0 flex items-center gap-1.5 ${tight ? 'overflow-x-auto [scrollbar-width:none]' : 'flex-wrap'}` }, ...PIVOT_ZONES.filter(z => z !== 'filters' && (!tight || PivotFields.list(pv, z).length)).map(zone)),\n\
           h('button', {\n\
             type: 'button', class: 'btn btn-xs btn-ghost gap-1 cursor-pointer',\n\
             onClick: async () => {\n\
@@ -62734,24 +62058,23 @@ window.StageTransform = {\n\
               copyLabel.textContent = ok ? 'Copied' : 'Copy failed';\n\
               setTimeout(() => { copyLabel.textContent = 'Copy'; }, 1200);\n\
             },\n\
-          }, h('i', { class: 'ph ph-copy' }), copyLabel),\n\
+          }, h('i', { class: 'ph ph-copy' }), tight ? null : copyLabel),\n\
           h('button', {\n\
             type: 'button', class: 'btn btn-xs btn-ghost btn-square cursor-pointer hover:text-error',\n\
-            'aria-label': 'Close the pivot', 'data-title-tip': 'Clear every field', onClick: () => setPivot(PivotFields.blank()),\n\
+            'aria-label': 'Close the pivot', 'data-title-tip': 'Clear every field', onClick: () => setPivot({ ...PivotFields.copy(pv), rows: [], cols: [], value: null }),\n\
           }, h('i', { class: 'ph ph-x' })));\n\
-        const body = h('div', { class: 'flex-1 min-h-0 overflow-auto p-2' });\n\
+        const body = h('div', { class: 'flex-1 min-h-0 overflow-auto' });\n\
         const cfg = { ...PivotFields.cfg(pv) };\n\
         cfg.dec = P().decFor(scan(), cfg.measure, cfg.agg);\n\
         paneLast = null;\n\
         if (cfg.rows.length) {\n\
-          const kept = PivotFields.keep(pv, rows);\n\
-          paneLast = pivotTable(kept, cfg);\n\
+          paneLast = pivotTable(keptRows, cfg);\n\
           body.append(paneLast.node);\n\
           if (cfg.rows.length === 1 && paneLast.skipped) body.append(h('div', { class: 'pt-2 text-xs text-base-content/60', text: paneLast.note }));\n\
         } else {\n\
           body.append(h('div', { class: 'p-4 text-xs text-base-content/40 italic flex items-center gap-1.5' }, h('i', { class: 'ph ph-rows' }), 'Rows: drop a column'));\n\
         }\n\
-        pivotPane.replaceChildren(bar, body);\n\
+        pivotPane.replaceChildren(body); lowBar.append(...bar.childNodes);\n\
       }\n\
 \n\
  \n\
@@ -62761,10 +62084,6 @@ window.StageTransform = {\n\
       let alive = true;\n\
       function wireDrags() {\n\
         if (!window.PillDrag || offs.length) return;\n\
-        offs.push(window.PillDrag.on(tabScope, {\n\
-          drop: (d) => { if (d.zone === 'dock') dockColumns(true); else if (d.zone === 'tabs') dockColumns(false); },\n\
-          tag: (d) => d.zone === 'dock' && !docked() ? { text: 'dock' } : d.zone === 'tabs' && docked() ? { text: 'to a tab' } : null,\n\
-        }));\n\
         offs.push(window.PillDrag.on(colScope, {\n\
           drop: (d) => {\n\
             if (d.zone === 'open') placeField(d.key, 'rows');\n\
@@ -62781,7 +62100,7 @@ window.StageTransform = {\n\
         if (!S || splitters.length) return;\n\
         const redraw = () => tabulatorInstance?.redraw(true);\n\
         splitters.push(S.attach(sideHandle, {\n\
-          axis: 'col', from: 'start', bounds: () => mainRow.getBoundingClientRect(),\n\
+          axis: 'col', from: 'start', bounds: () => dataStage.getBoundingClientRect(),\n\
           value: () => dockPct, min: 15, max: 50, label: 'Resize the Columns pane',\n\
           onChange: (p) => { dockPct = p; sidePane.style.width = `${p}%`; }, onCommit: redraw,\n\
         }));\n\
@@ -62796,7 +62115,7 @@ window.StageTransform = {\n\
           onChange: (p) => { rowPct = p; rowPane.style.height = `${p}%`; }, onCommit: redraw,\n\
         }));\n\
       }\n\
-      const kits = [!window.PillDrag && 'kits/pill-drag.js', !window.dragSplitter && 'kits/drag-splitter.js'].filter(Boolean);\n\
+      const kits = [!window.PanelTip && 'kits/panel-tip.js', !window.PillDrag && 'kits/pill-drag.js', !window.dragSplitter && 'kits/drag-splitter.js'].filter(Boolean);\n\
       Promise.all(kits.map(p => Promise.resolve(ghRef?.load?.(p)).catch(() => {})))\n\
         .then(() => { if (alive) { wireDrags(); wireSplitters(); } });\n\
  \n\
@@ -62811,12 +62130,11 @@ window.StageTransform = {\n\
 \n\
       function fit(width, height) {\n\
         const was = narrow, wasTall = tall;\n\
+        const wasTight = tight;\n\
         narrow = width > 0 && width < NARROW_PX;\n\
+        tight = width > 0 && width < 900;\n\
         if (height > 0) tall = height >= TALL_PX;\n\
-        if (narrow !== was || tall !== wasTall) applyLayout();\n\
-        if (narrow && !landed) setView('pivot');\n\
-        else if (!narrow && was && activeView === 'pivot' && opts.pivot) setView('data');\n\
-        landed ||= width > 0;\n\
+        if (narrow !== was || tall !== wasTall || tight !== wasTight) applyLayout();\n\
       }\n\
       let ro = null;\n\
       if (typeof ResizeObserver !== 'undefined') {\n\
@@ -62825,13 +62143,13 @@ window.StageTransform = {\n\
       }\n\
 \n\
  \n\
+      keptRows = PivotFields.keep(pv, rows);\n\
       renderHeaderActions();\n\
       applyLayout();\n\
 \n\
       return {\n\
         table: tabulatorInstance,\n\
         profile,\n\
-        setView,\n\
         filterByColumnValue,\n\
         toggleEmptyCols,\n\
         dock: dockColumns,\n\
@@ -62842,9 +62160,7 @@ window.StageTransform = {\n\
         state: () => ({ rowOpen: !!rowDetail, docked: docked(), narrow, pivotOpen: pivotOpen(), pivot: PivotFields.copy(pv) }),\n\
         destroy: () => {\n\
           alive = false;\n\
-          window.document.removeEventListener('pointerdown', onDocDown, true);\n\
-          window.document.removeEventListener('keydown', onDocKey);\n\
-          filterCard?.remove(); filterCard = null;\n\
+          gone.abort(); colCard?.remove(); colCard = null; colCardField = null;\n\
           offs.forEach(off => off());\n\
           rowDetail?.destroy(); rowDetail = null;\n\
           splitters.forEach(s => s.destroy());\n\

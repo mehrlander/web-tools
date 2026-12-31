@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # UI units
 
 Tables of the user interface the Web Tools app and the budget-drs app show:

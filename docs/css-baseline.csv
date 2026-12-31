@@ -42,6 +42,8 @@ pages/console-playground.html,228
 pages/delivery.html,15
 pages/demos/cross-repo-read-demo.html,1
 pages/demos/mention-demo.html,1
+pages/demos/pivot-table.html,51
+pages/demos/word-select.html,131
 pages/dictate.html,23
 pages/diff-tool.html,108
 pages/doc-growth.html,2
@@ -59,7 +61,6 @@ pages/launcher.html,1
 pages/links.html,2
 pages/news/news.html,1
 pages/pdf-inspect.html,54
-pages/pivot-table.html,51
 pages/repo-atlas.html,106
 pages/review.html,3
 pages/scratch/base64-render-engine.html,18
@@ -74,7 +75,6 @@ pages/show-repo/show-repo.html,13
 pages/stories/bookmarklets-story.html,39
 pages/text-lab.html,1
 pages/user-call.html,1
-pages/word-select.html,131
 pages/wsl-sync/pension-dash.html,1
 pages/wsl-sync/pension-map.html,170
 pages/wsl-sync/wsl-sync.html,17

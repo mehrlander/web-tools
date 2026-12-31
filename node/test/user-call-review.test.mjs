@@ -82,6 +82,26 @@ test('a report in the critic\'s form is read into its verdict, trips, clear ids,
   assert.equal(r.report, FAILED.trim(), 'the report is kept as it came back');
 });
 
+test('a report citing p: slug ids parses alongside legacy P## ids', () => {
+  const SLUGGED = `**Trips**
+
+- p:vague · E1 · line 12 · "something here" · Use a concrete noun.
+- p:em · E- · line 20 · "a — b" · Replace the em dash.
+- P05 · E- · line 24 · "it runs" · Legacy id still parses.
+
+**Clear**
+p:load, p:cram, P07
+
+**Candidates**
+None.
+
+Verdict: FAIL`;
+  const r = py('parse_report', SLUGGED);
+  assert.equal(r.verdict, 'fail');
+  assert.deepEqual(r.trips.map((t) => [t.peeve, t.edit]), [['p:vague', 1], ['p:em', 0], ['P05', 0]]);
+  assert.deepEqual(r.clear, ['p:load', 'p:cram', 'P07']);
+});
+
 test('a session detail caption among the sections is skipped, opening with the stamp or with a linked ⌂, and with a wider gap between pills', () => {
   const [found] = py('sections', `**Pre-existing**
 - P04 · "it is thin" (line 3).

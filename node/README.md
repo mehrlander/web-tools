@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # node/: headless render + build harness
 
 Node tooling for exercising repo pages inside the Claude Code web sandbox, where

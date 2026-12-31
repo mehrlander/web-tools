@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # wsldocs.sos.wa.gov
 
 The Washington State Library's document repository, run by the Secretary of

@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
 import script_guide  # noqa: E402
 
-STATUS = ("seed", "draft", "open", "closed", "dropped")
+STATUS = ("seed", "open", "closed", "dropped")
 
 
 def fail(why):
@@ -82,7 +82,7 @@ def parser():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("new", "log", "position", "decision", "question", "landing", "related", "status"):
+    for name in ("seed", "promote", "new", "log", "position", "decision", "question", "landing", "related", "status"):
         s = sub.add_parser(name)
         s.add_argument("id")
         if name == "status":
@@ -91,9 +91,14 @@ def parser():
         s.add_argument("--text")
         if name not in ("question", "landing", "related"):
             s.add_argument("--author")
-        if name == "new":
+        if name == "seed":
+            s.add_argument("--title", required=True)
+            s.add_argument("--origin", required=True)
+            s.add_argument("--program", default="")
+        if name in ("new", "promote"):
             for need in ("title", "goal", "program"):
                 s.add_argument("--" + need, required=True)
+        if name == "new":
             for may in ("origin", "initiative", "branch", "subject"):
                 s.add_argument("--" + may, default="")
         if name == "related":
@@ -103,7 +108,7 @@ def parser():
             s.add_argument("--questions", default="")
         if name in ("position", "decision"):
             s.add_argument("--whole", action="store_true")
-        if name in ("new", "log"):
+        if name in ("new", "promote", "log"):
             s.add_argument("--next", required=True)
             s.add_argument("--next-by", nargs="+", required=True)
         if name == "position":
@@ -129,8 +134,10 @@ def main(argv=None):
             fail(f"no data record at {path}")
         return path, json.loads(path.read_text(encoding="utf-8"))
 
-    path, rec = (None, {}) if a.cmd == "new" else load(a.id)
+    path, rec = (None, {}) if a.cmd in ("new", "seed") else load(a.id)
     now = datetime.now(timezone.utc)
+    if a.cmd == "promote" and rec.get("status") != "seed":
+        fail("only a seed can be promoted")
     if a.cmd == "status":
         rec["status"] = a.status
         rec.pop("closed", None)
@@ -148,7 +155,7 @@ def main(argv=None):
             fail("name the question it answers, or pass --whole")
         known = seats(root)
         entry = {}
-        if a.cmd == "new" and a.program.lower() not in {p["name"] for p in json.loads((root / ".web-tools.json").read_text(encoding="utf-8")).get("programs", [])}:
+        if (a.cmd in ("new", "promote") or getattr(a, "program", "")) and a.program.lower() not in {p["name"] for p in json.loads((root / ".web-tools.json").read_text(encoding="utf-8")).get("programs", [])}:
             fail(f"{a.program} is not a program in .web-tools.json")
         if a.cmd not in ("question", "landing", "related"):
             session = key(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
@@ -164,11 +171,31 @@ def main(argv=None):
             write(path, rec)
             print(f"{a.id} and {a.other}: related")
             return
+        if a.cmd in ("seed", "promote"):
+            if not a.title.strip() or (a.cmd == "seed" and not a.origin.strip()):
+                fail("give the seed a title and origin")
+            if a.cmd == "seed":
+                rid = mint(root, a.id)
+                path = root / "inquiries" / (rid + ".json")
+                rec = {"id": rid, "title": a.title, "status": "seed", "opened": entry["date"],
+                       "program": a.program.lower(), "origin": a.origin,
+                       "background": f"{a.origin}, {now:%Y-%m-%d %H:%M} UTC: {text}",
+                       "log": [{**entry, "text": "Logged the idea."}]}
+            else:
+                if not a.goal.strip() or not a.program.strip() or not a.next.strip():
+                    fail("give the inquiry a goal, program and next step")
+                by = [actor(n, known) for n in a.next_by]
+                rec.update(title=a.title, goal=a.goal, intro=text, program=a.program.lower(), status="open")
+                rec.setdefault("log", []).append({**entry, "text": "Opened from the seed.",
+                                                   "next": step(a.next, by), "next_by": by})
+            write(path, rec)
+            print(path.relative_to(root))
+            return
         if a.cmd == "new":
             rid = mint(root, a.id)
             path = root / "inquiries" / (rid + ".json")
             by = [actor(n, known) for n in a.next_by]
-            write(path, {"id": rid, "title": a.title, "status": "draft", "opened": entry["date"], "program": a.program.lower(), "origin": a.origin,
+            write(path, {"id": rid, "title": a.title, "status": "open", "opened": entry["date"], "program": a.program.lower(), "origin": a.origin,
                          "initiative": a.initiative, "branch": a.branch, "subject": a.subject, "goal": a.goal, "intro": text,
                          "log": [{**entry, **({"session": "session_" + session} if session else {}), "text": "Opened.",
                                   "next": step(a.next, by), "next_by": by}]})

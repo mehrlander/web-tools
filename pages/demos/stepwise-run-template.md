@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Staged writing run: the template
 
 A run writes one text from the owner's words, in stages. After each reviewed stage, two reviewers read the stage's output and the writer revises before going on. The stepwise viewer shows every file.

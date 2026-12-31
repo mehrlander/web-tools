@@ -1,3 +1,7 @@
+---
+class: doctrine
+---
+
 # Constellation architecture
 
 The work this hub serves spans several GitHub repositories. This file says what the hub holds, what each repository holds, and how they connect.

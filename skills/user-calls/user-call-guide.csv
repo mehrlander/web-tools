@@ -1,0 +1,27 @@
+command,name,required,text
+*,does,,"Files a question for the owner, which gets its own page in the Web Tools app, then reads the answer and closes the question. One such question is a user call."
+*,run,,"In a web-tools-private checkout, or beside one. The usual order is add, link, answers, close. Run it with no arguments for the commands not listed here."
+*,changes,,"user-calls/ on web-tools-private main. add and close commit and push there themselves, and leave the checkout's branch and files alone."
+*,--store,no,"The user-calls folder of a web-tools-private checkout, not the checkout itself. Needed only where none is found nearby."
+add,does,,Files a call from JSON on standard input. The same session and slug as an earlier call files that call again.
+add,run,,user-call.py add < call.json. docs/envelopes/user-call.md in web-tools says what the JSON holds.
+add,--replaces,no,"The open calls this one takes the place of, by id, with commas between. The same commit closes them with the answer Replaced."
+add,--keep-answers,no,"The answers already given still hold for the call as filed again. Without it, a call that has answers cannot be filed again."
+add,prints,,"The path of the call's file, user-calls/<id>.json. The other commands take that id."
+add,refuses,,"A question over 80 characters, a brief over 200, or an option or recommendation over 20. A call that names neither an inquiry record nor a program. A documentation or merge call."
+answers,does,,"Prints what the owner answered on a call, then the notes left on it."
+answers,id,yes,"The call, open or closed, by id."
+list,does,,"Lists the open calls, newest first."
+list,session,no,"The first eight characters of a session's local id, for the calls it filed. Without it, every session's."
+list,prints,,The id and question of each call.
+close,does,,"Records the outcome of an open call, and moves the call and its answers to user-calls/closed/."
+close,id,yes,"The open call, by id."
+close,answer,yes,"What was decided, such as Take. Quote it where it is more than one word."
+close,note,no,"The reason, in quotes as one argument. Words after it are dropped."
+close,--by,no,"Who closed it, where that is not this session."
+close,refuses,,"A call that is already closed, or one the owner answers while the command runs."
+link,does,,Prints the address of the page where the owner answers a call.
+link,id,yes,"The call, by id. It must be on main, with or without --at."
+link,--at,no,"The repository and branch the page reads the call from, as owner/repo@branch, in place of web-tools-private main."
+brief,does,,"Prints the open calls as Markdown for a chat reply: a link to each, grouped by the inquiry record it answers."
+brief,session,no,"The eight-character id of one session. It limits the calls to that session's, and adds a count of the propositions holding its wording that wait on the owner."
