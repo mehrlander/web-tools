@@ -2913,17 +2913,17 @@
    "path": "lib/alpineComponents/token-usage.js",
    "layer": "component",
    "family": "alpineComponents/token-usage",
-   "lines": 914,
-   "bytes": 61597,
+   "lines": 924,
+   "bytes": 62717,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 48868,
-     "gz": 12974
+     "raw": 49607,
+     "gz": 13177
     },
     "lib": {
-     "raw": 48868,
-     "gz": 12974
+     "raw": 49607,
+     "gz": 13177
     }
    },
    "reads": [
@@ -15626,6 +15626,11 @@
   {
    "from": "lib/alpineComponents/token-usage.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/traffic.js",
    "kind": "loads"
   },
   {

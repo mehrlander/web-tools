@@ -35687,7 +35687,8 @@
 "scale down its list (Spend's rows excepted: their figure carries the size), and the row ends in the bar and a dollar figure, so a",
 "figure keeps its place from reading to reading.",
 "",
-"  Spend        one stacked bar of the four things the money goes on, then a",
+"  Spend        one stacked bar of the four things the money goes on, each",
+"               with its rounded dollars on it and named under it, then a",
 "               row per session: its day, its name, its own four-way split as",
 "               a full bar, its dollars. A pane of 48rem also has its prompts and its",
 "               idle re-loads; a narrower one gives them in the bar's tip.",
@@ -35764,7 +35765,7 @@
 ["comment",[
 "Spend: the day, the session and its way out; from 48rem its prompts and",
 "its idle re-loads; the bar; the figure. On a phone the bar is a 1.5rem",
-"chip, so a name shows about 22 characters (decided 2026-11-21)."
+"chip, so a name shows about 21 characters (decided 2026-11-21); the day has 3.25rem, or an iPhone's wider figures break it in two."
 ],[],[]],
 
 ["comment",[
@@ -35823,6 +35824,8 @@
 "Calls per prompt takes no hue of the spend's: both bars are the text",
 "colour, the calls filled and the prompts outlined."
 ],[],[]],
+
+["comment","The share of the bar a figure such as $5.5k needs on a phone, and its ink.",[],[]],
 
 ["comment",[
 "A day (YYYY-MM-DD) or a time as a short date, the day as written and the",
@@ -35917,6 +35920,8 @@
 "marks of the reading that closed go with it."
 ],[],[]],
 
+["comment","Rounded for a glance: $15k, $5.5k, $941.",[],[]],
+
 ["comment","A bin's count, short from a hundred thousand: its column is six characters.",[],[]],
 
 ["comment",[
@@ -35940,6 +35945,11 @@
 ],[],[]],
 
 ["comment","The view's jump-over: the folder it reads, on GitHub.",[],[]],
+
+["comment",[
+"The whole spend's bar carries each part's rounded dollars, where the part",
+"has room for them: under ONBAR of the bar, its legend entry does."
+],[],[]],
 
 ["comment",[
 "The scale of the Continue bars: the dearest next message, or the dearest",
