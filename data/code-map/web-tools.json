@@ -6508,17 +6508,17 @@
    "path": "lib/kits/record-deck.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 345,
-   "bytes": 17555,
+   "lines": 361,
+   "bytes": 19597,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 9632,
-     "gz": 3126
+     "raw": 11974,
+     "gz": 4084
     },
     "lib": {
-     "raw": 9632,
-     "gz": 3126
+     "raw": 11974,
+     "gz": 4084
     }
    }
   },
@@ -7510,17 +7510,17 @@
    "path": "lib/kits/tabular-explorer.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 1478,
-   "bytes": 81791,
+   "lines": 985,
+   "bytes": 56177,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 75469,
-     "gz": 17639
+     "raw": 52137,
+     "gz": 13456
     },
     "lib": {
-     "raw": 75469,
-     "gz": 17639
+     "raw": 52137,
+     "gz": 13456
     }
    }
   },
@@ -8661,7 +8661,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 194,
-   "bytes": 13350,
+   "bytes": 13330,
    "tests": 2,
    "invocation": "npm:diagram-shots"
   },
@@ -17406,6 +17406,11 @@
   {
    "from": "lib/kits/tabular-explorer.js",
    "to": "lib/kits/io.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/tabular-explorer.js",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {

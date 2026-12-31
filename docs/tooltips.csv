@@ -1698,7 +1698,7 @@ kits/program-rail/taskmark-t-label,lib/kits/program-rail.js,86,title-tip,express
 kits/program-search/sf-older-conversations-read-from-every-indexed-m,lib/kits/program-search.js,53,title-tip,expression,,sf.older ? 'Conversations read from every indexed month; tap for the recent months only' : 'Conversations read from this month on; tap to read every month',,
 kits/program-search/sfkind-k-1,lib/kits/program-search.js,115,title-tip,expression,,sfKind(k)[1],,
 kits/read-aloud/speaking-pause-o-title-read-aloud-from-this-card,lib/kits/read-aloud.js,362,title-tip,expression,,speaking ? 'Pause' : (o.title || 'Read aloud from this card'),,
-kits/record-deck/tap-to-copy-this-value,lib/kits/record-deck.js,158,title-tip,literal,Tap to copy this value,,5,
+kits/record-deck/tap-to-copy-this-value,lib/kits/record-deck.js,155,title-tip,literal,Tap to copy this value,,5,
 kits/repo-sessions-cache/waits-on-you,lib/kits/repo-sessions-cache.js,1743,tip-prop,literal,Waits on you,,3,
 kits/repo-sessions-cache/waits-on-the-session,lib/kits/repo-sessions-cache.js,1744,tip-prop,literal,Waits on the session,,4,
 kits/repo-sessions-cache/waits-on-someone-outside,lib/kits/repo-sessions-cache.js,1745,tip-prop,literal,Waits on someone outside,,4,

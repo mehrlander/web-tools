@@ -81908,11 +81908,8 @@
 ],[],[]],
 
 ["comment",[
-"A value as text, and the rule is that the record shows what it holds.",
-"No thousands separators, no date parsing, no unit guessing: `2023` in an",
-"id column must not come back as `2,023`, and a kit with no idea what a",
-"column MEANS cannot tell that column from an amount. Formatting is the",
-"host's job, through the columns it passes."
+"A value as text: what the record holds, with no date parsing and no unit",
+"guessing."
 ],[],[]],
 
 ["comment",[
@@ -81955,24 +81952,24 @@
 ],[],[]],
 
 ["comment",[
-"One field. Label above value on a phone, beside it from sm up.",
-"",
-"`break-words` and `min-w-0` on both halves are the load-bearing part, and",
-"the reason is in swipe-deck's own note: a slide must be exactly one track",
-"width or every index past it is wrong. A 400-character note or an unbroken",
-"URL in one cell is all it takes, so nothing here may set its own width."
+"How wide a field's cell is, read once from the table so a field keeps its",
+"place on every card. A short field takes the tracks its values usually",
+"need (`wide`, the length 85 in 100 stay within) or its label needs, and a",
+"longer value than usual is cut at two lines. Text that runs to sentences,",
+"and a semicolon list, take a block of their own under the short ones.",
+"rem, the grid below"
 ],[],[]],
+
+["comment",[
+"An amount gets its thousands separators; a year, a code or a count of",
+"unknown meaning stays as written. A tap copies the value as the file has it."
+],[],[]],
+
+["comment","One field: its label, any note on what the column means, then the value.",[],[]],
 
 ["comment","A web address opens, as it does in the grid; every other value copies on a tap.",[],[]],
 
-["comment",[
-"Mono and tabular for a number, but NOT right-aligned. Right alignment",
-"earns its keep in a table, where a column of numbers stacks and the",
-"decimal points line up; a card shows one value per field, so aligning",
-"it to the far edge only pushes it away from the label it belongs to.",
-"Measured at 1100px, where the gutter is around 480px wide and `606.88`",
-"sat at the opposite end of the card from AMOUNT."
-],[],[]],
+["comment","a cut value opens in full",[],[]],
 
 ["comment",[
 "A whole record.",
@@ -81983,15 +81980,17 @@
 "of nothing. Hiding them silently is the other failure: the reader cannot",
 "tell a field that is empty from a field the format dropped. So their names",
 "close the slide in one run of text.",
+"A short field blank on this record but filled on at least half the others",
+"keeps its cell, with a dash, so the fields after it do not move.",
 "`headline: false` is for a host whose own head row names the record: the",
-"naming field is then a row among the others, since that head may cut it short."
+"naming field is then a field among the others, since that head may cut it short."
 ],[],[]],
 
 ["comment","The field in the headline is not said again: its name and note stand by it.",[],[]],
 
 ["comment",[
-"What every card of one table shares: its columns, the fields that name a",
-"record, and name(row, i), the name itself."
+"What every card of one table shares: its columns with their shapes, the",
+"fields that name a record, and name(row, i), the name itself."
 ],[],[]],
 
 ["comment",[
@@ -94098,27 +94097,15 @@
 "inspection for tabular data (CSV, TSV, JSON rows).",
 "",
 "Bridges the gap between a raw grid and a full transformation pipeline:",
-"  - Data: full virtualized grid (Tabulator) with column search, filter toggling,",
-"          empty-column suppression, and record-deck cards integration.",
-"  - Profile: visual EDA column profiling inspired by modern data science tools:",
-"             * Dataset completeness banner & type summary",
-"             * Rich column cards with inferred types (Numeric, Categorical, ID, Temporal, Empty)",
-"             * Fill rate bars (% populated vs % null)",
-"             * Categorical top-value frequency bars with counts & share",
-"             * Numeric 5-number summary (Min, 25%, Median, Mean, 75%, Max, Sum) + SVG distribution histograms",
-"             * Financial & accounting coercion: understands `$`, `,`, and `(23.00)`",
-"             * Interactive click-to-filter: clicking a category value jumps to Data filtered to that value",
-"  - Pivot: interactive slice-and-dice matrix:",
-"           * 1-3 row grouping dimensions, optional column dimension",
-"           * Aggregates (Sum, Mean, Count, Min, Max) on numeric measures",
-"           * Proportional horizontal data bars in cells",
-"           * Grand total, Copy",
-"  - Row detail: the selected row's record, open under the table by default",
+"  - Columns: one pill per column over the table, or a list docked at its left",
+"           edge from NARROW_PX of the explorer's width. A column's card gives",
+"           its fill, spread and values, and filters by them.",
+"  - Pivot: a column placed in Rows, Across or Value, from its card or by",
+"           dragging it, opens a pivot under the table. The column filters",
+"           narrow the table and the pivot together, and a tap on a figure",
+"           shows the rows behind it.",
+"  - Row detail: the selected row's record, under the table by default",
 "           (kits/grid-detail.js). A swipe there moves the selection.",
-"  - Docked panes (from 640px of the explorer's width): Columns docks at the",
-"           table's left edge as a list with a short card; columns dragged",
-"           from it build a pivot in a pane under the table. See",
-"           \"Docked panes\" below.",
 "",
 "Usage:",
 "  window.TabularExplorer.mount(container, {",
@@ -94126,9 +94113,8 @@
 "    columns,       // optional [{ field, title, ... }]",
 "    name,          // file name for titles & downloads",
 "    opts,          // optional { filter, onWorkbench, filtersFrom, pivot, ... }; `pivot`",
-"                   // is a PivotFields state to open on. Below NARROW_PX,",
-"                   // where the pane hides, the Pivot tab opens on it.",
-"  }) -> { destroy, setView, dock(on), fit(width), place(field, zone),",
+"                   // is a PivotFields state to open on.",
+"  }) -> { destroy, dock(on), fit(width), place(field, zone),",
 "          remove(field, zone), state(), ... }",
 "  window.TabularExplorer.PivotFields  -> the pivot pane's pure field state"
 ],[],[]],
@@ -94144,16 +94130,12 @@
 ["comment",[
 "---- Docked panes (inquiry table-panes-8u6kh9) ---------------------------",
 "",
-"At or above NARROW_PX of the explorer's own width, the Columns tab can",
-"dock at the table's left edge: by dragging the tab onto the zone that",
-"lights there, or by the dock button on the tab. A column dragged from the",
-"docked list onto the table's bottom edge opens a pivot pane under the",
-"table, whose four zones (rows, across, value, filter) take the fields;",
-"the placement is pages/pivot-concepts.html's \"One line\" builder, the",
-"roles as labelled groups on one wrapping line, which costs a bottom pane",
-"the least height. Below NARROW_PX the panes hide and the tabs work alone.",
-"The drags are kits/pill-drag.js, the splits kits/drag-splitter.js.",
-"Tailwind's sm, 40rem, measured on the explorer"
+"From NARROW_PX of the explorer's own width the columns are a list docked at",
+"the table's left edge, which collapses to a strip of pills over it; below",
+"that width they are the strip. The pivot pane's zones (rows, across, value)",
+"take the fields. The drags are kits/pill-drag.js, the splits",
+"kits/drag-splitter.js.",
+"measured on the explorer: below it the list is a strip of pills"
 ],[],[]],
 
 ["comment",[
@@ -94170,22 +94152,13 @@
 
 ["comment","A drop from one of the pane's zones onto another moves the field.",[],[]],
 
+["comment","The values a column is narrowed to, and the text its values must hold.",[],[]],
+
 ["comment","Filters by any field carrying excluded or range state (regardless of zone).",[],[]],
 
-["comment","'data' | 'columns' | 'pivot'",[],[]],
-
-["comment","'index' | 'name' | 'missing' | 'cardinality'",[],[]],
-
-["comment","Header Bar: Segmented Tabs on the left, Actions on the right",[],[]],
+["comment","Header bar: the columns as pills on the left, the actions on the right.",[],[]],
 
 ["comment","Main content view stages",[],[]],
-
-["comment",[
-"The Columns tab is also the pill that docks it (kits/pill-drag.js),",
-"and carries the dock button, so it is a div: a button cannot hold one."
-],[],[]],
-
-["comment","The tab strip is where the docked pane's handle drops to undock.",[],[]],
 
 ["comment",[
 "---- DATA VIEW (Tabulator) --------------------------------------------",
@@ -94199,16 +94172,6 @@
 ["comment","The selected row's record under the table (kits/grid-detail.js).",[],[]],
 
 ["comment",[
-"`filtersFrom`: a table with fewer rows opens without the filter boxes,",
-"which Show header filters in Options brings back."
-],[],[]],
-
-["comment",[
-"A value tapped in Columns stands in its header box and matches whole;",
-"what the reader types there matches in part."
-],[],[]],
-
-["comment",[
 "Declared, never Tabulator's own autoColumns: that reads the first",
 "record alone and writes a key into the page as markup. A column",
 "with nested values names its sorter: Tabulator's guess fails on one."
@@ -94220,15 +94183,8 @@
 ],[],[]],
 
 ["comment",[
-"One switch with two doors: this view's Options menu and",
-"the column menu read and write the same setting."
-],[],[]],
-
-["comment","Hidden, never removed, as the column menu does it (kits/row-menu.js).",[],[]],
-
-["comment",[
-"The value lands in the header filter, so the row has to be showing:",
-"a hidden one would narrow the grid with nothing saying why."
+"One filter per column, set on its card, and it narrows the table and the",
+"pivot together. A figure of the pivot narrows the table further."
 ],[],[]],
 
 ["comment",[
@@ -94238,11 +94194,6 @@
 
 ["comment","2. Three-dot dropdown menu for secondary options",[],[]],
 
-["comment",[
-"Show or hide the header filters. Also in every column header's",
-"right-click menu; this is the door a reader can see."
-],[],[]],
-
 ["comment","Toggle empty columns (if empty columns exist)",[],[]],
 
 ["comment",[
@@ -94251,57 +94202,7 @@
 "the menu opens, since the filters move it while the menu is shut."
 ],[],[]],
 
-["comment","---- COLUMNS VIEW (Master-Detail Schema Matrix) ------------------------",[],[]],
-
-["comment",[
-"1. Header: the file's figures on one line, then one row of pills per",
-"control. A row never wraps; it scrolls sideways when its pills overflow."
-],[],[]],
-
-["comment","A name search earns its place only on a wide file",[],[]],
-
-["comment","Type: the types this file has, and only when it has more than one",[],[]],
-
-["comment","Order: each pill sorts by the column it names; Filled puts the emptiest first",[],[]],
-
-["comment","2. Master-Detail Split Pane Container",[],[]],
-
-["comment",[
-"Left Pane: Column Schema Table",
-"",
-"STACKED BELOW md, the list keeps up to 45% of the height and scrolls,",
-"and the inspector scrolls in the rest, so a tall inspector never",
-"leaves the view with no list to go back to."
-],[],[]],
-
-["comment","Right Pane: Active Column Inspector",[],[]],
-
-["comment",[
-"Dense Schema Table",
-"Fixed layout: Summary takes what the other columns leave, so a long",
-"value cannot widen the table past the pane."
-],[],[]],
-
-["comment","Summary cell preview",[],[]],
-
-["comment",[
-"One line of chips: a chip that does not fit wraps to a second line,",
-"which the row's height hides, and the inspector lists every value",
-"whole. A column of unique values counts 1 for each, so its counts",
-"are left off."
-],[],[]],
-
-["comment","Below sm the Type column is hidden and its icon rides here instead",[],[]],
-
-["comment","Right Inspector Panel",[],[]],
-
-["comment","Completeness / Quality summary",[],[]],
-
-["comment","Numeric Deep Dive",[],[]],
-
-["comment","5-number summary matrix",[],[]],
-
-["comment","Categorical & Temporal Frequency Table",[],[]],
+["comment","How a number's values spread: ten bins, each naming its range.",[],[]],
 
 ["comment",[
 "---- PIVOT VIEW ---------------------------------------------------------",
@@ -94313,12 +94214,10 @@
 "when one is chosen, and the grand total last."
 ],[],[]],
 
-["comment","The docked pane may have scanned the rows already.",[],[]],
-
-["comment","The tab and the pane copy the same way: the flat rows, tab-separated.",[],[]],
+["comment","The pivot's flat rows, tab-separated.",[],[]],
 
 ["comment",[
-"The pivot's table, for the tab and the pane alike: the leaves under",
+"The pivot's table: the leaves under",
 "their groups, a column axis when one is chosen, the grand total last."
 ],[],[]],
 
@@ -94327,16 +94226,16 @@
 "it twice."
 ],[],[]],
 
-["comment","The Pivot tab stands in for the pane it opened on, filters included.",[],[]],
+["comment",[
+"One pane under the table: the selected row, or the pivot once one is",
+"made. `low` is which of the two shows."
+],[],[]],
+
+["comment","The rows behind one figure of the pivot: the table keeps those alone.",[],[]],
 
 ["comment","The pivot pane takes the same place, so it is open instead of this one.",[],[]],
 
-["comment","Show what the state says. The tab and the pane never show at once.",[],[]],
-
-["comment",[
-"On the open tab only: a tab at rest has no edge, so its button read",
-"as a tab of its own. Dragging the tab docks it from anywhere."
-],[],[]],
+["comment","Show what the state says.",[],[]],
 
 ["comment",[
 "A table still building has no renderer to redraw, and draws at this",
@@ -94346,20 +94245,21 @@
 ["comment",[
 "The docked list: a row per column, its type glyph, name and fill bar,",
 "each row a pill for the pivot pane; the selected column's short card",
-"under it."
+"under it.",
+"Where a column stands in the pivot, set by a tap; the drag does the same."
 ],[],[]],
 
-["comment",[
-"The Columns tab's profile card cut to one column's width: the fill,",
-"then the four figures of a number or the five commonest values."
-],[],[]],
+["comment","What a column is narrowed to, after its name wherever the name stands.",[],[]],
 
 ["comment",[
-"The pivot pane: the four zones on one wrapping line, then the table.",
-"Any placed field pill carries an integrated filter badge and caret",
-"button (and desktop right-click) opening an interactive exclusion /",
-"numeric range card matching pages/pivot-concepts.html and list-facets.js."
+"A column's card: how full it is, then the filter its values call for.",
+"Numbers take a least and a most; many values, a search over the list;",
+"few, the list alone. A tap on a value keeps the rows that hold it."
 ],[],[]],
+
+["comment","Row or Pivot, once there is a pivot; then the rows a figure stands for.",[],[]],
+
+["comment","The pivot pane: its zones on the bar over it, then the table.",[],[]],
 
 ["comment","Every value of a field with its count, commonest first, counted once.",[],[]],
 
@@ -94374,6 +94274,11 @@
 ["comment",[
 "The explorer's own width decides, not the window's: the viewer sits",
 "in a pane of the app as often as it fills a page."
+],[],[]],
+
+["comment",[
+"Initial render",
+"the grid takes the same filter once it is built"
 ],[],[]]
 ]],
 ["lib/kits/term-marks.js",[
@@ -147511,7 +147416,7 @@
 "",
 "  - a bare array of records needs no configuration, and a RAGGED one still",
 "    shows every field, which is the failure a first-row read would have;",
-"  - empty fields are NAMED at the foot rather than dropped, since a",
+"  - fields most rows leave blank are NAMED at the foot rather than dropped, since a",
 "    90-column fact table is mostly blank on any row and a reader cannot tell",
 "    a blank field from a field the format lost;",
 "  - zero is not empty;",
@@ -158925,17 +158830,11 @@
 ["comment","With nothing taken the names are the plain ones.",[],[]]
 ]],
 ["node/test/tabular-explorer.test.mjs",[
-["comment","A stand-in grid that keeps the settings it was given.",[],[]],
+["comment","A stand-in grid that keeps the settings and the filter it was given.",[],[]],
+
+["comment","The open column card: the docked list's, or the one a pill opens.",[],[]],
 
 ["comment","The card button carries the row count, the set it browses",[],[]],
-
-["comment","Three-dot menu exists for options",[],[]],
-
-["comment","Switch to columns (or profile)",[],[]],
-
-["comment","Verify inspector is present",[],[]],
-
-["comment","Switch to pivot",[],[]],
 
 ["comment","Rows to across: one role at a time.",[],[]],
 
@@ -158945,15 +158844,7 @@
 
 ["comment","Removing every field empties the state, which closes the pane.",[],[]],
 
-["comment","An unknown zone places nothing.",[],[]],
-
-["comment","The dock button on the tab docks it.",[],[]],
-
-["comment","Below the sm width the pane hides and the tab, undraggable, is back.",[],[]],
-
-["comment","The pivot pane opens with a field and closes with the last one.",[],[]],
-
-["comment","The return control undocks.",[],[]]
+["comment","An unknown zone places nothing.",[],[]]
 ]],
 ["node/test/take-honesty.test.mjs",[
 ["header",[
