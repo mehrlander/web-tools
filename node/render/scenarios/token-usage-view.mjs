@@ -13,12 +13,14 @@
 // proportions. Such a shot holds what each session was first asked, so it
 // stays out of this repository.
 //
-// USAGE_PANE=spend|calls|reloads|continue|compactions picks the reading;
+// USAGE_PANE=spend|calls|reloads|continue|compactions|limit picks the reading;
 // without it the pane is left on the one it opened on, or a look link chose.
 // USAGE_SCOPE=warm|lapsed picks the Continue chip.
 // USAGE_NOW=<ISO time> sets the page's clock, which Continue reads; without it
 // the clock is twenty minutes after the newest session's last step, so at
 // least one session is warm.
+// USAGE_LIMIT=<file> is the weekly limit's stretches, the suite's fixture where
+// it is not given, and USAGE_LIMIT_PICK=<n> taps the nth row of that list.
 // USAGE_MARK=<n> marks the nth compaction row (1-based) and its dot.
 // USAGE_TIP=<selector> hovers the first match, which opens its title-tip.
 // USAGE_TAP=<selector> taps a match where it stands, with a finger under
@@ -50,8 +52,9 @@ export default async (page, ctx) => {
   const newest = files.map((f) => Date.parse(f.last)).filter(Number.isFinite).sort((a, b) => b - a)[0];
   const now = process.env.USAGE_NOW ? Date.parse(process.env.USAGE_NOW) : newest + 20 * 60000;
   const pane = process.env.USAGE_PANE || '';
+  const limit = fs.readFileSync(process.env.USAGE_LIMIT || path.join(ctx.repoRoot, 'node/test/fixtures/limit/stretches.json'), 'utf8');
 
-  await page.evaluate(({ files, now }) => {
+  await page.evaluate(({ files, now, limit }) => {
     Date.now = () => now;
     window.TOKEN = 'FAKE';
     window.__app.hasToken = () => true;
@@ -74,8 +77,14 @@ export default async (page, ctx) => {
       if (!f) return req.call(this, p, ...rest);
       return { sha: f.sha, encoding: 'base64', content: window.GH.toBase64(f.text) };
     };
+    const get = window.GH.prototype.get;
+    window.GH.prototype.get = async function (p, ...rest) {
+      if (p === 'sessions/limit/stretches.json') return { text: limit };
+      if (p === 'state/account-usage.json') throw new Error('no snapshot in the stand-in');
+      return get.call(this, p, ...rest);
+    };
     window.__app.goTokenUsage();
-  }, { files, now });
+  }, { files, now, limit });
 
   const usage = () => {
     const el = document.querySelector('[x-data="tokenUsage(tokenUsageCfg)"]');
@@ -95,6 +104,8 @@ export default async (page, ctx) => {
   }, { pane, scope: process.env.USAGE_SCOPE || '', usage: String(usage) });
   await page.waitForFunction(`(${usage})().r`, null, { timeout: 30000 });
   await page.waitForTimeout(700);
+  const nth = +(process.env.USAGE_LIMIT_PICK || 0);
+  if (nth && pane === 'limit') await page.evaluate((n) => document.querySelectorAll('[data-limit-row]')[n - 1]?.click(), nth);
   const mark = +(process.env.USAGE_MARK || 0);
   if (mark && pane === 'compactions') {
     await page.evaluate((n) => {

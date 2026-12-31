@@ -80,7 +80,7 @@
   const stamp = at => at ? new Date(at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : 'Not yet';
   const safeUrl = value => { try { const url = new URL(value); return url.origin === 'https://mehrlander.github.io' && !url.username && !url.password && !url.port && url.pathname.startsWith('/web-tools/') ? url.href : ''; } catch { return ''; } };
   let data, assistant = '', timer, etag = '', failures = 0, pending = false, connected = false, accessDenied = false, savedScroll = 0;
-  let failureReason = '', freshnessTimer;
+  let lastCheck = null, nextCheck = 0, freshnessTimer, offline = false;
   let launchKey = '', copiedTitle = '', savedKey = '', temporaryItem = null, forceAfterPoll = false, detailTrail = null;
   let syncRetryPending = false, syncRetryUntil = 0, syncRetryMessage = '';
   const desktop = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -99,23 +99,56 @@
   const adapted = item => ({...item,key:keyFor(item.provider),identity:item.key,place:String(item.location || '').toLowerCase(),at:Date.parse(item.at)});
   const tokenBadge = item => window.NowRecentUsage?.tokenBadge?.(adapted(item),metadata(),{now:Date.now()}) || '';
 
+  const checkTime = at => new Date(at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'});
+  // A proxy error tells us the address answered. Only the host can tell
+  // whether the process actually stopped. Never display server error bodies.
+  function checkFailure(status, timedOut) {
+    if (timedOut) return {reason:'Refresh timed out', result:'Timeout after 6 seconds', advice:'Bridge did not finish sending activity in time. Check the Lenovo and its connection.'};
+    if (!status) return {reason:'Lenovo unreachable', result:'No response', advice:'Check that the Lenovo is awake and both devices are connected to Tailscale.'};
+    const http = 'HTTP ' + status;
+    if (status === 502 || status === 504) return {
+      reason:'Bridge unavailable', result:http + (status === 502 ? ' Bad Gateway' : ' Gateway Timeout'),
+      advice:'The private address responded, but could not get activity from Bridge. Check that Web Tools Bridge is running on the Lenovo.'
+    };
+    if (status === 403 || status === 401) return {reason:'Access unavailable', result:http + ' · Access denied', advice:'The request was refused. Check which account and device have access to Bridge.'};
+    if (status === 503) return {reason:'Activity unavailable', result:http + ' Service Unavailable', advice:'No activity is available yet. Bridge may still be collecting its first snapshot.'};
+    if (status >= 200 && status < 300) return {reason:'Unreadable activity', result:http + ' · Invalid snapshot', advice:'The reply could not be read as activity. Refresh the Bridge interface from the view menu.'};
+    return {reason:'Update unavailable', result:http, advice:'The request for current activity failed. Check Bridge on the Lenovo.'};
+  }
+
+  function showCheck() {
+    el('snapshot-age').textContent = data ? 'Saved activity · ' + stamp(data.observedAt) : 'No saved activity';
+    el('snapshot-retry').disabled = pending;
+    el('snapshot-retry').textContent = pending ? 'Checking…' : 'Retry';
+    if (!el('snapshot-toggle')) return; // An earlier cached shell may still be open.
+    const issue = lastCheck?.issue;
+    const result = issue?.result || (lastCheck ? 'HTTP ' + lastCheck.status + (connected ? ' · Stale activity' : '') : 'No response yet');
+    el('snapshot-result').textContent = pending ? 'Checking Bridge for activity…' : (offline ? 'Offline' : result) + ' · Auto-retry';
+    el('snapshot-explanation').textContent = offline ? 'This device is offline. Bridge will be checked again when the connection returns.' : issue?.advice || (connected
+      ? 'Bridge answered, but its latest activity is over 15 seconds old. Check activity collection on the Lenovo.'
+      : 'Requesting the latest activity from the Lenovo.');
+    el('snapshot-last').textContent = lastCheck ? checkTime(lastCheck.at) : 'First check';
+    el('snapshot-code').textContent = result;
+    el('snapshot-next').textContent = pending ? 'Checking now' : nextCheck ? checkTime(nextCheck) : 'When visible';
+  }
+
   function connection() {
     if (window.NowViews?.active() && window.NowViews.current?.() !== 'usage') { el('snapshot-status').hidden = true; window.NowViews.connection(); return; }
     const fresh = data && Date.now() - new Date(data.observedAt).getTime() < 15000;
     const live = connected && fresh;
-    const reason = connected ? 'Activity paused' : failureReason || (failures ? 'Lenovo unreachable' : 'Connecting…');
+    const reason = connected ? 'Activity paused' : offline ? 'Lenovo unreachable' : lastCheck?.issue?.reason || 'Connecting…';
     const status = accessDenied ? 'Access unavailable' : live ? 'Lenovo live' : reason;
     const text = accessDenied ? 'Access unavailable · Check your Bridge access' : live ? 'Lenovo live · Updates automatically'
       : data ? `${reason} · Saved ${stamp(data.observedAt)}` : reason;
     const label = `<span class="inline-flex items-center gap-1.5 ${live ? 'text-emerald-800' : data || failures ? 'text-amber-800' : ''}"><span class="size-1.5 rounded-full ${live ? 'bg-emerald-600' : 'bg-amber-500'}" aria-hidden="true"></span>${escape(status)}</span>`;
     html('connection', data ? `<button type="button" data-connection-info class="min-h-8 text-xs underline underline-offset-2" title="${escape(text)}" aria-label="${escape(status)}. Connection status">${label}</button>` : label);
     const banner = el('snapshot-status');
-    const show = !live && !accessDenied && (data || failures);
+    const show = !live && (data || failures || pending);
     banner.hidden = !show;
-    if (show) {
-      el('snapshot-age').textContent = data ? 'Saved activity · ' + stamp(data.observedAt) : 'Waiting for activity';
-      el('snapshot-retry').disabled = pending;
-      el('snapshot-retry').textContent = pending ? 'Checking…' : 'Retry';
+    if (show) showCheck();
+    else if (live && el('snapshot-toggle')) {
+      el('snapshot-details').hidden = true;
+      el('snapshot-toggle').setAttribute('aria-expanded','false');
     }
     if (selected()) html('detail-connection', live ? '' : `<div class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">${escape(text)}</div>`);
   }
@@ -691,42 +724,56 @@
     clearTimeout(timer);
     if (pending || document.hidden) return;
     pending = true;
-    if (!el('snapshot-status').hidden) connection();
+    if (!el('snapshot-status').hidden || !data) connection();
     let responseStatus = 0;
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 6000);
     try {
       const response = await fetch('/api/v1/now', {headers:etag ? {'If-None-Match':etag} : {},cache:'no-store',signal:controller.signal});
       responseStatus = response.status;
-      accessDenied = response.status === 403;
+      accessDenied = response.status === 403 || response.status === 401;
+      if (response.status === 304 && !data) throw new Error('No saved snapshot');
       if (response.status !== 304) {
         if (!response.ok) throw new Error('Unavailable');
         const next = await response.json();
-        if (next.schemaVersion !== 1 || !Array.isArray(next.items)) throw new Error('Unsupported snapshot');
+        if (next.schemaVersion !== 1 || !Array.isArray(next.items) || !Number.isFinite(Date.parse(next.observedAt))) throw new Error('Unsupported snapshot');
         for (const id of new Set([...replies.keys(),...replyRequests.keys()])) if (data?.items.find(i => i.id === id)?.at !== next.items.find(i => i.id === id)?.at) {
           replies.delete(id);replyRequests.get(id)?.controller.abort();replyRequests.delete(id);
         }
         data = next; etag = response.headers.get('ETag') || '';
         try { localStorage.setItem('web-tools-now-snapshot', JSON.stringify(data)); } catch { }
       }
-      failures = 0; connected = true; failureReason = '';
+      failures = 0; connected = true; offline = false;
+      lastCheck = {at:Date.now(), status:responseStatus};
       clearTimeout(freshnessTimer);
       const remaining = Date.parse(data.observedAt) + 15000 - Date.now();
       if (remaining > 0) freshnessTimer = setTimeout(() => { if (connected && savedObservation()) render(); }, Math.min(remaining + 1, 15001));
       render();
     } catch {
       failures++; connected = false;
-      failureReason = controller.signal.aborted ? 'Refresh timed out' : responseStatus ? 'Update unavailable' : 'Lenovo unreachable';
+      accessDenied = responseStatus === 403 || responseStatus === 401;
+      lastCheck = {at:Date.now(), issue:checkFailure(responseStatus, controller.signal.aborted)};
       render();
     }
     finally {
       clearTimeout(timeout); pending = false;
+      const delay = forceAfterPoll ? 0 : accessDenied ? 15000 : failures ? Math.min(15000, 1000 * 2 ** Math.min(failures - 1,4)) : 2000;
+      nextCheck = 0;
+      if (!document.hidden) {
+        if (forceAfterPoll) { forceAfterPoll = false; etag = ''; }
+        nextCheck = Date.now() + delay;
+        timer = setTimeout(poll, delay);
+      }
       connection();
-      if(forceAfterPoll&&!document.hidden){forceAfterPoll=false;etag='';timer=setTimeout(poll,0);}
-      else if (!document.hidden) timer = setTimeout(poll, accessDenied ? 15000 : failures ? Math.min(15000, 1000 * 2 ** Math.min(failures - 1,4)) : 2000);
     }
   }
 
   document.addEventListener('click', event => {
+    if (event.target.closest('#snapshot-toggle')) {
+      const details = el('snapshot-details');
+      details.hidden = !details.hidden;
+      el('snapshot-toggle').setAttribute('aria-expanded', String(!details.hidden));
+      return;
+    }
     if (event.target.closest('#snapshot-retry')) { if (!pending) window.NowPhone.refresh(); return; }
     if (event.target.closest('[data-connection-info]')) { openSession('status:sync'); return; }
     const resultLink=event.target.closest('[data-result-file]');
@@ -821,8 +868,8 @@
   window.addEventListener('resize',()=>{if(launchKey)placeLaunch();});
   document.addEventListener('scroll',()=>{if(launchKey)closeLaunch();},{capture:true,passive:true});
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (!document.hidden) poll(); });
-  window.addEventListener('online', ()=>{retrySelectedResult();poll();});
-  window.addEventListener('offline', () => { connected = false; failureReason = 'Lenovo unreachable'; connection(); });
+  window.addEventListener('online', ()=>{offline=false;retrySelectedResult();poll();});
+  window.addEventListener('offline', () => { connected = false; accessDenied = false; offline = true; connection(); });
   try { const cached = JSON.parse(localStorage.getItem('web-tools-now-snapshot')); if (cached?.schemaVersion === 1 && Array.isArray(cached.items)) data = cached; } catch { }
   window.NowPhone={refresh:()=>{retrySelectedResult();etag='';if(pending){forceAfterPoll=true;return;}return poll();},openSession,snapshot:()=>data};
   render(); poll();

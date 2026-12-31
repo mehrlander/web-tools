@@ -10,7 +10,8 @@ window.setInterval=()=>0;
 window.requestAnimationFrame=callback=>{callback();return 0;};
 window.assistantMark={svg:key=>`<svg class="brand" aria-hidden="true" data-brand="${key}"></svg>`};
 let scroll=127,mode='success',opened=[],requests=[];
-window.NowViews={current:()=> 'usage',scrollPosition:()=>scroll,scrollTo:value=>{scroll=value;}};
+let view='now';
+window.NowViews={current:()=>view,scrollPosition:()=>scroll,scrollTo:value=>{scroll=value;}};
 window.NowPhone={openSession:key=>opened.push(key)};
 const reset=new Date(now+4*86400000).toISOString(),observedAt=new Date(now).toISOString();
 const allowance=(id,label,usedPercent,minutes=10080)=>({id,label,usedPercent,durationMinutes:minutes,resetsAt:reset,
@@ -36,6 +37,8 @@ const check=(condition,message)=>{assert.ok(condition,message);checks++;};
 try{
  await new Promise(resolve=>setTimeout(resolve,0));
  U.update(snapshot);
+ check(U.state().archiveLoaded&&!doc.querySelector('.usage-calendar'),'Now receives usage data without laying out the offscreen calendar.');
+ view='usage';window.dispatchEvent(new window.Event('nowviewchange'));
  check(doc.querySelectorAll('.pu-account').length===3&&doc.querySelector('.usage-calendar')&&doc.querySelector('.nru'),
   'One native Usage page combines current allowances, a shared history calendar and Claude context.');
  const gemini=doc.querySelector('.pu-account[data-allowance-provider="gemini"]');
