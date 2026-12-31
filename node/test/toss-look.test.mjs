@@ -334,3 +334,30 @@ test('a failed Look fetch still leaves the page and optional equipment boot in p
   assert.ok(out.includes('lookEquipment("main")'));
   assert.ok(!out.includes('window.Look ='));
 });
+
+function lookPage(record, href = 'https://mehrlander.github.io/web-tools/pages/toss-render.html') {
+  const asked = [];
+  const ghText = async (...at) => { asked.push(at.join(' ')); if (!record) throw new Error('HTTP 404'); return JSON.stringify(record); };
+  const run = new Function('ghText', 'location', lift(SRC, 'lookPage') + 'return lookPage;')(ghText, new URL(href));
+  return { run, asked };
+}
+const SITE = 'https://mehrlander.github.io/web-tools/';
+
+test('a link holding only a walkthrough id opens the page its record names', async () => {
+  const id = 'look=261231-ucpjuc';
+  const file = lookPage({ page: 'pages/toss-render.html#data=o/r@main:a.csv' });
+  assert.equal(await file.run(id + '&stop=2'), SITE + 'pages/toss-render.html#data=o/r@main:a.csv&' + id + '&stop=2');
+  assert.deepEqual(file.asked, ['mehrlander web-tools-private main looks/2026/12/261231-ucpjuc.json']);
+  assert.equal(await lookPage({ page: 'pages/toss-render.html?top&gh=o/r@b:p.html?x=1' }).run(id), SITE + 'pages/toss-render.html?top&gh=o/r@b:p.html?x=1#' + id);
+  assert.equal(await lookPage({ page: 'app/?view=map' }).run(id), SITE + 'app/?view=map#' + id);
+});
+
+test('a walkthrough id with no page to go to leaves the renderer where it is', async () => {
+  const id = 'look=261231-ucpjuc';
+  for (const record of [{}, { page: 'pages/toss-render.html' }, { page: 'https://example.com/x' }, { page: '//example.com/x' }, { page: 'javascript:alert(1)' }])
+    assert.equal(await lookPage(record).run(id), '', JSON.stringify(record));
+  await assert.rejects(lookPage(null).run(id), /HTTP 404/, 'a failed read reaches the caller, which shows it');
+  const bad = lookPage({ page: 'app/' });
+  assert.equal(await bad.run('look=../x'), '');
+  assert.deepEqual(bad.asked, []);
+});
