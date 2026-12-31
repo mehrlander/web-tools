@@ -17009,7 +17009,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
   const kindOf = (d, tipped) => (d?.panel ? 'panel' : tipped ? 'title' : 'none');\n\
-  const FILL = { panel: 'bg-violet-300/70', title: 'bg-violet-100 inset-ring-1 inset-ring-violet-300', none: 'bg-base-300/60' };\n\
+  const FILL = { panel: 'bg-violet-200', title: 'bg-violet-50 inset-ring-1 inset-ring-violet-300', none: 'bg-base-300/60' };\n\
   const SAYS = { title: 'title-tip', panel: 'panel-tip' };\n\
   const caret = '<i class=\"ph-bold ph-caret-down shrink-0 text-[10px] text-violet-900\" aria-hidden=\"true\"></i>';\n\
  \n\
