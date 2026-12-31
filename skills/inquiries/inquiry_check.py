@@ -757,10 +757,11 @@ def main():
         print(rid)
         for p in probs:
             print("  " + p)
-    print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, not yet taken up by the program's standing session")
-    for row in drafted:
-        print(row["id"])
-        print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
+    if drafted:
+        print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, not yet taken up by the program's standing session")
+        for row in drafted:
+            print(row["id"])
+            print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
     print(f"{len(seeds)} seed{'' if len(seeds) == 1 else 's'}, ideas not yet inquiries")
     for row in seeds:
         print(f"{row['id']}: {row['title']}")

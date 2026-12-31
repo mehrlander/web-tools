@@ -23445,14 +23445,13 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
- \n\
 \n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
@@ -23523,7 +23522,7 @@ document.addEventListener('alpine:init', function () {\n\
   const shutKeep = (shut) => { try { localStorage.setItem(SHUT_KEY, JSON.stringify(shut)); } catch {} };\n\
 \n\
   document.addEventListener('alpine:init', () => Alpine.data('inquiries', () => ({\n\
-    description: 'Inquiries view: the inquiry records in inquiries/, seeds, drafts and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, date of latest action, title, questions by state and open calls, beside the selected record rendered in full.',\n\
+    description: 'Inquiries view: the inquiry records in inquiries/, seeds and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, date of latest action, title, questions by state and open calls, beside the selected record rendered in full.',\n\
     rows: [], loading: true, err: '', errTip: '', ref: 'main', sel: '',\n\
     asOf: 0,\n\
     _at: 0, _rev: '',\n\
@@ -23836,10 +23835,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
     markWaiting() {\n\
       for (const r of this.rows) {\n\
-        const linked = ['seed', 'draft', 'open'].includes(r.status) ? (r.calls || []).filter((id) => CALLS.get(id)?.open) : [];\n\
+        const linked = ['seed', 'open'].includes(r.status) ? (r.calls || []).filter((id) => CALLS.get(id)?.open) : [];\n\
         r.waiting = [...new Set([...linked, ...(NAMING.get(r.id)?.keys() || [])])]\n\
           .filter((id) => CALLS.get(id)?.purpose !== 'consultation' && NAMING.get(r.id)?.get(id) !== null);\n\
-        r.callsUnread = ['seed', 'draft', 'open'].includes(r.status) ? (r.calls || []).filter((id) => UNREAD.has(id)).length : 0;\n\
+        r.callsUnread = ['seed', 'open'].includes(r.status) ? (r.calls || []).filter((id) => UNREAD.has(id)).length : 0;\n\
       }\n\
     },\n\
 \n\
@@ -44092,14 +44091,14 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       tasksOf(p){ const b = this.inquiries(); return b.state === 'ok' ? b.byProgram[p.name]?.length || 0 : null; },\n\
       taskRows(p){\n\
-        const order = { open: 0, draft: 1 }, rows = this.inquiries().byProgram?.[p.name] || [];\n\
-\n\
-        return (window.InquiryRecords?.byAction?.(rows) || [...rows]).sort((x, y) => order[x.status] - order[y.status]);\n\
+        const rows = this.inquiries().byProgram?.[p.name] || [];\n\
+ \n\
+        return window.InquiryRecords?.byAction?.(rows) || [...rows];\n\
       },\n\
       taskDay(t){ const d = t.latest?.date || t.opened || ''; return d ? this.sfDay(d) : ''; },\n\
       taskMark(t){\n\
-        return t.status === 'open' ? { cls: 'ph-circle-half text-primary', label: 'Open' }\n\
-          : { cls: 'ph-circle text-base-content/30', label: 'Draft' };\n\
+        return t.status === 'seed' ? { cls: 'ph-grains text-success', label: 'Seed' }\n\
+          : { cls: 'ph-circle-half text-primary', label: 'Open' };\n\
       },\n\
 \n\
       inquiryUrl(t){ return window.RepoAddress.app({ view: 'inquiries', item: t.id }); },\n\
@@ -80748,7 +80747,7 @@ window.FabTuck = {\n\
     const now = all.get(key);\n\
     return kept ? K.first(now, async () => { const was = await K.lastTree(gh, DIR); return was && [await records(was.entries), was.at]; }, kept) : now;\n\
   }\n\
-  const STATUS = ['seed', 'draft', 'open', 'closed', 'dropped'];\n\
+  const STATUS = ['seed', 'open', 'closed', 'dropped'];\n\
 \n\
   function front(text) {\n\
     const d = data(text);\n\
@@ -81474,6 +81473,7 @@ window.FabTuck = {\n\
  \n\
  \n\
  \n\
+\n\
  \n\
   const STATUS_MARK = {\n\
     seed: { icon: 'ph-grains', cls: 'text-success', label: 'Seed' },\n\
@@ -88507,7 +88507,7 @@ window.FabTuck = {\n\
       }\n\
       return { days, count: rows.length };\n\
     },\n\
- \n\
+\n\
  \n\
     async readInquiries(repo, token, fresh = false){\n\
       if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js', { retry: true });\n\
@@ -88517,7 +88517,7 @@ window.FabTuck = {\n\
       const { dir, records, unread } = await R.readAll(new window.GH({ token: token || '', repo, ref: 'main' }), { fresh });\n\
       for (const rec of records || []) {\n\
         const r = R.parse(rec.name, rec.text, dir);\n\
-        if (r?.program && ['open', 'draft'].includes(r.status))\n\
+        if (r?.program && r.status === 'open')\n\
           (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, latest: r.latest, closed: r.closed, opened: r.opened, repo, ref: 'main', path: r.file });\n\
       }\n\
       return { byProgram, unread: unread || [] };\n\

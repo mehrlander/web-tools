@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
 import script_guide  # noqa: E402
 
-STATUS = ("seed", "draft", "open", "closed", "dropped")
+STATUS = ("seed", "open", "closed", "dropped")
 
 
 def fail(why):
@@ -183,10 +183,10 @@ def main(argv=None):
                        "log": [{**entry, "text": "Logged the idea."}]}
             else:
                 if not a.goal.strip() or not a.program.strip() or not a.next.strip():
-                    fail("give the draft a goal, program and next step")
+                    fail("give the inquiry a goal, program and next step")
                 by = [actor(n, known) for n in a.next_by]
-                rec.update(title=a.title, goal=a.goal, intro=text, program=a.program.lower(), status="draft")
-                rec.setdefault("log", []).append({**entry, "text": "Opened a draft from the seed.",
+                rec.update(title=a.title, goal=a.goal, intro=text, program=a.program.lower(), status="open")
+                rec.setdefault("log", []).append({**entry, "text": "Opened from the seed.",
                                                    "next": step(a.next, by), "next_by": by})
             write(path, rec)
             print(path.relative_to(root))
@@ -195,7 +195,7 @@ def main(argv=None):
             rid = mint(root, a.id)
             path = root / "inquiries" / (rid + ".json")
             by = [actor(n, known) for n in a.next_by]
-            write(path, {"id": rid, "title": a.title, "status": "draft", "opened": entry["date"], "program": a.program.lower(), "origin": a.origin,
+            write(path, {"id": rid, "title": a.title, "status": "open", "opened": entry["date"], "program": a.program.lower(), "origin": a.origin,
                          "initiative": a.initiative, "branch": a.branch, "subject": a.subject, "goal": a.goal, "intro": text,
                          "log": [{**entry, **({"session": "session_" + session} if session else {}), "text": "Opened.",
                                   "next": step(a.next, by), "next_by": by}]})

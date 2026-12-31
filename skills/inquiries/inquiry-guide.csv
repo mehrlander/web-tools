@@ -12,7 +12,7 @@ seed,--program,no,The program responsible for the idea.
 seed,--text,no,The owner's words. Defaults to standard input.
 seed,--author,no,The name to sign with.
 seed,prints,,The new record's path.
-promote,does,,Opens a draft under the seed's id and keeps its history.
+promote,does,,Opens an inquiry under the seed's id and keeps its history.
 promote,id,yes,The seed's id.
 promote,--title,yes,The question.
 promote,--goal,yes,The capability or decision sought.
@@ -22,7 +22,7 @@ promote,--next,yes,The first step.
 promote,--next-by,yes,"The owner, program or session to take the step."
 promote,--author,no,The name to sign with.
 promote,prints,,The record's path.
-new,does,,Opens a record as a draft.
+new,does,,Opens a record at status open.
 new,id,yes,A slug: two or three lower-case words joined by hyphens.
 new,--title,yes,The question.
 new,--goal,yes,"One sentence: the resulting capability, or the decision the record ends with."
@@ -75,4 +75,4 @@ related,--text,no,"How the other record bears on this one. Without it, the scrip
 related,--back,yes,How this record bears on the other.
 status,does,,Sets the record's status. closed and dropped also set the date it closed.
 status,id,yes,The record.
-status,status,yes,"seed, draft, open, closed or dropped."
+status,status,yes,"seed, open, closed or dropped."
