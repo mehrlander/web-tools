@@ -17009,7 +17009,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
   const kindOf = (d, tipped) => (d?.panel ? 'panel' : tipped ? 'title' : 'none');\n\
-  const FILL = { panel: 'bg-violet-200', title: 'bg-violet-50 inset-ring-1 inset-ring-violet-200', none: 'bg-base-300/60' };\n\
+  const FILL = { panel: 'bg-violet-300/70', title: 'bg-violet-100 inset-ring-1 inset-ring-violet-300', none: 'bg-base-300/60' };\n\
   const SAYS = { title: 'title-tip', panel: 'panel-tip' };\n\
   const caret = '<i class=\"ph-bold ph-caret-down shrink-0 text-[10px] text-violet-900\" aria-hidden=\"true\"></i>';\n\
  \n\
@@ -17038,7 +17038,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
     <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
       ${hidden ? '<button type=\"button\" data-wire-show aria-label=\"Show on the page\" class=\"-my-2 -mr-3 grid size-11 shrink-0 cursor-pointer place-items-center text-primary hover:opacity-75\"><i class=\"ph ph-crosshair text-xl\" aria-hidden=\"true\"></i></button>' : ''}</div>\n\
     <div class=\"space-y-2.5 px-3 py-2.5 text-[13px]\">\n\
-      ${now && !EMOJI.test(now) ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
+      ${now && !EMOJI.test(now) && !/^\\d+$/.test(now) ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
       ${marks.length ? `<div data-wire-icon class=\"flex items-start gap-2\"><span class=\"flex gap-1\">${marks.map(m => icon(m, true)).join('')}</span><span class=\"min-w-0 break-words pt-0.5\">${esc(fl.icon || marks[0].says || 'Icon')}</span></div>` : ''}\n\
       ${tips.length ? `<div data-wire-tooltip><div class=\"flex items-start gap-1.5\"><i class=\"ph ph-chat-centered-text mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Tooltip\"></i><span class=\"min-w-0 break-words\">${tips.map(t => `“${esc(t)}”`).join(' ')}</span></div>\n\
         <div class=\"pl-[22px] text-base-content/60\">${fl.tip.map(f => [f.field && `<span class=\"${/\\s/.test(f.field) ? '' : 'break-all font-mono'}\">${esc(f.field)}</span>`, f.field && f.source !== d.from[0]?.source ? `in ${esc(f.file)}` : '', f.note && esc(f.note)].filter(Boolean).join(' · ')).join('<br>') || 'Not in the model.'}</div></div>` : ''}\n\
@@ -17240,7 +17240,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
           const b = placeOf(e), bottom = shown(b) && seenAt(e, b); if (!bottom) continue;\n\
           const icons = iconsOf(e), bare = icons.length && bareOf(e), marks = (dots(d, m).match(/<i /g) || []).length + (kindOf(d) === 'panel'), kind = kindOf(d, tippedOf(e)), fill = kind === 'none' ? 'bg-base-300' : FILL[kind], left = Math.max(0, b.left - 3), width = Math.min(win.innerWidth, b.left + b.width + 3) - left, extra = marks && width > 100 ? 4 + 13 * marks : 0;\n\
           html += `<button type=\"button\" data-over=\"${all.push({ s, d, e }) - 1}\" data-wire-kind=\"${kind}\" aria-label=\"${esc(d.name)}\" style=\"left:${left}px;top:${b.top - 1}px;width:${width}px;height:${Math.min(bottom, b.top + b.height + 1) - b.top + 1}px\"\n\
-            class=\"absolute flex cursor-pointer overflow-hidden rounded-sm px-1 text-left font-mono text-[12px] leading-4 text-base-content hover:ring-2 hover:ring-primary ${b.height > 40 ? 'items-start pt-0.5' : 'items-center'} ${bare ? 'justify-center ring-1 ring-base-100 ' + (kind === 'none' ? 'bg-base-100' : fill) : fill + ' ring-1 ring-base-100'}\">${bare ? once(icons).slice(0, Math.max(1, Math.floor(b.width / 26))).map(x => icon(x, b.width >= 26)).join('') : b.width < 26 ? '' : `<span class=\"truncate\">${first ? `<span class=\"text-base-content/60\">${esc(set)}</span>` : ''}${esc(pathFor(short ? p.slice(set.length) : p, width - extra))}</span>${extra ? `<span class=\"ml-1 flex h-4 shrink-0 items-center gap-1\">${dots(d, m)}${kind === 'panel' ? caret : ''}</span>` : ''}`}</button>`;\n\
+            class=\"absolute flex cursor-pointer overflow-hidden rounded-sm px-1 text-left font-mono text-[12px] leading-4 text-base-content hover:ring-2 hover:ring-primary ${b.height > 40 ? 'items-start pt-0.5' : 'items-center'} ${bare ? 'justify-center ring-1 ring-base-100 ' + (kind === 'none' ? 'bg-base-100' : fill) : fill + ' ring-1 ring-base-100'}\">${bare ? once(icons).slice(0, Math.max(1, Math.floor(b.width / 26))).map(x => icon(x, b.width >= 26)).join('') + (kind === 'panel' && b.width >= 26 ? `<span class=\"absolute bottom-0 right-0.5 leading-none\">${caret}</span>` : '') : b.width < 26 ? '' : `<span class=\"truncate\">${first ? `<span class=\"text-base-content/60\">${esc(set)}</span>` : ''}${esc(pathFor(short ? p.slice(set.length) : p, width - extra))}</span>${extra ? `<span class=\"ml-1 flex h-4 shrink-0 items-center gap-1\">${dots(d, m)}${kind === 'panel' ? caret : ''}</span>` : ''}`}</button>`;\n\
           first = false;\n\
         }\n\
       }\n\
