@@ -34,8 +34,7 @@ test('the two rates come back, without the stretch marked apart or the open one'
 test('a period with too little Fable takes the ratio and says so', () => {
   const r = L.fold(FILE), plain = r.periods.find((p) => p.key === 'plain'), old = r.weeks.at(-1);
   assert.equal(plain.assumed, true); near(plain.rate.other, 25, 'other models', 0.1); near(plain.rate.other / plain.rate.fable, 2.5, 'the ratio');
-  assert.match(L.card(r, 'rates'), /Too little Fable to fit/);
-  assert.match(L.tip(r, old.id, 'calc'), /for want of enough Fable use/);
+  assert.match(L.tip(r, old.id, 'calc'), /Too little Fable to fit[^>]*>≈/);
 });
 
 test('a week adds its stretches, and use the records lack shows as unexplained', () => {
@@ -45,7 +44,7 @@ test('a week adds its stretches, and use the records lack shows as unexplained',
   near(now.lines.reduce((a, l) => a + l.points, 0), now.sum, 'the week and its models');
   const html = L.card(r, now.id, { pick: '2026-11-11T00:00:00Z' });
   assert.match(html, /data-limit-tip="gap"[\s\S]*?30%/);
-  assert.match(L.tip(r, '2026-11-11T00:00:00Z', 'gap'), /do not show[\s\S]*href="https:\/\/example\.com\/report"/);
+  assert.match(L.tip(r, '2026-11-11T00:00:00Z', 'gap'), /Not in the session records[\s\S]*href="https:\/\/example\.com\/report"/);
 });
 
 test('a model with no price is named, not counted as free', () => {
@@ -55,9 +54,9 @@ test('a model with no price is named, not counted as free', () => {
   assert.match(L.card(r, w.id, { pick: f.stretches[2].from }), /No price: claude-new-9/);
 });
 
-test('the list is the rates, then a row a week, newest first', () => {
+test('the list is a row a week, newest first', () => {
   const r = L.fold(FILE), rows = [...L.list(r).matchAll(/data-limit-row="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rows, ['rates', ...r.weeks.map((w) => w.id)]); assert.deepEqual([...L.ids(r)], rows);
+  assert.deepEqual(rows, [...r.weeks.map((w) => w.id)]); assert.deepEqual([...L.ids(r)], rows);
   assert.ok(r.weeks[0].from > r.weeks[1].from);
 });
 
@@ -71,9 +70,9 @@ test('a calculated figure opens on its tokens, prices, rate and fit; a reported 
   const r = L.fold(FILE), [week] = r.weeks, links = { records: 'https://example.com/r', prices: 'https://example.com/p', readings: 'https://example.com/l', live: 'https://example.com/a' };
   const calc = L.tip(r, week.id, 'calc', links), read = L.tip(r, week.id, 'read', links), p = r.periods.find((x) => x.key === week.rows[0].period);
   for (const k of ['records', 'prices', 'readings']) assert.ok(calc.includes(links[k]), k);
-  assert.ok(calc.includes(`fit to ${p.n} stretches`)); assert.ok(calc.includes(Math.round(week.sum) + '%'));
-  assert.match(read, /0% → 92%/); assert.ok(read.includes(links.live));
-  assert.match(L.tip(r, 'rates', 'calc', links), /Anthropic publishes none/);
+  assert.equal(calc.split('data-limit-full')[1].split('±').length - 1, r.periods.length, 'a full week for each period'); assert.ok(calc.includes(`over ${p.n} stretches`)); assert.ok(calc.includes(Math.round(week.sum) + '%'));
+  assert.match(read, />0%<[\s\S]*>92%<[\s\S]*Used between/); assert.ok(read.includes(links.live));
+  assert.match(calc, /Anthropic does not publish/);
 });
 
 test('on the plan basis a full week is one price for every model, and the percents hold', () => {
@@ -91,7 +90,7 @@ test('on the plan basis a full week is one price for every model, and the percen
 test('a model is set against Opus on Opus\'s own tokens, by price or by share of the week', () => {
   const r = L.fold(FILE), week = r.weeks.find((w) => ['opus', 'fable'].every((k) => w.lines.some((l) => l.key === k)));
   const [opus, fable] = ['opus', 'fable'].map((k) => week.lines.find((l) => l.key === k)), P = window.SessionUsage.PRICES;
-  const last = (plan) => +/Same work.*?([\d.]+)×/s.exec(L.tip(r, week.id, 'times', {}, { model: 'fable', plan }))[1];
+  const last = (plan) => +/tokens as Fable.*?([\d.]+)×/s.exec(L.tip(r, week.id, 'times', {}, { model: 'fable', plan }))[1];
   const [a, b] = [opus, fable].map((l) => P[l.models.at(-1)]);
   const api = (opus.d.read * b.cacheRead / a.cacheRead + opus.d.fresh * b.input / a.input + opus.d.output * b.output / a.output) / opus.cost;
   near(last(false), api, 'at API prices', 0.06); near(last(true), api * opus.rate / fable.rate, 'of the week', 0.06);

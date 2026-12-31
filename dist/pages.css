@@ -7814,6 +7814,9 @@
   .grid-cols-\[1rem_minmax\(0\,1fr\)_5\.5rem\] {
     grid-template-columns: 1rem minmax(0,1fr) 5.5rem;
   }
+  .grid-cols-\[1rem_minmax\(0\,1fr\)_auto\] {
+    grid-template-columns: 1rem minmax(0,1fr) auto;
+  }
   .grid-cols-\[2\.75rem_1fr_2\.75rem\] {
     grid-template-columns: 2.75rem 1fr 2.75rem;
   }
@@ -7880,9 +7883,6 @@
   .grid-cols-\[8\.5rem_1fr\] {
     grid-template-columns: 8.5rem 1fr;
   }
-  .grid-cols-\[10\.75rem_minmax\(0\,1fr\)\] {
-    grid-template-columns: 10.75rem minmax(0,1fr);
-  }
   .grid-cols-\[14rem_minmax\(0\,1\.3fr\)_minmax\(0\,1fr\)_minmax\(0\,1fr\)\] {
     grid-template-columns: 14rem minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);
   }
@@ -7942,6 +7942,9 @@
   }
   .grid-cols-\[minmax\(0\,1fr\)_4rem\] {
     grid-template-columns: minmax(0,1fr) 4rem;
+  }
+  .grid-cols-\[minmax\(0\,1fr\)_4rem_4\.25rem_3\.25rem\] {
+    grid-template-columns: minmax(0,1fr) 4rem 4.25rem 3.25rem;
   }
   .grid-cols-\[minmax\(0\,1fr\)_5rem\] {
     grid-template-columns: minmax(0,1fr) 5rem;
@@ -8274,6 +8277,9 @@
     --tw-space-y-reverse: 0;
     margin-block-start: calc(calc(var(--spacing) * 8) * var(--tw-space-y-reverse));
     margin-block-end: calc(calc(var(--spacing) * 8) * calc(1 - var(--tw-space-y-reverse)));
+  }
+  .\!gap-x-2 {
+    column-gap: calc(var(--spacing) * 2) !important;
   }
   .gap-x-0 {
     column-gap: 0px;
@@ -8642,6 +8648,10 @@
   .rounded-bl-sm {
     border-bottom-left-radius: var(--radius-sm);
   }
+  .\!border-0 {
+    border-style: var(--tw-border-style) !important;
+    border-width: 0px !important;
+  }
   .border {
     border-style: var(--tw-border-style);
     border-width: 1px;
@@ -8823,6 +8833,9 @@
       background-image: none;
       border-color: currentColor;
     }
+  }
+  .\!border-base-300 {
+    border-color: var(--color-base-300) !important;
   }
   .\!border-transparent {
     border-color: transparent !important;
@@ -18459,9 +18472,6 @@
     .\@2xl\:grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,1\.5fr\)_auto_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) auto minmax(0,1.5fr) auto minmax(0,1fr);
     }
-    .\@2xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1\.4fr\)\] {
-      grid-template-columns: minmax(0,1fr) minmax(0,1.4fr);
-    }
     .\@2xl\:grid-cols-\[minmax\(0\,17rem\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,17rem) minmax(0,1fr);
     }
@@ -20472,6 +20482,9 @@
   .\[\&\>\*\:last-child\]\:border-b-0 > :last-child {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 0px;
+  }
+  .\[\&\>\*\:not\(\:first-child\)\]\:text-right > :not(:first-child) {
+    text-align: right;
   }
   @media (width < 40rem) {
     .max-sm\:\[\&\>\.border\]\:rounded-none > .border {

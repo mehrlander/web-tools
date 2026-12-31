@@ -59479,7 +59479,6 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -59508,7 +59507,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const TABS = [\n\
     { key: 'sessions', label: 'Sessions', icon: 'ph-list-bullets', tip: 'Sessions: what each one used, and on what' },\n\
-    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: what a full week buys, and how well that fits each week' },\n\
+    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: each week worked from tokens to percent, beside what Claude reported' },\n\
   ];\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
@@ -59694,19 +59693,14 @@ document.addEventListener('alpine:init', () => {\n\
             <button type=\"button\" data-at=\"usage-unit-${u.key}\" @click=\"units('${u.key}')\" :aria-pressed=\"unit === '${u.key}'\" data-title-tip=\"${esc(u.tip)}\" aria-label=\"${esc(u.tip)}\" class=\"${CHIP}\"\n\
                     :class=\"unit === '${u.key}' ? '${ONCHIP}' : '${OFFCHIP}'\">${u.label}</button>`).join('')}\n\
           </div>\n\
-          <div x-show=\"r || loading\" class=\"ml-auto flex min-h-8 min-w-0 items-center gap-x-2 text-sm text-base-content/60\" data-usage-line>\n\
+          <div x-show=\"(r && pane === 'sessions') || (loading && !r)\" class=\"ml-auto flex min-h-8 min-w-0 items-center gap-x-2 text-sm text-base-content/60\" data-usage-line>\n\
             <span class=\"flex min-w-0 items-center justify-end @2xl:min-w-60\">\n\
               <span x-show=\"loading && !r\" class=\"flex min-w-0 items-center gap-2\" role=\"status\">\n\
                 <span class=\"loading loading-spinner loading-xs shrink-0\"></span>\n\
                 <span class=\"truncate tabular-nums\" x-text=\"progress\"></span>\n\
               </span>\n\
-              <a x-show=\"r\" :href=\"sourceHref\" target=\"_blank\" rel=\"noopener\" data-usage-source data-title-tip=\"The usage files on GitHub\"\n\
-                 class=\"flex min-w-0 items-center gap-1 hover:text-primary\">\n\
-                <i class=\"ph ph-github-logo shrink-0 text-base\"></i><span class=\"hidden truncate tabular-nums @2xl:inline\" x-text=\"span\"></span></a>\n\
+              <span x-show=\"r\" class=\"hidden truncate tabular-nums @2xl:inline\" x-text=\"span\"></span>\n\
             </span>\n\
-            <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square shrink-0\" @click=\"refresh()\" :disabled=\"loading\"\n\
-                    :data-title-tip=\"readNote\" aria-label=\"Read the usage files again\">\n\
-              <i class=\"ph ph-arrows-clockwise text-lg\" :class=\"loading && 'animate-spin'\"></i></button>\n\
           </div>\n\
         </div>\n\
 \n\
@@ -59758,7 +59752,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
       window.ViewDeclarations?.declare?.('token-usage', { model: {}\n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -60023,11 +60017,6 @@ document.addEventListener('alpine:init', () => {\n\
       const s = this.r?.spend;\n\
       if (!s) return '';\n\
       return window.plural(s.sessions, 'session') + (s.from ? ' · ' + dayOf(s.from) + ' → ' + dayOf(s.to) : '');\n\
-    },\n\
-\n\
-    get sourceHref() { return window.RepoAddress.github.tree(this.store, 'main', ROOT); },\n\
-    get readNote() {\n\
-      return this.readAt ? 'Read ' + new Date(this.readAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Read again' : 'Read again';\n\
     },\n\
     get unreadNote() {\n\
       const files = (n) => window.plural(n, 'file') + ' unread, ';\n\

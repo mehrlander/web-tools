@@ -160,8 +160,6 @@ test('the first visit lists the store in one call, reads each file once, as a bl
   assert.deepEqual([...keptTexts.keys()].sort(), [...store.values()].map(blobSha).sort(), 'each read file is kept in this browser under its sha');
   assert.match(text($('[data-usage]')), new RegExp('4 sessions · ' + rx(dayOf('2026-11-01') + ' → ' + localDay('2026-11-04T09:45:00.000Z'))));
   assert.equal(data.store, 'mehrlander/web-tools-private');
-  assert.equal($('a[data-usage-source]').getAttribute('href'),
-    'https://github.com/' + data.store + '/tree/main/sessions/usage', 'the view\'s jump-over to what it reads');
   assert.deepEqual(problems, [], 'mounting is quiet');
 });
 
@@ -431,7 +429,7 @@ test('a changed file that cannot be read stays as it was last read, and is said 
 
 test('reading again after a mark leaves nothing faded, and a client of this pane is not left on the shell', async () => {
   over($('[data-usage-part="read"]')); assert.ok($$('.opacity-25').length);
-  $('button[aria-label="Read the usage files again"]').click();
+  data.refresh();
   await until(() => !data.loading, 'the reading'); await settle();
   assert.equal($$('.opacity-25').length, 0);
   assert.deepEqual(Object.keys(data).filter((k) => k.startsWith('_') || k === 'gh'), []);
@@ -492,9 +490,10 @@ test('Rates: a list and its cards, a stretch worked through in its week, and wha
   assert.equal(reads(), n, 'opening it reads nothing');
   assert.equal($('[data-slot="frame:period"]').style.display, 'none', 'no period to choose: the rates come from every reading');
   const rows = $$('[data-limit-row]');
-  assert.deepEqual([rows[0].getAttribute('data-limit-row'), rows[0].getAttribute('aria-selected')], ['rates', 'true']);
-  const week = rows[1].getAttribute('data-limit-row');
+  assert.equal(rows[0].getAttribute('aria-selected'), 'true', 'the newest week is open');
   tap(rows[1]); await settle();
+  const week = rows[0].getAttribute('data-limit-row');
+  tap(rows[0]); await settle();
   await until(() => shown(week), "the week's card");
   moved();
   const sheet = () => shown(week).querySelector('[data-limit-sheet]');
@@ -504,9 +503,9 @@ test('Rates: a list and its cards, a stretch worked through in its week, and wha
   assert.equal(sheet().getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z');
   assert.match(text(sheet()), /Calculated\s*30%\s*Reported\s*30%/);
   const mark = () => sheet().querySelector('[data-limit-tip="calc"]');
-  tap(mark()); assert.match(text(pop()), /^Calculated .*Tokens.*API list prices.*dollars in a full week/);
+  tap(mark()); assert.match(text(pop()), /^Calculated .*Tokens used.*at API prices.*of a full week.*A full week/);
   tap(mark()); assert.equal(pop(), null, 'a second tap closes it');
-  tap($('[data-limit-head] [data-limit-tip="read"]')); assert.match(text(pop()), /^Reported .*0% → 92%/, "the list's own mark is about the picked week");
+  tap($('[data-limit-head] [data-limit-tip="read"]')); assert.match(text(pop()), /^Reported .*0%.*92%.*Used between/, "the list's own mark is about the picked week");
   await show('sessions'); assert.equal(pop(), null, 'and leaving the tab closes it');
   await show('rates');
   tap(sheet().querySelector('[data-limit-basis="plan"]'));
