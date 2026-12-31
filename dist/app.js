@@ -11189,7 +11189,7 @@ document.addEventListener('alpine:init', function() {\n\
       { key: 'chats', label: 'Chats', icon: 'ph-chats', go: 'goChats', noun: 'chat', hint: 'Chats by title, summary or tag', seen: 'openedPanes.chats', mount: 'x-data=\"chatsView()\"' },\n\
       { key: 'rendered', label: 'Rendered', icon: 'ph-browsers', go: 'goRendered', seen: 'window.__app?.renderedSeen', mount: `x-data=\"looks()\" ${TALL}` },\n\
  \n\
-      { key: 'token-usage', label: 'Token usage', icon: 'ph-gauge', go: 'goTokenUsage', apart: true, needs: ['sessions'], seen: 'window.__app?.tokenUsageSeen', mount: 'x-data=\"tokenUsage(tokenUsageCfg)\"' },\n\
+      { key: 'token-usage', label: 'Token usage', icon: 'ph-gauge', go: 'goTokenUsage', apart: true, fill: true, needs: ['sessions'], seen: 'window.__app?.tokenUsageSeen', mount: `x-data=\"tokenUsage(tokenUsageCfg)\" ${TALL}` },\n\
       { key: 'tending', label: 'Tending', icon: 'ph-plant', go: 'goTending', apart: true, seen: 'window.__app?.tendingSeen', mount: 'x-data=\"tending()\"' },\n\
     ];\n\
     const paneOf = (key) => PANES.find(p => p.key === key);\n\
@@ -56472,44 +56472,9 @@ document.addEventListener('alpine:init', function() {\n\
 })();\n\
 ",
   "lib/alpineComponents/token-usage.js": " \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -56517,17 +56482,24 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
 \n\
  \n\
 \n\
  \n\
  \n\
+ \n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -56537,9 +56509,23 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -56556,26 +56542,30 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   const EXTRACTS = new Map();\n\
 \n\
-\n\
-  const PANES = [\n\
-    { key: 'spend', label: 'Spend', icon: 'ph-coins', tip: 'Spend: four parts, in all and per session' },\n\
-    { key: 'calls', label: 'Per prompt', icon: 'ph-repeat', tip: 'Per prompt: model calls per prompt' },\n\
-    { key: 'reloads', label: 'Re-loads', icon: 'ph-hourglass', tip: 'Re-loads: calls that wrote a large context again, by what came before' },\n\
-    { key: 'continue', label: 'Next message', icon: 'ph-chat-circle-dots', tip: 'Next message: what the next message to each session costs now' },\n\
-    { key: 'compactions', label: 'Compactions', icon: 'ph-arrows-in-line-vertical', tip: 'Compactions: what each cost against what it saved' },\n\
-    { key: 'limit', label: 'Weekly limit', icon: 'ph-gauge', tip: 'Weekly limit: how tokens become percent of the week' },\n\
+  const TABS = [\n\
+    { key: 'sessions', label: 'Sessions', icon: 'ph-list-bullets', tip: 'Sessions: what each one used, and on what' },\n\
+    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: what 1% of a week buys, and how well that fits each week' },\n\
   ];\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
   const PRICING = 'https://platform.claude.com/docs/en/about-claude/pricing';\n\
-  const PERIODS = [{ days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 0, label: 'All' }];\n\
- \n\
+  const PERIODS = [{ days: 'now', label: 'Current' }, { days: 7, label: '7d', tip: 'The last 7 days' }, { days: 30, label: '30d', tip: 'The last 30 days' }, { days: 0, label: 'All' }];\n\
+  const UNITS = [\n\
+    { key: 'week', label: '%', tip: '≈ percent of one week\\u2019s limit' },\n\
+    { key: 'usd', label: '$', tip: 'API list prices for these tokens, not what a subscription bills' },\n\
+  ];\n\
+\n\
   const PARTS = [\n\
     { key: 'read', label: 'Reads', tip: 'Context reads: each model call reads the whole context from the cache' },\n\
     { key: 'reload', label: 'Re-loads', tip: 'Re-loads: a call that writes most of a large context to the cache again, usually after > 1 h idle' },\n\
     { key: 'write', label: 'Writes', tip: 'Other cache writes: what each call adds to the cache + the first write after a compaction' },\n\
     { key: 'output', label: 'Output', tip: 'What the model wrote' },\n\
+    { key: 'agents', label: 'Helpers', tip: 'Everything the subagents a session started used' },\n\
   ];\n\
+\n\
+  const SORTS = [...PARTS, { key: 'next', label: 'Next message', tip: 'What the next message to each session costs now' }, { key: 'cost', label: 'Total', tip: 'All five parts' }];\n\
+ \n\
+  const ALL = '*';\n\
   const ENDERS = {\n\
     owner: ['Owner', 'A prompt the owner typed'],\n\
     session: ['Session', 'A message from another Claude session, or its handback'],\n\
@@ -56588,78 +56578,40 @@ document.addEventListener('alpine:init', function() {\n\
     unlisted: ['Unlisted', 'Counted before re-loads were listed one by one'],\n\
   };\n\
   const TIPS = {\n\
-    prices: 'API list prices for these tokens, not what a subscription bills',\n\
     earlier: 'A turn counts whole in each period it ran in: its calls have no dates of their own',\n\
-    saved: 'In context reads: each later call reads the smaller context',\n\
     prompts: 'Prompts the owner typed that the model answered',\n\
     calls: 'Model calls: each request a session made of the model',\n\
     gap: 'Median gap before the re-load',\n\
+    even: 'The calls after a compaction that pay for it, by reading a smaller context',\n\
   };\n\
 \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-  const GRID = 'grid min-w-0 items-center gap-x-2 @2xl:gap-x-3';\n\
+  const GRID = 'grid min-w-0 items-center gap-x-2';\n\
   const LINE = 'border-b border-base-200 py-1.5';\n\
+ \n\
+  const HEAD = 'border-b border-base-300 py-1 text-xs text-base-content/60';\n\
 \n\
-  const HEAD = 'border-b border-base-200 py-1 text-xs text-base-content/60';\n\
- \n\
- \n\
- \n\
-  const SPEND = GRID + ' grid-cols-[3.25rem_minmax(0,1fr)_1.5rem_3.75rem] @2xl:grid-cols-[3rem_minmax(0,1fr)_8rem_5.5rem] @3xl:grid-cols-[3rem_minmax(0,1fr)_7rem_6.5rem_8rem_5.5rem]';\n\
-\n\
- \n\
- \n\
- \n\
-  const CONT = GRID + ' grid-cols-[2rem_minmax(0,1fr)_3.5rem_3.75rem] @2xl:grid-cols-[3rem_minmax(0,1fr)_9rem_8rem_5.5rem]';\n\
-\n\
-\n\
-  const ENDS = GRID + ' grid-cols-[minmax(0,1fr)_3.25rem_3.75rem_3.5rem_3.75rem] @2xl:grid-cols-[minmax(0,1fr)_5rem_6rem_8rem_5.5rem]';\n\
-\n\
- \n\
-\n\
-  const BINS = GRID + ' grid-cols-[3.5rem_minmax(0,1fr)_2.5rem_2.75rem_2.5rem_3.5rem] @2xl:grid-cols-[3.5rem_minmax(0,24rem)_3.5rem_4.5rem_3.5rem_4.5rem]';\n\
+  const ROW = GRID + ' cursor-pointer grid-cols-[3.25rem_minmax(0,1fr)_2rem_3.75rem] @md:grid-cols-[3.25rem_minmax(0,1fr)_6rem_4rem] border-b border-base-200 px-2.5 py-1.5 aria-selected:bg-primary/10 not-aria-selected:hover:bg-base-200/60';\n\
+  const ENDS = GRID + ' grid-cols-[minmax(0,1fr)_3.25rem_3.75rem_3rem_4rem]';\n\
+  const BINS = GRID + ' grid-cols-[3.5rem_minmax(0,1fr)_2.5rem_3.25rem_2.5rem_3.5rem]';\n\
+  const COMP = GRID + ' grid-cols-[3.25rem_minmax(0,1fr)_3.5rem_3.75rem_1.25rem] @xl:grid-cols-[3.25rem_minmax(0,1fr)_4rem_4.5rem_5rem_1.25rem]';\n\
   const WHEN = 'whitespace-nowrap font-mono text-xs tabular-nums text-base-content/60';\n\
-  const FACT = 'hidden whitespace-nowrap text-right text-base tabular-nums text-base-content/60 @3xl:block';\n\
   const BAR = 'flex h-2.5 min-w-0 overflow-hidden rounded-sm bg-base-200/70';\n\
-\n\
   const FIG = 'justify-self-end whitespace-nowrap text-right text-base tabular-nums';\n\
-\n\
- \n\
-  const TAPS = 'cursor-pointer';\n\
-  const HOVER = 'hover:bg-base-200/60';\n\
-  const MARKED = 'bg-primary/10';\n\
-\n\
- \n\
-\n\
-\n\
+  const DIM = FIG + ' text-base-content/60';\n\
   const OUT = '-m-1.5 flex shrink-0 self-center rounded p-1.5 text-base leading-none text-base-content/50 hover:text-primary';\n\
-  const out = (href, tip) => `<a href=\"${esc(href)}\" data-usage-out aria-label=\"${tip}\" data-title-tip=\"${tip}\" class=\"${OUT}\"><i class=\"ph ph-arrow-right\"></i></a>`;\n\
-\n\
-  const rowOf = (kind, id, grid, on, cells) => `<div data-usage-${kind}=\"${esc(id)}\" class=\"${grid} ${LINE} ${TAPS} ${on ? MARKED : HOVER}\"${on ? ' data-usage-marked' : ''}>${cells.filter(Boolean).join(' ')}</div>`;\n\
- \n\
-\n\
-  const NAME = 'min-w-0 truncate text-base @max-2xl:[[data-usage-marked]_&]:line-clamp-3 @max-2xl:[[data-usage-marked]_&]:whitespace-normal';\n\
+  const out = (href, tip, of) => `<a href=\"${esc(href)}\" data-usage-out=\"${esc(of)}\" aria-label=\"${tip}\" data-title-tip=\"${tip}\" class=\"${OUT}\"><i class=\"ph ph-arrow-right\"></i></a>`;\n\
   const span = (cls, text, tip) => `<span class=\"${cls}\"${tip ? ` data-title-tip=\"${esc(tip)}\"` : ''}>${esc(text)}</span>`;\n\
-\n\
-\n\
-\n\
-\n\
-  const COMP = 'grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2 @2xl:grid-cols-[3rem_minmax(0,1fr)_8.5rem_5.5rem_6rem_7.5rem] @2xl:gap-x-3';\n\
  \n\
  \n\
-\n\
-  const PLOT = { narrow: 170, wide: 200, at: 520, frame: 66 };\n\
-  const HOLD = 'min-h-[236px] @min-[520px]:min-h-[266px]';\n\
+  const PLOT = { narrow: 170, wide: 200, at: 520 };\n\
 \n\
 \n\
   const INK = { prompts: 'border border-base-content/60', calls: 'bg-base-content/60' };\n\
  \n\
-  const ONBAR = 0.12;\n\
-  const INKS = { read: 'text-white', reload: 'text-white', write: 'text-base-content', output: 'text-base-content' };\n\
+  const ONBAR = 0.13;\n\
+  const INKS = { read: 'text-white', reload: 'text-white', write: 'text-base-content', output: 'text-base-content', agents: 'text-base-content' };\n\
   const CHIP = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium transition-colors';\n\
+  const ONCHIP = 'bg-primary/10 text-primary', OFFCHIP = 'bg-base-200/60 text-base-content/60 hover:text-base-content';\n\
 \n\
   const count = (n) => Math.round(n).toLocaleString('en-US');\n\
  \n\
@@ -56675,8 +56627,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
  \n\
  \n\
   const brief = (s, n = 48) => { const cs = [...s]; return cs.length > n ? cs.slice(0, n - 1).join('').trimEnd() + '…' : s; };\n\
@@ -56724,7 +56674,7 @@ document.addEventListener('alpine:init', function() {\n\
     const dot = (x) => {\n\
       const cx = f(X(x.before)), cy = f(Y(x.calls));\n\
       const tip = [dayOf(x.at), C.tok(x.before) + ' → ' + (x.after != null ? C.tok(x.after) : '?'), window.plural(x.calls, 'call'),\n\
-                   x.cost != null ? 'cost ≈ ' + C.money(x.cost) : '', x.saved != null ? 'saved ' + C.money(x.saved) : ''].filter(Boolean).join(' · ');\n\
+                   x.cost != null ? 'cost ≈ ' + o.money(x.cost) : '', x.saved != null ? 'saved ' + o.money(x.saved) : ''].filter(Boolean).join(' · ');\n\
       const who = brief(String((o.name ? o.name(x) : '') || x.ask || x.short || ''));\n\
       return `<g data-usage-dot=\"${esc(x.name)}\" data-title-tip=\"${esc(tip)}\" data-title-tip-lead=\"${esc(who)}\" class=\"cursor-pointer outline-none\">`\n\
         + `<circle cx=\"${cx}\" cy=\"${cy}\" r=\"9\" fill=\"transparent\"/>`\n\
@@ -56737,45 +56687,48 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
     for (const x of rows.filter((x) => x.paid)) S.push(dot(x));\n\
     for (const x of rows.filter((x) => !x.paid)) S.push(dot(x));\n\
-    S.push(`<circle data-usage-mark r=\"6.5\" cx=\"0\" cy=\"0\" fill=\"${hue.a}\" class=\"stroke-base-100\" stroke-width=\"2\" visibility=\"hidden\" pointer-events=\"none\"/>`);\n\
     S.push('</svg>');\n\
     return S.join('');\n\
   }\n\
 \n\
  \n\
-  window.TokenUsage = { scatter, day: dayOf, PANES, EXTRACTS, PLOT, HOLD };\n\
+  window.TokenUsage = { scatter, day: dayOf, TABS, SORTS, EXTRACTS, PLOT };\n\
 \n\
   const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/token-usage.js', why });\n\
   document.addEventListener('alpine:init', () => Alpine.data('tokenUsage', (cfg = null) => {\n\
  \n\
-\n\
  \n\
-  let root = null, reader = null, clock = 0, size = null, plot = null;\n\
-  let part = '', pick = '', mark = null, row = '';\n\
+  let root = null, reader = null, clock = 0, sizes = null, swiper = null, usd = null, per = null, order = '', drawn = 0;\n\
   return {\n\
-    description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. Five readings behind five pills: the spend split four ways and per session, model calls per prompt, idle re-loads by what ended the gap, what the next message to each session would cost now, and what each compaction cost against what it saved. A sixth pill, Weekly limit, sets the tokens beside Claude\\'s weekly limit: tokens to API dollars to percent of the week.',\n\
+    description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Rates, shows what 1% of a week buys and works each week from tokens to API dollars to percent.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
-    pane: 'spend', scope: 'all', days: 0, r: null, readAt: 0,\n\
+    pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
     limit: null, live: null, limitError: '', limitPick: '',\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
 \n\
     template: `\n\
-      <div class=\"@container flex min-w-0 flex-col gap-3\" data-usage>\n\
-        <div class=\"flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5\">\n\
-          <div class=\"scroll-strip flex min-w-0 max-w-full gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Token usage readings\" data-slot=\"frame:subtabs\">\n\
-            ${PANES.map((p) => `\n\
+      <div class=\"@container flex min-h-0 min-w-0 flex-1 flex-col gap-2\" data-usage @pointerover=\"partOver($event)\" @pointerleave=\"markPart('')\">\n\
+        <div class=\"flex min-w-0 flex-none flex-wrap items-center gap-x-3 gap-y-1.5\">\n\
+          <div class=\"flex flex-none gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" aria-label=\"Token usage\" data-slot=\"frame:subtabs\">\n\
+            ${TABS.map((p) => `\n\
             <button type=\"button\" role=\"tab\" data-at=\"usage-tab-${p.key}\" @click=\"show('${p.key}')\" :aria-selected=\"pane === '${p.key}'\"\n\
                     aria-label=\"${p.label}\" data-title-tip=\"${p.tip}\"\n\
                     class=\"flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 sm:px-3 text-base font-medium transition-colors\"\n\
                     :class=\"pane === '${p.key}' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
               <i class=\"ph ${p.icon} text-lg\"></i><span>${p.label}</span></button>`).join('')}\n\
           </div>\n\
-          <div class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
+          <div x-show=\"pane === 'sessions'\" class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
             ${PERIODS.map((p) => `\n\
-            <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period(${p.days})\" :aria-pressed=\"days === ${p.days}\" class=\"${CHIP} whitespace-nowrap\"\n\
-                    :class=\"days === ${p.days} ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">${p.label}</button>`).join('')}\n\
+            <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period('${p.days}')\" :aria-pressed=\"chosen == '${p.days}'\" class=\"${CHIP} whitespace-nowrap\"\n\
+                    ${p.days === 'now' ? `x-show=\"reset\" :data-title-tip=\"reset ? 'Since the weekly limit reset, ' + clock(reset) : ''\"` : p.tip ? `data-title-tip=\"${p.tip}\"` : ''}\n\
+                    :class=\"chosen == '${p.days}' ? '${ONCHIP}' : '${OFFCHIP}'\">${p.label}</button>`).join('')}\n\
+          </div>\n\
+          <div x-show=\"pane === 'sessions' && limit\" class=\"flex shrink-0 items-center gap-1\" role=\"group\" aria-label=\"Unit\">\n\
+            ${UNITS.map((u) => `\n\
+            <button type=\"button\" data-at=\"usage-unit-${u.key}\" @click=\"units('${u.key}')\" :aria-pressed=\"unit === '${u.key}'\" data-title-tip=\"${esc(u.tip)}\" aria-label=\"${esc(u.tip)}\" class=\"${CHIP}\"\n\
+                    :class=\"unit === '${u.key}' ? '${ONCHIP}' : '${OFFCHIP}'\">${u.label}</button>`).join('')}\n\
           </div>\n\
           <div x-show=\"r || loading\" class=\"ml-auto flex min-h-8 min-w-0 items-center gap-x-2 text-sm text-base-content/60\" data-usage-line>\n\
             <span class=\"flex min-w-0 items-center justify-end @2xl:min-w-60\">\n\
@@ -56785,7 +56738,7 @@ document.addEventListener('alpine:init', function() {\n\
               </span>\n\
               <a x-show=\"r\" :href=\"sourceHref\" target=\"_blank\" rel=\"noopener\" data-usage-source data-title-tip=\"The usage files on GitHub\"\n\
                  class=\"flex min-w-0 items-center gap-1 hover:text-primary\">\n\
-                <i class=\"ph ph-github-logo shrink-0 text-base\"></i><span class=\"truncate tabular-nums\" x-text=\"span\"></span></a>\n\
+                <i class=\"ph ph-github-logo shrink-0 text-base\"></i><span class=\"hidden truncate tabular-nums @2xl:inline\" x-text=\"span\"></span></a>\n\
             </span>\n\
             <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square shrink-0\" @click=\"refresh()\" :disabled=\"loading\"\n\
                     :data-title-tip=\"readNote\" aria-label=\"Read the usage files again\">\n\
@@ -56800,156 +56753,33 @@ document.addEventListener('alpine:init', function() {\n\
         </div>\n\
         <p x-show=\"missed || old\" class=\"text-base\" data-usage-unread><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"unreadNote\"></span></p>\n\
 \n\
-        <div data-shown=\"content\" x-show=\"r\" data-pattern=\"figure\" class=\"min-w-0\">\n\
+        <section x-show=\"r && pane === 'sessions'\" data-shown=\"content\" data-at=\"usage-sessions\" data-at-open=\"usage-tab-sessions\" class=\"flex min-h-0 min-w-0 flex-1 flex-col gap-1.5\">\n\
+          <div class=\"scroll-strip flex flex-none items-center gap-0.5 overflow-x-auto [scrollbar-width:none]\" role=\"group\" aria-label=\"Sort by\" data-at=\"usage-sort\" data-slot=\"frame:sort\">\n\
+            ${SORTS.map((p) => `\n\
+            <button type=\"button\" data-usage-sort=\"${p.key}\" @click=\"sortBy('${p.key}')\" :aria-pressed=\"sort === '${p.key}'\" data-title-tip=\"${esc(p.tip)}\"\n\
+                    class=\"flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm font-medium\"\n\
+                    :class=\"sort === '${p.key}' ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:text-primary'\">\n\
+              ${p.key === 'next' ? '<i class=\"ph ph-chat-circle-dots text-base\"></i>' : p.key === 'cost' ? '<i class=\"ph ph-sigma text-base\"></i>' : `<span class=\"h-3 w-3 shrink-0 rounded-sm\" :class=\"r && tone.${p.key}\" data-usage-part=\"${p.key}\"></span>`}<span>${p.label}</span></button>`).join('')}\n\
+          </div>\n\
+          <div x-ref=\"root\" class=\"max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
+            <div x-ref=\"list\" role=\"listbox\" aria-label=\"Sessions by what they used\" data-part=\"list\" class=\"@container\"></div>\n\
+            <div x-ref=\"card\" data-part=\"detail\" @click=\"cardTap($event)\"></div>\n\
+          </div>\n\
+        </section>\n\
 \n\
-          <section x-show=\"pane === 'spend'\" data-at=\"usage-spend\" data-at-open=\"usage-tab-spend\" class=\"min-w-0\">\n\
-            <template x-if=\"r && pane === 'spend'\">\n\
-              <div class=\"flex min-w-0 flex-col gap-3\" @pointerover=\"partOver($event)\" @pointerleave=\"partLeave($event)\" @click=\"partTap($event)\">\n\
-                <div class=\"flex min-w-0 flex-col gap-2\">\n\
-                  <div class=\"flex h-7 w-full overflow-hidden rounded-md\" role=\"img\" :aria-label=\"spendLabel\" x-html=\"spendBar\"></div>\n\
-                  <div class=\"flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-sm @2xl:gap-x-6\">\n\
-                    <template x-for=\"p in spendParts\" :key=\"p.key\">\n\
-                      <span class=\"flex items-baseline gap-1.5\" :data-usage-part=\"p.key\">\n\
-                        <span class=\"h-3 w-3 shrink-0 self-center rounded-sm\" :class=\"tone[p.key]\"></span>\n\
-                        <span :data-title-tip=\"p.tip + ' · ' + money(p.cost) + ' · ' + pct(p.share)\" x-text=\"p.label\"></span>\n\
-                        <span x-show=\"!p.onBar\" class=\"font-medium tabular-nums\" x-text=\"brief(p.cost)\"></span>\n\
-                      </span>\n\
-                    </template>\n\
-                    <span class=\"ml-auto font-medium tabular-nums\" data-title-tip=\"${TIPS.prices}\" x-text=\"brief(r.spend.total)\"></span>\n\
-                    <span x-show=\"r.spend.earlier > 0\" class=\"text-base-content/60\" data-at=\"usage-earlier\">\n\
-                      <span class=\"tabular-nums\" x-text=\"money(r.spend.earlier)\"></span> <span data-title-tip=\"${TIPS.earlier}\" x-text=\"'in turns begun before ' + day(r.spend.from)\"></span>\n\
-                    </span>\n\
-                  </div>\n\
-                </div>\n\
-                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\" x-html=\"spendRows\"></div>\n\
-                <p x-show=\"r.spend.unpriced.length\" class=\"text-base text-base-content/60\" x-text=\"unpricedNote\"></p>\n\
-              </div>\n\
-            </template>\n\
-          </section>\n\
-\n\
-          <section x-show=\"pane === 'calls'\" data-at=\"usage-calls\" data-at-open=\"usage-tab-calls\" class=\"min-w-0\">\n\
-            <template x-if=\"r && pane === 'calls'\">\n\
-              <div class=\"flex min-w-0 flex-col gap-3\" @pointerover=\"partOver($event)\" @pointerleave=\"partLeave($event)\" @click=\"partTap($event)\">\n\
-                <div class=\"flex flex-wrap gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
-                  <span class=\"flex items-baseline gap-1.5\" data-usage-part=\"prompts\">\n\
-                    <span class=\"h-3 w-3 shrink-0 self-center rounded-sm ${INK.prompts}\"></span>\n\
-                    <span class=\"font-medium tabular-nums\" x-text=\"count(r.calls.prompts)\"></span> <span data-title-tip=\"${TIPS.prompts}\">prompts</span>\n\
-                  </span>\n\
-                  <span class=\"flex items-baseline gap-1.5\" data-usage-part=\"calls\">\n\
-                    <span class=\"h-3 w-3 shrink-0 self-center rounded-sm ${INK.calls}\"></span>\n\
-                    <span class=\"font-medium tabular-nums\" x-text=\"count(r.calls.calls)\"></span> <span data-title-tip=\"${TIPS.calls}\">calls</span>\n\
-                  </span>\n\
-                  <span class=\"tabular-nums text-base-content/60\" x-text=\"callsNote\"></span>\n\
-                </div>\n\
-                <div class=\"flex min-w-0 flex-col border-t border-base-200\">\n\
-                  <div class=\"${BINS} ${HEAD}\">\n\
-                    <span class=\"col-span-2\">calls / prompt</span> <span class=\"col-span-2 text-right\">prompts</span> <span class=\"col-span-2 text-right\">calls</span>\n\
-                  </div>\n\
-                  <template x-for=\"b in r.calls.bins\" :key=\"b.lo\">\n\
-                    <div class=\"${BINS} ${LINE} text-base\" :data-usage-bin=\"b.lo\">\n\
-                      <span class=\"whitespace-nowrap font-medium tabular-nums\" x-text=\"bin(b)\"></span>\n\
-                      <span class=\"flex min-w-0 flex-col gap-0.5\">\n\
-                        <span class=\"h-1.5\"><span class=\"block h-full rounded-sm ${INK.prompts}\" data-usage-part=\"prompts\" x-show=\"b.prompts\" :style=\"'width:' + width(b.promptShare, r.calls.max) + '%'\"></span></span>\n\
-                        <span class=\"h-1.5\"><span class=\"block h-full rounded-sm ${INK.calls}\" data-usage-part=\"calls\" x-show=\"b.calls\" :style=\"'width:' + width(b.callShare, r.calls.max) + '%'\"></span></span>\n\
-                      </span>\n\
-                      <span class=\"text-right tabular-nums\" x-text=\"pct(b.promptShare)\"></span>\n\
-                      <span class=\"text-right tabular-nums text-base-content/60\" x-text=\"tally(b.prompts)\"></span>\n\
-                      <span class=\"text-right tabular-nums\" x-text=\"pct(b.callShare)\"></span>\n\
-                      <span class=\"text-right tabular-nums text-base-content/60\" x-text=\"tally(b.calls)\"></span>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-              </div>\n\
-            </template>\n\
-          </section>\n\
-\n\
-          <section x-show=\"pane === 'reloads'\" data-at=\"usage-reloads\" data-at-open=\"usage-tab-reloads\" class=\"min-w-0\">\n\
-            <template x-if=\"r && pane === 'reloads'\">\n\
-              <div class=\"flex min-w-0 flex-col gap-3\">\n\
-                <div class=\"flex flex-wrap gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
-                  <span class=\"flex items-baseline gap-1.5\">\n\
-                    <span class=\"h-3 w-3 shrink-0 self-center rounded-sm\" :class=\"tone.reload\"></span>\n\
-                    <span class=\"font-medium tabular-nums\" x-text=\"count(r.reloads.n)\"></span>\n\
-                    <span data-title-tip=\"${PARTS[1].tip}\">re-loads</span>\n\
-                    <span class=\"font-medium tabular-nums\" x-text=\"money(r.reloads.cost)\"></span>\n\
-                  </span>\n\
-                </div>\n\
-                <p x-show=\"!r.reloads.rows.length\" class=\"text-base text-base-content/60\">No re-loads.</p>\n\
-                <div x-show=\"r.reloads.rows.length\" class=\"flex min-w-0 flex-col border-t border-base-200\">\n\
-                  <div class=\"${ENDS} ${HEAD}\">\n\
-                    <span>ended by</span> <span class=\"text-right\">re-loads</span> <span class=\"text-right\" data-title-tip=\"${TIPS.gap}\">gap</span> <span></span> <span></span>\n\
-                  </div>\n\
-                  <template x-for=\"e in r.reloads.rows\" :key=\"e.ender\">\n\
-                    <div class=\"${ENDS} ${LINE}\" :data-usage-ender=\"e.ender\">\n\
-                      <span class=\"min-w-0 truncate text-base\"><span :data-title-tip=\"ender(e)[1]\" x-text=\"ender(e)[0]\"></span></span>\n\
-                      <span class=\"text-right text-base tabular-nums\" x-text=\"count(e.n)\"></span>\n\
-                      <span class=\"whitespace-nowrap text-right text-base tabular-nums text-base-content/60\" x-text=\"e.gap == null ? '' : gap(e.gap)\"></span>\n\
-                      <span class=\"${BAR}\"><span class=\"h-full rounded-sm\" :class=\"tone.reload\" :style=\"'width:' + width(e.cost, r.reloads.max) + '%'\"></span></span>\n\
-                      <span class=\"${FIG}\" x-text=\"money(e.cost)\"></span>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-              </div>\n\
-            </template>\n\
-          </section>\n\
-\n\
-          <section x-show=\"pane === 'continue'\" data-at=\"usage-continue\" data-at-open=\"usage-tab-continue\" class=\"min-w-0\">\n\
-            <template x-if=\"r && pane === 'continue'\">\n\
-              <div class=\"flex min-w-0 flex-col gap-3\">\n\
-                <div class=\"scroll-strip -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5\" data-slot=\"frame:count-chips\">\n\
-                  <template x-for=\"c in scopes\" :key=\"c.key\">\n\
-                    <button type=\"button\" @click=\"scope = c.key\" class=\"${CHIP}\" :data-title-tip=\"c.tip\"\n\
-                            :class=\"scope === c.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
-                      <span class=\"h-2.5 w-2.5 rounded-sm\" x-show=\"c.tone\" :class=\"c.tone\"></span>\n\
-                      <span x-text=\"c.label\"></span> <span class=\"font-mono tabular-nums opacity-60\" x-text=\"c.n\"></span></button>\n\
-                  </template>\n\
-                </div>\n\
-                <p x-show=\"!continueRows.length\" class=\"text-base text-base-content/60\" x-text=\"scope === 'warm' ? 'No warm session.' : 'No session.'\"></p>\n\
-                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\" x-html=\"continueHtml\"></div>\n\
-              </div>\n\
-            </template>\n\
-          </section>\n\
-\n\
-          <section x-show=\"pane === 'compactions'\" data-at=\"usage-compactions\" data-at-open=\"usage-tab-compactions\" class=\"min-w-0\">\n\
-            <template x-if=\"r && pane === 'compactions'\">\n\
-              <div class=\"flex min-w-0 flex-col gap-3\">\n\
-                <div class=\"flex flex-wrap gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
-                  <span class=\"flex items-baseline gap-1.5\">\n\
-                    <span class=\"font-medium tabular-nums\" x-text=\"count(r.compactions.n)\"></span> <span>compactions ≈</span>\n\
-                    <span class=\"font-medium tabular-nums\" x-text=\"money(r.compactions.cost)\"></span>\n\
-                  </span>\n\
-                  <span class=\"flex items-baseline gap-1.5\">\n\
-                    <span class=\"h-3 w-3 shrink-0 self-center rounded-full\" :class=\"tone.read\"></span>\n\
-                    <span data-title-tip=\"${TIPS.saved}\">saved</span> <span class=\"font-medium tabular-nums\" x-text=\"money(r.compactions.saved)\"></span>\n\
-                  </span>\n\
-                  <span class=\"tabular-nums text-base-content/60\" x-text=\"evenNote\"></span>\n\
-                </div>\n\
-                <p x-show=\"!r.compactions.n\" class=\"text-base text-base-content/60\">No compactions.</p>\n\
-                <div x-show=\"r.compactions.n\" data-usage-scatter data-diagram=\"usage-compactions-scatter\" class=\"${HOLD} w-full min-w-0 text-base-content\"\n\
-                     x-effect=\"drawScatter($el, r)\"\n\
-                     @pointerover=\"dotOver($event)\" @focusin=\"dotOver($event)\" @pointerleave=\"unhover()\" @click=\"dotTap($event)\"></div>\n\
-                <div class=\"flex min-w-0 flex-col border-t border-base-200\" x-ref=\"comps\"\n\
-                     @pointerover=\"rowOver($event)\" @focusin=\"rowOver($event)\" @pointerleave=\"unhover()\" @click=\"compTap($event)\" x-html=\"compactionRows\"></div>\n\
-              </div>\n\
-            </template>\n\
-          </section>\n\
-\n\
-          <section x-show=\"pane === 'limit'\" data-at=\"usage-limit\" data-at-open=\"usage-tab-limit\" class=\"min-w-0\">\n\
-            <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
-            <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
-            <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
-          </section>\n\
-\n\
-        </div>\n\
+        <section x-show=\"pane === 'rates'\" data-shown=\"content\" data-at=\"usage-rates\" data-at-open=\"usage-tab-rates\" class=\"min-h-0 min-w-0 flex-1 overflow-y-auto\">\n\
+          <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
+          <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
+          <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
+        </section>\n\
       </div>`,\n\
 \n\
     init() {\n\
       root = this.$el;\n\
       window.mountTemplate(this);\n\
  \n\
-\n\
       clock = setInterval(() => {\n\
-        if (root.isConnected && this.r && this.pane === 'continue' && this.cfg?.shown?.() !== false && !root.contains(document.activeElement)) this.refold();\n\
+        if (root.isConnected && this.r && this.pane === 'sessions' && this.cfg?.shown?.() !== false && !root.contains(document.activeElement)) this.refold();\n\
       }, 60000);\n\
  \n\
       if (this.cfg?.shown) this.$watch(() => this.cfg.shown(), (on) => {\n\
@@ -56962,7 +56792,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       window.ViewDeclarations?.declare?.('token-usage', { model: {}\n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -56980,8 +56810,9 @@ document.addEventListener('alpine:init', function() {\n\
     destroy() {\n\
       window.ViewDeclarations?.forget('token-usage', 'Read the usage files again');\n\
       clearInterval(clock);\n\
-      size?.disconnect();\n\
-      size = null;\n\
+      sizes?.disconnect();\n\
+      swiper?.destroy();\n\
+      swiper = sizes = null;\n\
     },\n\
 \n\
     async deps() {\n\
@@ -56993,6 +56824,9 @@ document.addEventListener('alpine:init', function() {\n\
       if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
       if (!window.Traffic) await gh.load('kits/traffic.js');\n\
       if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
+      if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
+      if (!window.dragSplitter) await gh.load('kits/drag-splitter.js');\n\
+      if (!window.linkedSwiper) await gh.load('kits/linked-swiper.js');\n\
     },\n\
 \n\
     async start() {\n\
@@ -57000,7 +56834,9 @@ document.addEventListener('alpine:init', function() {\n\
         await this.deps();\n\
         if (!this.token) return;\n\
         reader = new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
+\n\
         await Promise.all([this.read(), this.readLimit()]);\n\
+        this.refold();\n\
       } catch (e) {\n\
         this.error = ROOT + ': ' + (e?.message || e);\n\
         note(e, this.r ? 'the readings stay as they were last drawn' : 'there is nothing to draw');\n\
@@ -57062,7 +56898,6 @@ document.addEventListener('alpine:init', function() {\n\
         .catch((e) => note(e, 'this device keeps no usage file, so each visit reads them all again'));\n\
       try { indexedDB.deleteDatabase('usage'); } catch {}\n\
       this.readAt = Date.now();\n\
-      this.refold();\n\
     },\n\
 \n\
 \n\
@@ -57085,9 +56920,9 @@ document.addEventListener('alpine:init', function() {\n\
     get limitHtml() {\n\
       if (!this.limit) return '';\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
-      return window.LimitRates.html(window.LimitRates.fold(this.limit, { since: this.days ? Date.now() - this.days * 864e5 : 0 }), {\n\
-        pick: this.limitPick, live: this.live,\n\
-        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) },\n\
+      return window.LimitRates.html(window.LimitRates.fold(this.limit), {\n\
+        pick: this.limitPick,\n\
+        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT) },\n\
       });\n\
     },\n\
 \n\
@@ -57096,27 +56931,52 @@ document.addEventListener('alpine:init', function() {\n\
       if (el) this.limitPick = el.getAttribute('data-limit-row');\n\
     },\n\
  \n\
+\n\
  \n\
-    period(days) { this.days = days; row = pick = ''; if (this.r) this.refold(); },\n\
+\n\
+    get reset() {\n\
+      const now = Date.now(), list = this.limit?.readings || [], next = this.live?.resets;\n\
+      const falls = list.filter((x, i) => i && x.percent < list[i - 1].percent).map((x) => Date.parse(x.at));\n\
+      const at = Math.max(Number.isFinite(next) ? (next > now ? next - 7 * 864e5 : next) : 0, falls.at(-1) || 0);\n\
+      return at > now - 7 * 864e5 && at <= now ? at : 0;\n\
+    },\n\
+    get chosen() { return this.days === 'now' && !this.reset ? 7 : this.days; },\n\
+    since(now = Date.now()) { return this.chosen === 'now' ? this.reset : this.chosen ? now - this.chosen * 864e5 : 0; },\n\
+    clock(t) { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); },\n\
+    period(days) { this.days = days === 'now' ? days : +days; if (this.r) this.refold(); },\n\
+    units(key) { this.unit = key; if (this.r) this.refold(); },\n\
+    sortBy(key) { this.sort = key === this.sort ? 'cost' : key; if (this.r) this.draw(); },\n\
+    opts(unit = this.unit) {\n\
+      const now = Date.now();\n\
+      return { now, since: this.since(now) || null, per: unit === 'week' ? per || undefined : undefined };\n\
+    },\n\
 \n\
  \n\
     refold() {\n\
-      part = '';\n\
-      this.markPart(root, '');\n\
-      this.r = Object.freeze(window.UsageReadings.fold([...EXTRACTS.values()].map((x) => x.data), { now: Date.now(), since: this.days ? Date.now() - this.days * 864e5 : null }));\n\
+      per = this.limit && window.LimitRates.fold(this.limit).per;\n\
+      const all = [...EXTRACTS.values()].map((x) => x.data);\n\
+      this.r = Object.freeze(window.UsageReadings.fold(all, this.opts()));\n\
+      usd = this.shown === 'week' ? window.UsageReadings.fold(all, this.opts('usd')) : this.r;\n\
+      this.draw();\n\
     },\n\
+    show(key) { this.pane = key; },\n\
 \n\
  \n\
-    show(key) {\n\
-      this.pane = key;\n\
-      part = pick = row = '';\n\
-      if (key === 'continue' && this.r && Date.now() - this.r.now > 30000) this.refold();\n\
-    },\n\
+ \n\
 \n\
  \n\
+    limits() {\n\
+      const list = this.limit?.readings || [], from = this.since(this.r.now);\n\
+      if (!list.length || from < Date.parse(list[0].at)) return 0;\n\
+      const held = list.filter((x) => Date.parse(x.at) >= from);\n\
+      return 1 + held.filter((x, i) => i && x.percent < held[i - 1].percent).length;\n\
+    },\n\
+    get shown() { return this.unit === 'week' && this.limit ? 'week' : 'usd'; },\n\
     money(v) { return window.UsageChart.money(v); },\n\
 \n\
-    brief(v) { return v >= 99.5 ? '$' + window.Traffic.fmtCount(Math.round(v)) : this.money(v); },\n\
+    dollars(v) { return v >= 99.5 ? '$' + window.Traffic.fmtCount(Math.round(v)) : this.money(v); },\n\
+    week(v) { return !v ? '0%' : v < 0.005 ? '<0.01%' : (v >= 9.95 ? Math.round(v) : v >= 0.995 ? v.toFixed(1) : v.toFixed(2)) + '%'; },\n\
+    fig(v) { return v == null ? 'no price' : this.shown === 'week' ? this.week(v) : this.dollars(v); },\n\
     tok(v) { return v == null ? '?' : window.UsageChart.tok(v); },\n\
     count,\n\
 \n\
@@ -57134,20 +56994,9 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     name(s) { return (this.cfg?.label?.(s.short) || '').trim() || s.ask || s.short; },\n\
     ender(e) { return ENDERS[e.ender] || ENDERS.other; },\n\
-\n\
- \n\
-    prompts(s) { return s.steps.filter((n) => n > 0).length; },\n\
-    reloads(s) { return s.unlisted ? s.unlisted.n : s.reloads.length; },\n\
-\n\
- \n\
-    spendTip(s) {\n\
-      return [...PARTS.map((p) => p.label + ' ' + this.money(s.parts[p.key])),\n\
-              window.plural(this.prompts(s), 'prompt'), window.plural(this.reloads(s), 're-load')].join(' · ');\n\
-    },\n\
     get tone() {\n\
-      const h = window.UsageChart.HUES;\n\
-      return { read: 'bg-[' + h.a + ']', reload: 'bg-[' + h.b + ']', write: 'bg-base-content/40', output: 'bg-base-content/20',\n\
-               ahead: 'border-[' + h.b + ']' };\n\
+      const h = window.UsageChart?.HUES || {};\n\
+      return { read: 'bg-[' + h.a + ']', reload: 'bg-[' + h.b + ']', write: 'bg-base-content/40', output: 'bg-base-content/20', agents: 'bg-[' + h.c + ']' };\n\
     },\n\
 \n\
  \n\
@@ -57165,152 +57014,212 @@ document.addEventListener('alpine:init', function() {\n\
     get readNote() {\n\
       return this.readAt ? 'Read ' + new Date(this.readAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Read again' : 'Read again';\n\
     },\n\
-    get spendParts() {\n\
-      const s = this.r.spend;\n\
-      return PARTS.map((p) => ({ ...p, cost: s.parts[p.key], share: s.total ? s.parts[p.key] / s.total : 0, onBar: s.total > 0 && s.parts[p.key] / s.total >= ONBAR }));\n\
-    },\n\
-\n\
- \n\
-    get spendBar() {\n\
-      const t = this.tone;\n\
-      return this.spendParts.map((p) => `<span class=\"flex h-full items-center justify-center overflow-hidden whitespace-nowrap text-sm font-medium tabular-nums ${t[p.key]} ${INKS[p.key]}${part && p.key !== part ? ' opacity-25' : ''}\" data-usage-part=\"${p.key}\" data-title-tip=\"${esc(p.label + ' ' + this.money(p.cost) + ' · ' + this.pct(p.share))}\" style=\"width:${this.width(p.cost, this.r.spend.total)}%\">${p.onBar ? esc(this.brief(p.cost)) : ''}</span>`).join('');\n\
-    },\n\
-    get spendLabel() {\n\
-      return this.spendParts.map((p) => p.label + ' ' + this.money(p.cost)).join(', ');\n\
-    },\n\
     get unreadNote() {\n\
       const files = (n) => window.plural(n, 'file') + ' unread, ';\n\
       return [this.missed && files(this.missed) + 'left out', this.old && files(this.old) + 'shown as last read'].filter(Boolean).join('; ');\n\
     },\n\
-    get unpricedNote() {\n\
-      return 'No price: ' + this.r.spend.unpriced.map((u) => u.model + ' (' + window.plural(u.sessions, 'session') + ')').join(', ');\n\
+    unpricedNote(r) {\n\
+      return 'No price: ' + r.spend.unpriced.map((u) => u.model + ' (' + window.plural(u.sessions, 'session') + ')').join(', ');\n\
     },\n\
-    get callsNote() {\n\
-      const c = this.r.calls;\n\
+\n\
+\n\
+\n\
+    amount(s) { return this.sort === 'next' ? s.continue?.cost : this.sort === 'cost' ? s.cost : s.parts[this.sort]; },\n\
+    get rows() {\n\
+      const rows = this.sort === 'next' ? this.r.continue.rows : this.r.spend.rows;\n\
+      return [...rows].sort((a, b) => (this.amount(b) ?? -1) - (this.amount(a) ?? -1) || a.id.localeCompare(b.id));\n\
+    },\n\
+ \n\
+    bar(parts, total) {\n\
+      return `<span class=\"${BAR}\">${PARTS.map((p) => `<span class=\"h-full ${this.tone[p.key]}\" data-usage-part=\"${p.key}\" style=\"width:${this.width(parts[p.key], total)}%\"></span>`).join('')}</span>`;\n\
+    },\n\
+\n\
+    warm(s) { return !!s.continue && s.continue.cost != null && !s.continue.lapsed; },\n\
+    left(s) { return Math.max(1, Math.round(s.continue.left / 60000)) + ' min'; },\n\
+    rowHtml(id, when, name, parts, total, value, more = '', tip = '') {\n\
+      return `<div role=\"option\" tabindex=\"-1\" data-tus=\"${esc(id)}\" class=\"${ROW}\">${span(WHEN, when)} `\n\
+        + `<span class=\"flex min-w-0 items-center gap-1.5\">${span('min-w-0 truncate text-base' + (id === ALL ? ' font-medium' : ''), name)}${more}</span> `\n\
+        + `${this.bar(parts, total)} ${span(FIG + (id === ALL ? ' font-medium' : ''), value, tip)}</div>`;\n\
+    },\n\
+    get listHtml() {\n\
+      const { spend, continue: next } = this.r;\n\
+      const all = this.sort === 'next' ? next.rows.reduce((a, s) => a + (s.continue.cost || 0), 0) : this.sort === 'cost' ? spend.total : spend.parts[this.sort];\n\
+      return this.rowHtml(ALL, '', 'All sessions', spend.parts, spend.total, this.fig(all), '', this.shown === 'week' ? '≈, of one week\\u2019s limit' : '')\n\
+        + this.rows.map((s) => this.rowHtml(s.id, dayOf(s.day), this.name(s), s.parts, s.cost, this.fig(this.amount(s)),\n\
+          this.warm(s) ? `<i class=\"ph ph-fire shrink-0 text-base text-base-content/60\" data-usage-warm aria-label=\"Cache warm\" data-title-tip=\"${esc('Cache warm for ' + this.left(s) + ': next message ' + this.fig(s.continue.cost) + ', then ' + this.fig(s.continue.cold))}\"></i>` : '')).join(' ');\n\
+    },\n\
+ \n\
+\n\
+    draw() {\n\
+      const { root: box, list, card } = this.$refs;\n\
+      if (!box || !this.r) return;\n\
+      const ids = [ALL, ...this.rows.map((s) => s.id)];\n\
+      if (!ids.includes(this.sel)) this.sel = ALL;\n\
+      list.innerHTML = this.listHtml;\n\
+      const was = order;\n\
+      order = JSON.stringify([ids, this.unit, this.days, this.readAt]);\n\
+      if (!swiper) {\n\
+        swiper = window.linkedSwiper.attach({\n\
+          root: box, list, detail: card, key: 'tus', noun: 'session', dragSplitter: 'token-usage-list', slim: true,\n\
+          listMax: 'max-h-[min(34dvh,17rem)]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]', slidePad: 'px-3.5 pt-2.5 pb-4',\n\
+          ids: () => JSON.parse(order)[0], sel: () => this.sel,\n\
+          head: ({ i, n, id, tight }) => window.linkedSwiper.head({ title: id === ALL ? 'All sessions' : this.name(this.session(id)) }, i, n, 'session',\n\
+            { tight, slim: true, beside: id === ALL || !id ? '' : out(this.costHref(this.session(id)), \"Open the session's Cost tab\", id) }),\n\
+          body: (id, el) => { this.fill(id, el); },\n\
+          release: (i, el) => { this.unwatch(el); },\n\
+          onPick: (id) => { this.sel = id; },\n\
+        });\n\
+      } else if (order !== was) swiper.mount();\n\
+      else {\n\
+        swiper.show(this.sel);\n\
+\n\
+        if (this.r.now !== drawn) for (const x of card.querySelectorAll('[data-usage-card]')) this.fill(x.getAttribute('data-usage-card'), x.parentElement);\n\
+      }\n\
+      drawn = this.r.now;\n\
+      this.markPart('');\n\
+    },\n\
+    extract(id) { return [...EXTRACTS.values()].find((x) => x.data.day + '-' + x.data.short === id)?.data; },\n\
+    session(id) { return this.r.sessions.find((s) => s.id === id) || { id, short: '', day: '' }; },\n\
+\n\
+\n\
+ \n\
+    reading(id) {\n\
+      if (id === ALL) return { r: this.r, d: usd };\n\
+      const own = [this.extract(id)];\n\
+      const r = window.UsageReadings.fold(own, this.opts());\n\
+      return { r, d: this.shown === 'week' ? window.UsageReadings.fold(own, this.opts('usd')) : r };\n\
+    },\n\
+    fill(id, el) {\n\
+      this.unwatch(el);\n\
+      el.innerHTML = this.cardHtml(id);\n\
+      this.charts(el);\n\
+      this.markPart('', el);\n\
+    },\n\
+    unwatch(el) { for (const x of el.querySelectorAll('[data-usage-draw]')) sizes?.unobserve(x); },\n\
+    cardHtml(id) {\n\
+      const { r, d } = this.reading(id), all = id === ALL, c = r.calls;\n\
+      const has = r.reloads.rows.length || c.prompts;\n\
+      return `<div class=\"@container flex min-w-0 flex-col gap-4\" data-usage-card=\"${esc(id)}\">\n\
+        <div class=\"flex min-w-0 flex-col gap-1.5\">${this.splitHtml(r)}\n\
+          <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-base text-base-content/60\" data-usage-facts>\n\
+            ${this.shown === 'week' ? `<span class=\"font-medium text-base-content\" data-title-tip=\"Of one week\\u2019s limit, at the rate fitted to its readings\">≈ ${this.week(r.spend.total)}</span>` : ''}\n\
+            ${all && this.shown === 'week' && this.limits() > 1 ? `<span class=\"text-base-content\" data-usage-limits data-title-tip=\"The limit reset ${window.plural(this.limits() - 1, 'time')} in this period, so the total can pass 100%\">across ${this.limits()} weekly limits</span>` : ''}\n\
+            ${all && this.shown === 'week' && this.chosen === 'now' && this.live ? `<span class=\"text-base-content\" data-usage-reported data-title-tip=\"Claude\\u2019s own reading of the limit, ${esc(this.clock(this.live.at))}\">Claude reports ${Math.round(this.live.percent)}%</span> ${this.live.resets > Date.now() ? `<span data-usage-resets>resets ${esc(this.clock(this.live.resets))}</span>` : ''}` : ''}\n\
+            ${span(this.shown === 'week' ? '' : 'font-medium text-base-content', this.money(d.spend.total), UNITS[1].tip)}\n\
+            ${span('', window.plural(c.prompts, 'prompt'), TIPS.prompts)}\n\
+            ${span('', window.plural(r.sessions.reduce((a, s) => a + s.calls, 0), 'call'), TIPS.calls)}\n\
+            ${r.spend.earlier > r.spend.total / 100 ? span('', this.fig(r.spend.earlier) + ' in turns begun before ' + dayOf(r.spend.from), TIPS.earlier) : ''}\n\
+          </div>\n\
+          ${this.nextHtml(r, all)}\n\
+          ${r.spend.unpriced.length ? `<p class=\"text-base text-base-content/60\">${esc(this.unpricedNote(r))}</p>` : ''}</div>\n\
+        ${all || c.prompts ? `<div data-usage-draw=\"${all ? 'days' : 'session'}\" data-for=\"${esc(id)}\" class=\"${all ? 'h-[176px]' : 'h-[184px]'} w-full min-w-0\"></div>` : ''}\n\
+        ${has ? `<div class=\"grid min-w-0 gap-x-8 gap-y-4 @2xl:grid-cols-2\">${this.reloadsHtml(r.reloads)}${this.callsHtml(c)}</div>` : ''}\n\
+        ${this.compactionsHtml(r.compactions, id)}</div>`;\n\
+    },\n\
+    splitHtml(r) {\n\
+      const { parts, total } = r.spend;\n\
+      const on = (p) => total > 0 && parts[p.key] / total >= ONBAR;\n\
+      return `<div class=\"flex h-7 w-full overflow-hidden rounded-md\" role=\"img\" aria-label=\"${esc(PARTS.map((p) => p.label + ' ' + this.fig(parts[p.key])).join(', '))}\" data-usage-split>${PARTS.map((p) => `<span class=\"flex h-full cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap text-sm font-medium tabular-nums ${this.tone[p.key]} ${INKS[p.key]}\" data-usage-part=\"${p.key}\" data-title-tip=\"${esc(p.label + ' ' + this.fig(parts[p.key]) + ' · ' + this.pct(total ? parts[p.key] / total : 0))}\" style=\"width:${this.width(parts[p.key], total)}%\">${on(p) ? esc(this.fig(parts[p.key])) : ''}</span>`).join('')}</div>`;\n\
+    },\n\
+    nextHtml(r, all) {\n\
+      const n = r.continue, s = n.rows[0];\n\
+      if (!s) return '';\n\
+      const c = s.continue;\n\
+      const say = all ? `${window.plural(n.warm, 'warm session')} · ${count(n.lapsed)} lapsed`\n\
+        : c.cost == null ? 'no price'\n\
+        : c.lapsed ? `${this.fig(c.cost)} · idle ${window.GH.agoShort(c.t, r.now)}`\n\
+        : `${this.fig(c.cost)} · ${this.left(s)} → ${this.fig(c.cold)}`;\n\
+      return `<div class=\"flex min-w-0 items-baseline gap-1.5 text-base\" data-usage-next><i class=\"ph ${!all && this.warm(s) ? 'ph-fire' : 'ph-chat-circle-dots'} self-center text-base-content/60\"></i>`\n\
+        + `<span class=\"shrink-0 text-base-content/60\" data-title-tip=\"${esc(all ? 'Warm: the last call was < 1 h ago, so the next message reads the cache' : SORTS[5].tip)}\">Next message</span> <span class=\"min-w-0 truncate tabular-nums\">${esc(say)}</span></div>`;\n\
+    },\n\
+    reloadsHtml(x) {\n\
+      return `<div class=\"flex min-w-0 flex-col\" data-usage-reloads><div class=\"${ENDS} ${HEAD}\"><span>re-loads ended by</span> <span></span> <span class=\"text-right\" data-title-tip=\"${TIPS.gap}\">gap</span> <span></span> <span></span></div>`\n\
+        + (x.rows.map((e) => `<div class=\"${ENDS} ${LINE}\" data-usage-ender=\"${e.ender}\">${span('min-w-0 truncate text-base', this.ender(e)[0], this.ender(e)[1])} ${span(FIG, count(e.n))} ${span(DIM, e.gap == null ? '' : this.gap(e.gap))} `\n\
+          + `<span class=\"${BAR}\"><span class=\"h-full rounded-sm ${this.tone.reload}\" style=\"width:${this.width(e.cost, x.max)}%\"></span></span> ${span(FIG, this.fig(e.cost))}</div>`).join('') || '<p class=\"py-1.5 text-base text-base-content/60\">None</p>') + '</div>';\n\
+    },\n\
+    callsHtml(c) {\n\
       if (!c.prompts) return '';\n\
-      return 'median ' + c.median + ' · mean ' + Math.round(c.mean) + ' / prompt' + (c.none ? ' · ' + c.none + ' with none' : '');\n\
+      const key = (k, n, tip) => `<span class=\"col-span-2 flex items-center justify-end gap-1\" data-title-tip=\"${tip}\"><span class=\"h-2 w-2 shrink-0 rounded-sm ${INK[k]}\"></span>${k}</span>`;\n\
+      return `<div class=\"flex min-w-0 flex-col\" data-usage-calls><div class=\"${BINS} ${HEAD}\"><span class=\"col-span-2\">calls / prompt, median ${c.median}</span>${key('prompts', c.prompts, TIPS.prompts)}${key('calls', c.calls, TIPS.calls)}</div>`\n\
+        + c.bins.filter((b) => b.prompts).map((b) => `<div class=\"${BINS} ${LINE} text-base\" data-usage-bin=\"${b.lo}\">${span('whitespace-nowrap font-medium tabular-nums', this.bin(b))} `\n\
+          + `<span class=\"flex min-w-0 flex-col gap-0.5\"><span class=\"block h-1.5 rounded-sm ${INK.prompts}\" style=\"width:${this.width(b.promptShare, c.max)}%\"></span> <span class=\"block h-1.5 rounded-sm ${INK.calls}\" style=\"width:${this.width(b.callShare, c.max)}%\"></span></span>`\n\
+          + `${span(FIG, this.pct(b.promptShare))} ${span(DIM, this.tally(b.prompts))} ${span(FIG, this.pct(b.callShare))} ${span(DIM, this.tally(b.calls))}</div>`).join('') + '</div>';\n\
     },\n\
-    get evenNote() {\n\
-      const c = this.r.compactions;\n\
-      if (c.even == null) return '';\n\
-      return c.paid + ' / ' + c.judged + ' paid back · break-even ≈ ' + window.plural(Math.round(c.even), 'call');\n\
-    },\n\
-    evenTip(c) {\n\
-      if (c.cost == null) return 'No price for ' + (c.model || 'its model');\n\
-      return '≈ ' + this.money(c.summary) + ' summary + ' + this.money(c.first) + ' new context'\n\
-        + (c.even != null ? ' · paid back after ≈ ' + window.plural(Math.ceil(c.even), 'call') : '');\n\
-    },\n\
-    get scopes() {\n\
-      const c = this.r.continue;\n\
-      return [\n\
-        { key: 'all', label: 'All', n: c.rows.length, tone: '', tip: 'Every session with a context' },\n\
-        { key: 'warm', label: 'Warm', n: c.warm, tone: this.tone.write, tip: 'Last call < 1 h ago: the next message reads the cache' },\n\
-        { key: 'lapsed', label: 'Lapsed', n: c.lapsed, tone: this.tone.reload, tip: 'Idle > 1 h: the next message rewrites the whole context' },\n\
-      ];\n\
-    },\n\
-    get continueRows() {\n\
-      const rows = this.r.continue.rows;\n\
-      return this.scope === 'all' ? rows : rows.filter((s) => s.continue.lapsed === (this.scope === 'lapsed'));\n\
-    },\n\
-\n\
-\n\
-    get continueMax() {\n\
-      return Math.max(0, ...this.r.continue.rows.map((s) => Math.max(s.continue.cost || 0, s.continue.lapsed ? 0 : s.continue.cold || 0)));\n\
-    },\n\
-\n\
-\n\
-    who(s, href, tip, more = '') {\n\
-      return `<span class=\"flex min-w-0 items-baseline gap-2\">${span(NAME, this.name(s))} ${out(href, tip)} ${more}</span>`;\n\
-    },\n\
-    get spendRows() {\n\
-      const { rows } = this.r.spend;\n\
-      return rows.map((s) => rowOf('session', s.id, SPEND, s.id === row,\n\
-        [span(WHEN, dayOf(s.day)), this.who(s, this.costHref(s), \"Open the session's Cost tab\"),\n\
-          span(FACT, window.plural(this.prompts(s), 'prompt')), span(FACT, window.plural(this.reloads(s), 're-load')),\n\
-          `<span class=\"${BAR}\" data-title-tip=\"${esc(this.spendTip(s))}\">${this.bar(s.parts, s.cost)}</span>`, span(FIG, this.money(s.cost))])).join('');\n\
-    },\n\
-    get continueHtml() {\n\
-      return this.continueRows.map((s) => {\n\
-        const c = s.continue, cost = c.cost == null ? 'no price' : this.money(c.cost);\n\
-        return rowOf('session', s.id, CONT, s.id === row,\n\
-          [span(WHEN, window.GH.agoShort(c.t, this.r.now)), this.who(s, this.sessionHref(s), 'Open the session', span(WHEN + ' ml-auto shrink-0 @max-2xl:hidden', this.tok(c.context))),\n\
-            `<span class=\"flex min-w-0 flex-col gap-0.5 @2xl:contents\"><span class=\"${BAR} @2xl:col-start-4\">${this.continueBar(s)}</span>${span(WHEN + ' text-right leading-none @2xl:hidden', this.tok(c.context))}</span>`, span(FIG + ' @2xl:col-start-5' + (c.cost == null ? ' text-base-content/50' : ''), cost),\n\
-            this.warm(s) && `<span class=\"col-span-full whitespace-nowrap text-right text-base tabular-nums text-base-content/70 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-start-1\" data-usage-ahead>${esc(this.ahead(s))}</span>`]);\n\
-      }).join('');\n\
-    },\n\
-    get compactionRows() {\n\
-      const dim = (t) => span('text-base-content/60', t);\n\
-      return this.r.compactions.rows.map((c) => rowOf('compaction', c.name, COMP, c.name === pick,\n\
-        [span(WHEN, dayOf(c.at)), this.who(c, this.compactionHref(c), 'Open the summary'),\n\
-          `<span class=\"text-right text-base tabular-nums @2xl:order-2\">${c.calls == null ? '' : count(c.calls) + dim(c.calls === 1 ? ' call' : ' calls')}</span>`,\n\
-          `<span class=\"col-span-3 grid grid-cols-[minmax(0,1fr)_5.5rem_7.5rem] items-baseline gap-x-2 text-base tabular-nums @2xl:contents\">`\n\
-          + span('@2xl:order-1 @2xl:text-right', this.tok(c.before) + ' → ' + this.tok(c.after))\n\
-          + ` <span class=\"text-right @2xl:order-3\" data-title-tip=\"${esc(this.evenTip(c))}\">${c.cost == null ? 'no price' : dim('≈ ') + esc(this.money(c.cost))}</span>`\n\
-          + ` <span class=\"text-right @2xl:order-4\">${c.saved == null ? '' : span('font-medium', this.money(c.saved)) + dim(' saved')}</span></span>`])).join('');\n\
+    compactionsHtml(c, id) {\n\
+      if (!c.n) return '';\n\
+      const sum = `<div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-base\"><span>${window.plural(c.n, 'compaction')} ≈ ${this.fig(c.cost)}</span> <span>saved ${this.fig(c.saved)}</span>`\n\
+        + (c.even != null ? `<span class=\"text-base-content/60\" data-title-tip=\"${TIPS.even}\">${c.paid} / ${c.judged} paid back · break-even ≈ ${window.plural(Math.round(c.even), 'call')}</span>` : '') + '</div>';\n\
+      if (id === ALL) return `<div class=\"flex min-w-0 flex-col gap-1.5\" data-usage-compactions>${sum}<div data-usage-draw=\"scatter\" data-for=\"${ALL}\" data-diagram=\"usage-compactions-scatter\" class=\"h-[236px] @min-[520px]:h-[266px] w-full min-w-0 text-base-content\"></div></div>`;\n\
+      const row = (x) => `<div class=\"${COMP} ${LINE}\" data-usage-compaction=\"${esc(x.name)}\">${span(WHEN, dayOf(x.t))} ${span('min-w-0 truncate text-base tabular-nums', this.tok(x.before) + ' → ' + this.tok(x.after))} `\n\
+        + `${span(DIM + ' hidden @xl:block', x.calls == null ? '' : count(x.calls))} ${span(DIM, this.fig(x.cost), x.even == null ? '' : 'Paid back after ≈ ' + window.plural(Math.ceil(x.even), 'call') + (x.calls == null ? '' : ', of ' + count(x.calls)))} ${span(FIG, x.saved == null ? '' : this.fig(x.saved))} ${out(this.compactionHref(x), 'Open the summary', x.name)}</div>`;\n\
+      return `<div class=\"flex min-w-0 flex-col\" data-usage-compactions>${sum}<div class=\"${COMP} ${HEAD}\"><span></span> <span>context</span> <span class=\"hidden text-right @xl:block\">calls after</span> <span class=\"text-right\">≈ cost</span> <span class=\"text-right\">saved</span> <span></span></div>${c.rows.map(row).join('')}</div>`;\n\
     },\n\
 \n\
  \n\
-\n\
-    bar(parts, max) {\n\
-      const t = this.tone;\n\
-      return PARTS.map((p) => `<span class=\"h-full ${t[p.key]}${part && p.key !== part ? ' opacity-25' : ''}\" data-usage-part=\"${p.key}\" style=\"width:${this.width(parts[p.key], max)}%\"></span>`).join('');\n\
+ \n\
+ \n\
+    charts(el) {\n\
+      if (!sizes && window.ResizeObserver) sizes = new ResizeObserver((es) => { for (const e of es) this.chart(e.target); });\n\
+      for (const host of el.querySelectorAll('[data-usage-draw]')) { sizes?.observe(host); this.chart(host); }\n\
+    },\n\
+    chart(host) {\n\
+      const w = Math.floor(host.clientWidth || 0), id = host.getAttribute('data-for'), kind = host.getAttribute('data-usage-draw');\n\
+      if (!w || w === host._w || !this.r) return;\n\
+      host._w = w;\n\
+      const C = window.UsageChart, money = (v) => this.fig(v);\n\
+      if (kind === 'scatter') host.innerHTML = scatter(this.r.compactions, w, { ph: w < PLOT.at ? PLOT.narrow : PLOT.wide, name: (c) => this.name(c), money });\n\
+      else if (kind === 'days') host.innerHTML = C.dayChart(this.daily(), w, { money, tones: [['read', C.HUES.a, 1], ['reload', C.HUES.b, 1], ['write', 'currentColor', 0.4], ['output', 'currentColor', 0.2], ['agents', C.HUES.c, 1]] });\n\
+      else {\n\
+        const e = this.extract(id), o = this.opts();\n\
+        const cut = o.since == null ? e : window.UsageReadings.since(e, o.since);\n\
+        host.innerHTML = C.svg(window.SessionUsage.fromExtract(cut, { per: o.per }), w, { ph: 150, combined: true, money, href: (c) => this.compactionHref(c) });\n\
+      }\n\
+      this.markPart('', host);\n\
     },\n\
  \n\
-\n\
  \n\
-    continueBar(s) {\n\
-      const c = s.continue, t = this.tone, max = this.continueMax;\n\
-      if (c.cost == null) return '';\n\
-      if (c.lapsed) return `<span class=\"h-full rounded-sm ${t.reload}\" style=\"width:${this.width(c.cost, max)}%\"></span>`;\n\
-      return `<span class=\"h-full min-w-0.5 shrink-0 rounded-sm ${t.write}\" style=\"width:${this.width(c.cost, max)}%\"></span>`\n\
-        + `<span class=\"h-full rounded-sm border border-dashed ${t.ahead}\" style=\"width:${this.width(c.cold - c.cost, max)}%\"></span>`;\n\
+    daily() {\n\
+      const from = this.since(), by = new Map();\n\
+      const key = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime(); };\n\
+      for (const x of this.r.sessions.flatMap((s) => s.spent)) {\n\
+        if (x.t == null) continue;\n\
+        const k = key(Math.max(x.t, from)), d = by.get(k) || by.set(k, { read: 0, reload: 0, write: 0, output: 0, agents: 0 }).get(k);\n\
+        for (const p of Object.keys(d)) d[p] += x.parts[p];\n\
+      }\n\
+      if (!by.size) return [];\n\
+      const out = [], last = Math.max(...by.keys());\n\
+      for (let k = Math.min(...by.keys()); k <= last; k = key(k + 864e5)) {\n\
+        const at = new Date(k).toISOString();\n\
+        out.push({ day: at.slice(0, 10), label: dayOf(at), parts: by.get(k) || { read: 0, reload: 0, write: 0, output: 0, agents: 0 } });\n\
+      }\n\
+      return out;\n\
     },\n\
 \n\
- \n\
-    warm(s) { return s.continue.cost != null && !s.continue.lapsed; },\n\
-    ahead(s) { return Math.max(1, Math.round(s.continue.left / 60000)) + ' min → ' + this.money(s.continue.cold); },\n\
 \n\
 \n\
 \n\
- \n\
- \n\
     partOf(e) { return e.target instanceof Element ? e.target.closest('[data-usage-part]')?.getAttribute('data-usage-part') || '' : ''; },\n\
-    markPart(root, key) {\n\
-      for (const x of root.querySelectorAll('[data-usage-part]')) x.classList.toggle('opacity-25', !!key && x.getAttribute('data-usage-part') !== key);\n\
+    markPart(key, within = root) {\n\
+      const on = key || (PARTS.some((p) => p.key === this.sort) ? this.sort : '');\n\
+      for (const x of within.querySelectorAll('[data-usage-part]')) x.classList.toggle('opacity-25', !!on && x.getAttribute('data-usage-part') !== on);\n\
     },\n\
-    partOver(e) { this.markPart(e.currentTarget, this.partOf(e) || part || ''); },\n\
-    partLeave(e) { this.markPart(e.currentTarget, part || ''); },\n\
-    partTap(e) {\n\
-      if (!(e.target instanceof Element) || e.target.closest('[data-usage-out]')) return;\n\
-      const key = this.partOf(e);\n\
- \n\
-      if (!key && e.target.closest('[data-usage-session]')) return;\n\
-      part = key && key !== part ? key : '';\n\
-      this.markPart(e.currentTarget, part);\n\
-    },\n\
+    partOver(e) { this.markPart(this.partOf(e)); },\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-    setMark(row, on) {\n\
-      row.toggleAttribute('data-usage-marked', on);\n\
-      row.classList.toggle(MARKED, on);\n\
-      row.classList.toggle(HOVER, !on);\n\
-    },\n\
-    rowTap(e) {\n\
+    cardTap(e) {\n\
       const t = e.target instanceof Element ? e.target : null;\n\
-      const el = t?.closest('[data-usage-session]');\n\
-      if (!el) return;\n\
-      const id = el.getAttribute('data-usage-session');\n\
-      if (t.closest('[data-usage-out]')) return this.openSession([...this.r.spend.rows, ...this.r.continue.rows].find((s) => s.id === id), e, this.pane === 'spend' ? 'cost' : '');\n\
-      if (t.closest('[data-usage-part]')) return;\n\
-      row = el.hasAttribute('data-usage-marked') ? '' : id;\n\
-      for (const x of e.currentTarget.querySelectorAll('[data-usage-marked]')) this.setMark(x, false);\n\
-      if (row) this.setMark(el, true);\n\
+      const way = t?.closest('[data-usage-out], [data-cost-compaction]');\n\
+      if (way) {\n\
+        const of = way.getAttribute('data-usage-out') || decodeURIComponent(/[&?]item=([^&]*)/.exec(way.getAttribute('href'))?.[1] || '');\n\
+        const s = this.r.sessions.find((x) => x.id === of);\n\
+        return s ? this.openSession(s, e, 'cost') : this.openCompaction(of, e);\n\
+      }\n\
+      const dot = t?.closest('[data-usage-dot]')?.getAttribute('data-usage-dot');\n\
+      if (dot) return swiper.pick(this.r.compactions.rows.find((c) => c.name === dot).session);\n\
+      if (t?.closest('[data-usage-split]') && this.partOf(e)) this.sortBy(this.partOf(e));\n\
     },\n\
 \n\
- \n\
+\n\
     sessionHref(s) { return this.cfg?.sessionHref?.(s.short) || '?view=sessions&item=' + encodeURIComponent(s.short); },\n\
     costHref(s) { return this.sessionHref(s) + '&itemtab=cost'; },\n\
     compactionHref(c) { return this.cfg?.compactionHref?.(c.name) || '?view=sessions&tab=compactions&item=' + encodeURIComponent(c.name); },\n\
@@ -57326,72 +57235,6 @@ document.addEventListener('alpine:init', function() {\n\
       this.cfg.openCompaction(name);\n\
     },\n\
 \n\
- \n\
- \n\
- \n\
-\n\
-    drawScatter(host, r) {\n\
-      if (!r || !host) return;\n\
-      if (!size && window.ResizeObserver) size = new ResizeObserver((es) => { for (const e of es) this.paintScatter(e.target); });\n\
-      if (host !== plot) { plot && size?.unobserve(plot); plot = host; size?.observe(host); }\n\
-      host._w = 0;\n\
-      requestAnimationFrame(() => this.paintScatter(host));\n\
-    },\n\
-    paintScatter(host) {\n\
-      if (!host.isConnected || !this.r) return;\n\
-      const w = Math.floor(host.clientWidth || 0);\n\
-      if (!w || w === host._w) return;\n\
-      host._w = w;\n\
-      host.innerHTML = scatter(this.r.compactions, w, { ph: w < PLOT.at ? PLOT.narrow : PLOT.wide, name: (c) => this.name(c) });\n\
- \n\
-      mark = null;\n\
-      this.markCompaction(pick || '');\n\
-    },\n\
- \n\
-\n\
-    markCompaction(name) {\n\
-      if (name === mark) return;\n\
-      mark = name;\n\
-      const host = plot, list = this.$refs.comps;\n\
-      const ring = host?.querySelector('[data-usage-mark]');\n\
-      const dot = name ? [...(host?.querySelectorAll('[data-usage-dot]') || [])].find((d) => d.getAttribute('data-usage-dot') === name) : null;\n\
-      if (ring) {\n\
-        const c = dot?.querySelector('circle');\n\
-        if (c) { ring.setAttribute('cx', c.getAttribute('cx')); ring.setAttribute('cy', c.getAttribute('cy')); }\n\
-        ring.setAttribute('visibility', c ? 'visible' : 'hidden');\n\
-      }\n\
-      for (const row of list?.querySelectorAll('[data-usage-marked]') || []) this.setMark(row, false);\n\
-      const at = name ? [...(list?.querySelectorAll('[data-usage-compaction]') || [])].find((x) => x.getAttribute('data-usage-compaction') === name) : null;\n\
-      if (at) this.setMark(at, true);\n\
-    },\n\
- \n\
- \n\
-    dotOf(e) { return e.target instanceof Element ? e.target.closest('[data-usage-dot]') : null; },\n\
-    dotOver(e) { const dot = this.dotOf(e); if (dot) this.markCompaction(dot.getAttribute('data-usage-dot')); },\n\
-    rowOver(e) {\n\
-      const name = e.target instanceof Element ? e.target.closest('[data-usage-compaction]')?.getAttribute('data-usage-compaction') : '';\n\
-      if (name) this.markCompaction(name);\n\
-    },\n\
-    unhover() { this.markCompaction(pick || ''); },\n\
-\n\
- \n\
- \n\
-    dotTap(e) {\n\
-      const dot = this.dotOf(e);\n\
-      pick = dot ? dot.getAttribute('data-usage-dot') : '';\n\
-      this.markCompaction(pick);\n\
-      if (dot) window.TitleTip?.open?.(dot);\n\
-    },\n\
-\n\
- \n\
-    compTap(e) {\n\
-      const t = e.target instanceof Element ? e.target : null;\n\
-      const name = t?.closest('[data-usage-compaction]')?.getAttribute('data-usage-compaction');\n\
-      if (!name) return;\n\
-      if (t.closest('[data-usage-out]')) return this.openCompaction(name, e);\n\
-      pick = name === pick ? '' : name;\n\
-      this.markCompaction(pick);\n\
-    },\n\
   };\n\
   }));\n\
 })();\n\
@@ -88092,11 +87935,13 @@ window.FabNotes = {\n\
 ",
   "lib/kits/limit-rates.js": " \n\
  \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -88118,6 +87963,9 @@ window.FabNotes = {\n\
   const GROUPS = ['fable', 'other'];\n\
  \n\
   const ENOUGH = 200;\n\
+\n\
+\n\
+  const FABLE_CAP = 50;\n\
   const num = (v) => (Number.isFinite(v) ? v : 0);\n\
   const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? null : t; };\n\
   const family = (model) => (/^claude-([a-z]+)/.exec(model) || [, model])[1];\n\
@@ -88160,7 +88008,7 @@ window.FabNotes = {\n\
     return rows.length > 2 && det > 0 && u > 0 && v > 0 ? { other: 1 / u, fable: 1 / v } : null;\n\
   }\n\
 \n\
-  function fold(file, opts = {}) {\n\
+  function fold(file) {\n\
     const rows = (file.stretches || []).map((s) => {\n\
       const { lines: ls, unpriced } = lines([s.tokens]);\n\
       const at = time(s.from);\n\
@@ -88199,12 +88047,11 @@ window.FabNotes = {\n\
       if (!weeks.length || resets.has(r.from)) weeks.push({ rows: [] });\n\
       weeks.at(-1).rows.push(r);\n\
     }\n\
-    const since = num(opts.since);\n\
     return {\n\
       ratio, periods: fits, built: time(file.built),\n\
-      rows: rows.filter((r) => r.to >= since),\n\
-      weeks: weeks.map(({ rows: rs }) => total(rs)).filter((w) => w.to >= since).reverse()\n\
-        .map((w) => ({ ...w, rows: w.rows.filter((r) => r.to >= since).reverse() })),\n\
+      per: (model, t) => (fits.findLast((p) => time(p.from) <= t) || fits[0])?.rate[family(model) === 'fable' ? 'fable' : 'other'],\n\
+      rows,\n\
+      weeks: weeks.map(({ rows: rs }) => total(rs)).reverse().map((w) => ({ ...w, rows: [...w.rows].reverse() })),\n\
     };\n\
   }\n\
 \n\
@@ -88248,16 +88095,16 @@ window.FabNotes = {\n\
 \n\
 \n\
 \n\
-  const SHEET = 'grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] items-start gap-x-2.5 @2xl:gap-x-5';\n\
+  const SHEET = 'grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] items-start gap-x-2 @2xl:gap-x-5';\n\
   function sheet(r, links) {\n\
     const cell = (n, d) => (n ? `<span class=\"${FIG}\">${tok(n)}<span class=\"${UNDER}\">×${esc(usd(d / n * 1e6))}</span></span>` : '<span></span>');\n\
     const row = (l) => `<div class=\"col-span-full grid grid-cols-subgrid border-b border-base-200 py-1.5\" data-limit-model=\"${esc(l.key)}\">\n\
-      <span class=\"flex items-center gap-1.5 text-base\" data-title-tip=\"${esc(l.models.join(', '))}\">${dot(l.group)}<span>${esc(l.key[0].toUpperCase() + l.key.slice(1))}</span></span>\n\
+      <span class=\"flex items-center gap-1 text-base\" data-title-tip=\"${esc(l.models.join(', '))}\">${dot(l.group)}<span>${esc(l.key[0].toUpperCase() + l.key.slice(1))}</span></span>\n\
       ${KINDS.map((k) => cell(l.n[k], l.d[k])).join('')}\n\
       <span class=\"${FIG}\">${usd(l.cost)}<span class=\"${UNDER}\">÷${usd(l.rate)}</span></span>\n\
       <span class=\"${FIG} font-medium\">${pc(l.points)}</span></div>`;\n\
     const off = r.points - r.sum;\n\
-    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-limit\" data-limit-sheet=\"${esc(r.id)}\">\n\
+    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-rates\" data-limit-sheet=\"${esc(r.id)}\">\n\
       <div class=\"col-span-full flex flex-wrap items-baseline justify-between gap-x-3 pb-1\"><span class=\"text-base font-medium\">${esc(span(r))}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid border-b border-base-300 py-1 text-xs text-base-content/60 [&>*]:text-right\">\n\
         <span></span><span>${src(links.records, 'read', 'Tokens read from the cache, from the session records. Under each, the price per million')}</span>\n\
@@ -88267,6 +88114,7 @@ window.FabNotes = {\n\
       ${r.lines.map(row).join('')}\n\
       <div class=\"col-span-full grid grid-cols-subgrid pt-1.5 text-base\"><span class=\"col-span-5\">Estimated</span><span class=\"${FIG} font-medium\">${pc(r.sum)}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid text-base\"><span class=\"col-span-4\">${src(links.readings, 'Limit moved', 'Read from the account')}</span><span class=\"${FIG} text-base-content/60\">${r.start}→${r.end}</span><span class=\"${FIG} font-medium\">${pc(r.points)}</span></div>\n\
+      ${r.week && r.est.fable ? `<div class=\"col-span-full grid grid-cols-subgrid text-base\" data-limit-fable><span class=\"col-span-3\">${src('https://support.claude.com/en/articles/15424964', 'Fable limit used', 'Fable may use up to half of the week. An estimate: the account reading has no Fable figure')}</span><span class=\"${FIG} col-span-2 text-base-content/60\">≈ ${Math.round(r.est.fable)} of ${FABLE_CAP}</span><span class=\"${FIG} font-medium\">${pc(100 * r.est.fable / FABLE_CAP)}</span></div>` : ''}\n\
       ${Math.abs(off) >= 3 ? `<div class=\"col-span-full grid grid-cols-subgrid text-base text-warning\" data-limit-off><span class=\"col-span-5\">${off > 0 ? 'Not explained by the records' : 'Over-estimated'}</span><span class=\"${FIG} font-medium\">${pc(Math.abs(off))}</span></div>` : ''}\n\
       ${r.apart ? `<div class=\"col-span-full pt-1 text-base\">${r.url ? src(r.url, r.apart, 'The report').replace('whitespace-nowrap ', '') : esc(r.apart)}</div>` : ''}\n\
       ${r.unpriced.length ? `<div class=\"col-span-full text-base text-base-content/60\">No price: ${esc(r.unpriced.join(', '))}</div>` : ''}</div>`;\n\
@@ -88277,8 +88125,9 @@ window.FabNotes = {\n\
     const max = Math.max(...r.periods.map((p) => p.rate.other));\n\
     const bar = (p, g) => `<span class=\"grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2\"><span class=\"h-2.5 rounded-sm bg-base-200/70\"><span class=\"block h-full rounded-sm ${TONE[g]}${g === 'fable' && p.assumed ? ' opacity-40' : ''}\" style=\"width:${(100 * p.rate[g] / max).toFixed(2)}%\"></span></span>`\n\
       + `<span class=\"${FIG}\"${g === 'fable' && p.assumed ? ' data-title-tip=\"Too little Fable to fit: the other rate ÷ ' + r.ratio.toFixed(1) + '\"' : ''}>${g === 'fable' && p.assumed ? '≈ ' : ''}${usd(p.rate[g])}</span></span>`;\n\
-    return `<div class=\"flex min-w-0 flex-col @max-4xl:order-last\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-limit\"><div class=\"border-b border-base-300 py-1 text-xs text-base-content/60\">1% of the week buys</div>\n\
-      ${r.periods.map((p) => `<div class=\"grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
+    return `<div class=\"flex min-w-0 flex-col\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-rates\">\n\
+      <div class=\"flex flex-wrap items-center gap-x-4 border-b border-base-300 pb-1.5 text-base\"><span class=\"font-medium\">1% of the all-models week buys</span><span class=\"flex gap-x-4\">${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5 text-base-content/70\">${dot(g)}${NAMES[g]}</span>`).join('')}</span></div>\n\
+      ${r.periods.map((p) => `<div class=\"grid grid-cols-[10.75rem_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
         <span class=\"min-w-0 text-base\">${p.url ? src(p.url, p.label, 'Anthropic’s notice') : esc(p.label)}<span class=\"block font-mono text-xs text-base-content/60\">${window.plural(p.n, 'stretch', 'stretches')} · ±${p.miss.toFixed(1)}%</span></span>\n\
         <span class=\"flex flex-col gap-0.5\">${GROUPS.map((g) => bar(p, g)).join('')}</span></div>`).join('')}</div>`;\n\
   }\n\
@@ -88289,25 +88138,9 @@ window.FabNotes = {\n\
       <span class=\"min-w-0 truncate text-base${x.week ? ' font-medium' : ' pl-3 text-base-content/70'}\">${x.apart ? '<i class=\"ph ph-warning text-warning\"></i> ' : ''}${x.week ? esc(span(x)) : `<span class=\"@2xl:hidden\">${esc(clock(x.from))}</span><span class=\"hidden @2xl:inline\">${esc(span(x))}</span>`}</span>\n\
       ${bars(x, max)}<span class=\"${FIG}\">${pc(x.sum)}</span><span class=\"${FIG} text-base-content/60\">${pc(x.points)}</span></button>`;\n\
     const max = Math.max(1, ...r.weeks.flatMap((w) => w.rows.flatMap((x) => [x.sum, x.points])));\n\
-    return `<div class=\"flex min-w-0 flex-col\" data-limit-list data-at=\"limit-list\" data-at-open=\"usage-tab-limit\">\n\
+    return `<div class=\"flex min-w-0 flex-col\" data-limit-list data-at=\"limit-list\" data-at-open=\"usage-tab-rates\">\n\
       <div class=\"${LIST} !cursor-default !border-base-300 !py-1 text-xs text-base-content/60\"><span></span><span></span><span class=\"text-right\">est.</span><span class=\"text-right\">actual</span></div>\n\
       ${r.weeks.map((w) => row(w, 100) + (w.rows.length > 1 ? w.rows.map((x) => row(x, max)).join('') : '')).join('')}</div>`;\n\
-  }\n\
-\n\
-\n\
- \n\
-  function week(r, live, links) {\n\
-    const w = r.weeks[0];\n\
-    const pct = live ? live.percent : w.end, at = live ? live.at : w.to;\n\
-    const known = !live || Math.abs(live.resets - 7 * 864e5 - w.from) < 36e5;\n\
-    const est = known ? w.est : { fable: 0, other: 0 };\n\
-    return `<div class=\"flex min-w-0 flex-col gap-2\" data-limit-week data-at=\"limit-week\" data-at-open=\"usage-tab-limit\">\n\
-      <div class=\"relative flex h-7 w-full overflow-hidden rounded-md bg-base-200/70\">${GROUPS.map((g) => `<span class=\"h-full ${TONE[g]}\" style=\"width:${est[g].toFixed(2)}%\"></span>`).join('')}<span class=\"absolute inset-y-0 w-0.5 bg-base-content\" style=\"left:calc(${Math.min(100, pct)}% - 2px)\"></span></div>\n\
-      <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
-        <span><span class=\"font-medium tabular-nums\">${pc(pct)}</span> of the week used</span>\n\
-        ${known ? GROUPS.map((g) => `<span class=\"flex items-baseline gap-1.5\"><span class=\"self-center flex\">${dot(g)}</span>${NAMES[g]} <span class=\"font-medium tabular-nums\">≈ ${pc(est[g])}</span></span>`).join('') : ''}\n\
-        <span class=\"text-base-content/60\">${src(links.live, 'read ' + clock(at), 'The account snapshot the Lenovo writes')}${live ? ' · resets ' + esc(clock(live.resets)) : ''}${known && live && live.at - w.to > 36e5 ? ' · split counted to ' + esc(clock(w.to)) : ''}</span>\n\
-      </div></div>`;\n\
   }\n\
 \n\
   function html(r, o = {}) {\n\
@@ -88315,9 +88148,9 @@ window.FabNotes = {\n\
     const all = r.weeks.flatMap((w) => [w, ...w.rows]);\n\
     const chosen = all.find((x) => x.id === o.pick) || r.weeks[0];\n\
     const links = o.links || {};\n\
-    return `<div class=\"flex min-w-0 flex-col gap-4\">${week(r, o.live || null, links)}\n\
+    return `<div class=\"flex min-w-0 flex-col gap-4\">\n\
       <div class=\"grid min-w-0 gap-x-10 gap-y-5 @4xl:grid-cols-2\">\n\
-        <div class=\"@max-4xl:contents flex min-w-0 flex-col gap-5 self-start\">${sheet(chosen, links)}${rates(r)}</div>${list(r, chosen.id)}</div></div>`;\n\
+        <div class=\"@max-4xl:contents flex min-w-0 flex-col gap-5 self-start\">${rates(r)}${sheet(chosen, links)}</div>${list(r, chosen.id)}</div></div>`;\n\
   }\n\
 \n\
   window.LimitRates = { fold, html, priced };\n\
@@ -104785,7 +104618,9 @@ window.ProgramMeasures = {\n\
  \n\
 \n\
 \n\
+\n\
  \n\
+\n\
  \n\
 \n\
  \n\
@@ -104799,13 +104634,21 @@ window.ProgramMeasures = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
+\n\
 \n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -104882,6 +104725,20 @@ window.ProgramMeasures = {\n\
     for (let k = 0; k < prompts.length; k++) if (prompts[k].t != null && prompts[k].t <= t) j = k;\n\
     return prompts[j] || null;\n\
   }\n\
+\n\
+\n\
+  function swap(comps, events) {\n\
+    const bounds = (Array.isArray(events) ? events : [])\n\
+      .filter((e) => e && e.data && e.data.subtype === 'compact_boundary' && time(e.at) != null)\n\
+      .map((e) => ({ t: time(e.at), ahead: !!e.data.compactMetadata && e.data.compactMetadata.precomputed === true }))\n\
+      .sort((a, b) => a.t - b.t);\n\
+    const written = comps.map((c) => c.t);\n\
+    comps.forEach((c, i) => {\n\
+      if (bounds.some((b) => Math.abs(b.t - written[i]) <= 60000)) return;\n\
+      const late = bounds.find((b) => b.ahead && b.t > written[i] && b.t < (written[i + 1] ?? Infinity));\n\
+      if (late) c.t = late.t;\n\
+    });\n\
+  }\n\
   function markCompactions(prompts, comps) {\n\
     for (const c of comps) {\n\
       const row = owner(prompts, c.t);\n\
@@ -104898,7 +104755,7 @@ window.ProgramMeasures = {\n\
     (Array.isArray(r.prompts) ? r.prompts : []).forEach((p, i) => {\n\
       if (!isOwnerPrompt(p)) return;\n\
       prompts.push({ n: prompts.length + 1, prompt: i, at: p.at || '', t: time(p.at),\n\
-                     steps: 0, context: null, cost: 0, rest: 0, reload: 0, reloads: 0,\n\
+                     steps: 0, context: null, cost: 0, rest: 0, reload: 0, reloads: 0, agents: 0,\n\
                      compaction: false, unpriced: false });\n\
     });\n\
 \n\
@@ -104908,17 +104765,21 @@ window.ProgramMeasures = {\n\
                      chars: Number.isFinite(x.chars) ? x.chars : String(x.body || x.head || '').length,\n\
                      before: null, after: null, prompt: null }))\n\
       .sort((a, b) => a.t - b.t);\n\
+    swap(comps, r.events);\n\
 \n\
-    const steps = [];\n\
-    for (const x of measured ? r.responses : []) {\n\
-      if (!x || !x.usage) continue;\n\
-      const t = time(x.at);\n\
-      if (t == null) continue;\n\
-      const c = stepCost(x);\n\
-      if (!c.context) continue;\n\
-      steps.push({ t, model: x.model || '', ...c });\n\
-    }\n\
-    steps.sort((a, b) => a.t - b.t);\n\
+    const stepsOf = (rows) => {\n\
+      const steps = [];\n\
+      for (const x of Array.isArray(rows) ? rows : []) {\n\
+        if (!x || !x.usage) continue;\n\
+        const t = time(x.at);\n\
+        if (t == null) continue;\n\
+        const c = stepCost(x);\n\
+        if (!c.context) continue;\n\
+        steps.push({ t, model: x.model || '', ...c });\n\
+      }\n\
+      return steps.sort((a, b) => a.t - b.t);\n\
+    };\n\
+    const steps = stepsOf(measured ? r.responses : []);\n\
 \n\
     const unpriced = new Set();\n\
     let modelled = 0, reloadTotal = 0, reloadCount = 0, ci = 0, fresh = true;\n\
@@ -104941,6 +104802,13 @@ window.ProgramMeasures = {\n\
       if (idle) { row.reload += reload; row.reloads++; }\n\
     }\n\
     for (const p of prompts) p.rest = p.cost - p.reload;\n\
+    let agents = 0;\n\
+    for (const s of measured && Array.isArray(r.agents) ? r.agents.flatMap((a) => stepsOf(a && a.responses)) : []) {\n\
+      if (s.cost == null) { unpriced.add(s.model || '(no model)'); continue; }\n\
+      agents += s.cost;\n\
+      const row = owner(prompts, s.t);\n\
+      if (row) row.agents += s.cost;\n\
+    }\n\
 \n\
 \n\
     for (const c of comps) {\n\
@@ -104957,6 +104825,7 @@ window.ProgramMeasures = {\n\
       totals: {\n\
         measured,\n\
         modelled: measured ? modelled : null,\n\
+        agents,\n\
         harness,\n\
         reload: reloadTotal,\n\
         reloads: reloadCount,\n\
@@ -104983,12 +104852,20 @@ window.ProgramMeasures = {\n\
     return { cost: read + write + output, read, write, output, reloadWrite, reload: reloadWrite - v('reload_written') * p.cacheRead / 1e6 };\n\
   }\n\
 \n\
-  function fromExtract(extract) {\n\
+  function fromExtract(extract, opts = {}) {\n\
     const e = extract || {};\n\
+    const per = opts.per || (() => 1);\n\
     const unpriced = new Set();\n\
-    let modelled = 0, reloadTotal = 0, reloadCount = 0, stepCount = 0;\n\
+    let modelled = 0, reloadTotal = 0, reloadCount = 0, stepCount = 0, agents = 0;\n\
 \n\
     const price = (b, row) => {\n\
+      const t = row ? row.t : time(e.last_step_at);\n\
+      for (const [model, m] of Object.entries((b && b.agents && b.agents.models) || {})) {\n\
+        const c = sumsCost(model, m);\n\
+        if (!c) { unpriced.add(model || '(no model)'); continue; }\n\
+        agents += c.cost / per(model, t);\n\
+        if (row) row.agents += c.cost / per(model, t);\n\
+      }\n\
       for (const [model, m] of Object.entries((b && b.models) || {})) {\n\
         const c = sumsCost(model, m);\n\
         if (!c) {\n\
@@ -104996,9 +104873,10 @@ window.ProgramMeasures = {\n\
           if (row) row.unpriced = true;\n\
           continue;\n\
         }\n\
-        modelled += c.cost;\n\
-        reloadTotal += c.reload;\n\
-        if (row) { row.cost += c.cost; row.reload += c.reload; }\n\
+        const by = per(model, t);\n\
+        modelled += c.cost / by;\n\
+        reloadTotal += c.reload / by;\n\
+        if (row) { row.cost += c.cost / by; row.reload += c.reload / by; }\n\
       }\n\
       reloadCount += num(b && b.reloads);\n\
       stepCount += num(b && b.steps);\n\
@@ -105007,7 +104885,7 @@ window.ProgramMeasures = {\n\
     const prompts = (Array.isArray(e.prompts) ? e.prompts : []).map((p, k) => {\n\
       const row = { n: k + 1, prompt: num(p.index), at: p.at || '', t: time(p.at),\n\
                     steps: num(p.steps), context: Number.isFinite(p.context) ? p.context : null,\n\
-                    cost: 0, rest: 0, reload: 0, reloads: num(p.reloads), compaction: false, unpriced: false };\n\
+                    cost: 0, rest: 0, reload: 0, reloads: num(p.reloads), agents: 0, compaction: false, unpriced: false };\n\
       price(p, row);\n\
       row.rest = row.cost - row.reload;\n\
       return row;\n\
@@ -105016,7 +104894,7 @@ window.ProgramMeasures = {\n\
 \n\
     const comps = (Array.isArray(e.compactions) ? e.compactions : [])\n\
       .filter((x) => x && time(x.at) != null)\n\
-      .map((x) => ({ at: x.at, t: time(x.at), name: compactionName(e, x.at), chars: num(x.chars),\n\
+      .map((x) => ({ at: x.at, t: time(x.swapped_at) ?? time(x.at), name: compactionName(e, x.at), chars: num(x.chars),\n\
                      before: Number.isFinite(x.context_before) ? x.context_before : null,\n\
                      after: Number.isFinite(x.context_after) ? x.context_after : null, prompt: null }))\n\
       .sort((a, b) => a.t - b.t);\n\
@@ -105028,6 +104906,7 @@ window.ProgramMeasures = {\n\
       totals: {\n\
         measured: true,\n\
         modelled,\n\
+        agents,\n\
         harness: Number.isFinite(e.harness_cost) ? e.harness_cost : null,\n\
         reload: reloadTotal,\n\
         reloads: reloadCount,\n\
@@ -115287,7 +115166,8 @@ window.StageLink = (() => {\n\
   const attr = (v) => (window.esc ? window.esc(v) : String(v));\n\
   const summaryHref = (c) => 'https://mehrlander.github.io/web-tools/pages/compactions.html#at=' + encodeURIComponent(c.name);\n\
 \n\
-  const HUES = { a: '#2a78d6', b: '#eb6834' };\n\
+ \n\
+  const HUES = { a: '#2a78d6', b: '#eb6834', c: '#1baf7a' };\n\
 \n\
   function svg(u, W, o = {}) {\n\
     const ph = o.ph || 150;\n\
@@ -115323,10 +115203,11 @@ window.StageLink = (() => {\n\
       const step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw);\n\
       return [0, step, +(2 * step).toPrecision(12)];\n\
     };\n\
-    const usd = (v, step) => '$' + (step < 1 ? v.toFixed(2) : v);\n\
+    const cash = o.money || money;\n\
+    const usd = (v, step) => (o.money ? (v ? o.money(v) : '0') : '$' + (step < 1 ? v.toFixed(2) : v));\n\
     const ctxMax = Math.max(1, ...rows.map(r => r.context || 0), ...u.compactions.map(c => c.before || 0));\n\
     const t1s = one ? halves(ctxMax) : ticks(ctxMax, h1), y1max = t1s[t1s.length - 1];\n\
-    const costMax = Math.max(0.01, ...rows.map(r => r.cost));\n\
+    const costMax = Math.max(0.01, ...rows.map(r => r.cost + (r.agents || 0)));\n\
     const t2s = cost ? halves(costMax) : [], y2max = t2s[t2s.length - 1], step2 = t2s[1] - t2s[0];\n\
     const Y1 = (v) => t1 + h1 - (v / y1max) * h1;\n\
     const Y2 = (v) => foot - (v / y2max) * h1;\n\
@@ -115340,11 +115221,12 @@ window.StageLink = (() => {\n\
 \n\
     if (one) {\n\
       const tt = u.totals || {};\n\
-      const sum = (v) => v >= 10 ? '$' + Math.round(v).toLocaleString('en-US') : '$' + Math.max(0, v).toFixed(2);\n\
+      const sum = o.money || ((v) => v >= 10 ? '$' + Math.round(v).toLocaleString('en-US') : '$' + Math.max(0, v).toFixed(2));\n\
       const entries = (full) => [\n\
         ['line', 'context'],\n\
         ...(!cost ? [] : [['bar', 'normal cost' + (full && Number.isFinite(tt.modelled) ? ' ' + sum(tt.modelled - (tt.reload || 0)) : '')]]),\n\
         ...(rows.some(r => r.reload) ? [['idle', 'idle re-load' + (full && Number.isFinite(tt.reload) ? ' ' + sum(tt.reload) : '')]] : []),\n\
+        ...(cost && rows.some(r => r.agents) ? [['agents', 'helpers' + (full && Number.isFinite(tt.agents) ? ' ' + sum(tt.agents) : '')]] : []),\n\
       ];\n\
       const width = (es) => es.reduce((w, e) => w + 16 + e[1].length * 6 + 10, -10);\n\
       const es = width(entries(true)) <= W ? entries(true) : entries(false);\n\
@@ -115352,7 +115234,7 @@ window.StageLink = (() => {\n\
       for (const [kind, label] of es) {\n\
         S.push(kind === 'line'\n\
           ? `<line x1=\"${f(lx)}\" x2=\"${f(lx + 12)}\" y1=\"${t1 - 12}\" y2=\"${t1 - 12}\" stroke=\"${hue.a}\" stroke-opacity=\"${LINE}\" stroke-width=\"2\" stroke-linecap=\"round\"/>`\n\
-          : `<rect x=\"${f(lx + 1)}\" y=\"${t1 - 17}\" width=\"10\" height=\"10\" rx=\"2\" ${kind === 'idle' ? `fill=\"${hue.b}\"` : `${ink} fill-opacity=\".3\"`}/>`);\n\
+          : `<rect x=\"${f(lx + 1)}\" y=\"${t1 - 17}\" width=\"10\" height=\"10\" rx=\"2\" ${kind === 'idle' ? `fill=\"${hue.b}\"` : kind === 'agents' ? `fill=\"${hue.c}\"` : `${ink} fill-opacity=\".3\"`}/>`);\n\
         S.push(`<text data-usage-legend=\"${kind}\" x=\"${f(lx + 16)}\" y=\"${t1 - 8}\" ${ink} fill-opacity=\".7\">${attr(label)}</text>`);\n\
         lx += 16 + label.length * 6 + 10;\n\
       }\n\
@@ -115375,6 +115257,7 @@ window.StageLink = (() => {\n\
  \n\
     S.push(`<rect data-cost-band x=\"0\" y=\"${t1}\" width=\"${f(Math.max(band, 2))}\" height=\"${foot - t1}\" fill=\"currentColor\" fill-opacity=\".08\" visibility=\"hidden\" pointer-events=\"none\"/>`);\n\
  \n\
+ \n\
     if (cost) {\n\
       const bw = band >= 4 ? band - Math.max(1, band * 0.25) : band * 0.85;\n\
       rows.forEach((r, k) => {\n\
@@ -115385,6 +115268,8 @@ window.StageLink = (() => {\n\
           const gap = hl > 3 && bw > 3 ? 1 : 0;\n\
           S.push(`<rect x=\"${x}\" y=\"${f(base - hr - hl)}\" width=\"${f(bw)}\" height=\"${f(Math.max(0, hl - gap))}\" fill=\"${hue.b}\"/>`);\n\
         }\n\
+        const ha = ((r.agents || 0) / y2max) * h1;\n\
+        if (ha > 0) S.push(`<rect data-usage-agents x=\"${x}\" y=\"${f(base - hr - hl - ha)}\" width=\"${f(bw)}\" height=\"${f(Math.max(0, ha - (ha > 3 && bw > 3 ? 1 : 0)))}\" fill=\"${hue.c}\"/>`);\n\
       });\n\
     }\n\
 \n\
@@ -115428,8 +115313,9 @@ window.StageLink = (() => {\n\
     rows.forEach((r, k) => {\n\
       const tip = [when(r.at), window.plural(r.steps, 'model step'),\n\
                    r.context != null ? tok(r.context) + ' context' : '',\n\
-                   r.unpriced && !r.cost ? 'no price for its model' : money(r.cost) + (r.reload ? ', ' + money(r.reload) + ' of it idle re-load' : '')\n\
+                   r.unpriced && !r.cost ? 'no price for its model' : cash(r.cost) + (r.reload ? ', ' + cash(r.reload) + ' of it idle re-load' : '')\n\
                      + (r.unpriced ? ' (partly unpriced)' : ''),\n\
+                   r.agents ? 'helpers ' + cash(r.agents) : '',\n\
                    r.compaction ? 'compacted' : ''].filter(Boolean).join(' · ');\n\
       const a = `data-k=\"${k}\" data-title-tip=\"${tip}\" data-title-tip-lead=\"Prompt ${r.n}\" fill=\"transparent\" class=\"cursor-pointer outline-none\"`;\n\
       S.push(`<rect ${a} x=\"${f(L + band * k)}\" y=\"${t1}\" width=\"${f(band)}\" height=\"${h1}\"/>`);\n\
@@ -115518,13 +115404,43 @@ window.StageLink = (() => {\n\
     return el ? +el.getAttribute('data-k') : -1;\n\
   };\n\
 \n\
-  window.UsageChart = { svg, mark, at, HUES, money, tok };\n\
+\n\
+\n\
+\n\
+  function dayChart(days, W, o) {\n\
+    const ph = o.ph || 150, L = 46, R = 6, T = 8, foot = T + ph, H = foot + 18;\n\
+    const total = (d) => o.tones.reduce((a, [k]) => a + d.parts[k], 0);\n\
+    const top = Math.max(0.01, ...days.map(total)), raw = top / 2, p = 10 ** Math.floor(Math.log10(raw));\n\
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= raw), max = 2 * step;\n\
+    const f = (v) => Math.round(v * 10) / 10, band = (W - L - R) / (days.length || 1), bw = Math.min(48, band * 0.8);\n\
+    const S = [`<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${W}\" height=\"${H}\" viewBox=\"0 0 ${W} ${H}\" class=\"block select-none\" font-size=\"12\" role=\"img\" aria-label=\"What was spent each day\">`];\n\
+    for (const v of [0, step, max]) {\n\
+      const y = f(foot - (v / max) * ph);\n\
+      S.push(`<line x1=\"${L}\" x2=\"${W - R}\" y1=\"${y}\" y2=\"${y}\" stroke=\"currentColor\" stroke-opacity=\".12\"/><text x=\"${L - 6}\" y=\"${f(y + 4)}\" text-anchor=\"end\" fill=\"currentColor\" fill-opacity=\".55\">${v ? o.money(v) : 0}</text>`);\n\
+    }\n\
+    const every = Math.ceil(48 / band);\n\
+    days.forEach((d, k) => {\n\
+      let y = foot;\n\
+      const x = L + band * k;\n\
+      for (const [key, fill, op] of o.tones) {\n\
+        const h = (d.parts[key] / max) * ph;\n\
+        if (h <= 0) continue;\n\
+        y -= h;\n\
+        S.push(`<rect data-usage-part=\"${key}\" x=\"${f(x + (band - bw) / 2)}\" y=\"${f(y)}\" width=\"${f(bw)}\" height=\"${f(Math.max(0.5, h - (h > 3 ? 1 : 0)))}\" fill=\"${fill}\" fill-opacity=\"${op}\"/>`);\n\
+      }\n\
+      if ((days.length - 1 - k) % every === 0) S.push(`<text x=\"${f(x + band / 2)}\" y=\"${foot + 14}\" text-anchor=\"middle\" fill=\"currentColor\" fill-opacity=\".55\">${attr(d.label)}</text>`);\n\
+      S.push(`<rect data-usage-day=\"${attr(d.day)}\" data-title-tip-lead=\"${attr(d.label)}\" data-title-tip=\"${attr(o.money(total(d)))}\" x=\"${f(x)}\" y=\"${T}\" width=\"${f(band)}\" height=\"${ph}\" fill=\"transparent\"/>`);\n\
+    });\n\
+    return S.join('') + '</svg>';\n\
+  }\n\
+\n\
+  window.UsageChart = { dayChart, svg, mark, at, HUES, money, tok };\n\
 })();\n\
 ",
   "lib/kits/usage-readings.js": "\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -115538,8 +115454,14 @@ window.StageLink = (() => {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
 \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -115573,6 +115495,8 @@ window.StageLink = (() => {\n\
   const BINS = [[1, 1], [2, 3], [4, 7], [8, 15], [16, 31], [32, 63], [64, Infinity]];\n\
   const ENDERS = ['owner', 'session', 'pr', 'task', 'schedule', 'agent', 'restart', 'other'];\n\
 \n\
+  const zero = () => ({ read: 0, reload: 0, write: 0, output: 0, agents: 0 });\n\
+  const sum = (parts) => Object.values(parts).reduce((a, v) => a + v, 0);\n\
   const num = (v) => (Number.isFinite(v) ? v : 0);\n\
   const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? null : t; };\n\
   const median = (xs) => {\n\
@@ -115583,10 +115507,10 @@ window.StageLink = (() => {\n\
 \n\
  \n\
  \n\
-  function rates(model) {\n\
+  function rates(model, by = 1) {\n\
     const U = window.SessionUsage;\n\
     const p = U && U.PRICES[model];\n\
-    return p ? { input: p.input, output: p.output, read: p.cacheRead, w1: p.input * U.WRITE_1H, w5: p.input * U.WRITE_5M } : null;\n\
+    return p ? { input: p.input / by, output: p.output / by, read: p.cacheRead / by, w1: p.input * U.WRITE_1H / by, w5: p.input * U.WRITE_5M / by } : null;\n\
   }\n\
   const wrote = (p, h1, m5) => (num(h1) * p.w1 + num(m5) * p.w5) / 1e6;\n\
 \n\
@@ -115602,38 +115526,50 @@ window.StageLink = (() => {\n\
     return '';\n\
   }\n\
 \n\
-  function session(extract, now) {\n\
+  function session(extract, now, per = () => 1) {\n\
     const e = extract || {};\n\
     const prompts = Array.isArray(e.prompts) ? e.prompts : [];\n\
     const buckets = e.unowned ? [...prompts, e.unowned] : prompts;\n\
-    const parts = { read: 0, reload: 0, write: 0, output: 0 };\n\
+    const parts = zero(), spent = [];\n\
+    const lastT = time(e.last_step_at);\n\
     const unpriced = new Set();\n\
     let calls = 0, reloadCount = 0;\n\
     for (const b of buckets) {\n\
       calls += num(b.steps);\n\
       reloadCount += num(b.reloads);\n\
-      for (const [model, m] of Object.entries(b.models || {})) {\n\
-        const c = window.SessionUsage.sumsCost(model, m);\n\
-        if (!c) { unpriced.add(model || '(no model)'); continue; }\n\
-        parts.read += c.read;\n\
-        parts.reload += c.reloadWrite;\n\
-        parts.write += c.write - c.reloadWrite;\n\
-        parts.output += c.output;\n\
+      const begun = b === e.unowned ? lastT : time(b.at) ?? lastT;\n\
+ \n\
+      for (const x of b.hours ? Object.entries(b.hours).map(([h, y]) => ({ ...y, t: b === e.unowned ? hour(h) : Math.max(hour(h), time(b.at) ?? 0) })) : [{ ...b, t: begun }]) {\n\
+      const t = x.t, turn = zero();\n\
+      const priced = (models, add) => {\n\
+        for (const [model, m] of Object.entries(models || {})) {\n\
+          const c = window.SessionUsage.sumsCost(model, m);\n\
+          if (c) add(c, per(model, t)); else unpriced.add(model || '(no model)');\n\
+        }\n\
+      };\n\
+      priced(x.models, (c, by) => {\n\
+        turn.read += c.read / by;\n\
+        turn.reload += c.reloadWrite / by;\n\
+        turn.write += (c.write - c.reloadWrite) / by;\n\
+        turn.output += c.output / by;\n\
+      });\n\
+      priced(x.agents?.models, (c, by) => { turn.agents += c.cost / by; });\n\
+      for (const k of Object.keys(parts)) parts[k] += turn[k];\n\
+      spent.push({ t, parts: turn });\n\
       }\n\
     }\n\
     const model = e.last_step_model || lastModel(buckets);\n\
 \n\
     const listed = Array.isArray(e.idle_reloads);\n\
     const reloads = (listed ? e.idle_reloads : []).map((r) => {\n\
-      const p = rates(r.model);\n\
+      const p = rates(r.model, per(r.model, time(r.at)));\n\
       return { at: r.at || '', gap: num(r.gap_ms), ender: ENDERS.includes(r.ender) ? r.ender : 'other',\n\
                model: r.model || '', cost: p ? wrote(p, r.write_1h, r.write_5m) : null };\n\
     });\n\
 \n\
-    const lastT = time(e.last_step_at);\n\
     let cont = null;\n\
     if (Number.isFinite(e.context_now) && e.context_now > 0 && lastT != null) {\n\
-      const p = rates(model);\n\
+      const p = rates(model, per(model, now));\n\
       const idle = now - lastT, lapsed = idle > HOUR;\n\
       const warm = p ? e.context_now * p.read / 1e6 : null, cold = p ? e.context_now * p.w1 / 1e6 : null;\n\
       cont = { context: e.context_now, model, at: e.last_step_at, t: lastT, lapsed,\n\
@@ -115644,10 +115580,10 @@ window.StageLink = (() => {\n\
       const before = Number.isFinite(c.context_before) ? c.context_before : null;\n\
       const after = Number.isFinite(c.context_after) ? c.context_after : null;\n\
       const followed = Number.isFinite(c.steps_after) ? c.steps_after : null;\n\
-      const row = { name: window.SessionUsage.compactionName(e, c.at), at: c.at, t: time(c.at), before, after,\n\
+      const row = { name: window.SessionUsage.compactionName(e, c.at), at: c.at, t: time(c.swapped_at) ?? time(c.at), before, after,\n\
                     chars: num(c.chars), calls: followed, model: c.model || model,\n\
                     cost: null, summary: null, first: null, fixed: null, rate: null, perCall: null, saved: null, even: null, paid: null };\n\
-      const p = rates(row.model);\n\
+      const p = rates(row.model, per(row.model, row.t));\n\
       if (!p || before == null) return row;\n\
  \n\
 \n\
@@ -115668,10 +115604,10 @@ window.StageLink = (() => {\n\
     return {\n\
       id: (e.day || '') + '-' + (e.short || ''), short: e.short || '', day: e.day || '',\n\
       ask: e.opening_ask || '', lastT,\n\
-      parts, cost: parts.read + parts.reload + parts.write + parts.output,\n\
+      parts, cost: sum(parts), spent,\n\
       unpriced: [...unpriced].sort(),\n\
       steps: prompts.map((p) => num(p.steps)), calls,\n\
-      earlier: e.earlier ? session(e.earlier, now).cost : 0,\n\
+      earlier: e.earlier ? session({ ...e.earlier, last_step_at: e.last_step_at }, now, per).cost : 0,\n\
       reloads, unlisted: listed || !reloadCount ? null : { n: reloadCount, cost: parts.reload },\n\
       continue: cont, compactions,\n\
     };\n\
@@ -115684,6 +115620,25 @@ window.StageLink = (() => {\n\
     const t = typical || {};\n\
     if (!(t.read > 0) || !(before > t.after)) return null;\n\
     return (before * t.read / 1e6 + t.fixed) / ((before - t.after) * t.read / 1e6);\n\
+  }\n\
+\n\
+  const hour = (h) => Date.parse(h + ':00:00Z');\n\
+  const merge = (list) => {\n\
+    const out = {};\n\
+    for (const models of list) for (const [model, sums] of Object.entries(models || {})) {\n\
+      const m = out[model] ||= {};\n\
+      for (const [k, v] of Object.entries(sums)) m[k] = num(m[k]) + num(v);\n\
+    }\n\
+    return out;\n\
+  };\n\
+ \n\
+  function cut(b, from) {\n\
+    const kept = Object.entries(b.hours).filter(([h]) => hour(h) >= from), rows = kept.map(([, x]) => x);\n\
+    if (!kept.length) return null;\n\
+    if (kept.length === Object.keys(b.hours).length) return b;\n\
+    const { agents, ...rest } = b, helped = rows.filter((x) => x.agents);\n\
+    return { ...rest, hours: Object.fromEntries(kept), steps: rows.reduce((a, x) => a + num(x.steps), 0), models: merge(rows.map((x) => x.models)),\n\
+             ...(helped.length ? { agents: { steps: helped.reduce((a, x) => a + num(x.agents.steps), 0), models: merge(helped.map((x) => x.agents.models)) } } : {}) };\n\
   }\n\
 \n\
  \n\
@@ -115701,22 +115656,25 @@ window.StageLink = (() => {\n\
     const last = prompts.map((p) => time(p.at) ?? 0);\n\
     listed.forEach((r, i) => { if (owner[i] >= 0) last[owner[i]] = Math.max(last[owner[i]], time(r.at) ?? 0); });\n\
     if (last.length) last[last.length - 1] = Math.max(last.at(-1), time(e.last_step_at) ?? 0);\n\
-    const early = prompts.filter((p, i) => last[i] >= t && time(p.at) < t);\n\
+    const from = Math.floor(t / HOUR) * HOUR;\n\
+    const kept = prompts.map((p, i) => (p.hours ? cut(p, from) : last[i] >= t ? p : null));\n\
+    const early = prompts.filter((p, i) => !p.hours && last[i] >= t && time(p.at) < t);\n\
  \n\
     const before = String(e.day || '') < new Date(t).toISOString().slice(0, 10);\n\
-    return { ...e, prompts: prompts.filter((p, i) => last[i] >= t),\n\
-             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => owner[i] < 0 || last[owner[i]] >= t) : e.idle_reloads,\n\
-             compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => time(c?.at) >= t) : e.compactions,\n\
-             earlier: { prompts: early, unowned: before ? e.unowned : null } };\n\
+    return { ...e, prompts: kept.map((p, i) => (p && p !== prompts[i] ? { ...p, reloads: listed.filter((r, j) => owner[j] === i && time(r.at) >= from).length } : p)).filter(Boolean),\n\
+             unowned: e.unowned?.hours ? cut(e.unowned, from) : e.unowned,\n\
+             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => { const b = owner[i] < 0 ? e.unowned : prompts[owner[i]]; return b?.hours ? time(r.at) >= from : owner[i] < 0 || last[owner[i]] >= t; }) : e.idle_reloads,\n\
+             compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => (time(c?.swapped_at) ?? time(c?.at)) >= t) : e.compactions,\n\
+             earlier: { prompts: early, unowned: before && !e.unowned?.hours ? e.unowned : null } };\n\
   }\n\
 \n\
   function fold(extracts, opts = {}) {\n\
     const now = Number.isFinite(opts.now) ? opts.now : Date.now();\n\
     const from = Number.isFinite(opts.since) ? opts.since : null;\n\
-    const sessions = (Array.isArray(extracts) ? extracts : []).map((e) => (from == null ? e : since(e, from))).filter((e) => e && typeof e === 'object').map((e) => session(e, now));\n\
+    const sessions = (Array.isArray(extracts) ? extracts : []).map((e) => (from == null ? e : since(e, from))).filter((e) => e && typeof e === 'object').map((e) => session(e, now, opts.per));\n\
 \n\
 \n\
-    const total = { read: 0, reload: 0, write: 0, output: 0 };\n\
+    const total = zero();\n\
     const unpriced = new Map();\n\
     for (const s of sessions) {\n\
       for (const k of Object.keys(total)) total[k] += s.parts[k];\n\
@@ -115726,7 +115684,7 @@ window.StageLink = (() => {\n\
     const days = sessions.map((s) => s.day).filter(Boolean).sort();\n\
     const lasts = sessions.map((s) => s.lastT).filter((t) => t != null);\n\
     const spend = {\n\
-      parts: total, total: total.read + total.reload + total.write + total.output,\n\
+      parts: total, total: sum(total),\n\
       rows: spendRows, max: spendRows.length ? spendRows[0].cost : 0,\n\
       unpriced: [...unpriced].map(([model, n]) => ({ model, sessions: n })).sort((a, b) => b.sessions - a.sessions || a.model.localeCompare(b.model)),\n\
       earlier: sessions.reduce((a, s) => a + s.earlier, 0),\n\

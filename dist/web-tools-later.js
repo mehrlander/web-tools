@@ -55471,11 +55471,13 @@ window.FabTraffic = {\n\
 ",
   "lib/kits/limit-rates.js": " \n\
  \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -55497,6 +55499,9 @@ window.FabTraffic = {\n\
   const GROUPS = ['fable', 'other'];\n\
  \n\
   const ENOUGH = 200;\n\
+\n\
+\n\
+  const FABLE_CAP = 50;\n\
   const num = (v) => (Number.isFinite(v) ? v : 0);\n\
   const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? null : t; };\n\
   const family = (model) => (/^claude-([a-z]+)/.exec(model) || [, model])[1];\n\
@@ -55539,7 +55544,7 @@ window.FabTraffic = {\n\
     return rows.length > 2 && det > 0 && u > 0 && v > 0 ? { other: 1 / u, fable: 1 / v } : null;\n\
   }\n\
 \n\
-  function fold(file, opts = {}) {\n\
+  function fold(file) {\n\
     const rows = (file.stretches || []).map((s) => {\n\
       const { lines: ls, unpriced } = lines([s.tokens]);\n\
       const at = time(s.from);\n\
@@ -55578,12 +55583,11 @@ window.FabTraffic = {\n\
       if (!weeks.length || resets.has(r.from)) weeks.push({ rows: [] });\n\
       weeks.at(-1).rows.push(r);\n\
     }\n\
-    const since = num(opts.since);\n\
     return {\n\
       ratio, periods: fits, built: time(file.built),\n\
-      rows: rows.filter((r) => r.to >= since),\n\
-      weeks: weeks.map(({ rows: rs }) => total(rs)).filter((w) => w.to >= since).reverse()\n\
-        .map((w) => ({ ...w, rows: w.rows.filter((r) => r.to >= since).reverse() })),\n\
+      per: (model, t) => (fits.findLast((p) => time(p.from) <= t) || fits[0])?.rate[family(model) === 'fable' ? 'fable' : 'other'],\n\
+      rows,\n\
+      weeks: weeks.map(({ rows: rs }) => total(rs)).reverse().map((w) => ({ ...w, rows: [...w.rows].reverse() })),\n\
     };\n\
   }\n\
 \n\
@@ -55627,16 +55631,16 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-  const SHEET = 'grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] items-start gap-x-2.5 @2xl:gap-x-5';\n\
+  const SHEET = 'grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] items-start gap-x-2 @2xl:gap-x-5';\n\
   function sheet(r, links) {\n\
     const cell = (n, d) => (n ? `<span class=\"${FIG}\">${tok(n)}<span class=\"${UNDER}\">×${esc(usd(d / n * 1e6))}</span></span>` : '<span></span>');\n\
     const row = (l) => `<div class=\"col-span-full grid grid-cols-subgrid border-b border-base-200 py-1.5\" data-limit-model=\"${esc(l.key)}\">\n\
-      <span class=\"flex items-center gap-1.5 text-base\" data-title-tip=\"${esc(l.models.join(', '))}\">${dot(l.group)}<span>${esc(l.key[0].toUpperCase() + l.key.slice(1))}</span></span>\n\
+      <span class=\"flex items-center gap-1 text-base\" data-title-tip=\"${esc(l.models.join(', '))}\">${dot(l.group)}<span>${esc(l.key[0].toUpperCase() + l.key.slice(1))}</span></span>\n\
       ${KINDS.map((k) => cell(l.n[k], l.d[k])).join('')}\n\
       <span class=\"${FIG}\">${usd(l.cost)}<span class=\"${UNDER}\">÷${usd(l.rate)}</span></span>\n\
       <span class=\"${FIG} font-medium\">${pc(l.points)}</span></div>`;\n\
     const off = r.points - r.sum;\n\
-    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-limit\" data-limit-sheet=\"${esc(r.id)}\">\n\
+    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-rates\" data-limit-sheet=\"${esc(r.id)}\">\n\
       <div class=\"col-span-full flex flex-wrap items-baseline justify-between gap-x-3 pb-1\"><span class=\"text-base font-medium\">${esc(span(r))}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid border-b border-base-300 py-1 text-xs text-base-content/60 [&>*]:text-right\">\n\
         <span></span><span>${src(links.records, 'read', 'Tokens read from the cache, from the session records. Under each, the price per million')}</span>\n\
@@ -55646,6 +55650,7 @@ window.FabTraffic = {\n\
       ${r.lines.map(row).join('')}\n\
       <div class=\"col-span-full grid grid-cols-subgrid pt-1.5 text-base\"><span class=\"col-span-5\">Estimated</span><span class=\"${FIG} font-medium\">${pc(r.sum)}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid text-base\"><span class=\"col-span-4\">${src(links.readings, 'Limit moved', 'Read from the account')}</span><span class=\"${FIG} text-base-content/60\">${r.start}→${r.end}</span><span class=\"${FIG} font-medium\">${pc(r.points)}</span></div>\n\
+      ${r.week && r.est.fable ? `<div class=\"col-span-full grid grid-cols-subgrid text-base\" data-limit-fable><span class=\"col-span-3\">${src('https://support.claude.com/en/articles/15424964', 'Fable limit used', 'Fable may use up to half of the week. An estimate: the account reading has no Fable figure')}</span><span class=\"${FIG} col-span-2 text-base-content/60\">≈ ${Math.round(r.est.fable)} of ${FABLE_CAP}</span><span class=\"${FIG} font-medium\">${pc(100 * r.est.fable / FABLE_CAP)}</span></div>` : ''}\n\
       ${Math.abs(off) >= 3 ? `<div class=\"col-span-full grid grid-cols-subgrid text-base text-warning\" data-limit-off><span class=\"col-span-5\">${off > 0 ? 'Not explained by the records' : 'Over-estimated'}</span><span class=\"${FIG} font-medium\">${pc(Math.abs(off))}</span></div>` : ''}\n\
       ${r.apart ? `<div class=\"col-span-full pt-1 text-base\">${r.url ? src(r.url, r.apart, 'The report').replace('whitespace-nowrap ', '') : esc(r.apart)}</div>` : ''}\n\
       ${r.unpriced.length ? `<div class=\"col-span-full text-base text-base-content/60\">No price: ${esc(r.unpriced.join(', '))}</div>` : ''}</div>`;\n\
@@ -55656,8 +55661,9 @@ window.FabTraffic = {\n\
     const max = Math.max(...r.periods.map((p) => p.rate.other));\n\
     const bar = (p, g) => `<span class=\"grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2\"><span class=\"h-2.5 rounded-sm bg-base-200/70\"><span class=\"block h-full rounded-sm ${TONE[g]}${g === 'fable' && p.assumed ? ' opacity-40' : ''}\" style=\"width:${(100 * p.rate[g] / max).toFixed(2)}%\"></span></span>`\n\
       + `<span class=\"${FIG}\"${g === 'fable' && p.assumed ? ' data-title-tip=\"Too little Fable to fit: the other rate ÷ ' + r.ratio.toFixed(1) + '\"' : ''}>${g === 'fable' && p.assumed ? '≈ ' : ''}${usd(p.rate[g])}</span></span>`;\n\
-    return `<div class=\"flex min-w-0 flex-col @max-4xl:order-last\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-limit\"><div class=\"border-b border-base-300 py-1 text-xs text-base-content/60\">1% of the week buys</div>\n\
-      ${r.periods.map((p) => `<div class=\"grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
+    return `<div class=\"flex min-w-0 flex-col\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-rates\">\n\
+      <div class=\"flex flex-wrap items-center gap-x-4 border-b border-base-300 pb-1.5 text-base\"><span class=\"font-medium\">1% of the all-models week buys</span><span class=\"flex gap-x-4\">${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5 text-base-content/70\">${dot(g)}${NAMES[g]}</span>`).join('')}</span></div>\n\
+      ${r.periods.map((p) => `<div class=\"grid grid-cols-[10.75rem_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
         <span class=\"min-w-0 text-base\">${p.url ? src(p.url, p.label, 'Anthropic’s notice') : esc(p.label)}<span class=\"block font-mono text-xs text-base-content/60\">${window.plural(p.n, 'stretch', 'stretches')} · ±${p.miss.toFixed(1)}%</span></span>\n\
         <span class=\"flex flex-col gap-0.5\">${GROUPS.map((g) => bar(p, g)).join('')}</span></div>`).join('')}</div>`;\n\
   }\n\
@@ -55668,25 +55674,9 @@ window.FabTraffic = {\n\
       <span class=\"min-w-0 truncate text-base${x.week ? ' font-medium' : ' pl-3 text-base-content/70'}\">${x.apart ? '<i class=\"ph ph-warning text-warning\"></i> ' : ''}${x.week ? esc(span(x)) : `<span class=\"@2xl:hidden\">${esc(clock(x.from))}</span><span class=\"hidden @2xl:inline\">${esc(span(x))}</span>`}</span>\n\
       ${bars(x, max)}<span class=\"${FIG}\">${pc(x.sum)}</span><span class=\"${FIG} text-base-content/60\">${pc(x.points)}</span></button>`;\n\
     const max = Math.max(1, ...r.weeks.flatMap((w) => w.rows.flatMap((x) => [x.sum, x.points])));\n\
-    return `<div class=\"flex min-w-0 flex-col\" data-limit-list data-at=\"limit-list\" data-at-open=\"usage-tab-limit\">\n\
+    return `<div class=\"flex min-w-0 flex-col\" data-limit-list data-at=\"limit-list\" data-at-open=\"usage-tab-rates\">\n\
       <div class=\"${LIST} !cursor-default !border-base-300 !py-1 text-xs text-base-content/60\"><span></span><span></span><span class=\"text-right\">est.</span><span class=\"text-right\">actual</span></div>\n\
       ${r.weeks.map((w) => row(w, 100) + (w.rows.length > 1 ? w.rows.map((x) => row(x, max)).join('') : '')).join('')}</div>`;\n\
-  }\n\
-\n\
-\n\
- \n\
-  function week(r, live, links) {\n\
-    const w = r.weeks[0];\n\
-    const pct = live ? live.percent : w.end, at = live ? live.at : w.to;\n\
-    const known = !live || Math.abs(live.resets - 7 * 864e5 - w.from) < 36e5;\n\
-    const est = known ? w.est : { fable: 0, other: 0 };\n\
-    return `<div class=\"flex min-w-0 flex-col gap-2\" data-limit-week data-at=\"limit-week\" data-at-open=\"usage-tab-limit\">\n\
-      <div class=\"relative flex h-7 w-full overflow-hidden rounded-md bg-base-200/70\">${GROUPS.map((g) => `<span class=\"h-full ${TONE[g]}\" style=\"width:${est[g].toFixed(2)}%\"></span>`).join('')}<span class=\"absolute inset-y-0 w-0.5 bg-base-content\" style=\"left:calc(${Math.min(100, pct)}% - 2px)\"></span></div>\n\
-      <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
-        <span><span class=\"font-medium tabular-nums\">${pc(pct)}</span> of the week used</span>\n\
-        ${known ? GROUPS.map((g) => `<span class=\"flex items-baseline gap-1.5\"><span class=\"self-center flex\">${dot(g)}</span>${NAMES[g]} <span class=\"font-medium tabular-nums\">≈ ${pc(est[g])}</span></span>`).join('') : ''}\n\
-        <span class=\"text-base-content/60\">${src(links.live, 'read ' + clock(at), 'The account snapshot the Lenovo writes')}${live ? ' · resets ' + esc(clock(live.resets)) : ''}${known && live && live.at - w.to > 36e5 ? ' · split counted to ' + esc(clock(w.to)) : ''}</span>\n\
-      </div></div>`;\n\
   }\n\
 \n\
   function html(r, o = {}) {\n\
@@ -55694,9 +55684,9 @@ window.FabTraffic = {\n\
     const all = r.weeks.flatMap((w) => [w, ...w.rows]);\n\
     const chosen = all.find((x) => x.id === o.pick) || r.weeks[0];\n\
     const links = o.links || {};\n\
-    return `<div class=\"flex min-w-0 flex-col gap-4\">${week(r, o.live || null, links)}\n\
+    return `<div class=\"flex min-w-0 flex-col gap-4\">\n\
       <div class=\"grid min-w-0 gap-x-10 gap-y-5 @4xl:grid-cols-2\">\n\
-        <div class=\"@max-4xl:contents flex min-w-0 flex-col gap-5 self-start\">${sheet(chosen, links)}${rates(r)}</div>${list(r, chosen.id)}</div></div>`;\n\
+        <div class=\"@max-4xl:contents flex min-w-0 flex-col gap-5 self-start\">${rates(r)}${sheet(chosen, links)}</div>${list(r, chosen.id)}</div></div>`;\n\
   }\n\
 \n\
   window.LimitRates = { fold, html, priced };\n\
@@ -91565,7 +91555,7 @@ window.StageTransform = {\n\
   "lib/kits/usage-readings.js": "\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -91579,8 +91569,14 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
 \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -91614,6 +91610,8 @@ window.StageTransform = {\n\
   const BINS = [[1, 1], [2, 3], [4, 7], [8, 15], [16, 31], [32, 63], [64, Infinity]];\n\
   const ENDERS = ['owner', 'session', 'pr', 'task', 'schedule', 'agent', 'restart', 'other'];\n\
 \n\
+  const zero = () => ({ read: 0, reload: 0, write: 0, output: 0, agents: 0 });\n\
+  const sum = (parts) => Object.values(parts).reduce((a, v) => a + v, 0);\n\
   const num = (v) => (Number.isFinite(v) ? v : 0);\n\
   const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? null : t; };\n\
   const median = (xs) => {\n\
@@ -91624,10 +91622,10 @@ window.StageTransform = {\n\
 \n\
  \n\
  \n\
-  function rates(model) {\n\
+  function rates(model, by = 1) {\n\
     const U = window.SessionUsage;\n\
     const p = U && U.PRICES[model];\n\
-    return p ? { input: p.input, output: p.output, read: p.cacheRead, w1: p.input * U.WRITE_1H, w5: p.input * U.WRITE_5M } : null;\n\
+    return p ? { input: p.input / by, output: p.output / by, read: p.cacheRead / by, w1: p.input * U.WRITE_1H / by, w5: p.input * U.WRITE_5M / by } : null;\n\
   }\n\
   const wrote = (p, h1, m5) => (num(h1) * p.w1 + num(m5) * p.w5) / 1e6;\n\
 \n\
@@ -91643,38 +91641,50 @@ window.StageTransform = {\n\
     return '';\n\
   }\n\
 \n\
-  function session(extract, now) {\n\
+  function session(extract, now, per = () => 1) {\n\
     const e = extract || {};\n\
     const prompts = Array.isArray(e.prompts) ? e.prompts : [];\n\
     const buckets = e.unowned ? [...prompts, e.unowned] : prompts;\n\
-    const parts = { read: 0, reload: 0, write: 0, output: 0 };\n\
+    const parts = zero(), spent = [];\n\
+    const lastT = time(e.last_step_at);\n\
     const unpriced = new Set();\n\
     let calls = 0, reloadCount = 0;\n\
     for (const b of buckets) {\n\
       calls += num(b.steps);\n\
       reloadCount += num(b.reloads);\n\
-      for (const [model, m] of Object.entries(b.models || {})) {\n\
-        const c = window.SessionUsage.sumsCost(model, m);\n\
-        if (!c) { unpriced.add(model || '(no model)'); continue; }\n\
-        parts.read += c.read;\n\
-        parts.reload += c.reloadWrite;\n\
-        parts.write += c.write - c.reloadWrite;\n\
-        parts.output += c.output;\n\
+      const begun = b === e.unowned ? lastT : time(b.at) ?? lastT;\n\
+ \n\
+      for (const x of b.hours ? Object.entries(b.hours).map(([h, y]) => ({ ...y, t: b === e.unowned ? hour(h) : Math.max(hour(h), time(b.at) ?? 0) })) : [{ ...b, t: begun }]) {\n\
+      const t = x.t, turn = zero();\n\
+      const priced = (models, add) => {\n\
+        for (const [model, m] of Object.entries(models || {})) {\n\
+          const c = window.SessionUsage.sumsCost(model, m);\n\
+          if (c) add(c, per(model, t)); else unpriced.add(model || '(no model)');\n\
+        }\n\
+      };\n\
+      priced(x.models, (c, by) => {\n\
+        turn.read += c.read / by;\n\
+        turn.reload += c.reloadWrite / by;\n\
+        turn.write += (c.write - c.reloadWrite) / by;\n\
+        turn.output += c.output / by;\n\
+      });\n\
+      priced(x.agents?.models, (c, by) => { turn.agents += c.cost / by; });\n\
+      for (const k of Object.keys(parts)) parts[k] += turn[k];\n\
+      spent.push({ t, parts: turn });\n\
       }\n\
     }\n\
     const model = e.last_step_model || lastModel(buckets);\n\
 \n\
     const listed = Array.isArray(e.idle_reloads);\n\
     const reloads = (listed ? e.idle_reloads : []).map((r) => {\n\
-      const p = rates(r.model);\n\
+      const p = rates(r.model, per(r.model, time(r.at)));\n\
       return { at: r.at || '', gap: num(r.gap_ms), ender: ENDERS.includes(r.ender) ? r.ender : 'other',\n\
                model: r.model || '', cost: p ? wrote(p, r.write_1h, r.write_5m) : null };\n\
     });\n\
 \n\
-    const lastT = time(e.last_step_at);\n\
     let cont = null;\n\
     if (Number.isFinite(e.context_now) && e.context_now > 0 && lastT != null) {\n\
-      const p = rates(model);\n\
+      const p = rates(model, per(model, now));\n\
       const idle = now - lastT, lapsed = idle > HOUR;\n\
       const warm = p ? e.context_now * p.read / 1e6 : null, cold = p ? e.context_now * p.w1 / 1e6 : null;\n\
       cont = { context: e.context_now, model, at: e.last_step_at, t: lastT, lapsed,\n\
@@ -91685,10 +91695,10 @@ window.StageTransform = {\n\
       const before = Number.isFinite(c.context_before) ? c.context_before : null;\n\
       const after = Number.isFinite(c.context_after) ? c.context_after : null;\n\
       const followed = Number.isFinite(c.steps_after) ? c.steps_after : null;\n\
-      const row = { name: window.SessionUsage.compactionName(e, c.at), at: c.at, t: time(c.at), before, after,\n\
+      const row = { name: window.SessionUsage.compactionName(e, c.at), at: c.at, t: time(c.swapped_at) ?? time(c.at), before, after,\n\
                     chars: num(c.chars), calls: followed, model: c.model || model,\n\
                     cost: null, summary: null, first: null, fixed: null, rate: null, perCall: null, saved: null, even: null, paid: null };\n\
-      const p = rates(row.model);\n\
+      const p = rates(row.model, per(row.model, row.t));\n\
       if (!p || before == null) return row;\n\
  \n\
 \n\
@@ -91709,10 +91719,10 @@ window.StageTransform = {\n\
     return {\n\
       id: (e.day || '') + '-' + (e.short || ''), short: e.short || '', day: e.day || '',\n\
       ask: e.opening_ask || '', lastT,\n\
-      parts, cost: parts.read + parts.reload + parts.write + parts.output,\n\
+      parts, cost: sum(parts), spent,\n\
       unpriced: [...unpriced].sort(),\n\
       steps: prompts.map((p) => num(p.steps)), calls,\n\
-      earlier: e.earlier ? session(e.earlier, now).cost : 0,\n\
+      earlier: e.earlier ? session({ ...e.earlier, last_step_at: e.last_step_at }, now, per).cost : 0,\n\
       reloads, unlisted: listed || !reloadCount ? null : { n: reloadCount, cost: parts.reload },\n\
       continue: cont, compactions,\n\
     };\n\
@@ -91725,6 +91735,25 @@ window.StageTransform = {\n\
     const t = typical || {};\n\
     if (!(t.read > 0) || !(before > t.after)) return null;\n\
     return (before * t.read / 1e6 + t.fixed) / ((before - t.after) * t.read / 1e6);\n\
+  }\n\
+\n\
+  const hour = (h) => Date.parse(h + ':00:00Z');\n\
+  const merge = (list) => {\n\
+    const out = {};\n\
+    for (const models of list) for (const [model, sums] of Object.entries(models || {})) {\n\
+      const m = out[model] ||= {};\n\
+      for (const [k, v] of Object.entries(sums)) m[k] = num(m[k]) + num(v);\n\
+    }\n\
+    return out;\n\
+  };\n\
+ \n\
+  function cut(b, from) {\n\
+    const kept = Object.entries(b.hours).filter(([h]) => hour(h) >= from), rows = kept.map(([, x]) => x);\n\
+    if (!kept.length) return null;\n\
+    if (kept.length === Object.keys(b.hours).length) return b;\n\
+    const { agents, ...rest } = b, helped = rows.filter((x) => x.agents);\n\
+    return { ...rest, hours: Object.fromEntries(kept), steps: rows.reduce((a, x) => a + num(x.steps), 0), models: merge(rows.map((x) => x.models)),\n\
+             ...(helped.length ? { agents: { steps: helped.reduce((a, x) => a + num(x.agents.steps), 0), models: merge(helped.map((x) => x.agents.models)) } } : {}) };\n\
   }\n\
 \n\
  \n\
@@ -91742,22 +91771,25 @@ window.StageTransform = {\n\
     const last = prompts.map((p) => time(p.at) ?? 0);\n\
     listed.forEach((r, i) => { if (owner[i] >= 0) last[owner[i]] = Math.max(last[owner[i]], time(r.at) ?? 0); });\n\
     if (last.length) last[last.length - 1] = Math.max(last.at(-1), time(e.last_step_at) ?? 0);\n\
-    const early = prompts.filter((p, i) => last[i] >= t && time(p.at) < t);\n\
+    const from = Math.floor(t / HOUR) * HOUR;\n\
+    const kept = prompts.map((p, i) => (p.hours ? cut(p, from) : last[i] >= t ? p : null));\n\
+    const early = prompts.filter((p, i) => !p.hours && last[i] >= t && time(p.at) < t);\n\
  \n\
     const before = String(e.day || '') < new Date(t).toISOString().slice(0, 10);\n\
-    return { ...e, prompts: prompts.filter((p, i) => last[i] >= t),\n\
-             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => owner[i] < 0 || last[owner[i]] >= t) : e.idle_reloads,\n\
-             compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => time(c?.at) >= t) : e.compactions,\n\
-             earlier: { prompts: early, unowned: before ? e.unowned : null } };\n\
+    return { ...e, prompts: kept.map((p, i) => (p && p !== prompts[i] ? { ...p, reloads: listed.filter((r, j) => owner[j] === i && time(r.at) >= from).length } : p)).filter(Boolean),\n\
+             unowned: e.unowned?.hours ? cut(e.unowned, from) : e.unowned,\n\
+             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => { const b = owner[i] < 0 ? e.unowned : prompts[owner[i]]; return b?.hours ? time(r.at) >= from : owner[i] < 0 || last[owner[i]] >= t; }) : e.idle_reloads,\n\
+             compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => (time(c?.swapped_at) ?? time(c?.at)) >= t) : e.compactions,\n\
+             earlier: { prompts: early, unowned: before && !e.unowned?.hours ? e.unowned : null } };\n\
   }\n\
 \n\
   function fold(extracts, opts = {}) {\n\
     const now = Number.isFinite(opts.now) ? opts.now : Date.now();\n\
     const from = Number.isFinite(opts.since) ? opts.since : null;\n\
-    const sessions = (Array.isArray(extracts) ? extracts : []).map((e) => (from == null ? e : since(e, from))).filter((e) => e && typeof e === 'object').map((e) => session(e, now));\n\
+    const sessions = (Array.isArray(extracts) ? extracts : []).map((e) => (from == null ? e : since(e, from))).filter((e) => e && typeof e === 'object').map((e) => session(e, now, opts.per));\n\
 \n\
 \n\
-    const total = { read: 0, reload: 0, write: 0, output: 0 };\n\
+    const total = zero();\n\
     const unpriced = new Map();\n\
     for (const s of sessions) {\n\
       for (const k of Object.keys(total)) total[k] += s.parts[k];\n\
@@ -91767,7 +91799,7 @@ window.StageTransform = {\n\
     const days = sessions.map((s) => s.day).filter(Boolean).sort();\n\
     const lasts = sessions.map((s) => s.lastT).filter((t) => t != null);\n\
     const spend = {\n\
-      parts: total, total: total.read + total.reload + total.write + total.output,\n\
+      parts: total, total: sum(total),\n\
       rows: spendRows, max: spendRows.length ? spendRows[0].cost : 0,\n\
       unpriced: [...unpriced].map(([model, n]) => ({ model, sessions: n })).sort((a, b) => b.sessions - a.sessions || a.model.localeCompare(b.model)),\n\
       earlier: sessions.reduce((a, s) => a + s.earlier, 0),\n\
