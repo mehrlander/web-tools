@@ -22476,6 +22476,11 @@ try {\n\
 \n\
 \n\
  \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
 \n\
  \n\
  \n\
@@ -22500,13 +22505,17 @@ try {\n\
   };\n\
   const pathOf = (s) => s.replace(/^[^:/\\s]+\\/[^:/\\s]+:/, '');\n\
 \n\
-  const COLORS = ['text-sky-600', 'text-amber-600', 'text-emerald-600', 'text-fuchsia-600', 'text-indigo-600', 'text-rose-600', 'text-stone-500'];\n\
+  const COLORS = ['text-sky-600', 'text-amber-600', 'text-emerald-600', 'text-fuchsia-600', 'text-indigo-600', 'text-rose-600', 'text-stone-500', 'text-lime-600', 'text-orange-700'];\n\
 \n\
 \n\
  \n\
  \n\
   const ICON = 'i[class*=\"ph-\"], img, svg', EMOJI = /^(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}{2})[\\u200d\\ufe0f\\p{Extended_Pictographic}]*$/u;\n\
   const wordsIn = (el) => (el.innerText ?? el.textContent ?? '').trim();\n\
+\n\
+  const bareOf = (el) => { const t = wordsIn(el).replace(/[\\d\\s]/g, ''); return !t || EMOJI.test(t); };\n\
+\n\
+  const tippedOf = (el) => !!(el.closest('[data-title-tip]') || (el.getBoundingClientRect().height <= 90 && el.querySelector('[data-title-tip]')));\n\
   const iconOf = (i, char = '') => {\n\
     const acts = i.closest('button, a, [role=button], [data-row-card]');\n\
     return { cls: i.tagName === 'I' ? [...i.classList].filter(c => /^ph(-|$)/.test(c)).join(' ') : '', char, src: i.tagName === 'IMG' ? i.src : '', svg: /^svg$/i.test(i.tagName) ? i.outerHTML : '',\n\
@@ -22558,7 +22567,7 @@ try {\n\
         const css = win.getComputedStyle(el), icons = iconsOf(el), lead = icons[0]?.el.getBoundingClientRect();\n\
         if (lead && lead.left < r.left && lead.left >= R.left) { r = { left: lead.left, top: r.top, width: r.left + r.width - lead.left, height: r.height }; }\n\
         found.set(key, { key, n: 1, els: [el], each: set, x: r.left - R.left, y: r.top - R.top - up, w: Math.min(r.width, R.right - r.left), h: r.height,\n\
-          bold: +css.fontWeight >= 500, italic: css.fontStyle === 'italic', icons, bare: !wordsIn(el) || EMOJI.test(wordsIn(el)) });\n\
+          bold: +css.fontWeight >= 500, italic: css.fontStyle === 'italic', icons, bare: bareOf(el), tipped: tippedOf(el) });\n\
       }\n\
  \n\
       const slots = [...found.values()], edge = Math.min(...slots.map(s => s.x));\n\
@@ -22591,7 +22600,8 @@ try {\n\
       };\n\
       const from = (s.from[item?.kind] || s.from.all || []).filter(f => !f.needs || has[f.needs]).map(read), fl = s.flair || {};\n\
       const last = /(?:^|[.\\]])([A-Za-z_]\\w*)(?:\\[\\])?$/.exec(from[0]?.field || '');\n\
-      out[s.key] = { key: s.key, name: s.name || (last && !/\\s/.test(from[0].field) ? last[1] : s.key), says: s.name || s.key, from, flair: { icon: fl.icon || '', tap: fl.tap || '', tip: (fl.tip || []).map(read) } };\n\
+      out[s.key] = { key: s.key, name: s.name || (last && !/\\s/.test(from[0].field) ? last[1] : s.key), says: s.name || s.key, from, flair: { icon: fl.icon || '', tap: fl.tap || '', tip: (fl.tip || []).map(read) },\n\
+        panel: s.panel ? { each: s.panel.each || '', slots: s.panel.slots.map(p => ({ ...read(p), name: p.name, icon: p.icon || '' })) } : null };\n\
     }\n\
     return out;\n\
   };\n\
@@ -22645,7 +22655,13 @@ try {\n\
 \n\
  \n\
 \n\
-  const TINT = ['bg-base-300', 'bg-amber-100', 'bg-emerald-100', 'bg-fuchsia-100', 'bg-indigo-100', 'bg-rose-100', 'bg-stone-200'];\n\
+ \n\
+  const kindOf = (d, tipped) => (d?.panel ? 'panel' : tipped ? 'title' : 'none');\n\
+  const FILL = { panel: 'bg-violet-200', title: 'bg-violet-50 inset-ring-1 inset-ring-violet-200', none: 'bg-base-300/60' };\n\
+  const SAYS = { title: 'title-tip', panel: 'panel-tip' };\n\
+  const caret = '<i class=\"ph-bold ph-caret-down shrink-0 text-[10px] text-violet-900\" aria-hidden=\"true\"></i>';\n\
+ \n\
+  const dots = (d, m) => [...new Map(d.from.filter(f => !f.or && f.color && placeIn(m, f) > 0).map(f => [f.source, f])).values()].map(f => `<i class=\"ph-fill ph-circle shrink-0 text-[8px] ${f.color}\" aria-hidden=\"true\"></i>`).join('');\n\
  \n\
   const icon = (m, big) => {\n\
     const art = m.char ? esc(m.char) : m.src ? `<img src=\"${esc(m.src)}\" alt=\"\" class=\"size-full\">` : m.svg ? `<span class=\"block size-full [&>svg]:size-full\">${m.svg}</span>` : `<i class=\"${esc(m.cls)}\"></i>`;\n\
@@ -22665,7 +22681,7 @@ try {\n\
 \n\
   const tipHtml = (d, el, hidden) => {\n\
     const now = wordsIn(el).replace(/\\s+/g, ' '), marks = once(iconsOf(el)).slice(0, 4), own = el.closest('[data-title-tip]')?.dataset.titleTip || '', fl = d.flair;\n\
-    const tips = [...new Set([...marks.map(m => m.tip), own].filter(Boolean))], acts = marks.find(m => m.acts)?.acts || '', tap = acts && (fl.tap || ACTS[acts]);\n\
+    const tips = [...new Set([...marks.map(m => m.tip), own].filter(Boolean))], acts = marks.find(m => m.acts)?.acts || '', tap = acts && (fl.tap || (d.panel ? '' : ACTS[acts]));\n\
     return `\n\
     <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
       ${hidden ? '<button type=\"button\" data-wire-show aria-label=\"Show on the page\" class=\"-my-2 -mr-3 grid size-11 shrink-0 cursor-pointer place-items-center text-primary hover:opacity-75\"><i class=\"ph ph-crosshair text-xl\" aria-hidden=\"true\"></i></button>' : ''}</div>\n\
@@ -22675,6 +22691,8 @@ try {\n\
       ${tips.length ? `<div data-wire-tooltip><div class=\"flex items-start gap-1.5\"><i class=\"ph ph-chat-centered-text mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Tooltip\"></i><span class=\"min-w-0 break-words\">${tips.map(t => `“${esc(t)}”`).join(' ')}</span></div>\n\
         <div class=\"pl-[22px] text-base-content/60\">${fl.tip.map(f => [f.field && `<span class=\"${/\\s/.test(f.field) ? '' : 'break-all font-mono'}\">${esc(f.field)}</span>`, f.field && f.source !== d.from[0]?.source ? `in ${esc(f.file)}` : '', f.note && esc(f.note)].filter(Boolean).join(' · ')).join('<br>') || 'Not in the model.'}</div></div>` : ''}\n\
       ${tap ? `<div data-wire-tap class=\"flex items-start gap-1.5\"><i class=\"ph ph-hand-tap mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"A tap\"></i><span class=\"min-w-0 break-words\">${esc(tap[0].toUpperCase() + tap.slice(1))}</span></div>` : ''}\n\
+      ${d.panel ? `<div data-wire-panel class=\"rounded-md bg-violet-50 px-2 py-1.5\"><div class=\"flex items-center gap-1.5 pb-1 font-medium\">${caret}Panel-tip${d.panel.each ? `<span class=\"ml-auto font-mono font-normal text-base-content/60\">${esc(d.panel.each)}</span>` : ''}</div>\n\
+        <div class=\"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1\">${d.panel.slots.map(p => `<span class=\"flex items-center gap-1\">${p.icon ? `<i class=\"ph ${esc(p.icon)} text-base text-base-content/60\" aria-hidden=\"true\"></i>` : ''}${esc(p.name)}</span><span class=\"min-w-0\"><span class=\"break-words ${/\\s/.test(p.field) ? '' : 'font-mono'}\">${esc(d.panel.each && p.field.startsWith(d.panel.each) ? p.field.slice(d.panel.each.length) : p.field)}</span>${p.source && p.source !== d.from[0]?.source ? `<span class=\"block break-words text-base-content/60\"><i class=\"ph-fill ph-circle mr-1 text-[8px] ${p.color}\" aria-hidden=\"true\"></i>${esc(p.file)}</span>` : ''}${p.note ? `<span class=\"block text-base-content/60\">${esc(p.note)}</span>` : ''}</span>`).join('')}</div></div>` : ''}\n\
       ${d.from.map(f => `<div data-wire-from>\n\
         ${f.or ? '<div class=\"text-base-content/60\">where that is empty</div>' : ''}\n\
         ${f.file ? `<a class=\"flex items-start gap-1.5 hover:text-primary\" target=\"_blank\" rel=\"noopener\" ${f.repo && !/[{]/.test(f.repo + f.file) ? `href=\"${esc(window.RepoAddress?.github?.blob?.(f.repo, 'main', f.file) || '')}\"` : ''}>\n\
@@ -22746,11 +22764,11 @@ try {\n\
  \n\
     const cell = (s, place, times) => {\n\
       const d = slots[s.key] || { name: s.key, says: s.key, from: [] }, tall = s.h > 90, icons = once(s.icons).slice(0, 3);\n\
-      const more = [...new Map(d.from.filter(f => !f.or && f.color && placeIn(model(), f) > 0).map(f => [f.source, f])).values()];\n\
+      const kind = kindOf(d, s.tipped);\n\
       const count = (n, cls = '') => (n > 1 ? `<span class=\"text-xs tabular-nums text-base-content/60 ${cls}\">×${n}</span>` : '');\n\
-      return `<button type=\"button\" data-wire=\"${esc(s.key)}\" aria-label=\"${esc(d.name + ', ' + d.says)}\" style=\"${place}${tall ? ';min-height:' + Math.round(Math.min(110, 48 + s.h / 10)) + 'px' : ''}\"\n\
-        class=\"mr-1 flex min-h-7 cursor-pointer ${tall ? 'items-start pt-1' : 'items-center'} gap-1 overflow-hidden whitespace-nowrap rounded-sm bg-base-300/60 px-1 py-0.5 text-left text-[13px] leading-5 hover:bg-primary/15 data-on:ring-2 data-on:ring-primary\">\n\
-        ${icons.map(m => icon(m)).join('')}${s.bare && icons.length ? '' : `<span class=\"min-w-0 truncate ${s.bold ? 'font-semibold' : ''}\">${esc(d.name)}</span>`}${more.map(f => `<i class=\"ph-fill ph-circle text-[8px] ${f.color}\" aria-hidden=\"true\"></i>`).join('')}${s.each ? '' : count(s.n)}${count(times, 'ml-auto')}</button>`;\n\
+      return `<button type=\"button\" data-wire=\"${esc(s.key)}\" data-wire-kind=\"${kind}\" aria-label=\"${esc([d.name, d.says, SAYS[kind]].filter(Boolean).join(', '))}\" style=\"${place}${tall ? ';min-height:' + Math.round(Math.min(110, 48 + s.h / 10)) + 'px' : ''}\"\n\
+        class=\"mr-1 flex min-h-7 cursor-pointer ${tall ? 'items-start pt-1' : 'items-center'} gap-1 overflow-hidden whitespace-nowrap rounded-sm ${FILL[kind]} px-1 py-0.5 text-left text-[13px] leading-5 hover:bg-primary/15 data-on:ring-2 data-on:ring-primary\">\n\
+        ${icons.map(m => icon(m)).join('')}${s.bare && icons.length ? '' : `<span class=\"min-w-0 truncate ${s.bold ? 'font-semibold' : ''}\">${esc(d.name)}</span>`}${dots(d, model())}${kind === 'panel' ? caret : ''}${s.each ? '' : count(s.n)}${count(times, 'ml-auto')}</button>`;\n\
     };\n\
 \n\
     const files = () => {\n\
@@ -22760,9 +22778,14 @@ try {\n\
       return [['Values come from', x => x.on && !x.i], ['Values with a dot also use', x => x.on && x.i], ['Also read', x => !x.on]].map(([says, is]) => [says, list.filter(is)]).filter(g => g[1].length)\n\
         .map(([says, xs]) => `<div data-wire-files><div class=\"pb-0.5 text-[13px] font-medium text-base-content/70\">${says}</div>${xs.map(({ s, i, on, at }) => `<div data-wire-file=\"${esc(s.source)}\" class=\"flex items-center gap-1.5 rounded-sm py-0.5 text-[13px] data-on:bg-primary/10 ${on ? '' : 'text-base-content/60'}\">${on && i ? `<i class=\"ph-fill ph-circle text-[8px] ${COLORS[i % COLORS.length]}\" aria-hidden=\"true\"></i>` : ''}<span class=\"min-w-0 grow break-all font-mono\">${esc(pathOf(at).replace(/^GET \\/repos\\//, ''))}</span>${s.state === 'fetched' ? '<i class=\"ph ph-check-circle shrink-0 text-base text-success\" data-title-tip=\"Fetched by this page\" aria-label=\"Fetched by this page\"></i>' : ''}</div>`).join('')}</div>`).join('');\n\
     };\n\
-    const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'], part: ['ph-square-split-horizontal', 'Beside it'] };\n\
 \n\
-    const fit = () => host.querySelectorAll('[data-wire-grid]').forEach(g => { if (g.clientWidth && g.scrollWidth > g.clientWidth + 5) g.style.gridTemplateColumns = g.style.gridTemplateColumns.replace(/minmax\\(min-content,/g, 'minmax(1.4rem,'); });\n\
+    const key = () => {\n\
+      const on = new Set(regions.flatMap(r => r.slots.map(s => kindOf(slots[s.key], s.tipped))));\n\
+      return ['title', 'panel'].filter(k => on.has(k)).map(k => `<span class=\"flex items-center gap-1 rounded-sm px-1.5 ${FILL[k]}\">${SAYS[k]}${k === 'panel' ? caret : ''}</span>`).join('');\n\
+    };\n\
+    const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'], part: ['ph-square-split-horizontal', 'Beside it'] };\n\
+ \n\
+    const fit = () => host.querySelectorAll('[data-wire-grid]').forEach(g => { if (g.clientWidth && g.scrollWidth > g.clientWidth + 5) g.style.gridTemplateColumns = g.style.gridTemplateColumns.replace(/minmax\\(min-content,[^)]*\\)/g, 'minmax(1.4rem,auto)'); });\n\
     const draw = () => {\n\
       if (dead) return;\n\
       regions = measure(win);\n\
@@ -22776,7 +22799,7 @@ try {\n\
       host.innerHTML = regions.map((r, i) => {\n\
         const [icon, says] = REGION[r.region];\n\
         return `<div data-wire-region=\"${r.region}\"><div class=\"flex items-center gap-1.5 pb-1 text-[13px] font-medium text-base-content/70\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i><span class=\"shrink-0\">${esc(r.name || says)}</span><span class=\"min-w-0 grow truncate font-normal text-base-content/60\">${r.region === 'row' ? esc(model()?.row || '') : ''}</span>${i ? '' : '<button type=\"button\" data-wire-over class=\"-my-2 flex shrink-0 cursor-pointer items-center gap-1 py-2 font-normal text-primary hover:opacity-75\"><i class=\"ph ph-selection-all text-base\" aria-hidden=\"true\"></i>On the page</button>'}</div>${grid(r)}</div>`;\n\
-      }).join('') + (regions.length ? files() : '');\n\
+      }).join('') + (regions.length ? `<div data-wire-key class=\"flex flex-wrap gap-1.5 text-[13px] leading-5\">${key()}</div>` + files() : '');\n\
       drew?.(regions.length > 0);\n\
       fit(); setTimeout(fit, 500);\n\
       if (was && boxes(was)[0]) pick(was, boxes(was)[0], false);\n\
@@ -22858,14 +22881,14 @@ try {\n\
       let html = '';\n\
       for (const r of measure(win)) for (const s of r.region === 'row' ? rowKeys(r) : r.slots) {\n\
         const d = slots[s.key]; if (!d) continue;\n\
-        const i = Math.max(0, ...d.from.filter(f => !f.or).map(f => placeIn(m, f))), set = s.each ? setPath(r, s.each, slots) : '', p = pathIn(d), short = set && p.startsWith(set + '.');\n\
+        const set = s.each ? setPath(r, s.each, slots) : '', p = pathIn(d), short = set && p.startsWith(set + '.');\n\
         const els = r.region === 'row' ? [...doc.querySelectorAll(`[data-props=\"row\"] [data-prop=\"${s.key}\"]`)] : s.els;\n\
         let first = short && s === lead(r, s.each, set);\n\
         for (const e of els) {\n\
           const b = placeOf(e), bottom = shown(b) && seenAt(e, b); if (!bottom) continue;\n\
-          const text = wordsIn(e), icons = iconsOf(e), bare = icons.length && (!text || EMOJI.test(text)), left = Math.max(0, b.left - 3), width = Math.min(win.innerWidth, b.left + b.width + 3) - left;\n\
-          html += `<button type=\"button\" data-over=\"${all.push({ s, d, e }) - 1}\" aria-label=\"${esc(d.name)}\" style=\"left:${left}px;top:${b.top - 1}px;width:${width}px;height:${Math.min(bottom, b.top + b.height + 1) - b.top + 1}px\"\n\
-            class=\"absolute flex cursor-pointer overflow-hidden rounded-sm px-1 text-left font-mono text-[12px] leading-4 text-base-content hover:ring-2 hover:ring-primary ${b.height > 40 ? 'items-start pt-0.5' : 'items-center'} ${bare ? 'justify-center bg-base-100 ring-2 ring-primary/60' : TINT[i % TINT.length] + ' ring-1 ring-base-100'}\">${bare ? icon(icons[0], true) : b.width < 26 ? '' : `<span class=\"truncate\">${first ? `<span class=\"text-base-content/60\">${esc(set)}</span>` : ''}${esc(pathFor(short ? p.slice(set.length) : p, width))}</span>`}</button>`;\n\
+          const icons = iconsOf(e), bare = icons.length && bareOf(e), marks = (dots(d, m).match(/<i /g) || []).length + (kindOf(d) === 'panel'), kind = kindOf(d, tippedOf(e)), fill = kind === 'none' ? 'bg-base-300' : FILL[kind], left = Math.max(0, b.left - 3), width = Math.min(win.innerWidth, b.left + b.width + 3) - left, extra = marks && width > 100 ? 4 + 13 * marks : 0;\n\
+          html += `<button type=\"button\" data-over=\"${all.push({ s, d, e }) - 1}\" data-wire-kind=\"${kind}\" aria-label=\"${esc(d.name)}\" style=\"left:${left}px;top:${b.top - 1}px;width:${width}px;height:${Math.min(bottom, b.top + b.height + 1) - b.top + 1}px\"\n\
+            class=\"absolute flex cursor-pointer overflow-hidden rounded-sm px-1 text-left font-mono text-[12px] leading-4 text-base-content hover:ring-2 hover:ring-primary ${b.height > 40 ? 'items-start pt-0.5' : 'items-center'} ${bare ? 'justify-center ring-1 ring-base-100 ' + (kind === 'none' ? 'bg-base-100' : fill) : fill + ' ring-1 ring-base-100'}\">${bare ? once(icons).slice(0, Math.max(1, Math.floor(b.width / 26))).map(x => icon(x, b.width >= 26)).join('') : b.width < 26 ? '' : `<span class=\"truncate\">${first ? `<span class=\"text-base-content/60\">${esc(set)}</span>` : ''}${esc(pathFor(short ? p.slice(set.length) : p, width - extra))}</span>${extra ? `<span class=\"ml-1 flex h-4 shrink-0 items-center gap-1\">${dots(d, m)}${kind === 'panel' ? caret : ''}</span>` : ''}`}</button>`;\n\
           first = false;\n\
         }\n\
       }\n\

@@ -115,6 +115,7 @@
     --color-yellow-700: oklch(55.4% 0.135 66.442);
     --color-yellow-950: oklch(28.6% 0.066 53.813);
     --color-lime-500: oklch(76.8% 0.233 130.85);
+    --color-lime-600: oklch(64.8% 0.2 131.684);
     --color-lime-700: oklch(53.2% 0.157 131.589);
     --color-green-600: oklch(62.7% 0.194 149.214);
     --color-green-700: oklch(52.7% 0.154 150.069);
@@ -157,15 +158,17 @@
     --color-indigo-600: oklch(51.1% 0.262 276.966);
     --color-indigo-700: oklch(45.7% 0.24 277.023);
     --color-indigo-800: oklch(39.8% 0.195 277.366);
+    --color-violet-50: oklch(96.9% 0.016 293.756);
     --color-violet-100: oklch(94.3% 0.029 294.588);
+    --color-violet-200: oklch(89.4% 0.057 293.283);
     --color-violet-400: oklch(70.2% 0.183 293.541);
     --color-violet-500: oklch(60.6% 0.25 292.717);
     --color-violet-600: oklch(54.1% 0.281 293.009);
     --color-violet-700: oklch(49.1% 0.27 292.581);
     --color-violet-800: oklch(43.2% 0.232 292.759);
+    --color-violet-900: oklch(38% 0.189 293.745);
     --color-purple-600: oklch(55.8% 0.288 302.321);
     --color-purple-700: oklch(49.6% 0.265 301.924);
-    --color-fuchsia-100: oklch(95.2% 0.037 318.852);
     --color-fuchsia-400: oklch(74% 0.238 322.16);
     --color-fuchsia-600: oklch(59.1% 0.293 322.896);
     --color-fuchsia-700: oklch(51.8% 0.253 323.949);
@@ -187,7 +190,6 @@
     --color-gray-700: oklch(37.3% 0.034 259.733);
     --color-zinc-700: oklch(37% 0.013 285.805);
     --color-neutral-700: oklch(37.1% 0 none);
-    --color-stone-200: oklch(92.3% 0.003 48.717);
     --color-stone-500: oklch(55.3% 0.013 58.071);
     --color-stone-700: oklch(37.4% 0.01 67.558);
     --color-mauve-700: oklch(36.4% 0.029 323.89);
@@ -9364,9 +9366,6 @@
       background-color: color-mix(in oklab, var(--color-error) 80%, transparent);
     }
   }
-  .bg-fuchsia-100 {
-    background-color: var(--color-fuchsia-100);
-  }
   .bg-fuchsia-400 {
     background-color: var(--color-fuchsia-400);
   }
@@ -9613,9 +9612,6 @@
   .bg-slate-900 {
     background-color: var(--color-slate-900);
   }
-  .bg-stone-200 {
-    background-color: var(--color-stone-200);
-  }
   .bg-success {
     background-color: var(--color-success);
   }
@@ -9664,8 +9660,14 @@
   .bg-transparent {
     background-color: transparent;
   }
+  .bg-violet-50 {
+    background-color: var(--color-violet-50);
+  }
   .bg-violet-100 {
     background-color: var(--color-violet-100);
+  }
+  .bg-violet-200 {
+    background-color: var(--color-violet-200);
   }
   .bg-violet-400 {
     background-color: var(--color-violet-400);
@@ -11424,6 +11426,9 @@
   .text-lime-500 {
     color: var(--color-lime-500);
   }
+  .text-lime-600 {
+    color: var(--color-lime-600);
+  }
   .text-lime-700 {
     color: var(--color-lime-700);
   }
@@ -11591,6 +11596,9 @@
   }
   .text-violet-800 {
     color: var(--color-violet-800);
+  }
+  .text-violet-900 {
+    color: var(--color-violet-900);
   }
   .text-warning {
     color: var(--color-warning);
@@ -11833,6 +11841,10 @@
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1.5px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
+  .inset-ring-1 {
+    --tw-inset-ring-shadow: inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
   .ring-\[color-mix\(in_oklab\,var\(--color-base-content\)_22\%\,transparent\)\] {
     --tw-ring-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
@@ -11961,6 +11973,9 @@
   }
   .ring-sky-500 {
     --tw-ring-color: var(--color-sky-500);
+  }
+  .inset-ring-violet-200 {
+    --tw-inset-ring-color: var(--color-violet-200);
   }
   .ring-offset-1 {
     --tw-ring-offset-width: 1px;

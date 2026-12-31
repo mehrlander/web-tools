@@ -28,10 +28,11 @@ test('each declared slot is marked on the page, each mark is declared, and each 
     }
     // The flair: a tooltip or a tap on the marked element itself is in the model, and a tooltip's words have a source.
     for (const s of v.slots) for (const f of s.flair?.tip || []) assert.ok(f.in ? paths.includes(f.in) : f.note, `${v.at} ${s.key}: its tooltip's source is not declared`);
+    for (const s of v.slots) for (const p of s.panel?.slots || []) assert.ok(p.name && (p.in ? paths.includes(p.in) : p.note), `${v.at} ${s.key}: a value in its panel-tip has no declared source`);
     for (const [tag, key] of src.matchAll(/<[a-z]+ (?:(?!<[a-z]+ )[^\n])*?data-prop="([\w-]+)"(?:(?!<[a-z]+ |<\/)[^\n])*/g)) {
       const fl = v.slots.find(s => s.key === key)?.flair || {};
       if (/data-title-tip=/.test(tag)) assert.ok(fl.tip?.length, `${v.at} ${key}: the page gives it a tooltip the model does not describe`);
-      if (/data-row-card=/.test(tag)) assert.ok(fl.tap, `${v.at} ${key}: the page gives it a card the model does not describe`);
+      if (/data-row-card=/.test(tag)) assert.ok(v.slots.find(s => s.key === key)?.panel, `${v.at} ${key}: the page gives it a panel-tip the model does not describe`);
     }
   }
 });
@@ -135,5 +136,16 @@ test('on the page each value carries its path, and Escape, a tap elsewhere and t
   again(); again(); assert.equal(d.querySelectorAll('[data-wire-page]').length, 1);
   d.querySelector('[data-wire-chip]').click();
   assert.deepEqual([page(), back], [null, 1]);
+  m.destroy();
+});
+
+test('a value says which popup it opens, and a panel-tip names the values it holds', () => {
+  const w = open(), d = w.document, more = { ...model, slots: model.slots.map(s => (s.key === 'name' ? { ...s, panel: { each: 'items[]', slots: [{ name: 'address', in: 'p/{name}.json', field: 'items[].at' }, { name: 'owner', in: 'all.csv', field: 'rows[{name}].by' }] } } : s)) };
+  d.querySelector('[data-props="detail"] [data-prop="motto"]').dataset.titleTip = 'Said in 1909';
+  const m = drawn(w, { model: () => more }), cell = (k) => d.querySelector(`[data-wire-region="detail"] [data-wire="${k}"]`);
+  assert.deepEqual(['label', 'motto', 'name'].map(k => cell(k).dataset.wireKind), ['none', 'title', 'panel']);
+  assert.match(d.querySelector('[data-wire-key]').textContent, /title-tip.*panel-tip/);
+  cell('name').click();
+  assert.match(d.querySelector('[data-wire-panel]').textContent.replace(/\s+/g, ' '), /items\[\].*address ?\.at.*owner ?rows\[hand\]\.by ?all\.csv/);
   m.destroy();
 });
