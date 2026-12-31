@@ -16,13 +16,19 @@ Markdown file with no class either way is unclassed.
                                                  or has beyond a closed class;
                                                  exit 1 when there is any
     doc-class.py unclassed [--root DIR]          the tracked Markdown files with no class
+    doc-class.py fields CLASS                    the front matter fields the class asks
+                                                 for, and how to write each
     doc-class.py set CLASS PATH ...              write the class, leaving every line
                                                  of the document's text as it was
+
+docs/front-matter.schema.json says how to write a field. `check` holds a field to
+the length and the pattern given there.
 
 With no PATH, `check` reads every tracked Markdown file of the checkout at --root.
 """
 import argparse
 import csv
+import json
 import re
 import subprocess
 import sys
@@ -43,6 +49,15 @@ def classes():
         return {r["class"]: r for r in csv.DictReader(f)}
 
 
+def written():
+    """How to write each front matter field: its part of the schema, with a $ref followed."""
+    load = lambda name: json.loads((HERE / "docs" / name).read_text(encoding="utf-8"))
+    def follow(field):
+        name, _, at = field.get("$ref", "").partition("#/$defs/")
+        return load(name)["$defs"][at] if at else field
+    return {k: follow(v) for k, v in load("front-matter.schema.json")["properties"].items()}
+
+
 def read(text):
     """A document's front matter, as its top-level fields, and its second-level headings."""
     m = FRONT.match(text)
@@ -58,7 +73,7 @@ def class_of(path, fields):
     return next((c for rx, c in BY_NAME if rx.search(path)), None) or fields.get("class", "")
 
 
-def compare(path, text, table):
+def compare(path, text, table, how={}):
     """What the document at `path` lacks or has too much of, a line each."""
     fields, heads = read(text)
     name = class_of(path, fields)
@@ -70,6 +85,11 @@ def compare(path, text, table):
     split = lambda s: [x.strip() for x in s.split(";") if x.strip()]
     if row["held_in"] == "front-matter":
         out += [f"no {p} in its front matter" for p in split(row["properties"]) if not p.endswith("?") and p not in fields]
+        for k, rule in how.items():
+            if k in fields and len(fields[k]) > rule.get("maxLength", 1e9):
+                out.append(f"{k} is {len(fields[k])} characters, over {rule['maxLength']}")
+            if k in fields and not re.search(rule.get("pattern", ""), fields[k]):
+                out.append(f"{k} is not written as docs/front-matter.schema.json asks: {fields[k]!r}")
     listed, has = split(row["sections"]), {h.lower() for h in heads}
     out += [f"no section {s}" for s in listed if not s.endswith("?") and s.lower() not in has]
     if row["other_sections"] == "no":
@@ -103,8 +123,22 @@ def main():
     s = sub.add_parser("set", help="write the class into each document's front matter")
     s.add_argument("name")
     s.add_argument("paths", nargs="+")
+    w = sub.add_parser("fields", help="the front matter fields a class asks for, and how to write each")
+    w.add_argument("name")
     a = ap.parse_args()
     table = classes()
+
+    if a.command == "fields":
+        if a.name not in table:
+            sys.exit(f"no class {a.name} in docs/document-classes.csv")
+        row, how = table[a.name], written()
+        if row["held_in"] not in ("", "front-matter"):
+            sys.exit(f"a {a.name} keeps its fields in {row['held_in']}, not in front matter")
+        for p in ["class", *filter(None, row["properties"].split(";"))]:
+            rule = how.get(p.rstrip("?"), {})
+            print(f"{p.rstrip('?')}{' (optional)' if p.endswith('?') else ''}: {rule.get('description', 'no instruction yet')}")
+            print(*[f"    e.g. {e}" for e in rule.get("examples", [])], sep="\n", end="\n" if rule.get("examples") else "")
+        return
 
     if a.command == "set":
         if a.name not in table:
@@ -119,7 +153,8 @@ def main():
     if a.command == "unclassed":
         print(*[p for p, t in texts.items() if not class_of(p, read(t)[0])], sep="\n")
         return
-    found = [f"{p}: {line}" for p, t in texts.items() for line in compare(p, t, table)]
+    how = written()
+    found = [f"{p}: {line}" for p, t in texts.items() for line in compare(p, t, table, how)]
     classed = sum(bool(class_of(p, read(t)[0])) for p, t in texts.items())
     print(*found, f"{classed} of {len(texts)} documents have a class; {len(found)} differences", sep="\n")
     sys.exit(bool(found))

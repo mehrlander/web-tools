@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/mehrlander/web-tools/main/docs/envelopes/schemas/proposition-v1.schema.json",
+  "title": "Proposition (v1)",
+  "description": "The authored fields of a proposition, one numbered documentation change. The remaining fields are written by skills/documentation/propositions.py, which defines them.",
+  "type": "object",
+  "required": [
+    "schema",
+    "n",
+    "title",
+    "status",
+    "documents"
+  ],
+  "properties": {
+    "schema": {
+      "const": "proposition/1"
+    },
+    "n": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "$ref": "../../authored-text.schema.json#/$defs/short-title"
+    },
+    "summary": {
+      "$ref": "../../authored-text.schema.json#/$defs/change-summary"
+    },
+    "why": {
+      "$ref": "../../authored-text.schema.json#/$defs/rationale"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "released",
+        "dropped"
+      ]
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

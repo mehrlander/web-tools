@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadKit, repoRoot } from './bootstrap.mjs';
 import { py } from './python.mjs';
+import { schemaErrors } from './format-schema.mjs';
 
 const { Csv } = loadKit('csv');
 const rows = f => Csv.rows(readFileSync(path.join(repoRoot, 'docs', f), 'utf8'));
@@ -61,4 +62,25 @@ test('stating a class leaves the text and the other fields as they were, and a c
     ['no date in its front matter', 'no section One', 'section Three is not one the class lists'],
     [],
   ]);
+});
+
+test('a front matter field is held to the schema, which takes its wording from the shared definitions', () => {
+  const row = { held_in: 'front-matter', properties: 'summary', sections: '', other_sections: 'yes' };
+  const said = py('python/doc-class.py',
+    "[m.compare('a.md', args['long'], args['table'], m.written()), m.written()['summary']['description']]",
+    { args: { long: `---\nclass: t\nsummary: ${'a'.repeat(241)}\nchecked: today\n---\n`, table: { t: row } } });
+  assert.deepEqual(said[0], ['summary is 241 characters, over 240',
+    "checked is not written as docs/front-matter.schema.json asks: 'today'"]);
+  const text = JSON.parse(readFileSync(path.join(repoRoot, 'docs/authored-text.schema.json'), 'utf8')).$defs;
+  assert.equal(said[1], text['document-summary'].description);
+  for (const [name, d] of Object.entries(text)) {
+    assert.ok(d.description && d.examples?.length, `${name}: give the writer an instruction and an example`);
+    for (const e of d.examples) assert.ok(e.length <= d.maxLength && new RegExp(d.pattern).test(e), `${name}: its example breaks it`);
+  }
+});
+
+test('a proposition is held to the shared definitions by its own schema', () => {
+  const ok = { schema: 'proposition/1', n: 1, title: 'Peeves cleanup', status: 'open', documents: [] };
+  assert.deepEqual(schemaErrors('proposition-v1.schema.json', ok), []);
+  assert.match(schemaErrors('proposition-v1.schema.json', { ...ok, title: 'a'.repeat(81) }).join(), /title.*80 characters/);
 });

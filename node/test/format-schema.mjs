@@ -11,6 +11,8 @@ export function schemaErrors(schema, doc) {
   if (!compiled.has(file)) {
     // strict and the date and URI formats are off: they are lint and add-ons, not the shape.
     const ajv = new Ajv2020({ strict: false, validateFormats: false, allErrors: true });
+    // A format's authored fields point at the shared definitions by $ref.
+    ajv.addSchema(JSON.parse(readFileSync(path.join(repoRoot, 'docs/authored-text.schema.json'), 'utf8')));
     compiled.set(file, ajv.compile(JSON.parse(readFileSync(file, 'utf8'))));
   }
   const check = compiled.get(file);
