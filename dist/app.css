@@ -165,6 +165,7 @@
     --color-violet-800: oklch(43.2% 0.232 292.759);
     --color-purple-600: oklch(55.8% 0.288 302.321);
     --color-purple-700: oklch(49.6% 0.265 301.924);
+    --color-fuchsia-100: oklch(95.2% 0.037 318.852);
     --color-fuchsia-400: oklch(74% 0.238 322.16);
     --color-fuchsia-600: oklch(59.1% 0.293 322.896);
     --color-fuchsia-700: oklch(51.8% 0.253 323.949);
@@ -186,6 +187,7 @@
     --color-gray-700: oklch(37.3% 0.034 259.733);
     --color-zinc-700: oklch(37% 0.013 285.805);
     --color-neutral-700: oklch(37.1% 0 none);
+    --color-stone-200: oklch(92.3% 0.003 48.717);
     --color-stone-500: oklch(55.3% 0.013 58.071);
     --color-stone-700: oklch(37.4% 0.01 67.558);
     --color-mauve-700: oklch(36.4% 0.029 323.89);
@@ -5017,6 +5019,9 @@
   .-mr-2\.5 {
     margin-right: calc(var(--spacing) * -2.5);
   }
+  .-mr-3 {
+    margin-right: calc(var(--spacing) * -3);
+  }
   .mr-0\.5 {
     margin-right: calc(var(--spacing) * 0.5);
   }
@@ -6386,6 +6391,9 @@
   }
   .w-\[64\%\] {
     width: 64%;
+  }
+  .w-\[calc\(100\%\+\.5rem\)\] {
+    width: calc(100% + .5rem);
   }
   .w-\[calc\(100vw-2\.5rem\)\] {
     width: calc(100vw - 2.5rem);
@@ -7957,6 +7965,10 @@
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 2px;
   }
+  .border-b-\[1\.5px\] {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1.5px;
+  }
   .border-l {
     border-left-style: var(--tw-border-style);
     border-left-width: 1px;
@@ -9334,6 +9346,9 @@
       background-color: color-mix(in oklab, var(--color-error) 80%, transparent);
     }
   }
+  .bg-fuchsia-100 {
+    background-color: var(--color-fuchsia-100);
+  }
   .bg-fuchsia-400 {
     background-color: var(--color-fuchsia-400);
   }
@@ -9579,6 +9594,9 @@
   }
   .bg-slate-900 {
     background-color: var(--color-slate-900);
+  }
+  .bg-stone-200 {
+    background-color: var(--color-stone-200);
   }
   .bg-success {
     background-color: var(--color-success);
@@ -12773,6 +12791,10 @@
     content: var(--tw-content);
     position: absolute;
   }
+  .after\:-inset-2\.5::after {
+    content: var(--tw-content);
+    inset: calc(var(--spacing) * -2.5);
+  }
   .after\:inset-0::after {
     content: var(--tw-content);
     inset: 0px;
@@ -13467,6 +13489,9 @@
         --tw-ring-color: color-mix(in oklab, var(--program) 30%, transparent);
       }
     }
+    .hover\:ring-primary:hover {
+      --tw-ring-color: var(--color-primary);
+    }
     .hover\:outline-2:hover {
       outline-style: var(--tw-outline-style);
       outline-width: 2px;
@@ -13826,6 +13851,10 @@
   }
   .data-on\:ring-1[data-on] {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .data-on\:ring-2[data-on] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .data-on\:ring-primary[data-on] {
@@ -17233,6 +17262,10 @@
   .\[\&\>svg\]\:size-10 > svg {
     width: calc(var(--spacing) * 10);
     height: calc(var(--spacing) * 10);
+  }
+  .\[\&\>svg\]\:size-full > svg {
+    width: 100%;
+    height: 100%;
   }
   .\[\&\>svg\]\:h-auto > svg {
     height: auto;
