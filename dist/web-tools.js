@@ -59507,7 +59507,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const TABS = [\n\
     { key: 'sessions', label: 'Sessions', icon: 'ph-list-bullets', tip: 'Sessions: what each one used, and on what' },\n\
-    { key: 'limit', label: 'Weekly limit', icon: 'ph-gauge', tip: 'Weekly limit: how tokens become percent of the week' },\n\
+    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: what 1% of a week buys, and how well that fits each week' },\n\
   ];\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
@@ -59663,7 +59663,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
   let root = null, reader = null, clock = 0, sizes = null, swiper = null, usd = null, per = null, order = '', drawn = 0;\n\
   return {\n\
-    description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Weekly limit, sets the tokens beside Claude\\'s weekly limit: tokens to API dollars to percent of the week.',\n\
+    description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Rates, shows what 1% of a week buys and works each week from tokens to API dollars to percent.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
@@ -59682,7 +59682,7 @@ document.addEventListener('alpine:init', () => {\n\
                     :class=\"pane === '${p.key}' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
               <i class=\"ph ${p.icon} text-lg\"></i><span>${p.label}</span></button>`).join('')}\n\
           </div>\n\
-          <div class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
+          <div x-show=\"pane === 'sessions'\" class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
             ${PERIODS.map((p) => `\n\
             <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period('${p.days}')\" :aria-pressed=\"chosen == '${p.days}'\" class=\"${CHIP} whitespace-nowrap\"\n\
                     ${p.days === 'now' ? `x-show=\"reset\" :data-title-tip=\"reset ? 'Since the weekly limit reset, ' + clock(reset) : ''\"` : p.tip ? `data-title-tip=\"${p.tip}\"` : ''}\n\
@@ -59730,7 +59730,7 @@ document.addEventListener('alpine:init', () => {\n\
           </div>\n\
         </section>\n\
 \n\
-        <section x-show=\"pane === 'limit'\" data-shown=\"content\" data-at=\"usage-limit\" data-at-open=\"usage-tab-limit\" class=\"min-h-0 min-w-0 flex-1 overflow-y-auto\">\n\
+        <section x-show=\"pane === 'rates'\" data-shown=\"content\" data-at=\"usage-rates\" data-at-open=\"usage-tab-rates\" class=\"min-h-0 min-w-0 flex-1 overflow-y-auto\">\n\
           <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
           <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
           <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
@@ -59883,9 +59883,9 @@ document.addEventListener('alpine:init', () => {\n\
     get limitHtml() {\n\
       if (!this.limit) return '';\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
-      return window.LimitRates.html(window.LimitRates.fold(this.limit, { since: this.since() }), {\n\
-        pick: this.limitPick, live: this.live,\n\
-        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) },\n\
+      return window.LimitRates.html(window.LimitRates.fold(this.limit), {\n\
+        pick: this.limitPick,\n\
+        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT) },\n\
       });\n\
     },\n\
 \n\
@@ -60067,7 +60067,7 @@ document.addEventListener('alpine:init', () => {\n\
           <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-base text-base-content/60\" data-usage-facts>\n\
             ${this.shown === 'week' ? `<span class=\"font-medium text-base-content\" data-title-tip=\"Of one week\\u2019s limit, at the rate fitted to its readings\">≈ ${this.week(r.spend.total)}</span>` : ''}\n\
             ${all && this.shown === 'week' && this.limits() > 1 ? `<span class=\"text-base-content\" data-usage-limits data-title-tip=\"The limit reset ${window.plural(this.limits() - 1, 'time')} in this period, so the total can pass 100%\">across ${this.limits()} weekly limits</span>` : ''}\n\
-            ${all && this.shown === 'week' && this.chosen === 'now' && this.live ? `<span class=\"text-base-content\" data-usage-reported data-title-tip=\"Claude\\u2019s own reading of the limit, ${esc(this.clock(this.live.at))}\">Claude reports ${Math.round(this.live.percent)}%</span>` : ''}\n\
+            ${all && this.shown === 'week' && this.chosen === 'now' && this.live ? `<span class=\"text-base-content\" data-usage-reported data-title-tip=\"Claude\\u2019s own reading of the limit, ${esc(this.clock(this.live.at))}\">Claude reports ${Math.round(this.live.percent)}%</span> ${this.live.resets > Date.now() ? `<span data-usage-resets>resets ${esc(this.clock(this.live.resets))}</span>` : ''}` : ''}\n\
             ${span(this.shown === 'week' ? '' : 'font-medium text-base-content', this.money(d.spend.total), UNITS[1].tip)}\n\
             ${span('', window.plural(c.prompts, 'prompt'), TIPS.prompts)}\n\
             ${span('', window.plural(r.sessions.reduce((a, s) => a + s.calls, 0), 'call'), TIPS.calls)}\n\

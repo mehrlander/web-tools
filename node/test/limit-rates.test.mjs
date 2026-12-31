@@ -53,8 +53,9 @@ test('a model with no price is named, not counted as free', () => {
   assert.match(L.html(L.fold(f), { pick: f.stretches[2].from }), /No price: claude-new-9/);
 });
 
-test('the period keeps the stretches that end in it, and the rates of all', () => {
-  const all = L.fold(FILE), late = L.fold(FILE, { since: Date.parse('2026-11-10T12:00:00Z') });
-  assert.equal(late.rows.length, 3); assert.deepEqual(late.periods.map((p) => p.rate), all.periods.map((p) => p.rate));
-  assert.match(L.html(L.fold(FILE, { since: Date.parse('2027-01-01') })), /No readings/);
+test('the pane opens on what 1% buys, then the newest week worked through', () => {
+  const html = L.html(L.fold(FILE));
+  assert.ok(html.indexOf('data-limit-rates') < html.indexOf('data-limit-sheet="week:'), 'the rates come first');
+  assert.doesNotMatch(html, /of the week used/);
+  assert.match(L.html(L.fold({ ...FILE, stretches: [] })), /No readings/);
 });

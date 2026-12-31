@@ -172,9 +172,9 @@ const press = async (sel) => { $(sel).click(); await settle(); };
 
 test('two tabs, Sessions open: a week in percent of the limit first, and each pane a look anchor its tab opens', () => {
   const tabs = $$('[data-slot="frame:subtabs"] [role="tab"]');
-  assert.deepEqual(tabs.map(text), ['Sessions', 'Weekly limit']);
+  assert.deepEqual(tabs.map(text), ['Sessions', 'Rates']);
   assert.deepEqual(tabs.map((t) => t.getAttribute('aria-selected')), ['true', 'false']);
-  for (const key of ['sessions', 'limit']) {
+  for (const key of ['sessions', 'rates']) {
     const pane = $(`[data-at="usage-${key}"]`);
     assert.ok($(`[data-at="${pane.getAttribute('data-at-open')}"]`), key + ': its opener is on the page');
     assert.equal(pane.style.display === 'none', key !== 'sessions', key + ' shown');
@@ -480,15 +480,15 @@ test('an instant is shown as the reader\'s local date, a session\'s day as writt
   assert.equal(window.TokenUsage.day('2026-11-03T15:00:00.000Z'), localDay('2026-11-03T15:00:00.000Z'), 'and in this runner\'s own zone');
 });
 
-test('Weekly limit: this week worked through once its pill opens, and a tap works another stretch', async () => {
+test('Rates: every week whatever the period, the newest worked through, and a tap works another stretch', async () => {
   await data.refresh(); await settle();
   const reads = () => calls.filter((c) => c in limitFiles).length;
-  await show('limit');
+  await show('rates');
   await until(() => $('[data-limit-sheet]'), 'the worked stretch');
   const n = reads();
-  await show('sessions'); await show('limit');
+  await show('sessions'); await show('rates');
   assert.equal(reads(), n, 'opening it reads nothing');
-  assert.match(text($('[data-limit-week]')), /^93% of the week used/, 'the account\'s own reading leads');
+  assert.equal($('[data-slot="frame:period"]').style.display, 'none', 'no period to choose: the rates come from every reading');
   assert.match($('[data-limit-sheet]').getAttribute('data-limit-sheet'), /^week:/, 'this week first');
   moved();
   const rows = $$('[data-limit-row]'), other = rows.find((x) => x.getAttribute('data-limit-row') === '2026-11-10T00:00:00Z');
@@ -498,7 +498,7 @@ test('Weekly limit: this week worked through once its pill opens, and a tap work
   assert.match(text($('[data-limit-sheet]')), /Estimated\s?30%\s?Limit moved\s+26→56\s?30%/);
 });
 
-test('Weekly limit: a file that cannot be read is said to, and the other readings stay', async () => {
+test('Rates: a file that cannot be read is said to, and the other readings stay', async () => {
   const kept = limitFiles['sessions/limit/stretches.json'];
   delete limitFiles['sessions/limit/stretches.json'];
   await data.readLimit(); await settle();

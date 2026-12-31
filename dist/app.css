@@ -7209,6 +7209,9 @@
   .grid-cols-\[7rem_minmax\(0\,3fr\)_minmax\(0\,2fr\)\] {
     grid-template-columns: 7rem minmax(0,3fr) minmax(0,2fr);
   }
+  .grid-cols-\[10\.75rem_minmax\(0\,1fr\)\] {
+    grid-template-columns: 10.75rem minmax(0,1fr);
+  }
   .grid-cols-\[auto_1fr\] {
     grid-template-columns: auto 1fr;
   }
@@ -7283,9 +7286,6 @@
   }
   .grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,1fr\)\] {
     grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
-  }
-  .grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1\.4fr\)\] {
-    grid-template-columns: minmax(0,1fr) minmax(0,1.4fr);
   }
   .grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1\.45fr\)\] {
     grid-template-columns: minmax(0,1fr) minmax(0,1.45fr);
@@ -14921,9 +14921,6 @@
     .\@max-4xl\:bottom-0 {
       bottom: 0px;
     }
-    .\@max-4xl\:order-last {
-      order: 9999;
-    }
     .\@max-4xl\:col-span-2 {
       grid-column: span 2 / span 2;
     }
@@ -15599,6 +15596,9 @@
     .\@2xl\:grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,1\.5fr\)_auto_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) auto minmax(0,1.5fr) auto minmax(0,1fr);
     }
+    .\@2xl\:grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,1\.4fr\)\] {
+      grid-template-columns: minmax(0,1fr) minmax(0,1.4fr);
+    }
     .\@2xl\:grid-cols-\[minmax\(0\,17rem\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,17rem) minmax(0,1fr);
     }
@@ -15631,9 +15631,6 @@
     }
     .\@2xl\:gap-x-5 {
       column-gap: calc(var(--spacing) * 5);
-    }
-    .\@2xl\:gap-x-6 {
-      column-gap: calc(var(--spacing) * 6);
     }
     .\@2xl\:overflow-auto {
       overflow: auto;

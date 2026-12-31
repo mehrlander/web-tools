@@ -13,7 +13,7 @@
 // proportions. Such a shot holds what each session was first asked, so it
 // stays out of this repository.
 //
-// USAGE_PANE=limit opens the Weekly limit tab; without it the view stays where
+// USAGE_PANE=rates opens the Rates tab; without it the view stays where
 // it opened, or where a look link took it.
 // USAGE_DAYS=now|7|30|0 picks the period, USAGE_UNIT=week|usd the unit,
 // USAGE_SORT=<part>|next the list's order, and USAGE_SEL=<n> the nth session of
@@ -103,7 +103,7 @@ export default async (page, ctx) => {
   await page.waitForFunction(`(${usage})().r`, null, { timeout: 30000 });
   await page.waitForTimeout(700);
   const nth = +(process.env.USAGE_LIMIT_PICK || 0);
-  if (nth && pane === 'limit') await page.evaluate((n) => document.querySelectorAll('[data-limit-row]')[n - 1]?.click(), nth);
+  if (nth && pane === 'rates') await page.evaluate((n) => document.querySelectorAll('[data-limit-row]')[n - 1]?.click(), nth);
   if (process.env.USAGE_TIP) {
     await page.locator(process.env.USAGE_TIP).first().hover({ force: true });
     await page.waitForTimeout(400);

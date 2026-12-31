@@ -56544,7 +56544,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   const TABS = [\n\
     { key: 'sessions', label: 'Sessions', icon: 'ph-list-bullets', tip: 'Sessions: what each one used, and on what' },\n\
-    { key: 'limit', label: 'Weekly limit', icon: 'ph-gauge', tip: 'Weekly limit: how tokens become percent of the week' },\n\
+    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: what 1% of a week buys, and how well that fits each week' },\n\
   ];\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
@@ -56700,7 +56700,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
   let root = null, reader = null, clock = 0, sizes = null, swiper = null, usd = null, per = null, order = '', drawn = 0;\n\
   return {\n\
-    description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Weekly limit, sets the tokens beside Claude\\'s weekly limit: tokens to API dollars to percent of the week.',\n\
+    description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Rates, shows what 1% of a week buys and works each week from tokens to API dollars to percent.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
@@ -56719,7 +56719,7 @@ document.addEventListener('alpine:init', function() {\n\
                     :class=\"pane === '${p.key}' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
               <i class=\"ph ${p.icon} text-lg\"></i><span>${p.label}</span></button>`).join('')}\n\
           </div>\n\
-          <div class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
+          <div x-show=\"pane === 'sessions'\" class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
             ${PERIODS.map((p) => `\n\
             <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period('${p.days}')\" :aria-pressed=\"chosen == '${p.days}'\" class=\"${CHIP} whitespace-nowrap\"\n\
                     ${p.days === 'now' ? `x-show=\"reset\" :data-title-tip=\"reset ? 'Since the weekly limit reset, ' + clock(reset) : ''\"` : p.tip ? `data-title-tip=\"${p.tip}\"` : ''}\n\
@@ -56767,7 +56767,7 @@ document.addEventListener('alpine:init', function() {\n\
           </div>\n\
         </section>\n\
 \n\
-        <section x-show=\"pane === 'limit'\" data-shown=\"content\" data-at=\"usage-limit\" data-at-open=\"usage-tab-limit\" class=\"min-h-0 min-w-0 flex-1 overflow-y-auto\">\n\
+        <section x-show=\"pane === 'rates'\" data-shown=\"content\" data-at=\"usage-rates\" data-at-open=\"usage-tab-rates\" class=\"min-h-0 min-w-0 flex-1 overflow-y-auto\">\n\
           <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
           <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
           <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
@@ -56920,9 +56920,9 @@ document.addEventListener('alpine:init', function() {\n\
     get limitHtml() {\n\
       if (!this.limit) return '';\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
-      return window.LimitRates.html(window.LimitRates.fold(this.limit, { since: this.since() }), {\n\
-        pick: this.limitPick, live: this.live,\n\
-        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) },\n\
+      return window.LimitRates.html(window.LimitRates.fold(this.limit), {\n\
+        pick: this.limitPick,\n\
+        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT) },\n\
       });\n\
     },\n\
 \n\
@@ -57104,7 +57104,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-base text-base-content/60\" data-usage-facts>\n\
             ${this.shown === 'week' ? `<span class=\"font-medium text-base-content\" data-title-tip=\"Of one week\\u2019s limit, at the rate fitted to its readings\">≈ ${this.week(r.spend.total)}</span>` : ''}\n\
             ${all && this.shown === 'week' && this.limits() > 1 ? `<span class=\"text-base-content\" data-usage-limits data-title-tip=\"The limit reset ${window.plural(this.limits() - 1, 'time')} in this period, so the total can pass 100%\">across ${this.limits()} weekly limits</span>` : ''}\n\
-            ${all && this.shown === 'week' && this.chosen === 'now' && this.live ? `<span class=\"text-base-content\" data-usage-reported data-title-tip=\"Claude\\u2019s own reading of the limit, ${esc(this.clock(this.live.at))}\">Claude reports ${Math.round(this.live.percent)}%</span>` : ''}\n\
+            ${all && this.shown === 'week' && this.chosen === 'now' && this.live ? `<span class=\"text-base-content\" data-usage-reported data-title-tip=\"Claude\\u2019s own reading of the limit, ${esc(this.clock(this.live.at))}\">Claude reports ${Math.round(this.live.percent)}%</span> ${this.live.resets > Date.now() ? `<span data-usage-resets>resets ${esc(this.clock(this.live.resets))}</span>` : ''}` : ''}\n\
             ${span(this.shown === 'week' ? '' : 'font-medium text-base-content', this.money(d.spend.total), UNITS[1].tip)}\n\
             ${span('', window.plural(c.prompts, 'prompt'), TIPS.prompts)}\n\
             ${span('', window.plural(r.sessions.reduce((a, s) => a + s.calls, 0), 'call'), TIPS.calls)}\n\
@@ -87941,7 +87941,7 @@ window.FabNotes = {\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -88005,7 +88005,7 @@ window.FabNotes = {\n\
     return rows.length > 2 && det > 0 && u > 0 && v > 0 ? { other: 1 / u, fable: 1 / v } : null;\n\
   }\n\
 \n\
-  function fold(file, opts = {}) {\n\
+  function fold(file) {\n\
     const rows = (file.stretches || []).map((s) => {\n\
       const { lines: ls, unpriced } = lines([s.tokens]);\n\
       const at = time(s.from);\n\
@@ -88044,13 +88044,11 @@ window.FabNotes = {\n\
       if (!weeks.length || resets.has(r.from)) weeks.push({ rows: [] });\n\
       weeks.at(-1).rows.push(r);\n\
     }\n\
-    const since = num(opts.since);\n\
     return {\n\
       ratio, periods: fits, built: time(file.built),\n\
       per: (model, t) => (fits.findLast((p) => time(p.from) <= t) || fits[0])?.rate[family(model) === 'fable' ? 'fable' : 'other'],\n\
-      rows: rows.filter((r) => r.to >= since),\n\
-      weeks: weeks.map(({ rows: rs }) => total(rs)).filter((w) => w.to >= since).reverse()\n\
-        .map((w) => ({ ...w, rows: w.rows.filter((r) => r.to >= since).reverse() })),\n\
+      rows,\n\
+      weeks: weeks.map(({ rows: rs }) => total(rs)).reverse().map((w) => ({ ...w, rows: [...w.rows].reverse() })),\n\
     };\n\
   }\n\
 \n\
@@ -88094,16 +88092,16 @@ window.FabNotes = {\n\
 \n\
 \n\
 \n\
-  const SHEET = 'grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] items-start gap-x-2.5 @2xl:gap-x-5';\n\
+  const SHEET = 'grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] items-start gap-x-2 @2xl:gap-x-5';\n\
   function sheet(r, links) {\n\
     const cell = (n, d) => (n ? `<span class=\"${FIG}\">${tok(n)}<span class=\"${UNDER}\">×${esc(usd(d / n * 1e6))}</span></span>` : '<span></span>');\n\
     const row = (l) => `<div class=\"col-span-full grid grid-cols-subgrid border-b border-base-200 py-1.5\" data-limit-model=\"${esc(l.key)}\">\n\
-      <span class=\"flex items-center gap-1.5 text-base\" data-title-tip=\"${esc(l.models.join(', '))}\">${dot(l.group)}<span>${esc(l.key[0].toUpperCase() + l.key.slice(1))}</span></span>\n\
+      <span class=\"flex items-center gap-1 text-base\" data-title-tip=\"${esc(l.models.join(', '))}\">${dot(l.group)}<span>${esc(l.key[0].toUpperCase() + l.key.slice(1))}</span></span>\n\
       ${KINDS.map((k) => cell(l.n[k], l.d[k])).join('')}\n\
       <span class=\"${FIG}\">${usd(l.cost)}<span class=\"${UNDER}\">÷${usd(l.rate)}</span></span>\n\
       <span class=\"${FIG} font-medium\">${pc(l.points)}</span></div>`;\n\
     const off = r.points - r.sum;\n\
-    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-limit\" data-limit-sheet=\"${esc(r.id)}\">\n\
+    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-rates\" data-limit-sheet=\"${esc(r.id)}\">\n\
       <div class=\"col-span-full flex flex-wrap items-baseline justify-between gap-x-3 pb-1\"><span class=\"text-base font-medium\">${esc(span(r))}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid border-b border-base-300 py-1 text-xs text-base-content/60 [&>*]:text-right\">\n\
         <span></span><span>${src(links.records, 'read', 'Tokens read from the cache, from the session records. Under each, the price per million')}</span>\n\
@@ -88123,8 +88121,9 @@ window.FabNotes = {\n\
     const max = Math.max(...r.periods.map((p) => p.rate.other));\n\
     const bar = (p, g) => `<span class=\"grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2\"><span class=\"h-2.5 rounded-sm bg-base-200/70\"><span class=\"block h-full rounded-sm ${TONE[g]}${g === 'fable' && p.assumed ? ' opacity-40' : ''}\" style=\"width:${(100 * p.rate[g] / max).toFixed(2)}%\"></span></span>`\n\
       + `<span class=\"${FIG}\"${g === 'fable' && p.assumed ? ' data-title-tip=\"Too little Fable to fit: the other rate ÷ ' + r.ratio.toFixed(1) + '\"' : ''}>${g === 'fable' && p.assumed ? '≈ ' : ''}${usd(p.rate[g])}</span></span>`;\n\
-    return `<div class=\"flex min-w-0 flex-col @max-4xl:order-last\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-limit\"><div class=\"border-b border-base-300 py-1 text-xs text-base-content/60\">1% of the week buys</div>\n\
-      ${r.periods.map((p) => `<div class=\"grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
+    return `<div class=\"flex min-w-0 flex-col\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-rates\">\n\
+      <div class=\"flex flex-wrap items-center gap-x-4 border-b border-base-300 pb-1.5 text-base\"><span class=\"font-medium\">1% of a week buys</span>${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5 text-base-content/70\">${dot(g)}${NAMES[g]}</span>`).join('')}</div>\n\
+      ${r.periods.map((p) => `<div class=\"grid grid-cols-[10.75rem_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
         <span class=\"min-w-0 text-base\">${p.url ? src(p.url, p.label, 'Anthropic’s notice') : esc(p.label)}<span class=\"block font-mono text-xs text-base-content/60\">${window.plural(p.n, 'stretch', 'stretches')} · ±${p.miss.toFixed(1)}%</span></span>\n\
         <span class=\"flex flex-col gap-0.5\">${GROUPS.map((g) => bar(p, g)).join('')}</span></div>`).join('')}</div>`;\n\
   }\n\
@@ -88135,25 +88134,9 @@ window.FabNotes = {\n\
       <span class=\"min-w-0 truncate text-base${x.week ? ' font-medium' : ' pl-3 text-base-content/70'}\">${x.apart ? '<i class=\"ph ph-warning text-warning\"></i> ' : ''}${x.week ? esc(span(x)) : `<span class=\"@2xl:hidden\">${esc(clock(x.from))}</span><span class=\"hidden @2xl:inline\">${esc(span(x))}</span>`}</span>\n\
       ${bars(x, max)}<span class=\"${FIG}\">${pc(x.sum)}</span><span class=\"${FIG} text-base-content/60\">${pc(x.points)}</span></button>`;\n\
     const max = Math.max(1, ...r.weeks.flatMap((w) => w.rows.flatMap((x) => [x.sum, x.points])));\n\
-    return `<div class=\"flex min-w-0 flex-col\" data-limit-list data-at=\"limit-list\" data-at-open=\"usage-tab-limit\">\n\
+    return `<div class=\"flex min-w-0 flex-col\" data-limit-list data-at=\"limit-list\" data-at-open=\"usage-tab-rates\">\n\
       <div class=\"${LIST} !cursor-default !border-base-300 !py-1 text-xs text-base-content/60\"><span></span><span></span><span class=\"text-right\">est.</span><span class=\"text-right\">actual</span></div>\n\
       ${r.weeks.map((w) => row(w, 100) + (w.rows.length > 1 ? w.rows.map((x) => row(x, max)).join('') : '')).join('')}</div>`;\n\
-  }\n\
-\n\
-\n\
- \n\
-  function week(r, live, links) {\n\
-    const w = r.weeks[0];\n\
-    const pct = live ? live.percent : w.end, at = live ? live.at : w.to;\n\
-    const known = !live || Math.abs(live.resets - 7 * 864e5 - w.from) < 36e5;\n\
-    const est = known ? w.est : { fable: 0, other: 0 };\n\
-    return `<div class=\"flex min-w-0 flex-col gap-2\" data-limit-week data-at=\"limit-week\" data-at-open=\"usage-tab-limit\">\n\
-      <div class=\"relative flex h-7 w-full overflow-hidden rounded-md bg-base-200/70\">${GROUPS.map((g) => `<span class=\"h-full ${TONE[g]}\" style=\"width:${est[g].toFixed(2)}%\"></span>`).join('')}<span class=\"absolute inset-y-0 w-0.5 bg-base-content\" style=\"left:calc(${Math.min(100, pct)}% - 2px)\"></span></div>\n\
-      <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
-        <span><span class=\"font-medium tabular-nums\">${pc(pct)}</span> of the week used</span>\n\
-        ${known ? GROUPS.map((g) => `<span class=\"flex items-baseline gap-1.5\"><span class=\"self-center flex\">${dot(g)}</span>${NAMES[g]} <span class=\"font-medium tabular-nums\">≈ ${pc(est[g])}</span></span>`).join('') : ''}\n\
-        <span class=\"text-base-content/60\">${src(links.live, 'read ' + clock(at), 'The account snapshot the Lenovo writes')}${live ? ' · resets ' + esc(clock(live.resets)) : ''}${known && live && live.at - w.to > 36e5 ? ' · split counted to ' + esc(clock(w.to)) : ''}</span>\n\
-      </div></div>`;\n\
   }\n\
 \n\
   function html(r, o = {}) {\n\
@@ -88161,9 +88144,9 @@ window.FabNotes = {\n\
     const all = r.weeks.flatMap((w) => [w, ...w.rows]);\n\
     const chosen = all.find((x) => x.id === o.pick) || r.weeks[0];\n\
     const links = o.links || {};\n\
-    return `<div class=\"flex min-w-0 flex-col gap-4\">${week(r, o.live || null, links)}\n\
+    return `<div class=\"flex min-w-0 flex-col gap-4\">\n\
       <div class=\"grid min-w-0 gap-x-10 gap-y-5 @4xl:grid-cols-2\">\n\
-        <div class=\"@max-4xl:contents flex min-w-0 flex-col gap-5 self-start\">${sheet(chosen, links)}${rates(r)}</div>${list(r, chosen.id)}</div></div>`;\n\
+        <div class=\"@max-4xl:contents flex min-w-0 flex-col gap-5 self-start\">${rates(r)}${sheet(chosen, links)}</div>${list(r, chosen.id)}</div></div>`;\n\
   }\n\
 \n\
   window.LimitRates = { fold, html, priced };\n\
