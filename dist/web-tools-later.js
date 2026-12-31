@@ -78078,14 +78078,14 @@ window.ProgramTalk = {\n\
     const lens = vals.map(v => v.length).sort((a, b) => a - b), wide = lens[Math.min(lens.length - 1, Math.floor(.85 * lens.length))] || 0;\n\
     const num = c.num || (vals.length > 0 && vals.every(v => NUMBER.test(v)));\n\
     const list = vals.some(v => v.includes(';')) && vals.every(v => v.split(/;\\s*/).every(x => x.length <= 70));\n\
-    const need = Math.max(wide * .54, label(c).length * .43);\n\
+    const need = Math.max(wide * .54, label(c).length * .4);\n\
     const span = [1, 2, 3, 4, 5].find(n => TRACK * n + GAP * (n - 1) >= need) || 6;\n\
     return { num, list, long: list || (!num && wide > 60), often: vals.length >= read / 2, span: SPANS[span - 1] };\n\
   };\n\
 \n\
  \n\
 \n\
-  const MONEY = /(^|[_\\s])(amount|amt|cost|dollars?|total|price|balance|paid|revenue|expenditures?)$/i;\n\
+  const MONEY = /(^|[_\\s])(amount|amt|cost|dollars?|total|price|balance|paid|revenue|expenditures?)$|^cost[_\\s]of[_\\s]/i;\n\
   const shownText = (c, v) => {\n\
     const text = asText(v), n = Number(text);\n\
     return c.num && MONEY.test(c.field) && text.trim() && Number.isFinite(n) && (n === 0 || Math.abs(n) >= 1)\n\
@@ -88686,6 +88686,7 @@ window.StageTransform = {\n\
       }\n\
 \n\
  \n\
+      keptRows = PivotFields.keep(pv, rows);\n\
       renderHeaderActions();\n\
       applyLayout();\n\
 \n\
