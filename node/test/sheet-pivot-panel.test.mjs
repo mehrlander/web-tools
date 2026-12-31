@@ -255,9 +255,9 @@ test('its rows open over the sheet with what is not carried over listed, and clo
     assert.match(text(over().querySelector('[data-explore-left]')), /^Not carried over ?Agency row field, not a column of the source/);
     assert.equal(over().querySelectorAll('[data-pill-drag="f0"][data-pill-from="rows"]').length, 1, 'the row field the source has');
     fire(over().querySelector('[aria-label="Close the pivot"]'), 'click');
-    assert.equal(over().querySelector('[data-pill-from="rows"]'), null);
+    assert.ok(over().querySelector('[data-pane="pivot"]').classList.contains('hidden'), 'closed, the pane is gone');
     fire(over().querySelector('[data-explore-reset]'), 'click');
-    assert.ok(over().querySelector('[data-pill-from="rows"]'), 'the workbook\'s fields again');
+    assert.ok(!over().querySelector('[data-pane="pivot"]').classList.contains('hidden'), 'the workbook\'s fields again');
     fire(document, 'keydown', 'KeyboardEvent', { key: 'Escape' });
     assert.equal(over(), null);
     assert.equal(panel().hidden, false);

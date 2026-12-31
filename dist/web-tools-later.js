@@ -53388,7 +53388,7 @@ window.FabTraffic = {\n\
       const was = rows[i];\n\
       const read = window.recordDeck.gridRecords(table);\n\
       ({ comps, rows } = read);\n\
-      plan = window.recordDeck.plan(rows, read.columns, { layout: window.__rl ?? 'C', ...o });\n\
+      plan = window.recordDeck.plan(rows, read.columns, o);\n\
       i = Math.max(0, rows.indexOf(was));\n\
       span();\n\
       if (strip) strip.mount(); else strip = window.linkedSwiper.attach({\n\
@@ -77970,9 +77970,6 @@ window.ProgramTalk = {\n\
   const isEmpty = (v) => v == null || (typeof v === 'string' && v.trim() === '');\n\
 \n\
 \n\
- \n\
-\n\
-\n\
 \n\
   const asText = (v) => {\n\
     if (v == null) return '';\n\
@@ -78066,146 +78063,58 @@ window.ProgramTalk = {\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
+ \n\
+  const TRACK = 2.5, GAP = .75;\n\
+  const SPANS = ['col-span-1', 'col-span-2', 'col-span-3', 'col-span-4', 'col-span-5', 'col-span-5 @min-[27rem]:col-span-8'];\n\
+  const NUMBER = /^[-+$(]*[\\d,]*\\.?\\d+[%)]?$/;\n\
+  const label = (c) => String(c.title ?? c.field).replace(/_+/g, ' ');\n\
+  const shape = (rows, c) => {\n\
+    const step = Math.ceil(rows.length / SAMPLE) || 1;\n\
+    const vals = [];\n\
+    let read = 0;\n\
+    for (let i = 0; i < rows.length; i += step) { read++; const v = asText(rows[i]?.[c.field]).trim(); if (v) vals.push(v); }\n\
+    const lens = vals.map(v => v.length).sort((a, b) => a - b), wide = lens[Math.min(lens.length - 1, Math.floor(.85 * lens.length))] || 0;\n\
+    const num = c.num || (vals.length > 0 && vals.every(v => NUMBER.test(v)));\n\
+    const list = vals.some(v => v.includes(';')) && vals.every(v => v.split(/;\\s*/).every(x => x.length <= 70));\n\
+    const need = Math.max(wide * .54, label(c).length * .43);\n\
+    const span = [1, 2, 3, 4, 5].find(n => TRACK * n + GAP * (n - 1) >= need) || 6;\n\
+    return { num, list, long: list || (!num && wide > 60), often: vals.length >= read / 2, span: SPANS[span - 1] };\n\
+  };\n\
 \n\
  \n\
 \n\
-  const fieldRow = (col, value, describe) => {\n\
-    const text = asText(value);\n\
-    const note = describe ? describe(col.field) : null;\n\
-    const dt = h('dt', { class: 'min-w-0 break-words text-[11px] uppercase tracking-wider text-base-content/40' },\n\
-      h('span', { text: col.title ?? col.field }),\n\
-      note ? h('span', { class: 'mt-0.5 block normal-case tracking-normal text-base-content/70', text: note }) : null);\n\
+  const MONEY = /(^|[_\\s])(amount|amt|cost|dollars?|total|price|balance|paid|revenue|expenditures?)$/i;\n\
+  const shownText = (c, v) => {\n\
+    const text = asText(v), n = Number(text);\n\
+    return c.num && MONEY.test(c.field) && text.trim() && Number.isFinite(n) && (n === 0 || Math.abs(n) >= 1)\n\
+      ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : text;\n\
+  };\n\
+\n\
+ \n\
+  const LABEL = 'min-w-0 break-words text-[13px] leading-5 font-medium text-base-content/75';\n\
+  const VALUE = 'min-w-0 break-words text-base leading-6';\n\
+  const field = (c, value, describe) => {\n\
+    const text = asText(value), note = describe ? describe(c.field) : null, whole = c.long || note;\n\
+    const dt = h('dt', { class: LABEL }, h('span', { text: label(c) }),\n\
+      note ? h('span', { class: 'block font-normal text-base-content/70', text: note }) : null);\n\
 \n\
     const link = /^https?:\\/\\/\\S+$/.test(text)\n\
       ? h('a', { class: 'link link-primary', href: text, target: '_blank', rel: 'noopener', text: text.replace(/^https?:\\/\\//, '') }) : null;\n\
-    const dd = h('dd', {\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-      class: 'min-w-0 break-words text-[15px] leading-snug '\n\
-        + (col.num ? 'font-mono tabular-nums' : ''),\n\
-      text: link ? null : text || '—',\n\
-    }, link);\n\
-    if (text && !link) wireCopy(dd, text);\n\
-    return h('div', { class: 'grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]' },\n\
-      dt, dd);\n\
+    const items = c.list && text ? h('ul', { class: 'grid gap-x-4 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]' },\n\
+      ...text.split(/;\\s*/).filter(Boolean).map(x => {\n\
+        const at = x.lastIndexOf('/') + 1;\n\
+        return h('li', { class: 'min-w-0 break-words' }, at ? h('span', { class: 'text-base-content/60', text: x.slice(0, at) }) : null, h('span', { text: x.slice(at) }));\n\
+      })) : null;\n\
+    const dd = h('dd', { class: `${VALUE} ${c.num ? 'tabular-nums' : ''} ${whole ? '' : 'line-clamp-2'}`, text: link || items ? null : shownText(c, value) || '–' }, link, items);\n\
+    if (text && !link) {\n\
+      wireCopy(dd, text);\n\
+      dd.addEventListener('click', () => dd.classList.remove('line-clamp-2'));\n\
+    }\n\
+    return h('div', { class: `min-w-0 ${whole ? '' : c.span}` }, dt, dd);\n\
   };\n\
 \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-  const NAMELY = /(^|[_\\s])(title|name|label|subject|heading)$/i, CODELY = /(^|[_\\s])(id|key|code|number|no|slug|ref)$/i;\n\
-  function shape(rows, columns, titleField) {\n\
-    const some = rows.length > SAMPLE ? rows.filter((_, i) => i % Math.ceil(rows.length / SAMPLE) === 0) : rows;\n\
-    const n = some.length || 1;\n\
-    const cols = columns.map((c) => {\n\
-      const all = some.map((r) => asText(r?.[c.field]).trim()), vals = all.filter(Boolean);\n\
-      const lens = vals.map((v) => v.length).sort((a, b) => a - b), at = (q) => lens[Math.min(lens.length - 1, Math.floor(q * lens.length))] || 0;\n\
-      return { ...c, num: vals.length > 0 && vals.every((v) => /^[-+$(]*[\\d,]*\\.?\\d+[%)]?$/.test(v)), all, many: vals.some((v) => /;/.test(v)) && vals.every((v) => v.split(/;\\s*/).every((x) => x.length <= 70)), fill: vals.length / n, distinct: new Set(vals).size, vals: vals.length, mid: at(.5), wide: at(.85) };\n\
-    });\n\
-    const unique = (c) => c.vals > 1 && c.distinct >= c.vals * .95;\n\
-    const fold = (v) => v.toLowerCase().replace(/[^a-z0-9]+/g, '');\n\
-    const named = cols.find((c) => c.field === titleField)\n\
-      || cols.filter((c) => !c.num && c.fill > .8 && c.mid && c.mid <= 80 && c.distinct > n / 3)\n\
-        .sort((a, b) => NAMELY.test(b.field) - NAMELY.test(a.field) || CODELY.test(a.field) - CODELY.test(b.field) || b.distinct - a.distinct)[0];\n\
-    const code = cols.find((c) => c !== named && CODELY.test(c.field) && unique(c) && c.wide <= 24 && c.fill > .8);\n\
-    const rest = cols.filter((c) => c !== named && c !== code && c.vals);\n\
-    const lists = rest.filter((c) => c.many), prose = rest.filter((c) => !c.num && !c.many && c.wide > 60);\n\
-    const cats = rest.filter((c) => !prose.includes(c) && !c.many && !c.num && c.wide <= 28 && c.distinct <= 24 && c.vals > c.distinct * 1.5 && !/^-?[\\d.,$%]+$/.test(c.all.find(Boolean)));\n\
- \n\
-    const holds = (a, b) => {\n\
-      if (a.distinct < 2 || a.distinct >= b.distinct || b.vals < b.distinct * 1.5) return false;\n\
-      const up = new Map(); return b.all.every((v, i) => { if (!v) return true; if (!up.has(v)) up.set(v, a.all[i]); return up.get(v) === a.all[i] && !!a.all[i]; });\n\
-    };\n\
-    let path = [];\n\
-    for (const top of cats) {\n\
-      const line = [top];\n\
-      for (;;) { const next = cats.filter((c) => !line.includes(c) && holds(line.at(-1), c)).sort((x, y) => x.distinct - y.distinct)[0]; if (!next) break; line.push(next); }\n\
-      if (line.length > path.length) path = line;\n\
-    }\n\
-    if (path.length < 2) path = [];\n\
-    const tags = cats.filter((c) => !path.includes(c)), facts = rest.filter((c) => !prose.includes(c) && !c.many && !cats.includes(c));\n\
-    return { name: named?.field, code: code?.field, path, tags, facts, prose, lists, cols };\n\
-  }\n\
-\n\
- \n\
-  const say = (t) => String(t).replace(/_+/g, ' ').trim();\n\
-  const MONEY = /amount|cost|value|dollar|total|price|balance|spend|paid|budget|revenue/i;\n\
-  const figure = (c, v) => { const t = asText(v), x = Number(t.replace(/[$,]/g, '')); return c.num && t && Number.isFinite(x) && MONEY.test(c.field) && !CODELY.test(c.field) ? x.toLocaleString(undefined, { maximumFractionDigits: 2 }) : t; };\n\
-\n\
-  const words = (c) => c.field.toLowerCase().split(/[_\\s-]+/).filter(Boolean);\n\
-  function families(list) {\n\
-    const out = [];\n\
-    for (let i = 0; i < list.length;) {\n\
-      let best = null;\n\
-      for (const end of [0, -1]) {\n\
-        const stem = words(list[i]).at(end); let j = i + 1;\n\
-        while (j < list.length && words(list[j]).at(end) === stem) j++;\n\
-        if (j - i > 1 && stem.length > 2 && (!best || j - i > best.n)) best = { stem, end, n: j - i };\n\
-      }\n\
-      const n = best ? best.n : 1, set = list.slice(i, i + n);\n\
-      out.push(best ? { stem: best.stem, cols: set, sub: (c) => { const w = words(c); return (best.end ? w.slice(0, -1) : w.slice(1)).join(' '); } } : { cols: set });\n\
-      i += n;\n\
-    }\n\
-    return out;\n\
-  }\n\
-  const LAB = 'text-[13px] leading-5 font-medium text-base-content/75', VAL = 'text-base leading-6 text-base-content break-words min-w-0';\n\
-  const valueOf = (c, v, cls = '') => {\n\
-    const text = figure(c, v);\n\
-    if (/^https?:\\/\\/\\S+$/.test(text)) return h('a', { class: `link link-primary ${VAL} ${cls}`, href: text, target: '_blank', rel: 'noopener', text: text.replace(/^https?:\\/\\//, '') });\n\
-    const el = h('dd', { class: `${VAL} ${c.num ? 'tabular-nums' : ''} ${cls}`, text: text || '–' }); wireCopy(el, text); return el;\n\
-  };\n\
-  const YES = /^(yes|true|y)$/i, NO = /^(no|false|n)$/i;\n\
-  function sketch(slide, row, i, o, kind) {\n\
-    const S = o.shape, v = (c) => row?.[c.field], has = (c) => !isEmpty(v(c));\n\
-    const cols = o.columns.map((c) => S.cols.find((x) => x.field === c.field)).filter(Boolean);\n\
-    const col = (f) => cols.find((c) => c.field === f);\n\
-    const rem = (n) => 2.5 * n + .75 * (n - 1);\n\
-    const span = (c) => [1, 2, 3, 4, 5, 6].find((n) => rem(n) >= Math.max(c.wide * .54, say(c.title).length * .43)) || 6;\n\
-    const cell = (c) => h('div', { class: 'min-w-0', style: `grid-column: span ${span(c)}` }, h('dt', { class: LAB + ' truncate', text: say(c.title) }), valueOf(c, v(c), 'line-clamp-2'));\n\
-    const items = (c) => h('div', { class: 'min-w-0' }, h('dt', { class: LAB, text: say(c.title) }), h('dd', { class: 'min-w-0' }, h('ul', { class: 'grid gap-x-4 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]' },\n\
-      ...asText(v(c)).split(/;\\s*/).filter(Boolean).map((x) => { const cutAt = x.lastIndexOf('/') + 1; return h('li', { class: 'text-base leading-6 break-words min-w-0' }, cutAt ? h('span', { class: 'text-base-content/60', text: x.slice(0, cutAt) }) : null, h('span', { text: x.slice(cutAt) })); }))));\n\
-    const block = (c) => S.lists.includes(c) ? items(c) : h('div', { class: 'min-w-0' }, h('dt', { class: LAB, text: say(c.title) }), valueOf(c, v(c)));\n\
-    const grid = (list) => list.length ? h('dl', { class: 'grid gap-x-3 gap-y-3 grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]' }, ...list.map(cell)) : null;\n\
-    const proseGrid = (list) => list.length ? h('dl', { class: 'grid gap-x-8 gap-y-4 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]' }, ...list.map(block)) : null;\n\
-    const none = (list) => { const e = list.filter((c) => !has(c)); return e.length ? h('p', { class: 'text-sm text-base-content/70 break-words' }, h('span', { class: 'font-medium', text: 'Blank ' }), e.map((c) => say(c.title)).join(', ')) : null; };\n\
-    const keep = (c) => has(c) || c.fill >= .5;\n\
-    let parts;\n\
-    if (kind === 'A') parts = [h('dl', { class: 'flex flex-col divide-y divide-base-200 -my-1.5' }, ...cols.filter(has).map((c) => h('div', { class: 'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-1.5' }, h('dt', { class: 'text-sm leading-6 font-semibold text-base-content/80 break-words', text: say(c.title) }), valueOf(c, v(c))))), none(cols)];\n\
-    else if (kind === 'B') { const long = cols.filter((c) => S.prose.includes(c) || S.lists.includes(c)), short = cols.filter((c) => !long.includes(c)); parts = [grid(short.filter(keep)), proseGrid(long.filter(has)), none([...short.filter((c) => !keep(c)), ...long])]; }\n\
-    else {\n\
-      const name = col(S.name), code = S.code && col(S.code), fold = (x) => asText(x).toLowerCase().replace(/[^a-z0-9]+/g, '');\n\
-      const repeats = (c) => name && has(c) && fold(v(c)) === fold(v(name));\n\
-      const path = kind === 'D' ? S.path : [], tags = [...S.path.filter((c) => !path.includes(c)), ...S.tags];\n\
-      const flag = (c) => { const x = asText(v(c)).trim(); return YES.test(x) ? 1 : NO.test(x) ? -1 : 0; };\n\
-      const chip = (c) => { const f = flag(c); return f ? h('span', { class: `inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm ${f > 0 ? 'border-primary/50 bg-primary/15 font-medium' : 'border-base-300 text-base-content/70'}` }, h('i', { class: `ph ${f > 0 ? 'ph-check' : 'ph-x'}` }), say(c.title))\n\
-        : h('span', { class: 'inline-flex items-baseline gap-1.5 rounded-full border border-base-300 bg-base-200/70 px-2.5 py-0.5 text-sm min-w-0' }, kind === 'D' ? null : h('span', { class: 'text-base-content/75', text: say(c.title) }), h('span', { class: 'font-semibold truncate', text: asText(v(c)) })); };\n\
-      const kin = families(cols.filter((c) => !S.prose.includes(c) && !S.lists.includes(c) && c !== name)).filter((g) => g.stem);\n\
-      const inKin = new Set(kin.flatMap((g) => g.cols));\n\
-      const line = h('div', { class: 'flex flex-wrap items-center gap-1.5' },\n\
-        path.some(has) ? h('span', { class: 'flex flex-wrap items-center gap-1 text-base font-semibold mr-1' }, ...path.filter(has).flatMap((c, k) => [k ? h('i', { class: 'ph ph-caret-right text-sm opacity-60' }) : null, h('span', { text: asText(v(c)) })])) : null,\n\
-        code && has(code) && !repeats(code) ? h('span', { class: 'font-mono text-sm rounded bg-base-200 px-1.5 py-0.5', text: asText(v(code)) }) : null,\n\
-        ...tags.filter(has).filter((c) => !repeats(c) && !inKin.has(c)).map(chip));\n\
-      const family = (g) => { const live = g.cols.filter(has).sort((a, b) => !g.sub(b) - !g.sub(a)); if (!live.length) return null;\n\
-        const nums = live.every((c) => c.num && MONEY.test(c.field));\n\
-        return h('div', { class: 'min-w-0' }, h('dt', { class: LAB, text: g.stem }), nums\n\
-          ? h('dd', { class: 'flex flex-wrap gap-x-5 gap-y-1' }, ...live.map((c) => { const z = !Number(asText(v(c))); return h('span', { class: `inline-flex items-baseline gap-1.5 text-base leading-6 tabular-nums ${z ? 'text-base-content/60' : 'font-semibold'}` }, h('span', { class: 'text-[13px] font-normal text-base-content/75', text: g.sub(c) }), h('span', { text: figure(c, v(c)) })); }))\n\
-          : h('dd', { class: 'flex flex-wrap items-baseline gap-x-4' }, ...live.map((c) => h('span', { class: 'inline-flex items-baseline gap-1.5 min-w-0 text-base leading-6' }, g.sub(c) ? h('span', { class: 'text-[13px] text-base-content/75 shrink-0', text: g.sub(c) }) : null, h('span', { class: `min-w-0 break-words ${g.sub(c) ? '' : 'font-semibold'}`, text: asText(v(c)) }))))); };\n\
-      const facts = S.facts.filter((c) => !repeats(c) && !inKin.has(c)), lead = [...S.prose, ...S.lists].filter(has);\n\
-      const long = name && asText(v(name)).length > 34;\n\
-      parts = [long ? h('h3', { class: 'text-lg leading-6 font-semibold break-words @min-[40rem]:hidden', text: asText(v(name)) }) : null, line.childNodes.length ? line : null, kin.length ? h('dl', { class: 'grid gap-x-8 gap-y-3 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]' }, ...kin.map(family)) : null, grid(facts.filter(keep)), proseGrid(lead), none(cols.filter((c) => inKin.has(c) || !(facts.includes(c) && keep(c))))];\n\
-    }\n\
-    slide.replaceChildren(h('div', { class: '@container' }, h('div', { class: 'flex flex-col gap-4' }, ...parts.filter(Boolean))));\n\
-  }\n\
-\n\
 \n\
 \n\
  \n\
@@ -78215,33 +78124,28 @@ window.ProgramTalk = {\n\
 \n\
 \n\
  \n\
+\n\
  \n\
+\n\
   const renderRecord = (slide, row, i, o, { headline = true } = {}) => {\n\
-    if (o.shape) return sketch(slide, row, i, o, o.layout);\n\
-    const columns = o.columns;\n\
-    const filled = [], empty = [], named = headline ? headField(row, o.titleFields) : null;\n\
+    const named = headline ? headField(row, o.titleFields) : null;\n\
+    const has = (c) => !isEmpty(row?.[c.field]), cells = [], blocks = [], empty = [];\n\
 \n\
-    for (const c of columns) {\n\
+    for (const c of o.columns) {\n\
       if (c.field === named) continue;\n\
-      (isEmpty(row?.[c.field]) ? empty : filled).push(c);\n\
+      const whole = c.long || o.describe?.(c.field);\n\
+      if (whole ? has(c) : has(c) || c.often) (whole ? blocks : cells).push(field(c, row?.[c.field], o.describe));\n\
+      else empty.push(label(c));\n\
     }\n\
-\n\
     const note = named && o.describe ? o.describe(named) : null;\n\
-    const list = h('dl', { class: '' },\n\
-      ...filled.map(c => fieldRow(c, row?.[c.field], o.describe)));\n\
-\n\
-    const head = !headline ? null : h('div', { class: 'pb-3' },\n\
-      named\n\
-        ? h('p', { class: 'text-[11px] uppercase tracking-wider text-base-content/60', text: columns.find(c => c.field === named)?.title }) : null,\n\
-      h('h2', { class: 'break-words text-lg font-semibold leading-snug',\n\
-                text: headlineOf(row, o.titleFields, i) }),\n\
-      note ? h('p', { class: 'mt-0.5 text-[11px] text-base-content/70', text: note }) : null);\n\
-\n\
-    slide.replaceChildren(...[head, list].filter(Boolean));\n\
-\n\
-    if (!empty.length) return;\n\
-    slide.append(h('p', { class: 'mt-3 break-words text-sm text-base-content/70',\n\
-      text: 'Empty: ' + empty.map(c => c.title || c.field).join(', ') }));\n\
+    const head = !headline ? null : h('div', {},\n\
+      named ? h('p', { class: LABEL, text: o.columns.find(c => c.field === named)?.title }) : null,\n\
+      h('h2', { class: 'break-words text-lg font-semibold leading-snug', text: headlineOf(row, o.titleFields, i) }),\n\
+      note ? h('p', { class: 'mt-0.5 text-[13px] text-base-content/70', text: note }) : null);\n\
+    slide.replaceChildren(h('div', { class: '@container' }, h('div', { class: 'flex flex-col gap-4' }, head,\n\
+      cells.length ? h('dl', { class: 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]' }, cells) : null,\n\
+      blocks.length ? h('dl', { class: 'grid gap-x-8 gap-y-4 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]' }, blocks) : null,\n\
+      empty.length ? h('p', { class: 'break-words text-sm text-base-content/70', text: 'Blank: ' + empty.join(', ') }) : null)));\n\
   };\n\
 \n\
 \n\
@@ -78250,9 +78154,7 @@ window.ProgramTalk = {\n\
     const columns = (given && given.length ? given : deriveColumns(rows))\n\
       .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
     const titleFields = o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)];\n\
-    const S = o.layout ? shape(rows, columns, o.titleField) : null;\n\
-    if (S?.name && /[CD]/.test(o.layout)) titleFields.splice(0, titleFields.length, S.name);\n\
-    return { shape: S, layout: o.layout, columns, titleFields, describe: o.describe, name: (row, i) => headlineOf(row, titleFields, i) };\n\
+    return { columns: columns.map(c => ({ ...c, ...shape(rows, c) })), titleFields, describe: o.describe, name: (row, i) => headlineOf(row, titleFields, i) };\n\
   }\n\
 \n\
   function open(o = {}) {\n\
@@ -87840,27 +87742,15 @@ window.StageTransform = {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
  \n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -87869,7 +87759,6 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -87898,15 +87787,11 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
+ \n\
   const NARROW_PX = 560;\n\
   const ROLE = { rows: 'Rows', cols: 'Across', value: 'Value', filters: 'Filter' };\n\
   const ROLE_ICON = { rows: 'ph-rows', cols: 'ph-columns', value: 'ph-sigma', filters: 'ph-funnel' };\n\
@@ -87960,10 +87845,6 @@ window.StageTransform = {\n\
       n.rows = n.rows.filter(x => x !== field);\n\
       n.cols = n.cols.filter(x => x !== field);\n\
       if (n.value === field) n.value = null;\n\
-      if (!n.rows.includes(field) && !n.cols.includes(field) && n.value !== field && !n.filters.includes(field)) {\n\
-        delete n.excluded[field];\n\
-        delete n.ranges[field];\n\
-      }\n\
       return n;\n\
     },\n\
  \n\
@@ -88065,11 +87946,7 @@ window.StageTransform = {\n\
     mount(container, { rows = [], columns = null, name = 'data.csv', opts = {} } = {}) {\n\
       const profile = window.TableStats.profile(rows, { ...opts, columns });\n\
       const columnTitle = field => profile.columns.find(c => c.name === field)?.title ?? field;\n\
-      let activeView = 'data';\n\
       let hideEmptyCols = false;\n\
-      let colSearch = '';\n\
-      let colSort = 'index';\n\
-      let colTypeFilter = 'all';\n\
       let selectedColName = profile.columns[0]?.name || null;\n\
 \n\
  \n\
@@ -88078,9 +87955,9 @@ window.StageTransform = {\n\
 \n\
 \n\
       const header = h('div', { class: 'shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-base-300 bg-base-200/60 select-none' });\n\
-      const navGroup = h('div', { role: 'tablist', class: 'tabs tabs-box tabs-xs' });\n\
-      const actionGroup = h('div', { class: 'flex items-center gap-1' });\n\
-      header.append(navGroup, actionGroup);\n\
+      const colStrip = h('div', { class: 'flex-1 min-w-0 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] -my-1 py-1', 'data-pane': 'strip' });\n\
+      const actionGroup = h('div', { class: 'shrink-0 flex items-center gap-1' });\n\
+      header.append(colStrip, actionGroup);\n\
       root.append(header);\n\
 \n\
 \n\
@@ -88088,80 +87965,9 @@ window.StageTransform = {\n\
       root.append(stage);\n\
 \n\
       const dataStage = h('div', { class: 'absolute inset-0 flex flex-col' });\n\
-      const columnsStage = h('div', { class: 'absolute inset-0 flex flex-col overflow-hidden hidden' });\n\
-      const pivotStage = h('div', { class: 'absolute inset-0 flex flex-col overflow-hidden hidden' });\n\
-      stage.append(dataStage, columnsStage, pivotStage);\n\
+      stage.append(dataStage);\n\
 \n\
- \n\
-      const tabData = h('button', {\n\
-        role: 'tab',\n\
-        type: 'button',\n\
-        class: 'tab tab-active gap-1.5 font-medium',\n\
-        onClick: () => setView('data'),\n\
-      }, h('i', { class: 'ph ph-table text-xs' }),\n\
-         h('span', { text: 'Data' }),\n\
-         h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.rowCount.toLocaleString()})` }));\n\
-\n\
-\n\
- \n\
-      const seq = ++mountSeq;\n\
-      const tabScope = `tabx-${seq}-tab`, colScope = `tabx-${seq}-col`;\n\
-      const dockBtn = h('button', {\n\
-        type: 'button',\n\
-        class: 'btn btn-ghost btn-xs btn-square -mr-1.5 size-5 min-h-5 text-base-content/60 hover:text-primary cursor-pointer',\n\
-        'aria-label': 'Dock Columns beside the table',\n\
-        'data-title-tip': 'Dock beside the table',\n\
-        onClick: (e) => { e.stopPropagation(); dockColumns(true); },\n\
-      }, h('i', { class: 'ph ph-sidebar-simple text-xs' }));\n\
-      const tabCols = h('div', {\n\
-        role: 'tab',\n\
-        tabindex: '0',\n\
-        class: 'tab gap-1.5 font-medium select-none',\n\
-        'data-pill-drag': 'columns', 'data-pill-from': 'tabs', 'data-pill-scope': tabScope,\n\
-        onClick: () => setView('columns'),\n\
-        onKeydown: (e) => { if (e.target === tabCols && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setView('columns'); } },\n\
-      }, h('i', { class: 'ph ph-columns text-xs' }),\n\
-         h('span', { text: 'Columns' }),\n\
-         h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.colCount})` }),\n\
-         dockBtn);\n\
-\n\
-      const tabPivot = h('button', {\n\
-        role: 'tab',\n\
-        type: 'button',\n\
-        class: 'tab gap-1.5 font-medium',\n\
-        onClick: () => setView('pivot'),\n\
-      }, h('i', { class: 'ph ph-square-split-horizontal text-xs' }),\n\
-         h('span', { text: 'Pivot' }));\n\
-\n\
-      navGroup.append(tabData, tabCols, tabPivot);\n\
- \n\
-      navGroup.classList.add('hidden');\n\
-      const colStrip = h('div', { class: 'flex-1 min-w-0 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] -my-1 py-1', 'data-pane': 'strip' });\n\
-      header.prepend(colStrip);\n\
- \n\
-      navGroup.setAttribute('data-pill-zone', 'tabs');\n\
-      navGroup.setAttribute('data-pill-scope', tabScope);\n\
-      navGroup.classList.add('data-[pill-armed]:outline-2', 'data-[pill-armed]:outline-dashed', 'data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)]', 'data-[pill-over]:outline-solid', 'data-[pill-over]:outline-[var(--color-primary)]');\n\
-\n\
-      function setView(view) {\n\
-        activeView = view;\n\
-\n\
-        tabData.classList.toggle('tab-active', view === 'data');\n\
-        tabCols.classList.toggle('tab-active', view === 'columns');\n\
-        tabPivot.classList.toggle('tab-active', view === 'pivot');\n\
-\n\
-        dataStage.classList.toggle('hidden', view !== 'data');\n\
-        columnsStage.classList.toggle('hidden', view !== 'columns');\n\
-        pivotStage.classList.toggle('hidden', view !== 'pivot');\n\
-\n\
-        dockBtn.classList.toggle('hidden', narrow || view !== 'columns');\n\
-        renderHeaderActions();\n\
-        if (view === 'columns') renderColumnsView();\n\
-        else if (view === 'pivot') renderPivotView();\n\
-        else if (view === 'data' && tabulatorInstance) {\n\
-          requestAnimationFrame(() => tabulatorInstance?.redraw(true));\n\
-        }\n\
-      }\n\
+      const colScope = `tabx-${++mountSeq}-col`;\n\
 \n\
 \n\
  \n\
@@ -88177,11 +87983,9 @@ window.StageTransform = {\n\
       const tableWrap = h('div', { class: 'flex-1 min-w-0 min-h-0' });\n\
       const tableTarget = h('div', { class: 'h-full w-full' });\n\
       tableWrap.append(tableTarget);\n\
-      const dockZone = h('div', { class: `${EDGE} inset-y-0 left-0 w-28 flex-col`, 'data-pill-zone': 'dock', 'data-pill-scope': tabScope },\n\
-        h('i', { class: 'ph ph-sidebar-simple text-xl' }), h('span', { text: 'Dock' }));\n\
       const openZone = h('div', { class: `${EDGE} inset-x-0 bottom-0 h-16`, 'data-pill-zone': 'open', 'data-pill-scope': colScope },\n\
         h('i', { class: 'ph ph-rows text-xl' }), h('span', { text: 'Pivot by this' }));\n\
-      mainRow.append(tableWrap, dockZone, openZone);\n\
+      mainRow.append(tableWrap, openZone);\n\
       const pivotSplit = h('div', { class: 'hidden shrink-0' });\n\
       const pivotHandle = h('div', { class: 'w-full h-2' });\n\
       pivotSplit.append(pivotHandle);\n\
@@ -88264,7 +88068,6 @@ window.StageTransform = {\n\
         if (pivotOpen()) renderPivotPane();\n\
       }\n\
       function filterByColumnValue(colName, value) {\n\
-        setView('data');\n\
         setFilters(PivotFields.setOnly(PivotFields.unfilter(pv, colName), colName, [value]));\n\
       }\n\
 \n\
@@ -88296,7 +88099,12 @@ window.StageTransform = {\n\
           class: 'shrink-0 flex items-center gap-1 rounded-full bg-primary/15 text-primary px-2 py-0.5 pointer-coarse:py-1 text-xs tabular-nums cursor-pointer hover:bg-primary/25',\n\
           onClick: () => { setFilters(PivotFields.unfilter(pv)); closeColCard(); if (docked()) renderSide(); },\n\
         }, `${keptRows.length.toLocaleString()}/${rows.length.toLocaleString()}`, h('i', { class: 'ph ph-x' })));\n\
-        else if (activeView !== 'data' || !rowOpen()) actionGroup.append(btnRecords);\n\
+        else if (!rowOpen()) actionGroup.append(btnRecords);\n\
+\n\
+        if (!narrow && !docked()) actionGroup.append(h('button', {\n\
+          type: 'button', class: 'btn btn-xs btn-ghost btn-square cursor-pointer hover:text-primary',\n\
+          'aria-label': 'Columns as a list beside the table', 'data-title-tip': 'List beside the table', onClick: () => dockColumns(true),\n\
+        }, h('i', { class: 'ph ph-sidebar-simple text-sm' })));\n\
 \n\
  \n\
         const menuDetails = h('details', { class: 'dropdown dropdown-end', 'data-auto-close': '' });\n\
@@ -88402,320 +88210,30 @@ window.StageTransform = {\n\
       }\n\
 \n\
 \n\
-      function renderColumnsView() {\n\
-        columnsStage.replaceChildren();\n\
+      function histogram(st) {\n\
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');\n\
+        svg.setAttribute('viewBox', '0 0 200 48');\n\
+        svg.setAttribute('class', 'w-full h-10 block');\n\
 \n\
- \n\
+        const binW = 18;\n\
+        const gap = 2;\n\
+        st.bins.forEach((b, i) => {\n\
+          const hVal = Math.max(2, Math.round(b.pct * 40));\n\
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');\n\
+          rect.setAttribute('x', String(i * (binW + gap)));\n\
+          rect.setAttribute('y', String(44 - hVal));\n\
+          rect.setAttribute('width', String(binW));\n\
+          rect.setAttribute('height', String(hVal));\n\
+          rect.setAttribute('rx', '1');\n\
+          rect.setAttribute('fill', 'currentColor');\n\
+          rect.setAttribute('class', b.count > 0 ? 'text-primary opacity-70 hover:opacity-100' : 'text-base-300 opacity-40');\n\
 \n\
-        const topBar = h('div', { class: 'shrink-0 flex flex-col gap-1.5 px-3 py-2 border-b border-base-300 bg-base-100 text-xs' });\n\
-\n\
-        const infoLine = h('div', { class: 'flex items-center gap-3' },\n\
-          h('div', { class: 'flex-1 min-w-0 font-mono text-base-content/70 truncate' },\n\
-            h('span', { class: 'font-semibold text-base-content', text: `${profile.rowCount.toLocaleString()} rows` }),\n\
-            h('span', { class: 'opacity-40 mx-1.5', text: '·' }),\n\
-            h('span', { text: `${profile.colCount} columns` }),\n\
-            profile.typeCounts.empty ? h('span', { class: 'text-warning/80 ml-1', text: `(${profile.typeCounts.empty} empty)` }) : null,\n\
-            h('span', { class: 'opacity-40 mx-1.5', text: '·' }),\n\
-            h('span', { text: `${fmtPct(profile.fillRate)} filled` })\n\
-          )\n\
-        );\n\
-\n\
-        if (profile.colCount > 20) {\n\
-          infoLine.append(h('input', {\n\
-            type: 'search',\n\
-            placeholder: 'Column name',\n\
-            value: colSearch,\n\
-            class: 'input input-xs input-bordered w-28 sm:w-40 shrink-0 font-mono text-xs',\n\
-            onInput: (e) => { colSearch = e.target.value.toLowerCase(); updateSplitView(); },\n\
-          }));\n\
-        }\n\
-        topBar.append(infoLine);\n\
-\n\
-        function pillRow(label, options, current, pick) {\n\
-          const pills = options.map(o => h('button', {\n\
-            type: 'button',\n\
-            class: 'btn btn-xs rounded-full shrink-0 gap-1 font-mono font-normal text-xs',\n\
-            onClick: () => { pick(o.value); paint(o.value); updateSplitView(); },\n\
-          },\n\
-            h('span', { text: o.text }),\n\
-            o.count == null ? null : h('span', { class: 'opacity-60', text: String(o.count) })\n\
-          ));\n\
-          const paint = (value) => pills.forEach((b, i) => {\n\
-            const on = options[i].value === value;\n\
-            b.classList.toggle('btn-primary', on);\n\
-            b.classList.toggle('btn-ghost', !on);\n\
-            b.classList.toggle('bg-base-200', !on);\n\
-          });\n\
-          paint(current);\n\
-          return h('div', { class: 'flex items-center gap-1.5 overflow-x-auto' },\n\
-            h('span', { class: 'shrink-0 w-12 text-base-content/50', text: label }),\n\
-            ...pills\n\
-          );\n\
-        }\n\
-\n\
- \n\
-        const TYPES = [['categorical', 'Categorical'], ['text', 'Text'], ['numeric', 'Numeric'], ['temporal', 'Date/Year'], ['empty', 'Empty']]\n\
-          .filter(([k]) => profile.typeCounts[k]);\n\
-        if (TYPES.length > 1) {\n\
-          topBar.append(pillRow('Type',\n\
-            [{ value: 'all', text: 'All', count: profile.colCount },\n\
-             ...TYPES.map(([k, text]) => ({ value: k, text, count: profile.typeCounts[k] }))],\n\
-            colTypeFilter, v => { colTypeFilter = v; }));\n\
-        }\n\
-\n\
-\n\
-        topBar.append(pillRow('Order',\n\
-          [{ value: 'index', text: 'Original' }, { value: 'name', text: 'Name' },\n\
-           { value: 'missing', text: 'Filled' }, { value: 'cardinality', text: 'Distinct' }],\n\
-          colSort, v => { colSort = v; }));\n\
-\n\
-        columnsStage.append(topBar);\n\
-\n\
-\n\
-        const split = h('div', { class: 'flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden' });\n\
-        columnsStage.append(split);\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-        const listPane = h('div', { class: 'max-md:shrink-0 max-md:max-h-[45%] md:flex-1 min-h-0 overflow-y-auto bg-base-100 border-b md:border-b-0 md:border-r border-base-300' });\n\
- \n\
-        const detailPane = h('div', { class: 'max-md:flex-1 w-full md:w-80 lg:w-96 md:shrink-0 min-h-0 overflow-y-auto bg-base-200/40 p-3.5' });\n\
-        split.append(listPane, detailPane);\n\
-\n\
-        function updateSplitView() {\n\
-          listPane.replaceChildren();\n\
-\n\
-          let cols = profile.columns.slice();\n\
-          if (colTypeFilter !== 'all') cols = cols.filter(c => c.type === colTypeFilter);\n\
-          if (colSearch) cols = cols.filter(c => c.title.toLowerCase().includes(colSearch));\n\
-\n\
-          if (colSort === 'name') cols.sort((a, b) => a.title.localeCompare(b.title));\n\
-          else if (colSort === 'missing') cols.sort((a, b) => a.fillRate - b.fillRate || a.index - b.index);\n\
-          else if (colSort === 'cardinality') cols.sort((a, b) => b.distinctCount - a.distinctCount || a.index - b.index);\n\
-          else cols.sort((a, b) => a.index - b.index);\n\
-\n\
-          if (!cols.some(c => c.name === selectedColName)) {\n\
-            selectedColName = cols[0]?.name || null;\n\
-          }\n\
-\n\
-          if (!cols.length) {\n\
-            listPane.append(h('div', { class: 'p-8 text-center text-xs text-base-content/40 italic' }, 'No columns match this filter.'));\n\
-            detailPane.replaceChildren(h('div', { class: 'p-6 text-center text-xs text-base-content/40 italic' }, 'No column selected.'));\n\
-            return;\n\
-          }\n\
-\n\
-\n\
-\n\
- \n\
-          const tbl = h('table', { class: 'table table-xs table-pin-rows table-fixed w-full font-sans' });\n\
-          const thead = h('thead', {},\n\
-            h('tr', { class: 'bg-base-200 text-xs' },\n\
-              h('th', { class: 'hidden sm:table-cell w-8 text-base-content/40 font-mono text-[10px]' }, '#'),\n\
-              h('th', { class: 'w-28 sm:w-40' }, 'Column'),\n\
-              h('th', { class: 'hidden sm:table-cell w-32' }, 'Type'),\n\
-              h('th', { class: 'w-[4.5rem] sm:w-32' }, 'Filled'),\n\
-              h('th', { class: 'w-[4.5rem] sm:w-20 text-right' }, 'Distinct'),\n\
-              h('th', {}, 'Summary')\n\
-            )\n\
-          );\n\
-          tbl.append(thead);\n\
-\n\
-          const tbody = h('tbody', {});\n\
-          for (const col of cols) {\n\
-            const isSelected = col.name === selectedColName;\n\
-\n\
- \n\
-            let summaryNode;\n\
-            if (col.type === 'empty') {\n\
-              summaryNode = h('span', { class: 'opacity-40 italic text-xs' }, '100% blank');\n\
-            } else if (col.type === 'numeric' && col.numStats) {\n\
-              summaryNode = h('span', { class: 'block truncate font-mono text-xs text-base-content/70' },\n\
-                `${fmtNum(col.numStats.min)} · Med ${fmtNum(col.numStats.median)} · ${fmtNum(col.numStats.max)} (Sum: ${fmtNum(col.numStats.sum)})`\n\
-              );\n\
-            } else if (col.topValues.length) {\n\
- \n\
-\n\
- \n\
-\n\
-              const unique = col.distinctCount === col.filled;\n\
-              const chips = col.topValues.slice(0, 3).map(tv =>\n\
-                h('span', { class: 'inline-flex min-w-0 max-w-full sm:max-w-[16rem] rounded border border-base-300 bg-base-200 px-1.5 font-mono' },\n\
-                  h('span', { class: 'truncate', text: tv.value }),\n\
-                  unique ? null : h('span', { class: 'shrink-0 text-base-content/50', text: `: ${tv.count}` })\n\
-                )\n\
-              );\n\
-              summaryNode = h('div', { class: 'flex flex-wrap gap-1 max-h-[1.125rem] overflow-hidden text-xs' }, ...chips);\n\
-            } else {\n\
-              summaryNode = h('span', { class: 'font-mono text-xs text-base-content/50' }, `${col.filled} values`);\n\
-            }\n\
-\n\
-            const tr = h('tr', {\n\
-              class: `cursor-pointer transition-colors ${isSelected ? 'bg-primary/15 font-semibold text-primary' : 'hover:bg-base-200/50'}`,\n\
-              onClick: () => {\n\
-                selectedColName = col.name;\n\
-                updateSplitView();\n\
-              },\n\
-            },\n\
-              h('td', { class: 'hidden sm:table-cell font-mono text-[10px] opacity-50', text: String(col.index + 1) }),\n\
-              h('td', { class: 'font-mono text-xs font-semibold' },\n\
- \n\
-                h('div', { class: 'flex items-center gap-1 min-w-0' },\n\
-                  h('i', { class: `ph ${col.icon} sm:hidden shrink-0 ${col.color}` }),\n\
-                  h('span', { class: 'truncate', 'data-title-tip': col.title, text: col.title })\n\
-                )\n\
-              ),\n\
-              h('td', { class: 'hidden sm:table-cell' },\n\
-                h('span', { class: `badge badge-xs font-mono text-[10px] uppercase gap-1 ${col.color}` },\n\
-                  h('i', { class: `ph ${col.icon} text-[10px]` }),\n\
-                  h('span', { text: col.type })\n\
-                )\n\
-              ),\n\
-              h('td', {},\n\
-                h('div', { class: 'flex items-center gap-1.5 font-mono text-xs' },\n\
-                  h('div', { class: 'hidden sm:flex w-12 h-1.5 bg-base-300 rounded-full overflow-hidden shrink-0' },\n\
-                    h('div', { class: `h-full ${col.fillRate === 1 ? 'bg-success' : 'bg-primary'}`, style: `width: ${col.fillRate * 100}%` })\n\
-                  ),\n\
-                  h('span', { text: fmtPct(col.fillRate) }),\n\
-                  col.nulls > 0 ? h('span', { class: 'text-warning/80', text: `(${col.nulls})` }) : null\n\
-                )\n\
-              ),\n\
-              h('td', { class: 'text-right font-mono text-xs text-base-content/70', text: fmtDistinct(col) }),\n\
-              h('td', { class: 'align-middle' }, summaryNode)\n\
-            );\n\
-            tbody.append(tr);\n\
-          }\n\
-\n\
-          tbl.append(tbody);\n\
-          listPane.append(tbl);\n\
-\n\
-          renderInspector(cols.find(c => c.name === selectedColName) || cols[0]);\n\
-        }\n\
-\n\
- \n\
-        function renderInspector(col) {\n\
-          detailPane.replaceChildren();\n\
-          if (!col) return;\n\
-\n\
-          const panel = h('div', { class: 'flex flex-col gap-3 font-sans' });\n\
-\n\
-\n\
-          const hd = h('div', { class: 'flex items-start justify-between gap-2 pb-2 border-b border-base-300' },\n\
-            h('div', { class: 'min-w-0 flex-1' },\n\
-              h('div', { class: 'text-[10px] font-mono text-base-content/40', text: `Column #${col.index + 1}` }),\n\
-              h('h3', { class: 'font-mono text-sm font-bold truncate text-base-content', 'data-title-tip': col.title, text: col.title })\n\
-            ),\n\
-            h('span', { class: `badge badge-sm font-mono text-[10px] uppercase gap-1 shrink-0 ${col.color}` },\n\
-              h('i', { class: `ph ${col.icon}` }),\n\
-              h('span', { text: col.type })\n\
-            )\n\
-          );\n\
-          panel.append(hd);\n\
-\n\
- \n\
-          const qBox = h('div', { class: 'p-2 rounded bg-base-100 border border-base-300 text-xs font-mono flex flex-col gap-1' },\n\
-            h('div', { class: 'flex justify-between text-[11px] text-base-content/70' },\n\
-              h('span', { text: `${col.filled.toLocaleString()} filled (${fmtPct(col.fillRate)})` }),\n\
-              h('span', { class: col.nulls > 0 ? 'text-warning' : 'text-success', text: col.nulls > 0 ? `${col.nulls.toLocaleString()} null` : '0 null' })\n\
-            ),\n\
-            h('div', { class: 'w-full h-1.5 bg-base-300 rounded-full overflow-hidden flex' },\n\
-              h('div', { class: `h-full ${col.fillRate === 1 ? 'bg-success' : 'bg-primary'}`, style: `width: ${col.fillRate * 100}%` })\n\
-            )\n\
-          );\n\
-          panel.append(qBox);\n\
-\n\
- \n\
-          if (col.type === 'numeric' && col.numStats) {\n\
-            const st = col.numStats;\n\
-\n\
-\n\
-            const numGrid = h('div', { class: 'grid grid-cols-2 gap-1.5 text-xs font-mono p-2 rounded bg-base-100 border border-base-300' },\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Minimum'), h('span', { class: 'font-semibold', text: fmtNum(st.min) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Maximum'), h('span', { class: 'font-semibold', text: fmtNum(st.max) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Median'), h('span', { class: 'font-semibold', text: fmtNum(st.median) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Mean'), h('span', { class: 'font-semibold', text: fmtNum(st.mean) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Total Sum'), h('span', { class: 'font-semibold text-primary', text: fmtNum(st.sum) })),\n\
-              h('div', {}, h('span', { class: 'text-base-content/50 block text-[10px]' }, 'Zeros / Negatives'), h('span', { text: `${st.zeros} / ${st.negatives}` }))\n\
-            );\n\
-            panel.append(numGrid);\n\
-\n\
-\n\
-            const histHeader = h('div', { class: 'text-[11px] font-mono text-base-content/70 mt-1' }, 'Distribution (10 bins):');\n\
-            panel.append(histHeader);\n\
-\n\
-            const histWrap = h('div', { class: 'p-2 rounded bg-base-100 border border-base-300', 'data-diagram': 'viewer-tabular-histogram' });\n\
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');\n\
-            svg.setAttribute('viewBox', '0 0 200 48');\n\
-            svg.setAttribute('class', 'w-full h-12 block');\n\
-\n\
-            const binW = 18;\n\
-            const gap = 2;\n\
-            st.bins.forEach((b, i) => {\n\
-              const hVal = Math.max(2, Math.round(b.pct * 40));\n\
-              const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');\n\
-              rect.setAttribute('x', String(i * (binW + gap)));\n\
-              rect.setAttribute('y', String(44 - hVal));\n\
-              rect.setAttribute('width', String(binW));\n\
-              rect.setAttribute('height', String(hVal));\n\
-              rect.setAttribute('rx', '1');\n\
-              rect.setAttribute('fill', 'currentColor');\n\
-              rect.setAttribute('class', b.count > 0 ? 'text-primary opacity-70 hover:opacity-100 transition-opacity cursor-pointer' : 'text-base-300 opacity-40');\n\
-\n\
-              const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');\n\
-              title.textContent = `${fmtNum(b.from)} to ${fmtNum(b.to)}: ${b.count} rows`;\n\
-              rect.append(title);\n\
-              svg.append(rect);\n\
-            });\n\
-            histWrap.append(svg);\n\
-\n\
-            const histFoot = h('div', { class: 'flex justify-between text-[10px] font-mono text-base-content/50 mt-1' },\n\
-              h('span', { text: fmtNum(st.min) }),\n\
-              h('span', { text: fmtNum(st.max) })\n\
-            );\n\
-            histWrap.append(histFoot);\n\
-            panel.append(histWrap);\n\
-          }\n\
-\n\
- \n\
-          if (col.topValues && col.topValues.length && col.type !== 'empty') {\n\
-            const freqTitle = h('div', { class: 'flex items-center justify-between text-[11px] font-mono text-base-content/70 mt-1' },\n\
-              h('span', { text: `Values (${fmtDistinct(col)} distinct):` }),\n\
-              h('span', { class: 'text-[10px] opacity-60', text: 'Tap to filter' })\n\
-            );\n\
-            panel.append(freqTitle);\n\
-\n\
-            const valList = h('div', { class: 'rounded border border-base-300 bg-base-100 max-h-60 overflow-y-auto' });\n\
-            for (const tv of col.topValues) {\n\
-              const row = h('div', {\n\
-                class: 'px-2.5 py-1.5 flex items-start justify-between gap-2 text-xs hover:bg-base-200/60 cursor-pointer transition-colors border-b border-base-200 last:border-b-0',\n\
-                'data-title-tip': `Filter Data view by ${col.title} = \"${tv.value}\"`,\n\
-                onClick: () => filterByColumnValue(col.name, tv.value),\n\
-              },\n\
-                h('span', { class: 'font-mono text-xs min-w-0 break-words line-clamp-2 text-base-content', text: tv.value }),\n\
-                h('div', { class: 'flex items-center gap-1.5 shrink-0 font-mono text-[11px] text-base-content/60' },\n\
-                  h('span', { text: tv.count.toLocaleString() }),\n\
-                  h('span', { class: 'opacity-50 text-[10px]', text: `(${fmtPct(tv.pct)})` }),\n\
-                  h('i', { class: 'ph ph-funnel-simple text-xs opacity-50 hover:opacity-100 hover:text-primary' })\n\
-                )\n\
-              );\n\
-              valList.append(row);\n\
-            }\n\
-            panel.append(valList);\n\
-          }\n\
-\n\
-          if (col.type === 'empty') {\n\
-            const empMsg = h('div', { class: 'p-4 rounded border border-base-300 bg-base-100 text-xs text-base-content/60 italic text-center' },\n\
-              `All ${profile.rowCount.toLocaleString()} rows are empty or blank in this column.`\n\
-            );\n\
-            panel.append(empMsg);\n\
-          }\n\
-\n\
-          detailPane.append(panel);\n\
-        }\n\
-\n\
-        updateSplitView();\n\
+          const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');\n\
+          title.textContent = `${fmtNum(b.from)} to ${fmtNum(b.to)}: ${b.count} rows`;\n\
+          rect.append(title);\n\
+          svg.append(rect);\n\
+        });\n\
+        return h('div', { 'data-diagram': 'viewer-tabular-histogram' }, svg);\n\
       }\n\
 \n\
 \n\
@@ -88726,96 +88244,7 @@ window.StageTransform = {\n\
  \n\
 \n\
       const P = () => window.TableStats.pivot;\n\
-      let pScan = null, pDim1 = '', pDim2 = '', pAcross = '', pMeasure = '', pAgg = 'sum', pChosen = false;\n\
-\n\
-      function renderPivotView() {\n\
-        pivotStage.replaceChildren();\n\
-        if (!pChosen) {\n\
-\n\
-          pChosen = true;\n\
-          scan();\n\
-          const d = P().defaults(pScan, rows);\n\
-          pDim1 = d.dims[0] || pScan.cols[0] || '';\n\
-          pMeasure = d.measure;\n\
-          pAgg = d.agg;\n\
-          if (opts.pivot) {\n\
-            const c = PivotFields.cfg(pv);\n\
-            [pDim1 = pDim1, pDim2 = '', pAcross = ''] = [c.rows[0], c.rows[1], c.cols[0]];\n\
-            pMeasure = c.measure || '';\n\
-            pAgg = c.agg;\n\
-          }\n\
-        }\n\
-\n\
-        const cfgBar = h('div', { class: 'shrink-0 p-3 border-b border-base-300 bg-base-200/40 flex flex-wrap items-center gap-3 text-xs' });\n\
-        const selectOf = (label, currVal, options, onChange) => h('div', { class: 'flex items-center gap-1.5' },\n\
-          h('span', { class: 'font-semibold text-base-content/70', text: label }),\n\
-          h('select', {\n\
-            class: 'select select-xs select-bordered font-mono max-w-[14rem]',\n\
-            onChange: (e) => { onChange(e.target.value); renderPivotTable(); },\n\
-          }, ...options.map(opt => h('option', { value: opt.k, selected: opt.k === currVal, text: opt.l })))\n\
-        );\n\
-        const colOpts = profile.columns.filter(c => c.type !== 'empty').map(c => ({ k: c.name, l: c.title }));\n\
-        const none = (l) => [{ k: '', l }];\n\
-        const numOpts = pScan.cols.filter(c => pScan.isNum[c]).map(c => ({ k: c, l: columnTitle(c) }));\n\
-        cfgBar.append(...[\n\
-          selectOf('Rows:', pDim1, colOpts, (v) => { pDim1 = v; }),\n\
-          selectOf('then:', pDim2, [...none('(none)'), ...colOpts], (v) => { pDim2 = v; }),\n\
-          selectOf('Across:', pAcross, [...none('(none)'), ...colOpts], (v) => { pAcross = v; }),\n\
-          selectOf('Measure:', pMeasure, [...none('(count rows)'), ...numOpts], (v) => { pMeasure = v; if (!v) pAgg = 'count'; else if (pAgg === 'count') pAgg = 'sum'; renderPivotView(); }),\n\
-          pMeasure ? selectOf('Aggregate:', pAgg, [\n\
-            { k: 'sum', l: 'Sum' }, { k: 'avg', l: 'Average' }, { k: 'min', l: 'Minimum' }, { k: 'max', l: 'Maximum' },\n\
-          ], (v) => { pAgg = v; }) : null,\n\
-        ].filter(Boolean));\n\
-        const copyLabel = h('span', { text: 'Copy' });\n\
-        cfgBar.append(h('button', {\n\
-          type: 'button', class: 'btn btn-xs btn-ghost gap-1 ml-auto',\n\
-          onClick: async () => {\n\
-            const ok = await copyPivot();\n\
-            copyLabel.textContent = ok ? 'Copied' : 'Copy failed';\n\
-            setTimeout(() => { copyLabel.textContent = 'Copy'; }, 1200);\n\
-          },\n\
-        }, h('i', { class: 'ph ph-copy' }), copyLabel));\n\
-        pivotStage.append(cfgBar);\n\
-        if (seeded()) {\n\
-          const fields = [...new Set([...pv.filters, ...Object.keys(pv.excluded), ...Object.keys(pv.ranges)])];\n\
-          const over = [...pv.rows.slice(2), ...pv.cols.slice(1)].map(columnTitle);\n\
-          if (fields.length || over.length) pivotStage.append(h('div', { class: 'shrink-0 flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-base-300 text-xs' },\n\
-            ...fields.map(f => {\n\
-              const on = PivotFields.isFiltered(pv, f);\n\
-              const b = h('button', {\n\
-                type: 'button', 'data-pivot-filter': f, class: `btn btn-xs gap-1 font-mono ${on ? 'btn-soft btn-primary' : 'btn-ghost'}`,\n\
-                'aria-label': `Filter ${columnTitle(f)}`, onClick: () => openPivotFilter(b, f),\n\
-              }, h('i', { class: `${on ? 'ph-fill' : 'ph'} ph-funnel` }), columnTitle(f), on ? PivotFields.filterBadge(pv, f, allValsOf(f)) : null);\n\
-              return b;\n\
-            }),\n\
-            over.length ? h('span', { class: 'text-base-content/60', text: `Not grouped here by ${over.join(', ')}` }) : null));\n\
-        }\n\
-\n\
-        const tblWrap = h('div', { class: 'flex-1 min-h-0 overflow-auto p-4' });\n\
-        pivotStage.append(tblWrap);\n\
-\n\
-        let last = null;\n\
-        const cfgNow = () => {\n\
-          const dims = [pDim1, pDim2].filter((d, i, a) => d && a.indexOf(d) === i);\n\
-          const agg = pMeasure ? pAgg : 'count';\n\
-          return { rows: dims, cols: pAcross && !dims.includes(pAcross) ? [pAcross] : [], measure: pMeasure || null, agg, dec: P().decFor(pScan, pMeasure, agg) };\n\
-        };\n\
-        const copyPivot = () => copyPivotOf(last);\n\
-\n\
-        function renderPivotTable() {\n\
-          tblWrap.replaceChildren();\n\
-          const cfg = cfgNow();\n\
-          if (!cfg.rows.length) {\n\
-            tblWrap.append(h('div', { class: 'p-6 text-center text-xs text-base-content/40 italic' }, 'Choose a column for the rows.'));\n\
-            return;\n\
-          }\n\
-          last = pivotTable(seeded() ? PivotFields.keep(pv, rows) : rows, cfg);\n\
-          tblWrap.append(last.node);\n\
-          if (cfg.rows.length === 1 && last.skipped) tblWrap.append(h('div', { class: 'pt-2 text-xs text-base-content/60', text: last.note }));\n\
-        }\n\
-\n\
-        renderPivotTable();\n\
-      }\n\
+      let pScan = null;\n\
 \n\
 \n\
       async function copyPivotOf(out) {\n\
@@ -88829,7 +88258,7 @@ window.StageTransform = {\n\
         return window.copy.text(text);\n\
       }\n\
 \n\
- \n\
+\n\
 \n\
       const drillable = (v) => v === '' || v == null ? '' : ' cursor-pointer hover:text-primary hover:underline';\n\
       const blankKey = (x) => x == null || x === '' ? '(blank)' : String(x);\n\
@@ -88890,18 +88319,15 @@ window.StageTransform = {\n\
       }\n\
 \n\
  \n\
-      let dockPref = false;\n\
-      dockPref = true;\n\
+      let dockPref = true;\n\
       try { dockPref = window.localStorage?.getItem(DOCK_KEY) !== 'strip'; } catch {}\n\
       let narrow = false, tight = false, dockPct = 26, pivotPct = opts.pivot ? 60 : 40, rowPct = 45;\n\
       let rowPref = true, tall = true, rowDetail = null, rowKits = false;\n\
       try { rowPref = window.localStorage?.getItem(ROW_KEY) !== 'off'; } catch {}\n\
       let pv = PivotFields.copy({ ...PivotFields.blank(), ...opts.pivot,\n\
-        ...(opts.filter?.col && opts.filter?.find ? { text: { [opts.filter.col]: String(opts.filter.find) } } : {}) }), paneLast = null, landed = !opts.pivot;\n\
+        ...(opts.filter?.col && opts.filter?.find ? { text: { [opts.filter.col]: String(opts.filter.find) } } : {}) }), paneLast = null;\n\
       const scan = () => (pScan ||= P().scan(rows));\n\
       const isNum = (f) => !!scan().isNum[f];\n\
- \n\
-      const seeded = () => !!opts.pivot && narrow;\n\
       const docked = () => dockPref && !narrow;\n\
       const hasPivot = () => pv.rows.length + pv.cols.length > 0 || !!pv.value;\n\
 \n\
@@ -88935,7 +88361,6 @@ window.StageTransform = {\n\
         drill = null;\n\
         applyFilters();\n\
         applyLayout();\n\
-        if (seeded() && activeView === 'pivot') renderPivotView();\n\
       }\n\
       const placeField = (field, zone, from = '') => setPivot(PivotFields.move(pv, field, from, zone, isNum(field)));\n\
       const removeField = (field, zone) => setPivot(PivotFields.remove(pv, field, zone));\n\
@@ -88947,12 +88372,6 @@ window.StageTransform = {\n\
         sidePane.classList.toggle('flex', d);\n\
         sidePane.style.width = `${dockPct}%`;\n\
         sideSplit.classList.toggle('hidden', !d);\n\
-        tabCols.classList.toggle('hidden', d);\n\
-\n\
- \n\
-        dockBtn.classList.toggle('hidden', narrow || activeView !== 'columns');\n\
-        if (narrow) tabCols.removeAttribute('data-pill-drag');\n\
-        else tabCols.setAttribute('data-pill-drag', 'columns');\n\
         if (open) openZone.removeAttribute('data-pill-zone');\n\
         else openZone.setAttribute('data-pill-zone', 'open');\n\
         pivotSplit.classList.toggle('hidden', !open);\n\
@@ -88969,7 +88388,6 @@ window.StageTransform = {\n\
         if (!d) header.append(actionGroup);\n\
         renderStrip(); renderLowBar(open);\n\
         renderHeaderActions();\n\
-        if (d && activeView === 'columns') setView('data');\n\
         if (d) renderSide(); else sidePane.replaceChildren();\n\
         if (open) renderPivotPane(); else { pivotPane.replaceChildren(); paneLast = null; }\n\
         splitters.forEach(s => s.refresh());\n\
@@ -88994,10 +88412,11 @@ window.StageTransform = {\n\
       }\n\
       let colCard = null, colCardField = null;\n\
       const closeColCard = () => { colCard?.classList.add('hidden'); colCardField = null; renderStrip(); };\n\
+      const gone = new AbortController(), until = { signal: gone.signal };\n\
       window.document.addEventListener('pointerdown', (e) => {\n\
         if (colCardField && !colCard.contains(e.target) && !e.target.closest?.('[data-col-pill]')) closeColCard();\n\
-      }, true);\n\
-      window.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && colCardField) closeColCard(); });\n\
+      }, { capture: true, ...until });\n\
+      window.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && colCardField) closeColCard(); }, until);\n\
       function openColCard(f, anchor = null) {\n\
         if (colCardField === f) return closeColCard();\n\
         if (!colCard) { colCard = h('div', { role: 'dialog', class: 'fixed z-[2147482000] w-72 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-2.5 shadow-lg flex flex-col gap-2 text-sm text-base-content' }); window.document.body.append(colCard); }\n\
@@ -89053,6 +88472,7 @@ window.StageTransform = {\n\
             onInput: (e) => setFilters(PivotFields.setRange(pv, f, k, e.target.value.replace(/[$,\\s]/g, ''))),\n\
           });\n\
           card.append(h('div', { class: 'flex items-center gap-1.5' }, bound('lo', st.min, 'Least'), h('span', { class: 'opacity-50', text: 'to' }), bound('hi', st.max, 'Most')),\n\
+            histogram(st),\n\
             h('div', { class: 'flex justify-between gap-2 opacity-60 tabular-nums' }, h('span', { text: `median ${fmtNum(st.median)}` }), h('span', { text: `sum ${fmtNum(st.sum)}` })));\n\
         } else if (vals.length > FEW || pv.text?.[f]) card.append(box({\n\
           type: 'search', placeholder: 'Contains', 'aria-label': `${col.title} contains`, 'data-col-text': f, value: pv.text?.[f] || '',\n\
@@ -89091,13 +88511,11 @@ window.StageTransform = {\n\
       function renderSide() {\n\
         const sel = profile.columns.find(c => c.name === selectedColName) || profile.columns[0];\n\
         const head = h('div', { class: 'shrink-0 flex items-center gap-1.5 px-2 py-1 border-b border-base-300 bg-base-200/60 text-xs' },\n\
-          h('span', {\n\
-            class: 'flex items-center gap-1.5 font-medium select-none cursor-grab',\n\
-            'data-pill-drag': 'columns', 'data-pill-from': 'dock', 'data-pill-scope': tabScope,\n\
-          }, h('i', { class: 'ph ph-columns' }), h('span', { text: 'Columns' }),\n\
+          h('span', { class: 'min-w-0 flex items-center gap-1.5 font-medium select-none' },\n\
+            h('i', { class: 'ph ph-columns' }), h('span', { class: 'truncate', text: 'Columns' }),\n\
              tight ? null : h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.colCount})` })),\n\
           h('button', {\n\
-            type: 'button', class: 'btn btn-ghost btn-xs btn-square ml-auto cursor-pointer hover:text-primary',\n\
+            type: 'button', class: 'btn btn-ghost btn-xs btn-square shrink-0 ml-auto cursor-pointer hover:text-primary',\n\
             'aria-label': 'Columns as a strip above the table', 'data-title-tip': 'Strip above the table',\n\
             onClick: () => dockColumns(false),\n\
           }, h('i', { class: 'ph ph-sidebar-simple' })), actionGroup);\n\
@@ -89131,47 +88549,7 @@ window.StageTransform = {\n\
       }\n\
 \n\
  \n\
-\n\
-      function shortCard(col) {\n\
-        if (!col) return null;\n\
-        const card = h('div', { class: 'flex flex-col gap-1.5 text-xs font-mono' },\n\
-          h('div', { class: 'flex items-center gap-1.5 min-w-0' },\n\
-            h('i', { class: `ph ${col.icon} shrink-0 ${col.color}` }),\n\
-            h('span', { class: 'flex-1 min-w-0 truncate font-bold', 'data-title-tip': col.title, text: col.title }),\n\
-            h('span', { class: `badge badge-xs shrink-0 uppercase text-[10px] ${col.color}`, text: col.type })),\n\
-          h('div', { class: 'flex justify-between gap-2 text-base-content/70' },\n\
-            h('span', { text: `${fmtPct(col.fillRate)} · ${fmtDistinct(col)} distinct` }),\n\
-            col.nulls ? h('span', { class: 'text-warning', text: `${col.nulls.toLocaleString()} null` }) : null));\n\
-        if (col.type === 'numeric' && col.numStats) {\n\
-          const st = col.numStats;\n\
-          card.append(h('div', { class: 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3' },\n\
-            ...[['min', st.min], ['median', st.median], ['max', st.max], ['sum', st.sum]].flatMap(([k, v]) => [\n\
-              h('span', { class: 'text-base-content/50', text: k }),\n\
-              h('span', { class: 'text-right tabular-nums truncate', text: fmtNum(v) }),\n\
-            ])));\n\
-        } else if (col.topValues?.length && col.type !== 'empty') {\n\
-          const top = col.topValues.slice(0, 5);\n\
-          card.append(h('ul', { class: 'flex flex-col' }, ...top.map(tv => h('li', {\n\
-            class: 'flex items-center gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-base-200 hover:text-primary',\n\
-            'data-title-tip': `Filter the table to ${tv.value}`,\n\
-            onClick: () => filterByColumnValue(col.name, tv.value),\n\
-          }, h('span', { class: 'flex-1 min-w-0 truncate', text: tv.value }),\n\
-             h('span', { class: 'shrink-0 tabular-nums text-base-content/60', text: tv.count.toLocaleString() })))));\n\
-          if (col.distinctCount > top.length) card.append(h('span', { class: 'text-base-content/50', text: `+${fmtDistinct(col, top.length)} more` }));\n\
-        }\n\
-        return card;\n\
-      }\n\
-\n\
-\n\
-\n\
- \n\
- \n\
       const ARMED = 'data-[pill-armed]:outline-2 data-[pill-armed]:outline-dashed data-[pill-armed]:outline-[color-mix(in_oklab,var(--color-primary)_55%,transparent)] data-[pill-over]:outline-solid data-[pill-over]:outline-[var(--color-primary)] data-[pill-over]:bg-primary/10';\n\
-      let filterCard = null, filterCardField = null;\n\
-      const closeFilterCard = () => {\n\
-        if (filterCard) filterCard.classList.add('hidden');\n\
-        filterCardField = null;\n\
-      };\n\
 \n\
       const counts = new Map();\n\
       const valueCountsOf = (f) => {\n\
@@ -89182,110 +88560,8 @@ window.StageTransform = {\n\
         }\n\
         return counts.get(f);\n\
       };\n\
-      const VALUES_DRAWN = 500;\n\
       const allValsOf = (f) => valueCountsOf(f).map(([v]) => v);\n\
       const isValKept = (f, v) => !pv.excluded?.[f]?.includes(v);\n\
-      const onDocDown = (e) => {\n\
-        if (!filterCard || filterCard.classList.contains('hidden')) return;\n\
-        if (!filterCard.contains(e.target) && !e.target?.closest?.('[data-pivot-filter]')) closeFilterCard();\n\
-      };\n\
-      const onDocKey = (e) => { if (e.key === 'Escape') closeFilterCard(); };\n\
-      window.document.addEventListener('pointerdown', onDocDown, true);\n\
-      window.document.addEventListener('keydown', onDocKey);\n\
-\n\
-      function renderFilterCardBody(field) {\n\
-        if (!filterCard) return;\n\
-        const numeric = isNum(field);\n\
-        const vals = valueCountsOf(field);\n\
-        const allVals = vals.map(([v]) => v);\n\
-        const most = Math.max(1, ...vals.map(([, n]) => n));\n\
-        const g = pv.ranges?.[field] || {};\n\
-        const head = h('div', { class: 'flex items-center justify-between gap-2 px-3 pb-1.5 font-medium text-xs border-b border-base-200' },\n\
-          h('span', { class: 'font-mono font-semibold truncate', text: columnTitle(field) }),\n\
-          h('span', { class: 'text-base-content/50 whitespace-nowrap', text: numeric ? 'number' : `${vals.length.toLocaleString()} values` }));\n\
-        const parts = [head];\n\
-        if (numeric) {\n\
-          const mkBound = (k, ph) => h('input', {\n\
-            type: 'number', inputmode: 'decimal', placeholder: ph, value: g[k] ?? '',\n\
-            'data-pivot-range': k, class: 'input input-xs w-full font-mono',\n\
-            onInput: (e) => { setPivot(PivotFields.setRange(pv, field, k, e.target.value)); },\n\
-          });\n\
-          parts.push(h('div', { class: 'flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs' },\n\
-            h('span', { class: 'text-base-content/60', text: 'from' }), mkBound('lo', 'any'),\n\
-            h('span', { class: 'text-base-content/60', text: 'to' }), mkBound('hi', 'any')));\n\
-          if (g.lo != null || g.hi != null) {\n\
-            parts.push(h('div', { class: 'px-3 pb-1.5 text-xs' },\n\
-              h('button', {\n\
-                type: 'button', class: 'link link-hover cursor-pointer text-primary',\n\
-                onClick: () => { setPivot(PivotFields.setRange(PivotFields.setRange(pv, field, 'lo', ''), field, 'hi', '')); renderFilterCardBody(field); },\n\
-              }, 'Clear bounds')));\n\
-          }\n\
-        }\n\
-        if (vals.length && (!numeric || vals.length <= 30)) {\n\
-          parts.push(h('div', { class: 'flex items-center gap-3 px-3 pt-1.5 pb-1 text-xs' },\n\
-            h('button', {\n\
-              type: 'button', class: 'link link-hover cursor-pointer text-base-content/70',\n\
-              onClick: () => { setPivot(PivotFields.setExcluded(pv, field, [])); renderFilterCardBody(field); },\n\
-            }, 'All'),\n\
-            h('button', {\n\
-              type: 'button', class: 'link link-hover cursor-pointer text-base-content/70',\n\
-              onClick: () => { setPivot(PivotFields.setExcluded(pv, field, allVals)); renderFilterCardBody(field); },\n\
-            }, 'None')));\n\
-          const ul = h('ul', { class: 'min-h-0 flex-1 overflow-y-auto border-t border-base-200 py-0.5 max-h-56' });\n\
-          for (const [v, n] of vals.slice(0, VALUES_DRAWN)) {\n\
-            const kept = isValKept(field, v);\n\
-            const cb = h('input', {\n\
-              type: 'checkbox', class: 'checkbox checkbox-xs flex-none', 'data-pivot-check': v,\n\
-              ...(kept ? { checked: 'checked' } : {}),\n\
-              onChange: () => {\n\
-                setPivot(PivotFields.toggleExclude(pv, field, v));\n\
-                renderFilterCardBody(field);\n\
-              },\n\
-            });\n\
-            const onlyBtn = h('button', {\n\
-              type: 'button', 'data-pivot-only': v,\n\
-              class: 'flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60',\n\
-              onClick: (e) => {\n\
-                e.preventDefault();\n\
-                setPivot(PivotFields.setExcluded(pv, field, allVals.filter((x) => x !== v)));\n\
-                renderFilterCardBody(field);\n\
-              },\n\
-            }, 'Only');\n\
-            ul.append(h('li', { class: 'group flex min-w-0 items-center gap-1.5 px-2.5 py-0.5 text-xs hover:bg-base-200/60' },\n\
-              h('label', { class: 'flex min-w-0 flex-1 cursor-pointer items-center gap-2' },\n\
-                cb,\n\
-                h('span', { class: `relative min-w-0 flex-1 truncate rounded-sm px-1${kept ? '' : ' opacity-45 line-through'}` },\n\
-                  h('span', { class: 'absolute inset-y-0 left-0 rounded-sm bg-primary/10', style: `width:${Math.round(n / most * 100)}%` }),\n\
-                  h('span', { class: 'relative', text: v === '' ? '(blank)' : v }))),\n\
-              onlyBtn,\n\
-              h('span', { class: 'flex-none font-mono text-[11px] tabular-nums text-base-content/60', text: String(n) })));\n\
-          }\n\
-          if (vals.length > VALUES_DRAWN) ul.append(h('li', { class: 'px-2.5 py-1 text-xs text-base-content/60', text: `${(vals.length - VALUES_DRAWN).toLocaleString()} rarer values not listed` }));\n\
-          parts.push(ul);\n\
-        }\n\
-        filterCard.replaceChildren(...parts);\n\
-      }\n\
-\n\
-      function openPivotFilter(anchor, field) {\n\
-        if (!filterCard) {\n\
-          filterCard = h('div', {\n\
-            role: 'dialog', 'data-pivot-filter-card': '',\n\
-            class: 'fixed z-[2147482000] flex max-h-80 w-72 max-w-[calc(100vw-2rem)] flex-col rounded-box border border-base-300 bg-base-100 py-1.5 text-sm text-base-content shadow-lg',\n\
-          });\n\
-          window.document.body.append(filterCard);\n\
-        }\n\
-        if (filterCardField === field && !filterCard.classList.contains('hidden')) { closeFilterCard(); return; }\n\
-        filterCardField = field;\n\
-        filterCard.dataset.field = field;\n\
-        renderFilterCardBody(field);\n\
-        filterCard.classList.remove('hidden');\n\
-        if (window.PanelTip?.place) window.PanelTip.place(anchor, filterCard, { maxHeight: 320, gutter: 8, gap: 6, apply: true });\n\
-        else {\n\
-          const r = anchor.getBoundingClientRect();\n\
-          filterCard.style.left = Math.max(8, Math.min(window.innerWidth - 288 - 8, r.left)) + 'px';\n\
-          filterCard.style.top = (r.bottom + 6) + 'px';\n\
-        }\n\
-      }\n\
 \n\
       function renderPivotPane() {\n\
         const sel = (value, options, onChange, label) => h('select', {\n\
@@ -89328,7 +88604,7 @@ window.StageTransform = {\n\
           }, h('i', { class: 'ph ph-copy' }), tight ? null : copyLabel),\n\
           h('button', {\n\
             type: 'button', class: 'btn btn-xs btn-ghost btn-square cursor-pointer hover:text-error',\n\
-            'aria-label': 'Close the pivot', 'data-title-tip': 'Clear every field', onClick: () => setPivot(PivotFields.blank()),\n\
+            'aria-label': 'Close the pivot', 'data-title-tip': 'Clear every field', onClick: () => setPivot({ ...PivotFields.copy(pv), rows: [], cols: [], value: null }),\n\
           }, h('i', { class: 'ph ph-x' })));\n\
         const body = h('div', { class: 'flex-1 min-h-0 overflow-auto' });\n\
         const cfg = { ...PivotFields.cfg(pv) };\n\
@@ -89351,10 +88627,6 @@ window.StageTransform = {\n\
       let alive = true;\n\
       function wireDrags() {\n\
         if (!window.PillDrag || offs.length) return;\n\
-        offs.push(window.PillDrag.on(tabScope, {\n\
-          drop: (d) => { if (d.zone === 'dock') dockColumns(true); else if (d.zone === 'tabs') dockColumns(false); },\n\
-          tag: (d) => d.zone === 'dock' && !docked() ? { text: 'dock' } : d.zone === 'tabs' && docked() ? { text: 'to a tab' } : null,\n\
-        }));\n\
         offs.push(window.PillDrag.on(colScope, {\n\
           drop: (d) => {\n\
             if (d.zone === 'open') placeField(d.key, 'rows');\n\
@@ -89406,9 +88678,6 @@ window.StageTransform = {\n\
         tight = width > 0 && width < 900;\n\
         if (height > 0) tall = height >= TALL_PX;\n\
         if (narrow !== was || tall !== wasTall || tight !== wasTight) applyLayout();\n\
-        if (narrow && !landed) setView('pivot');\n\
-        else if (!narrow && was && activeView === 'pivot' && opts.pivot) setView('data');\n\
-        landed ||= width > 0;\n\
       }\n\
       let ro = null;\n\
       if (typeof ResizeObserver !== 'undefined') {\n\
@@ -89423,7 +88692,6 @@ window.StageTransform = {\n\
       return {\n\
         table: tabulatorInstance,\n\
         profile,\n\
-        setView,\n\
         filterByColumnValue,\n\
         toggleEmptyCols,\n\
         dock: dockColumns,\n\
@@ -89434,9 +88702,7 @@ window.StageTransform = {\n\
         state: () => ({ rowOpen: !!rowDetail, docked: docked(), narrow, pivotOpen: pivotOpen(), pivot: PivotFields.copy(pv) }),\n\
         destroy: () => {\n\
           alive = false;\n\
-          window.document.removeEventListener('pointerdown', onDocDown, true);\n\
-          window.document.removeEventListener('keydown', onDocKey);\n\
-          filterCard?.remove(); filterCard = null; colCard?.remove(); colCard = null; colCardField = null;\n\
+          gone.abort(); colCard?.remove(); colCard = null; colCardField = null;\n\
           offs.forEach(off => off());\n\
           rowDetail?.destroy(); rowDetail = null;\n\
           splitters.forEach(s => s.destroy());\n\
