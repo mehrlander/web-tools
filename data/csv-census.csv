@@ -27,7 +27,7 @@ docs/agents.csv,30,12,8100,"[""id"",""kind"",""team"",""path"",""icon"",""anchor
 docs/aims-goals.csv,4,3,500,"[""key"",""name"",""gloss""]"
 docs/aims-initiatives.csv,8,3,1400,"[""key"",""name"",""gloss""]"
 docs/aims-reading.csv,5,4,370,"[""repo"",""path"",""private"",""gloss""]"
-docs/app-routes.csv,29,11,30000,"[""key"",""address"",""label"",""stop"",""group"",""what"",""files"",""note"",""tabs"",""reads"",""lands""]"
+docs/app-routes.csv,29,11,33000,"[""key"",""address"",""label"",""stop"",""group"",""what"",""files"",""note"",""tabs"",""reads"",""lands""]"
 docs/apps.csv,3,4,320,"[""app"",""name"",""mark"",""address""]"
 docs/assistant-branches.csv,7,5,1100,"[""branch"",""repo"",""assistant"",""basis"",""declared""]"
 docs/commit-rules.csv,36,9,7900,"[""order"",""rule"",""kind"",""sources"",""command"",""outputs"",""written"",""repair"",""description""]"

@@ -774,8 +774,8 @@
 ],[],[]],
 
 ["comment",[
-"The Talk tab was the Notes tab until 2026-11-30; an older address still",
-"names it so, and opens Talk."
+"The Talk tab (Notes until 2026-11-30) went under the plots on 2026-12-31, so",
+"an older address that names either opens Plots."
 ],[],[]],
 
 ["comment","A persona's tabs, the first where the address names none (kits/personas.js, tabs).",[],[]],
@@ -27853,7 +27853,7 @@
 
 ["comment","The document of the open tab, in the shared reader (viewer.js).",[],[]],
 
-["comment","A memory is data, three short lists (skills/hooks/memory.py writes it).",[],[]],
+["comment","A memory is data, three short lists (kits/memory-list.js draws them).",[],[]],
 
 ["comment","A resource, in the house deck over the page.",[],[]]
 ]],
@@ -28979,6 +28979,7 @@
 
 ["comment",[
 "by p.key; a brief is the program's brief.json",
+"by p.key: what its standing session has learned",
 "by p.key: the watched paths' commits, and the areas'",
 "by the measure's address",
 "by repo@ref:path: a panel's registry, { state, rows }",
@@ -29115,7 +29116,7 @@
 ["comment",[
 "── The tabs ─────────────────────────────────────────────────────────",
 "The charter's areas first, then the measures, what moved, the open",
-"inquiries and, signed in, the talk. A tab the program has nothing for is",
+"inquiries, its session's memory and the progress digests. A tab the program has nothing for is",
 "left out, and the asked one falls back to the first."
 ],[],[]],
 
@@ -29126,8 +29127,8 @@
 
 ["comment",[
 "A tab's count, drawn on it as a badge: the open inquiries, the commits",
-"the side panel counts (railAll), the talk threads on",
-"the charter. Nought or unread draws none, as the header's Waiting badge."
+"the side panel counts (railAll). Nought or unread draws none, as the",
+"header's Waiting badge."
 ],[],[]],
 
 ["comment","The one count whose window its tab does not say.",[],[]],
@@ -29273,9 +29274,10 @@
 
 ["comment",[
 "Every note on the charter or a section of it, at its current or an",
-"earlier address, threaded (Notes.threads): talk newest activity first,",
-"a thread's replies (and theirs) flattened in order with their depth;",
-"run notes, newest first, under Log. A day is the reader's."
+"earlier address, threaded (Notes.threads), latest activity first: all of",
+"them, the talk and the run notes. A thread's replies (and theirs) are",
+"flattened in order with their depth, and `newest` is the last one in a",
+"list. A day is the reader's."
 ],[],[]],
 
 ["comment",[
@@ -76161,6 +76163,19 @@
 "Dictate's &proposed=<kind> both read it, so they cannot count apart."
 ],[],[]]
 ]],
+["lib/kits/memory-list.js",[
+["header",[
+"kits/memory-list.js: a standing session's memory as three short lists",
+"(window.MemoryList): its insights, what it has learned of the owner, and the",
+"mistakes it avoids, each entry with the days it was seen.",
+"",
+"  MemoryList.html(memory)   the lists as markup, an empty one left out",
+"  MemoryList.count(memory)  the entries in all three",
+"",
+"A memory is a memory.json that skills/hooks/memory.py writes. The Personas view",
+"and the Program view's Memory tab draw it."
+],[],[]]
+]],
 ["lib/kits/messaging.js",[
 ["header",[
 "kits/messaging.js — string-path pub/sub.",
@@ -79994,6 +80009,16 @@
 "else the last with any."
 ],[],[]]
 ]],
+["lib/kits/program-memory.js",[
+["header",[
+"kits/program-memory.js: the Memory tab of a program (window.ProgramMemory): what its",
+"standing session has learned, from the memory.json the session reloads",
+"(Programs.rows, memory), as the Personas view draws it (kits/memory-list.js).",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]]
+]],
 ["lib/kits/program-plots.js",[
 ["header",[
 "kits/program-plots.js: the Plots tab of a program (window.ProgramPlots): a tile",
@@ -80170,6 +80195,8 @@
 "between the tiles and the brief in full, which copies",
 "itself as Markdown."
 ],[],[]],
+
+["comment","The messages on the charter (kits/program-talk.js).",[],[]],
 
 ["comment",[
 "The weeks a tile's sparkline draws at most, the newest; the Measures tab",
@@ -80419,13 +80446,13 @@
 ],[],[]],
 
 ["comment",[
-"What the Changes, Inquiries and Talk tabs hold, compactly, in one column beside",
+"What the Changes and Inquiries tabs hold, compactly, in one column beside",
 "the tiles, each section scrolling on its own. The commits are those the",
 "Changes tab and the tiles' heat grids read, over the grids' four weeks",
 "(Programs.commitDays): a day a heading, each commit under it marked with",
 "the icons of the areas whose links it touched. A picked tile narrows them",
 "to its area, as its heat grid counts them, under a chip that clears it;",
-"the inquiries and notes name no file, so they stay whole. The panel's frame is",
+"the inquiries name no file, so they stay whole. The panel's frame is",
 "the tiles' (kits/program-plots.js), whose container query shows it, with `p` in",
 "scope. A section's name opens its tab."
 ],[],[]],
@@ -80521,13 +80548,18 @@
 ]],
 ["lib/kits/program-talk.js",[
 ["header",[
-"kits/program-talk.js: the Talk tab of a program (window.ProgramTalk): the",
-"conversation on its charter as threads, the composer, the log of runs, and the",
-"prompts it copies for a session. The view reads the notes (notesOf), which its",
-"tab's count and the side panel draw as well; kits/notes.js is the store.",
+"kits/program-talk.js: the messages under a program's plots (window.ProgramTalk):",
+"the talk on its charter and the notes its runs leave, in one list by latest",
+"activity, the composer, and the prompts it copies for a session. The view reads",
+"the notes (notesOf); kits/notes.js is the store. It was a tab until 2026-12-31.",
 "",
 "A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
 "says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment",[
+"The messages drawn at first, and added by each tap on what is left: Testing's",
+"charter has over a hundred."
 ],[],[]],
 
 ["comment",[
@@ -80535,19 +80567,30 @@
 "of the charter, which becomes its locator's #fragment."
 ],[],[]],
 
+["comment","One button of a message's own line: an icon, named by its tip.",[],[]],
+
 ["comment",[
-"Talk: the standing conversation on the charter. A note on the",
-"charter or a section of it heads a thread, its replies",
-"beneath; a run note (isRunNote) goes to Log instead.",
-"Posting goes through kits/notes.js, whose append re-reads",
-"and re-appends on a write race. Invite and Make a task",
-"copy a prompt for a session; nothing is sent from here."
+"The messages: a note on the charter or a section of it",
+"heads a thread, its replies beneath, and a run note",
+"(isRunNote) stands among them by its date. A message opens",
+"short, its first lines and its newest reply; a tap on the",
+"words opens it whole. Posting goes through kits/notes.js,",
+"whose append re-reads and re-appends on a write race. The",
+"copied prompts are for a session; nothing is sent from",
+"here."
 ],[],[]],
 
 ["comment",[
 "Who spoke, as an icon: the owner (signed as \"owner\", or with the",
-"signed-in GitHub login), a model invited to the talk page, another",
+"signed-in GitHub login), a model invited to the talk, another",
 "model, or a session, which is every other author."
+],[],[]],
+
+["comment","A drag that selected words is not a tap on them.",[],[]],
+
+["comment",[
+"The composer belongs to the program it was opened on, so a draft waits",
+"there while the reader looks at another."
 ],[],[]],
 
 ["comment",[
@@ -80555,6 +80598,10 @@
 "the signed-in GitHub login. The kit announces the notes the store then",
 "holds, which redraws the tab."
 ],[],[]],
+
+["comment","Under Runs a new topic would not show.",[],[]],
+
+["comment","Another composer may be open by now, and its draft stays.",[],[]],
 
 ["comment",[
 "The request an invited model is given: the program, its charter, and",
@@ -80777,6 +80824,8 @@
 "(`session_<id>`): the same declaration",
 "skills/hooks/session-detail-caption.py's standing() reads."
 ],[],[]],
+
+["comment","The memory.json that session reloads, as owner/repo:path, or ''.",[],[]],
 
 ["comment",[
 "The standing sessions no program owns (HOME's `standing`), each with",
@@ -111102,7 +111151,7 @@
 ]],
 ["node/render/scenarios/app-program-talk.mjs",[
 ["header",[
-"screenshot.mjs interaction scenario: a program's Talk tab, with the notes",
+"screenshot.mjs interaction scenario: the messages under a program's plots, with the notes",
 "read from web-tools-private's checkout through the sibling-contents shim.",
 "",
 "  node node/render/screenshot.mjs app/index.html \\",
@@ -111114,8 +111163,8 @@
 "PNG shows.",
 "",
 "  TALK_PROGRAM=sessions  (default) the program to open",
-"  TALK_STEP=talk         (default) the threads",
-"  TALK_STEP=log          the Log sub-tab, the run notes",
+"  TALK_STEP=all          (default) talk and run notes together",
+"  TALK_STEP=runs         the run notes alone",
 "  TALK_STEP=new          the New topic composer opened, nothing posted"
 ],[],[]],
 
@@ -125253,7 +125302,7 @@
 "kind of item's own files."
 ],[],[]],
 
-["comment","A card another component draws carries its marks there.",[],[]],
+["comment","A card another component or a kit draws carries its marks there.",[],[]],
 
 ["comment","The flair: a tooltip or a tap on the marked element itself is in the model, and a tooltip's words have a source.",[],[]],
 
@@ -146317,7 +146366,7 @@
 "beside the panel, each column the pane's height and scrolling on its own."
 ],[],[]],
 
-["comment","Three sections, each named by the tab it shortens, which its name opens.",[],[]],
+["comment","Two sections, each named by the tab it shortens, which its name opens.",[],[]],
 
 ["comment",[
 "The commits: both reads joined over the heat grids' four weeks, a day a",
@@ -146334,7 +146383,7 @@
 "folder opens as a folder, which no preview can draw."
 ],[],[]],
 
-["comment","The open inquiries (closed and seed excluded), and the talk threads on the charter, as their tabs list them.",[],[]],
+["comment","The open inquiries (closed and seed excluded) as their tab lists them.",[],[]],
 
 ["comment","Below the threshold nothing picks, and the name is a heading as before.",[],[]],
 

@@ -66,7 +66,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 5594,
-   "bytes": 325880,
+   "bytes": 325931,
    "tests": 139,
    "reads": [
     "state/activity.json",
@@ -2414,17 +2414,17 @@
    "path": "lib/alpineComponents/personas.js",
    "layer": "component",
    "family": "alpineComponents/personas",
-   "lines": 377,
-   "bytes": 32693,
+   "lines": 372,
+   "bytes": 31664,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 24741,
-     "gz": 6847
+     "raw": 23667,
+     "gz": 6499
     },
     "lib": {
-     "raw": 24741,
-     "gz": 6847
+     "raw": 23667,
+     "gz": 6499
     }
    }
   },
@@ -2489,17 +2489,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 1041,
-   "bytes": 72825,
+   "lines": 1053,
+   "bytes": 73582,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 51140,
-     "gz": 14291
+     "raw": 51375,
+     "gz": 14355
     },
     "lib": {
-     "raw": 51140,
-     "gz": 14291
+     "raw": 51375,
+     "gz": 14355
     }
    },
    "hears": [
@@ -5811,6 +5811,24 @@
    }
   },
   {
+   "path": "lib/kits/memory-list.js",
+   "layer": "kit",
+   "family": "shared:app",
+   "lines": 21,
+   "bytes": 1797,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 1459,
+     "gz": 733
+    },
+    "lib": {
+     "raw": 1459,
+     "gz": 733
+    }
+   }
+  },
+  {
    "path": "lib/kits/messaging.js",
    "layer": "kit",
    "family": "shared:pages",
@@ -6255,20 +6273,38 @@
    ]
   },
   {
+   "path": "lib/kits/program-memory.js",
+   "layer": "kit",
+   "family": "alpineComponents/program",
+   "lines": 30,
+   "bytes": 1831,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 1589,
+     "gz": 688
+    },
+    "lib": {
+     "raw": 1589,
+     "gz": 688
+    }
+   }
+  },
+  {
    "path": "lib/kits/program-plots.js",
    "layer": "kit",
    "family": "alpineComponents/program",
-   "lines": 866,
-   "bytes": 72065,
+   "lines": 868,
+   "bytes": 72208,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 60402,
-     "gz": 13189
+     "raw": 60473,
+     "gz": 13205
     },
     "lib": {
-     "raw": 60402,
-     "gz": 13189
+     "raw": 60473,
+     "gz": 13205
     }
    }
   },
@@ -6297,17 +6333,17 @@
    "path": "lib/kits/program-rail.js",
    "layer": "kit",
    "family": "alpineComponents/program",
-   "lines": 126,
-   "bytes": 10460,
+   "lines": 106,
+   "bytes": 8722,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 9744,
-     "gz": 2439
+     "raw": 7912,
+     "gz": 2177
     },
     "lib": {
-     "raw": 9744,
-     "gz": 2439
+     "raw": 7912,
+     "gz": 2177
     }
    }
   },
@@ -6336,17 +6372,17 @@
    "path": "lib/kits/program-talk.js",
    "layer": "kit",
    "family": "alpineComponents/program",
-   "lines": 176,
-   "bytes": 14092,
+   "lines": 182,
+   "bytes": 14609,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 13176,
-     "gz": 3650
+     "raw": 13085,
+     "gz": 4004
     },
     "lib": {
-     "raw": 13176,
-     "gz": 3650
+     "raw": 13085,
+     "gz": 4004
     }
    }
   },
@@ -6354,17 +6390,17 @@
    "path": "lib/kits/programs.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 595,
-   "bytes": 39246,
+   "lines": 597,
+   "bytes": 39415,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 25055,
-     "gz": 7734
+     "raw": 25154,
+     "gz": 7781
     },
     "lib": {
-     "raw": 25055,
-     "gz": 7734
+     "raw": 25154,
+     "gz": 7781
     }
    }
   },
@@ -11752,6 +11788,7 @@
     "lib/kits/program-decks.js",
     "lib/kits/program-list.js",
     "lib/kits/program-measures.js",
+    "lib/kits/program-memory.js",
     "lib/kits/program-plots.js",
     "lib/kits/program-progress.js",
     "lib/kits/program-rail.js",
@@ -12574,6 +12611,7 @@
     "lib/kits/held-edits.js",
     "lib/kits/json-explorer.js",
     "lib/kits/load-timing.js",
+    "lib/kits/memory-list.js",
     "lib/kits/pill-drag.js",
     "lib/kits/portable-align.js",
     "lib/kits/pulls.js",
@@ -15185,6 +15223,11 @@
   },
   {
    "from": "lib/alpineComponents/personas.js",
+   "to": "lib/kits/memory-list.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/personas.js",
    "to": "lib/kits/personas.js",
    "kind": "loads"
   },
@@ -15236,6 +15279,11 @@
   {
    "from": "lib/alpineComponents/program.js",
    "to": "lib/kits/program-measures.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/program.js",
+   "to": "lib/kits/program-memory.js",
    "kind": "loads"
   },
   {
@@ -17231,6 +17279,11 @@
   {
    "from": "lib/kits/program-measures.js",
    "to": "lib/kits/filed-times.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/program-memory.js",
+   "to": "lib/kits/memory-list.js",
    "kind": "loads"
   },
   {
@@ -21491,6 +21544,8 @@
     "lib/kits/programs.js",
     "lib/kits/program-decks.js",
     "lib/kits/program-list.js",
+    "lib/kits/program-memory.js",
+    "lib/kits/memory-list.js",
     "lib/kits/program-measures.js",
     "lib/kits/program-plots.js",
     "lib/kits/program-progress.js",
