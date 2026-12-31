@@ -42,6 +42,13 @@ await view.load();
 await until(() => el.querySelector('[data-persona-row]'), 'the list');
 const names = (key) => [...el.querySelectorAll(`[data-persona-group="${key}"] [data-persona-row]`)].map(b => b.dataset.personaRow);
 
+test('the sidebar uses four short group names and leaves the full labels in the directory', () => {
+  const groups = [...window.MapUi.personaGroups].filter(g => g.shortcut);
+  assert.deepEqual(groups.map(g => g.shortcut), ['Sessions', 'Voices', 'Lenses', 'Subagents']);
+  assert.deepEqual(groups.map(g => g.key), ['programs', 'voices', 'lenses', 'agents']);
+  for (const g of groups) assert.ok(el.querySelector(`[data-persona-filter="${g.key}"]`).textContent.includes(g.label));
+});
+
 test('a persona is listed once, in the group its record puts it in', () => {
   assert.deepEqual(names('cabinet'), ['diderot', 'hand']);
   assert.deepEqual(names('voices'), ['sagan'], 'the sheet Hand names is on Hand\'s page');

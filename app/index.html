@@ -622,28 +622,23 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                   class="inline-flex items-center gap-1 py-1 text-sm text-base-content/60 hover:text-primary aria-[current]:text-primary">
             <i aria-hidden="true" class="ph ph-squares-four"></i>All</button>
         </div>
+        <div x-show="sidebarCabinet.length" role="group" aria-label="Cabinet" class="mb-1 grid grid-cols-2 gap-x-1 border-b border-base-200 pb-1">
+          <template x-for="c in sidebarCabinet" :key="c.key">
+            <button type="button" @click="sidebarPersonaGo(c.persona)" :data-sidebar-persona="c.persona"
+                    :aria-current="view==='personas' && personaName===c.persona ? 'page' : null"
+                    class="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-left text-sm hover:bg-base-200 aria-[current]:bg-primary/10 aria-[current]:text-primary">
+              <span aria-hidden="true" class="w-5 shrink-0 text-center text-base" x-text="c.emoji"></span>
+              <span class="truncate" x-text="c.label"></span>
+            </button>
+          </template>
+        </div>
         <div class="grid grid-cols-2 gap-x-1">
-          <template x-for="g in window.MapUi?.personaGroups || []" :key="g.key">
-            <div :class="g.key==='cabinet' && 'col-span-2'">
-              <button type="button" @click="sidebarPersonaGo('', g.key)" :data-sidebar-group="g.key" :aria-label="g.label"
-                      :aria-current="view==='personas' && !personaName && personaGroup===g.key ? 'page' : null"
-                      class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm text-base-content/75 hover:bg-base-200 aria-[current]:bg-primary/10 aria-[current]:text-primary">
-                <i aria-hidden="true" class="ph text-base" :class="g.icon"></i><span x-text="g.label"></span>
-                <i x-show="g.key==='cabinet'" class="ph ph-caret-right ml-auto text-xs" aria-hidden="true"></i>
-              </button>
-              <template x-if="g.key==='cabinet' && sidebarCabinet.length">
-                <div class="mb-1 grid grid-cols-2 gap-x-1 border-b border-base-200 pb-1">
-                  <template x-for="c in sidebarCabinet" :key="c.key">
-                    <button type="button" @click="sidebarPersonaGo(c.persona)" :data-sidebar-persona="c.persona"
-                            :aria-current="view==='personas' && personaName===c.persona ? 'page' : null"
-                            class="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-left text-sm hover:bg-base-200 aria-[current]:bg-primary/10 aria-[current]:text-primary">
-                      <span aria-hidden="true" class="w-5 shrink-0 text-center text-base" x-text="c.emoji"></span>
-                      <span class="truncate" x-text="c.label"></span>
-                    </button>
-                  </template>
-                </div>
-              </template>
-            </div>
+          <template x-for="g in window.MapUi?.personaGroups?.filter(g => g.shortcut) || []" :key="g.key">
+            <button type="button" @click="sidebarPersonaGo('', g.key)" :data-sidebar-group="g.key" :aria-label="g.label" :data-title-tip="g.label"
+                    :aria-current="view==='personas' && !personaName && personaGroup===g.key ? 'page' : null"
+                    class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm text-base-content/75 hover:bg-base-200 aria-[current]:bg-primary/10 aria-[current]:text-primary">
+              <i aria-hidden="true" class="ph text-base" :class="g.icon"></i><span x-text="g.shortcut"></span>
+            </button>
           </template>
         </div>
       </div>

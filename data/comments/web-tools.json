@@ -4807,7 +4807,9 @@
 ],[],[]]
 ]],
 ["desktop/Checks/repository-process-checks.py",[
-["header","Exercise bounded commands and owned descendants with disposable Python fixtures.",[],[]]
+["header","Exercise bounded commands and owned descendants with disposable Python fixtures.",[],[]],
+
+["comment","gone before, or during, the read",[],[]]
 ]],
 ["desktop/Checks/repository-sync-checks.py",[
 ["header","Isolated real-Git and synthetic provider-metadata updater regressions.",[],[]],
