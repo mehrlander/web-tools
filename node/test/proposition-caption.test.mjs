@@ -29,18 +29,22 @@ const shut = (decision, day = '20') => ({ at: `2026-12-${day}T00:00:00+00:00`, d
 const prop = (n, extra = {}) => ({ schema: 'proposition/1', n, title: 'Title ' + n, why: 'Because.', pairs: [], status: 'open', created: T0, updated: T0,
   sessions: ['aaaa1111'], documents: [doc('docs/a.md', ED)], ...extra });
 
-const { ANIMALS, CUT, BULK } = py('{"ANIMALS": m.ANIMALS, "CUT": m.CUT_WORDS, "BULK": m.BULK_WORDS}');
+const { ANIMALS, ANIMAL_NAMES, CUT, BULK } = py('{"ANIMALS": m.ANIMALS, "ANIMAL_NAMES": m.ANIMAL_NAMES, "CUT": m.CUT_WORDS, "BULK": m.BULK_WORDS}');
 
 test('the animals: each once, well over the propositions open at a time, valid in both languages', () => {
-  assert.ok(ANIMALS.length >= 70, 'only ' + ANIMALS.length);
+  assert.ok(ANIMALS.length >= 105, 'only ' + ANIMALS.length);
   assert.equal(new Set(ANIMALS).size, ANIMALS.length);
+  for (const a of ANIMALS) {
+    assert.match(ANIMAL_NAMES[a] || '', /^[a-z][a-z0-9 -]{0,30}$/, 'missing animal_name for ' + a);
+  }
   const { window } = makeWindow();
   runLib(window, 'lib/kits/matters.js', 'lib/kits/propositions.js');
   const bad = ['', '🎯', '🦉🦉', 'owl', '👀', null], props = [...ANIMALS, ...bad].map((animal) => prop(1, { animal }));
   const want = props.map((p, i) => i < ANIMALS.length ? [] : ['animal is one animal emoji']);
   assert.deepEqual(props.map((p) => Array.from(window.Propositions.check(p))), want);
   assert.deepEqual(py('[m.errors(p, lambda _: [], lambda _: []) for p in args]', props), want);
-  assert.deepEqual(Object.assign({}, window.Propositions.matter(prop(7, { animal: '🦉' })).proposition).animal, '🦉');
+  assert.deepEqual(Object.assign({}, window.Propositions.matter(prop(7, { animal: '🦉', animal_name: 'owl' })).proposition).animal, '🦉');
+  assert.equal(Object.assign({}, window.Propositions.matter(prop(7, { animal: '🦉', animal_name: 'owl' })).proposition).animal_name, 'owl');
 });
 
 test('no animal is a mark of the cast, a standing session, a program, an agent or a reply convention', () => {
@@ -149,7 +153,7 @@ test('matter animals: one commit gives each open proposition one; with none left
   const was = s.commits(), out = s.ok('matter', 'animals');
   assert.equal(s.commits(), was + 1);
   assert.equal(out, `Animal: ${ANIMALS[1]} for proposition 1\nAnimal: ${ANIMALS[2]} for proposition 4\n`);
-  assert.deepEqual(s.get(1), { ...prop(1), animal: ANIMALS[1] }, 'and changes nothing else');
+  assert.deepEqual(s.get(1), { ...prop(1), animal: ANIMALS[1], animal_name: ANIMAL_NAMES[ANIMALS[1]] }, 'and changes nothing else');
   assert.deepEqual([s.get(2).animal, s.get(3).animal], [ANIMALS[0], undefined]);
   s.no(/every open proposition has an animal/, 'matter', 'animals');
   assert.equal(s.commits(), was + 1);

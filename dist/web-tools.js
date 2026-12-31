@@ -38472,6 +38472,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/60\">\n\
             <i x-show=\"!m.proposition?.animal\" class=\"ph ph-target text-base\"></i>\n\
             <span x-show=\"m.proposition?.animal\" class=\"text-lg leading-none text-base-content\" aria-hidden=\"true\" x-text=\"m.proposition?.animal\" data-part=\"animal\"></span>\n\
+            <span x-show=\"m.proposition?.animal_name\" class=\"shrink-0 text-xs text-base-content/55\" x-text=\"m.proposition?.animal_name\" data-part=\"animal-name\"></span>\n\
             <span class=\"shrink-0 font-semibold tabular-nums\" data-part=\"kind\"><span class=\"max-sm:sr-only\" x-text=\"n ? 'Proposition' : 'Proposition'\"></span> <span x-text=\"n || ''\"></span></span>\n\
             <span class=\"badge badge-sm border shrink-0\" :class=\"statusTone().pill\" :data-title-tip=\"statusTone().tip || null\" x-text=\"m.status\" data-part=\"status\"></span>\n\
             <span x-show=\"landing\" class=\"shrink-0 tabular-nums\" x-text=\"monthDay(landing?.at)\" data-part=\"landed\"></span>\n\
@@ -38497,6 +38498,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
                     aria-label=\"Close the proposition\" data-title-tip=\"Close, back to the propositions\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
           </div>\n\
           <h1 x-show=\"!opts.titled\" class=\"mt-1 text-xl font-semibold leading-tight lg:text-2xl\" x-text=\"m.title\"></h1>\n\
+          <p x-show=\"m.summary &amp;&amp; m.summary !== m.title\" class=\"mt-0.5 text-base font-medium leading-6 text-base-content/85\" x-text=\"m.summary\" data-part=\"summary\"></p>\n\
           <p class=\"mt-0.5 text-base leading-6 text-base-content/75\" x-text=\"m.why\" data-part=\"why\"></p>\n\
           <div x-show=\"flairs.length\" class=\"-mx-1 mt-1 flex items-center gap-1 overflow-x-auto text-base-content/70 [scrollbar-width:none]\" data-part=\"flairs\">\n\
             <template x-for=\"f in flairs\" :key=\"f.key\">\n\
@@ -38707,7 +38709,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const propRow = (id, o = {}) => {\n\
         const p = prop(id);\n\
         return { id: 'prop:' + id, glyph: p?.proposition?.animal || '', icon: 'ph-target', title: p?.title || 'Proposition ' + id, kind: 'Proposition ' + id,\n\
-                 href: window.Matters.page({ id }), sub: p?.why || '', state: p?.status === 'released' ? 'done' : p?.status === 'dropped' ? 'off' : 'pending',\n\
+                 href: window.Matters.page({ id }), sub: p?.summary || p?.why || '', state: p?.status === 'released' ? 'done' : p?.status === 'dropped' ? 'off' : 'pending',\n\
                  tip: { released: 'Landed', dropped: 'Dropped', open: 'Open' }[p?.status] || '', ...o.put };\n\
       };\n\
       for (const d of this.held) add('doc', { id: 'doc:' + d.r.id, doc: d, ...docName(d.path), href: window.RepoAddress.github.blob(d.repo, 'main', d.path) });\n\
@@ -89006,10 +89008,11 @@ window.FabTuck = {\n\
   const STATUSES = ['open', 'released', 'dropped'];\n\
   const DOC_STATUSES = ['held', 'released', 'closed'];\n\
 \n\
-  const ANIMAL = /^[\\u{1F400}-\\u{1F43C}\\u{1F43F}\\u{1F980}-\\u{1F9A9}\\u{1F9AB}-\\u{1F9AD}\\u{1FAB0}-\\u{1FAB3}\\u{1FABC}\\u{1FABF}]$/u;\n\
+  const ANIMAL = /^[\\u{1F400}-\\u{1F43C}\\u{1F43F}\\u{1F980}-\\u{1F9AD}\\u{1FAB0}-\\u{1FAB3}\\u{1FAB8}\\u{1FABC}\\u{1FABF}\\u{1FACE}\\u{1FACF}]$/u;\n\
+  const ANIMAL_NAME = /^[a-z][a-z0-9 -]{0,30}$/;\n\
   const ROLE = /^[a-z0-9]+(-[a-z0-9]+)*$/;\n\
   const NOT_DOC = ['schema', 'id', 'matters', 'proposition'];\n\
-  const MATTER_KEYS = ['title', 'why', 'status', 'created', 'updated', 'sessions', 'drafted', 'links', 'condition', 'spot', 'placements', 'note', 'pairs'];\n\
+  const MATTER_KEYS = ['title', 'summary', 'why', 'status', 'created', 'updated', 'sessions', 'drafted', 'links', 'condition', 'spot', 'placements', 'note', 'pairs'];\n\
   let cached = null, got = null;\n\
   let early = null;\n\
   let single = new Map();\n\
@@ -89024,7 +89027,7 @@ window.FabTuck = {\n\
     return (p?.documents || []).map((d, i) => {\n\
       const document = i + 1, n = p.n;\n\
       const r = { schema: 'doc-release/1', ...Object.fromEntries(Object.entries(d).filter(([k]) => !NOT_DOC.includes(k))), id: n + '-' + document,\n\
-        proposition: { n, title: p.title, ...(p.animal ? { animal: p.animal } : {}), document, draft: d.draft, ...(p.role ? { role: p.role } : {}) } };\n\
+        proposition: { n, title: p.title, ...(p.animal ? { animal: p.animal } : {}), ...(p.animal_name ? { animal_name: p.animal_name } : {}), document, draft: d.draft, ...(p.role ? { role: p.role } : {}) } };\n\
       if (d.edits && !d.new) r.matters = [{ id: String(n), title: p.title, covers: d.edits.map((_, k) => ({ edit: k + 1 })) }];\n\
       return { ...r, decisions: lines(rows, document, d.draft) };\n\
     });\n\
@@ -89035,7 +89038,7 @@ window.FabTuck = {\n\
     m.releases = (p.documents || []).map((d, i) => ({ id: p.n + '-' + (i + 1), ...(d.edits && !d.new ? { edits: d.edits.map((_, k) => k + 1) } : {}) }));\n\
     const needs = (p.needs || []).filter((x) => x.proposition).map((x) => String(x.proposition));\n\
     if (needs.length) m.needs = needs;\n\
-    m.proposition = { n: p.n, title: p.title, ...(p.animal ? { animal: p.animal } : {}), was: p.was || {}, pulls: (p.needs || []).map((x) => x.pull).filter(Boolean) };\n\
+    m.proposition = { n: p.n, title: p.title, ...(p.animal ? { animal: p.animal } : {}), ...(p.animal_name ? { animal_name: p.animal_name } : {}), was: p.was || {}, pulls: (p.needs || []).map((x) => x.pull).filter(Boolean) };\n\
     return m;\n\
   }\n\
 \n\
@@ -89047,6 +89050,8 @@ window.FabTuck = {\n\
     if (p.schema !== SCHEMA) errs.push(`schema must be ${SCHEMA}`);\n\
     if (!isNum(p.n)) return [...errs, 'n is a whole number from 1'];\n\
     if ('animal' in p && !(typeof p.animal === 'string' && ANIMAL.test(p.animal))) errs.push('animal is one animal emoji');\n\
+    if ('animal_name' in p && !(typeof p.animal_name === 'string' && ANIMAL_NAME.test(p.animal_name))) errs.push('animal_name is a lowercase plain-English animal name');\n\
+    if ('summary' in p && !(typeof p.summary === 'string' && p.summary.trim().length > 0 && p.summary.length <= 240 && !p.summary.includes('\\n'))) errs.push('summary is one line of 240 characters at most');\n\
     if ('role' in p && !(typeof p.role === 'string' && ROLE.test(p.role))) errs.push('role is the name of one standing role');\n\
     if (!Array.isArray(p.pairs) || p.pairs.some((x) => !PAIRS.includes(x)) || new Set(p.pairs).size !== p.pairs.length)\n\
       errs.push(`pairs is a list from ${PAIRS.join(', ')}, each once, the main one first`);\n\

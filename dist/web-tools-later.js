@@ -642,11 +642,11 @@ function registerFloorMatters() {\n\
 \n\
                             <span class=\"w-5 shrink-0 pt-px text-right font-mono text-xs tabular-nums\" :class=\"it.n ? 'font-semibold text-base-content/80' : 'text-base-content/50'\" data-fab-matter-number\n\
                                   x-text=\"it.n || (Number.isFinite(it.order) ? it.order : '·')\"\n\
-                                  :data-title-tip=\"(it.n ? 'Proposition ' + it.n + '; ' : '') + (Number.isFinite(it.order) ? 'place ' + it.order + ' in the landing order' : 'no place in the landing order yet')\"></span>\n\
+                                  :data-title-tip=\"(it.n ? 'Proposition ' + it.n + (it.animalName ? ' · ' + it.animalName : '') + '; ' : '') + (Number.isFinite(it.order) ? 'place ' + it.order + ' in the landing order' : 'no place in the landing order yet')\"></span>\n\
                             <button type=\"button\" @click=\"mattersShow(it)\" data-fab-matter-link\n\
                                     class=\"flex-1 min-w-0 flex flex-col text-left cursor-pointer rounded hover:text-primary\" :aria-label=\"(it.n ? 'Show Proposition ' + it.n + ': ' : 'Show the matter: ') + it.title\">\n\
                               <span class=\"flex items-baseline gap-1.5 min-w-0\">\n\
-                                <span x-show=\"it.animal\" class=\"shrink-0 text-sm\" aria-hidden=\"true\" x-text=\"it.animal\" data-fab-matter-animal></span>\n\
+                                <span x-show=\"it.animal\" class=\"shrink-0 text-sm\" aria-hidden=\"true\" x-text=\"it.animal\" :data-title-tip=\"it.animalName || null\" data-fab-matter-animal></span>\n\
                                 <span class=\"min-w-0 truncate text-sm font-medium\" x-text=\"it.title\"></span>\n\
                                 <i x-show=\"it.drafted\" class=\"ph ph-scribble-loop shrink-0 self-center text-sm text-base-content/50\" role=\"img\" aria-label=\"Drafted\" data-fab-matter-drafted\n\
                                    data-title-tip-lead=\"Drafted\" data-title-tip=\"Drafted by a session from the release's own rationale, for the owner's review\"></i>\n\
@@ -61333,7 +61333,7 @@ window.FabTraffic = {\n\
   function fields(m, row = {}) {\n\
     const order = Number(row.order);\n\
     return {\n\
-      condition: m.condition || row.condition || m.why || '',\n\
+      condition: m.condition || row.condition || m.summary || m.why || '',\n\
       spot: Array.isArray(m.spot) ? m.spot.join(' | ') : (m.spot || row.passages || ''),\n\
 \n\
       state: STATES.some((s) => s.key === row.state) ? row.state : 'unplaced',\n\
@@ -61385,7 +61385,7 @@ window.FabTraffic = {\n\
     const items = (matters || []).filter((m) => m.status === 'open').map((m) => {\n\
       const f = fields(m, rowOf(m));\n\
       const live = counts(m, rels);\n\
-      return { id: m.id, title: m.title, why: m.why, n: m.proposition?.n || 0, animal: m.proposition?.animal || '', drafted: !!m.drafted, matter: m, ...f, pairs: window.Matters?.pairsOf?.(m, pairs) || [],\n\
+      return { id: m.id, title: m.title, summary: m.summary || '', why: m.why, n: m.proposition?.n || 0, animal: m.proposition?.animal || '', animalName: m.proposition?.animal_name || '', drafted: !!m.drafted, matter: m, ...f, pairs: window.Matters?.pairsOf?.(m, pairs) || [],\n\
                holds: rels ? held(m, rels) : f.holds, live,\n\
                documents: live?.documents.length ? live.documents : f.documents };\n\
     });\n\
