@@ -59428,6 +59428,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
  \n\
 \n\
@@ -59504,7 +59505,7 @@ document.addEventListener('alpine:init', () => {\n\
   const PARTS = [\n\
     { key: 'read', label: 'Reads', tip: 'Context reads: each model call reads the whole context from the cache' },\n\
     { key: 'reload', label: 'Re-loads', tip: 'Re-loads: a call that writes most of a large context to the cache again, usually after > 1 h idle' },\n\
-    { key: 'write', label: 'Cache writes', tip: 'Other cache writes: what each call adds to the cache + the first write after a compaction' },\n\
+    { key: 'write', label: 'Writes', tip: 'Other cache writes: what each call adds to the cache + the first write after a compaction' },\n\
     { key: 'output', label: 'Output', tip: 'What the model wrote' },\n\
   ];\n\
   const ENDERS = {\n\
@@ -59538,8 +59539,8 @@ document.addEventListener('alpine:init', () => {\n\
   const HEAD = 'border-b border-base-200 py-1 text-xs text-base-content/60';\n\
  \n\
  \n\
-\n\
-  const SPEND = GRID + ' grid-cols-[2.75rem_minmax(0,1fr)_1.5rem_3.75rem] @2xl:grid-cols-[3rem_minmax(0,1fr)_8rem_5.5rem] @3xl:grid-cols-[3rem_minmax(0,1fr)_7rem_6.5rem_8rem_5.5rem]';\n\
+ \n\
+  const SPEND = GRID + ' grid-cols-[3.25rem_minmax(0,1fr)_1.5rem_3.75rem] @2xl:grid-cols-[3rem_minmax(0,1fr)_8rem_5.5rem] @3xl:grid-cols-[3rem_minmax(0,1fr)_7rem_6.5rem_8rem_5.5rem]';\n\
 \n\
  \n\
  \n\
@@ -59552,7 +59553,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
   const BINS = GRID + ' grid-cols-[3.5rem_minmax(0,1fr)_2.5rem_2.75rem_2.5rem_3.5rem] @2xl:grid-cols-[3.5rem_minmax(0,24rem)_3.5rem_4.5rem_3.5rem_4.5rem]';\n\
-  const WHEN = 'font-mono text-xs tabular-nums text-base-content/60';\n\
+  const WHEN = 'whitespace-nowrap font-mono text-xs tabular-nums text-base-content/60';\n\
   const FACT = 'hidden whitespace-nowrap text-right text-base tabular-nums text-base-content/60 @3xl:block';\n\
   const BAR = 'flex h-2.5 min-w-0 overflow-hidden rounded-sm bg-base-200/70';\n\
 \n\
@@ -59578,7 +59579,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-  const COMP = 'grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-baseline gap-x-2 @2xl:grid-cols-[3rem_minmax(0,1fr)_8.5rem_5.5rem_6rem_7.5rem] @2xl:gap-x-3';\n\
+  const COMP = 'grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2 @2xl:grid-cols-[3rem_minmax(0,1fr)_8.5rem_5.5rem_6rem_7.5rem] @2xl:gap-x-3';\n\
  \n\
  \n\
 \n\
@@ -59587,6 +59588,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
   const INK = { prompts: 'border border-base-content/60', calls: 'bg-base-content/60' };\n\
+ \n\
+  const ONBAR = 0.12;\n\
+  const INKS = { read: 'text-white', reload: 'text-white', write: 'text-base-content', output: 'text-base-content' };\n\
   const CHIP = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium transition-colors';\n\
 \n\
   const count = (n) => Math.round(n).toLocaleString('en-US');\n\
@@ -59734,19 +59738,16 @@ document.addEventListener('alpine:init', () => {\n\
             <template x-if=\"r && pane === 'spend'\">\n\
               <div class=\"flex min-w-0 flex-col gap-3\" @pointerover=\"partOver($event)\" @pointerleave=\"partLeave($event)\" @click=\"partTap($event)\">\n\
                 <div class=\"flex min-w-0 flex-col gap-2\">\n\
-                  <div class=\"flex h-7 w-full overflow-hidden rounded-md\" role=\"img\" :aria-label=\"spendLabel\" x-html=\"bar(r.spend.parts, r.spend.total)\"></div>\n\
-                  <div class=\"flex flex-wrap gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
+                  <div class=\"flex h-7 w-full overflow-hidden rounded-md\" role=\"img\" :aria-label=\"spendLabel\" x-html=\"spendBar\"></div>\n\
+                  <div class=\"flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-sm @2xl:gap-x-6\">\n\
                     <template x-for=\"p in spendParts\" :key=\"p.key\">\n\
                       <span class=\"flex items-baseline gap-1.5\" :data-usage-part=\"p.key\">\n\
                         <span class=\"h-3 w-3 shrink-0 self-center rounded-sm\" :class=\"tone[p.key]\"></span>\n\
-                        <span :data-title-tip=\"p.tip\" x-text=\"p.label\"></span>\n\
-                        <span class=\"font-medium tabular-nums\" x-text=\"money(p.cost)\"></span>\n\
-                        <span class=\"tabular-nums text-base-content/60\" x-text=\"pct(p.share)\"></span>\n\
+                        <span :data-title-tip=\"p.tip + ' · ' + money(p.cost) + ' · ' + pct(p.share)\" x-text=\"p.label\"></span>\n\
+                        <span x-show=\"!p.onBar\" class=\"font-medium tabular-nums\" x-text=\"brief(p.cost)\"></span>\n\
                       </span>\n\
                     </template>\n\
-                    <span class=\"flex items-baseline gap-1.5 text-base-content/60\">\n\
-                      <span data-title-tip=\"${TIPS.prices}\">at API prices</span> <span class=\"font-medium tabular-nums text-base-content\" x-text=\"money(r.spend.total)\"></span>\n\
-                    </span>\n\
+                    <span class=\"ml-auto font-medium tabular-nums\" data-title-tip=\"${TIPS.prices}\" x-text=\"brief(r.spend.total)\"></span>\n\
                     <span x-show=\"r.spend.earlier > 0\" class=\"text-base-content/60\" data-at=\"usage-earlier\">\n\
                       <span class=\"tabular-nums\" x-text=\"money(r.spend.earlier)\"></span> <span data-title-tip=\"${TIPS.earlier}\" x-text=\"'in turns begun before ' + day(r.spend.from)\"></span>\n\
                     </span>\n\
@@ -59922,6 +59923,7 @@ document.addEventListener('alpine:init', () => {\n\
       if (!window.UsageReadings) await gh.load('kits/usage-readings.js');\n\
       if (!window.LimitRates) await gh.load('kits/limit-rates.js');\n\
       if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
+      if (!window.Traffic) await gh.load('kits/traffic.js');\n\
       if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
     },\n\
 \n\
@@ -60045,6 +60047,8 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
     money(v) { return window.UsageChart.money(v); },\n\
+\n\
+    brief(v) { return v >= 99.5 ? '$' + window.Traffic.fmtCount(Math.round(v)) : this.money(v); },\n\
     tok(v) { return v == null ? '?' : window.UsageChart.tok(v); },\n\
     count,\n\
 \n\
@@ -60095,7 +60099,13 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     get spendParts() {\n\
       const s = this.r.spend;\n\
-      return PARTS.map((p) => ({ ...p, cost: s.parts[p.key], share: s.total ? s.parts[p.key] / s.total : 0 }));\n\
+      return PARTS.map((p) => ({ ...p, cost: s.parts[p.key], share: s.total ? s.parts[p.key] / s.total : 0, onBar: s.total > 0 && s.parts[p.key] / s.total >= ONBAR }));\n\
+    },\n\
+\n\
+ \n\
+    get spendBar() {\n\
+      const t = this.tone;\n\
+      return this.spendParts.map((p) => `<span class=\"flex h-full items-center justify-center overflow-hidden whitespace-nowrap text-sm font-medium tabular-nums ${t[p.key]} ${INKS[p.key]}${part && p.key !== part ? ' opacity-25' : ''}\" data-usage-part=\"${p.key}\" data-title-tip=\"${esc(p.label + ' ' + this.money(p.cost) + ' · ' + this.pct(p.share))}\" style=\"width:${this.width(p.cost, this.r.spend.total)}%\">${p.onBar ? esc(this.brief(p.cost)) : ''}</span>`).join('');\n\
     },\n\
     get spendLabel() {\n\
       return this.spendParts.map((p) => p.label + ' ' + this.money(p.cost)).join(', ');\n\
