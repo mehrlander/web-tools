@@ -371,7 +371,7 @@
    "family": "pages:prebuild",
    "lines": 120,
    "bytes": 8613,
-   "tests": 8,
+   "tests": 9,
    "boot": "prebuild"
   },
   {
@@ -1094,17 +1094,17 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1895,
-   "bytes": 133309,
+   "lines": 2018,
+   "bytes": 143735,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 95378,
-     "gz": 25227
+     "raw": 105896,
+     "gz": 27719
     },
     "lib": {
-     "raw": 95378,
-     "gz": 25227
+     "raw": 105896,
+     "gz": 27719
     }
    },
    "reads": [
@@ -1441,17 +1441,17 @@
    "path": "lib/alpineComponents/held-doc.js",
    "layer": "component",
    "family": "alpineComponents/held-doc",
-   "lines": 283,
-   "bytes": 19944,
+   "lines": 389,
+   "bytes": 28271,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 15601,
-     "gz": 4841
+     "raw": 24319,
+     "gz": 7127
     },
     "lib": {
-     "raw": 15601,
-     "gz": 4841
+     "raw": 24319,
+     "gz": 7127
     }
    }
   },
@@ -14376,6 +14376,11 @@
   {
    "from": "lib/alpineComponents/held-doc.js",
    "to": "lib/kits/md-doc.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/held-doc.js",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {

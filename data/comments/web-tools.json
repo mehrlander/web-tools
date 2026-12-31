@@ -10633,11 +10633,12 @@
 ["comment",[
 "One group head, at either level, its group the Alpine variable `v`.",
 "A matter's head is one line (owner, 2026-12-16: \"they need a short name",
-"to fit in our list\"): its title, a link to the matter's page with its",
-"why in the tip; a drafted matter's mark as an icon (ph-scribble-loop, not",
-"a pencil, which reads as an edit control); the net-words pill; and a",
-"button at the right that copies a reference to the matter's held edits",
-"(copyMatter)."
+"to fit in our list\"): its title, which opens a peek panel in place",
+"showing its backstory and metadata (owner, 2026-12-30); a drafted",
+"matter's mark as an icon (ph-scribble-loop, not a pencil, which reads as",
+"an edit control); the net-words pill; a button that copies a reference to",
+"the matter's held edits (copyMatter); and a cards-three link at the right",
+"edge that opens the proposition's page (matterLink)."
 ],[],[]],
 
 ["comment",[
@@ -10651,9 +10652,9 @@
 "into a conversation about them (owner, 2026-12-22).",
 "Sits at the right after the net pill (owner,",
 "2026-12-29), pushing right itself when no pill shows.",
-"A 44px target drawn round an icon-sized box, so the",
-"line keeps its height; .stop keeps the tap off the",
-"matter link and the group's fold."
+"A 44px-tall target keeps horizontal zones apart from",
+"the adjacent cards button; .stop keeps the tap off the",
+"group's fold."
 ],[],[]],
 
 ["comment",[
@@ -10805,6 +10806,8 @@
 
 ["comment","The matter whose reference was just copied (copyMatter), for its check.",[],[]],
 
+["comment","The matter whose in-place peek panel is open (peekMatter).",[],[]],
+
 ["comment","The row whose matter edits are open under it, or ''.",[],[]],
 
 ["comment",[
@@ -10931,9 +10934,15 @@
 ],[],[]],
 
 ["comment",[
-"The matter head's link, in the app: its address (Matters.page) routed",
-"here, the matter over the Activity view's docket, rather than in a new",
-"tab. A modified click, or a page without the app, keeps the tab."
+"The matter head's link, in the app: from Props, keep view=props and open",
+"the proposition overlay over it instead of switching to view=inquiries.",
+"A modified click, or a page without the app, keeps the standalone route."
+],[],[]],
+
+["comment",[
+"The proposition peek panel opened from a group head title (owner,",
+"2026-12-30): shows the backstory and metadata already in memory without",
+"navigating away, with explicit actions in the footer."
 ],[],[]],
 
 ["comment",[
@@ -127923,7 +127932,10 @@
 
 ["comment","Owner, 2026-12-22: the rows below show how many there are.",[],[]],
 
-["comment","Owner, 2026-12-29: the copy button sits at the far right, after the net pill.",[],[]],
+["comment",[
+"Owner, 2026-12-29: the copy button follows the net pill;",
+"owner, 2026-12-30: the cards link follows the copy button at the far right."
+],[],[]],
 
 ["comment","own way: right-edge flex alignment is expressed only through ml-auto",[],[]],
 
