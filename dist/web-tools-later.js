@@ -55471,9 +55471,11 @@ window.FabTraffic = {\n\
 ",
   "lib/kits/limit-rates.js": " \n\
  \n\
- \n\
+\n\
+\n\
 \n\
  \n\
+\n\
 \n\
 \n\
 \n\
@@ -55581,6 +55583,7 @@ window.FabTraffic = {\n\
     const since = num(opts.since);\n\
     return {\n\
       ratio, periods: fits, built: time(file.built),\n\
+      per: (model, t) => (fits.findLast((p) => time(p.from) <= t) || fits[0])?.rate[family(model) === 'fable' ? 'fable' : 'other'],\n\
       rows: rows.filter((r) => r.to >= since),\n\
       weeks: weeks.map(({ rows: rs }) => total(rs)).filter((w) => w.to >= since).reverse()\n\
         .map((w) => ({ ...w, rows: w.rows.filter((r) => r.to >= since).reverse() })),\n\
@@ -92042,7 +92045,7 @@ window.StageTransform = {\n\
   "lib/kits/usage-readings.js": "\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -92056,8 +92059,14 @@ window.StageTransform = {\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
 \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -92091,6 +92100,8 @@ window.StageTransform = {\n\
   const BINS = [[1, 1], [2, 3], [4, 7], [8, 15], [16, 31], [32, 63], [64, Infinity]];\n\
   const ENDERS = ['owner', 'session', 'pr', 'task', 'schedule', 'agent', 'restart', 'other'];\n\
 \n\
+  const zero = () => ({ read: 0, reload: 0, write: 0, output: 0, agents: 0 });\n\
+  const sum = (parts) => Object.values(parts).reduce((a, v) => a + v, 0);\n\
   const num = (v) => (Number.isFinite(v) ? v : 0);\n\
   const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? null : t; };\n\
   const median = (xs) => {\n\
@@ -92101,10 +92112,10 @@ window.StageTransform = {\n\
 \n\
  \n\
  \n\
-  function rates(model) {\n\
+  function rates(model, by = 1) {\n\
     const U = window.SessionUsage;\n\
     const p = U && U.PRICES[model];\n\
-    return p ? { input: p.input, output: p.output, read: p.cacheRead, w1: p.input * U.WRITE_1H, w5: p.input * U.WRITE_5M } : null;\n\
+    return p ? { input: p.input / by, output: p.output / by, read: p.cacheRead / by, w1: p.input * U.WRITE_1H / by, w5: p.input * U.WRITE_5M / by } : null;\n\
   }\n\
   const wrote = (p, h1, m5) => (num(h1) * p.w1 + num(m5) * p.w5) / 1e6;\n\
 \n\
@@ -92120,38 +92131,46 @@ window.StageTransform = {\n\
     return '';\n\
   }\n\
 \n\
-  function session(extract, now) {\n\
+  function session(extract, now, per = () => 1) {\n\
     const e = extract || {};\n\
     const prompts = Array.isArray(e.prompts) ? e.prompts : [];\n\
     const buckets = e.unowned ? [...prompts, e.unowned] : prompts;\n\
-    const parts = { read: 0, reload: 0, write: 0, output: 0 };\n\
+    const parts = zero(), spent = [];\n\
+    const lastT = time(e.last_step_at);\n\
     const unpriced = new Set();\n\
     let calls = 0, reloadCount = 0;\n\
     for (const b of buckets) {\n\
       calls += num(b.steps);\n\
       reloadCount += num(b.reloads);\n\
-      for (const [model, m] of Object.entries(b.models || {})) {\n\
-        const c = window.SessionUsage.sumsCost(model, m);\n\
-        if (!c) { unpriced.add(model || '(no model)'); continue; }\n\
-        parts.read += c.read;\n\
-        parts.reload += c.reloadWrite;\n\
-        parts.write += c.write - c.reloadWrite;\n\
-        parts.output += c.output;\n\
-      }\n\
+      const t = b === e.unowned ? lastT : time(b.at) ?? lastT, turn = zero();\n\
+      const priced = (models, add) => {\n\
+        for (const [model, m] of Object.entries(models || {})) {\n\
+          const c = window.SessionUsage.sumsCost(model, m);\n\
+          if (c) add(c, per(model, t)); else unpriced.add(model || '(no model)');\n\
+        }\n\
+      };\n\
+      priced(b.models, (c, by) => {\n\
+        turn.read += c.read / by;\n\
+        turn.reload += c.reloadWrite / by;\n\
+        turn.write += (c.write - c.reloadWrite) / by;\n\
+        turn.output += c.output / by;\n\
+      });\n\
+      priced(b.agents?.models, (c, by) => { turn.agents += c.cost / by; });\n\
+      for (const k of Object.keys(parts)) parts[k] += turn[k];\n\
+      spent.push({ t, parts: turn });\n\
     }\n\
     const model = e.last_step_model || lastModel(buckets);\n\
 \n\
     const listed = Array.isArray(e.idle_reloads);\n\
     const reloads = (listed ? e.idle_reloads : []).map((r) => {\n\
-      const p = rates(r.model);\n\
+      const p = rates(r.model, per(r.model, time(r.at)));\n\
       return { at: r.at || '', gap: num(r.gap_ms), ender: ENDERS.includes(r.ender) ? r.ender : 'other',\n\
                model: r.model || '', cost: p ? wrote(p, r.write_1h, r.write_5m) : null };\n\
     });\n\
 \n\
-    const lastT = time(e.last_step_at);\n\
     let cont = null;\n\
     if (Number.isFinite(e.context_now) && e.context_now > 0 && lastT != null) {\n\
-      const p = rates(model);\n\
+      const p = rates(model, per(model, now));\n\
       const idle = now - lastT, lapsed = idle > HOUR;\n\
       const warm = p ? e.context_now * p.read / 1e6 : null, cold = p ? e.context_now * p.w1 / 1e6 : null;\n\
       cont = { context: e.context_now, model, at: e.last_step_at, t: lastT, lapsed,\n\
@@ -92162,10 +92181,10 @@ window.StageTransform = {\n\
       const before = Number.isFinite(c.context_before) ? c.context_before : null;\n\
       const after = Number.isFinite(c.context_after) ? c.context_after : null;\n\
       const followed = Number.isFinite(c.steps_after) ? c.steps_after : null;\n\
-      const row = { name: window.SessionUsage.compactionName(e, c.at), at: c.at, t: time(c.at), before, after,\n\
+      const row = { name: window.SessionUsage.compactionName(e, c.at), at: c.at, t: time(c.swapped_at) ?? time(c.at), before, after,\n\
                     chars: num(c.chars), calls: followed, model: c.model || model,\n\
                     cost: null, summary: null, first: null, fixed: null, rate: null, perCall: null, saved: null, even: null, paid: null };\n\
-      const p = rates(row.model);\n\
+      const p = rates(row.model, per(row.model, row.t));\n\
       if (!p || before == null) return row;\n\
  \n\
 \n\
@@ -92186,10 +92205,10 @@ window.StageTransform = {\n\
     return {\n\
       id: (e.day || '') + '-' + (e.short || ''), short: e.short || '', day: e.day || '',\n\
       ask: e.opening_ask || '', lastT,\n\
-      parts, cost: parts.read + parts.reload + parts.write + parts.output,\n\
+      parts, cost: sum(parts), spent,\n\
       unpriced: [...unpriced].sort(),\n\
       steps: prompts.map((p) => num(p.steps)), calls,\n\
-      earlier: e.earlier ? session(e.earlier, now).cost : 0,\n\
+      earlier: e.earlier ? session({ ...e.earlier, last_step_at: e.last_step_at }, now, per).cost : 0,\n\
       reloads, unlisted: listed || !reloadCount ? null : { n: reloadCount, cost: parts.reload },\n\
       continue: cont, compactions,\n\
     };\n\
@@ -92224,17 +92243,17 @@ window.StageTransform = {\n\
     const before = String(e.day || '') < new Date(t).toISOString().slice(0, 10);\n\
     return { ...e, prompts: prompts.filter((p, i) => last[i] >= t),\n\
              idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => owner[i] < 0 || last[owner[i]] >= t) : e.idle_reloads,\n\
-             compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => time(c?.at) >= t) : e.compactions,\n\
+             compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => (time(c?.swapped_at) ?? time(c?.at)) >= t) : e.compactions,\n\
              earlier: { prompts: early, unowned: before ? e.unowned : null } };\n\
   }\n\
 \n\
   function fold(extracts, opts = {}) {\n\
     const now = Number.isFinite(opts.now) ? opts.now : Date.now();\n\
     const from = Number.isFinite(opts.since) ? opts.since : null;\n\
-    const sessions = (Array.isArray(extracts) ? extracts : []).map((e) => (from == null ? e : since(e, from))).filter((e) => e && typeof e === 'object').map((e) => session(e, now));\n\
+    const sessions = (Array.isArray(extracts) ? extracts : []).map((e) => (from == null ? e : since(e, from))).filter((e) => e && typeof e === 'object').map((e) => session(e, now, opts.per));\n\
 \n\
 \n\
-    const total = { read: 0, reload: 0, write: 0, output: 0 };\n\
+    const total = zero();\n\
     const unpriced = new Map();\n\
     for (const s of sessions) {\n\
       for (const k of Object.keys(total)) total[k] += s.parts[k];\n\
@@ -92244,7 +92263,7 @@ window.StageTransform = {\n\
     const days = sessions.map((s) => s.day).filter(Boolean).sort();\n\
     const lasts = sessions.map((s) => s.lastT).filter((t) => t != null);\n\
     const spend = {\n\
-      parts: total, total: total.read + total.reload + total.write + total.output,\n\
+      parts: total, total: sum(total),\n\
       rows: spendRows, max: spendRows.length ? spendRows[0].cost : 0,\n\
       unpriced: [...unpriced].map(([model, n]) => ({ model, sessions: n })).sort((a, b) => b.sessions - a.sessions || a.model.localeCompare(b.model)),\n\
       earlier: sessions.reduce((a, s) => a + s.earlier, 0),\n\
