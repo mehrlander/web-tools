@@ -65,8 +65,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5594,
-   "bytes": 325931,
+   "lines": 5589,
+   "bytes": 325667,
    "tests": 139,
    "reads": [
     "state/activity.json",
@@ -5518,16 +5518,16 @@
    "layer": "kit",
    "family": "kits/map-*",
    "lines": 744,
-   "bytes": 52138,
+   "bytes": 52223,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 35962,
-     "gz": 11256
+     "raw": 36047,
+     "gz": 11281
     },
     "lib": {
-     "raw": 35962,
-     "gz": 11256
+     "raw": 36047,
+     "gz": 11281
     }
    },
    "reads": [
