@@ -37417,18 +37417,24 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
 \n\
     async drawCells(x, el) {\n\
-      const d = x.doc, { was, now } = await this.texts(d);\n\
+      const d = x.doc, { was, now } = await this.texts(d).catch(async (err) => {\n\
+\n\
+        const got = await window.GH.found(new window.GH({ token: token(), repo: d.repo, ref: 'main' }).get(d.path));\n\
+        if (!got) throw err;\n\
+        const side = (k) => [got.text.split(/\\r?\\n/)[0], ...d.edits.map((e) => e[k])].join('\\n');\n\
+        return { was: side('from'), now: side('to') };\n\
+      });\n\
       if (!window.Csv) await window.gh.load('kits/csv.js');\n\
       const rows = window.Csv.changes(was, now);\n\
       if (!el.isConnected) return;\n\
       if (!rows.length) return this.editsCard(x, el);\n\
-      const MARK = { added: ['new', 'badge-success badge-soft'], removed: ['removed', 'badge-error badge-soft'] };\n\
+      const MARK = { added: 'new', removed: 'removed' };\n\
       const text = (r, c) => (r.kind === 'changed' ? whole(c.was, c.now) : esc(r.kind === 'added' ? c.now : c.was));\n\
       el.innerHTML = '<div data-card=\"' + esc(x.id) + '\" data-part=\"cells\" data-at=\"edits\" class=\"divide-y divide-base-200\">'\n\
-        + (d.others ? '<p class=\"px-4 pb-3 text-sm text-base-content/60\">' + esc(this.othersLine(d)) + '</p>' : '')\n\
-        + rows.map((r) => '<section data-part=\"row\" data-kind=\"' + r.kind + '\" class=\"px-4 py-4 first:pt-1\">'\n\
+        + (d.others ? '<p class=\"pb-3 text-sm text-base-content/60\">' + esc(this.othersLine(d)) + '</p>' : '')\n\
+        + rows.map((r) => '<section data-part=\"row\" data-kind=\"' + r.kind + '\" class=\"py-4 first:pt-1\">'\n\
           + '<h3 class=\"mb-2 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold break-all\">' + esc(r.key)\n\
-          + (MARK[r.kind] ? '<span class=\"badge badge-sm font-sans ' + MARK[r.kind][1] + '\">' + MARK[r.kind][0] + '</span>' : '') + '</h3>'\n\
+          + (MARK[r.kind] ? '<span class=\"badge badge-ghost badge-sm font-sans font-normal\">' + MARK[r.kind] + '</span>' : '') + '</h3>'\n\
           + r.cells.map((c) => '<div data-part=\"cell\" class=\"mt-2\"><div class=\"font-mono text-xs text-base-content/60\">' + esc(c.col) + '</div>'\n\
             + '<div class=\"text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + text(r, c) + '</div></div>').join('') + '</section>').join('') + '</div>';\n\
     },\n\

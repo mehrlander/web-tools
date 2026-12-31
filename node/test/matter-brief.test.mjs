@@ -178,5 +178,8 @@ test('a CSV file reads as the cells its edits change, each word as written', asy
     assert.deepEqual(await read(hold([{ from: 'old,at a start,Run it once.', to: 'old,at a start,Run it twice.' }, { from: kept, to: kept + '\n' + add }])), rows);
     // One edit over the whole file, as holds made before edits were cut by row.
     assert.deepEqual(await read(hold([{ from: main.trim(), to: main.trim().replace('once', 'twice') + '\n' + add }])), rows);
+    // Main has moved past the edit, and the copy it was written on is not read.
+    assert.deepEqual(await read(hold([{ from: 'old,at a start,Run it now.', to: 'old,at a start,Run it later.' }])),
+      [['changed', 'old', ['text', 'Run it <del>now.</del> <ins>later.</ins>']]]);
   } finally { [window.GH, window.gh, window.CallAnswer] = was; }
 });
