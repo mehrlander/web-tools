@@ -84,6 +84,7 @@ window.__cfg = {
   shown: () => true,
 };
 const run = (rel) => new window.Function('window', readFileSync(path.join(repoRoot, rel), 'utf8'))(window);
+run('lib/kits/panel-tip.js');
 run('lib/kits/session-usage.js');
 run('lib/kits/dated-store.js');
 run('lib/kits/user-calls.js');
@@ -480,22 +481,37 @@ test('an instant is shown as the reader\'s local date, a session\'s day as writt
   assert.equal(window.TokenUsage.day('2026-11-03T15:00:00.000Z'), localDay('2026-11-03T15:00:00.000Z'), 'and in this runner\'s own zone');
 });
 
-test('Rates: every week whatever the period, the newest worked through, and a tap works another stretch', async () => {
+test('Rates: a list and its cards, a stretch worked through in its week, and what a figure rests on', async () => {
   await data.refresh(); await settle();
   const reads = () => calls.filter((c) => c in limitFiles).length;
+  const shown = (id) => $(`[data-limit-card="${id}"]`), pop = () => window.document.querySelector('[data-limit-source]');
   await show('rates');
-  await until(() => $('[data-limit-sheet]'), 'the worked stretch');
+  await until(() => $('[data-limit-row]'), 'the weeks');
   const n = reads();
   await show('sessions'); await show('rates');
   assert.equal(reads(), n, 'opening it reads nothing');
   assert.equal($('[data-slot="frame:period"]').style.display, 'none', 'no period to choose: the rates come from every reading');
-  assert.match($('[data-limit-sheet]').getAttribute('data-limit-sheet'), /^week:/, 'this week first');
+  const rows = $$('[data-limit-row]');
+  assert.deepEqual([rows[0].getAttribute('data-limit-row'), rows[0].getAttribute('aria-selected')], ['rates', 'true']);
+  const week = rows[1].getAttribute('data-limit-row');
+  tap(rows[1]); await settle();
+  await until(() => shown(week), "the week's card");
   moved();
-  const rows = $$('[data-limit-row]'), other = rows.find((x) => x.getAttribute('data-limit-row') === '2026-11-10T00:00:00Z');
-  tap(other); await settle();
-  assert.deepEqual(moved(), [], 'a tap goes nowhere');
-  assert.equal($('[data-limit-sheet]').getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z');
-  assert.match(text($('[data-limit-sheet]')), /Estimated\s?30%\s?Limit moved\s+26→56\s?30%/);
+  const sheet = () => shown(week).querySelector('[data-limit-sheet]');
+  assert.equal(sheet().getAttribute('data-limit-sheet'), week, 'the whole week first');
+  const stretch = () => shown(week).querySelector('[data-limit-stretch="2026-11-10T00:00:00Z"]');
+  tap(stretch()); await settle();
+  assert.equal(sheet().getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z');
+  assert.match(text(sheet()), /Calculated\s*30%\s*Reported\s*26→56\s*30%/);
+  const mark = () => sheet().querySelector('[data-limit-tip="calc"]');
+  tap(mark()); assert.match(text(pop()), /^Calculated .*Tokens.*API list prices.*dollars per 1%/);
+  tap(mark()); assert.equal(pop(), null, 'a second tap closes it');
+  tap($('[data-limit-head] [data-limit-tip="read"]')); assert.match(text(pop()), /^Reported .*0% → 92%/, "the list's own mark is about the picked week");
+  await show('sessions'); assert.equal(pop(), null, 'and leaving the tab closes it');
+  await show('rates');
+  tap(stretch()); await settle();
+  assert.equal(sheet().getAttribute('data-limit-sheet'), week, 'a second tap goes back to the week');
+  assert.deepEqual(moved(), [], 'no tap in the card goes anywhere');
 });
 
 test('Rates: a file that cannot be read is said to, and the other readings stay', async () => {

@@ -32,9 +32,10 @@ test('the two rates come back, without the stretch marked apart or the open one'
 });
 
 test('a period with too little Fable takes the ratio and says so', () => {
-  const r = L.fold(FILE), plain = r.periods.find((p) => p.key === 'plain');
+  const r = L.fold(FILE), plain = r.periods.find((p) => p.key === 'plain'), old = r.weeks.at(-1);
   assert.equal(plain.assumed, true); near(plain.rate.other, 25, 'other models', 0.1); near(plain.rate.other / plain.rate.fable, 2.5, 'the ratio');
-  assert.match(L.html(r), /Too little Fable to fit/);
+  assert.match(L.card(r, 'rates'), /Too little Fable to fit/);
+  assert.match(L.tip(r, old.id, 'calc'), /for want of enough Fable use/);
 });
 
 test('a week adds its stretches, and use the records lack shows as unexplained', () => {
@@ -42,23 +43,35 @@ test('a week adds its stretches, and use the records lack shows as unexplained',
   assert.deepEqual([now.start, now.end, now.rows.length, before.points], [0, 92, 5, 40]);
   near(now.sum, now.rows.reduce((a, x) => a + x.sum, 0), 'the week and its stretches');
   near(now.lines.reduce((a, l) => a + l.points, 0), now.sum, 'the week and its models');
-  const html = L.html(r, { pick: '2026-11-11T00:00:00Z' });
-  assert.match(html, /Not explained by the records<\/span><span[^>]*>30%/);
+  const html = L.card(r, now.id, { pick: '2026-11-11T00:00:00Z' });
+  assert.match(html, /Reported, but not in the records<\/span><span[^>]*>30%/);
   assert.match(html, /href="https:\/\/example\.com\/report"/);
 });
 
 test('a model with no price is named, not counted as free', () => {
   const f = structuredClone(FILE);
   f.stretches[2].tokens['claude-new-9'] = { input: 5, output: 5, read: 5, w1: 0, w5: 0 };
-  assert.match(L.html(L.fold(f), { pick: f.stretches[2].from }), /No price: claude-new-9/);
+  const r = L.fold(f), w = r.weeks.find((x) => x.rows.some((y) => y.id === f.stretches[2].from));
+  assert.match(L.card(r, w.id, { pick: f.stretches[2].from }), /No price: claude-new-9/);
 });
 
-test('the pane opens on what 1% buys, then the newest week worked through', () => {
-  const html = L.html(L.fold(FILE));
-  assert.ok(html.indexOf('data-limit-rates') < html.indexOf('data-limit-sheet="week:'), 'the rates come first');
-  assert.doesNotMatch(html, /of the week used/);
-  const [week] = L.fold(FILE).weeks, line = (h) => /data-limit-fable>.*?font-medium">([\d.]+)%/s.exec(h)?.[1];
-  near(+line(html), 2 * week.est.fable, 'Fable against its own limit, half the week', 0.6);
-  assert.equal(line(L.html(L.fold(FILE), { pick: week.rows[0].id })), undefined, 'a stretch is not held against a week\'s limit');
-  assert.match(L.html(L.fold({ ...FILE, stretches: [] })), /No readings/);
+test('the list is the rates, then a row a week, newest first', () => {
+  const r = L.fold(FILE), rows = [...L.list(r).matchAll(/data-limit-row="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(rows, ['rates', ...r.weeks.map((w) => w.id)]); assert.deepEqual([...L.ids(r)], rows);
+  assert.ok(r.weeks[0].from > r.weeks[1].from);
+});
+
+test('a week is held against the Fable limit, half of it, and a stretch is not', () => {
+  const r = L.fold(FILE), [week] = r.weeks, line = (h) => /data-limit-fable>.*?font-medium">([\d.]+)%/s.exec(h)?.[1];
+  near(+line(L.card(r, week.id)), 2 * week.est.fable, 'Fable against its own limit', 0.6);
+  assert.equal(line(L.card(r, week.id, { pick: week.rows[0].id })), undefined);
+});
+
+test('a calculated figure opens on its tokens, prices, rate and fit; a reported one on its two readings', () => {
+  const r = L.fold(FILE), [week] = r.weeks, links = { records: 'https://example.com/r', prices: 'https://example.com/p', readings: 'https://example.com/l', live: 'https://example.com/a' };
+  const calc = L.tip(r, week.id, 'calc', links), read = L.tip(r, week.id, 'read', links), p = r.periods.find((x) => x.key === week.rows[0].period);
+  for (const k of ['records', 'prices', 'readings']) assert.ok(calc.includes(links[k]), k);
+  assert.ok(calc.includes(`fit to ${p.n} stretches`)); assert.ok(calc.includes(Math.round(week.sum) + '%'));
+  assert.match(read, /0% → 92%/); assert.ok(read.includes(links.live));
+  assert.match(L.tip(r, 'rates', 'calc', links), /Anthropic publishes none/);
 });
