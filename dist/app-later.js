@@ -52608,10 +52608,10 @@ window.ProgramTalk = {\n\
         const at = x.lastIndexOf('/') + 1;\n\
         return h('li', { class: 'min-w-0 break-words' }, at ? h('span', { class: 'text-base-content/60', text: x.slice(0, at) }) : null, h('span', { text: x.slice(at) }));\n\
       })) : null;\n\
-    const dd = h('dd', { class: `${VALUE} ${c.num ? 'tabular-nums' : ''} ${whole ? '' : 'line-clamp-2'}`, text: link || items ? null : shownText(c, value) || '–' }, link, items);\n\
+    const dd = h('dd', { class: `${VALUE} ${c.num ? 'tabular-nums' : ''} data-clamped:line-clamp-2`, 'data-clamped': whole ? null : 'yes', text: link || items ? null : shownText(c, value) || '–' }, link, items);\n\
     if (text && !link) {\n\
       wireCopy(dd, text);\n\
-      dd.addEventListener('click', () => dd.classList.remove('line-clamp-2'));\n\
+      dd.addEventListener('click', () => dd.removeAttribute('data-clamped'));\n\
     }\n\
     return h('div', { class: `min-w-0 ${whole ? '' : c.span}` }, dt, dd);\n\
   };\n\
@@ -61278,7 +61278,8 @@ window.StageTransform = {\n\
 \n\
       function histogram(st) {\n\
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');\n\
-        svg.setAttribute('viewBox', '0 0 200 48');\n\
+        svg.setAttribute('viewBox', '0 0 198 48');\n\
+        svg.setAttribute('preserveAspectRatio', 'none');\n\
         svg.setAttribute('class', 'w-full h-10 block');\n\
 \n\
         const binW = 18;\n\
@@ -61578,7 +61579,7 @@ window.StageTransform = {\n\
         const sel = profile.columns.find(c => c.name === selectedColName) || profile.columns[0];\n\
         const head = h('div', { class: 'shrink-0 flex items-center gap-1.5 px-2 py-1 border-b border-base-300 bg-base-200/60 text-xs' },\n\
           h('span', { class: 'min-w-0 flex items-center gap-1.5 font-medium select-none' },\n\
-            h('i', { class: 'ph ph-columns' }), h('span', { class: 'truncate', text: 'Columns' }),\n\
+            h('i', { class: 'ph ph-columns', 'aria-label': 'Columns' }), h('span', { class: tight ? 'hidden' : 'truncate', text: 'Columns' }),\n\
              tight ? null : h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.colCount})` })),\n\
           h('button', {\n\
             type: 'button', class: 'btn btn-ghost btn-xs btn-square shrink-0 ml-auto cursor-pointer hover:text-primary',\n\

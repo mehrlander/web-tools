@@ -15725,6 +15725,12 @@
   .aria-\[current\=true\]\:border-base-content[aria-current="true"] {
     border-color: var(--color-base-content);
   }
+  .data-clamped\:line-clamp-2[data-clamped] {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .data-cur\:border-primary[data-cur] {
     border-color: var(--color-primary);
   }

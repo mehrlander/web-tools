@@ -13742,6 +13742,12 @@
   .aria-\[current\=location\]\:text-primary[aria-current="location"] {
     color: var(--color-primary);
   }
+  .data-clamped\:line-clamp-2[data-clamped] {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .data-hit\:bg-primary\/10[data-hit] {
     background-color: var(--color-primary);
     @supports (color: color-mix(in lab, red, red)) {

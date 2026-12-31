@@ -222,7 +222,7 @@ test('a field\'s width comes from its usual values, and long text and lists foll
   assert.deepEqual(first.map(d => d.textContent), ['year', 'agency name', 'total amount', 'seldom', 'note', 'files'].filter(x => x !== 'seldom' || rows[0].seldom));
   assert.equal(el.querySelectorAll('li').length, 2, 'a semicolon list is a list');
   const odd = [...el.querySelectorAll('dd')][1];
-  assert.match(odd.className, /line-clamp-2/, 'a value longer than usual is cut');
+  assert.ok(odd.hasAttribute('data-clamped'), 'a value longer than usual is cut');
   assert.match(el.textContent, /total amount0\.5/, 'a fraction is not rounded away');
   const next = draw(1);
   for (const name of ['year', 'agency name', 'total amount']) assert.equal(width(next, name), width(first, name), name + ' keeps its width');
@@ -242,7 +242,7 @@ test('a tap opens a cut value in full and copies it as the file has it', async (
   dd.click();
   await until(() => /copied/.test(dd.textContent), 'the copy');
   assert.deepEqual(copied, ['1200.0']);
-  assert.doesNotMatch(dd.className, /line-clamp/);
+  assert.ok(!dd.hasAttribute('data-clamped'));
 });
 
 test('an empty collection opens nothing rather than an empty deck', () => {
