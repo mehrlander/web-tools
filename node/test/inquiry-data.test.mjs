@@ -149,7 +149,7 @@ test('inquiry.py opens a record, links two both ways, and keeps one landing entr
   const [a, b] = ['new-one', 'new-two'].map((s) => { const r = open(s); assert.equal(r.status, 0, r.stderr); return path.basename(r.stdout.trim(), '.json'); });
   const at = (id) => R.read(readFileSync(path.join(dir, id + '.json'), 'utf8'));
   assert.match(a, /^new-one-[a-z0-9]{6}$/);
-  assert.deepEqual([at(a).front.status, at(a).front.program, at(a).goal, at(a).log[0].next], ['draft', 'content', 'one answer.', 'the owner picks']);
+  assert.deepEqual([at(a).front.status, at(a).front.program, at(a).goal, at(a).log[0].next], ['open', 'content', 'one answer.', 'the owner picks']);
   assert.equal(run('related', a, b, '--text', 'it asks the wider question.', '--back', 'it asks the narrower one.').status, 0);
   assert.deepEqual([at(a).related[0].id, at(b).related[0].id, at(b).related[0].note], [b, a, 'it asks the narrower one.']);
   assert.equal(run('log', a, '--text', 'Read it.', '--next', 'Ask the owner which', '--next-by', 'content').status, 0);
@@ -159,7 +159,7 @@ test('inquiry.py opens a record, links two both ways, and keeps one landing entr
   assert.deepEqual(at(a).landing.map((l) => [l.text, l.merged]), [['web-tools#123: Open draft', false], ['web-tools#12: Merged 2026-12-29', true]]);
 });
 
-test('a seed needs no next step and becomes a draft without losing its source or history', () => {
+test('a seed needs no next step and becomes an open inquiry without losing its source or history', () => {
   const root = scratch('inquiry-seed-'), dir = path.join(root, 'inquiries');
   mkdirSync(dir);
   writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'content' }] }));
@@ -177,10 +177,10 @@ test('a seed needs no next step and becomes a draft without losing its source or
   assert.notEqual(promote('unknown').status, 0);
   assert.deepEqual(read(), seed);
   assert.equal(promote('content').status, 0);
-  const draft = read();
-  for (const k of ['id', 'opened', 'origin', 'background']) assert.equal(draft[k], seed[k]);
-  assert.deepEqual(draft.log[0], seed.log[0]);
-  assert.deepEqual([draft.status, draft.title, draft.log[1].next], ['draft', 'Where?', 'the owner: pick']);
+  const opened = read();
+  for (const k of ['id', 'opened', 'origin', 'background']) assert.equal(opened[k], seed[k]);
+  assert.deepEqual(opened.log[0], seed.log[0]);
+  assert.deepEqual([opened.status, opened.title, opened.log[1].next], ['open', 'Where?', 'the owner: pick']);
   assert.notEqual(promote('content').status, 0);
-  assert.deepEqual(read(), draft);
+  assert.deepEqual(read(), opened);
 });

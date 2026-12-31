@@ -40004,7 +40004,7 @@ ${FIND_TIP}` }),\n\
 \n\
         const text = (await read(at.path).catch((e) => (page && e?.status === 404 ? read('tracker/' + at.path) : Promise.reject(e)))).text;\n\
         const status = (R.front(text)?.status || '').split(/\\s/)[0].toLowerCase();\n\
-        return status ? { label: status, tone: status === 'open' || status === 'draft' ? 'text-amber-700' : 'text-base-content/60' } : null;\n\
+        return status ? { label: status, tone: status === 'open' || status === 'seed' ? 'text-amber-700' : 'text-base-content/60' } : null;\n\
       },\n\
  \n\
  \n\
