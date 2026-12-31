@@ -130,6 +130,10 @@ test('a pointer resting on a value opens its card, a click keeps the card, and a
   rest(cell('motto'), 'mouse');
   cell('label').click();
   assert.equal(tip(), '', 'and a second click closes it');
+  rest(cell('motto'), 'mouse'); rest(cell('label'), 'mouse');
+  await until(() => tip() === 'label', 'hover opens cards again after a click');
+  d.getElementById('host').dispatchEvent(new w.Event('pointerleave'));
+  await until(() => !tip(), 'the card goes when the pointer leaves the drawing');
   m.destroy();
 });
 

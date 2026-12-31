@@ -22710,7 +22710,7 @@ try {\n\
     return tip;\n\
   };\n\
 \n\
-  const REST = 120;\n\
+  const REST = 120, GONE = 220;\n\
 \n\
 \n\
   let again = '';\n\
@@ -22736,7 +22736,7 @@ try {\n\
       host.querySelectorAll('[data-wire-file]').forEach(b => b.toggleAttribute('data-on', read.includes(b.dataset.wireFile)));\n\
     };\n\
     const hover = (key) => { if (open || lit === key) return; lit = key; mark(key); key ? drawRing(win, elsOf(key)) : unring(); };\n\
-    const closeTip = () => { clearTimeout(rest); held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
+    const closeTip = () => { clearTimeout(rest); kept = false; held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
 \n\
  \n\
  \n\
@@ -22824,6 +22824,7 @@ try {\n\
       const hid = !!cover && els.every(e => { const r = e.getBoundingClientRect(); return o.left + r.left + Math.min(r.width / 2, 60) > cover.left; });\n\
       tip = tipAt(key, el ? tipHtml(d, el, hid) : '', from);\n\
       held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], stale: () => (kept ? 'geometry' : true), label: 'data property' });\n\
+      tip.addEventListener('pointerenter', () => clearTimeout(rest)); tip.addEventListener('pointerleave', leave);\n\
       tip.querySelector('[data-wire-show]')?.addEventListener('click', () => {\n\
         closeTip(); show?.();\n\
         el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });\n\
@@ -22842,7 +22843,7 @@ try {\n\
       under = b; clearTimeout(rest);\n\
       if (b && !kept && key !== open) rest = setTimeout(() => { if (!dead && !kept && b.isConnected) pick(key, b, false, false); }, REST);\n\
     };\n\
-    const leave = () => { under = null; clearTimeout(rest); hover(''); };\n\
+    const leave = () => { under = null; clearTimeout(rest); hover(''); if (open && !kept) rest = setTimeout(() => { if (!kept) closeTip(); }, GONE); };\n\
 \n\
     const onPage = (ev) => {\n\
       if (open || ev.pointerType === 'touch' || host.contains(ev.target)) return;\n\
@@ -22910,8 +22911,9 @@ try {\n\
       shut(); kept = keep;\n\
       const { s, d, e } = all[b.dataset.over];\n\
       tip = tipAt(s.key, tipHtml(d, e, false), b); tip.dataset.of = b.dataset.over;\n\
-      tip.addEventListener('pointerenter', () => clearTimeout(rest)); tip.addEventListener('pointerleave', () => { if (!kept) rest = setTimeout(shut, 220); });\n\
+      tip.addEventListener('pointerenter', () => clearTimeout(rest)); tip.addEventListener('pointerleave', gone);\n\
     };\n\
+    const gone = () => { clearTimeout(rest); if (tip && !kept) rest = setTimeout(shut, GONE); };\n\
     const later = () => { shut(); frame ||= requestAnimationFrame(draw); };\n\
     const close = () => { if (over !== close) return; over = null; shut(); cancelAnimationFrame(frame); box.remove(); chip.remove();\n\
       win.removeEventListener('resize', later); doc.removeEventListener('scroll', later, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', away, true); };\n\
@@ -22936,8 +22938,9 @@ try {\n\
       if (ev.pointerType === 'touch' || tip && kept) return;\n\
       const b = ev.target.closest('[data-over]');\n\
       clearTimeout(rest);\n\
-      if (b ? tip?.dataset.of !== b.dataset.over : tip) rest = setTimeout(() => (b?.isConnected ? open(b, false) : shut()), b ? REST : 220);\n\
+      if (b ? tip?.dataset.of !== b.dataset.over : tip) rest = setTimeout(() => (b?.isConnected ? open(b, false) : shut()), b ? REST : GONE);\n\
     });\n\
+    box.addEventListener('pointerleave', gone);\n\
     chip.addEventListener('click', () => { close(); back?.(); });\n\
     draw();\n\
     document.body.append(box, chip);\n\
