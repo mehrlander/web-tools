@@ -34,6 +34,17 @@ test('the set stops at the time given, a later test that still fits is taken, an
   const list = [{ path: 'a', ms: 600, why: 'reads x' }, { path: 'b', ms: 600, why: 'reads x' }, { path: 'c', ms: 300, why: 'reads x' }, { path: 'd', ms: 5000, why: 'changed' }];
   const { picked, used, left } = fitting(list, 1000);
   assert.deepEqual([picked.map((x) => x.path), used, left], [['a', 'c', 'd'], 5900, 1]);
+  assert.deepEqual(fitting(list, 9000, 500).picked.map((x) => x.path), ['c', 'd'], 'and none longer than the limit by itself, unless it changed');
+});
+
+test("a pull request's change is read from its merge with main, in a checkout two commits deep", () => {
+  const repo = scratchRepo({ files: { 'lib/a.js': '1' } });
+  repo.git('checkout', '-q', '-b', 'work');
+  repo.commit('b', { 'lib/b.js': '1' });
+  repo.git('checkout', '-q', 'main');
+  repo.commit('c', { 'lib/c.js': '1' });
+  repo.git('merge', '-q', '--no-ff', '-m', 'merge', 'work');
+  assert.deepEqual(branchChanges(repo.dir, 'HEAD^1'), ['lib/b.js']);
 });
 
 test('the parts hold every picked test once and share the time evenly', () => {

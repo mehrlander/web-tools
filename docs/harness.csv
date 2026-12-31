@@ -402,6 +402,7 @@ node/testing/browser.mjs,,node/testing,190,npm:test:browser,.github/workflows/br
 node/testing/daily.mjs,,node/testing,150,imported,node/test/;node/testing/publish.mjs,node/test/;node/testing/publish.mjs,no,no,yes
 node/testing/habits.mjs,,node/testing,180,npm:test:habits,node/test/,,yes,no,yes
 node/testing/job-times.mjs,,node/testing,170,npm:job-times,node/test/,,yes,no,yes
+node/testing/main-verdict.py,,node/testing,,,,,,,
 node/testing/observe.cjs,,node/testing,280,none found,node/test/,node/test/,yes,no,yes
 node/testing/publish.mjs,,node/testing,240,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,node/test/;node/testing/run.mjs,no,no,yes
 node/testing/quick.mjs,,node/testing,110,npm:test:quick,node/test/;node/testing/suite.mjs,node/test/;node/testing/suite.mjs,no,no,yes
