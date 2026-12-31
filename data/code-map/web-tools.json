@@ -3785,17 +3785,17 @@
    "path": "lib/kits/data-wireframe.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 499,
-   "bytes": 43053,
+   "lines": 509,
+   "bytes": 43995,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 37603,
-     "gz": 11807
+     "raw": 38273,
+     "gz": 11971
     },
     "lib": {
-     "raw": 37603,
-     "gz": 11807
+     "raw": 38273,
+     "gz": 11971
     }
    }
   },

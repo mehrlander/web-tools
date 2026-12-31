@@ -50188,6 +50188,12 @@
 ["comment","how long the pointer rests on a value before its card opens, and is off it before the card closes",[],[]],
 
 ["comment",[
+"A press on an open card closes it, unless it lands on a link or a button, or ends a",
+"selection of the card's words. A click that lands just as the pointer opened the card was",
+"meant to open it, so it leaves the card."
+],[],[]],
+
+["comment",[
 "── THE DRAWING ──",
 "the box to reopen when the reader comes back from the page"
 ],[],[]],
@@ -50221,7 +50227,9 @@
 
 ["comment","Back from the page: the tip opens once the sidebar has slid in.",[],[]],
 
-["comment","`keep` is a click's: the card stays until the next press. A card the pointer opened closes as it leaves.",[],[]],
+["comment","`keep` is a tap's: with no pointer to leave, the card stays until the next press.",[],[]],
+
+["comment","The value the card stood over is not entered by the card's going: it opens on the next entry.",[],[]],
 
 ["comment","The pointer on the page marks the box of the value under it.",[],[]],
 
