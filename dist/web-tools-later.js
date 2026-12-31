@@ -1440,8 +1440,13 @@ function registerMapClasses() {\n\
  \n\
     const GRID = 'grid gap-x-0.5 grid-cols-[minmax(0,1fr)_repeat(var(--repos),2rem)_2.5rem] lg:grid-cols-[10rem_minmax(0,1fr)_repeat(var(--repos),3.75rem)_3rem_2.25rem]';\n\
 \n\
+\n\
+    const FACE = 'grid gap-x-3 gap-y-1 grid-cols-1 items-center lg:grid-cols-[10rem_minmax(0,3fr)_minmax(0,4fr)_minmax(0,3fr)_3.5rem]';\n\
+    const PLACES = [{ key: 'front-matter', title: 'Front matter', icon: 'ph-textbox' }, { key: 'body', title: 'Text', icon: 'ph-text-align-left' }, { key: 'record', title: 'Kept outside it', icon: 'ph-brackets-curly' }];\n\
+\n\
     return {\n\
       init() {\n\
+        if (new URLSearchParams(location.search).get('show') === 'interface') this.dtShow = 'interface';\n\
         this.partOpened('classes', this);\n\
         window.addEventListener('popstate', () => { if (this.dtDeep) this.dtShut(); });\n\
       },\n\
@@ -1459,14 +1464,51 @@ function registerMapClasses() {\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\" x-show=\"placed\">\n\
                     <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
                     <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0; dtOnly = ''; dtRepo = ''\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
-                  </label>`)}\n\
+                  </label>\n\
+                  <div class=\"join shrink-0\" role=\"radiogroup\" aria-label=\"Show\" data-at=\"class-show\">\n\
+                    <template x-for=\"v in [['documents', 'Documents', 'ph-file-text'], ['interface', 'Interface', 'ph-textbox']]\" :key=\"v[0]\">\n\
+                      <button type=\"button\" role=\"radio\" class=\"btn btn-sm join-item\" :class=\"dtShow === v[0] && 'btn-active'\" :aria-checked=\"String(dtShow === v[0])\" @click=\"dtShow = v[0]\"><i class=\"ph\" :class=\"v[2]\" aria-hidden=\"true\"></i> <span x-text=\"v[1]\"></span></button>\n\
+                    </template>\n\
+                  </div>`)}\n\
             <p x-show=\"dtErr\" class=\"text-base text-error font-mono\" x-text=\"dtErr\"></p>\n\
             <div x-show=\"docClasses\" x-ref=\"dtPanes\" class=\"max-lg:!h-auto grid gap-4 lg:grid-rows-1 lg:overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
 \n\
 \n\
 \n\
 \n\
-              <div :style=\"{ '--repos': dtRepoNames.length || 1 }\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"document-grid\">\n\
+\n\
+\n\
+              <div x-show=\"dtShow === 'interface'\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"class-interfaces\">\n\
+                <div class=\"${FACE} sticky top-0 z-10 border-b border-base-300 bg-base-100 pb-1 text-sm text-base-content/60 max-lg:hidden\">\n\
+                  <span></span><template x-for=\"p in dtPlaces\" :key=\"p.key\"><span><i class=\"ph\" :class=\"p.icon\" aria-hidden=\"true\"></i> <span x-text=\"p.title\"></span></span></template><span></span>\n\
+                </div>\n\
+                <div class=\"${FACE} rounded border-b border-base-200 py-1.5\">\n\
+                  <span class=\"px-1 text-base leading-5 font-medium\">Every Markdown document</span>\n\
+                  <span class=\"max-lg:hidden\"></span><span class=\"flex flex-wrap items-center gap-1\"><i class=\"ph ph-text-align-left lg:hidden text-base-content/50\" aria-label=\"Text\"></i><span class=\"badge badge-outline\">title</span><span class=\"badge badge-outline\">opening</span></span>\n\
+                </div>\n\
+                <template x-for=\"k in dtFamilies\" :key=\"k.key\">\n\
+                  <section :data-face-family=\"k.key\">\n\
+                    <h3 class=\"rounded px-1 py-0.5 mt-2 text-sm font-medium\" :class=\"[k.bar, k.text]\" x-text=\"k.title\"></h3>\n\
+                    <template x-for=\"t in k.classes\" :key=\"t.class\">\n\
+                      <div data-part=\"item\" class=\"${FACE} rounded border-b border-base-200 py-1.5\" :class=\"dtAt === 'class:' + t.class && 'bg-base-200'\" :data-face=\"t.class\">\n\
+                        <button type=\"button\" @click=\"dtPick('class', t.class)\" class=\"min-w-0 px-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" x-text=\"t.title\"></button>\n\
+                        <template x-for=\"p in dtPlaces\" :key=\"p.key\">\n\
+                          <span class=\"flex flex-wrap items-center gap-1\" :class=\"!dtFace(t, p.key).length && 'max-lg:hidden'\">\n\
+                            <i class=\"ph lg:hidden text-base-content/50\" :class=\"p.icon\" :aria-label=\"p.title\"></i>\n\
+                            <template x-for=\"f in dtFace(t, p.key)\" :key=\"f\">\n\
+                              <span class=\"badge badge-outline\" :class=\"f.endsWith('?') && 'border-dashed text-base-content/60'\" :aria-label=\"f.endsWith('?') ? f.slice(0, -1) + ', optional' : null\" x-text=\"f.replace(/\\\\?$/, '')\"></span></template>\n\
+                          </span>\n\
+                        </template>\n\
+                        <span class=\"flex items-center gap-2 px-1 text-lg leading-none\" :class=\"!t.check && !t.contract && 'max-lg:hidden'\">\n\
+                          <a x-show=\"t.contract\" :href=\"dtBlob(hub(), t.contract)\" target=\"_blank\" rel=\"noopener\" class=\"hover:text-primary\" aria-label=\"The document that states its form\"><i class=\"ph ph-scroll\"></i></a>\n\
+                          <a x-show=\"t.check\" :href=\"dtBlob(hub(), t.check)\" target=\"_blank\" rel=\"noopener\" class=\"text-success hover:text-primary\" aria-label=\"The check that reads it\"><i class=\"ph ph-seal-check\"></i></a></span>\n\
+                      </div>\n\
+                    </template>\n\
+                  </section>\n\
+                </template>\n\
+              </div>\n\
+\n\
+              <div x-show=\"dtShow === 'documents'\" :style=\"{ '--repos': dtRepoNames.length || 1 }\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"document-grid\">\n\
                 <div class=\"${GRID} sticky top-0 z-10 border-b border-base-300 bg-base-100 pb-1 text-xs text-base-content/60\">\n\
                   <span></span><span class=\"max-lg:hidden\"></span>\n\
                   <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
@@ -1532,9 +1574,11 @@ function registerMapClasses() {\n\
                   <dt><i class=\"ph ph-not-equals text-error\" aria-label=\"Near miss\"></i></dt>\n\
                   <dd><span x-text=\"dtMiss?.text\"></span> <button type=\"button\" x-show=\"dtMiss?.at\" @click=\"dtPick(...dtMiss.at)\" class=\"cursor-pointer whitespace-nowrap font-medium hover:text-primary\"><i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i> <span x-text=\"dtMiss?.title\"></span></button></dd>\n\
                 </dl>\n\
-                <div x-show=\"dtShown?.class && (dtShown.properties?.length || dtShown.contract || dtShown.check)\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
+                <div x-show=\"dtShown?.class && (dtShown.properties?.length || dtShown.sections?.length || dtShown.contract || dtShown.check)\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
                   <i x-show=\"dtShown?.properties?.length\" class=\"ph ph-textbox text-base-content/50\" aria-label=\"Properties it states\" data-title-tip=\"Properties it states\"></i>\n\
                   <template x-for=\"p in dtShown?.properties || []\" :key=\"p\"><span class=\"badge badge-outline\" x-text=\"p\"></span></template>\n\
+                  <i x-show=\"dtShown?.sections?.length\" class=\"ph ph-text-align-left text-base-content/50\" aria-label=\"Sections it has\" data-title-tip=\"Sections it has\"></i>\n\
+                  <template x-for=\"p in dtShown?.sections || []\" :key=\"p\"><span class=\"badge badge-outline\" :class=\"p.endsWith('?') && 'border-dashed text-base-content/60'\" x-text=\"p.replace(/\\\\?$/, '')\"></span></template>\n\
                   <a x-show=\"dtShown?.contract\" :href=\"dtBlob(hub(), dtShown?.contract)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-scroll\"></i> <span x-text=\"dtShown?.contract\"></span></a>\n\
                   <a x-show=\"dtShown?.check\" :href=\"dtBlob(hub(), dtShown?.check)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-seal-check\"></i> <span x-text=\"dtShown?.check\"></span></a>\n\
                 </div>\n\
@@ -1576,6 +1620,8 @@ function registerMapClasses() {\n\
       docClasses: null,\n\
       dtErr: '', dtLoading: false, placedErr: '', placedLoading: false,\n\
       dtQ: '',\n\
+ \n\
+      dtShow: 'documents', dtPlaces: PLACES,\n\
       dtMore: 0,\n\
       dtSel: 'family:policy',\n\
  \n\
@@ -1592,7 +1638,7 @@ function registerMapClasses() {\n\
       loadDocClasses(){\n\
         return this.readOnce('docClasses', 'dt', 'Classes', async () => {\n\
           const [classes, families, vocab] = await this.hubRows(CLASSES, FAMILIES, VOCAB);\n\
-          return { classes: classes.map(t => ({ ...t, properties: window.Csv.list(t.properties) })), families,\n\
+          return { classes: classes.map(t => ({ ...t, properties: window.Csv.list(t.properties), sections: window.Csv.list(t.sections) })), families,\n\
             zones: vocab.filter(v => v.registry === 'document-families' && v.property === 'zone') };\n\
         });\n\
       },\n\
@@ -1622,8 +1668,17 @@ function registerMapClasses() {\n\
           families: [...d.families.filter(k => k.zone === z.value).map(k => ({ ...k, classes: d.classes.filter(t => t.family === k.family) })),\n\
             { family: '', classes: d.classes.filter(t => !t.family && t.zone === z.value) }].filter(k => k.classes.length) }));\n\
         const rest = d.classes.filter(t => !t.family && !t.zone);\n\
-        if (this.placed?.classes.unsorted) rest.push({ class: 'unsorted', title: 'Unsorted', gloss: '', properties: [] });\n\
+        if (this.placed?.classes.unsorted) rest.push({ class: 'unsorted', title: 'Unsorted', gloss: '', properties: [], sections: [] });\n\
         return [...zones, { key: 'beside', title: 'Beside the tree', gloss: '', ...ZONE.beside, families: [{ family: '', classes: rest }] }];\n\
+      },\n\
+\n\
+      get dtFamilies(){\n\
+        return this.dtTree.flatMap(z => z.families.map(k => ({ key: z.key + ':' + k.family, title: k.title || z.title, bar: z.bar, text: z.text, classes: k.classes.filter(t => t.class !== 'unsorted') }))).filter(k => k.classes.length);\n\
+      },\n\
+ \n\
+      dtFace(t, place){\n\
+        const at = ['json', 'registry'].includes(t.held_in) ? 'record' : t.held_in;\n\
+        return [...(at === place ? t.properties : []), ...(place === 'body' ? t.sections : [])];\n\
       },\n\
  \n\
 \n\
@@ -78052,12 +78107,13 @@ window.ProgramTalk = {\n\
   };\n\
 \n\
  \n\
-\n\
  \n\
 \n\
  \n\
-  const TRACK = 2.5, GAP = .75;\n\
-  const SPANS = ['col-span-1', 'col-span-2', 'col-span-3', 'col-span-4', 'col-span-5', 'col-span-5 @min-[27rem]:col-span-8'];\n\
+ \n\
+ \n\
+  const BASIS = ['basis-12', 'basis-16', 'basis-20', 'basis-24', 'basis-28', 'basis-32', 'basis-36', 'basis-40', 'basis-44', 'basis-48', 'basis-56', 'basis-64', 'basis-72', 'basis-80'];\n\
+  const REM = BASIS.map(b => b.slice(6) / 4);\n\
   const NUMBER = /^[-+$(]*[\\d,]*\\.?\\d+[%)]?$/;\n\
   const label = (c) => String(c.title ?? c.field).replace(/_+/g, ' ');\n\
   const shape = (rows, c) => {\n\
@@ -78068,9 +78124,8 @@ window.ProgramTalk = {\n\
     const lens = vals.map(v => v.length).sort((a, b) => a - b), wide = lens[Math.min(lens.length - 1, Math.floor(.85 * lens.length))] || 0;\n\
     const num = c.num || (vals.length > 0 && vals.every(v => NUMBER.test(v)));\n\
     const list = vals.some(v => v.includes(';')) && vals.every(v => v.split(/;\\s*/).every(x => x.length <= 70));\n\
-    const need = Math.max(wide * .54, label(c).length * .4);\n\
-    const span = [1, 2, 3, 4, 5].find(n => TRACK * n + GAP * (n - 1) >= need) || 6;\n\
-    return { num, list, long: list || (!num && wide > 60), often: vals.length >= read / 2, span: SPANS[span - 1] };\n\
+    const need = Math.max(wide * .54, label(c).length * .47) + .8, at = REM.findIndex(w => w >= need);\n\
+    return { num, list, long: list || (!num && wide > 60), often: vals.length >= read / 2, basis: BASIS[at < 0 ? BASIS.length - 1 : at] };\n\
   };\n\
 \n\
  \n\
@@ -78083,11 +78138,13 @@ window.ProgramTalk = {\n\
   };\n\
 \n\
  \n\
-  const LABEL = 'min-w-0 break-words text-[13px] leading-5 font-medium text-base-content/75';\n\
-  const VALUE = 'min-w-0 break-words text-base leading-6';\n\
+\n\
+  const LABEL = 'min-w-0 break-words text-[13px] leading-[1.125rem] font-medium text-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-base-content))]';\n\
+  const VALUE = 'min-w-0 break-words px-1.5 py-0.5 text-base leading-[1.375rem]';\n\
+  const CELLS = 'flex flex-wrap pt-px pl-px', CELL = 'min-w-0 grow -mt-px -ml-px border border-base-300';\n\
   const field = (c, value, describe) => {\n\
     const text = asText(value), note = describe ? describe(c.field) : null, whole = c.long || note;\n\
-    const dt = h('dt', { class: LABEL }, h('span', { text: label(c) }),\n\
+    const dt = h('dt', { class: `${LABEL} bg-primary/15 px-1.5` }, h('span', { text: label(c) }),\n\
       note ? h('span', { class: 'block font-normal text-base-content/70', text: note }) : null);\n\
 \n\
     const link = /^https?:\\/\\/\\S+$/.test(text)\n\
@@ -78102,7 +78159,7 @@ window.ProgramTalk = {\n\
       wireCopy(dd, text);\n\
       dd.addEventListener('click', () => dd.removeAttribute('data-clamped'));\n\
     }\n\
-    return h('div', { class: `min-w-0 ${whole ? '' : c.span}` }, dt, dd);\n\
+    return h('div', { class: `${CELL} ${whole ? 'basis-88' : c.basis}` }, dt, dd);\n\
   };\n\
 \n\
 \n\
@@ -78132,10 +78189,11 @@ window.ProgramTalk = {\n\
       named ? h('p', { class: LABEL, text: o.columns.find(c => c.field === named)?.title }) : null,\n\
       h('h2', { class: 'break-words text-lg font-semibold leading-snug', text: headlineOf(row, o.titleFields, i) }),\n\
       note ? h('p', { class: 'mt-0.5 text-[13px] text-base-content/70', text: note }) : null);\n\
-    slide.replaceChildren(h('div', { class: '@container' }, h('div', { class: 'flex flex-col gap-4' }, head,\n\
-      cells.length ? h('dl', { class: 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]' }, cells) : null,\n\
-      blocks.length ? h('dl', { class: 'grid gap-x-8 gap-y-4 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]' }, blocks) : null,\n\
-      empty.length ? h('p', { class: 'break-words text-sm text-base-content/70', text: 'Blank: ' + empty.join(', ') }) : null)));\n\
+    slide.replaceChildren(h('div', { class: 'flex flex-col gap-2' }, head,\n\
+      cells.length || blocks.length ? h('div', {},\n\
+        cells.length ? h('dl', { class: CELLS }, cells) : null,\n\
+        blocks.length ? h('dl', { class: `${CELLS} ${cells.length ? '-mt-px' : ''}` }, blocks) : null) : null,\n\
+      empty.length ? h('p', { class: 'break-words text-sm text-base-content/70', text: 'Blank: ' + empty.join(', ') }) : null));\n\
   };\n\
 \n\
 \n\
