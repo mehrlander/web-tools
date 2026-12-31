@@ -18932,7 +18932,8 @@ window.copy.text = (text) => {\n\
 //\n\
 // `slots` says which property fills each place on the page, so the Data tab can\n\
 // draw the page with the properties' names in place of their values\n\
-// (kits/data-wireframe.js, which gives a slot's form and the page's marks).\n\
+// (kits/data-wireframe.js, which gives a slot's form and the page's marks),\n\
+// and what each value's icon and tooltip are.\n\
 //\n\
 // A view whose tabs live in files of their own declares its model in parts:\n\
 // each file declares the same id with `part: true` and its own `tabs`, and a\n\
