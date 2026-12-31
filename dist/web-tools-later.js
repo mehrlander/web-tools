@@ -22710,10 +22710,12 @@ try {\n\
     return tip;\n\
   };\n\
 \n\
+  const REST = 120;\n\
+\n\
 \n\
   let again = '';\n\
   const mount = (host, { win = window, model, item, filled, drew, aside, show, back }) => {\n\
-    let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false;\n\
+    let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false, kept = false, under = null, rest = 0;\n\
     const boxes = (key) => [...host.querySelectorAll(`[data-wire=\"${key}\"]`)];\n\
 \n\
 \n\
@@ -22734,7 +22736,7 @@ try {\n\
       host.querySelectorAll('[data-wire-file]').forEach(b => b.toggleAttribute('data-on', read.includes(b.dataset.wireFile)));\n\
     };\n\
     const hover = (key) => { if (open || lit === key) return; lit = key; mark(key); key ? drawRing(win, elsOf(key)) : unring(); };\n\
-    const closeTip = () => { held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
+    const closeTip = () => { clearTimeout(rest); held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
 \n\
  \n\
  \n\
@@ -22767,8 +22769,8 @@ try {\n\
       const kind = kindOf(d, s.tipped);\n\
       const count = (n, cls = '') => (n > 1 ? `<span class=\"text-xs tabular-nums text-base-content/60 ${cls}\">×${n}</span>` : '');\n\
       return `<button type=\"button\" data-wire=\"${esc(s.key)}\" data-wire-kind=\"${kind}\" aria-label=\"${esc([d.name, d.says, SAYS[kind]].filter(Boolean).join(', '))}\" style=\"${place}${tall ? ';min-height:' + Math.round(Math.min(110, 48 + s.h / 10)) + 'px' : ''}\"\n\
-        class=\"mr-1 flex min-h-7 cursor-pointer ${tall ? 'items-start pt-1' : 'items-center'} gap-1 overflow-hidden whitespace-nowrap rounded-sm ${FILL[kind]} px-1 py-0.5 text-left text-[13px] leading-5 hover:bg-primary/15 data-on:ring-2 data-on:ring-primary\">\n\
-        ${icons.map(m => icon(m)).join('')}${s.bare && icons.length ? '' : `<span class=\"min-w-0 truncate ${s.bold ? 'font-semibold' : ''}\">${esc(d.name)}</span>`}${dots(d, model())}${kind === 'panel' ? caret : ''}${s.each ? '' : count(s.n)}${count(times, 'ml-auto')}</button>`;\n\
+        class=\"mr-1 flex min-h-7 cursor-pointer ${s.bare && icons.length ? 'justify-self-start' : ''} ${tall ? 'items-start pt-1' : 'items-center'} gap-1 overflow-hidden whitespace-nowrap rounded-sm ${FILL[kind]} px-1 py-0.5 text-left text-[13px] leading-5 hover:bg-primary/15 data-on:ring-2 data-on:ring-primary\">\n\
+        ${icons.map(m => icon(m)).join('')}${s.bare && icons.length ? '' : `<span class=\"min-w-0 truncate ${s.bold ? 'font-semibold' : ''}\">${esc(d.name)}</span>`}${dots(d, model())}${s.each ? '' : count(s.n)}${count(times, 'ml-auto')}${kind === 'panel' ? `<span class=\"leading-none ${times > 1 ? '' : 'ml-auto'}\">${caret}</span>` : ''}</button>`;\n\
     };\n\
 \n\
     const files = () => {\n\
@@ -22794,7 +22796,7 @@ try {\n\
       const next = JSON.stringify([it?.kind, it?.fill, slots, regions.map(r => [r.region, r.name, Math.round(r.w), r.sets, r.slots.map(s => [s.key, s.n, Math.round(s.x / 8), Math.round(s.y / 8), Math.round(s.w / 8), Math.round(s.h / 8)])])]);\n\
       if (next === sig) return;\n\
       sig = next;\n\
-      const was = open; closeTip();\n\
+      const was = open, keep = kept; closeTip(); under = null;\n\
       host.hidden = !regions.length;\n\
       host.innerHTML = regions.map((r, i) => {\n\
         const [icon, says] = REGION[r.region];\n\
@@ -22802,24 +22804,26 @@ try {\n\
       }).join('') + (regions.length ? `<div data-wire-key class=\"flex flex-wrap gap-1.5 text-[13px] leading-5\">${key()}</div>` + files() : '');\n\
       drew?.(regions.length > 0);\n\
       fit(); setTimeout(fit, 500);\n\
-      if (was && boxes(was)[0]) pick(was, boxes(was)[0], false);\n\
+      if (was && boxes(was)[0]) pick(was, boxes(was)[0], false, keep);\n\
 \n\
       const to = again; again = '';\n\
       if (to) setTimeout(() => { const b = !dead && !open && boxes(to)[0]; if (b) pick(to, b, false); }, 400);\n\
     };\n\
 \n\
-    const pick = (key, from, scroll = true) => {\n\
-      const same = open === key;\n\
+ \n\
+    const pick = (key, from, scroll = true, keep = true) => {\n\
+      const same = open === key, was = kept;\n\
+      if (same && keep && !was) { kept = true; clearTimeout(rest); return; }\n\
       closeTip();\n\
       if (same) return;\n\
-      open = key; lit = '';\n\
+      open = key; lit = ''; kept = keep;\n\
       const d = slots[key] || { name: key, says: key, from: [], flair: { icon: '', tap: '', tip: [] } }, els = elsOf(key), el = regions.findLast(r => r.slots.some(s => s.key === key))?.slots.find(s => s.key === key).els[0];\n\
       if (scroll) el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });\n\
       mark(key); drawRing(win, els);\n\
       const cover = aside?.()?.getBoundingClientRect?.(), o = frameAt(win);\n\
       const hid = !!cover && els.every(e => { const r = e.getBoundingClientRect(); return o.left + r.left + Math.min(r.width / 2, 60) > cover.left; });\n\
       tip = tipAt(key, el ? tipHtml(d, el, hid) : '', from);\n\
-      held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], label: 'data property' });\n\
+      held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], stale: () => (kept ? 'geometry' : true), label: 'data property' });\n\
       tip.querySelector('[data-wire-show]')?.addEventListener('click', () => {\n\
         closeTip(); show?.();\n\
         el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });\n\
@@ -22830,8 +22834,15 @@ try {\n\
     const onClick = (ev) => { \n\
       if (ev.target.closest('[data-wire-over]')) { closeTip(); show?.(); setTimeout(() => overlay(win, { model, item, filled, back }), 350); return; }\n\
       const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b); };\n\
-    const over = (ev) => { if (ev.pointerType !== 'touch') hover(ev.target.closest('[data-wire]')?.dataset.wire || ''); };\n\
-    const leave = () => hover('');\n\
+    const over = (ev) => {\n\
+      if (ev.pointerType === 'touch') return;\n\
+      const b = ev.target.closest('[data-wire]'), key = b?.dataset.wire || '';\n\
+      hover(key);\n\
+      if (b === under) return;\n\
+      under = b; clearTimeout(rest);\n\
+      if (b && !kept && key !== open) rest = setTimeout(() => { if (!dead && !kept && b.isConnected) pick(key, b, false, false); }, REST);\n\
+    };\n\
+    const leave = () => { under = null; clearTimeout(rest); hover(''); };\n\
 \n\
     const onPage = (ev) => {\n\
       if (open || ev.pointerType === 'touch' || host.contains(ev.target)) return;\n\
@@ -22851,18 +22862,18 @@ try {\n\
     win.addEventListener('resize', later);\n\
     draw();\n\
     return { draw, mark, get open() { return open; },\n\
-      destroy() { dead = true; clearTimeout(timer); seen?.disconnect(); win.removeEventListener('resize', later); win.document.removeEventListener('pointerover', onPage); if (tip || lit) { closeTip(); unring(); } host.replaceChildren(); } };\n\
+      destroy() { dead = true; clearTimeout(timer); clearTimeout(rest); seen?.disconnect(); win.removeEventListener('resize', later); win.document.removeEventListener('pointerover', onPage); if (tip || lit) { closeTip(); unring(); } host.replaceChildren(); } };\n\
   };\n\
 \n\
  \n\
 \n\
- \n\
+\n\
 \n\
   let over = null;\n\
   const overlay = (win, { model, item, filled, back }) => {\n\
     over?.();\n\
     const m = model(), slots = slotsFor(m, item?.() || null, filled), doc = win.document, box = document.createElement('div'), chip = document.createElement('button');\n\
-    let all = [], tip = null, frame = 0, drag = null;\n\
+    let all = [], tip = null, frame = 0, drag = null, kept = false, rest = 0;\n\
     box.dataset.wirePage = ''; box.className = 'fixed inset-0 z-[74] touch-none overflow-hidden bg-base-100/50';\n\
     chip.type = 'button'; chip.dataset.wireChip = ''; chip.className = CHIP + ' bottom-16 left-4'; chip.innerHTML = chipHtml('Data');\n\
     const seenAt = (e, b) => {\n\
@@ -22894,7 +22905,13 @@ try {\n\
       }\n\
       box.innerHTML = html; box.hidden = false;\n\
     };\n\
-    const shut = () => { tip?.remove(); tip = null; };\n\
+    const shut = () => { clearTimeout(rest); tip?.remove(); tip = null; };\n\
+    const open = (b, keep) => {\n\
+      shut(); kept = keep;\n\
+      const { s, d, e } = all[b.dataset.over];\n\
+      tip = tipAt(s.key, tipHtml(d, e, false), b); tip.dataset.of = b.dataset.over;\n\
+      tip.addEventListener('pointerenter', () => clearTimeout(rest)); tip.addEventListener('pointerleave', () => { if (!kept) rest = setTimeout(shut, 220); });\n\
+    };\n\
     const later = () => { shut(); frame ||= requestAnimationFrame(draw); };\n\
     const close = () => { if (over !== close) return; over = null; shut(); cancelAnimationFrame(frame); box.remove(); chip.remove();\n\
       win.removeEventListener('resize', later); doc.removeEventListener('scroll', later, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', away, true); };\n\
@@ -22911,11 +22928,15 @@ try {\n\
     box.addEventListener('click', (ev) => {\n\
       if (drag?.moved) { drag = null; return; }\n\
       const b = ev.target.closest('[data-over]'), was = tip?.dataset.of;\n\
-      if (!b) return tip ? shut() : close();\n\
-      shut();\n\
-      if (was === b.dataset.over) return;\n\
-      const { s, d, e } = all[b.dataset.over];\n\
-      tip = tipAt(s.key, tipHtml(d, e, false), b); tip.dataset.of = b.dataset.over;\n\
+      if (!b) return tip && kept ? shut() : close();\n\
+      if (was === b.dataset.over) { if (kept) return shut(); clearTimeout(rest); kept = true; return; }\n\
+      open(b, true);\n\
+    });\n\
+    box.addEventListener('pointerover', (ev) => {\n\
+      if (ev.pointerType === 'touch' || tip && kept) return;\n\
+      const b = ev.target.closest('[data-over]');\n\
+      clearTimeout(rest);\n\
+      if (b ? tip?.dataset.of !== b.dataset.over : tip) rest = setTimeout(() => (b?.isConnected ? open(b, false) : shut()), b ? REST : 220);\n\
     });\n\
     chip.addEventListener('click', () => { close(); back?.(); });\n\
     draw();\n\
