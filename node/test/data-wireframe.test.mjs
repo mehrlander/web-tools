@@ -116,6 +116,27 @@ test('an icon is drawn in its cell, and a tap says what it stands for, where its
   m.destroy();
 });
 
+test('a pointer resting on a value opens its card, a click keeps the card, and a touch does not hover', async () => {
+  const w = open(), d = w.document, m = drawn(w), cell = (k) => d.querySelector(`[data-wire-region="detail"] [data-wire="${k}"]`), tip = () => d.querySelector('[data-wire-tip]')?.dataset.wireTip || '';
+  const rest = (el, pointerType) => { const ev = new w.Event('pointerover', { bubbles: true }); Object.defineProperty(ev, 'pointerType', { value: pointerType }); el.dispatchEvent(ev); };
+  rest(cell('label'), 'touch');
+  rest(cell('motto'), 'mouse');
+  await until(tip, 'the card of the value under the pointer');
+  assert.equal(tip(), 'motto');
+  rest(cell('label'), 'mouse');
+  await until(() => tip() === 'label', 'the card follows the pointer');
+  cell('label').click();
+  assert.equal(tip(), 'label', 'a click on the value keeps its card');
+  rest(cell('motto'), 'mouse');
+  cell('label').click();
+  assert.equal(tip(), '', 'and a second click closes it');
+  rest(cell('motto'), 'mouse'); rest(cell('label'), 'mouse');
+  await until(() => tip() === 'label', 'hover opens cards again after a click');
+  d.getElementById('host').dispatchEvent(new w.Event('pointerleave'));
+  await until(() => !tip(), 'the card goes when the pointer leaves the drawing');
+  m.destroy();
+});
+
 test('on the page each value carries its path, and Escape, a tap elsewhere and the chip each take the paths away', async () => {
   const w = open(), d = w.document;
   let back = 0, shown = 0;
