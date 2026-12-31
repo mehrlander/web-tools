@@ -35737,9 +35737,9 @@
 "percent is an estimate: dollars over the rate fitted to the readings of the",
 "limit (LimitRates.fold's `per`). Without that file the view shows dollars.",
 "",
-"WEEKLY LIMIT, the second tab, is kits/limit-rates.js's worksheet from",
-"sessions/limit/stretches.json. It is drawn before the tab opens, so a look",
-"link can point into it.",
+"RATES, the second tab, is a list and its cards again (kits/limit-rates.js),",
+"from sessions/limit/stretches.json: a row a week. The mark beside a figure's name opens what the figure rests on. It is",
+"drawn before the tab opens, so a look link can point into it.",
 "",
 "A tap picks, sorts or marks where it stands. The ways out are the arrow in a",
 "session's card head, a compaction's arrow and its mark on the chart.",
@@ -35860,7 +35860,14 @@
 "reading, without which the stretches still draw."
 ],[],[]],
 
-["comment","A tap on a stretch works it through beside the list.",[],[]],
+["comment","RATES is a list and its cards too, a row a week.",[],[]],
+
+["comment",[
+"A tap on a stretch works it through in its week's card; on a source's",
+"mark, it opens what the figure rests on, and again closes it."
+],[],[]],
+
+["comment","The dollars change on every card, each keeping its own stretch.",[],[]],
 
 ["comment",[
 "The period narrows every figure: the turns that ran in it, with their",
@@ -35894,8 +35901,6 @@
 "The first read, in the slot the count of sessions then takes. The count",
 "so far is padded to the width of the total, so the line holds still."
 ],[],[]],
-
-["comment","The view's jump-over: the folder it reads, on GitHub.",[],[]],
 
 ["comment",[
 "── The list ─────────────────────────────────────────────────────────",
@@ -68738,7 +68743,11 @@
 "                                      per(model, t) is the dollars of that model",
 "                                      that used 1% of a week at time t",
 "  LimitRates.priced(model, tokens)         one model's tokens and dollars",
-"  LimitRates.html(r, { pick, links })   the pane, a string",
+"  LimitRates.ids(r), title(r, id), list(r)   a row a week",
+"  LimitRates.card(r, id, { pick, links, plan })  the picked row's card, with the",
+"                                      stretch `pick` worked through in it",
+"  LimitRates.tip(r, id, kind, links, { model, plan })",
+"                                      what a figure rests on: a key of SOURCES",
 "",
 "The file is web-tools-private's sessions/limit/stretches.json (schema",
 "limit/1, sessions/tools/limit_stretches.py): readings of the limit, and the",
@@ -68759,10 +68768,9 @@
 
 ["comment","Dollars of Fable a period needs before a rate is fitted to them.",[],[]],
 
-["comment",[
-"The most of a week's limit that Fable may use on the Max and Ultra plans:",
-"https://support.claude.com/en/articles/15424964"
-],[],[]],
+["comment","The most of a week's limit that Fable may use on the Max and Ultra plans.",[],[]],
+
+["comment","A week of the Ultra plan, in dollars: $200 a month, from https://claude.com/pricing.",[],[]],
 
 ["comment",[
 "One model's tokens and dollars in the three kinds the worksheet shows:",
@@ -68788,18 +68796,47 @@
 
 ["comment","── The pane, as a string ───────────────────────────────────────────────",[],[]],
 
+["comment","A price per million, in cents where dollars would round it away.",[],[]],
+
+["comment","The dollars that use a whole week, to the three figures the fit supports.",[],[]],
+
 ["comment","Three figures at most: the column has room for no more on a phone.",[],[]],
 
 ["comment","Violet is Fable's here; the spend's blue and orange keep their meaning.",[],[]],
 
 ["comment","The estimate's two parts over a hairline at the reading, on one scale.",[],[]],
 
+["comment","The key of the colours, with the mark for what Claude reported.",[],[]],
+
+["comment","What a figure rests on opens from the mark beside its name.",[],[]],
+
 ["comment",[
-"One stretch or week worked through: each cell over what it is multiplied",
-"or divided by."
+"How many times what Opus costs: each kind of token at the two models' list",
+"prices, and `all`, Opus's own tokens here priced as the other model. On the",
+"plan's basis, how fast each model uses the week counts too. New tokens",
+"compare at the input price, since each model marks up a cache write alike."
 ],[],[]],
 
-["comment","What 1% of the week buys, a period a row. Its head is the colors' key.",[],[]]
+["comment","── The list: a row a week ──────────────────────────────────────────────",[],[]],
+
+["comment","A week as a row names it: the month once where it does not change.",[],[]],
+
+["comment",[
+"The week's stretches between readings, oldest first: the bar is calculated,",
+"the line across it reported. A tap works one through below."
+],[],[]],
+
+["comment",[
+"One week or stretch worked through: each token count over its price, each",
+"dollar figure over the dollars of a full week. On the plan's basis a full",
+"week is what a week of the plan costs, whatever the model, and each price",
+"is scaled to it."
+],[],[]],
+
+["comment",[
+"── What a figure rests on ──────────────────────────────────────────────",
+"The working as a table, then what it was worked from."
+],[],[]]
 ]],
 ["lib/kits/lineup.js",[
 ["header",[

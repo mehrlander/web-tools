@@ -2913,17 +2913,17 @@
    "path": "lib/alpineComponents/token-usage.js",
    "layer": "component",
    "family": "alpineComponents/token-usage",
-   "lines": 767,
-   "bytes": 55137,
+   "lines": 808,
+   "bytes": 58028,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 46258,
-     "gz": 14011
+     "raw": 49031,
+     "gz": 14644
     },
     "lib": {
-     "raw": 46258,
-     "gz": 14011
+     "raw": 49031,
+     "gz": 14644
     }
    },
    "reads": [
@@ -5272,17 +5272,17 @@
    "path": "lib/kits/limit-rates.js",
    "layer": "kit",
    "family": "alpineComponents/token-usage",
-   "lines": 222,
-   "bytes": 17916,
+   "lines": 288,
+   "bytes": 26136,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 15928,
-     "gz": 5119
+     "raw": 22596,
+     "gz": 7338
     },
     "lib": {
-     "raw": 15928,
-     "gz": 5119
+     "raw": 22596,
+     "gz": 7338
     }
    }
   },
@@ -5938,7 +5938,7 @@
    "family": "shared:both",
    "lines": 443,
    "bytes": 25021,
-   "tests": 25,
+   "tests": 26,
    "bundle": {
     "app": {
      "raw": 11799,
@@ -15636,6 +15636,11 @@
   {
    "from": "lib/alpineComponents/token-usage.js",
    "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/panel-tip.js",
    "kind": "loads"
   },
   {
