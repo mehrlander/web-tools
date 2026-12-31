@@ -53388,7 +53388,7 @@ window.FabTraffic = {\n\
       const was = rows[i];\n\
       const read = window.recordDeck.gridRecords(table);\n\
       ({ comps, rows } = read);\n\
-      plan = window.recordDeck.plan(rows, read.columns, o);\n\
+      plan = window.recordDeck.plan(rows, read.columns, { layout: window.__rl ?? 'C', ...o });\n\
       i = Math.max(0, rows.indexOf(was));\n\
       span();\n\
       if (strip) strip.mount(); else strip = window.linkedSwiper.attach({\n\
@@ -78095,6 +78095,117 @@ window.ProgramTalk = {\n\
       dt, dd);\n\
   };\n\
 \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+  const NAMELY = /(^|[_\\s])(title|name|label|subject|heading)$/i, CODELY = /(^|[_\\s])(id|key|code|number|no|slug|ref)$/i;\n\
+  function shape(rows, columns, titleField) {\n\
+    const some = rows.length > SAMPLE ? rows.filter((_, i) => i % Math.ceil(rows.length / SAMPLE) === 0) : rows;\n\
+    const n = some.length || 1;\n\
+    const cols = columns.map((c) => {\n\
+      const all = some.map((r) => asText(r?.[c.field]).trim()), vals = all.filter(Boolean);\n\
+      const lens = vals.map((v) => v.length).sort((a, b) => a - b), at = (q) => lens[Math.min(lens.length - 1, Math.floor(q * lens.length))] || 0;\n\
+      return { ...c, num: vals.length > 0 && vals.every((v) => /^[-+$(]*[\\d,]*\\.?\\d+[%)]?$/.test(v)), all, many: vals.some((v) => /;/.test(v)) && vals.every((v) => v.split(/;\\s*/).every((x) => x.length <= 70)), fill: vals.length / n, distinct: new Set(vals).size, vals: vals.length, mid: at(.5), wide: at(.85) };\n\
+    });\n\
+    const unique = (c) => c.vals > 1 && c.distinct >= c.vals * .95;\n\
+    const fold = (v) => v.toLowerCase().replace(/[^a-z0-9]+/g, '');\n\
+    const named = cols.find((c) => c.field === titleField)\n\
+      || cols.filter((c) => !c.num && c.fill > .8 && c.mid && c.mid <= 80 && c.distinct > n / 3)\n\
+        .sort((a, b) => NAMELY.test(b.field) - NAMELY.test(a.field) || CODELY.test(a.field) - CODELY.test(b.field) || b.distinct - a.distinct)[0];\n\
+    const code = cols.find((c) => c !== named && CODELY.test(c.field) && unique(c) && c.wide <= 24 && c.fill > .8);\n\
+    const rest = cols.filter((c) => c !== named && c !== code && c.vals);\n\
+    const lists = rest.filter((c) => c.many), prose = rest.filter((c) => !c.num && !c.many && c.wide > 60);\n\
+    const cats = rest.filter((c) => !prose.includes(c) && !c.many && !c.num && c.wide <= 28 && c.distinct <= 24 && c.vals > c.distinct * 1.5 && !/^-?[\\d.,$%]+$/.test(c.all.find(Boolean)));\n\
+ \n\
+    const holds = (a, b) => {\n\
+      if (a.distinct < 2 || a.distinct >= b.distinct || b.vals < b.distinct * 1.5) return false;\n\
+      const up = new Map(); return b.all.every((v, i) => { if (!v) return true; if (!up.has(v)) up.set(v, a.all[i]); return up.get(v) === a.all[i] && !!a.all[i]; });\n\
+    };\n\
+    let path = [];\n\
+    for (const top of cats) {\n\
+      const line = [top];\n\
+      for (;;) { const next = cats.filter((c) => !line.includes(c) && holds(line.at(-1), c)).sort((x, y) => x.distinct - y.distinct)[0]; if (!next) break; line.push(next); }\n\
+      if (line.length > path.length) path = line;\n\
+    }\n\
+    if (path.length < 2) path = [];\n\
+    const tags = cats.filter((c) => !path.includes(c)), facts = rest.filter((c) => !prose.includes(c) && !c.many && !cats.includes(c));\n\
+    return { name: named?.field, code: code?.field, path, tags, facts, prose, lists, cols };\n\
+  }\n\
+\n\
+ \n\
+  const say = (t) => String(t).replace(/_+/g, ' ').trim();\n\
+  const MONEY = /amount|cost|value|dollar|total|price|balance|spend|paid|budget|revenue/i;\n\
+  const figure = (c, v) => { const t = asText(v), x = Number(t.replace(/[$,]/g, '')); return c.num && t && Number.isFinite(x) && MONEY.test(c.field) && !CODELY.test(c.field) ? x.toLocaleString(undefined, { maximumFractionDigits: 2 }) : t; };\n\
+\n\
+  const words = (c) => c.field.toLowerCase().split(/[_\\s-]+/).filter(Boolean);\n\
+  function families(list) {\n\
+    const out = [];\n\
+    for (let i = 0; i < list.length;) {\n\
+      let best = null;\n\
+      for (const end of [0, -1]) {\n\
+        const stem = words(list[i]).at(end); let j = i + 1;\n\
+        while (j < list.length && words(list[j]).at(end) === stem) j++;\n\
+        if (j - i > 1 && stem.length > 2 && (!best || j - i > best.n)) best = { stem, end, n: j - i };\n\
+      }\n\
+      const n = best ? best.n : 1, set = list.slice(i, i + n);\n\
+      out.push(best ? { stem: best.stem, cols: set, sub: (c) => { const w = words(c); return (best.end ? w.slice(0, -1) : w.slice(1)).join(' '); } } : { cols: set });\n\
+      i += n;\n\
+    }\n\
+    return out;\n\
+  }\n\
+  const LAB = 'text-[13px] leading-5 font-medium text-base-content/75', VAL = 'text-base leading-6 text-base-content break-words min-w-0';\n\
+  const valueOf = (c, v, cls = '') => {\n\
+    const text = figure(c, v);\n\
+    if (/^https?:\\/\\/\\S+$/.test(text)) return h('a', { class: `link link-primary ${VAL} ${cls}`, href: text, target: '_blank', rel: 'noopener', text: text.replace(/^https?:\\/\\//, '') });\n\
+    const el = h('dd', { class: `${VAL} ${c.num ? 'tabular-nums' : ''} ${cls}`, text: text || '–' }); wireCopy(el, text); return el;\n\
+  };\n\
+  const YES = /^(yes|true|y)$/i, NO = /^(no|false|n)$/i;\n\
+  function sketch(slide, row, i, o, kind) {\n\
+    const S = o.shape, v = (c) => row?.[c.field], has = (c) => !isEmpty(v(c));\n\
+    const cols = o.columns.map((c) => S.cols.find((x) => x.field === c.field)).filter(Boolean);\n\
+    const col = (f) => cols.find((c) => c.field === f);\n\
+    const rem = (n) => 2.5 * n + .75 * (n - 1);\n\
+    const span = (c) => [1, 2, 3, 4, 5, 6].find((n) => rem(n) >= Math.max(c.wide * .54, say(c.title).length * .43)) || 6;\n\
+    const cell = (c) => h('div', { class: 'min-w-0', style: `grid-column: span ${span(c)}` }, h('dt', { class: LAB + ' truncate', text: say(c.title) }), valueOf(c, v(c), 'line-clamp-2'));\n\
+    const items = (c) => h('div', { class: 'min-w-0' }, h('dt', { class: LAB, text: say(c.title) }), h('dd', { class: 'min-w-0' }, h('ul', { class: 'grid gap-x-4 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]' },\n\
+      ...asText(v(c)).split(/;\\s*/).filter(Boolean).map((x) => { const cutAt = x.lastIndexOf('/') + 1; return h('li', { class: 'text-base leading-6 break-words min-w-0' }, cutAt ? h('span', { class: 'text-base-content/60', text: x.slice(0, cutAt) }) : null, h('span', { text: x.slice(cutAt) })); }))));\n\
+    const block = (c) => S.lists.includes(c) ? items(c) : h('div', { class: 'min-w-0' }, h('dt', { class: LAB, text: say(c.title) }), valueOf(c, v(c)));\n\
+    const grid = (list) => list.length ? h('dl', { class: 'grid gap-x-3 gap-y-3 grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]' }, ...list.map(cell)) : null;\n\
+    const proseGrid = (list) => list.length ? h('dl', { class: 'grid gap-x-8 gap-y-4 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]' }, ...list.map(block)) : null;\n\
+    const none = (list) => { const e = list.filter((c) => !has(c)); return e.length ? h('p', { class: 'text-sm text-base-content/70 break-words' }, h('span', { class: 'font-medium', text: 'Blank ' }), e.map((c) => say(c.title)).join(', ')) : null; };\n\
+    const keep = (c) => has(c) || c.fill >= .5;\n\
+    let parts;\n\
+    if (kind === 'A') parts = [h('dl', { class: 'flex flex-col divide-y divide-base-200 -my-1.5' }, ...cols.filter(has).map((c) => h('div', { class: 'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-1.5' }, h('dt', { class: 'text-sm leading-6 font-semibold text-base-content/80 break-words', text: say(c.title) }), valueOf(c, v(c))))), none(cols)];\n\
+    else if (kind === 'B') { const long = cols.filter((c) => S.prose.includes(c) || S.lists.includes(c)), short = cols.filter((c) => !long.includes(c)); parts = [grid(short.filter(keep)), proseGrid(long.filter(has)), none([...short.filter((c) => !keep(c)), ...long])]; }\n\
+    else {\n\
+      const name = col(S.name), code = S.code && col(S.code), fold = (x) => asText(x).toLowerCase().replace(/[^a-z0-9]+/g, '');\n\
+      const repeats = (c) => name && has(c) && fold(v(c)) === fold(v(name));\n\
+      const path = kind === 'D' ? S.path : [], tags = [...S.path.filter((c) => !path.includes(c)), ...S.tags];\n\
+      const flag = (c) => { const x = asText(v(c)).trim(); return YES.test(x) ? 1 : NO.test(x) ? -1 : 0; };\n\
+      const chip = (c) => { const f = flag(c); return f ? h('span', { class: `inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm ${f > 0 ? 'border-primary/50 bg-primary/15 font-medium' : 'border-base-300 text-base-content/70'}` }, h('i', { class: `ph ${f > 0 ? 'ph-check' : 'ph-x'}` }), say(c.title))\n\
+        : h('span', { class: 'inline-flex items-baseline gap-1.5 rounded-full border border-base-300 bg-base-200/70 px-2.5 py-0.5 text-sm min-w-0' }, kind === 'D' ? null : h('span', { class: 'text-base-content/75', text: say(c.title) }), h('span', { class: 'font-semibold truncate', text: asText(v(c)) })); };\n\
+      const kin = families(cols.filter((c) => !S.prose.includes(c) && !S.lists.includes(c) && c !== name)).filter((g) => g.stem);\n\
+      const inKin = new Set(kin.flatMap((g) => g.cols));\n\
+      const line = h('div', { class: 'flex flex-wrap items-center gap-1.5' },\n\
+        path.some(has) ? h('span', { class: 'flex flex-wrap items-center gap-1 text-base font-semibold mr-1' }, ...path.filter(has).flatMap((c, k) => [k ? h('i', { class: 'ph ph-caret-right text-sm opacity-60' }) : null, h('span', { text: asText(v(c)) })])) : null,\n\
+        code && has(code) && !repeats(code) ? h('span', { class: 'font-mono text-sm rounded bg-base-200 px-1.5 py-0.5', text: asText(v(code)) }) : null,\n\
+        ...tags.filter(has).filter((c) => !repeats(c) && !inKin.has(c)).map(chip));\n\
+      const family = (g) => { const live = g.cols.filter(has).sort((a, b) => !g.sub(b) - !g.sub(a)); if (!live.length) return null;\n\
+        const nums = live.every((c) => c.num && MONEY.test(c.field));\n\
+        return h('div', { class: 'min-w-0' }, h('dt', { class: LAB, text: g.stem }), nums\n\
+          ? h('dd', { class: 'flex flex-wrap gap-x-5 gap-y-1' }, ...live.map((c) => { const z = !Number(asText(v(c))); return h('span', { class: `inline-flex items-baseline gap-1.5 text-base leading-6 tabular-nums ${z ? 'text-base-content/60' : 'font-semibold'}` }, h('span', { class: 'text-[13px] font-normal text-base-content/75', text: g.sub(c) }), h('span', { text: figure(c, v(c)) })); }))\n\
+          : h('dd', { class: 'flex flex-wrap items-baseline gap-x-4' }, ...live.map((c) => h('span', { class: 'inline-flex items-baseline gap-1.5 min-w-0 text-base leading-6' }, g.sub(c) ? h('span', { class: 'text-[13px] text-base-content/75 shrink-0', text: g.sub(c) }) : null, h('span', { class: `min-w-0 break-words ${g.sub(c) ? '' : 'font-semibold'}`, text: asText(v(c)) }))))); };\n\
+      const facts = S.facts.filter((c) => !repeats(c) && !inKin.has(c)), lead = [...S.prose, ...S.lists].filter(has);\n\
+      const long = name && asText(v(name)).length > 34;\n\
+      parts = [long ? h('h3', { class: 'text-lg leading-6 font-semibold break-words @min-[40rem]:hidden', text: asText(v(name)) }) : null, line.childNodes.length ? line : null, kin.length ? h('dl', { class: 'grid gap-x-8 gap-y-3 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]' }, ...kin.map(family)) : null, grid(facts.filter(keep)), proseGrid(lead), none(cols.filter((c) => inKin.has(c) || !(facts.includes(c) && keep(c))))];\n\
+    }\n\
+    slide.replaceChildren(h('div', { class: '@container' }, h('div', { class: 'flex flex-col gap-4' }, ...parts.filter(Boolean))));\n\
+  }\n\
+\n\
 \n\
 \n\
  \n\
@@ -78106,6 +78217,7 @@ window.ProgramTalk = {\n\
  \n\
  \n\
   const renderRecord = (slide, row, i, o, { headline = true } = {}) => {\n\
+    if (o.shape) return sketch(slide, row, i, o, o.layout);\n\
     const columns = o.columns;\n\
     const filled = [], empty = [], named = headline ? headField(row, o.titleFields) : null;\n\
 \n\
@@ -78138,7 +78250,9 @@ window.ProgramTalk = {\n\
     const columns = (given && given.length ? given : deriveColumns(rows))\n\
       .map(c => ({ field: c.field, title: c.title ?? c.field, num: !!c.num }));\n\
     const titleFields = o.titleFields?.length ? o.titleFields : [o.titleField || pickTitleField(columns, rows)];\n\
-    return { columns, titleFields, describe: o.describe, name: (row, i) => headlineOf(row, titleFields, i) };\n\
+    const S = o.layout ? shape(rows, columns, o.titleField) : null;\n\
+    if (S?.name && /[CD]/.test(o.layout)) titleFields.splice(0, titleFields.length, S.name);\n\
+    return { shape: S, layout: o.layout, columns, titleFields, describe: o.describe, name: (row, i) => headlineOf(row, titleFields, i) };\n\
   }\n\
 \n\
   function open(o = {}) {\n\

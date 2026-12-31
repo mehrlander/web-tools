@@ -8009,6 +8009,9 @@
   .grid-cols-\[repeat\(7\,6px\)\] {
     grid-template-columns: repeat(7,6px);
   }
+  .grid-cols-\[repeat\(auto-fill\,minmax\(2\.5rem\,1fr\)\)\] {
+    grid-template-columns: repeat(auto-fill,minmax(2.5rem,1fr));
+  }
   .grid-cols-\[repeat\(auto-fill\,minmax\(2\.25rem\,1fr\)\)\] {
     grid-template-columns: repeat(auto-fill,minmax(2.25rem,1fr));
   }
@@ -8023,6 +8026,9 @@
   }
   .grid-cols-\[repeat\(auto-fill\,minmax\(min\(100\%\,20rem\)\,1fr\)\)\] {
     grid-template-columns: repeat(auto-fill,minmax(min(100%, 20rem),1fr));
+  }
+  .grid-cols-\[repeat\(auto-fit\,minmax\(min\(100\%\,22rem\)\,1fr\)\)\] {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%, 22rem),1fr));
   }
   .grid-cols-subgrid {
     grid-template-columns: subgrid;
@@ -18353,6 +18359,11 @@
     .\@xl\:text-sm {
       font-size: var(--text-sm);
       line-height: var(--tw-leading, var(--text-sm--line-height));
+    }
+  }
+  @container (width >= 40rem) {
+    .\@min-\[40rem\]\:hidden {
+      display: none;
     }
   }
   @container (width >= 42rem) {
