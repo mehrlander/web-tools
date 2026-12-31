@@ -222,6 +222,56 @@ test('a period: a turn counts whole while it ran in it, its re-loads go with it,
   assert.equal(all.spend.earlier, 0);
 });
 
+test('helpers: a fifth part, under the turn they ran in, and in no other reading', () => {
+  const e = extracts.find((x) => x.short === 'aaaa0001');
+  const helped = { ...e, prompts: e.prompts.map((p, i) => (i === 1 ? { ...p, agents: { steps: 3, models: { 'claude-haiku-5-5': { output: 1e6 }, 'made-up-model': { output: 5 } } } } : p)) };
+  const s = R.session(helped, NOW), was = R.session(e, NOW);
+  close(s.parts.agents, 5, 'a million tokens of output at 5');
+  close(s.cost, was.cost + 5, 'in the whole');
+  close(s.spent[1].parts.agents, 5, 'and in its turn');
+  close(s.spent.reduce((a, x) => a + Object.values(x.parts).reduce((b, v) => b + v, 0), 0), s.cost, 'the turns add up to the session');
+  assert.deepEqual([s.calls, s.steps, s.reloads.length], [was.calls, was.steps, was.reloads.length]);
+  assert.deepEqual(s.unpriced, ['made-up-model']);
+  const u = W.SessionUsage.fromExtract(helped);
+  close(u.prompts[1].agents, 5, 'the chart has them apart from the prompt\'s own cost');
+  close(u.totals.agents, 5, 'and in the totals');
+  close(u.totals.modelled, W.SessionUsage.fromExtract(e).totals.modelled, 'which the prompts\' own do not count');
+});
+
+test('another unit: every cost divided by what `per` gives for its model and time', () => {
+  const seen = [], half = R.fold(extracts, { now: NOW, per: (model, t) => { seen.push([model, t]); return 2; } });
+  for (const k of ['spend', 'reloads', 'compactions']) close(half[k].cost ?? half[k].total, (r[k].cost ?? r[k].total) / 2, k);
+  close(half.continue.max, r.continue.max / 2, 'the next message');
+  close(half.compactions.even, r.compactions.even, 'a count of calls is in no unit');
+  assert.ok(seen.every(([m, t]) => m && Number.isFinite(t)), 'each asked for with a model and a time');
+});
+
+test('a compaction whose summary was written ahead happened at `swapped_at`, and keeps its name', () => {
+  const e = extracts.find((x) => x.short === 'aaaa0001');
+  const c = { ...e, compactions: [{ ...e.compactions[0], swapped_at: '2026-11-01T12:00:00.000Z' }] };
+  const [row] = R.session(c, NOW).compactions;
+  assert.equal(row.t, Date.parse('2026-11-01T12:00:00.000Z'));
+  assert.equal(row.name, '2026-11-01-aaaa0001-20261101T104500Z');
+  assert.equal(R.since(c, Date.parse('2026-11-01T11:00:00Z')).compactions.length, 1, 'a period that starts between the two has it');
+});
+
+test('a turn that ran for hours is cut at the hour the period starts, and priced hour by hour', () => {
+  const out = (n) => ({ 'claude-haiku-5-5': { output: n * 1e6 } });
+  const e = { day: '2026-11-01', short: 'hhhh0001', last_step_at: '2026-11-01T14:10:00.000Z',
+    prompts: [{ at: '2026-11-01T10:30:00.000Z', steps: 6, models: out(3), agents: { steps: 2, models: out(4) },
+      hours: { '2026-11-01T10': { steps: 1, models: out(1) }, '2026-11-01T12': { steps: 2, models: {}, agents: { steps: 2, models: out(4) } }, '2026-11-01T14': { steps: 3, models: out(2) } } }],
+    compactions: [], idle_reloads: [{ at: '2026-11-01T10:40:00.000Z', model: 'claude-haiku-5-5', gap_ms: 1 }, { at: '2026-11-01T14:05:00.000Z', model: 'claude-haiku-5-5', gap_ms: 1 }] };
+  const whole = R.session(e, NOW);
+  close(whole.parts.output, 15); close(whole.parts.agents, 20);
+  assert.deepEqual(whole.spent.map((x) => new Date(x.t).toISOString().slice(11, 16)), ['10:30', '12:00', '14:00']);
+  const late = R.since(e, Date.parse('2026-11-01T12:20:00Z')), s = R.session(late, NOW);
+  close(s.parts.output, 10, 'the hour the period starts in, and those after');
+  close(s.parts.agents, 20);
+  assert.deepEqual([s.calls, s.earlier, late.idle_reloads.length, late.prompts[0].reloads], [5, 0, 1, 1]);
+  assert.equal(R.since(e, Date.parse('2026-11-01T10:59:00Z')).prompts[0], e.prompts[0], 'kept whole where every hour is');
+  assert.equal(R.since({ ...e, last_step_at: '2026-11-01T18:00:00.000Z' }, Date.parse('2026-11-01T17:00:00Z')).prompts.length, 0, 'and left out where none is');
+});
+
 test('nothing in, nothing out: empty readings rather than a throw', () => {
   for (const input of [[], null, [null, 'x', 3]]) {
     const e = R.fold(input, { now: NOW });

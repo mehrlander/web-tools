@@ -28,7 +28,7 @@ function agree(record, extract) {
     for (const k of ['n', 'prompt', 'at', 'steps', 'context', 'reloads', 'compaction', 'unpriced']) {
       assert.equal(q[k], p[k], `prompt ${p.n}: ${k}`);
     }
-    for (const k of ['cost', 'rest', 'reload']) close(p[k], q[k], `prompt ${p.n}: ${k}`);
+    for (const k of ['cost', 'rest', 'reload', 'agents']) close(p[k], q[k], `prompt ${p.n}: ${k}`);
   });
   assert.deepEqual(b.compactions, a.compactions);
   for (const k of ['measured', 'harness', 'reloads', 'steps', 'prompts', 'compactions']) {
@@ -36,6 +36,7 @@ function agree(record, extract) {
   }
   close(a.totals.modelled, b.totals.modelled, 'totals.modelled');
   close(a.totals.reload, b.totals.reload, 'totals.reload');
+  close(a.totals.agents, b.totals.agents, 'totals.agents');
   assert.deepEqual(b.totals.unpriced, a.totals.unpriced);
   return { a, b };
 }
@@ -66,6 +67,25 @@ test('a step exactly at a prompt\'s time belongs to that prompt, and so does a c
   const x = fixture('extract.json');
   x.compactions[0].at = '2026-11-04T12:30:00.000Z';
   assert.equal(U.fromExtract(x).compactions[0].prompt, 3);
+});
+
+test('helpers and a summary written ahead: the record and its extract agree', () => {
+  const rec = fixture('record.json'), x = fixture('extract.json');
+  const usage = { input_tokens: 10, output_tokens: 1000, cache_read_input_tokens: 5000, cache_creation_input_tokens: 0 };
+  const at = x.prompts[1].at;
+  rec.agents = [{ id: 'a', responses: [{ at, model: 'claude-haiku-5-5', usage }] }, { id: 'b' }];
+  x.prompts[1].agents = { steps: 1, models: { 'claude-haiku-5-5': { input: 10, output: 1000, cache_read: 5000 } } };
+  const { a } = agree(rec, x);
+  assert.ok(a.prompts[1].agents > 0 && a.totals.agents === a.prompts[1].agents);
+  // The context drops at the boundary, not when the summary was written.
+  const steps = rec.responses.filter((s) => s.usage).map((s) => Date.parse(s.at)).sort((p, q) => p - q);
+  const last = steps.at(-1), late = new Date(last + 120000).toISOString();
+  rec.events = [{ at: late, type: 'system', data: { subtype: 'compact_boundary', compactMetadata: { precomputed: true } } }];
+  const c = U.read(rec).compactions.at(-1);
+  assert.equal(c.after, null, 'every step came before the boundary');
+  assert.equal(c.at, x.compactions.at(-1).at, 'and it keeps the time it is named by');
+  rec.events[0].data.compactMetadata = {};
+  assert.deepEqual(U.read(rec).compactions, a.compactions, 'a late boundary that says nothing of being ahead is not its');
 });
 
 test('an extract carries tokens only: its dollars come from the kit\'s one price table', () => {

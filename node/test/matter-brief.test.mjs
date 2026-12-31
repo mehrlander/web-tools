@@ -152,3 +152,34 @@ test('an inquiry kept as data gives its next step beside the matter, and its dec
     assert.match(got.quotes.join(), /The blue one/);
   } finally { [window.GH, window.InquiryRecords, window.TOKEN, window.gh] = held; }
 });
+
+test('a CSV file reads as the cells its edits change, each word as written', async () => {
+  const main = 'key,when,text\nold,at a start,Run it once.\nkept,never,"Same, always"\n';
+  const add = 'fresh,at a prompt,"Close it: <report.md>, ""now"""';
+  const hold = (edits) => ({ 'doc-holds/f00dcafe-shared.json': JSON.stringify({ ...SHARED, file: 'me/widget:docs/lines.csv', edits }) });
+  const was = [window.GH, window.gh, window.CallAnswer];
+  delete window.CallAnswer;
+  window.gh = { load: async (f) => runLib(window, 'lib/' + f) };
+  window.GH = fakeGH({ files: { 'me/widget:docs/lines.csv': main } }).GH;
+  const read = (files) => view(A.id, [M(A.id, [{ id: SHARED.id }])], files, async (btn, d) => {
+    const el = window.document.createElement('div');
+    window.document.body.appendChild(el);
+    d.docCard({ id: 'x', doc: d.held[0] }, el);
+    await until(() => el.querySelector('[data-part=row], [data-part=edit]'), 'the card to be drawn');
+    const out = [...el.querySelectorAll('[data-part=row]')].map((r) => [r.dataset.kind, r.querySelector('h3').textContent,
+      ...[...r.querySelectorAll('[data-part=cell]')].map((c) => [c.firstChild.textContent, c.lastChild.innerHTML.replace(/ class="[^"]*"/g, '')])]);
+    el.remove();
+    return out;
+  });
+  try {
+    const rows = [['changed', 'old', ['text', 'Run it <del>once.</del> <ins>twice.</ins>']],
+      ['added', 'fresh', ['when', '<ins>at a prompt</ins>'], ['text', '<ins>Close it: &lt;report.md&gt;, "now"</ins>']]];
+    const kept = 'kept,never,"Same, always"';
+    assert.deepEqual(await read(hold([{ from: 'old,at a start,Run it once.', to: 'old,at a start,Run it twice.' }, { from: kept, to: kept + '\n' + add }])), rows);
+    // One edit over the whole file, as holds made before edits were cut by row.
+    assert.deepEqual(await read(hold([{ from: main.trim(), to: main.trim().replace('once', 'twice') + '\n' + add }])), rows);
+    // Main has moved past the edit, and the copy it was written on is not read.
+    assert.deepEqual(await read(hold([{ from: 'old,at a start,Run it now.', to: 'old,at a start,Run it later.' }])),
+      [['changed', 'old', ['text', 'Run it <del>now.</del> <ins>later.</ins>']]]);
+  } finally { [window.GH, window.gh, window.CallAnswer] = was; }
+});

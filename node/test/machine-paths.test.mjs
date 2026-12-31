@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { scratchRepo } from './scratch-git.mjs';
+import { scratch, scratchRepo } from './scratch-git.mjs';
 
 const GATE = join(repoRoot, 'skills/hooks/machine-paths.py');
 
@@ -72,4 +72,28 @@ test('only the lines a commit adds are read, so an existing line never blocks an
   repo.git('add', '-A');
   const r = gate('--staged', repo.dir);
   assert.equal(r.status, 0, r.err);
+});
+
+test('a file is read whatever its name and the person\'s settings for a diff', () => {
+  const body = 'Saved under /Users/someone/Desktop/out.png\n'; // machine-path-ok
+  for (const name of ['caf\u00e9.md', 'two words.md', 'a"quote.md']) {
+    for (const r of staged({ [name]: body })) assert.equal(r.status, 1, r.mode + ' ' + name);
+  }
+  for (const setting of ['diff.noprefix', 'diff.mnemonicPrefix']) {
+    const repo = scratchRepo();
+    repo.git('config', setting, 'true');
+    repo.put({ 'p.md': '++ b/other\n' + body });
+    repo.git('add', '-A');
+    const r = gate('--staged', repo.dir);
+    assert.equal(r.status, 1, setting);
+    assert.match(r.err, /\n  p\.md:2  a macOS user folder/);
+  }
+});
+
+test('a git that fails is not a clean check', () => {
+  for (const mode of ['--staged', '--tree']) {
+    const r = gate(mode, scratch('no-repo-'));
+    assert.equal(r.status, 2, mode);
+    assert.match(r.err, /^machine-paths: nothing was checked: git rev-parse: fatal: not a git repository/);
+  }
 });

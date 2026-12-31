@@ -16,8 +16,11 @@ what it wrote until it merges. Each file's policy is read from BASE's
 branch. A pure rename passes.
 
 EXCEPTIONS are deliberate and named: a line `Edit-policy-exception: <path>` in
-the commit message (--staged) or in any commit message between BASE and HEAD
-(--range).
+any commit message between BASE and HEAD, or in the message of the commit being
+made (--staged).
+
+NOTHING TO COMPARE, as where HEAD shares no history with origin/main, is said to
+be unchecked. The commit goes through; --range exits 2.
 
 Usage:
   check-edit-policy.py --staged --message <file>   the commit-msg hook
@@ -33,7 +36,7 @@ import sys
 import tempfile
 
 CHECKED = {"append-only", "write-once", "by-status"}
-EXCEPTION = re.compile(r"^Edit-policy-exception:\s*(\S+)\s*$", re.M)
+EXCEPTION = re.compile(r"^Edit-policy-exception:[ \t]*(.+?)[ \t]*$", re.M)
 INLINE_LINK = re.compile(r"\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+\"[^\"]*\")?\)")
 REF_DEF = re.compile(r"^(\s{0,3}\[[^\]]+\]:)\s*\S+.*$")
 STATUS = re.compile(r"^status:\s*(\S+)\s*$", re.M)
@@ -118,14 +121,14 @@ def judge(policy, status, old, new):
 
 
 def check(cwd, staged, message=""):
+    """(violations, what was compared), the violations None where nothing was."""
     base = base_of(cwd)
     if base is None:
-        return [], "no origin/main to compare against; nothing checked"
+        return None, "no history in common with origin/main to compare against"
     merge_head = git(cwd, "rev-parse", "--git-path", "MERGE_HEAD").decode().strip()
     if staged and os.path.exists(os.path.join(cwd, merge_head)):
-        return [], "a merge in progress is checked in CI, against the merged base"
-    if not staged:
-        message = git(cwd, "log", "--format=%B", f"{base}..HEAD").decode(errors="replace")
+        return None, "a merge in progress is checked in CI, against the merged base"
+    message += "\n" + git(cwd, "log", "--format=%B", f"{base}..HEAD").decode(errors="replace")
     allowed = set(EXCEPTION.findall(message))
     # An added file is new on this branch, and a copy leaves its source as it was.
     items = [c for c in changes(cwd, base, staged) if c[0][0] not in "AC"]
@@ -150,7 +153,10 @@ def check(cwd, staged, message=""):
     return found, f"{len(items)} changed file(s) checked against {base[:12]}"
 
 
-def report(found, summary):
+def report(found, summary, staged):
+    if found is None:
+        print(f"edit policy: not checked ({summary})")
+        return 0 if staged else 2
     if not found:
         print(f"edit policy: clean ({summary})")
         return 0
@@ -191,6 +197,7 @@ def self_test():
               "tasks/*.md edit=by-status\n")
         write("log/a.jsonl", '{"n":1}\n')
         write("chron/e.md", "# E\n\nA claim, with [a link](old/path.md).\n")
+        write("chron/a b.md", "# E\n\nA claim.\n")
         write("tasks/done.md", "---\nstatus: done\n---\n# Done\n")
         write("tasks/open.md", "---\nstatus: in-progress\n---\n# Open\n")
         write("README.md", "readme\n")
@@ -247,11 +254,20 @@ def self_test():
         expect("range mode catches a committed write-once edit", len(check(tmp, False)[0]) == 1)
         sh("commit", "-q", "--allow-empty", "-m", "note\n\nEdit-policy-exception: chron/e.md")
         expect("range mode honors an exception in any commit", check(tmp, False)[0] == [])
+        write("README.md", "another file\n")
+        expect("a later commit rests on the branch's exception", staged("next") == [])
+        reset()
+        write("chron/a b.md", "# E\n\nRewritten.\n")
+        expect("an edit to a path with a space fails", len(staged()) == 1)
+        expect("and a named exception passes it", staged("x\n\nEdit-policy-exception: chron/a b.md\n") == [])
+        reset()
+        sh("checkout", "-q", "--orphan", "alone")
+        expect("nothing in common with origin/main is not clean", staged() is None and check(tmp, False)[0] is None)
 
     if failures:
         print("check-edit-policy self-test FAILED: " + "; ".join(failures), file=sys.stderr)
         return 1
-    print("check-edit-policy self-test: 14 cases pass")
+    print("check-edit-policy self-test: 18 cases pass")
     return 0
 
 
@@ -270,7 +286,7 @@ def main():
     if a.message and os.path.exists(a.message):
         with open(a.message, encoding="utf-8", errors="replace") as f:
             message = f.read()
-    return report(*check(root, a.staged, message))
+    return report(*check(root, a.staged, message), a.staged)
 
 
 if __name__ == "__main__":
