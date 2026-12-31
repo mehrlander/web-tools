@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Testing HTML/JS in the sandbox
 
 *(verified 2026-09-29)*

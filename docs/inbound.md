@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Inbound: how work reaches a session
 
 | Channel | Who can send | Push or pull | Durable | Reachable by a non-Anthropic agent |

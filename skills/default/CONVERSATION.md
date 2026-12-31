@@ -1,3 +1,7 @@
+---
+class: convention
+---
+
 # Conversation
 
 Claude, Codex and Gemini sessions should each follow these conventions.

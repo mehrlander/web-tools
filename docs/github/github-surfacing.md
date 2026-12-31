@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Surfacing work on GitHub
 
 GitHub provides several native ways to expose repository state. This page is the mechanical reference for those surfaces: branches, commits, compare views, pull requests, permalinks, and serialized diffs. For how this repository hands one of them to a reader in chat, including the branch-page caption, see the primitives in [CONVERSATION.md](../CONVERSATION.md).

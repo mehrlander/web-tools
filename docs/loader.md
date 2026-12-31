@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # The loader contract
 
 Most pages here load their own code at runtime instead of shipping a bundle:

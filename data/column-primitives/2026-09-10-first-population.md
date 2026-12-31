@@ -1,3 +1,7 @@
+---
+class: report
+---
+
 # Column primitives: the first population, 2026-09-10
 
 A record of the measurements taken when `column_primitive` was first declared,

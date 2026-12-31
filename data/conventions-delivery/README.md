@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Conventions delivery reading
 
 One row per recorded session that carries `startup_context`, saying how that

@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Column primitives
 
 One property, `column_primitive`, saying which of four roles a column plays in its row. It is the coarse question that sits above [`LINKAGE.md`](https://github.com/mehrlander/budget-drs/blob/main/data/design/LINKAGE.md)'s `column_domain`.

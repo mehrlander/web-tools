@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # CSV census
 
 An estate repository opts into Map's Data tab by declaring

@@ -1484,7 +1484,7 @@ function registerMapClasses() {\n\
                 </div>\n\
                 <div class=\"${FACE} rounded border-b border-base-200 py-1.5\">\n\
                   <span class=\"px-1 text-base leading-5 font-medium\">Every Markdown document</span>\n\
-                  <span class=\"max-lg:hidden\"></span><span class=\"flex flex-wrap items-center gap-1\"><i class=\"ph ph-text-align-left lg:hidden text-base-content/50\" aria-label=\"Text\"></i><span class=\"badge badge-outline\">title</span><span class=\"badge badge-outline\">opening</span></span>\n\
+                  <span class=\"flex flex-wrap items-center gap-1\"><i class=\"ph ph-textbox lg:hidden text-base-content/50\" aria-label=\"Front matter\"></i><span class=\"badge badge-outline\">class</span></span><span class=\"flex flex-wrap items-center gap-1\"><i class=\"ph ph-text-align-left lg:hidden text-base-content/50\" aria-label=\"Text\"></i><span class=\"badge badge-outline\">title</span><span class=\"badge badge-outline\">opening</span></span>\n\
                 </div>\n\
                 <template x-for=\"k in dtFamilies\" :key=\"k.key\">\n\
                   <section :data-face-family=\"k.key\">\n\
@@ -1493,10 +1493,11 @@ function registerMapClasses() {\n\
                       <div data-part=\"item\" class=\"${FACE} rounded border-b border-base-200 py-1.5\" :class=\"dtAt === 'class:' + t.class && 'bg-base-200'\" :data-face=\"t.class\">\n\
                         <button type=\"button\" @click=\"dtPick('class', t.class)\" class=\"min-w-0 px-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" x-text=\"t.title\"></button>\n\
                         <template x-for=\"p in dtPlaces\" :key=\"p.key\">\n\
-                          <span class=\"flex flex-wrap items-center gap-1\" :class=\"!dtFace(t, p.key).length && 'max-lg:hidden'\">\n\
+                          <span class=\"flex flex-wrap items-center gap-1\" :class=\"!dtFace(t, p.key).length && !(p.key === 'body' && t.other_sections) && 'max-lg:hidden'\">\n\
                             <i class=\"ph lg:hidden text-base-content/50\" :class=\"p.icon\" :aria-label=\"p.title\"></i>\n\
                             <template x-for=\"f in dtFace(t, p.key)\" :key=\"f\">\n\
                               <span class=\"badge badge-outline\" :class=\"f.endsWith('?') && 'border-dashed text-base-content/60'\" :aria-label=\"f.endsWith('?') ? f.slice(0, -1) + ', optional' : null\" x-text=\"f.replace(/\\\\?$/, '')\"></span></template>\n\
+                            <span x-show=\"p.key === 'body' && t.other_sections\" class=\"flex items-center gap-1 text-sm text-base-content/60\" data-face-others><i class=\"ph\" :class=\"t.other_sections === 'no' ? 'ph-lock-simple' : 'ph-plus'\" aria-hidden=\"true\"></i><span x-text=\"t.other_sections === 'no' ? 'no others' : t.sections.length ? 'any others' : 'any sections'\"></span></span>\n\
                           </span>\n\
                         </template>\n\
                         <span class=\"flex items-center gap-2 px-1 text-lg leading-none\" :class=\"!t.check && !t.contract && 'max-lg:hidden'\">\n\

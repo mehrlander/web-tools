@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Diagrams in the Web Tools app
 
 The Web Tools app draws diagrams of its registries, records and processes. This document tells a session that adds or changes one where to find the existing diagrams, where the new diagram's data goes, and what its code and its drawing must satisfy. It does not cover a diagram in a chat reply or in a committed Markdown file.

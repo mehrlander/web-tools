@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Where the mods came from
 
 Every mod in [`mods/`](mods) has an argument behind it that was had somewhere

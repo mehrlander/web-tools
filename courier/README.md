@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # courier
 
 A deferred read **from a page**, run by you in the browser you already have.

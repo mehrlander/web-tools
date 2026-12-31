@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Context: what enters a session
 
 The registry behind the Map view's Context tab. Column meanings and allowed values: `context-sources` rows in [`properties.csv`](properties.csv).

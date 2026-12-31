@@ -1,3 +1,7 @@
+---
+class: convention
+---
+
 # Post-Merge Branch Mutation
 
 A developer merges a feature branch into main, then returns to the branch and

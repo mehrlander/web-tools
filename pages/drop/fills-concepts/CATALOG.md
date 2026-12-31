@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # `fill` concepts — catalog
 
 Ten exploratory pages, each a small Art Institute of Chicago collection browser,

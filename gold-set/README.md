@@ -1,3 +1,7 @@
+---
+class: evaluation
+---
+
 # The sheet picker's gold set
 
 Three real workbooks rebuilt by [`kits/xlsx-write.js`](../lib/kits/xlsx-write.js),

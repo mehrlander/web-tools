@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Text tools on the page at hand
 
 Two Web Tools surfaces read prose where it is displayed: the **Text tab** in

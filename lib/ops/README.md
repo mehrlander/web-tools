@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # `lib/ops/`: functions a caller with no page can run
 
 An **op** is one file that is one value: a single function expression, taking

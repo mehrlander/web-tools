@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Inspection: the envelope contract
 
 An **inspection** shows model outputs, one by one. Each output is anchored to a passage of an input, or is a version of the whole input; a version may carry a picture. The owner may add a note to each output. Where a set of verdicts is declared, the owner may also give each output one verdict from it.

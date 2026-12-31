@@ -529,8 +529,9 @@ document-classes,zone,recorded,,none,column,yes,scaffold,,label,"the zone, only 
 document-classes,title,recorded,,value,column,yes,,,value,the class as a reader sees it
 document-classes,gloss,recorded,,value,column,yes,,,value,"what one document of this class is, in a sentence"
 document-classes,unit,recorded,,value,column,yes,file;folder;item,,label,what counts as one document of this class
-document-classes,properties,recorded,,counted,list,no,,,value,"what each document of the class carries beyond a title and an opening sentence or more, which every document written in Markdown has; a title is listed where it is a field of its own; blank where the class adds nothing"
+document-classes,properties,recorded,,counted,list,no,,,value,"what each document of the class carries beyond a title, an opening sentence or more and its class, which every document written in Markdown has; a title is listed where it is a field of its own; a question mark ends one a document may leave out; blank where the class adds nothing"
 document-classes,held_in,recorded,,counted,column,yes,front-matter;json;registry;body,,label,where the properties are kept; blank where none is stated yet
 document-classes,sections,recorded,,counted,list,no,,,value,"the headings a document of the class has, in order; a question mark ends one it may leave out; blank where none is stated yet"
+document-classes,other_sections,recorded,,counted,column,yes,yes;no,,label,"whether a document of the class may have headings the list leaves out: no for a closed class, yes for an open one; blank where nobody has settled it"
 document-classes,contract,recorded,,counted,column,yes,,,locator,the document that states the class's form; blank where none does yet
 document-classes,check,recorded,,counted,column,yes,,,locator,the script or test that reads a document of this class and reports a missing property; blank where none does yet

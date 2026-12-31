@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # The FAB
 
 The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). The FAB's gestures:

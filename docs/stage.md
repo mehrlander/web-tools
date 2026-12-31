@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # The stage: the Web Tools app's working surface
 
 The stage (`?view=stage`) is where a cross-repo fileset is assembled, read,

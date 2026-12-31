@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # kits/
 
 Themed logic libraries loaded via `gh.load`. Each kit is a plain script

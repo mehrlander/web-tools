@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # `.web-tools.json`: the repo manifest
 
 The manifest is how a repository tells the Web Tools app, and any other
