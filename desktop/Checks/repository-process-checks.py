@@ -156,7 +156,7 @@ class RepositoryProcessChecks(unittest.TestCase):
             while time.monotonic() < deadline:
                 try:
                     state = stat.read_text().rsplit(')', 1)[1].split()[0]
-                except FileNotFoundError:
+                except (FileNotFoundError, ProcessLookupError):  # gone before, or during, the read
                     return
                 if state == 'Z':
                     return
