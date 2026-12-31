@@ -181089,6 +181089,12 @@
 ],["docs/routes-routes.csv"],[]],
 
 ["comment",[
+"`#look=<id>` alone names a saved walkthrough and no file. Its record holds",
+"the page it runs on, so go there with the walkthrough's keys. '' when the",
+"record names no page of this site, or this one with nothing to render."
+],[],[]],
+
+["comment",[
 "In top mode an address in the query leaves the real fragment to the page",
 "(topAddressInQuery puts it there), so that fragment is the address's",
 "#frag. Unread, a walkthrough arriving at ?top&gh=…#steps=… found no look",
