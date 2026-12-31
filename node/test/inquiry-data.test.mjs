@@ -158,3 +158,29 @@ test('inquiry.py opens a record, links two both ways, and keeps one landing entr
   for (const s of ['web-tools#12: Open draft', 'web-tools#123: Open draft', 'web-tools#12: Merged 2026-12-29']) assert.equal(run('landing', a, '--text', s).status, 0);
   assert.deepEqual(at(a).landing.map((l) => [l.text, l.merged]), [['web-tools#123: Open draft', false], ['web-tools#12: Merged 2026-12-29', true]]);
 });
+
+test('a seed needs no next step and becomes a draft without losing its source or history', () => {
+  const root = scratch('inquiry-seed-'), dir = path.join(root, 'inquiries');
+  mkdirSync(dir);
+  writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'content' }] }));
+  const run = (...a) => spawnSync('python3', [path.join(repoRoot, 'skills/inquiries/inquiry.py'), '--root', root, ...a],
+    { encoding: 'utf8', input: '', env: { ...process.env, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_Content1' } });
+  const start = run('seed', 'page-list', '--title', 'List', '--origin', 'source', '--text', 'Keep the list.');
+  assert.equal(start.status, 0, start.stderr);
+  const file = path.join(root, start.stdout.trim()), read = () => JSON.parse(readFileSync(file, 'utf8'));
+  const seed = read();
+  assert.equal(seed.status, 'seed');
+  assert.equal(seed.log[0].next, undefined);
+  assert.match(seed.background, /Keep the list\./);
+  const promote = program => run('promote', seed.id, '--program', program, '--title', 'Where?', '--goal', 'Place the list.',
+    '--text', 'The owner asked.', '--next', 'pick', '--next-by', 'owner');
+  assert.notEqual(promote('unknown').status, 0);
+  assert.deepEqual(read(), seed);
+  assert.equal(promote('content').status, 0);
+  const draft = read();
+  for (const k of ['id', 'opened', 'origin', 'background']) assert.equal(draft[k], seed[k]);
+  assert.deepEqual(draft.log[0], seed.log[0]);
+  assert.deepEqual([draft.status, draft.title, draft.log[1].next], ['draft', 'Where?', 'the owner: pick']);
+  assert.notEqual(promote('content').status, 0);
+  assert.deepEqual(read(), draft);
+});

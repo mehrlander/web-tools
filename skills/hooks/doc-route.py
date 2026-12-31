@@ -453,7 +453,7 @@ def hook():
     try:
         data = json.load(sys.stdin)
         path = (data.get("tool_input") or {}).get("file_path") or ""
-        if not path.endswith((".md", ".json")):
+        if not path.endswith((".md", ".json", ".csv")):
             return 0
         root, rel = checkout_of(path)
         if not root:
@@ -499,7 +499,11 @@ def ci(base, head, branch):
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
     co.in_ci = True
     co.head = head
-    rows = name_status(git(co.root, "diff", "--name-status", "-z", "--find-renames", f"{base}...{head}"))
+    changed = git(co.root, "diff", "--name-status", "-z", "--find-renames", f"{base}...{head}")
+    if changed is None:
+        print(f"::error::Could not compare {base} and {head}, so no document in this pull request was checked.")
+        return 1
+    rows = name_status(changed)
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""
     escaped, approved = named(msgs, ESCAPE), named(msgs, "Doc-change-approved")
     cited = bool(trailers(msgs, "Approved"))
