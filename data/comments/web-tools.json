@@ -136506,7 +136506,9 @@
 "an empty list is a document the schema accepts."
 ],[],[]],
 
-["comment","strict and the date and URI formats are off: they are lint and add-ons, not the shape.",[],[]]
+["comment","strict and the date and URI formats are off: they are lint and add-ons, not the shape.",[],[]],
+
+["comment","A format's authored fields point at the shared definitions by $ref.",[],[]]
 ]],
 ["node/test/formats-registry.test.mjs",[
 ["header",[
@@ -184332,11 +184334,18 @@
 "                                                 or has beyond a closed class;",
 "                                                 exit 1 when there is any",
 "    doc-class.py unclassed [--root DIR]          the tracked Markdown files with no class",
+"    doc-class.py fields CLASS                    the front matter fields the class asks",
+"                                                 for, and how to write each",
 "    doc-class.py set CLASS PATH ...              write the class, leaving every line",
 "                                                 of the document's text as it was",
 "",
+"docs/front-matter.schema.json says how to write a field. `check` holds a field to",
+"the length and the pattern given there.",
+"",
 "With no PATH, `check` reads every tracked Markdown file of the checkout at --root."
 ],["docs/document-classes.csv","CLAUDE.md","AGENTS.md","GEMINI.md"],[]],
+
+["docstring","How to write each front matter field: its part of the schema, with a $ref followed.",[],[]],
 
 ["docstring","A document's front matter, as its top-level fields, and its second-level headings.",[],[]],
 

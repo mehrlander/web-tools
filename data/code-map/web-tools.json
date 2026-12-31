@@ -9857,8 +9857,8 @@
    "path": "python/doc-class.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 129,
-   "bytes": 5748,
+   "lines": 164,
+   "bytes": 7752,
    "tests": 1,
    "invocation": "argv"
   },

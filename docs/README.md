@@ -5,10 +5,10 @@
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Context view, Documents](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`):
-162 files, each counted once, under the strongest channel that reaches it:
+165 files, each counted once, under the strongest channel that reaches it:
 3 arrive in every session's context, 19 are named by a document sessions load,
-35 by a skill, 43 by a page or component. None of those names the remaining 62:
-26 records, and 36 marked *(orphan)* below. Other documents here may name them.
+35 by a skill, 43 by a page or component. None of those names the remaining 65:
+26 records, and 39 marked *(orphan)* below. Other documents here may name them.
 Files of these types are not listed: .html, .png, .svg, .xlsx.
 
 ## docs/
@@ -113,6 +113,8 @@ Files of these types are not listed: .html, .png, .svg, .xlsx.
 - [`document-families.csv`](document-families.csv): the families of document: the zone each sits in and the sentence that defines it
 - [`document-classes.csv`](document-classes.csv): the classes of document: each one's family, the properties it carries, and the contract and check that state its form
 - [`WORKING-MANDATE.md`](WORKING-MANDATE.md): the working mandate: what a session decides itself, the act-or-ask test, and the decisions reserved for the owner; a byte-matched copy ships in the plugin's default skill
+- [`authored-text.schema.json`](authored-text.schema.json) *(orphan)*: how to write each kind of short text that goes in a field: a title, a summary, a reason, a gloss
+- [`front-matter.schema.json`](front-matter.schema.json) *(orphan)*: the front matter fields of a classed document and how to write each
 
 ## docs/envelopes/
 
@@ -136,6 +138,7 @@ Files of these types are not listed: .html, .png, .svg, .xlsx.
 - [`workbook-extract-v1.schema.json`](envelopes/schemas/workbook-extract-v1.schema.json) *(orphan)*: the workbook-extract v1 JSON Schema
 - [`workbook-extract-v2.schema.json`](envelopes/schemas/workbook-extract-v2.schema.json) *(orphan)*: the workbook-extract v2 JSON Schema for independent sheet and object choices
 - [`passage-reading-v1.schema.json`](envelopes/schemas/passage-reading-v1.schema.json) *(orphan)*: the passage-reading v1 JSON Schema
+- [`proposition-v1.schema.json`](envelopes/schemas/proposition-v1.schema.json) *(orphan)*: the proposition v1 JSON Schema: its authored fields
 
 ## docs/envelopes/schemas/profiles/
 
