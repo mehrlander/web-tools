@@ -9940,7 +9940,7 @@ document.addEventListener('alpine:init', () => {\n\
   const HEAD = (v) => `\n\
               <header class=\"flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm text-sm\" :class=\"[${v}.level ? 'mt-0.5 border-b border-base-200 pl-4 pb-0.5 text-base-content/80' : 'border-b border-base-300 pb-0.5', ${v}.matter && (${v}.matter === focusMatter || ${v}.matter === peekedMatter) ? 'bg-primary/10' : '']\" data-part=\"group\" :data-docs-head=\"${v}.facet\" :data-docs-head-value=\"${v}.value\" :data-docs-matter=\"${v}.matter || null\" @contextmenu.prevent=\"excludeGroup(${v}.facet, ${v}.value)\">\n\
                 <i x-show=\"!${v}.mark\" class=\"ph shrink-0 self-center text-base text-base-content/60\" :class=\"${v}.icon\" :data-title-tip=\"${v}.tip\"></i>\n\
-                <span x-show=\"${v}.mark\" class=\"inline-flex shrink-0 self-center\" x-html=\"${v}.mark\"></span>\n\
+                <span x-show=\"${v}.mark\" class=\"inline-flex shrink-0 self-center\" :data-title-tip=\"${v}.markTip || null\" x-html=\"${v}.mark\"></span>\n\
                 <template x-if=\"${v}.matter\">\n\
                   <span class=\"flex min-w-0 flex-1 basis-40 items-baseline gap-1.5\">\n\
                     <button type=\"button\" @click.stop=\"peekMatter($event.currentTarget, ${v}.matter)\" class=\"min-w-0 truncate cursor-pointer text-left text-base-content hover:text-primary\"\n\
@@ -10218,7 +10218,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
    const asked = new Set(), off = [];\n\
    const on = (name, fn) => { document.addEventListener(name, fn); off.push(() => document.removeEventListener(name, fn)); };\n\
-   let copiedT = 0;\n\
+   let copiedT = 0, matterPeek = null;\n\
    return {\n\
     cfg, PROPS, PAGE, LANDED,\n\
     loading: true, error: '',\n\
@@ -10743,7 +10743,7 @@ ${ROWS('h')}\n\
 \n\
 \n\
     matterPeekHtml(m, g) {\n\
-      const esc = (t) => window.esc ? window.esc(String(t ?? '')) : String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\
+      const esc = (t) => window.esc(String(t ?? ''));\n\
       const n = m.proposition?.n || 0;\n\
       const animal = m.proposition?.animal || '';\n\
       const animalName = m.proposition?.animal_name || m.animal_name || '';\n\
@@ -10790,9 +10790,9 @@ ${ROWS('h')}\n\
       const m = this.matterIdx.byId.get(id);\n\
       if (!m) return;\n\
       if (!window.PanelTip && window.gh?.load) await window.gh.load('kits/panel-tip.js').catch(() => {});\n\
-      let el = this._matterPeek;\n\
+      let el = matterPeek;\n\
       if (!el) {\n\
-        el = this._matterPeek = document.createElement('div');\n\
+        el = matterPeek = document.createElement('div');\n\
         el.setAttribute('role', 'dialog');\n\
         el.setAttribute('data-matter-peek-panel', '');\n\
         el.className = 'fixed z-[56] w-80 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-lg';\n\
@@ -10830,7 +10830,7 @@ ${ROWS('h')}\n\
       window.PanelTip?.place?.(btn, el, { gutter: 8, apply: true });\n\
     },\n\
     hideMatterPeek() {\n\
-      if (this._matterPeek && !this._matterPeek.hidden) this._matterPeek.hidden = true;\n\
+      if (matterPeek && !matterPeek.hidden) matterPeek.hidden = true;\n\
       this.peekedMatter = '';\n\
     },\n\
 \n\
@@ -11371,8 +11371,8 @@ ${ROWS('h')}\n\
     destroy() {\n\
       for (const stop of off.splice(0)) stop?.();\n\
       clearTimeout(copiedT);\n\
-      this._matterPeek?.remove();\n\
-      this._matterPeek = null;\n\
+      matterPeek?.remove();\n\
+      matterPeek = null;\n\
     },\n\
  \n\
     get depth() { return window.ListFacets?.DEPTH || 2; },\n\
@@ -11527,13 +11527,13 @@ ${ROWS('h')}\n\
         const n = m.proposition?.n;\n\
         const animal = m.proposition?.animal || '';\n\
         const animalName = m.proposition?.animal_name || m.animal_name || '';\n\
-        const esc = (t) => window.esc ? window.esc(String(t ?? '')) : String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\
+        const esc = (t) => window.esc(String(t ?? ''));\n\
         const mark = animal ? `<span class=\"text-base leading-none text-base-content\" aria-hidden=\"true\">${esc(animal)}</span>` : '';\n\
         const label = m.title || m.summary || m.why;\n\
         const summary = m.summary && m.summary !== label ? m.summary : '';\n\
         const tipBody = summary ? summary + (m.why ? ' · ' + m.why : '') : m.why;\n\
         const who = (n ? 'Proposition ' + n : m.id) + (animalName ? ' · ' + animalName : '');\n\
-        return { label, mark, animalName, summary, tipBody, why: m.why, drafted: !!m.drafted, matter: m.id, net: this.matterNet(m),\n\
+        return { label, mark, markTip: who, animalName, summary, tipBody, why: m.why, drafted: !!m.drafted, matter: m.id, net: this.matterNet(m),\n\
                  tip: (m.summary || m.title) + ' (' + who + ', ' + m.status + ')' };\n\
       }\n\
       if (key === 'program') return value === window.ListFacets.NONE ? { label: 'No program', tip: 'Watched by no program' } : { label: value, tip: 'Watched by ' + value };\n\
@@ -21490,6 +21490,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const register = () => Alpine.data('heldDoc', function (opts) {\n\
     const o = opts || {};\n\
+    let propPeek = null, propPeekData = null;\n\
     return {\n\
       description: 'One documentation call\\'s document, rendered with its held edits on its text, under a one-line strip with its place in the list, the chips\\' tally, the swipe deck and Approve',\n\
       c: o.call || null,\n\
@@ -21526,7 +21527,7 @@ document.addEventListener('alpine:init', () => {\n\
               <span class=\"hidden min-w-0 shrink-[3] truncate text-base-content/60 lg:inline\" x-text=\"where.after\"></span></span>\n\
             <button type=\"button\" x-show=\"!!c?.proposition\" @click.stop=\"peekProposition($event.currentTarget)\"\n\
                     :aria-expanded=\"propPeekOpen ? 'true' : 'false'\"\n\
-                    class=\"min-w-0 flex-1 basis-24 truncate cursor-pointer text-left hover:text-primary\" :class=\"[o.strip?.headed?.() && 'max-sm:flex-none', propPeekOpen && 'text-primary']\" data-title-tip-lead=\"Proposition\" :data-title-tip=\"c?.proposition?.title\" data-held-doc-proposition>\n\
+                    class=\"min-w-0 flex-1 basis-24 truncate cursor-pointer text-left hover:text-primary\" :class=\"[o.strip?.headed?.() && 'max-sm:flex-none', propPeekOpen && 'text-primary']\" :data-title-tip-lead=\"c?.proposition ? 'Proposition ' + c.proposition.n + (c.proposition.animal_name ? ' · ' + c.proposition.animal_name : '') : 'Proposition'\" :data-title-tip=\"c?.proposition?.title\" data-held-doc-proposition>\n\
               <span class=\"font-medium tabular-nums\" x-text=\"c?.proposition ? (c.proposition.animal || 'Proposition') + ' ' + c.proposition.n : ''\"></span>\n\
 \n\
               <span class=\"text-base-content/70\" :class=\"o.strip?.headed?.() && 'max-sm:hidden lg:hidden'\" x-text=\"c?.proposition?.title || ''\"></span></button>\n\
@@ -21598,9 +21599,9 @@ document.addEventListener('alpine:init', () => {\n\
           .then(() => { this.propHref = window.Matters?.page?.({ id: String(this.c.proposition.n) }) || ''; }, () => {});\n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
       },\n\
-      destroy() { clearTimeout(this._armT); if (this.$refs.doc) window.HeldEdits?.unmark?.(this.$refs.doc); this._propPeek?.remove(); this._propPeek = null; },\n\
+      destroy() { clearTimeout(this._armT); if (this.$refs.doc) window.HeldEdits?.unmark?.(this.$refs.doc); propPeek?.remove(); propPeek = null; },\n\
       propPeekHtml(m) {\n\
-        const esc = (t) => window.esc ? window.esc(String(t ?? '')) : String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\
+        const esc = (t) => window.esc(String(t ?? ''));\n\
         const p = m.proposition || this.c?.proposition || {};\n\
         const n = p.n || 0;\n\
         const animal = p.animal || '';\n\
@@ -21646,11 +21647,11 @@ document.addEventListener('alpine:init', () => {\n\
           if (!window.Matters && window.gh?.load) await window.gh.load('kits/matters.js').catch(() => {});\n\
           const got = await window.Matters?.one?.(String(p.n));\n\
           if (got) m = got;\n\
-        } catch {}\n\
-        this._propPeekData = m;\n\
-        let el = this._propPeek;\n\
+        } catch (e) { window.__note?.(e, { where: 'alpineComponents/held-doc.js', why: 'The proposition peek shows what the row already holds' }); }\n\
+        propPeekData = m;\n\
+        let el = propPeek;\n\
         if (!el) {\n\
-          el = this._propPeek = document.createElement('div');\n\
+          el = propPeek = document.createElement('div');\n\
           el.setAttribute('role', 'dialog');\n\
           el.setAttribute('data-held-doc-prop-peek', '');\n\
           el.className = 'fixed z-[56] w-80 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-lg';\n\
@@ -21664,7 +21665,7 @@ document.addEventListener('alpine:init', () => {\n\
                 const q = new URLSearchParams(location.search);\n\
                 if (q.get('view') === 'props') {\n\
                   q.set('floor', 'matters');\n\
-                  q.set('floor.matter', String(this._propPeekData?.id || p.n));\n\
+                  q.set('floor.matter', String(propPeekData?.id || p.n));\n\
                   href = (location.origin || '') + location.pathname + '?' + q.toString();\n\
                 }\n\
               }\n\
@@ -21680,7 +21681,7 @@ document.addEventListener('alpine:init', () => {\n\
             const copyBtn = e.target.closest?.('[data-prop-peek-copy]');\n\
             if (copyBtn) {\n\
               e.preventDefault();\n\
-              const mm = this._propPeekData || fallback;\n\
+              const mm = propPeekData || fallback;\n\
               const pageHref = this.propHref || window.Matters?.page?.({ id: mm.id || String(p.n) }) || '';\n\
               const text = [(p.n ? 'Proposition ' + p.n + ': ' : '') + (mm.title || p.title || ''), pageHref].filter(Boolean).join('\\n');\n\
               Promise.resolve(window.copy?.text?.(text)).then((ok) => {\n\
@@ -21699,7 +21700,7 @@ document.addEventListener('alpine:init', () => {\n\
         window.PanelTip?.place?.(btn, el, { gutter: 8, apply: true });\n\
       },\n\
       hidePropPeek() {\n\
-        if (this._propPeek && !this._propPeek.hidden) this._propPeek.hidden = true;\n\
+        if (propPeek && !propPeek.hidden) propPeek.hidden = true;\n\
         this.propPeekOpen = false;\n\
       },\n\
 \n\
