@@ -252,6 +252,26 @@ test("the Map's old program address opens the Program view and stamps the new on
   assert.equal(m.deepLinkParams().has('tab'), false);
 });
 
+test('Map and sidebar routes open the same filtered Personas directory', () => {
+  const { shell: s } = makeShell({ search: '?view=map&tab=personas&group=agents&item=bach', browserStore: { repo: '' } });
+  s.syncUrl = () => {};
+  s.routeFor('map').open.call(s, s.parseUrl());
+  assert.deepEqual([s.view, s.personaGroup, s.personaItem], ['personas', 'agents', 'bach']);
+  const params = s.deepLinkParams();
+  assert.equal(params.get('view'), 'personas');
+  assert.equal(params.get('group'), 'agents');
+  assert.equal(params.get('item'), 'bach');
+  s.sidebarPersonaGo('bach');
+  assert.equal(s.deepLinkParams().get('persona'), 'bach');
+  s.sidebarPersonaGo('', 'lenses');
+  assert.deepEqual([s.view, s.personaName, s.personaGroup, s.personaItem], ['personas', '', 'lenses', '']);
+  s.sidebarPersonaGo('');
+  assert.equal(s.deepLinkParams().has('group'), false);
+  s.goMap('estate');
+  s.goMapTab('personas');
+  assert.equal(s.view, 'personas');
+});
+
 // Local work and Compactions left Activity's row on 2026-12-09 (owner). Each
 // old address opens its new home and is stamped as that home, the item kept.
 test('?view=compactions opens the Sessions view\'s Compactions tab, keeping the summary', () => {
