@@ -100,6 +100,57 @@ test('the list opens grouped by matter: the title heads each group, its document
   assert.deepEqual(Array.from(data.groups[2].rows, (r) => r.id).sort(), ['c3', 'c5']);
 });
 
+test('a proposition uses its animal as the sole leading mark without n. prefix, shows summary and animal_name in peek, and keeps view=props in matterLink', async () => {
+  const prevList = window.Matters.list;
+  const prevApp = window.__app;
+  const prevHref = window.location.href;
+  const routed = [];
+  window.__app = {
+    linkRoute: (href) => ({ kind: 'app', here: true, href }),
+    openLinkRoute: (r) => routed.push(r.href),
+  };
+  window.history.replaceState(null, '', '/app/?view=props&use=gemini/props-peek-panel');
+  window.Matters.list = async () => [
+    {
+      schema: 'matter/1', id: '129', title: 'Peeves cleanup',
+      summary: 'Consolidate peeves into 28 single-word p: slugs across 4 areas.',
+      why: 'Replaces P## IDs, 22 merged_into rows and 7 guidance rows.',
+      status: 'open', created: '2026-12-30T00:00:00Z', updated: '2026-12-30T00:00:00Z',
+      releases: [{ id: 'c1', edits: [1] }], sessions: ['f4a498f9'],
+      proposition: { n: 129, animal: '🐆', animal_name: 'leopard' },
+    },
+  ];
+  try {
+    await data.readMatters(); await tick();
+    const g = data.groups.find((x) => x.matter === '129');
+    assert.equal(g.label, 'Peeves cleanup', 'label omits both animal emoji and n. prefix');
+    assert.match(g.mark, /🐆/, 'animal sits in mark slot');
+    const head = el.querySelector('[data-docs-matter="129"]');
+    assert.ok(head.querySelector('.ph-target') === null || getComputedStyle(head.querySelector('.ph-target')).display === 'none', 'target icon is hidden when animal mark renders');
+    const fallbackHead = data.groups.find((x) => !x.matter);
+    assert.equal(fallbackHead.mark || '', '', 'No proposition keeps empty mark so ph-target shows');
+    head.querySelector('[data-docs-matter-peek]').click();
+    await tick();
+    const peek = window.document.querySelector('[data-matter-peek-panel]');
+    assert.match(peek.textContent, /leopard/, 'peek panel shows animal_name');
+    assert.match(peek.textContent, /Consolidate peeves into 28 single-word p: slugs/, 'peek panel shows summary');
+    head.querySelector('[data-docs-matter-peek]').click();
+    await tick();
+    const ev = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, prevented: false, preventDefault() { this.prevented = true; } };
+    data.matterLink(ev, '129');
+    assert.equal(ev.prevented, true);
+    assert.match(routed[0], /view=props/);
+    assert.doesNotMatch(routed[0], /view=inquiries/);
+    assert.match(routed[0], /floor=matters/);
+    assert.match(routed[0], /floor\.matter=129/);
+  } finally {
+    window.Matters.list = prevList;
+    window.__app = prevApp;
+    window.history.replaceState(null, '', prevHref);
+    await data.readMatters(); await tick();
+  }
+});
+
 // A matter head's copy button: a plain-text reference to the matter's held
 // edits, to paste where they are discussed (owner, 2026-12-22).
 test('a matter\'s copy button copies its title, page and each held document, a new one marked, and stays on the line', async () => {

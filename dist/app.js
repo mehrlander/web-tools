@@ -9275,19 +9275,21 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
  \n\
  \n\
 \n\
+ \n\
   const HEAD = (v) => `\n\
-              <header class=\"flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm text-sm\" :class=\"[${v}.level ? 'mt-0.5 border-b border-base-200 pl-4 pb-0.5 text-base-content/80' : 'border-b border-base-300 pb-0.5', ${v}.matter && ${v}.matter === focusMatter ? 'bg-primary/10' : '']\" data-part=\"group\" :data-docs-head=\"${v}.facet\" :data-docs-head-value=\"${v}.value\" :data-docs-matter=\"${v}.matter || null\" @contextmenu.prevent=\"excludeGroup(${v}.facet, ${v}.value)\">\n\
+              <header class=\"flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm text-sm\" :class=\"[${v}.level ? 'mt-0.5 border-b border-base-200 pl-4 pb-0.5 text-base-content/80' : 'border-b border-base-300 pb-0.5', ${v}.matter && (${v}.matter === focusMatter || ${v}.matter === peekedMatter) ? 'bg-primary/10' : '']\" data-part=\"group\" :data-docs-head=\"${v}.facet\" :data-docs-head-value=\"${v}.value\" :data-docs-matter=\"${v}.matter || null\" @contextmenu.prevent=\"excludeGroup(${v}.facet, ${v}.value)\">\n\
                 <i x-show=\"!${v}.mark\" class=\"ph shrink-0 self-center text-base text-base-content/60\" :class=\"${v}.icon\" :data-title-tip=\"${v}.tip\"></i>\n\
                 <span x-show=\"${v}.mark\" class=\"inline-flex shrink-0 self-center\" x-html=\"${v}.mark\"></span>\n\
                 <template x-if=\"${v}.matter\">\n\
                   <span class=\"flex min-w-0 flex-1 basis-40 items-baseline gap-1.5\">\n\
-                    <a :href=\"window.Matters?.page?.({ id: ${v}.matter })\" target=\"_blank\" rel=\"noopener\" @click=\"matterLink($event, ${v}.matter)\" class=\"min-w-0 truncate cursor-pointer text-base-content hover:text-primary\"\n\
-                       :class=\"${v}.level ? '' : 'font-medium'\" :data-title-tip=\"${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + ': open the proposition page'\"\n\
-                       data-docs-head-label data-docs-matter-page data-at=\"docs-matter-head\" x-text=\"${v}.label\"></a>\n\
+                    <button type=\"button\" @click.stop=\"peekMatter($event.currentTarget, ${v}.matter)\" class=\"min-w-0 truncate cursor-pointer text-left text-base-content hover:text-primary\"\n\
+                            :class=\"[${v}.level ? '' : 'font-medium', peekedMatter === ${v}.matter ? 'text-primary' : '']\" :aria-expanded=\"peekedMatter === ${v}.matter ? 'true' : 'false'\"\n\
+                            :data-title-tip=\"${v}.tipBody || ${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + (${v}.animalName ? ' (' + ${v}.animalName + ')' : '') + ': show proposition details'\"\n\
+                            data-docs-head-label data-docs-matter-peek data-at=\"docs-matter-head\" x-text=\"${v}.label\"></button>\n\
                     <span x-show=\"${v}.net?.tool\" class=\"shrink-0 self-center text-base leading-none\" role=\"img\" :aria-label=\"${v}.net?.tool?.key\" :data-title-tip=\"${v}.net?.tool?.tip\" x-text=\"${v}.net?.tool?.glyph\" data-docs-matter-tool></span>\n\
                     <i x-show=\"${v}.drafted\" class=\"ph ph-scribble-loop shrink-0 self-center text-base text-base-content/50\" aria-hidden=\"true\"></i><span x-show=\"${v}.drafted\" class=\"shrink-0 self-center text-base-content/60\"\n\
                        data-title-tip=\"Drafted by a session from the release's own rationale, for the owner's review\" data-docs-matter-drafted>drafted</span>\n\
@@ -9304,10 +9306,14 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
                     <button type=\"button\" @click.stop.prevent=\"copyMatter(${v})\" data-docs-matter-copy\n\
-                            class=\"relative shrink-0 self-center cursor-pointer text-base-content/60 hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
+                            class=\"relative shrink-0 self-center cursor-pointer px-0.5 text-base-content/60 hover:text-primary before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']\"\n\
                             :class=\"!${v}.net && 'ml-auto'\"\n\
                             :aria-label=\"copiedMatter === ${v}.matter ? 'Copied' : 'Copy reference to these edits'\" :data-title-tip=\"copiedMatter === ${v}.matter ? 'Copied' : 'Copy reference to these edits'\">\n\
-                      <i class=\"ph text-base\" :class=\"copiedMatter === ${v}.matter ? 'ph-check text-success' : 'ph-copy'\"></i></button></span>\n\
+                      <i class=\"ph text-base\" :class=\"copiedMatter === ${v}.matter ? 'ph-check text-success' : 'ph-copy'\"></i></button>\n\
+                    <a :href=\"window.Matters?.page?.({ id: ${v}.matter })\" target=\"_blank\" rel=\"noopener\" @click.stop=\"matterLink($event, ${v}.matter)\" data-docs-matter-page\n\
+                       class=\"relative shrink-0 self-center cursor-pointer px-0.5 text-base-content/60 hover:text-primary before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']\"\n\
+                       :aria-label=\"'Read ' + ${v}.label + ' as cards'\" data-title-tip=\"Read this proposition as cards\">\n\
+                      <i class=\"ph ph-cards-three text-base\"></i></a></span>\n\
                 </template>\n\
                 <template x-if=\"!${v}.matter\">\n\
                   <span class=\"flex min-w-0 flex-wrap items-baseline gap-x-2\">\n\
@@ -9584,6 +9590,8 @@ ${SESSIONS('ml-[1.625rem]')}\n\
     matters: [], focusMatter: (PROPS && window.__app?.propsMatter) || '',\n\
  \n\
     copiedMatter: '',\n\
+\n\
+    peekedMatter: '',\n\
 \n\
     editsOpen: '',\n\
     get token() { return window.GH.token(); },\n\
@@ -10049,10 +10057,21 @@ ${ROWS('h')}\n\
     },\n\
  \n\
  \n\
-\n\
+ \n\
     matterLink(e, id) {\n\
-      const a = window.__app, href = window.Matters?.page?.({ id });\n\
-      if (!a?.linkRoute || !a.openLinkRoute || !href || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n\
+      const a = window.__app, fallback = window.Matters?.page?.({ id });\n\
+      if (!a?.linkRoute || !a.openLinkRoute || !id || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n\
+      let href = fallback;\n\
+      if (typeof location !== 'undefined' && location.search) {\n\
+        const p = new URLSearchParams(location.search);\n\
+        if (PROPS || p.get('view') === 'props') {\n\
+          if (!p.get('view')) p.set('view', 'props');\n\
+          p.set('floor', 'matters');\n\
+          p.set('floor.matter', String(id));\n\
+          href = (location.origin || '') + location.pathname + '?' + p.toString();\n\
+        }\n\
+      }\n\
+      if (!href) return;\n\
       let r = null;\n\
       try { r = a.linkRoute(href, 'drop'); } catch (err) {}\n\
       if (r && r.kind === 'app' && r.here) { e.preventDefault(); a.openLinkRoute(r); }\n\
@@ -10062,6 +10081,100 @@ ${ROWS('h')}\n\
       this.copiedMatter = g.matter;\n\
       clearTimeout(copiedT);\n\
       copiedT = setTimeout(() => { if (this.copiedMatter === g.matter) this.copiedMatter = ''; }, 1600);\n\
+    },\n\
+\n\
+\n\
+\n\
+    matterPeekHtml(m, g) {\n\
+      const esc = (t) => window.esc ? window.esc(String(t ?? '')) : String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\
+      const n = m.proposition?.n || 0;\n\
+      const animal = m.proposition?.animal || '';\n\
+      const animalName = m.proposition?.animal_name || m.animal_name || '';\n\
+      const summary = m.summary && m.summary !== m.title ? m.summary : '';\n\
+      const statusCls = { open: 'badge-info badge-soft text-base-content', released: 'badge-success badge-soft text-base-content', dropped: 'badge-ghost' }[m.status] || 'badge-ghost';\n\
+      const d = m.updated ? new Date(String(m.updated)) : null;\n\
+      const when = d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';\n\
+      const net = this.matterNet(m);\n\
+      const flairs = [];\n\
+      const docCount = (m.releases || []).length;\n\
+      if (docCount) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"><i class=\"ph ph-files text-sm\"></i>${docCount} ${docCount === 1 ? 'doc' : 'docs'}</span>`);\n\
+      if (m.needs?.length) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border px-2 py-0.5 text-xs tabular-nums ${m.status === 'open' ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-base-300 bg-base-200/60 text-base-content/80'}\"><i class=\"ph ph-hourglass-medium text-sm\"></i>${m.needs.length} ${m.needs.length === 1 ? 'need' : 'needs'}</span>`);\n\
+      if (m.sessions?.length) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"><i class=\"ph ph-chat-circle text-sm\"></i>${m.sessions.length === 1 ? esc(m.sessions[0]) : m.sessions.length + ' sessions'}</span>`);\n\
+      const linkMarks = [['inquiry', 'ph-seal-question', 'inquiry'], ['workthread', 'ph-git-commit', 'thread'], ['user_call', 'ph-scales', 'call'], ['note', 'ph-note-pencil', 'note'], ['annotation', 'ph-note-pencil', 'annotation']];\n\
+      for (const [k, ic, label] of linkMarks) if (m.links?.[k]) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs text-base-content/80\"><i class=\"ph ${ic} text-sm\"></i>1 ${label}</span>`);\n\
+      if (m.drafted) flairs.push('<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs text-base-content/80\"><i class=\"ph ph-scribble-loop text-sm\"></i>drafted</span>');\n\
+      const pairs = m.pairs?.length && window.Matters?.pairsOf ? window.Matters.pairsOf(m) : [];\n\
+      for (const p of pairs) flairs.push(`<span class=\"badge badge-sm badge-ghost border\" title=\"${esc(p.tip)}\">${esc(p.label)}</span>`);\n\
+      const cond = m.condition && m.condition !== m.why ? `<p class=\"mt-1.5 text-xs leading-5 text-base-content/70\">${esc(m.condition)}</p>` : '';\n\
+      const pageHref = window.Matters?.page?.({ id: m.id }) || '';\n\
+      const tabHref = window.Matters?.standalone?.({ id: m.id }) || pageHref;\n\
+      const copied = this.copiedMatter === m.id;\n\
+      return `<div class=\"px-3 pt-2.5 pb-1.5 flex items-center gap-1.5 text-xs text-base-content/60\">`\n\
+        + (animal ? `<span class=\"text-base leading-none text-base-content\" aria-hidden=\"true\">${esc(animal)}</span>` : '<i class=\"ph ph-target text-sm\"></i>')\n\
+        + `<span class=\"font-semibold text-base-content tabular-nums\">${n ? 'Proposition ' + esc(n) : 'Proposition'}</span>`\n\
+        + (animalName ? `<span class=\"text-base-content/55\">${esc(animalName)}</span>` : '')\n\
+        + (m.status ? `<span class=\"badge badge-sm border ${statusCls}\">${esc(m.status)}</span>` : '')\n\
+        + `<span class=\"ml-auto tabular-nums\">${net ? esc(net.text) + ' words' : when ? 'updated ' + esc(when) : ''}</span></div>`\n\
+        + `<div class=\"px-3 pb-2.5\">`\n\
+        + `<p class=\"text-sm font-semibold leading-snug text-base-content\">${esc(m.title || '')}</p>`\n\
+        + (summary ? `<p class=\"mt-1 text-xs leading-5 text-base-content/85\" data-matter-peek-summary>${esc(summary)}</p>` : '')\n\
+        + (m.why ? `<p class=\"mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/45\">Backstory</p><p class=\"mt-0.5 text-xs leading-5 text-base-content/80\">${esc(m.why)}</p>` : '')\n\
+        + cond\n\
+        + (flairs.length ? `<div class=\"mt-2 flex flex-wrap items-center gap-1.5\">${flairs.join('')}</div>` : '')\n\
+        + `</div>`\n\
+        + `<div class=\"flex items-center gap-1.5 border-t border-base-200 bg-base-200/40 px-2.5 py-2\">`\n\
+        + (pageHref ? `<a href=\"${esc(pageHref)}\" target=\"_blank\" rel=\"noopener\" data-matter-peek-open class=\"btn btn-primary btn-xs gap-1\"><i class=\"ph-bold ph-arrow-right\"></i>Go to proposition</a>` : '')\n\
+        + (tabHref ? `<a href=\"${esc(tabHref)}\" target=\"_blank\" rel=\"noopener\" data-matter-peek-tab class=\"btn btn-ghost btn-xs border border-base-300 bg-base-100 gap-1\"><i class=\"ph ph-arrow-square-out\"></i>New tab</a>` : '')\n\
+        + `<button type=\"button\" data-matter-peek-copy class=\"btn btn-ghost btn-xs btn-square border border-base-300 bg-base-100 ml-auto\" aria-label=\"Copy reference to these edits\" data-title-tip=\"Copy reference to these edits\"><i class=\"ph ${copied ? 'ph-check text-success' : 'ph-copy'} text-sm\"></i></button>`\n\
+        + `</div>`;\n\
+    },\n\
+    async peekMatter(btn, id) {\n\
+      if (this.peekedMatter === id) { this.hideMatterPeek(); return; }\n\
+      const m = this.matterIdx.byId.get(id);\n\
+      if (!m) return;\n\
+      if (!window.PanelTip && window.gh?.load) await window.gh.load('kits/panel-tip.js').catch(() => {});\n\
+      let el = this._matterPeek;\n\
+      if (!el) {\n\
+        el = this._matterPeek = document.createElement('div');\n\
+        el.setAttribute('role', 'dialog');\n\
+        el.setAttribute('data-matter-peek-panel', '');\n\
+        el.className = 'fixed z-[56] w-80 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-lg';\n\
+        el.hidden = true;\n\
+        el.addEventListener('click', (e) => {\n\
+          const openA = e.target.closest?.('[data-matter-peek-open]');\n\
+          if (openA) { this.matterLink(e, this.peekedMatter); this.hideMatterPeek(); return; }\n\
+          if (e.target.closest?.('[data-matter-peek-tab]')) { this.hideMatterPeek(); return; }\n\
+          const copyBtn = e.target.closest?.('[data-matter-peek-copy]');\n\
+          if (copyBtn) {\n\
+            e.preventDefault();\n\
+            const curId = this.peekedMatter;\n\
+            const g = this.groups.find((x) => x.matter === curId) || this.groups.flatMap((x) => x.groups || []).find((x) => x.matter === curId);\n\
+            const done = async () => {\n\
+              if (g) await this.copyMatter(g);\n\
+              else {\n\
+                const mm = this.matterIdx.byId.get(curId);\n\
+                const text = [(mm?.proposition?.n ? 'Proposition ' + mm.proposition.n + ': ' : '') + (mm?.title || ''), window.Matters?.page?.({ id: curId }) || ''].filter(Boolean).join('\\n');\n\
+                if (await window.copy.text(text)) { this.copiedMatter = curId; clearTimeout(copiedT); copiedT = setTimeout(() => { if (this.copiedMatter === curId) this.copiedMatter = ''; }, 1600); }\n\
+              }\n\
+              const ic = copyBtn.querySelector('i');\n\
+              if (ic && this.copiedMatter === curId) ic.className = 'ph ph-check text-success text-sm';\n\
+            };\n\
+            done();\n\
+          }\n\
+        });\n\
+        document.body.appendChild(el);\n\
+        window.PanelTip?.wire(el, { onClose: () => this.hideMatterPeek(), except: ['[data-docs-matter-peek]'], stale: 'geometry', label: 'proposition peek' });\n\
+      }\n\
+      const g = this.groups.find((x) => x.matter === id) || this.groups.flatMap((x) => x.groups || []).find((x) => x.matter === id);\n\
+      el.innerHTML = this.matterPeekHtml(m, g);\n\
+      el.setAttribute('aria-label', (m.proposition?.n ? 'Proposition ' + m.proposition.n : m.title || 'Proposition'));\n\
+      el.hidden = false;\n\
+      this.peekedMatter = id;\n\
+      window.PanelTip?.place?.(btn, el, { gutter: 8, apply: true });\n\
+    },\n\
+    hideMatterPeek() {\n\
+      if (this._matterPeek && !this._matterPeek.hidden) this._matterPeek.hidden = true;\n\
+      this.peekedMatter = '';\n\
     },\n\
 \n\
 \n\
@@ -10601,6 +10714,8 @@ ${ROWS('h')}\n\
     destroy() {\n\
       for (const stop of off.splice(0)) stop?.();\n\
       clearTimeout(copiedT);\n\
+      this._matterPeek?.remove();\n\
+      this._matterPeek = null;\n\
     },\n\
  \n\
     get depth() { return window.ListFacets?.DEPTH || 2; },\n\
@@ -10753,8 +10868,16 @@ ${ROWS('h')}\n\
         const m = this.matterIdx.byId.get(value);\n\
         if (!m) return { label: 'No proposition', tip: 'Held edits no proposition covers yet, and documents with nothing held' };\n\
         const n = m.proposition?.n;\n\
-        return { label: (n ? (m.proposition.animal ? m.proposition.animal + ' ' : '') + n + '. ' : '') + (m.title || m.why), why: m.why, drafted: !!m.drafted, matter: m.id, net: this.matterNet(m),\n\
-                 tip: m.title + ' (' + (n ? 'Proposition ' : '') + m.id + ', ' + m.status + ')' };\n\
+        const animal = m.proposition?.animal || '';\n\
+        const animalName = m.proposition?.animal_name || m.animal_name || '';\n\
+        const esc = (t) => window.esc ? window.esc(String(t ?? '')) : String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\
+        const mark = animal ? `<span class=\"text-base leading-none text-base-content\" aria-hidden=\"true\">${esc(animal)}</span>` : '';\n\
+        const label = m.title || m.summary || m.why;\n\
+        const summary = m.summary && m.summary !== label ? m.summary : '';\n\
+        const tipBody = summary ? summary + (m.why ? ' · ' + m.why : '') : m.why;\n\
+        const who = (n ? 'Proposition ' + n : m.id) + (animalName ? ' · ' + animalName : '');\n\
+        return { label, mark, animalName, summary, tipBody, why: m.why, drafted: !!m.drafted, matter: m.id, net: this.matterNet(m),\n\
+                 tip: (m.summary || m.title) + ' (' + who + ', ' + m.status + ')' };\n\
       }\n\
       if (key === 'program') return value === window.ListFacets.NONE ? { label: 'No program', tip: 'Watched by no program' } : { label: value, tip: 'Watched by ' + value };\n\
       if (key === 'author') return { label: this.authorLabel(value), mark: this.authorMark(value), tip: 'File contributor: ' + this.authorLabel(value) };\n\
@@ -20563,6 +20686,7 @@ document.addEventListener('alpine:init', () => {\n\
       armed: false, busy: false, sendErr: '', done: false, _armT: 0,\n\
  \n\
       propHref: '',\n\
+      propPeekOpen: false,\n\
       kindsIn: false,\n\
 \n\
       template: `\n\
@@ -20588,11 +20712,12 @@ document.addEventListener('alpine:init', () => {\n\
               <span class=\"hidden min-w-0 shrink-[3] truncate text-base-content/60 lg:inline\" x-show=\"where.split\" x-text=\"where.before\"></span>\n\
               <span class=\"min-w-0 truncate text-base font-medium\" :class=\"where.split && 'lg:-mx-1.5'\" x-text=\"where.name\"></span>\n\
               <span class=\"hidden min-w-0 shrink-[3] truncate text-base-content/60 lg:inline\" x-text=\"where.after\"></span></span>\n\
-            <a x-show=\"!!c?.proposition\" :href=\"propHref || null\" target=\"_blank\" rel=\"noopener\"\n\
-               class=\"min-w-0 flex-1 basis-24 truncate cursor-pointer hover:text-primary\" :class=\"o.strip?.headed?.() && 'max-sm:flex-none'\" data-title-tip-lead=\"Proposition\" :data-title-tip=\"c?.proposition?.title\" data-held-doc-proposition>\n\
+            <button type=\"button\" x-show=\"!!c?.proposition\" @click.stop=\"peekProposition($event.currentTarget)\"\n\
+                    :aria-expanded=\"propPeekOpen ? 'true' : 'false'\"\n\
+                    class=\"min-w-0 flex-1 basis-24 truncate cursor-pointer text-left hover:text-primary\" :class=\"[o.strip?.headed?.() && 'max-sm:flex-none', propPeekOpen && 'text-primary']\" data-title-tip-lead=\"Proposition\" :data-title-tip=\"c?.proposition?.title\" data-held-doc-proposition>\n\
               <span class=\"font-medium tabular-nums\" x-text=\"c?.proposition ? (c.proposition.animal || 'Proposition') + ' ' + c.proposition.n : ''\"></span>\n\
 \n\
-              <span class=\"text-base-content/70\" :class=\"o.strip?.headed?.() && 'max-sm:hidden lg:hidden'\" x-text=\"c?.proposition?.title || ''\"></span></a>\n\
+              <span class=\"text-base-content/70\" :class=\"o.strip?.headed?.() && 'max-sm:hidden lg:hidden'\" x-text=\"c?.proposition?.title || ''\"></span></button>\n\
             <span x-show=\"!!tally\" class=\"min-w-0 truncate text-base-content/60 tabular-nums\" x-text=\"tally\" data-held-doc-tally></span>\n\
             <div class=\"ml-auto flex items-center gap-1\">\n\
               <a x-show=\"!!agent\" :href=\"agent || null\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-sm btn-ghost btn-square max-sm:hidden\" data-held-doc-agent\n\
@@ -20661,7 +20786,110 @@ document.addEventListener('alpine:init', () => {\n\
           .then(() => { this.propHref = window.Matters?.page?.({ id: String(this.c.proposition.n) }) || ''; }, () => {});\n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
       },\n\
-      destroy() { clearTimeout(this._armT); if (this.$refs.doc) window.HeldEdits?.unmark?.(this.$refs.doc); },\n\
+      destroy() { clearTimeout(this._armT); if (this.$refs.doc) window.HeldEdits?.unmark?.(this.$refs.doc); this._propPeek?.remove(); this._propPeek = null; },\n\
+      propPeekHtml(m) {\n\
+        const esc = (t) => window.esc ? window.esc(String(t ?? '')) : String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\
+        const p = m.proposition || this.c?.proposition || {};\n\
+        const n = p.n || 0;\n\
+        const animal = p.animal || '';\n\
+        const animalName = p.animal_name || m.animal_name || '';\n\
+        const summary = m.summary && m.summary !== (m.title || p.title) ? m.summary : '';\n\
+        const statusCls = { open: 'badge-info badge-soft text-base-content', released: 'badge-success badge-soft text-base-content', dropped: 'badge-ghost' }[m.status] || 'badge-ghost';\n\
+        const d = m.updated ? new Date(String(m.updated)) : null;\n\
+        const when = d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';\n\
+        const flairs = [];\n\
+        const docCount = (m.releases || []).length;\n\
+        if (docCount) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"><i class=\"ph ph-files text-sm\"></i>${docCount} ${docCount === 1 ? 'doc' : 'docs'}</span>`);\n\
+        if (m.needs?.length) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border px-2 py-0.5 text-xs tabular-nums ${m.status === 'open' ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-base-300 bg-base-200/60 text-base-content/80'}\"><i class=\"ph ph-hourglass-medium text-sm\"></i>${m.needs.length} ${m.needs.length === 1 ? 'need' : 'needs'}</span>`);\n\
+        if (m.sessions?.length) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"><i class=\"ph ph-chat-circle text-sm\"></i>${m.sessions.length === 1 ? esc(m.sessions[0]) : m.sessions.length + ' sessions'}</span>`);\n\
+        const pageHref = this.propHref || window.Matters?.page?.({ id: m.id || String(n) }) || '';\n\
+        const tabHref = window.Matters?.standalone?.({ id: m.id || String(n) }) || pageHref;\n\
+        return `<div class=\"px-3 pt-2.5 pb-1.5 flex items-center gap-1.5 text-xs text-base-content/60\">`\n\
+          + (animal ? `<span class=\"text-base leading-none text-base-content\" aria-hidden=\"true\">${esc(animal)}</span>` : '<i class=\"ph ph-target text-sm\"></i>')\n\
+          + `<span class=\"font-semibold text-base-content tabular-nums\">${n ? 'Proposition ' + esc(n) : 'Proposition'}</span>`\n\
+          + (animalName ? `<span class=\"text-base-content/55\">${esc(animalName)}</span>` : '')\n\
+          + (m.status ? `<span class=\"badge badge-sm border ${statusCls}\">${esc(m.status)}</span>` : '')\n\
+          + (when ? `<span class=\"ml-auto tabular-nums\">updated ${esc(when)}</span>` : '')\n\
+          + `</div>`\n\
+          + `<div class=\"px-3 pb-2.5\">`\n\
+          + `<p class=\"text-sm font-semibold leading-snug text-base-content\">${esc(m.title || p.title || '')}</p>`\n\
+          + (summary ? `<p class=\"mt-1 text-xs leading-5 text-base-content/85\" data-prop-peek-summary>${esc(summary)}</p>` : '')\n\
+          + (m.why ? `<p class=\"mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/45\">Backstory</p><p class=\"mt-0.5 text-xs leading-5 text-base-content/80\">${esc(m.why)}</p>` : '')\n\
+          + (flairs.length ? `<div class=\"mt-2 flex flex-wrap items-center gap-1.5\">${flairs.join('')}</div>` : '')\n\
+          + `</div>`\n\
+          + `<div class=\"flex items-center gap-1.5 border-t border-base-200 bg-base-200/40 px-2.5 py-2\">`\n\
+          + (pageHref ? `<a href=\"${esc(pageHref)}\" target=\"_blank\" rel=\"noopener\" data-prop-peek-open class=\"btn btn-primary btn-xs gap-1\"><i class=\"ph-bold ph-arrow-right\"></i>Go to proposition</a>` : '')\n\
+          + (tabHref ? `<a href=\"${esc(tabHref)}\" target=\"_blank\" rel=\"noopener\" data-prop-peek-tab class=\"btn btn-ghost btn-xs border border-base-300 bg-base-100 gap-1\"><i class=\"ph ph-arrow-square-out\"></i>New tab</a>` : '')\n\
+          + `<button type=\"button\" data-prop-peek-copy class=\"btn btn-ghost btn-xs btn-square border border-base-300 bg-base-100 ml-auto\" aria-label=\"Copy reference\" data-title-tip=\"Copy reference\"><i class=\"ph ph-copy text-sm\"></i></button>`\n\
+          + `</div>`;\n\
+      },\n\
+      async peekProposition(btn) {\n\
+        if (this.propPeekOpen) { this.hidePropPeek(); return; }\n\
+        const p = this.c?.proposition;\n\
+        if (!p) return;\n\
+        if (!window.PanelTip && window.gh?.load) await window.gh.load('kits/panel-tip.js').catch(() => {});\n\
+        const fallback = { id: String(p.n), title: p.title, why: this.c?.why || '', status: 'open', releases: [], sessions: this.c?.session ? [this.c.session] : [], proposition: p };\n\
+        let m = fallback;\n\
+        try {\n\
+          if (!window.Matters && window.gh?.load) await window.gh.load('kits/matters.js').catch(() => {});\n\
+          const got = await window.Matters?.one?.(String(p.n));\n\
+          if (got) m = got;\n\
+        } catch {}\n\
+        this._propPeekData = m;\n\
+        let el = this._propPeek;\n\
+        if (!el) {\n\
+          el = this._propPeek = document.createElement('div');\n\
+          el.setAttribute('role', 'dialog');\n\
+          el.setAttribute('data-held-doc-prop-peek', '');\n\
+          el.className = 'fixed z-[56] w-80 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-lg';\n\
+          el.hidden = true;\n\
+          el.addEventListener('click', (e) => {\n\
+            const openA = e.target.closest?.('[data-prop-peek-open]');\n\
+            if (openA) {\n\
+              const a = window.__app;\n\
+              let href = openA.getAttribute('href');\n\
+              if (typeof location !== 'undefined' && location.search) {\n\
+                const q = new URLSearchParams(location.search);\n\
+                if (q.get('view') === 'props') {\n\
+                  q.set('floor', 'matters');\n\
+                  q.set('floor.matter', String(this._propPeekData?.id || p.n));\n\
+                  href = (location.origin || '') + location.pathname + '?' + q.toString();\n\
+                }\n\
+              }\n\
+              if (a?.linkRoute && a.openLinkRoute && href && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {\n\
+                let r = null;\n\
+                try { r = a.linkRoute(href, 'drop'); } catch {}\n\
+                if (r && r.kind === 'app' && r.here) { e.preventDefault(); a.openLinkRoute(r); }\n\
+              }\n\
+              this.hidePropPeek();\n\
+              return;\n\
+            }\n\
+            if (e.target.closest?.('[data-prop-peek-tab]')) { this.hidePropPeek(); return; }\n\
+            const copyBtn = e.target.closest?.('[data-prop-peek-copy]');\n\
+            if (copyBtn) {\n\
+              e.preventDefault();\n\
+              const mm = this._propPeekData || fallback;\n\
+              const pageHref = this.propHref || window.Matters?.page?.({ id: mm.id || String(p.n) }) || '';\n\
+              const text = [(p.n ? 'Proposition ' + p.n + ': ' : '') + (mm.title || p.title || ''), pageHref].filter(Boolean).join('\\n');\n\
+              Promise.resolve(window.copy?.text?.(text)).then((ok) => {\n\
+                const ic = copyBtn.querySelector('i');\n\
+                if (ok && ic) { ic.className = 'ph ph-check text-success text-sm'; setTimeout(() => { if (ic.isConnected) ic.className = 'ph ph-copy text-sm'; }, 1600); }\n\
+              });\n\
+            }\n\
+          });\n\
+          document.body.appendChild(el);\n\
+          window.PanelTip?.wire(el, { onClose: () => this.hidePropPeek(), except: ['[data-held-doc-proposition]'], stale: 'geometry', label: 'proposition peek' });\n\
+        }\n\
+        el.innerHTML = this.propPeekHtml(m);\n\
+        el.setAttribute('aria-label', p.n ? 'Proposition ' + p.n : 'Proposition');\n\
+        el.hidden = false;\n\
+        this.propPeekOpen = true;\n\
+        window.PanelTip?.place?.(btn, el, { gutter: 8, apply: true });\n\
+      },\n\
+      hidePropPeek() {\n\
+        if (this._propPeek && !this._propPeek.hidden) this._propPeek.hidden = true;\n\
+        this.propPeekOpen = false;\n\
+      },\n\
 \n\
 \n\
 \n\
