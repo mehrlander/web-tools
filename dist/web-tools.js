@@ -32971,7 +32971,7 @@ function registerMapPeeves() {\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -32998,8 +32998,7 @@ function registerMapPeeves() {\n\
       },\n\
       tabAbout() {\n\
         const p = this.peeveRows.find(p => p.id === this.peeveSel);\n\
-        return p && { selection: { about: this.hub() + ':' + PEEVES_LIST + '#' + p.id, label: p.id + ' · ' + p.name,\n\
-          aliases: this.peeveSources(p).map(s => this.hub() + ':' + PEEVES_LIST + '#' + s.id) } };\n\
+        return p && { selection: { about: this.hub() + ':' + PEEVES_LIST + '#' + p.id, label: 'p:' + p.id + ' · ' + p.name } };\n\
       },\n\
 \n\
       tabReads() { return Promise.all([this.loadPeeves(), this.loadPropsReg()]); },\n\
@@ -33016,8 +33015,7 @@ function registerMapPeeves() {\n\
                     <input type=\"search\" class=\"grow\" placeholder=\"Peeves by name or text\"\n\
                            data-find-input x-model=\"peeveQ\" data-find-noun=\"peeve\" :data-find-count=\"peeveRows.length\">\n\
                   </label>\n\
-                  ${tally('peeve', 'peeveRows.length')}\n\
-                  <a x-show=\"peeveGuidance\" x-blob=\"peek(PEEVES_LIST)\" class=\"text-sm text-base-content/60 hover:text-primary\" x-text=\"'and ' + peeveGuidance + ' more marked guidance'\"></a>`)}\n\
+                  ${tally('peeve', 'peeveRows.length')}`)}\n\
 \n\
             <div data-at=\"diagram-map-peeves-areas\">${treeOpener('map-peeves-areas', 'peevesAreasHtml', 'peevesAreasTap')}</div>\n\
             <div x-show=\"peevesLoading\" class=\"flex justify-center py-10\">\n\
@@ -33066,14 +33064,6 @@ function registerMapPeeves() {\n\
         await this.readOnce('peevesReg', 'peeves', 'Peeves', async gh => {\n\
           const { text } = await gh.get(PEEVES_LIST);\n\
           const rows = window.Csv.rows(text).map(r => ({ ...r, n: +r.sessions || 0 }));\n\
- \n\
- \n\
-          for (const p of rows) p.own = p.here = p.n;\n\
-          for (const p of rows.filter(r => !r.merged_into)) {\n\
-            const merged = rows.filter(r => r.merged_into === p.id);\n\
-            p.n = Math.max(p.own, ...merged.map(r => r.own));\n\
-            p.here = Math.max(p.own, ...merged.filter(r => r.area === p.area).map(r => r.own));\n\
-          }\n\
           if (!rows.length) throw new Error('no peeves');\n\
           window.SourcePeek?.seed(this.peek(PEEVES_LIST), text);\n\
           return rows;\n\
@@ -33088,22 +33078,14 @@ function registerMapPeeves() {\n\
       },\n\
       peeveVocab(property, value, field){ return this.vocabOf('peeves', property, value, field); },\n\
       PEEVES_LIST,\n\
- \n\
-      get peeveGuidance(){ return (this.peevesReg || []).filter(p => !p.merged_into && p.status === 'guidance').length; },\n\
       get peeveMax(){ return Math.max(1, ...(this.peevesReg || []).map(p => p.n)); },\n\
-      peeveSources(p){\n\
-        const rows = (this.peevesReg || []).filter(r => r.id === p.id || r.merged_into === p.id);\n\
-        return rows.length ? rows : [p];\n\
-      },\n\
-      peeveOwners(p){\n\
-        return [...new Set(this.peeveSources(p).map(r => r.owner).filter(Boolean))].join('; ');\n\
-      },\n\
+      peeveSources(p){ return [p]; },\n\
+      peeveOwners(p){ return String(p?.owner || ''); },\n\
       get peeveRows(){\n\
         const all = this.peevesReg, q = this.peeveQ;\n\
         return rowsOf([all, q], () => {\n\
           const hit = window.hasWords(q), areas = this.peeveAreas;\n\
-          return (all || []).filter(p => !p.merged_into && p.status === 'active'\n\
-            && this.peeveSources(p).some(r => hit(r.id, r.name, r.area, r.peeve, r.look_for, r.owner)))\n\
+          return (all || []).filter(p => hit('p:' + p.id, p.id, p.name, p.area, p.peeve, p.look_for, p.owner))\n\
             .sort((a, b) => areas.indexOf(a.area) - areas.indexOf(b.area) || b.n - a.n || a.name.localeCompare(b.name));\n\
         });\n\
       },\n\
@@ -33111,7 +33093,7 @@ function registerMapPeeves() {\n\
  \n\
       get peeveAreas(){\n\
         const by = {};\n\
-        for (const p of this.peevesReg || []) if (!p.merged_into && p.status === 'active') by[p.area] = (by[p.area] || 0) + p.here;\n\
+        for (const p of this.peevesReg || []) by[p.area] = (by[p.area] || 0) + p.n;\n\
         return Object.keys(by).sort((a, b) => by[b] - by[a]);\n\
       },\n\
       get peeveGroups(){ return this.peeveAreas.map(area => ({ area, rows: this.peeveRows.filter(p => p.area === area) })).filter(g => g.rows.length); },\n\
@@ -33120,7 +33102,7 @@ function registerMapPeeves() {\n\
 \n\
 \n\
       peeveSince(p){\n\
-        const days = this.peeveSources(p).flatMap(r => this.peeveQuotes?.[r.id] || []).map(q => q.session.slice(0, 10)).sort();\n\
+        const days = (this.peeveQuotes?.[p.id] || []).map(q => q.session.slice(0, 10)).sort();\n\
         if (!days[0] || days[0] <= ESTIMATED_TO) return '';\n\
         const at = new Date(days[0] + 'T12:00'), year = at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';\n\
         return 'since ' + at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });\n\
@@ -33151,7 +33133,6 @@ function registerMapPeeves() {\n\
       },\n\
       peeveCard(p){\n\
         const esc = window.esc;\n\
-        const sources = this.peeveSources(p);\n\
         const field = (label, html) => html ? '<div class=\"flex flex-col gap-1\"><h3 class=\"text-sm font-semibold text-base-content/60\">'\n\
           + label + '</h3><div class=\"wrap-anywhere\">' + html + '</div></div>' : '';\n\
         const linked = new Set();\n\
@@ -33164,22 +33145,16 @@ function registerMapPeeves() {\n\
             + '\" data-peeve-ref=\"' + esc(part.path) + '\" data-peeve-repo=\"' + esc(part.repo)\n\
             + '\" data-peeve-version=\"' + esc(part.ref) + '\" class=\"link link-primary\">' + esc(part.label) + '</a>').join(' · ');\n\
         const seen = new Set();\n\
-        const quotes = sources.flatMap(r => (this.peeveQuotes?.[r.id] || []).map(q => ({ ...q, source: r.id })))\n\
+        const quotes = (this.peeveQuotes?.[p.id] || [])\n\
           .filter(q => { const key = q.session + '\\n' + q.quote; if (seen.has(key)) return false; seen.add(key); return true; })\n\
           .map(q => '<a href=\"' + esc(this.peeveQuoteHref(q))\n\
-          + '\" data-peeve-source=\"' + esc(q.source) + '\" class=\"block hover:text-primary\"><blockquote>' + esc(q.quote)\n\
+          + '\" data-peeve-source=\"' + esc(p.id) + '\" class=\"block hover:text-primary\"><blockquote>' + esc(q.quote)\n\
           + '</blockquote><span class=\"text-xs text-base-content/50\">' + esc(q.session.slice(0, 10)) + '</span></a>').join('');\n\
-        const examples = [...new Set(sources.map(r => r.id === p.id ? p.look_for : r.look_for).filter(Boolean))].join('; ');\n\
  \n\
-        const checks = [...new Set(sources.map(r => r.detector))];\n\
-        const detectors = checks.every(d => d === 'reader') ? '' : checks.map(d => this.peeveVocab('detector', d, 'label')).join('; ');\n\
- \n\
-\n\
-        const merged = sources.length > 1 && '<ul>' + sources.map(r => '<li class=\"flex flex-wrap items-baseline gap-x-2\"><span class=\"font-mono text-xs text-base-content/60\">'\n\
-          + esc(r.id) + '</span><span>' + esc(r.name) + '</span><span class=\"text-sm tabular-nums text-base-content/60\">' + esc(this.peeveCount(r, r.own ?? r.n)) + '</span></li>').join('') + '</ul>';\n\
+        const detectors = p.detector === 'reader' ? '' : this.peeveVocab('detector', p.detector, 'label');\n\
         return '<article class=\"flex flex-col gap-4 text-base leading-relaxed\" data-peeve-detail=\"' + esc(p.id) + '\">'\n\
           + '<p>' + esc(p.peeve) + '</p>'\n\
-          + field('References', refs) + field('Looks like', esc(examples)) + field('Combined entries', merged)\n\
+          + field('References', refs) + field('Looks like', esc(p.look_for))\n\
           + field('Checked by', esc(detectors))\n\
           + field('Source quotes', quotes || esc(this.peeveQuotesErr)) + '</article>';\n\
       },\n\
@@ -33197,10 +33172,7 @@ function registerMapPeeves() {\n\
         if (this.mapTab === 'peeves') window.__app?.setMapCtx?.({ peeve: this.peeveSel || '' });\n\
       },\n\
       peeveMount(root){\n\
- \n\
-        const into = (this.peevesReg || []).find(r => r.id === this.peeveSel)?.merged_into;\n\
-        if (into) this.peeveSel = into;\n\
-        return this.strip(root, { sel: 'peeveSel', rows: () => this.peeveRows, name: p => ({ code: p.id, title: p.name }),\n\
+        return this.strip(root, { sel: 'peeveSel', rows: () => this.peeveRows, name: p => ({ code: 'p:' + p.id, title: p.name }),\n\
           card: p => this.peeveCard(p), drawn: el => this.peeveDrawn(el), picked: () => this.syncPeeveAddress(),\n\
           noun: 'peeve', splitter: 'map-peeves', listMax: 'max-h-[min(26dvh,11rem)]', deck: { title: 'Peeves', icon: 'ph-cat' } });\n\
       },\n\
@@ -33220,16 +33192,13 @@ function registerMapPeeves() {\n\
       },\n\
  \n\
  \n\
-\n\
-\n\
-\n\
  \n\
       get peevesAreasHtml(){\n\
-        const all = (this.peevesReg || []).filter(p => !p.merged_into && p.status === 'active');\n\
+        const all = this.peevesReg || [];\n\
         if (!all.length) return '';\n\
         const rows = this.peeveAreas.map(a => { const hit = all.filter(p => p.area === a).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));\n\
-          return { label: this.peeveVocab('area', a, 'label'), tip: this.peeveVocab('area', a, 'gloss'), total: hit.reduce((n, p) => n + p.here, 0), count: '',\n\
-            segs: hit.map(p => ({ key: p.id, n: Math.max(p.here, 1), tone: p.id === this.peeveSel ? 'bg-primary' : 'bg-primary/45', aria: p.name + ', ' + (this.peeveSince(p) || this.peeveCount(p, p.here)) })) }; });\n\
+          return { label: this.peeveVocab('area', a, 'label'), tip: this.peeveVocab('area', a, 'gloss'), total: hit.reduce((n, p) => n + p.n, 0), count: '',\n\
+            segs: hit.map(p => ({ key: p.id, n: Math.max(p.n, 1), tone: p.id === this.peeveSel ? 'bg-primary' : 'bg-primary/45', aria: p.name + ', ' + (this.peeveSince(p) || this.peeveCount(p, p.n)) })) }; });\n\
         return segBars({ rows, label: 'Peeves by area, each as wide as its sessions' });\n\
       },\n\
       peevesAreasTap(e){\n\

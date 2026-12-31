@@ -17,9 +17,9 @@ export default async function (page) {
   assert.ok(count > 0);
   assert.ok(await list.getByRole('group').count() > 1, 'one group an area');
   const names = await list.locator('[data-part="title"]').allTextContents();
-  for (const name of ['Term loading', 'Missing links', 'Raw options', 'Subtle veering', 'Micromanaged handoffs'])
+  for (const name of ['Term loading', 'Missing links', 'Raw options', 'Unapproved veering'])
     assert.ok(names.includes(name), name);
-  assert.equal(await list.locator('[data-row="P03"]').count(), 0, 'a merged id has no row of its own');
+  assert.equal(await list.locator('[data-row="P03"]').count(), 0, 'no legacy P## id row');
   const geometry = async () => root.evaluate(el => {
     const list = el.querySelector('[data-peeve-list]'), card = el.querySelector('[data-peeve-card]');
     return { height: el.clientHeight, list: list.clientHeight, detail: card.clientHeight,
@@ -30,21 +30,21 @@ export default async function (page) {
   assert.ok(phone.stacked && phone.list <= 178 && phone.detail > phone.list, JSON.stringify(phone));
   assert.ok(phone.row <= 34 && phone.scroll <= phone.width + 1, JSON.stringify(phone));
 
-  await list.locator('[data-row="P44"] [data-part="title"]').click();
-  await waitSelection('P44');
+  await list.locator('[data-row="waste"] [data-part="title"]').click();
+  await waitSelection('waste');
   assert.match(await card.locator('[data-ls="head"]').innerText(), /Wasted space/);
-  await list.locator('[data-row="P44"] [data-part="title"]').click();
-  assert.equal(await selected(), 'P44');
+  await list.locator('[data-row="waste"] [data-part="title"]').click();
+  assert.equal(await selected(), 'waste');
   assert.equal((await geometry()).list, phone.list, 'selection leaves the list height unchanged');
-  assert.ok(await card.locator('[data-peeve-detail="P44"] a[data-peeve-ref]').count());
+  assert.ok(await card.locator('[data-peeve-detail="waste"] a[data-peeve-ref]').count());
   step('selection and reference');
 
-  await list.locator('[data-row="P10"] [data-part="title"]').click();
-  await waitSelection('P10');
+  await list.locator('[data-row="load"] [data-part="title"]').click();
+  await waitSelection('load');
   const ids = await list.locator('[data-row]').evaluateAll(rows => rows.map(r => r.dataset.row));
   await page.keyboard.press('ArrowDown');
-  await waitSelection(ids[ids.indexOf('P10') + 1]);
-  const next = ids.indexOf('P10') + 2;
+  await waitSelection(ids[ids.indexOf('load') + 1]);
+  const next = ids.indexOf('load') + 2;
   await card.locator('.sd-track').evaluate((el, next) => el.scrollTo({ left: el.clientWidth * next, behavior: 'instant' }), next);
   await waitSelection(ids[next]);
   step('keyboard and swipe');
@@ -52,8 +52,8 @@ export default async function (page) {
   await page.getByRole('button', { name: 'Filter: Peeves by name or text', exact: true }).click();
   const search = page.locator('#find-pill-box');
   await search.fill('accordions');
-  await waitSelection('P52');
-  step('search selected P52');
+  await waitSelection('expanders');
+  step('search selected expanders');
   assert.equal(await list.locator('[role="option"]').count(), 1);
   assert.match(await card.innerText(), /Accordions and nesting/);
   await search.fill('no such peeve');
@@ -63,11 +63,11 @@ export default async function (page) {
   await search.press('Enter');
   await root.waitFor({ state: 'visible' });
   assert.equal(await list.locator('[role="option"]').count(), count);
-  await waitSelection('P52');
+  await waitSelection('expanders');
   step('search cleared');
   await state(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data="map()"]'));
-    d.peeveQuotes = { P52: [{ quote: 'Quoted correction for this test.', session: '2026-10-27-deadbeef', short: 'deadbeef' }] };
+    d.peeveQuotes = { expanders: [{ quote: 'Quoted correction for this test.', session: '2026-10-27-deadbeef', short: 'deadbeef' }] };
   });
   await page.waitForFunction(() => document.querySelector('[data-peeve-card]').textContent.includes('Quoted correction for this test.')).catch(async error => {
     const detail = await state(() => {
@@ -79,7 +79,7 @@ export default async function (page) {
     });
     throw new Error(error.message + ' ' + JSON.stringify(detail));
   });
-  assert.equal(await selected(), 'P52', 'late source quotes preserve the selection');
+  assert.equal(await selected(), 'expanders', 'late source quotes preserve the selection');
   step('quotes updated');
   await state(() => { window.Alpine.$data(document.querySelector('[x-data="map()"]')).peeveQuotes = null; });
 
@@ -90,7 +90,7 @@ export default async function (page) {
   assert.ok(wide.scroll <= wide.width + 1 && wide.detail > 300, JSON.stringify(wide));
   await card.locator('[data-swipe-cards]').click();
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.querySelector('[data-peeve-list] [aria-selected="true"]')?.dataset.row === 'P52');
+  await page.waitForFunction(() => document.querySelector('[data-peeve-list] [aria-selected="true"]')?.dataset.row === 'expanders');
   await page.screenshot({ path: 'node/.preview/peeves-desktop.png' });
   step('deck closed');
 

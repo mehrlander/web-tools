@@ -45,5 +45,6 @@ test('the hub\'s lists parse in the Lists kit\'s shape, with unique ids and a pr
   const policies = found.find(l => l.path === 'lists/house-policies.json');
   assert.ok(policies.items.every(it => /^[a-z0-9-]+$/.test(it.id) && it.group), 'a policy id is an h: slug and sits in a group');
   const peeves = found.find(l => l.path === 'lists/peeves.json');
-  assert.ok(peeves.items.every(it => /^P\d{2,}$/.test(it.id)), 'a peeve id is a P number');
+  assert.equal(peeves.header.id_prefix, 'p:', 'peeves use the p: prefix');
+  assert.ok(peeves.items.every(it => /^[a-z][a-z0-9-]*$/.test(it.id) && it.group), 'a peeve id is a p: slug and sits in a group');
 });
