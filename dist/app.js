@@ -37384,10 +37384,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const box = document.createElement('div'), body = document.createElement('div');\n\
       box.dataset.card = x.id; box.dataset.part = 'whole'; box.dataset.at = 'edits';\n\
       body.className = window.GuideRender.bodyClass() + ' min-w-0 px-4';\n\
-      const said = [...d.edits.filter((e) => e.state && e.state !== 'open').map((e) => 'Edit ' + e.edit + ' ' + e.state), ...(d.others ? [this.othersLine(d)] : [])];\n\
-      if (said.length) {\n\
+      const said = this.saidLine(d);\n\
+      if (said) {\n\
         const p = document.createElement('p');\n\
-        p.className = 'mb-3 px-4 text-sm text-base-content/60'; p.dataset.part = 'said'; p.textContent = said.join('. ') + '.';\n\
+        p.className = 'mb-3 px-4 text-sm text-base-content/60'; p.dataset.part = 'said'; p.textContent = said;\n\
         box.append(p);\n\
       }\n\
       if (frontWas !== frontNow) {\n\
@@ -37414,7 +37414,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       if (n > 1) h?.setChrome?.({ actions: [this.stepper(n, () => r.at, to), ...this.cardLinks(x)] });\n\
     },\n\
 \n\
- \n\
+\n\
 \n\
     async drawCells(x, el) {\n\
       const d = x.doc, { was, now } = await this.texts(d).catch(async (err) => {\n\
@@ -37428,15 +37428,18 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const rows = window.Csv.changes(was, now);\n\
       if (!el.isConnected) return;\n\
       if (!rows.length) return this.editsCard(x, el);\n\
-      const MARK = { added: 'new', removed: 'removed' };\n\
-      const text = (r, c) => (r.kind === 'changed' ? whole(c.was, c.now) : esc(r.kind === 'added' ? c.now : c.was));\n\
+      const said = this.saidLine(d);\n\
       el.innerHTML = '<div data-card=\"' + esc(x.id) + '\" data-part=\"cells\" data-at=\"edits\" class=\"divide-y divide-base-200\">'\n\
-        + (d.others ? '<p class=\"pb-3 text-sm text-base-content/60\">' + esc(this.othersLine(d)) + '</p>' : '')\n\
+        + (said ? '<p class=\"pb-3 text-sm text-base-content/60\" data-part=\"said\">' + esc(said) + '</p>' : '')\n\
         + rows.map((r) => '<section data-part=\"row\" data-kind=\"' + r.kind + '\" class=\"py-4 first:pt-1\">'\n\
-          + '<h3 class=\"mb-2 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold break-all\">' + esc(r.key)\n\
-          + (MARK[r.kind] ? '<span class=\"badge badge-ghost badge-sm font-sans font-normal\">' + MARK[r.kind] + '</span>' : '') + '</h3>'\n\
+          + '<h3 class=\"mb-2 font-mono text-sm font-semibold break-all\">' + whole(r.kind === 'added' ? '' : r.key, r.kind === 'removed' ? '' : r.key) + '</h3>'\n\
           + r.cells.map((c) => '<div data-part=\"cell\" class=\"mt-2\"><div class=\"font-mono text-xs text-base-content/60\">' + esc(c.col) + '</div>'\n\
-            + '<div class=\"text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + text(r, c) + '</div></div>').join('') + '</section>').join('') + '</div>';\n\
+            + '<div class=\"text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + whole(c.was, c.now) + '</div></div>').join('') + '</section>').join('') + '</div>';\n\
+    },\n\
+ \n\
+    saidLine(d) {\n\
+      return [...d.edits.filter((e) => e.state && e.state !== 'open').map((e) => 'Edit ' + e.edit + ' ' + e.state), ...(d.others ? [this.othersLine(d)] : [])]\n\
+        .map((t) => t + '. ').join('').trim();\n\
     },\n\
     othersLine(d) { return window.plural(d.others, 'more edit') + ' of this release under other propositions'; },\n\
 \n\

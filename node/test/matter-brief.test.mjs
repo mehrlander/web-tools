@@ -166,14 +166,14 @@ test('a CSV file reads as the cells its edits change, each word as written', asy
     window.document.body.appendChild(el);
     d.docCard({ id: 'x', doc: d.held[0] }, el);
     await until(() => el.querySelector('[data-part=row], [data-part=edit]'), 'the card to be drawn');
-    const out = [...el.querySelectorAll('[data-part=row]')].map((r) => [r.dataset.kind, r.querySelector('h3').firstChild.data,
+    const out = [...el.querySelectorAll('[data-part=row]')].map((r) => [r.dataset.kind, r.querySelector('h3').textContent,
       ...[...r.querySelectorAll('[data-part=cell]')].map((c) => [c.firstChild.textContent, c.lastChild.innerHTML.replace(/ class="[^"]*"/g, '')])]);
     el.remove();
     return out;
   });
   try {
     const rows = [['changed', 'old', ['text', 'Run it <del>once.</del> <ins>twice.</ins>']],
-      ['added', 'fresh', ['when', 'at a prompt'], ['text', 'Close it: &lt;report.md&gt;, "now"']]];
+      ['added', 'fresh', ['when', '<ins>at a prompt</ins>'], ['text', '<ins>Close it: &lt;report.md&gt;, "now"</ins>']]];
     const kept = 'kept,never,"Same, always"';
     assert.deepEqual(await read(hold([{ from: 'old,at a start,Run it once.', to: 'old,at a start,Run it twice.' }, { from: kept, to: kept + '\n' + add }])), rows);
     // One edit over the whole file, as holds made before edits were cut by row.
