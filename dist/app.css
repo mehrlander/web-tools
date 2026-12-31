@@ -6438,6 +6438,9 @@
   .max-w-15 {
     max-width: calc(var(--spacing) * 15);
   }
+  .max-w-24 {
+    max-width: calc(var(--spacing) * 24);
+  }
   .max-w-28 {
     max-width: calc(var(--spacing) * 28);
   }
@@ -8175,12 +8178,6 @@
       border-color: color-mix(in oklab, var(--color-amber-400) 70%, transparent);
     }
   }
-  .border-amber-400\/80 {
-    border-color: color-mix(in srgb, oklch(82.8% 0.189 84.429) 80%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-amber-400) 80%, transparent);
-    }
-  }
   .border-amber-500 {
     border-color: var(--color-amber-500);
   }
@@ -8254,12 +8251,6 @@
     border-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-    }
-  }
-  .border-base-content\/15 {
-    border-color: var(--color-base-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-base-content) 15%, transparent);
     }
   }
   .border-base-content\/20 {
@@ -13317,6 +13308,14 @@
         background-color: color-mix(in oklab, var(--color-primary) 20%, transparent);
       }
     }
+    .hover\:bg-primary\/25:hover {
+      background-color: var(--color-primary);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-primary\/25:hover {
+        background-color: color-mix(in oklab, var(--color-primary) 25%, transparent);
+      }
+    }
     .hover\:bg-red-100:hover {
       background-color: var(--color-red-100);
     }
@@ -16839,6 +16838,15 @@
       opacity: 60%;
     }
     @layer daisyui.l1.l2 {
+      .pointer-coarse\:input-sm {
+        --in-size-mul: 8;
+        --font-size-min: 0.75rem;
+        --spin-my: -2;
+      }
+      .floating-label:has(.pointer-coarse\:input-sm) {
+        --top-mul: 4;
+        --font-size: 0.75rem;
+      }
       .pointer-coarse\:btn-md {
         --fontsize: 0.875rem;
         --btn-p: 1rem;

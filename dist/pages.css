@@ -8986,12 +8986,6 @@
       border-color: color-mix(in oklab, var(--color-amber-400) 70%, transparent);
     }
   }
-  .border-amber-400\/80 {
-    border-color: color-mix(in srgb, oklch(82.8% 0.189 84.429) 80%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-amber-400) 80%, transparent);
-    }
-  }
   .border-amber-500 {
     border-color: var(--color-amber-500);
   }
@@ -9071,12 +9065,6 @@
     border-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-    }
-  }
-  .border-base-content\/15 {
-    border-color: var(--color-base-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-base-content) 15%, transparent);
     }
   }
   .border-base-content\/20 {
@@ -15121,6 +15109,14 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-primary\/20:hover {
         background-color: color-mix(in oklab, var(--color-primary) 20%, transparent);
+      }
+    }
+    .hover\:bg-primary\/25:hover {
+      background-color: var(--color-primary);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-primary\/25:hover {
+        background-color: color-mix(in oklab, var(--color-primary) 25%, transparent);
       }
     }
     .hover\:bg-red-100:hover {

@@ -60874,7 +60874,7 @@ window.StageTransform = {\n\
  \n\
 \n\
   const PivotFields = {\n\
-    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], excluded: {}, ranges: {} }),\n\
+    blank: () => ({ rows: [], cols: [], value: null, agg: 'sum', filters: [], excluded: {}, ranges: {}, only: {}, text: {} }),\n\
     roleOf: (s, f) => s.rows.includes(f) ? 'rows' : s.cols.includes(f) ? 'cols' : s.value === f ? 'value' : null,\n\
     list: (s, zone) => zone === 'value' ? (s.value ? [s.value] : []) : s[zone],\n\
     isEmpty: (s) => !s.rows.length && !s.cols.length && !s.value && !s.filters.length,\n\
@@ -60885,6 +60885,8 @@ window.StageTransform = {\n\
       filters: [...s.filters],\n\
       excluded: Object.fromEntries(Object.entries(s.excluded || {}).map(([k, v]) => [k, [...v]])),\n\
       ranges: Object.fromEntries(Object.entries(s.ranges || {}).map(([k, v]) => [k, { ...v }])),\n\
+      only: Object.fromEntries(Object.entries(s.only || {}).map(([k, v]) => [k, [...v]])),\n\
+      text: { ...s.text },\n\
     }),\n\
     place(s, field, zone, isNum = false) {\n\
       const n = PivotFields.copy(s);\n\
@@ -60946,12 +60948,34 @@ window.StageTransform = {\n\
       else n.ranges[field] = cur;\n\
       return n;\n\
     },\n\
+ \n\
+    setOnly(s, field, values) {\n\
+      const n = PivotFields.copy(s);\n\
+      delete n.excluded[field];\n\
+      if (values?.length) n.only[field] = [...new Set(values.map((v) => String(v ?? '')))];\n\
+      else delete n.only[field];\n\
+      return n;\n\
+    },\n\
+    setText(s, field, want) {\n\
+      const n = PivotFields.copy(s);\n\
+      if (want) n.text[field] = String(want); else delete n.text[field];\n\
+      return n;\n\
+    },\n\
+    unfilter(s, field = null) {\n\
+      const n = PivotFields.copy(s);\n\
+      for (const k of ['excluded', 'ranges', 'only', 'text']) { if (field == null) n[k] = {}; else delete n[k][field]; }\n\
+      return n;\n\
+    },\n\
     isFiltered(s, field) {\n\
+      if (s.only?.[field]?.length || s.text?.[field]) return true;\n\
       if (s.excluded?.[field]?.length) return true;\n\
       const g = s.ranges?.[field];\n\
       return !!(g && (g.lo != null || g.hi != null));\n\
     },\n\
     filterBadge(s, field, allValues = []) {\n\
+      const only = s.only?.[field];\n\
+      if (only?.length) return only.length > 1 ? String(only.length) : only[0] || '(blank)';\n\
+      if (s.text?.[field]) return '“' + s.text[field] + '”';\n\
       const g = s.ranges?.[field];\n\
       if (g && (g.lo != null || g.hi != null)) {\n\
         return (g.lo != null ? '≥' + g.lo : '') + (g.lo != null && g.hi != null ? ' ' : '') + (g.hi != null ? '≤' + g.hi : '');\n\
@@ -60965,10 +60989,14 @@ window.StageTransform = {\n\
     keep(s, rows) {\n\
       const exKeys = Object.keys(s.excluded || {}).filter((f) => s.excluded[f]?.length);\n\
       const rangeKeys = Object.keys(s.ranges || {}).filter((f) => s.ranges[f] && (s.ranges[f].lo != null || s.ranges[f].hi != null));\n\
-      if (!exKeys.length && !rangeKeys.length) return rows;\n\
+      const only = Object.entries(s.only || {}).filter(([, v]) => v?.length).map(([f, v]) => [f, new Set(v.map((x) => x.trim()))]);\n\
+      const text = Object.entries(s.text || {}).filter(([, v]) => v).map(([f, v]) => [f, v.toLowerCase()]);\n\
+      if (!exKeys.length && !rangeKeys.length && !only.length && !text.length) return rows;\n\
       const exSets = Object.fromEntries(exKeys.map((f) => [f, new Set(s.excluded[f])]));\n\
       const parseNum = window.TableStats?.parseNum || ((v) => { const n = Number(v); return Number.isFinite(n) ? n : null; });\n\
       return rows.filter((r) => {\n\
+        if (!only.every(([f, set]) => set.has(String(r[f] ?? '').trim()))) return false;\n\
+        if (!text.every(([f, want]) => String(r[f] ?? '').toLowerCase().includes(want))) return false;\n\
         if (!exKeys.every((f) => !exSets[f].has(String(r[f] ?? '')))) return false;\n\
         if (!rangeKeys.every((f) => {\n\
           const g = s.ranges[f], v = parseNum(r[f]);\n\
@@ -61122,18 +61150,7 @@ window.StageTransform = {\n\
       dataStage.classList.remove('flex-col');\n\
 \n\
       let tabulatorInstance = null;\n\
- \n\
- \n\
-      let headerFiltersVisible = !(rows.length < (opts.filtersFrom || 0) && !opts.filter?.find);\n\
       const emptyColNames = profile.columns.filter(c => c.type === 'empty').map(c => c.name);\n\
- \n\
- \n\
-      const tapped = new Map();\n\
-      const headerMatch = (field) => (want, v) => {\n\
-        const has = String(v ?? '');\n\
-        return tapped.get(field) === want ? has.trim() === want : has.toLowerCase().includes(String(want).toLowerCase());\n\
-      };\n\
-\n\
       if (typeof Tabulator !== 'undefined') {\n\
         try {\n\
           const config = {\n\
@@ -61142,13 +61159,9 @@ window.StageTransform = {\n\
 \n\
 \n\
             columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
-              ...(headerFiltersVisible && { minWidth: 68 }), ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
-              headerFilter: 'input', headerFilterPlaceholder: 'Filter', headerFilterFunc: headerMatch(c.field),\n\
+              ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
             })),\n\
             nestedFieldSeparator: false,\n\
-            ...(opts.filter?.col && opts.filter?.find ? {\n\
-              initialHeaderFilter: [{ field: String(opts.filter.col), value: String(opts.filter.find) }],\n\
-            } : {}),\n\
             layout: 'fitData',\n\
             height: '100%',\n\
           };\n\
@@ -61157,14 +61170,11 @@ window.StageTransform = {\n\
           tabulatorInstance = window.rowMenu?.grid\n\
             ? window.rowMenu.grid(tableTarget, config, {\n\
                 noun: 'row', deck: { title: name },\n\
- \n\
- \n\
-                filters: { on: () => headerFiltersVisible, set: (on) => setHeaderFilters(on) },\n\
               })\n\
             : new Tabulator(tableTarget, config);\n\
           tableTarget.__tabulator = tabulatorInstance;\n\
           tableTarget.tabulator = tabulatorInstance;\n\
-          if (!headerFiltersVisible) tabulatorInstance.on?.('tableBuilt', () => setHeaderFilters(headerFiltersVisible));\n\
+          tabulatorInstance.on?.('tableBuilt', applyFilters);\n\
         } catch (e) {\n\
           tableTarget.innerHTML = `<div class=\"p-4 text-error font-mono text-xs\">Error building table: ${esc(e.message)}</div>`;\n\
         }\n\
@@ -61185,29 +61195,29 @@ window.StageTransform = {\n\
         renderHeaderActions();\n\
       }\n\
 \n\
-\n\
-      function setHeaderFilters(on) {\n\
-        headerFiltersVisible = on;\n\
-        if (tabulatorInstance) {\n\
-          if (window.rowMenu?.showFilters) window.rowMenu.showFilters(tabulatorInstance, on);\n\
-          else {\n\
-            tableTarget.querySelectorAll('.tabulator-header-filter').forEach(el => { el.style.display = on ? '' : 'none'; });\n\
-            tabulatorInstance.redraw(true);\n\
-          }\n\
-        }\n\
-        renderHeaderActions();\n\
-      }\n\
-\n\
-      function filterByColumnValue(colName, value) {\n\
-        if (!tabulatorInstance) return;\n\
-        setView('data');\n\
-\n\
  \n\
-        if (!headerFiltersVisible) setHeaderFilters(true);\n\
-        tabulatorInstance.clearFilter(true);\n\
-        tapped.clear();\n\
-        tapped.set(colName, value);\n\
-        tabulatorInstance.setHeaderFilterValue(colName, value);\n\
+\n\
+      let keptRows = rows;\n\
+      function applyFilters() {\n\
+        keptRows = PivotFields.keep(pv, rows);\n\
+        const kept = keptRows === rows ? null : new Set(keptRows);\n\
+        try {\n\
+          if (kept || drill) tabulatorInstance.setFilter((d) => (!kept || kept.has(d)) && (!drill || drill.test(d)));\n\
+          else tabulatorInstance.clearFilter();\n\
+        } catch {}\n\
+      }\n\
+      function setFilters(next) {\n\
+        pv = next; drill = null;\n\
+        applyFilters();\n\
+        renderStrip(); renderColumnList(); renderHeaderActions();\n\
+        const pill = colCardField && [...colStrip.children].find((e) => e.dataset.colPill === colCardField);\n\
+        if (pill) colStrip.scrollLeft = Math.min(pill.offsetLeft - colStrip.offsetLeft, Math.max(colStrip.scrollLeft, pill.offsetLeft - colStrip.offsetLeft + pill.offsetWidth - colStrip.clientWidth));\n\
+        renderLowBar(pivotOpen());\n\
+        if (pivotOpen()) renderPivotPane();\n\
+      }\n\
+      function filterByColumnValue(colName, value) {\n\
+        setView('data');\n\
+        setFilters(PivotFields.setOnly(PivotFields.unfilter(pv, colName), colName, [value]));\n\
       }\n\
 \n\
 \n\
@@ -61218,7 +61228,7 @@ window.StageTransform = {\n\
 \n\
         const btnRecords = h('button', {\n\
           type: 'button',\n\
-          class: 'btn btn-xs btn-ghost gap-1 px-1.5 font-normal text-base-content/80 hover:text-base-content',\n\
+          class: 'shrink-0 btn btn-xs btn-ghost gap-1 px-1.5 font-normal text-base-content/80 hover:text-base-content',\n\
           'data-title-tip': `Browse ${profile.rowCount.toLocaleString()} rows as cards`,\n\
           'aria-label': `Browse ${profile.rowCount.toLocaleString()} rows as cards`,\n\
           onClick: async () => {\n\
@@ -61233,7 +61243,12 @@ window.StageTransform = {\n\
           },\n\
         }, h('i', { class: 'ph ph-cards-three text-sm' }),\n\
            h('span', { class: 'tabular-nums max-sm:hidden', text: window.plural(profile.rowCount, 'row') }));\n\
-        if (activeView !== 'data' || !rowOpen()) actionGroup.append(btnRecords);\n\
+        if (keptRows.length < rows.length) actionGroup.append(h('button', {\n\
+          type: 'button', 'data-clear-filters': '', 'aria-label': 'Clear every filter', 'data-title-tip': 'Clear every filter',\n\
+          class: 'shrink-0 flex items-center gap-1 rounded-full bg-primary/15 text-primary px-2 py-0.5 pointer-coarse:py-1 text-xs tabular-nums cursor-pointer hover:bg-primary/25',\n\
+          onClick: () => { setFilters(PivotFields.unfilter(pv)); closeColCard(); if (docked()) renderSide(); },\n\
+        }, `${keptRows.length.toLocaleString()}/${rows.length.toLocaleString()}`, h('i', { class: 'ph ph-x' })));\n\
+        else if (activeView !== 'data' || !rowOpen()) actionGroup.append(btnRecords);\n\
 \n\
  \n\
         const menuDetails = h('details', { class: 'dropdown dropdown-end', 'data-auto-close': '' });\n\
@@ -61244,21 +61259,6 @@ window.StageTransform = {\n\
         }, h('i', { class: 'ph ph-dots-three-vertical text-sm' }));\n\
 \n\
         const menuList = h('ul', { class: 'dropdown-content z-30 menu p-1.5 shadow-lg bg-base-200 rounded-box w-52 text-xs border border-base-300 mt-1' });\n\
-\n\
- \n\
-\n\
-        menuList.append(h('li', {},\n\
-          h('a', {\n\
-            class: 'flex items-center gap-2',\n\
-            onClick: () => {\n\
-              menuDetails.removeAttribute('open');\n\
-              setHeaderFilters(!headerFiltersVisible);\n\
-            },\n\
-          },\n\
-            h('i', { class: `ph ${headerFiltersVisible ? 'ph-funnel-x' : 'ph-funnel'}` }),\n\
-            h('span', { text: headerFiltersVisible ? 'Hide header filters' : 'Show header filters' })\n\
-          )\n\
-        ));\n\
 \n\
         if (rowKits && tall && rows.length > 0) menuList.append(h('li', {},\n\
           h('a', {\n\
@@ -61786,10 +61786,9 @@ window.StageTransform = {\n\
       const drillable = (v) => v === '' || v == null ? '' : ' cursor-pointer hover:text-primary hover:underline';\n\
       const blankKey = (x) => x == null || x === '' ? '(blank)' : String(x);\n\
       function drillTo(cfg, r, key) {\n\
-        const kept = new Set(PivotFields.keep(pv, rows));\n\
         setDrill({\n\
           label: [...cfg.rows.map(d => r[d]), key].filter(x => x != null && x !== '').join(' · '),\n\
-          test: (d) => kept.has(d) && cfg.rows.every(f => blankKey(d[f]) === String(r[f])) && (key == null || cfg.cols.map(f => blankKey(d[f])).join(' · ') === key),\n\
+          test: (d) => cfg.rows.every(f => blankKey(d[f]) === String(r[f])) && (key == null || cfg.cols.map(f => blankKey(d[f])).join(' · ') === key),\n\
         });\n\
       }\n\
       function pivotTable(rowsIn, cfg) {\n\
@@ -61804,7 +61803,7 @@ window.StageTransform = {\n\
         const maxAbs = Math.max(...leaves.map(r => Math.abs(r[valueCol] || 0))) || 1;\n\
         const fig = (n) => n === '' ? '' : fmtNum(n, Math.max(2, cfg.dec || 0));\n\
 \n\
-        const table = h('table', { class: 'table table-xs table-pin-rows w-full border border-base-300' });\n\
+        const table = h('table', { class: 'table table-xs table-pin-rows w-full' });\n\
         table.append(h('thead', {},\n\
           h('tr', { class: 'bg-base-200 text-xs font-semibold' },\n\
             ...cfg.rows.map(d => h('th', { text: columnTitle(d) })),\n\
@@ -61831,7 +61830,7 @@ window.StageTransform = {\n\
         }\n\
         const note = res.skipped ? `${window.plural(res.skipped, 'row')} skipped: no number in ${columnTitle(cfg.measure)}` : `${leaves.length} groups`;\n\
         table.append(tbody, h('tfoot', {},\n\
-          h('tr', { class: 'bg-base-200/80 font-bold border-t-2 border-base-300 text-xs' },\n\
+          h('tr', { class: 'bg-base-200 font-bold border-t-2 border-base-300 text-xs' },\n\
             h('td', { text: 'Grand Total' }),\n\
             ...cfg.rows.slice(1).map((_, i) => h('td', { class: 'font-normal text-base-content/60', text: i === 0 ? note : '' })),\n\
             counting ? null : h('td', { class: 'text-right font-mono', text: total[names.rows].toLocaleString() }),\n\
@@ -61849,7 +61848,8 @@ window.StageTransform = {\n\
       let narrow = false, tight = false, dockPct = 26, pivotPct = opts.pivot ? 60 : 40, rowPct = 45;\n\
       let rowPref = true, tall = true, rowDetail = null, rowKits = false;\n\
       try { rowPref = window.localStorage?.getItem(ROW_KEY) !== 'off'; } catch {}\n\
-      let pv = PivotFields.copy({ ...PivotFields.blank(), ...opts.pivot }), paneLast = null, landed = !opts.pivot;\n\
+      let pv = PivotFields.copy({ ...PivotFields.blank(), ...opts.pivot,\n\
+        ...(opts.filter?.col && opts.filter?.find ? { text: { [opts.filter.col]: String(opts.filter.find) } } : {}) }), paneLast = null, landed = !opts.pivot;\n\
       const scan = () => (pScan ||= P().scan(rows));\n\
       const isNum = (f) => !!scan().isNum[f];\n\
  \n\
@@ -61864,7 +61864,7 @@ window.StageTransform = {\n\
 \n\
       function setDrill(d) {\n\
         drill = d; if (d) low = 'row';\n\
-        try { if (d) tabulatorInstance.setFilter(d.test); else tabulatorInstance.clearFilter(); } catch {}\n\
+        applyFilters();\n\
         applyLayout();\n\
       }\n\
 \n\
@@ -61884,7 +61884,8 @@ window.StageTransform = {\n\
 \n\
       function setPivot(next) {\n\
         pv = next; low = 'pivot';\n\
-        if (drill) { drill = null; try { tabulatorInstance.clearFilter(); } catch {} }\n\
+        drill = null;\n\
+        applyFilters();\n\
         applyLayout();\n\
         if (seeded() && activeView === 'pivot') renderPivotView();\n\
       }\n\
@@ -61948,26 +61949,82 @@ window.StageTransform = {\n\
       window.document.addEventListener('pointerdown', (e) => {\n\
         if (colCardField && !colCard.contains(e.target) && !e.target.closest?.('[data-col-pill]')) closeColCard();\n\
       }, true);\n\
-      function openColCard(f) {\n\
+      window.document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && colCardField) closeColCard(); });\n\
+      function openColCard(f, anchor = null) {\n\
         if (colCardField === f) return closeColCard();\n\
         if (!colCard) { colCard = h('div', { role: 'dialog', class: 'fixed z-[2147482000] w-72 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-2.5 shadow-lg flex flex-col gap-2 text-sm text-base-content' }); window.document.body.append(colCard); }\n\
         colCardField = f;\n\
         const col = profile.columns.find(c => c.name === f);\n\
-        colCard.replaceChildren(roleRow(col, closeColCard), shortCard(col));\n\
+        colCard.replaceChildren(roleRow(col, closeColCard), columnCard(col));\n\
         colCard.classList.remove('hidden');\n\
         renderStrip();\n\
         const pill = [...colStrip.querySelectorAll('[data-col-pill]')].find(e => e.dataset.colPill === f);\n\
-        window.PanelTip?.place(pill, colCard, { width: 288, gutter: 8, gap: 6, apply: true });\n\
+        window.PanelTip?.place(anchor || pill, colCard, { width: 288, gutter: 8, gap: 6, apply: true });\n\
+      }\n\
+\n\
+      const filterMark = (f) => !PivotFields.isFiltered(pv, f) ? null : h('span', { class: 'flex items-center gap-0.5 min-w-0 font-medium' },\n\
+        h('i', { class: 'ph-fill ph-funnel text-[10px] shrink-0' }),\n\
+        h('span', { class: 'truncate max-w-24', text: PivotFields.filterBadge(pv, f, allValsOf(f)) }));\n\
+\n\
+\n\
+\n\
+\n\
+      const FEW = 8, LISTED = 100;\n\
+      function columnCard(col) {\n\
+        if (!col) return null;\n\
+        const f = col.name, vals = valueCountsOf(f), numeric = col.type === 'numeric';\n\
+        const box = (attrs) => h('input', { class: 'input input-xs pointer-coarse:input-sm pointer-coarse:text-base w-full', autocomplete: 'off', ...attrs });\n\
+        const list = h('ul', { class: 'flex flex-col max-h-56 overflow-y-auto -mx-1' });\n\
+        const picked = () => new Set(pv.only?.[f] || (pv.excluded?.[f]?.length ? vals.map(([v]) => v).filter((v) => isValKept(f, v)) : []));\n\
+        function draw() {\n\
+          const want = (pv.text?.[f] || '').toLowerCase(), on = picked();\n\
+          const hits = vals.filter(([v]) => v.toLowerCase().includes(want));\n\
+          const counted = vals.length < rows.length;\n\
+          list.replaceChildren(...hits.slice(0, LISTED).map(([v, n]) => h('li', {}, h('button', {\n\
+            type: 'button', 'aria-pressed': String(on.has(v)),\n\
+            class: `w-full flex items-center gap-2 px-1 py-0.5 pointer-coarse:py-1.5 rounded text-left cursor-pointer ${on.has(v) ? 'bg-primary/15 text-primary font-medium' : 'hover:text-primary'}`,\n\
+            onClick: () => {\n\
+              const next = picked(); if (next.has(v)) next.delete(v); else next.add(v);\n\
+              setFilters(PivotFields.setOnly(pv, f, [...next])); draw();\n\
+            },\n\
+          }, h('span', { class: `flex-1 min-w-0 truncate ${v ? '' : 'italic opacity-60'}`, text: v || '(blank)' }),\n\
+             on.has(v) ? h('i', { class: 'ph ph-check shrink-0' }) : null,\n\
+             counted ? h('span', { class: 'shrink-0 font-mono tabular-nums opacity-60', text: n.toLocaleString() }) : null))),\n\
+          ...(hits.length > LISTED ? [h('li', { class: 'px-1 py-0.5 opacity-50', text: `+${(hits.length - LISTED).toLocaleString()} more` })] : []));\n\
+        }\n\
+        const card = h('div', { class: 'flex flex-col gap-2 text-xs' },\n\
+          h('div', { class: 'flex items-center gap-1.5 min-w-0' },\n\
+            h('i', { class: `ph ${col.icon} shrink-0 ${col.color}`, 'aria-label': col.type }),\n\
+            h('span', { class: 'min-w-0 truncate font-semibold', text: col.title }),\n\
+            h('span', { class: 'ml-auto shrink-0 opacity-60 tabular-nums', text: `${fmtDistinct(col)} ${col.distinctCount === 1 ? 'value' : 'values'}` }),\n\
+            col.nulls ? h('span', { class: 'shrink-0 opacity-60 tabular-nums', text: `${col.nulls.toLocaleString()} blank` }) : null));\n\
+        if (numeric && col.numStats) {\n\
+          const g = pv.ranges?.[f] || {}, st = col.numStats;\n\
+          const bound = (k, edge, label) => box({\n\
+            type: 'text', inputmode: 'decimal', 'aria-label': `${label} ${col.title}`, 'data-col-range': k, placeholder: fmtNum(edge), value: g[k] ?? '',\n\
+            onInput: (e) => setFilters(PivotFields.setRange(pv, f, k, e.target.value.replace(/[$,\\s]/g, ''))),\n\
+          });\n\
+          card.append(h('div', { class: 'flex items-center gap-1.5' }, bound('lo', st.min, 'Least'), h('span', { class: 'opacity-50', text: 'to' }), bound('hi', st.max, 'Most')),\n\
+            h('div', { class: 'flex justify-between gap-2 opacity-60 tabular-nums' }, h('span', { text: `median ${fmtNum(st.median)}` }), h('span', { text: `sum ${fmtNum(st.sum)}` })));\n\
+        } else if (vals.length > FEW || pv.text?.[f]) card.append(box({\n\
+          type: 'search', placeholder: 'Contains', 'aria-label': `${col.title} contains`, 'data-col-text': f, value: pv.text?.[f] || '',\n\
+          onInput: (e) => { setFilters(PivotFields.setText(pv, f, e.target.value)); draw(); },\n\
+        }));\n\
+        if (col.type !== 'text' && col.type !== 'empty' && (!numeric || vals.length <= FEW)) { draw(); card.append(list); }\n\
+        return card;\n\
       }\n\
       function renderStrip() {\n\
         const x = colStrip.scrollLeft;\n\
         colStrip.replaceChildren(...profile.columns.map(c => {\n\
           const role = PivotFields.roleOf(pv, c.name), on = colCardField === c.name;\n\
+          const look = role ? 'border-primary bg-primary text-primary-content'\n\
+            : PivotFields.isFiltered(pv, c.name) ? 'border-primary bg-primary/15 text-primary'\n\
+            : on ? 'border-primary text-primary bg-base-100' : 'border-base-300 bg-base-100';\n\
           return h('button', {\n\
             type: 'button', 'data-col-pill': c.name, 'data-pill-drag': c.name, 'data-pill-from': 'list', 'data-pill-scope': colScope,\n\
-            class: `shrink-0 flex items-center gap-1 rounded-full border px-2 py-0.5 pointer-coarse:py-1 text-xs cursor-pointer ${role ? 'border-primary bg-primary text-primary-content' : on ? 'border-primary text-primary bg-base-100' : 'border-base-300 bg-base-100'}`,\n\
+            class: `shrink-0 flex items-center gap-1 rounded-full border px-2 py-0.5 pointer-coarse:py-1 text-xs cursor-pointer ${look}`,\n\
             onClick: () => openColCard(c.name),\n\
-          }, h('i', { class: `ph ${role ? ROLE_ICON[role] : c.icon + ' ' + c.color}` }), c.title);\n\
+          }, h('i', { class: `ph ${role ? ROLE_ICON[role] : c.icon + ' ' + c.color}` }), c.title, filterMark(c.name));\n\
         }));\n\
         colStrip.scrollLeft = x;\n\
       }\n\
@@ -61990,15 +62047,25 @@ window.StageTransform = {\n\
             class: 'flex items-center gap-1.5 font-medium select-none cursor-grab',\n\
             'data-pill-drag': 'columns', 'data-pill-from': 'dock', 'data-pill-scope': tabScope,\n\
           }, h('i', { class: 'ph ph-columns' }), h('span', { text: 'Columns' }),\n\
-             h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.colCount})` })),\n\
+             tight ? null : h('span', { class: 'opacity-60 font-mono text-[10px]', text: `(${profile.colCount})` })),\n\
           h('button', {\n\
             type: 'button', class: 'btn btn-ghost btn-xs btn-square ml-auto cursor-pointer hover:text-primary',\n\
             'aria-label': 'Columns as a strip above the table', 'data-title-tip': 'Strip above the table',\n\
             onClick: () => dockColumns(false),\n\
           }, h('i', { class: 'ph ph-sidebar-simple' })), actionGroup);\n\
-        const list = h('ul', { class: 'flex-1 min-h-0 overflow-y-auto py-0.5' });\n\
+        sideList = h('ul', { class: 'flex-1 min-h-0 overflow-y-auto py-0.5' });\n\
+        const card = h('div', { class: '@container shrink-0 max-h-[60%] overflow-y-auto border-t border-base-300 bg-base-200/40 p-2 flex flex-col gap-2' }, roleRow(sel, () => {}), columnCard(sel));\n\
+        sidePane.replaceChildren(head, sideList, card);\n\
+        renderColumnList();\n\
+      }\n\
+      let sideList = null;\n\
+      function renderColumnList() {\n\
+        if (!sideList || !docked()) return;\n\
+        const sel = profile.columns.find(c => c.name === selectedColName) || profile.columns[0];\n\
+        const list = sideList, at = list.scrollTop;\n\
+        list.replaceChildren();\n\
         for (const c of profile.columns) {\n\
-          const on = sel && c.name === sel.name, role = PivotFields.roleOf(pv, c.name) || (pv.filters.includes(c.name) ? 'filters' : null);\n\
+          const on = sel && c.name === sel.name, role = PivotFields.roleOf(pv, c.name);\n\
           list.append(h('li', {\n\
             class: `flex items-center gap-1.5 px-2 py-1 text-xs font-mono cursor-pointer select-none ${on ? 'bg-primary/15 text-primary font-semibold' : 'hover:bg-base-200/60'}`,\n\
             'data-pill-drag': c.name, 'data-pill-from': 'list', 'data-pill-scope': colScope,\n\
@@ -62006,13 +62073,13 @@ window.StageTransform = {\n\
           },\n\
             h('i', { class: `ph ${c.icon} shrink-0 ${c.color}` }),\n\
             h('span', { class: 'flex-1 min-w-0 truncate', text: c.title }),\n\
+            filterMark(c.name) && h('span', { class: 'text-primary font-sans' }, filterMark(c.name)),\n\
             role ? h('i', { class: `ph ${ROLE_ICON[role]} shrink-0 text-primary`, 'aria-label': ROLE[role] }) : null,\n\
             h('span', { class: 'w-10 h-1.5 shrink-0 bg-base-300 rounded-full overflow-hidden', 'aria-label': `${fmtPct(c.fillRate)} filled` },\n\
               h('span', { class: `block h-full ${c.fillRate === 1 ? 'bg-success' : 'bg-primary'}`, style: `width: ${c.fillRate * 100}%` }))\n\
           ));\n\
         }\n\
-        const card = h('div', { class: '@container shrink-0 max-h-[60%] overflow-y-auto border-t border-base-300 bg-base-200/40 p-2 flex flex-col gap-2' }, roleRow(sel, () => {}), shortCard(sel));\n\
-        sidePane.replaceChildren(head, list, card);\n\
+        list.scrollTop = at;\n\
       }\n\
 \n\
  \n\
@@ -62178,28 +62245,17 @@ window.StageTransform = {\n\
           onChange: (e) => onChange(e.target.value),\n\
         }, ...options.map(([k, l]) => h('option', { value: k, selected: k === value, text: l })));\n\
         const pill = (f, zone) => {\n\
-          const active = PivotFields.isFiltered(pv, f);\n\
-          const badge = active ? PivotFields.filterBadge(pv, f, allValsOf(f)) : '';\n\
-          const filterBtn = h('button', {\n\
-            type: 'button', 'data-pivot-filter': f,\n\
-            class: `inline-flex cursor-pointer items-center gap-0.5 self-stretch border-l border-base-content/15 px-1.5 text-[11px] leading-none hover:bg-base-300/60 ${active ? 'bg-warning/30 font-semibold text-base-content' : 'text-base-content/55'}`,\n\
-            'aria-label': `Filter ${columnTitle(f)}${badge ? ' (' + badge + ')' : ''}`,\n\
-            'data-title-tip': active ? `${columnTitle(f)}: ${badge} (click to edit filter)` : `Filter ${columnTitle(f)}`,\n\
-            onClick: (e) => { e.stopPropagation(); openPivotFilter(filterBtn, f); },\n\
-          },\n\
-            active ? h('i', { class: 'ph-fill ph-funnel text-[10px] text-amber-600' }) : null,\n\
-            active && badge ? h('span', { class: 'font-mono tabular-nums', text: badge }) : null,\n\
-            h('i', { class: 'ph ph-caret-down text-[10px] opacity-75' }));\n\
           return h('span', {\n\
-            class: `inline-flex items-stretch overflow-hidden rounded-full border font-mono text-xs select-none ${active ? 'border-amber-400/80 bg-primary/10' : 'border-primary/40 bg-primary/10'}`,\n\
+            class: 'inline-flex items-stretch overflow-hidden rounded-full border border-primary/40 bg-primary/10 text-xs select-none',\n\
             'data-pill-drag': f, 'data-pill-from': zone, 'data-pill-scope': colScope,\n\
-            onContextmenu: (e) => { e.preventDefault(); openPivotFilter(e.currentTarget, f); },\n\
           },\n\
-            h('span', { class: 'inline-flex cursor-grab items-center pl-2 pr-1.5 py-0.5 truncate max-w-40', text: columnTitle(f) }),\n\
-            filterBtn,\n\
+            h('button', {\n\
+              type: 'button', 'data-col-pill': f, class: 'inline-flex cursor-pointer items-center gap-1 pl-2 pr-1.5 py-0.5 hover:text-primary',\n\
+              onClick: (e) => { if (docked()) { selectedColName = f; renderSide(); } else openColCard(f, e.currentTarget); },\n\
+            }, h('span', { class: 'truncate max-w-40', text: columnTitle(f) }), tight ? null : filterMark(f)),\n\
             h('button', {\n\
               type: 'button', class: 'inline-flex cursor-pointer items-center border-l border-base-content/10 px-1.5 hover:bg-base-300/60 hover:text-error',\n\
-              'aria-label': `Remove ${columnTitle(f)}`, onClick: () => { closeFilterCard(); removeField(f, zone); },\n\
+              'aria-label': `Remove ${columnTitle(f)}`, onClick: () => removeField(f, zone),\n\
             }, h('i', { class: 'ph ph-x text-[10px]' })));\n\
         };\n\
         const zone = (z) => h('div', {\n\
@@ -62213,7 +62269,7 @@ window.StageTransform = {\n\
            ]));\n\
         const copyLabel = h('span', { text: 'Copy' });\n\
         const bar = h('div', { class: 'shrink-0 flex items-start gap-2 px-2 py-1.5 border-b border-base-300 bg-base-200/40 text-xs' },\n\
-          h('div', { class: `flex-1 min-w-0 flex items-center gap-1.5 ${tight ? 'overflow-x-auto [scrollbar-width:none]' : 'flex-wrap'}` }, ...PIVOT_ZONES.filter(z => !tight || PivotFields.list(pv, z).length).map(zone)),\n\
+          h('div', { class: `flex-1 min-w-0 flex items-center gap-1.5 ${tight ? 'overflow-x-auto [scrollbar-width:none]' : 'flex-wrap'}` }, ...PIVOT_ZONES.filter(z => z !== 'filters' && (!tight || PivotFields.list(pv, z).length)).map(zone)),\n\
           h('button', {\n\
             type: 'button', class: 'btn btn-xs btn-ghost gap-1 cursor-pointer',\n\
             onClick: async () => {\n\
@@ -62226,13 +62282,12 @@ window.StageTransform = {\n\
             type: 'button', class: 'btn btn-xs btn-ghost btn-square cursor-pointer hover:text-error',\n\
             'aria-label': 'Close the pivot', 'data-title-tip': 'Clear every field', onClick: () => setPivot(PivotFields.blank()),\n\
           }, h('i', { class: 'ph ph-x' })));\n\
-        const body = h('div', { class: 'flex-1 min-h-0 overflow-auto p-2' });\n\
+        const body = h('div', { class: 'flex-1 min-h-0 overflow-auto' });\n\
         const cfg = { ...PivotFields.cfg(pv) };\n\
         cfg.dec = P().decFor(scan(), cfg.measure, cfg.agg);\n\
         paneLast = null;\n\
         if (cfg.rows.length) {\n\
-          const kept = PivotFields.keep(pv, rows);\n\
-          paneLast = pivotTable(kept, cfg);\n\
+          paneLast = pivotTable(keptRows, cfg);\n\
           body.append(paneLast.node);\n\
           if (cfg.rows.length === 1 && paneLast.skipped) body.append(h('div', { class: 'pt-2 text-xs text-base-content/60', text: paneLast.note }));\n\
         } else {\n\
@@ -62333,7 +62388,7 @@ window.StageTransform = {\n\
           alive = false;\n\
           window.document.removeEventListener('pointerdown', onDocDown, true);\n\
           window.document.removeEventListener('keydown', onDocKey);\n\
-          filterCard?.remove(); filterCard = null;\n\
+          filterCard?.remove(); filterCard = null; colCard?.remove(); colCard = null; colCardField = null;\n\
           offs.forEach(off => off());\n\
           rowDetail?.destroy(); rowDetail = null;\n\
           splitters.forEach(s => s.destroy());\n\
