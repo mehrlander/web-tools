@@ -55717,26 +55717,35 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
 \n\
 \n\
  \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
  \n\
 \n\
  \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -55779,6 +55788,24 @@ window.FabTraffic = {\n\
     return { lines: [...by.values()].map((l) => ({ ...l, models: [...l.models].sort() })).sort((a, b) => b.cost - a.cost), unpriced: [...unpriced] };\n\
   }\n\
 \n\
+  const HOUR = 36e5, DAY = 864e5;\n\
+  function hours(extracts) {\n\
+    const by = new Map();\n\
+    const add = (t, models) => {\n\
+      if (t == null) return;\n\
+      const at = Math.floor(t / HOUR) * HOUR, tokens = by.get(at) || by.set(at, {}).get(at);\n\
+      for (const [model, m] of Object.entries(models || {})) {\n\
+        const x = tokens[model] ||= { input: 0, output: 0, read: 0, w1: 0, w5: 0 };\n\
+        x.input += num(m.input); x.output += num(m.output); x.read += num(m.cache_read); x.w1 += num(m.cache_write_1h); x.w5 += num(m.cache_write_5m);\n\
+      }\n\
+    };\n\
+    for (const e of extracts || []) for (const b of [...(e?.prompts || []), ...(e?.unowned ? [e.unowned] : [])]) {\n\
+      const runs = b.hours ? Object.entries(b.hours).map(([h, x]) => [time(h + ':00:00Z'), x]) : [[time(b.at) ?? time(e.last_step_at), b]];\n\
+      for (const [t, x] of runs) { add(t, x.models); add(t, x.agents?.models); }\n\
+    }\n\
+    return [...by].map(([t, tokens]) => ({ t, tokens })).sort((a, b) => a.t - b.t);\n\
+  }\n\
+\n\
   const byGroup = (ls) => Object.fromEntries(GROUPS.map((g) => [g, ls.filter((l) => l.group === g).reduce((a, l) => a + l.cost, 0)]));\n\
 \n\
 \n\
@@ -55791,7 +55818,7 @@ window.FabTraffic = {\n\
     return rows.length > 2 && det > 0 && u > 0 && v > 0 ? { other: 1 / u, fable: 1 / v } : null;\n\
   }\n\
 \n\
-  function fold(file) {\n\
+  function fold(file, { hours: ran = [], live = null } = {}) {\n\
     const rows = (file.stretches || []).map((s) => {\n\
       const { lines: ls, unpriced } = lines([s.tokens]);\n\
       const at = time(s.from);\n\
@@ -55814,44 +55841,76 @@ window.FabTraffic = {\n\
       p.rate = { other, fable: other / ratio };\n\
       p.assumed = true;\n\
     }\n\
-    const rateOf = (key) => (fits.find((p) => p.key === key) || fits.at(-1))?.rate;\n\
+    const rateAt = (t) => (fits.findLast((p) => time(p.from) <= t) || fits[0])?.rate;\n\
+    const per = (model, t) => rateAt(t)?.[family(model) === 'fable' ? 'fable' : 'other'];\n\
+ \n\
+    const steps = (ran.length ? ran : (file.stretches || []).map((x) => ({ t: time(x.from), tokens: x.tokens }))).map((x) => {\n\
+      const { lines: ls, unpriced } = lines([x.tokens]), rate = rateAt(x.t);\n\
+      for (const l of ls) l.points = rate ? l.cost / rate[l.group] : 0;\n\
+      return { t: x.t, lines: ls, unpriced, sum: ls.reduce((a, l) => a + l.points, 0) };\n\
+    });\n\
+    const within = (a, z) => steps.filter((x) => x.t >= a && x.t < z);\n\
     for (const r of rows) {\n\
-      const rate = rateOf(r.period);\n\
-      for (const l of r.lines) { l.rate = rate[l.group]; l.points = l.cost / l.rate; }\n\
-      r.est = Object.fromEntries(GROUPS.map((g) => [g, r.cost[g] / rate[g]]));\n\
+      const rate = fits.find((p) => p.key === r.period)?.rate || fits.at(-1)?.rate;\n\
+ \n\
+      const mixed = ran.length && rateAt(r.to) !== rate ? total(within(Math.floor(r.from / HOUR) * HOUR, r.to)) : null;\n\
+      for (const l of r.lines) { l.rate = mixed?.lines.find((x) => x.group === l.group)?.rate || rate[l.group]; l.points = l.cost / l.rate; }\n\
+      r.est = pointsOf(r.lines);\n\
       r.sum = r.est.fable + r.est.other;\n\
+ \n\
+      r.work = r.cost.other + r.cost.fable * rate.other / rate.fable;\n\
     }\n\
     for (const p of fits) { p.miss = Math.max(...p.used.map((r) => Math.abs(r.sum - r.points))); delete p.used; }\n\
 \n\
+    const reads = (file.readings || []).map((x) => ({ at: time(x.at), percent: x.percent, reset: !!x.reset }));\n\
+    if (live && Number.isFinite(live.at) && live.at > (reads.at(-1)?.at ?? 0)) reads.push({ at: live.at, percent: live.percent, reset: live.percent < (reads.at(-1)?.percent ?? 0) });\n\
+    const firsts = reads.filter((x, i) => !i || x.reset);\n\
+    const starts = firsts.map((x, i) => {\n\
+      if (!x.percent) return { at: x.at };\n\
+      const before = reads[reads.indexOf(x) - 1]?.at ?? -Infinity;\n\
 \n\
-    const resets = new Set((file.readings || []).filter((x) => x.reset).map((x) => time(x.at)));\n\
-    const weeks = [];\n\
-    for (const r of rows) {\n\
-      if (!weeks.length || resets.has(r.from)) weeks.push({ rows: [] });\n\
-      weeks.at(-1).rows.push(r);\n\
+      const next = firsts[i + 1], whole = next && !next.percent ? next.at - 7 * DAY : null;\n\
+      if (whole != null && whole > before && whole <= x.at) return { at: whole };\n\
+      let left = x.percent, at = x.at;\n\
+      for (const y of steps.filter((y) => y.t < x.at && y.t > before).reverse()) { if (left <= 0) break; left -= y.sum; at = y.t; }\n\
+      return { at, guess: true };\n\
+    });\n\
+    const weeks = starts.map(({ at, guess }, i) => {\n\
+      const last = i === starts.length - 1, to = last ? (live?.resets > at ? live.resets : at + 7 * DAY) : starts[i + 1].at;\n\
+      const mine = reads.filter((x) => x.at >= firsts[i].at && (last || x.at < firsts[i + 1].at)), seen = mine.at(-1);\n\
+      const own = rows.filter((r) => r.from >= firsts[i].at && (last || r.from < firsts[i + 1].at)), from = Math.floor(at / HOUR) * HOUR;\n\
+      const apart = own.map((r) => r.apart).filter(Boolean).join('. ');\n\
+      return { ...total(within(from, to)), id: 'week:' + new Date(firsts[i].at).toISOString().slice(0, 16), week: true, from: at, to, guess: !!guess, now: last, steps: within(from, to), reads: mine, seen,\n\
+               points: seen.percent, by: total(within(from, seen.at)).sum, apart, url: own.find((r) => r.url)?.url || '', rows: own };\n\
+    });\n\
+    const days = new Map();\n\
+    for (const x of steps) if (weeks.length && x.t >= Math.floor(weeks[0].from / HOUR) * HOUR) {\n\
+      const at = new Date(x.t).setHours(0, 0, 0, 0);\n\
+      (days.get(at) || days.set(at, []).get(at)).push(x);\n\
     }\n\
     return {\n\
-      ratio, periods: fits, built: time(file.built),\n\
-      per: (model, t) => (fits.findLast((p) => time(p.from) <= t) || fits[0])?.rate[family(model) === 'fable' ? 'fable' : 'other'],\n\
-      rows,\n\
-      weeks: weeks.map(({ rows: rs }) => total(rs)).reverse().map((w) => ({ ...w, rows: [...w.rows].reverse() })),\n\
+      ratio, periods: fits, built: time(file.built), per, rows, weeks,\n\
+      days: [...days].map(([from, xs]) => {\n\
+        const to = new Date(from).setDate(new Date(from).getDate() + 1);\n\
+\n\
+        const share = (w) => xs.filter((x) => x.t >= w.from - HOUR && x.t < w.to).reduce((a, x) => a + x.sum, 0);\n\
+        return { ...total(xs), id: 'day:' + new Date(from - new Date(from).getTimezoneOffset() * 6e4).toISOString().slice(0, 10), day: true, from, to, of: weeks.reduce((a, w) => (share(w) > share(a) ? w : a)).id };\n\
+      }),\n\
     };\n\
   }\n\
+  const pointsOf = (ls) => Object.fromEntries(GROUPS.map((g) => [g, ls.filter((l) => l.group === g).reduce((a, l) => a + l.points, 0)]));\n\
 \n\
- \n\
-  function total(rs) {\n\
+\n\
+  function total(xs) {\n\
     const by = new Map();\n\
-    for (const l of rs.flatMap((r) => r.lines)) {\n\
+    for (const l of xs.flatMap((x) => x.lines)) {\n\
       const t = by.get(l.key) || by.set(l.key, { key: l.key, group: l.group, models: new Set(), n: { read: 0, fresh: 0, output: 0 }, d: { read: 0, fresh: 0, output: 0 }, cost: 0, points: 0 }).get(l.key);\n\
       l.models.forEach((m) => t.models.add(m));\n\
       for (const k of KINDS) { t.n[k] += l.n[k]; t.d[k] += l.d[k]; }\n\
       t.cost += l.cost; t.points += l.points;\n\
     }\n\
-    const ls = [...by.values()].map((l) => ({ ...l, models: [...l.models].sort(), rate: l.cost / l.points })).sort((a, b) => b.cost - a.cost);\n\
-    const est = Object.fromEntries(GROUPS.map((g) => [g, rs.reduce((a, r) => a + r.est[g], 0)]));\n\
-    return { id: 'week:' + rs[0].id, week: true, from: rs[0].from, to: rs.at(-1).to, start: rs[0].start, end: rs.at(-1).end,\n\
-             points: rs.at(-1).end - rs[0].start, lines: ls, unpriced: [...new Set(rs.flatMap((r) => r.unpriced))], cost: byGroup(ls), est, sum: est.fable + est.other,\n\
-             apart: rs.map((r) => r.apart).filter(Boolean).join('. '), url: rs.find((r) => r.url)?.url || '', open: rs.at(-1).open, rows: rs };\n\
+    const ls = [...by.values()].map((l) => ({ ...l, models: [...l.models].sort(), rate: l.cost / l.points })).sort((a, b) => b.cost - a.cost), est = pointsOf(ls);\n\
+    return { lines: ls, unpriced: [...new Set(xs.flatMap((x) => x.unpriced))], cost: byGroup(ls), est, sum: est.fable + est.other };\n\
   }\n\
 \n\
  \n\
@@ -55868,7 +55927,7 @@ window.FabTraffic = {\n\
   const day = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });\n\
   const span = (r) => (r.to - r.from < 864e5 && day(r.from) === day(r.to)\n\
     ? clock(r.from) + ' → ' + new Date(r.to).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : r.week ? day(r.from) + ' → ' + day(r.to) : clock(r.from) + ' → ' + clock(r.to));\n\
-  const NAMES = { fable: 'Fable', other: 'Other models' };\n\
+  const NAMES = { fable: 'Fable', other: 'Other' };\n\
 \n\
   const TONE = { fable: 'bg-violet-500', other: 'bg-base-content/40' };\n\
   const FIG = 'text-right text-base tabular-nums whitespace-nowrap';\n\
@@ -55877,14 +55936,9 @@ window.FabTraffic = {\n\
   const src = (href, label, tip) => (href ? `<a href=\"${esc(href)}\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"${esc(tip)}\" class=\"whitespace-nowrap hover:text-primary\">${esc(label)} <i class=\"ph ph-arrow-square-out\"></i></a>`\n\
     : `<span data-title-tip=\"${esc(tip)}\">${esc(label)}</span>`);\n\
  \n\
-  const bars = (r, max) => `<span class=\"relative flex h-2.5 min-w-0 overflow-hidden rounded-sm bg-base-200/70\">${GROUPS.map((g) => `<span class=\"h-full ${TONE[g]}\" data-limit-part=\"${g}\" style=\"width:${(100 * r.est[g] / max).toFixed(2)}%\"></span>`).join('')}`\n\
-    + `<span class=\"absolute inset-y-0 w-0.5 bg-base-content\" data-limit-read style=\"left:calc(${(100 * Math.min(1, r.points / max)).toFixed(2)}% - 2px)\"></span></span>`;\n\
-\n\
- \n\
-  const key = (read) => `<span class=\"flex flex-wrap items-center gap-x-4 text-base text-base-content/70\">${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5\">${dot(g)}${NAMES[g]}</span>`).join('')}${read ? '<span class=\"flex items-center gap-1.5\"><span class=\"h-0.5 w-4 bg-base-content\"></span>Reported</span>' : ''}</span>`;\n\
+  const key = () => `<span class=\"flex flex-wrap items-center gap-x-3 text-sm text-base-content/70 sm:gap-x-4 sm:text-base\">${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5\">${dot(g)}${NAMES[g]}</span>`).join('')}<span class=\"flex items-center gap-1.5\"><span class=\"h-2 w-2 rounded-full bg-base-content\"></span>Reported</span><span class=\"flex items-center gap-1.5\"><span class=\"w-4 border-t-2 border-dashed border-base-content/50\"></span>Even pace</span></span>`;\n\
 \n\
   const SOURCES = { calc: ['Calculated', 'ph-calculator'], read: ['Reported', 'ph-gauge'], fable: ['Fable limit', 'ph-chart-pie-slice'], gap: ['Gap', 'ph-warning'], times: ['Against Opus', 'ph-scales'] };\n\
-  const source = (kind, id, head) => `<button type=\"button\" data-limit-tip=\"${kind}\" data-for=\"${esc(id)}\" aria-haspopup=\"dialog\" aria-label=\"${SOURCES[kind][0]}: where it comes from\" class=\"${head ? '-mr-1 ' : ''}-my-1 inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-1 text-base text-base-content/60 hover:text-primary\"><i class=\"ph ${SOURCES[kind][1]}\"></i><i class=\"ph ph-caret-down text-xs${head ? ' hidden @min-[380px]:inline' : ''}\"></i></button>`;\n\
 \n\
  \n\
  \n\
@@ -55900,37 +55954,75 @@ window.FabTraffic = {\n\
   const name = (key) => esc(key[0].toUpperCase() + key.slice(1));\n\
   const by = (v) => (v >= 9.95 ? Math.round(v) : +v.toPrecision(2)) + '×';\n\
 \n\
- \n\
+\n\
   const ids = (r) => r.weeks.map((w) => w.id);\n\
-  const find = (r, id) => r.weeks.flatMap((w) => [w, ...w.rows]).find((x) => x.id === id);\n\
-  const title = (r, id) => span(find(r, id));\n\
+  const find = (r, id) => [...r.weeks, ...r.days, ...r.rows].find((x) => x.id === id);\n\
+  const label = (x) => (x.day ? new Date(x.from).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : span(x));\n\
+  const title = (r, id) => label(find(r, id));\n\
+\n\
  \n\
-  const short = (w) => (new Date(w.from).getMonth() === new Date(w.to).getMonth() ? day(w.from) + ' → ' + new Date(w.to).getDate() : span(w));\n\
-  const COLS = 'grid grid-cols-[minmax(0,1fr)_2rem_5rem_4.5rem] @min-[380px]:grid-cols-[minmax(0,1fr)_2rem_5.75rem_5.25rem] @md:grid-cols-[minmax(0,1fr)_6rem_5.75rem_5.25rem] items-center gap-x-1.5 px-2.5';\n\
-  const ROW = COLS + ' cursor-pointer border-b border-base-200 py-1.5 aria-selected:bg-primary/10 not-aria-selected:hover:bg-base-200/60';\n\
-  function list(r) {\n\
-    const head = (kind) => `<span class=\"flex items-center justify-end\">${SOURCES[kind][0].toLowerCase()}${source(kind, r.weeks[0].id, true)}</span>`;\n\
-    return `<div role=\"presentation\" class=\"${COLS} sticky top-0 z-10 border-b border-base-300 bg-base-100 py-1 text-xs text-base-content/60\" data-limit-head><span></span><span></span>${head('calc')}${head('read')}</div>\n\
-      ${r.weeks.map((w) => `<div role=\"option\" tabindex=\"-1\" data-limit-row=\"${esc(w.id)}\" class=\"${ROW}\"><span class=\"truncate text-base\">${esc(short(w))}</span> ${bars(w, 100)} <span class=\"${FIG}\">${w.apart ? '<i class=\"ph ph-warning text-warning\"></i> ' : ''}${pc(w.sum)}</span> <span class=\"${FIG} text-base-content/60\">${pc(w.points)}</span></div>`).join('')}`;\n\
+  const at = (v) => v.toFixed(2) + '%';\n\
+  const plot = (body) => `<svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" class=\"pointer-events-none absolute inset-0 h-full w-full overflow-visible\" aria-hidden=\"true\">${body}</svg>`;\n\
+  const rule = (v) => `<span class=\"pointer-events-none absolute inset-x-0 border-t border-base-300/70\" style=\"bottom:${at(v)}\"></span>`;\n\
+  const scale = (marks, max) => `<span class=\"relative block h-full w-full\">${marks.map((v) => `<span class=\"absolute right-0 translate-y-1/2 font-mono text-xs tabular-nums text-base-content/60\" style=\"bottom:${at(100 * v / max)}\">${v}%</span>`).join('')}</span>`;\n\
+ \n\
+  const roof = (v) => [10, 20, 40, 50, 80, 100].find((x) => x >= v) || Math.ceil(v / 50) * 50;\n\
+\n\
+  function graph(r) {\n\
+    const A = r.weeks[0].from, Z = r.weeks.at(-1).to, X = (t) => 100 * (Math.min(Z, Math.max(A, t)) - A) / (Z - A), wide = (a, z) => `left:${at(X(a))};width:${at(X(z) - X(a))}`;\n\
+    const top = roof(Math.max(1, ...r.days.map((d) => d.sum))), tall = Math.max(100, ...r.weeks.map((w) => w.sum)), Y = (v) => 100 * v / tall;\n\
+    const area = (w, of) => {\n\
+      let v = 0, d = `M${X(w.from).toFixed(2)},100`;\n\
+      for (const x of w.steps) { d += `L${X(x.t).toFixed(2)},${(100 - Y(v)).toFixed(2)}`; v += of(x); d += `L${X(x.t + HOUR).toFixed(2)},${(100 - Y(v)).toFixed(2)}`; }\n\
+      const end = w.now ? X(Math.min(w.to, (w.steps.at(-1)?.t ?? w.from) + HOUR)) : X(w.to);\n\
+      return d + `L${end.toFixed(2)},${(100 - Y(v)).toFixed(2)}V100Z`;\n\
+    };\n\
+    const fable = (x) => x.lines.reduce((a, l) => a + (l.group === 'fable' ? l.points : 0), 0);\n\
+    const now = r.weeks.at(-1), count = Math.round((Z - A) / DAY), first = new Date(A).setHours(0, 0, 0, 0);\n\
+    const dates = Array.from({ length: count + 1 }, (_, i) => new Date(first).setDate(new Date(first).getDate() + i)).filter((t, i) => i % 3 === 1 && t >= A && t + DAY <= Z);\n\
+    const say = (w) => `${span(w)}: calculated ${pc(w.sum)}, reported ${pc(w.points)}`;\n\
+    return `<div role=\"presentation\" class=\"flex min-w-0 flex-col gap-2 p-2.5 sm:p-3\" data-limit-graph>${key()}\n\
+      <div class=\"flex min-w-0 gap-1.5\">\n\
+        <div class=\"flex w-8 shrink-0 flex-col pt-6\"><div class=\"h-40 @2xl:h-88\">${scale([0, 50, 100], tall)}</div><div class=\"mt-4 h-20 @2xl:h-28\">${scale([0, top / 2, top], top)}</div></div>\n\
+        <div class=\"min-w-0 flex-1 overflow-x-auto pt-px\" data-limit-scroll><div class=\"relative\" style=\"min-width:${(count * 0.8).toFixed(1)}rem\">\n\
+          ${r.weeks.map((w) => `<div role=\"option\" tabindex=\"-1\" data-limit-row=\"${esc(w.id)}\" aria-label=\"${esc(say(w))}\" class=\"absolute bottom-0 top-6 cursor-pointer rounded-sm aria-selected:bg-primary/10 not-aria-selected:hover:bg-base-200/60\" style=\"${wide(w.from, w.to)}\"></div>`).join('')}\n\
+          <div class=\"relative h-6 text-xs\">${r.periods.map((p, i) => { const a = Math.max(A, time(p.from)), z = i + 1 < r.periods.length ? time(r.periods[i + 1].from) : Z; return z > a ? `<span class=\"absolute top-0 truncate border-l border-base-300 pl-1 text-base-content/60\" style=\"${wide(a, z)}\" data-title-tip=\"${esc(`${p.label}: a full week is ${full(p.rate.other)} at API prices, or ${full(p.rate.fable)} of Fable`)}\">${esc(p.label.split(',')[0])} <span class=\"font-medium text-base-content\">${full(p.rate.other)}</span></span>` : ''; }).join('')}</div>\n\
+          <div class=\"pointer-events-none relative h-40 @2xl:h-88\" data-limit-climb>${[0, 50, 100].map((v) => rule(Y(v))).join('')}\n\
+            ${plot(r.weeks.map((w) => `<path d=\"${area(w, (x) => x.sum)}\" class=\"fill-base-content/40\"/><path d=\"${area(w, fable)}\" class=\"fill-violet-500\"/>`).join('')\n\
+              + `<line x1=\"${X(now.from).toFixed(2)}\" y1=\"100\" x2=\"100\" y2=\"${(100 - Y(100)).toFixed(2)}\" class=\"stroke-base-content/50\" stroke-width=\"2\" stroke-dasharray=\"4 4\" vector-effect=\"non-scaling-stroke\"/>`)}\n\
+            ${r.weeks.slice(1).map((w) => `<span class=\"absolute inset-y-0 w-0.5 -translate-x-1/2 bg-base-100\" style=\"left:${at(X(w.from))}\"></span>`).join('')}\n\
+            ${r.weeks.flatMap((w) => w.reads.map((x) => `<span class=\"pointer-events-auto absolute h-2 w-2 -translate-x-1/2 translate-y-1/2 rounded-full border border-base-100 bg-base-content\" style=\"left:${at(X(x.at))};bottom:${at(Y(x.percent))}\" data-title-tip=\"${esc(`${clock(x.at)}: Claude reported ${x.percent}%`)}\"></span>`)).join('')}\n\
+            ${r.weeks.filter((w) => w.apart).map((w) => `<button type=\"button\" data-limit-tip=\"gap\" data-for=\"${esc(w.id)}\" aria-haspopup=\"dialog\" aria-label=\"Gap: use the records lack\" class=\"pointer-events-auto absolute top-0 -translate-x-1/2 cursor-pointer rounded p-1 text-lg text-amber-600 hover:opacity-75\" style=\"left:${at((X(w.from) + X(w.to)) / 2)}\"><i class=\"ph ph-warning\"></i></button>`).join('')}</div>\n\
+          <div class=\"pointer-events-none relative mt-4 h-20 @2xl:h-28\" data-limit-days>${[0, 50, 100].map(rule).join('')}\n\
+            ${r.days.map((d) => { const tip = `${label(d)}: ${pc(d.sum)} of a week`; return `<button type=\"button\" data-limit-day=\"${esc(d.id)}\" aria-pressed=\"false\" aria-label=\"${esc(tip)}\" data-title-tip=\"${esc(tip)}\" class=\"group pointer-events-auto absolute -bottom-4 top-0 cursor-pointer rounded-sm pb-4 hover:bg-primary/10 aria-pressed:bg-primary/20\" style=\"${wide(d.from, d.to)}\"><span class=\"flex h-full flex-col-reverse px-px\">${GROUPS.map((g) => `<span class=\"w-full ${TONE[g]}\" style=\"height:${at(100 * d.est[g] / top)}\"></span>`).join('')}</span></button>`; }).join('')}</div>\n\
+          <div class=\"pointer-events-none relative h-4 font-mono text-xs tabular-nums text-base-content/60\">${dates.map((t, i) => `<span class=\"absolute -translate-x-1/2 whitespace-nowrap\" style=\"left:${at(X(t + DAY / 2))}\">${!i ? day(t) : new Date(t).getDate() === 1 || new Date(t).getMonth() !== new Date(dates[i - 1]).getMonth() ? day(t) : new Date(t).getDate()}</span>`).join('')}</div>\n\
+        </div></div></div></div>`;\n\
   }\n\
 \n\
 \n\
-  function card(r, id, { pick = '', links = {}, plan = false } = {}) {\n\
-    const w = find(r, id);\n\
-    const x = w.rows.find((y) => y.id === pick) || w;\n\
-    return `<div class=\"@container flex min-w-0 flex-col gap-3\" data-limit-card=\"${esc(id)}\">${w.rows.length > 1 ? chart(w, x) : ''}${sheet(x, w, plan)}</div>`;\n\
+  function card(r, id, { pick = '', plan = false } = {}) {\n\
+    const w = find(r, id), x = [...r.days.filter((d) => d.of === id), ...w.rows].find((y) => y.id === pick) || w;\n\
+    return `<div class=\"@container flex min-w-0 flex-col gap-5\" data-limit-card=\"${esc(id)}\">${sheet(x, w, plan)}${fit(r, w, x)}</div>`;\n\
   }\n\
 \n\
 \n\
-\n\
-  function chart(w, x) {\n\
-    const rows = [...w.rows].reverse(), max = Math.max(1, ...rows.flatMap((s) => [s.sum, s.points]));\n\
-    const h = (v) => (100 * v / max).toFixed(2) + '%';\n\
-    const date = (s, i) => (!i ? day(s.from) : day(s.from) !== day(rows[i - 1].from) ? String(new Date(s.from).getDate()) : '');\n\
-    return `<div class=\"flex min-w-0 flex-col gap-1.5\" data-limit-chart>${key(true)}\n\
-      <div class=\"flex min-w-0 gap-1\">${rows.map((s, i) => { const say = `${span(s)}: calculated ${pc(s.sum)}, reported ${pc(s.points)}`; return `<button type=\"button\" data-limit-stretch=\"${esc(s.id)}\" aria-pressed=\"${s === x}\" aria-label=\"${esc(say)}\" data-title-tip=\"${esc(say)}\" class=\"flex min-w-0 flex-1 cursor-pointer flex-col rounded-sm ${s === x ? 'bg-primary/15' : 'hover:bg-base-200/60'}\">\n\
-        <span class=\"relative mx-auto flex h-24 w-full max-w-10 flex-col-reverse border-b border-base-300\">${GROUPS.map((g) => `<span class=\"w-full ${TONE[g]}\" style=\"height:${h(s.est[g])}\"></span>`).join('')}<span class=\"absolute inset-x-0 h-0.5 bg-base-content\" style=\"bottom:min(${h(s.points)}, calc(100% - 2px))\"></span></span>\n\
-        <span class=\"mx-auto h-4 w-full max-w-10 whitespace-nowrap text-left font-mono text-xs text-base-content/60\">${s.apart ? '<i class=\"ph ph-warning text-warning\"></i>' : esc(date(s, i))}</span></button>`; }).join('')}</div></div>`;\n\
+ \n\
+ \n\
+  function fit(r, w, x) {\n\
+    const dots = r.rows.filter((s) => !s.open && (s.points > 0 || s.work > 0));\n\
+    if (dots.length < 3) return '';\n\
+    const XM = Math.max(...dots.map((s) => s.work)) * 1.04, YM = roof(Math.max(...dots.map((s) => s.points)));\n\
+    const step = [50, 100, 200, 250, 500, 1000, 2000, 5000].find((v) => XM / v <= 5) || 10000;\n\
+    const ends = r.periods.map((p) => { const v = Math.min(XM, YM * p.rate.other); return { p, x: 100 * v / XM, y: 100 * v / p.rate.other / YM }; });\n\
+    const mine = (s) => w.rows.includes(s), order = [...dots].sort((a, b) => (a === x) - (b === x) || mine(a) - mine(b));\n\
+    return `<div class=\"flex min-w-0 flex-col gap-1.5\" data-limit-fit><div class=\"flex min-w-0 items-baseline justify-between gap-x-3 text-base\"><span class=\"font-medium\">Work against the limit</span><span class=\"truncate text-xs text-base-content/60\">a dot: between two readings</span></div>\n\
+      <div class=\"flex min-w-0 gap-1.5\"><div class=\"h-40 w-8 shrink-0 @2xl:h-52\">${scale([0, YM / 2, YM], YM)}</div>\n\
+        <div class=\"relative h-40 min-w-0 flex-1 @2xl:h-52\">${[0, 50, 100].map(rule).join('')}\n\
+          ${plot(ends.map((e) => `<line x1=\"0\" y1=\"100\" x2=\"${e.x.toFixed(2)}\" y2=\"${(100 - e.y).toFixed(2)}\" class=\"${w.rows.some((s) => s.period === e.p.key) ? 'stroke-base-content' : 'stroke-base-content/40'}\" stroke-width=\"1.5\" vector-effect=\"non-scaling-stroke\"/>`).join(''))}\n\
+          ${ends.map((e) => `<span class=\"pointer-events-none absolute whitespace-nowrap text-xs text-base-content/70 ${e.x > 70 ? '-translate-x-full pr-1' : 'pl-3'}\" style=\"left:${at(e.x > 70 ? 100 : e.x)};top:${at(e.x > 70 ? 104 - 0.66 * e.y : 101 - e.y)}\">${esc(e.p.label.split(',')[0])} <span class=\"font-medium text-base-content\">${full(e.p.rate.other)}</span></span>`).join('')}\n\
+          ${order.map((s) => { const say = `${span(s)}: ${usd(s.work)} of work, limit moved ${pc(s.points)}`; return `<button type=\"button\" data-limit-stretch=\"${esc(s.id)}\" aria-pressed=\"${s === x}\" aria-label=\"${esc(say)}\" data-title-tip=\"${esc(say)}\" class=\"absolute h-3 w-3 -translate-x-1/2 translate-y-1/2 cursor-pointer rounded-full border border-base-100 before:absolute before:-inset-1.5 hover:opacity-75 aria-pressed:ring-2 aria-pressed:ring-primary ${s.apart ? 'bg-amber-600' : mine(s) ? 'bg-base-content' : 'bg-base-content/30'}\" style=\"left:${at(100 * s.work / XM)};bottom:${at(100 * s.points / YM)}\"></button>`; }).join('')}</div></div>\n\
+      <div class=\"relative ml-9.5 h-4 font-mono text-xs tabular-nums text-base-content/60\">${Array.from({ length: Math.floor(XM / step) + 1 }, (_, i) => `<span class=\"absolute ${i ? '-translate-x-1/2' : ''}\" style=\"left:${at(100 * i * step / XM)}\">${i ? usd(i * step) : '$0'}</span>`).join('')}</div>\n\
+      <div class=\"ml-9.5 text-xs text-base-content/60\" data-title-tip=\"API prices, with each Fable dollar counted as many times as it uses the week faster\">API $ across, Fable’s counted ×${r.ratio.toFixed(1)}; limit moved upward</div></div>`;\n\
   }\n\
 \n\
 \n\
@@ -55939,30 +56031,31 @@ window.FabTraffic = {\n\
 \n\
   const SHEET = 'grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] items-start gap-x-2 @2xl:gap-x-5';\n\
   function sheet(r, w, plan) {\n\
-    const scale = (l) => (plan ? PLAN_WEEK / (100 * l.rate) : 1);\n\
+    const worth = (l) => (plan ? PLAN_WEEK / (100 * l.rate) : 1);\n\
     const cell = (n, d) => (n ? `<span class=\"${FIG}\">${tok(n)}<span class=\"${UNDER}\">×${price(d / n * 1e6)}</span></span>` : '<span></span>');\n\
     const basis = (on, label, tip) => `<button type=\"button\" data-limit-basis=\"${on ? 'plan' : 'api'}\" aria-pressed=\"${on === plan}\" data-title-tip=\"${tip}\" class=\"cursor-pointer rounded px-2 py-0.5 ${on === plan ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-primary'}\">${label}</button>`;\n\
     const badge = (l) => { const t = times(r, l, plan); return !t ? '' : l.key === 'opus' ? '<span class=\"px-1 font-mono text-xs text-base-content/60\">1×</span>' : `<button type=\"button\" data-limit-tip=\"times\" data-model=\"${esc(l.key)}\" data-for=\"${esc(r.id)}\" aria-haspopup=\"dialog\" aria-label=\"${by(t.all)} the cost of Opus\" class=\"-my-0.5 inline-flex w-fit cursor-pointer items-center gap-0.5 rounded bg-base-200 px-1 font-mono text-xs text-base-content/70 hover:text-primary\">${by(t.all)}<i class=\"ph ph-caret-down\"></i></button>`; };\n\
     const row = (l) => `<div class=\"col-span-full grid grid-cols-subgrid border-b border-base-200 py-1.5\" data-limit-model=\"${esc(l.key)}\">\n\
       <span class=\"flex items-baseline gap-1 text-base\">${dot(l.group)}<span class=\"flex flex-col\"><span data-title-tip=\"${esc(l.models.join(', '))}\">${name(l.key)}</span>${badge(l)}</span></span>\n\
-      ${KINDS.map((k) => cell(l.n[k], l.d[k] * scale(l))).join('')}\n\
-      <span class=\"${FIG}\">${usd(l.cost * scale(l))}<span class=\"${UNDER}\">of ${plan ? usd(PLAN_WEEK) : full(l.rate)}</span></span>\n\
+      ${KINDS.map((k) => cell(l.n[k], l.d[k] * worth(l))).join('')}\n\
+      <span class=\"${FIG}\">${usd(l.cost * worth(l))}<span class=\"${UNDER}\">of ${plan ? usd(PLAN_WEEK) : full(l.rate)}</span></span>\n\
       <span class=\"${FIG} font-medium\">${pc(l.points)}</span></div>`;\n\
-    const off = r.points - r.sum;\n\
+ \n\
+    const off = r.day ? 0 : r.points - (r.by ?? r.sum);\n\
     const fact = (kind, fig, tone = 'text-base-content/60') => `<button type=\"button\" data-limit-tip=\"${kind}\" data-for=\"${esc(r.id)}\" aria-haspopup=\"dialog\" class=\"flex cursor-pointer flex-col items-start hover:text-primary\"><span class=\"text-xs text-base-content/60\">${SOURCES[kind][0]}</span><span class=\"flex items-center gap-1 text-base font-medium tabular-nums\"><i class=\"ph ${SOURCES[kind][1]} ${tone}\"></i>${fig}<i class=\"ph ph-caret-down text-xs text-base-content/60\"></i></span></button>`;\n\
     return `<div class=\"${SHEET}\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-rates\" data-limit-sheet=\"${esc(r.id)}\">\n\
-      <div class=\"col-span-full flex min-h-9 items-center justify-between gap-x-2 text-base\"><span class=\"min-w-0 font-medium\">${r === w ? 'Whole week' : `${esc(span(r))} <button type=\"button\" data-limit-stretch=\"\" aria-label=\"Back to the whole week\" class=\"cursor-pointer px-1 text-base-content/60 hover:text-primary\"><i class=\"ph ph-x\"></i></button>`}</span>\n\
+      <div class=\"col-span-full flex min-h-9 items-center justify-between gap-x-2 text-base\"><span class=\"min-w-0 font-medium\">${r === w ? 'Whole week' : `${esc(label(r))} <button type=\"button\" data-limit-stretch=\"\" aria-label=\"Back to the whole week\" class=\"cursor-pointer px-1 text-base-content/60 hover:text-primary\"><i class=\"ph ph-x\"></i></button>`}</span>\n\
         <span class=\"flex shrink-0 rounded-md bg-base-200 p-0.5\" role=\"group\" aria-label=\"Dollars\">${basis(false, 'API $', 'Anthropic’s API list prices')}${basis(true, 'Plan $', `A full week is a week of Ultra, at $${PLAN} a month`)}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid border-b border-base-300 py-1 text-xs text-base-content/60 [&>*]:text-right\">\n\
-        <span class=\"!text-left\">tokens × $/M</span><span data-title-tip=\"Tokens read from the cache\">read</span>\n\
+        <span class=\"!text-left whitespace-nowrap\">tokens<span class=\"max-sm:hidden\"> × $/M</span></span><span data-title-tip=\"Tokens read from the cache\">read</span>\n\
         <span data-title-tip=\"Tokens written to the cache or sent outside it. Their prices differ, so the one under each is the average\">new</span><span data-title-tip=\"Tokens the model wrote\">output</span>\n\
         <span data-title-tip=\"Tokens × prices. Under each, the dollars that use a full week\">${plan ? 'plan $' : 'API $'}</span>\n\
         <span data-title-tip=\"Dollars as a share of a full week\">week</span></div>\n\
       ${r.lines.map(row).join('')}\n\
       <div class=\"col-span-full flex flex-wrap gap-x-5 gap-y-1 pt-2\" data-limit-sums>${[\n\
-        fact('calc', pc(r.sum)), fact('read', pc(r.points)),\n\
+        fact('calc', pc(r.sum)), r.day ? '' : fact('read', pc(r.points)),\n\
         r.week && r.est.fable ? fact('fable', pc(100 * r.est.fable / FABLE_CAP)) : '',\n\
-        Math.abs(off) >= 3 || r.apart ? fact('gap', pc(Math.abs(off)), 'text-warning') : ''].join('')}</div>\n\
+        Math.abs(off) >= 3 || r.apart ? fact('gap', pc(Math.abs(off)), 'text-amber-600') : ''].join('')}</div>\n\
       ${r.unpriced.length ? `<div class=\"col-span-full text-base text-base-content/60\">No price: ${esc(r.unpriced.join(', '))}</div>` : ''}</div>`;\n\
   }\n\
 \n\
@@ -55975,12 +56068,14 @@ window.FabTraffic = {\n\
     const HEADS = 'text-xs text-base-content/60 !border-base-300', SUM = 'font-medium !border-0';\n\
     const open = (href, label, say) => (href ? src(href, label, say) : esc(label));\n\
     const from = (...a) => `<div class=\"mt-1 flex flex-wrap gap-x-4 gap-y-1 border-t border-base-300 pt-2 text-base text-base-content/70\">${a.join('')}</div>`;\n\
-    const box = (body) => `<div data-limit-source=\"${kind}\"><div class=\"border-b border-base-300 pb-1.5 text-base font-medium\">${model ? name(model) + ' against Opus' : SOURCES[kind][0]} <span class=\"font-normal text-base-content/60\">${esc(span(x))}</span></div>${body}</div>`;\n\
-    if (kind === 'read') return box(two(esc(clock(x.from)), x.start + '%') + two(esc(clock(x.to)), x.end + '%') + two('Used between', pc(x.points), SUM)\n\
+    const box = (body) => `<div data-limit-source=\"${kind}\"><div class=\"border-b border-base-300 pb-1.5 text-base font-medium\">${model ? name(model) + ' against Opus' : SOURCES[kind][0]} <span class=\"font-normal text-base-content/60\">${esc(label(x))}</span></div>${body}</div>`;\n\
+    if (kind === 'read') return box((x.week ? two(`Reset ${x.guess ? '≈ ' : ''}${esc(clock(x.from))}`, '0%') + two(esc(clock(x.seen.at)), pc(x.points), SUM)\n\
+      : two(esc(clock(x.from)), x.start + '%') + two(esc(clock(x.to)), x.end + '%') + two('Used between', pc(x.points), SUM))\n\
       + from(open(links.live, 'Claude’s figure now', 'The account’s newest reading of the all-models limit'), open(links.readings, 'Every reading', 'From sessions’ own notices, then from the Lenovo')));\n\
     if (kind === 'fable') return box(two('Fable’s part of the week', '≈ ' + pc(x.est.fable)) + two('÷ the most it may use', FABLE_CAP + '%') + two('Fable limit used', '≈ ' + pc(100 * x.est.fable / FABLE_CAP), SUM)\n\
       + from(open(CAP, 'Anthropic’s Fable limit', 'Up to half of the week on Max and Ultra')));\n\
-    if (kind === 'gap') return box(two('Reported', pc(x.points)) + two('− calculated', pc(x.sum)) + two(x.points >= x.sum ? 'Not in the session records' : 'Counted only in the records', pc(Math.abs(x.points - x.sum)), SUM)\n\
+    const then = x.by ?? x.sum;\n\
+    if (kind === 'gap') return box(two(x.week ? `Reported ${esc(clock(x.seen.at))}` : 'Reported', pc(x.points)) + two('− calculated by then', pc(then)) + two(x.points >= then ? 'Not in the session records' : 'Counted only in the records', pc(Math.abs(x.points - then)), SUM)\n\
       + (x.apart ? `<div class=\"mt-1 border-t border-base-300 pt-2 text-base\">${x.url ? src(x.url, x.apart, 'The report').replace('whitespace-nowrap ', '') : esc(x.apart)}</div>` : ''));\n\
     if (kind === 'times') {\n\
       const t = times(x, x.lines.find((y) => y.key === model), plan);\n\
@@ -55988,8 +56083,8 @@ window.FabTraffic = {\n\
         + from(plan ? 'By share of the week' : open(links.prices, 'API prices', 'Anthropic’s list prices')));\n\
     }\n\
     const all = x.lines.reduce((a, l) => a + KINDS.reduce((b, k) => b + l.n[k], 0), 0);\n\
-    const now = r.periods.find((q) => q.key === (x.rows?.[0] || x).period) || r.periods.at(-1);\n\
-    const mark = (g) => `<span class=\"inline-flex items-center gap-1.5\">${dot(g)}${NAMES[g].replace(' models', '')}</span>`;\n\
+    const now = r.periods.findLast((q) => time(q.from) < x.to) || r.periods[0];\n\
+    const mark = (g) => `<span class=\"inline-flex items-center gap-1.5\">${dot(g)}${NAMES[g]}</span>`;\n\
     const W4 = 'grid-cols-[minmax(0,1fr)_4rem_4.25rem_3.25rem] !gap-x-2';\n\
     const weeks = `<div class=\"mt-2\" data-limit-full>${line(W4, ['A full week', mark('fable'), mark('other'), 'fit'], HEADS)}${r.periods.map((p) => line(W4, [p.url ? src(p.url, p.label.split(',')[0], 'Anthropic’s notice') : esc(p.label), (p.assumed ? '<span data-title-tip=\"Too little Fable to fit: its ratio to the others is the holiday’s\">≈</span>' : '') + full(p.rate.fable), full(p.rate.other), `<span data-title-tip=\"The most it missed a reading by, over ${window.plural(p.n, 'stretch', 'stretches')}\">±${p.miss.toFixed(1)}%</span>`], p === now ? 'font-medium' : 'text-base-content/60')).join('')}</div>`;\n\
     const why = '<div class=\"pt-2 text-sm text-base-content/70\">Anthropic does not publish a full week’s dollars. These fit Claude’s own readings best, so totals agree partly by design.</div>';\n\
@@ -55997,7 +56092,7 @@ window.FabTraffic = {\n\
     return box(s('ph-stack', 'Tokens used', links.records, tok(all)) + s('ph-tag', 'at API prices', links.prices, usd(x.cost.fable + x.cost.other)) + s('ph-gauge', 'of a full week', links.readings, pc(x.sum)) + weeks + why);\n\
   }\n\
 \n\
-  window.LimitRates = { fold, priced, ids, title, list, card, tip };\n\
+  window.LimitRates = { hours, fold, priced, ids, title, graph, card, tip };\n\
 })();\n\
 ",
   "lib/kits/lineup.js": " \n\
