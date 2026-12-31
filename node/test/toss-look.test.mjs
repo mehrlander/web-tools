@@ -354,8 +354,9 @@ test('a link holding only a walkthrough id opens the page its record names', asy
 
 test('a walkthrough id with no page to go to leaves the renderer where it is', async () => {
   const id = 'look=261231-ucpjuc';
-  for (const record of [null, {}, { page: 'pages/toss-render.html' }, { page: 'https://example.com/x' }, { page: '//example.com/x' }, { page: 'javascript:alert(1)' }])
+  for (const record of [{}, { page: 'pages/toss-render.html' }, { page: 'https://example.com/x' }, { page: '//example.com/x' }, { page: 'javascript:alert(1)' }])
     assert.equal(await lookPage(record).run(id), '', JSON.stringify(record));
+  await assert.rejects(lookPage(null).run(id), /HTTP 404/, 'a failed read reaches the caller, which shows it');
   const bad = lookPage({ page: 'app/' });
   assert.equal(await bad.run('look=../x'), '');
   assert.deepEqual(bad.asked, []);
