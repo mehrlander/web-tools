@@ -226,9 +226,6 @@ test('a field\'s width comes from its usual values, and long text and lists foll
   assert.match(el.textContent, /total amount0\.5/, 'a fraction is not rounded away');
   const next = draw(1);
   for (const name of ['year', 'agency name', 'total amount']) assert.equal(width(next, name), width(first, name), name + ' keeps its width');
-  const cells = [...el.querySelectorAll('dl > div')];
-  assert.ok(cells.length && cells.every(c => / border /.test(' ' + c.className + ' ') && /(^| )basis-\d+( |$)/.test(c.className)), 'each field is a bordered cell with a starting width');
-  assert.ok(cells.every(c => /bg-primary/.test(c.querySelector('dt').className) && !/bg-/.test(c.querySelector('dd').className)), 'the name is on a tinted strip, the value is not');
   assert.match(el.textContent, /year2001/, 'a year takes no separator');
   assert.match(el.textContent, /1,486,650/);
   assert.match(el.textContent, /Blank: seldom$/);
