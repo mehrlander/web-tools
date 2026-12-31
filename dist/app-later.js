@@ -10691,27 +10691,13 @@ function registerMapSkills() {\n\
       },\n\
       agentCardHtml(it){\n\
         const a = it.agent, p = a ? this.agentProgram(a) : null;\n\
-        const pre = (a?.preloads || '').split(';').filter(Boolean);\n\
-        const fact = (k, v, cls = '') => `<span class=\"${cls}\"><span class=\"text-base-content/50\">${esc(k)} </span>${v}</span>`;\n\
- \n\
         const beside = '[[data-harness-root]:not([data-ls-stacked])_&]:hidden';\n\
-        const skills = v => v.map(s => this.harnessSkillLink(s.split(':').pop(), 'mr-2')).join('');\n\
-        const by = (a?.called_by || '').split(';').filter(Boolean);\n\
-\n\
- \n\
-        const tools = (a?.tools || '').split(';').filter(Boolean), more = tools.filter(t => !['Read', 'Grep', 'Glob'].includes(t));\n\
-        const toolsSaid = !tools.length ? (a?.kind === 'definition' ? 'all' : '') : more.length ? 'read, ' + more.join(', ') : 'read only';\n\
-        const facts = [\n\
-          it.skill ? fact('in', this.harnessSkillLink(it.skill)) : '',\n\
-          pre.length ? fact('preloads', skills(pre)) : '',\n\
-          by.length ? fact('called by', skills(by)) : '',\n\
-          it.model ? fact('model', `<span class=\"font-mono\">${esc(it.model)}</span>`, beside) : '',\n\
-          a?.memory ? fact('memory', `<span class=\"font-mono\">${esc(a.memory)}</span>`) : '',\n\
-          toolsSaid ? fact('tools', `<span data-title-tip=\"${esc(tools.join(', ') || 'No limit in its file')}\">${esc(toolsSaid)}</span>`) : '',\n\
-          ...this.agentTwins(it).map(t => fact('also in', `<a href=\"?${esc(new URLSearchParams({ view: 'map', tab: 'agents', agent: t.repo + ':' + t.name }).toString())}\" data-harness-agent=\"${esc(t.repo + ':' + t.name)}\" class=\"inline-flex items-center gap-1 text-primary hover:underline\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i>${esc(t.repo.split('/').pop())}</a>`)),\n\
-        ].filter(Boolean).join('');\n\
+        const twins = this.agentTwins(it).map(t => `<a href=\"?${esc(new URLSearchParams({ view: 'map', tab: 'agents', agent: t.repo + ':' + t.name }).toString())}\" data-harness-agent=\"${esc(t.repo + ':' + t.name)}\" class=\"inline-flex items-center gap-1 text-primary hover:underline\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i>${esc(t.repo.split('/').pop())}</a>`);\n\
+        const facts = window.MapUi.agentFacts(it, (name, cls) => this.harnessSkillLink(name, cls), beside, twins);\n\
+        const profile = a?.kind === 'definition' && this.hasToken()\n\
+          ? `<a class=\"inline-flex items-center gap-1 text-sm text-primary hover:underline\" href=\"?${esc(new URLSearchParams({ view: 'personas', persona: it.name, tab: 'agent' }).toString())}\" data-harness-persona=\"${esc(it.name)}\"><i class=\"ph ph-users-three\" aria-hidden=\"true\"></i>Persona</a>` : '';\n\
         return `<div data-harness-card=\"${esc(it.id)}\" data-harness-agent-card class=\"flex min-w-0 flex-col gap-4\">`\n\
-          + `<div class=\"flex flex-col gap-1.5\">${p ? `<div>${this.harnessProgramChip(p)}</div>` : ''}`\n\
+          + `<div class=\"flex flex-col gap-1.5\">${p || profile ? `<div class=\"flex items-center gap-4\">${this.harnessProgramChip(p)}${profile}</div>` : ''}`\n\
           + (it.sub ? `<p class=\"text-base text-base-content/70 ${beside}\">${esc(it.sub)}</p>` : '')\n\
           + (facts ? `<div class=\"flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm\">${facts}</div>` : '') + '</div>'\n\
           + this.harnessDocHtml(it, 'the agent file')\n\
@@ -10823,7 +10809,7 @@ function registerMapSkills() {\n\
 \n\
                 const about = head.fields.find(f => f.key === 'description')?.value || '';\n\
                 const rest = agent ? head.fields : head.fields.filter(f => f.key !== 'description' && !(f.key === 'name' && f.value === it.name));\n\
-                body.insertAdjacentHTML('afterbegin', agent ? this.harnessSummonHtml(head.fields, it.sub) : about ? `<p>${esc(about)}</p>` : '');\n\
+                body.insertAdjacentHTML('afterbegin', agent ? window.MapUi.agentSummon(head.fields, it.sub) : about ? `<p>${esc(about)}</p>` : '');\n\
                 if (rest.length) body.insertAdjacentHTML('beforeend', '<h4>File header</h4>' + window.SourcePeek.metaHtml(rest));\n\
               }\n\
               if (it.anchor) this.harnessAnchor(doc, it.anchor);\n\
@@ -10961,16 +10947,6 @@ function registerMapSkills() {\n\
           return (await walk(dir, 0)).filter(p => p !== a.path).sort();\n\
         });\n\
       },\n\
- \n\
-\n\
- \n\
-      harnessSummonHtml(fields, shown){\n\
-        const about = fields.find(f => f.key === 'description')?.value || '';\n\
-        const when = about === shown ? '' : about.split(/(?<=\\.)\\s+/).filter(x => /^(Summon|Use)\\b/.test(x)).join(' ');\n\
-\n\
-        const said = when.replace(/^(Summon|Use(?: it)?) (?=(when|on|after|before|for|as|to|while)\\b)/, '');\n\
-        return when ? `<p class=\"not-prose flex items-baseline gap-2 border-l-2 border-primary/40 pl-3\"><span class=\"text-base-content/50 shrink-0\">${said === when ? 'when to call' : 'summon'}</span><span>${esc(said)}</span></p>` : '';\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -11051,11 +11027,13 @@ function registerMapSkills() {\n\
           const pg = !sk && e.target.closest?.('[data-harness-program]');\n\
           const bu = !sk && !pg && e.target.closest?.('[data-skill-bundle]');\n\
           const ag = !sk && !pg && !bu && e.target.closest?.('[data-harness-agent]');\n\
-          if (!sk && !pg && !bu && !ag) return;\n\
+          const persona = e.target.closest?.('[data-harness-persona]');\n\
+          if (!sk && !pg && !bu && !ag && !persona) return;\n\
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;\n\
           if (bu && !window.__app?.goDocs) return;\n\
           e.preventDefault();\n\
           for (const root of document.querySelectorAll('[data-harness-root]')) this.stripAt(root)?.closeDeck();\n\
+          if (persona) return window.__app?.goPersona?.(persona.dataset.harnessPersona, 'agent');\n\
           if (bu) return window.__app.goDocs('default');\n\
           if (ag) return window.__app?.goMapItem?.('agents', ag.dataset.harnessAgent);\n\
           if (sk) return window.__app?.goMapItem?.('skills', sk.dataset.harnessSkill);\n\

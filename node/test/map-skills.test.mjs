@@ -44,7 +44,7 @@ const PRIVATE = {
   [OUT + '2026-12-02-two/output.json']: { schema: 'skill-output/1', title: 'The second run', entry: 'index.html', status: 'held', artifacts: [{ path: 'index.html' }, { path: 'data.json' }] },
   [OUT + '2026-12-01-one/report.html']: '<p>',
 };
-const goes = (went) => ({ goMapTab(t) { this.mapTab = t; }, goMapItem(...a) { went.push(a.join(' ')); }, goDocs(s) { went.push('docs ' + s); }, goProgram(n) { went.push('program ' + n); } });
+const goes = (went) => ({ goPersona(n, tab) { went.push('persona ' + n + ' ' + tab); }, goMapTab(t) { this.mapTab = t; }, goMapItem(...a) { went.push(a.join(' ')); }, goDocs(s) { went.push('docs ' + s); }, goProgram(n) { went.push('program ' + n); } });
 
 async function harness(tab, o = {}) {
   const went = [], m = await open(tab, { host: '', token: true, files: { ...FILES, ...PRIVATE }, app: goes(went), ...o });
@@ -182,7 +182,7 @@ test('an agent\'s card says when to use it, and its links open its skill, its pr
   const m = await harness('agents');
   await until(() => m.part.agentsReg && m.part.estateAgents && m.part.programRows.length, 'the agents');
   const critic = await m.pick('portable:critic', /Read it all/);
-  assert.equal(words(critic), 'Words Judges a text. preloads alpha model sonnet memory user tools read only summon when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
+  assert.equal(words(critic), 'Words Persona Judges a text. preloads alpha model sonnet memory user tools read only summon when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
   // The card stands as it was drawn, and the program's own icon takes the stock one's place once read.
   const mark = (sel) => critic.isConnected && critic.querySelector('[data-harness-program] ' + sel);
   await until(() => /<svg id="words"/.test(decodeURIComponent(mark('img')?.src)) && mark('i')?.style.display === 'none' && mark('img').style.display !== 'none', 'the program\'s own icon');
@@ -198,15 +198,19 @@ test('an agent\'s card says when to use it, and its links open its skill, its pr
   assert.deepEqual([taken, m.went], [false, []]);
   press(critic.querySelector('[data-harness-skill="alpha"]'));
   press(critic.querySelector('[data-harness-program]'));
+  const profile = critic.querySelector('[data-harness-persona="critic"]');
+  assert.equal(profile.getAttribute('href'), '?view=personas&persona=critic&tab=agent');
+  press(profile);
   m.part.agentSet = 'inline';
   const reader = await m.pick('alpha:reader', /One who checks each cut/);
   assert.match(words(reader), /^Checks each cut\. in alpha model haiku /);
+  assert.equal(reader.querySelector('[data-harness-persona]'), null);
   assert.deepEqual([...reader.querySelectorAll('[data-harness-doc] [class~="rounded-sm"]')].map(words), ['The reader. One who checks each cut.'], 'its own paragraph is marked');
   m.part.agentSet = 'estate';
   const sorter = await m.pick('estate:' + HOME + ':sorter', /Sort\./);
   assert.match(words(sorter), /^Sorts rows\. model haiku also in plans Sort\./);
   press(sorter.querySelector('[data-harness-agent]'));
-  assert.deepEqual(m.went, ['skills alpha', 'program words', 'agents ' + PLANS + ':sorter']);
+  assert.deepEqual(m.went, ['skills alpha', 'program words', 'persona critic agent', 'agents ' + PLANS + ':sorter']);
   m.part.agentSet = 'critic';
   m.part.agentQ = 'nobody';
   await until(() => /Nothing in this tab matches/.test(m.sees()), 'the words');
