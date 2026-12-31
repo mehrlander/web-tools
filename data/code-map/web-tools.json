@@ -65,8 +65,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5563,
-   "bytes": 323652,
+   "lines": 5594,
+   "bytes": 325880,
    "tests": 139,
    "reads": [
     "state/activity.json",
@@ -2156,17 +2156,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1387,
-   "bytes": 100468,
+   "lines": 1365,
+   "bytes": 98802,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 85316,
-     "gz": 22039
+     "raw": 84133,
+     "gz": 21649
     },
     "lib": {
-     "raw": 85316,
-     "gz": 22039
+     "raw": 84133,
+     "gz": 21649
     }
    },
    "reads": [
@@ -2315,17 +2315,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 1680,
-   "bytes": 104709,
+   "lines": 1700,
+   "bytes": 105644,
    "tests": 43,
    "bundle": {
     "app": {
-     "raw": 74190,
-     "gz": 19927
+     "raw": 75052,
+     "gz": 20192
     },
     "lib": {
-     "raw": 74190,
-     "gz": 19927
+     "raw": 75052,
+     "gz": 20192
     }
    },
    "reads": [
@@ -2414,17 +2414,17 @@
    "path": "lib/alpineComponents/personas.js",
    "layer": "component",
    "family": "alpineComponents/personas",
-   "lines": 326,
-   "bytes": 28679,
+   "lines": 377,
+   "bytes": 32616,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 20875,
-     "gz": 5880
+     "raw": 24740,
+     "gz": 6847
     },
     "lib": {
-     "raw": 20875,
-     "gz": 5880
+     "raw": 24740,
+     "gz": 6847
     }
    }
   },
@@ -5517,17 +5517,17 @@
    "path": "lib/kits/map-ui.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 704,
-   "bytes": 49422,
+   "lines": 744,
+   "bytes": 52138,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 33572,
-     "gz": 10364
+     "raw": 35962,
+     "gz": 11256
     },
     "lib": {
-     "raw": 33572,
-     "gz": 10364
+     "raw": 35962,
+     "gz": 11256
     }
    },
    "reads": [
@@ -5984,7 +5984,7 @@
    "family": "shared:both",
    "lines": 819,
    "bytes": 40952,
-   "tests": 31,
+   "tests": 32,
    "bundle": {
     "app": {
      "raw": 26287,
@@ -6018,17 +6018,17 @@
    "path": "lib/kits/personas.js",
    "layer": "kit",
    "family": "alpineComponents/personas",
-   "lines": 116,
-   "bytes": 9055,
+   "lines": 120,
+   "bytes": 9059,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 7572,
-     "gz": 2630
+     "raw": 7588,
+     "gz": 2641
     },
     "lib": {
-     "raw": 7572,
-     "gz": 2630
+     "raw": 7588,
+     "gz": 2641
     }
    },
    "reads": [
@@ -7174,7 +7174,7 @@
    "family": "shared:both",
    "lines": 714,
    "bytes": 38650,
-   "tests": 12,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 21337,
@@ -21485,7 +21485,8 @@
    "files": [
     "lib/alpineComponents/personas.js",
     "lib/kits/personas.js",
-    "lib/kits/programs.js"
+    "lib/kits/programs.js",
+    "docs/agents.csv"
    ]
   },
   {

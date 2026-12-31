@@ -395,7 +395,7 @@
 
 ["comment",[
 "The sidebar: in a repo its views, pins and recent files; in the estate the",
-"Programs, the Repos index and the pages repositories promote, which the header",
+"Programs, Personas, the Repos index and the pages repositories promote, which the header",
 "also has but may not have room to show. It hides on a desktop when there is",
 "nothing in it (showSidebar).",
 "One state, sidebarOpen, two mechanisms: below lg the panel is a fixed overlay",
@@ -462,7 +462,10 @@
 "are already in the sidebar config, so no charter fetch is needed."
 ],[],[]],
 
-["comment","The cabinet, a glyph a member; the icon on the right opens every persona.",[],[]],
+["comment",[
+"The same groups as Estate › Personas. Keep one-tap links to the",
+"standing cabinet members without fetching their files at launch."
+],[],[]],
 
 ["comment",[
 "Repos: the estate's members (estate:true in their own config), grouped and",
@@ -3438,7 +3441,7 @@
 "worked out once for a config, since a redraw of that list asks many times."
 ],[],[]],
 
-["comment","The cabinet members that have a session, for the sidebar's row of glyphs.",[],[]],
+["comment","The cabinet members that have a session, for named sidebar shortcuts.",[],[]],
 
 ["comment","A program's own icon, an SVG drawn in its own colour like a project's.",[],[]],
 
@@ -24677,13 +24680,6 @@
 "and to the kit itself, since a card full screen stands outside this part."
 ],[],[]],
 
-["comment","What the list prints whole beside the card is left off the card there.",[],[]],
-
-["comment",[
-"The three reading tools are the usual limit, so they go by one word;",
-"a definition that names none has them all."
-],[],[]],
-
 ["comment",[
 "── A skill's process ─────────────────────────────────────────────────",
 "The skill's Process section as a chain of its named steps, drawn from",
@@ -24734,14 +24730,6 @@
 "The files in a skill's folder beside SKILL.md, two folders deep, read",
 "once per address through the contents API."
 ],[],[]],
-
-["comment",[
-"An agent file's header repeats the facts line above it, all but when",
-"to summon the agent: those sentences of its description lead, unless the",
-"card already prints the whole description, and the header closes the text."
-],[],[]],
-
-["comment","The opening word is the label; a sentence that starts another way (\"Summon also\") stays whole.",[],[]],
 
 ["comment",[
 "An inline reader's place in its skill's text: the block its roster",
@@ -26478,6 +26466,11 @@
 "so an old ?view=map&tab= link still finds a section."
 ],[],[]],
 
+["comment",[
+"Two entries in Estate open the shell's existing directories. Only the",
+"subviews drawn here belong in the Map's route, model and sources tables."
+],[],[]],
+
 ["comment","Each address's tab, where the address is not the tab's own: { links: 'connections', ... }.",[],[]],
 
 ["comment",[
@@ -26522,6 +26515,47 @@
 ],[],[]],
 
 ["comment",[
+"Estate's comparison and persona list have their own scroll panes and",
+"addresses. Share the two rows of navigation without starting any Map reads."
+],[],[]],
+
+["comment",[
+"The strip, the tabs and their subviews as data (MAP_STRIP, above the",
+"component, where window.MapTabs names a tab for views outside it)."
+],[],[]],
+
+["comment",[
+"A strip of tabs or chips scrolls sideways, so the one an address picks",
+"can sit past its edge. Scroll the strip alone; the page stays put."
+],[],[]],
+
+["comment","A subview strip can unmount before its nextTick runs.",[],[]],
+
+["comment",[
+"A tab drawn before its view is shown has no place yet, so it is",
+"revealed once the strip has a width."
+],[],[]],
+
+["comment",[
+"A Map mark the hub draws for a tab group or an outpost, in",
+"docs/favicons/map/, painted the same way."
+],[],[]],
+
+["comment",[
+"data-slot names the unit slot an element fills (data/ui-units/",
+"codebook.md, \"Slots\"): this strip is the Tabs of every Map tab,",
+"the sub-strip the Second-level switch of a tab that has one, and",
+"the toolbar its controls and Sources action."
+],["data/ui-units/codebook.md"],[]],
+
+["comment",[
+"Both tab levels stay on one line at every width. Opening an",
+"address reveals its selected tab within the scrolling strip."
+],[],[]],
+
+["comment","A tab opens the route it names, its first subview's.",[],[]],
+
+["comment",[
 "The Map view: the estate's coordination layer made inspectable. It is the",
 "operational face of the constellation doctrine (home's",
 "created/2026-06-27-constellation-architecture.md, kernel at the hub's",
@@ -26559,25 +26593,6 @@
 "The list's indent by depth and its dot by the node's tone, as whole",
 "class names so Tailwind generates them."
 ],[],[]],
-
-["comment",[
-"The tab strip. Who carries what is a property of each repo, so",
-"that lives on the Repos cards, not here."
-],[],[]],
-
-["comment",[
-"data-slot names the unit slot an element fills (data/ui-units/",
-"codebook.md, \"Slots\"): this strip is the Tabs of every Map tab,",
-"the sub-strip the Second-level switch of a tab that has one, and",
-"the toolbar its controls and Sources action."
-],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"Both tab levels stay on one line at every width. Opening an",
-"address reveals its selected tab within the scrolling strip."
-],[],[]],
-
-["comment","A tab opens the route it names, its first subview's.",[],[]],
 
 ["comment","What the open tab goes without, where the tab has no line of its own for it.",[],[]],
 
@@ -26644,11 +26659,6 @@
 ["comment","The view this copy is mounted in, when it is not the Map: 'docs'.",[],[]],
 
 ["comment","Estate › Repos's grid, mounted on its first visit and kept.",[],[]],
-
-["comment",[
-"The strip, the tabs and their subviews as data (MAP_STRIP, above the",
-"component, where window.MapTabs names a tab for views outside it)."
-],[],[]],
 
 ["comment",[
 "the pane's scroll when the Overview was left (markMapScroll)",
@@ -26801,18 +26811,6 @@
 "down the list the reader had got, and a return to it lands where the",
 "reader left it (html-style rule 5: a detail view that replaces a long",
 "list saves and restores the list's scroll)."
-],[],[]],
-
-["comment",[
-"A strip of tabs or chips scrolls sideways, so the one an address picks",
-"can sit past its edge. Scroll the strip alone; the page stays put."
-],[],[]],
-
-["comment","A subview strip can unmount before its nextTick runs.",[],[]],
-
-["comment",[
-"A tab drawn before its view is shown has no place yet, so it is",
-"revealed once the strip has a width."
 ],[],[]],
 
 ["comment","A tab tap: render it, fetch what it needs, and stamp the URL.",[],[]],
@@ -27086,11 +27084,6 @@
 ["comment",[
 "A repository's drawn mark, which the shell reads from the hub",
 "(repoMarkSrc), painted as a mask in the text colour; '' draws the glyph."
-],[],[]],
-
-["comment",[
-"A Map mark the hub draws for a tab group or an outpost, in",
-"docs/favicons/map/, painted the same way."
 ],[],[]],
 
 ["comment",[
@@ -27852,6 +27845,11 @@
 ],[],[]],
 
 ["comment","The group the pills hold the list to; '' and a key no group has show every one.",[],[]],
+
+["comment",[
+"A person appears once in All. Subagents also finds each cabinet",
+"member whose profile carries an agent definition."
+],[],[]],
 
 ["comment","The list and its cards, attached each time the list is drawn.",[],[]],
 
@@ -72191,7 +72189,20 @@
 "A column head in two lines, the month over the day, or in one. The month",
 "shows where it changes from the week before, `prev`, so a run of narrow",
 "columns reads \"Sep 7  14  21  28  Oct 5\"."
-],[],[]]
+],[],[]],
+
+["comment","The sidebar and directory share their groups without reading private files at boot.",[],[]],
+
+["comment","One reading of docs/agents.csv for Personas and Harness, including their decks.",["docs/agents.csv"],[]],
+
+["comment",[
+"The three reading tools are the usual limit, so they go by one word;",
+"a definition that names none has them all."
+],[],[]],
+
+["comment","The agent file's description can also say when to call the agent.",[],[]],
+
+["comment","The opening word is the label; a sentence that starts another way (\"Summon also\") stays whole.",[],[]]
 ]],
 ["lib/kits/mark-pad.js",[
 ["header",[
