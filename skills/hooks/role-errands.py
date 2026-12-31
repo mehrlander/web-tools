@@ -95,9 +95,9 @@ def lines(found, row, store, mine):
     out = []
     for rid, req, claim in found[:MAX]:
         holder = SS.key(str((claim or {}).get("session") or "").rsplit("/", 1)[-1])
-        said = ("role_errand_open" if claim is None else
-                "role_errand_mine" if holder and holder == SS.key(mine) else "role_errand_claimed")
-        out.append(wording(said).format(
+        said = (wording("role_errand_open") if claim is None else
+                wording("role_errand_mine") if holder and holder == SS.key(mine) else wording("role_errand_claimed"))
+        out.append(said.format(
             title=" ".join(str(req.get("title") or "").split()), id=rid, role=SS.title(row), script=script,
             filed=req.get("createdAt") or "an unknown time",
             by=(claim or {}).get("session") or (claim or {}).get("by") or "another session"))

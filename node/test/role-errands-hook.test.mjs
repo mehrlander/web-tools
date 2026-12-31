@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { GIT_ENV, git, put, scratch, scratchRepo } from './scratch-git.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/role-errands.py');
 const request = (id, to, extra = {}) => ({ [`errands/requests/${id}.json`]: {
@@ -24,9 +24,8 @@ function setting(files) {
   repo.git('config', 'uploadpack.allowFilter', 'true');
   repo.git('config', 'uploadpack.allowAnySHA1InWant', 'true');
   const root = path.join(dir, 'work'), store = path.join(root, 'web-tools-private');
-  put(store, { '.web-tools.json': { sessions: 'sessions' }, 'sessions/tools/on-stop.sh': '' });
-  git(store, 'init', '-q', '--template=');
-  git(store, 'remote', 'add', 'origin', 'file://' + origin);
+  scratchRepo({ files: { '.web-tools.json': { sessions: 'sessions' }, 'sessions/tools/on-stop.sh': '' }, at: store })
+    .git('remote', 'add', 'origin', 'file://' + origin);
   const programs = path.join(dir, 'programs.json');
   const hold = (session) => writeFileSync(programs, JSON.stringify({
     programs: [{ name: 'content', label: 'Content', emoji: '🌱', session }, { name: 'code', session: 'session_01Code' }] }));
