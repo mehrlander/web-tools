@@ -57091,7 +57091,7 @@ document.addEventListener('alpine:init', function() {\n\
         <div class=\"flex min-w-0 flex-col gap-1.5\">${this.splitHtml(r)}\n\
           <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-base text-base-content/60\" data-usage-facts>\n\
             ${this.shown === 'week' ? `<span class=\"font-medium text-base-content\" data-title-tip=\"Of one week\\u2019s limit, at the rate fitted to its readings\">≈ ${this.week(r.spend.total)}</span>` : ''}\n\
-            ${all && this.shown === 'week' && this.limits() > 1 ? `<span class=\"text-base-content\" data-usage-limits data-title-tip=\"The limit reset ${window.plural(this.limits() - 1, 'time')} in this period, so the total can pass 100%\">of ${this.limits()} weekly limits</span>` : ''}\n\
+            ${all && this.shown === 'week' && this.limits() > 1 ? `<span class=\"text-base-content\" data-usage-limits data-title-tip=\"The limit reset ${window.plural(this.limits() - 1, 'time')} in this period, so the total can pass 100%\">across ${this.limits()} weekly limits</span>` : ''}\n\
             ${span(this.shown === 'week' ? '' : 'font-medium text-base-content', this.money(d.spend.total), UNITS[1].tip)}\n\
             ${span('', window.plural(c.prompts, 'prompt'), TIPS.prompts)}\n\
             ${span('', window.plural(r.sessions.reduce((a, s) => a + s.calls, 0), 'call'), TIPS.calls)}\n\

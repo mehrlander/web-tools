@@ -339,7 +339,7 @@ test('a period that spans a reset says how many weekly limits it drew on', async
   assert.equal(count(at(9, 10), at(1, 30)), 1);
   assert.equal(count(at(3, 60), at(1, 0)), 0, 'readings that begin inside the period cannot say');
   count(at(9, 10), at(3, 60), at(1, 0));
-  assert.match(data.cardHtml('*'), /of 2 weekly limits/);
+  assert.match(data.cardHtml('*'), /across 2 weekly limits/);
   [data.limit, data.days, data.unit] = was; await settle();
 });
 
