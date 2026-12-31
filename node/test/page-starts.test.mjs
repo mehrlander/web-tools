@@ -4,7 +4,7 @@
 //
 // A page that takes the whole library in one file (dist/web-tools.js) does so through
 // lib/start.js, which is run here; one that takes it in parts imports lib/entry.js.
-// PARTS are the latter held to it so far; add one here as its start is repaired.
+// PARTS, paths from pages/, are the latter held to it so far; add one here as its start is repaired.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { repoRoot } from '../repo-root.mjs';
 import { runAt } from '../../lib/own-version.js';
 import { bundleEntries } from '../build/bundle-text.mjs';
 
-const PARTS = ['gist-editor', 'annotate', 'citations', 'compression-helper', 'peek', 'transform', 'xlsx-picker'];
+const PARTS = ['gist-editor', 'annotate', 'citations', 'compression-helper', '../lib/kits/demos/peek', 'transform', 'xlsx-picker'];
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
 
 // `code` as a module of a page at `search`, where a file of the library that is imported

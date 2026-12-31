@@ -9,7 +9,11 @@
 <script type="module">
   // The chain boot, so the FAB arrives and its Region take aims at this page;
   // the kit itself is loaded by name so the buttons below work without it.
-  await import('https://mehrlander.github.io/web-tools/lib/entry.js');
+  try { await import('https://mehrlander.github.io/web-tools/lib/entry.js'); }
+  catch (e) {
+    if (!window.ghAuth) document.body.textContent = 'Web Tools did not load. ' + (e?.message || e);
+    throw e;
+  }
   await gh.load('kits/peek.js');
   // Peek escapes panel text through window.esc, which vanilla-bundle puts
   // there and gh-boot loads first; the page's own header waits for both.
