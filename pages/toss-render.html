@@ -2264,6 +2264,23 @@ document.addEventListener('click',function(e){
   // </toss-inline:routes>
   const routeKey = Object.keys(TOSS_ROUTES).find(k => param(k));
 
+  // `#look=<id>` alone names a saved walkthrough and no file. Its record holds
+  // the page it runs on, so go there with the walkthrough's keys. '' when the
+  // record cannot be read, or names this page with nothing to render: the
+  // walkthrough's own card then says what went wrong.
+  const bareLook = hashKey === 'look' && !location.search.slice(1) ? location.hash.slice(1) : '';
+  async function lookPage(keys) {
+    const m = /^look=((\d{2})(\d{2})\d{2}-[a-z0-9]{6})(?=&|$)/.exec(keys);
+    if (!m) return '';
+    try {
+      const page = JSON.parse(await ghText('mehrlander', 'web-tools-private', 'main', `looks/20${m[2]}/${m[3]}/${m[1]}.json`)).page || '';
+      const site = new URL('../', location.href), to = new URL(page, site);
+      if (!page || !to.href.startsWith(site.href)) return '';
+      if (to.pathname === location.pathname && !to.search && !to.hash) return '';
+      return to.href + (to.hash ? '&' : '#') + keys;
+    } catch { return ''; }
+  }
+
   const gh   = param('gh');
   const gz   = param('gz');
   const html = param('html');
@@ -2306,7 +2323,9 @@ document.addEventListener('click',function(e){
       catch (e) { showEmpty('Decoded value is not a valid http(s) URL: ' + decoded); }
     }
   } else {
-    showInput();
+    const page = bareLook && await lookPage(bareLook);
+    if (page) location.replace(page);
+    else showInput();
   }
 </script>
 
