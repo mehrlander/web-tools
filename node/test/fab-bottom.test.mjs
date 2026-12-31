@@ -59,14 +59,24 @@ test('the sidebar has no floor panel footer; opening the panel lands on its firs
 test('the launcher rests where its own page asks, above the standing strip', async () => {
   const { d, host } = await mountFab();
   try {
-    assert.ok(d.launchLift > 0, 'the strip stands');
-    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:' + (d.HOME + d.launchLift) + 'px;'));
+    assert.ok(d.footerLift > 0, 'the strip stands');
+    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:' + (d.HOME + d.footerLift) + 'px;'));
     doc.body.style.setProperty('--fab-bottom', '4.5rem');
     d.x += 1;   // anything that places it again
-    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:calc\\(4\\.5rem \\+ ' + d.launchLift + 'px\\);'), 'turn.html asked for this in vain');
-    d.openFloor('branches'); await tick(2);
-    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:' + (d.HOME + d.launchLift) + 'px;'), 'and on the open panel it rests on the panel');
+    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:calc\\(4\\.5rem \\+ ' + d.footerLift + 'px\\);'), 'turn.html asked for this in vain');
   } finally { doc.body.style.removeProperty('--fab-bottom'); host.remove(); }
+});
+
+test('the launcher keeps its place while the floor panel opens, is dragged and shuts', async () => {
+  const { d, host } = await mountFab();
+  try {
+    const home = d.wrapStyle;
+    d.openFloor('branches'); await tick(2);
+    assert.equal(d.wrapStyle, home, 'opened');
+    for (const pct of [15, 50, 85]) { d.bottomPct = pct; await tick(1); assert.equal(d.wrapStyle, home, `dragged to ${pct}%`); }
+    d.closeFloor(); await tick(2);
+    assert.equal(d.wrapStyle, home, 'shut');
+  } finally { host.remove(); }
 });
 
 test('the New pill carries no New-badge review chip and no count of waiting headlines', async () => {

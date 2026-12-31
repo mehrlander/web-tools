@@ -16,6 +16,7 @@ readme,description,,README,"What one folder, page or script holds.",file,,,,
 reference,description,,Reference,How one part of the system works.,file,,,,
 profile,description,,Profile,A page kept current about the owner or one repository.,file,,,,
 knowledge-tree,knowledge,,Knowledge tree,"A folder of linked pages that explain one subject outside our own system, each page with its sources.",folder,,,,
+topic-piece,knowledge,,Topic piece,"Curated information on one topic: quotes, references and links, each with a note on what it offers. Our own text is brief.",file,,,,
 inquiry,process,,Inquiry,"A question that takes more than one session, with its positions, log and materials.",folder,id;title;status;opened;program,json,skills/inquiries/SKILL.md,skills/inquiries/inquiry_check.py
 user-call,process,,User call,"One question for the owner, with what the answer rests on. A request for comment is one form.",file,question;brief;status,json,docs/envelopes/user-call.md,skills/user-calls/user-call.py
 proposition,process,,Proposition,"A proposed change to documentation, held for the owner.",file,title;why;status;documents,json,docs/envelopes/proposition.md,skills/documentation/doc-hold.py

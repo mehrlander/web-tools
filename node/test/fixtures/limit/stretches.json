@@ -1,0 +1,205 @@
+{
+ "schema": "limit/1",
+ "built": "2026-11-12T06:00:00Z",
+ "readings": [
+  {
+   "at": "2026-11-01T00:00:00Z",
+   "percent": 0,
+   "from": "session",
+   "reset": true
+  },
+  {
+   "at": "2026-11-03T00:00:00Z",
+   "percent": 20,
+   "from": "session"
+  },
+  {
+   "at": "2026-11-05T00:00:00Z",
+   "percent": 40,
+   "from": "session"
+  },
+  {
+   "at": "2026-11-08T00:00:00Z",
+   "percent": 0,
+   "from": "session",
+   "reset": true
+  },
+  {
+   "at": "2026-11-09T00:00:00Z",
+   "percent": 14,
+   "from": "laptop"
+  },
+  {
+   "at": "2026-11-10T00:00:00Z",
+   "percent": 26,
+   "from": "laptop"
+  },
+  {
+   "at": "2026-11-11T00:00:00Z",
+   "percent": 56,
+   "from": "laptop"
+  },
+  {
+   "at": "2026-11-12T00:00:00Z",
+   "percent": 90,
+   "from": "laptop"
+  },
+  {
+   "at": "2026-11-12T06:00:00Z",
+   "percent": 92,
+   "from": "laptop"
+  }
+ ],
+ "periods": [
+  {
+   "key": "plain",
+   "label": "Plain",
+   "from": "2026-11-01T00:00:00Z",
+   "to": "2026-11-07T00:00:00Z"
+  },
+  {
+   "key": "busy",
+   "label": "Busy",
+   "from": "2026-11-07T00:00:00Z",
+   "url": "https://example.com/notice"
+  }
+ ],
+ "stretches": [
+  {
+   "from": "2026-11-01T00:00:00Z",
+   "to": "2026-11-03T00:00:00Z",
+   "start": 0,
+   "end": 20,
+   "tokens": {
+    "claude-opus-5-6": {
+     "input": 0,
+     "output": 12500000,
+     "read": 1250000000,
+     "w1": 0,
+     "w5": 0
+    }
+   }
+  },
+  {
+   "from": "2026-11-03T00:00:00Z",
+   "to": "2026-11-05T00:00:00Z",
+   "start": 20,
+   "end": 40,
+   "tokens": {
+    "claude-opus-5-6": {
+     "input": 0,
+     "output": 12000000,
+     "read": 1200000000,
+     "w1": 0,
+     "w5": 0
+    },
+    "claude-fable-5-2": {
+     "input": 0,
+     "output": 0,
+     "read": 0,
+     "w1": 500000,
+     "w5": 0
+    }
+   }
+  },
+  {
+   "from": "2026-11-08T00:00:00Z",
+   "to": "2026-11-09T00:00:00Z",
+   "start": 0,
+   "end": 14,
+   "tokens": {
+    "claude-opus-5-6": {
+     "input": 0,
+     "output": 12500000,
+     "read": 1250000000,
+     "w1": 0,
+     "w5": 0
+    },
+    "claude-fable-5-2": {
+     "input": 0,
+     "output": 0,
+     "read": 0,
+     "w1": 5000000,
+     "w5": 0
+    }
+   }
+  },
+  {
+   "from": "2026-11-09T00:00:00Z",
+   "to": "2026-11-10T00:00:00Z",
+   "start": 14,
+   "end": 26,
+   "tokens": {
+    "claude-opus-5-6": {
+     "input": 0,
+     "output": 7500000,
+     "read": 750000000,
+     "w1": 0,
+     "w5": 0
+    },
+    "claude-fable-5-2": {
+     "input": 0,
+     "output": 0,
+     "read": 0,
+     "w1": 7500000,
+     "w5": 0
+    }
+   }
+  },
+  {
+   "from": "2026-11-10T00:00:00Z",
+   "to": "2026-11-11T00:00:00Z",
+   "start": 26,
+   "end": 56,
+   "tokens": {
+    "claude-opus-5-6": {
+     "input": 0,
+     "output": 25000000,
+     "read": 2500000000,
+     "w1": 0,
+     "w5": 0
+    },
+    "claude-fable-5-2": {
+     "input": 0,
+     "output": 0,
+     "read": 0,
+     "w1": 12500000,
+     "w5": 0
+    }
+   }
+  },
+  {
+   "from": "2026-11-11T00:00:00Z",
+   "to": "2026-11-12T00:00:00Z",
+   "start": 56,
+   "end": 90,
+   "tokens": {
+    "claude-opus-5-6": {
+     "input": 0,
+     "output": 5000000,
+     "read": 500000000,
+     "w1": 0,
+     "w5": 0
+    }
+   },
+   "apart": "A run the records do not hold",
+   "url": "https://example.com/report"
+  },
+  {
+   "from": "2026-11-12T00:00:00Z",
+   "to": "2026-11-12T06:00:00Z",
+   "start": 90,
+   "end": 92,
+   "tokens": {
+    "claude-opus-5-6": {
+     "input": 0,
+     "output": 2500000,
+     "read": 250000000,
+     "w1": 0,
+     "w5": 0
+    }
+   },
+   "open": true
+  }
+ ]
+}

@@ -100,6 +100,11 @@ from urllib.parse import quote, urlsplit, unquote, parse_qs
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
+sys.path.append(str(ROOT / "skills" / "hooks"))
+try:
+    import script_guide  # noqa: E402
+except ImportError:
+    script_guide = None  # copied without skills/hooks, --help is argparse's
 
 # These open on their literal text and look back from there. With the lookbehind
 # first, the engine tries every character of a page, which took most of the time
@@ -815,7 +820,7 @@ def test(o):
         return 2
 
 
-def main(argv=None):
+def parser():
     ap = argparse.ArgumentParser(description="Make a look link for a page and check its anchors.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("anchors", help="list the anchors a page declares")
@@ -833,6 +838,7 @@ def main(argv=None):
     g.add_argument("--steps", help="a JSON list of {at, say?, tap?}, or {say} for a message with no target")
     m.add_argument("--say")
     m.add_argument("--intro", help="a message card shown first, with no target")
+    m.set_defaults(error=m.error)
     v = sub.add_parser("save", help="store a walkthrough in the registry and print its short and long links",
                        description="Check local destinations and store the walkthrough. On failure stdout is empty; "
                        "stderr includes the error and any embedded fallback, which is not a saved reference.")
@@ -849,7 +855,13 @@ def main(argv=None):
     t.add_argument("target", help="a saved walkthrough's id, or a look link in quotes, a toss of a branch's page included")
     t.add_argument("--out", help="the folder for the pictures and report.json; default node/.preview/walkthrough-<id>")
     t.add_argument("--wait", type=float, default=40, help="the most seconds a stop's page may take to load (40)")
-    o = ap.parse_args(argv)
+    return ap
+
+
+def main(argv=None):
+    if script_guide:
+        script_guide.answer(__file__, argv)
+    o = parser().parse_args(argv)
 
     if o.cmd == "test":
         return test(o)
@@ -885,7 +897,7 @@ def main(argv=None):
         return 1 if bad else 0
 
     if o.show is None and o.tap is None and o.walkthrough is None and o.steps is None and not o.intro:
-        m.error("one of --show, --tap, --walkthrough, --steps or --intro is required")
+        o.error("one of --show, --tap, --walkthrough, --steps or --intro is required")
     source = re.split(r"[?#]", o.page)[0]
     try:
         info = read_source(source)
