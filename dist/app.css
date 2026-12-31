@@ -4626,9 +4626,6 @@
   .order-last {
     order: 9999;
   }
-  .col-span-1 {
-    grid-column: span 1 / span 1;
-  }
   .col-span-2 {
     grid-column: span 2 / span 2;
   }
@@ -4941,6 +4938,9 @@
   }
   .-mt-3 {
     margin-top: calc(var(--spacing) * -3);
+  }
+  .-mt-px {
+    margin-top: -1px;
   }
   .mt-0\.5 {
     margin-top: calc(var(--spacing) * 0.5);
@@ -6774,11 +6774,32 @@
   .basis-1\/2 {
     flex-basis: calc(1 / 2 * 100%);
   }
+  .basis-12 {
+    flex-basis: calc(var(--spacing) * 12);
+  }
+  .basis-16 {
+    flex-basis: calc(var(--spacing) * 16);
+  }
+  .basis-20 {
+    flex-basis: calc(var(--spacing) * 20);
+  }
   .basis-24 {
     flex-basis: calc(var(--spacing) * 24);
   }
+  .basis-28 {
+    flex-basis: calc(var(--spacing) * 28);
+  }
+  .basis-32 {
+    flex-basis: calc(var(--spacing) * 32);
+  }
+  .basis-36 {
+    flex-basis: calc(var(--spacing) * 36);
+  }
   .basis-40 {
     flex-basis: calc(var(--spacing) * 40);
+  }
+  .basis-44 {
+    flex-basis: calc(var(--spacing) * 44);
   }
   .basis-48 {
     flex-basis: calc(var(--spacing) * 48);
@@ -6786,8 +6807,17 @@
   .basis-56 {
     flex-basis: calc(var(--spacing) * 56);
   }
+  .basis-64 {
+    flex-basis: calc(var(--spacing) * 64);
+  }
   .basis-72 {
     flex-basis: calc(var(--spacing) * 72);
+  }
+  .basis-80 {
+    flex-basis: calc(var(--spacing) * 80);
+  }
+  .basis-88 {
+    flex-basis: calc(var(--spacing) * 88);
   }
   .basis-\[18rem\] {
     flex-basis: 18rem;
@@ -7332,9 +7362,6 @@
   .grid-cols-\[repeat\(7\,6px\)\] {
     grid-template-columns: repeat(7,6px);
   }
-  .grid-cols-\[repeat\(auto-fill\,minmax\(2\.5rem\,1fr\)\)\] {
-    grid-template-columns: repeat(auto-fill,minmax(2.5rem,1fr));
-  }
   .grid-cols-\[repeat\(auto-fill\,minmax\(2\.25rem\,1fr\)\)\] {
     grid-template-columns: repeat(auto-fill,minmax(2.25rem,1fr));
   }
@@ -7346,9 +7373,6 @@
   }
   .grid-cols-\[repeat\(auto-fill\,minmax\(min\(100\%\,20rem\)\,1fr\)\)\] {
     grid-template-columns: repeat(auto-fill,minmax(min(100%, 20rem),1fr));
-  }
-  .grid-cols-\[repeat\(auto-fit\,minmax\(min\(100\%\,22rem\)\,1fr\)\)\] {
-    grid-template-columns: repeat(auto-fit,minmax(min(100%, 22rem),1fr));
   }
   .grid-cols-subgrid {
     grid-template-columns: subgrid;
@@ -10625,6 +10649,9 @@
   .pl-\[22px\] {
     padding-left: 22px;
   }
+  .pl-px {
+    padding-left: 1px;
+  }
   .text-center {
     text-align: center;
   }
@@ -10902,6 +10929,10 @@
     --tw-leading: 1.75rem;
     line-height: 1.75rem;
   }
+  .leading-\[1\.125rem\] {
+    --tw-leading: 1.125rem;
+    line-height: 1.125rem;
+  }
   .leading-\[1\.375rem\] {
     --tw-leading: 1.375rem;
     line-height: 1.375rem;
@@ -11103,6 +11134,12 @@
     color: var(--color-info);
     @supports (color: color-mix(in lab, red, red)) {
       color: color-mix(in oklab,var(--color-info) 55%,white);
+    }
+  }
+  .text-\[color-mix\(in_oklab\,var\(--color-primary\)_35\%\,var\(--color-base-content\)\)\] {
+    color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklab,var(--color-primary) 35%,var(--color-base-content));
     }
   }
   .text-\[color-mix\(in_oklab\,var\(--color-success\)_65\%\,black\)\] {
@@ -15276,11 +15313,6 @@
     }
     .\@sm\:grid-cols-\[auto_auto_minmax\(2rem\,1fr\)_auto\] {
       grid-template-columns: auto auto minmax(2rem,1fr) auto;
-    }
-  }
-  @container (width >= 27rem) {
-    .\@min-\[27rem\]\:col-span-8 {
-      grid-column: span 8 / span 8;
     }
   }
   @container (width >= 28rem) {

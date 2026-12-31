@@ -52563,12 +52563,13 @@ window.ProgramTalk = {\n\
   };\n\
 \n\
  \n\
-\n\
  \n\
 \n\
  \n\
-  const TRACK = 2.5, GAP = .75;\n\
-  const SPANS = ['col-span-1', 'col-span-2', 'col-span-3', 'col-span-4', 'col-span-5', 'col-span-5 @min-[27rem]:col-span-8'];\n\
+ \n\
+ \n\
+  const BASIS = ['basis-12', 'basis-16', 'basis-20', 'basis-24', 'basis-28', 'basis-32', 'basis-36', 'basis-40', 'basis-44', 'basis-48', 'basis-56', 'basis-64', 'basis-72', 'basis-80'];\n\
+  const REM = BASIS.map(b => b.slice(6) / 4);\n\
   const NUMBER = /^[-+$(]*[\\d,]*\\.?\\d+[%)]?$/;\n\
   const label = (c) => String(c.title ?? c.field).replace(/_+/g, ' ');\n\
   const shape = (rows, c) => {\n\
@@ -52579,9 +52580,8 @@ window.ProgramTalk = {\n\
     const lens = vals.map(v => v.length).sort((a, b) => a - b), wide = lens[Math.min(lens.length - 1, Math.floor(.85 * lens.length))] || 0;\n\
     const num = c.num || (vals.length > 0 && vals.every(v => NUMBER.test(v)));\n\
     const list = vals.some(v => v.includes(';')) && vals.every(v => v.split(/;\\s*/).every(x => x.length <= 70));\n\
-    const need = Math.max(wide * .54, label(c).length * .4);\n\
-    const span = [1, 2, 3, 4, 5].find(n => TRACK * n + GAP * (n - 1) >= need) || 6;\n\
-    return { num, list, long: list || (!num && wide > 60), often: vals.length >= read / 2, span: SPANS[span - 1] };\n\
+    const need = Math.max(wide * .54, label(c).length * .47) + .8, at = REM.findIndex(w => w >= need);\n\
+    return { num, list, long: list || (!num && wide > 60), often: vals.length >= read / 2, basis: BASIS[at < 0 ? BASIS.length - 1 : at] };\n\
   };\n\
 \n\
  \n\
@@ -52594,11 +52594,13 @@ window.ProgramTalk = {\n\
   };\n\
 \n\
  \n\
-  const LABEL = 'min-w-0 break-words text-[13px] leading-5 font-medium text-base-content/75';\n\
-  const VALUE = 'min-w-0 break-words text-base leading-6';\n\
+\n\
+  const LABEL = 'min-w-0 break-words text-[13px] leading-[1.125rem] font-medium text-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-base-content))]';\n\
+  const VALUE = 'min-w-0 break-words px-1.5 py-0.5 text-base leading-[1.375rem]';\n\
+  const CELLS = 'flex flex-wrap pt-px pl-px', CELL = 'min-w-0 grow -mt-px -ml-px border border-base-300';\n\
   const field = (c, value, describe) => {\n\
     const text = asText(value), note = describe ? describe(c.field) : null, whole = c.long || note;\n\
-    const dt = h('dt', { class: LABEL }, h('span', { text: label(c) }),\n\
+    const dt = h('dt', { class: `${LABEL} bg-primary/15 px-1.5` }, h('span', { text: label(c) }),\n\
       note ? h('span', { class: 'block font-normal text-base-content/70', text: note }) : null);\n\
 \n\
     const link = /^https?:\\/\\/\\S+$/.test(text)\n\
@@ -52613,7 +52615,7 @@ window.ProgramTalk = {\n\
       wireCopy(dd, text);\n\
       dd.addEventListener('click', () => dd.removeAttribute('data-clamped'));\n\
     }\n\
-    return h('div', { class: `min-w-0 ${whole ? '' : c.span}` }, dt, dd);\n\
+    return h('div', { class: `${CELL} ${whole ? 'basis-88' : c.basis}` }, dt, dd);\n\
   };\n\
 \n\
 \n\
@@ -52643,10 +52645,11 @@ window.ProgramTalk = {\n\
       named ? h('p', { class: LABEL, text: o.columns.find(c => c.field === named)?.title }) : null,\n\
       h('h2', { class: 'break-words text-lg font-semibold leading-snug', text: headlineOf(row, o.titleFields, i) }),\n\
       note ? h('p', { class: 'mt-0.5 text-[13px] text-base-content/70', text: note }) : null);\n\
-    slide.replaceChildren(h('div', { class: '@container' }, h('div', { class: 'flex flex-col gap-4' }, head,\n\
-      cells.length ? h('dl', { class: 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]' }, cells) : null,\n\
-      blocks.length ? h('dl', { class: 'grid gap-x-8 gap-y-4 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]' }, blocks) : null,\n\
-      empty.length ? h('p', { class: 'break-words text-sm text-base-content/70', text: 'Blank: ' + empty.join(', ') }) : null)));\n\
+    slide.replaceChildren(h('div', { class: 'flex flex-col gap-2' }, head,\n\
+      cells.length || blocks.length ? h('div', {},\n\
+        cells.length ? h('dl', { class: CELLS }, cells) : null,\n\
+        blocks.length ? h('dl', { class: `${CELLS} ${cells.length ? '-mt-px' : ''}` }, blocks) : null) : null,\n\
+      empty.length ? h('p', { class: 'break-words text-sm text-base-content/70', text: 'Blank: ' + empty.join(', ') }) : null));\n\
   };\n\
 \n\
 \n\
