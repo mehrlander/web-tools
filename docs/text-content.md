@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Text content and commentary
 
 Where the estate's authored text lives, whether the data file holding it is in

@@ -1,4 +1,4 @@
-// lib/kits/format-id.js and the `opens` column of docs/formats.csv.
+// lib/kits/format-id.js and the `page` column of docs/formats.csv.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ import { loadKit } from '../build/kit-shim.mjs';
 const { FormatId } = loadKit(repoRoot, 'lib/kits/format-id.js');
 const { Csv } = loadKit(repoRoot, 'lib/kits/csv.js');
 const rows = Csv.rows(readFileSync(path.join(repoRoot, 'docs/formats.csv'), 'utf8'));
+const routes = Csv.rows(readFileSync(path.join(repoRoot, 'docs/routes-routes.csv'), 'utf8'));
 const ADDR = 'mehrlander/web-tools@main:x.json';
 
 test('a surface names its profile before its schema', () => {
@@ -35,22 +36,33 @@ test('a shape match needs the fields its contract requires', () => {
   assert.equal(FormatId.pick({ ideas: [] }, rows), null);
 });
 
-test('every opens value names a page that exists and one parameter; no row has a route and opens both', () => {
-  for (const r of rows.filter((r) => r.opens)) {
-    assert.ok(!r.route, `${r.id}: has route ${r.route} and opens ${r.opens}; a row takes one or the other`);
-    const m = /^(pages\/[\w./-]+\.html)[#?][a-z][\w-]*$/.exec(r.opens);
-    assert.ok(m, `${r.id}: opens ${r.opens} is not pages/x.html#param or pages/x.html?param`);
+test('every page value is a page that exists, with at most the one parameter that takes an address, or a view of the app', () => {
+  const views = new Set(Csv.rows(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8')).map((r) => /[?&]view=([\w-]+)/.exec(r.address)?.[1]));
+  for (const r of rows.filter((r) => r.page)) {
+    const view = /^app\/\?view=([\w-]+)(&[a-z]+=[\w-]+)*$/.exec(r.page);
+    if (view) { assert.ok(views.has(view[1]), `${r.id}: ${view[1]} is not a view in docs/app-routes.csv`); continue; }
+    const m = /^(pages\/[\w./-]+\.html)([#?][a-z][\w-]*)?$/.exec(r.page);
+    assert.ok(m, `${r.id}: page ${r.page} is not pages/x.html, pages/x.html#param, pages/x.html?param or app/?view=x`);
     assert.ok(existsSync(path.join(repoRoot, m[1])), `${r.id}: ${m[1]} does not exist`);
   }
 });
 
-test('target prefers the toss route, and a row with neither opens nowhere', () => {
+test('a page with a toss route is written with the parameter it reads, and one page has one route', () => {
+  assert.equal(new Set(routes.map((r) => r.path)).size, routes.length);
+  for (const r of rows) {
+    const route = routes.find((x) => r.page.split(/[#?]/)[0] === x.path);
+    if (route) assert.equal(r.page, route.path + (route.path === 'pages/toss-render.html' ? '#' + route.key : '?src'), r.id);
+  }
+});
+
+test('target goes by the page\'s toss route where it has one, and a row whose page takes no address opens nowhere', () => {
   const by = (id) => rows.find((r) => r.id === id);
-  assert.equal(FormatId.target(by('audit/1'), ADDR), `pages/toss-render.html#audit=${ADDR}`);
-  assert.equal(FormatId.target(by('user-call/1'), ADDR), `pages/user-call.html#src=${ADDR}`);
-  assert.equal(FormatId.target(by('swarm/1'), ADDR), `pages/swarm.html#src=${ADDR}`);
-  assert.equal(FormatId.target({ route: 'audit', opens: 'pages/user-call.html#src' }, ADDR), `pages/toss-render.html#audit=${ADDR}`);
-  assert.equal(FormatId.target(by('note'), ADDR), null);
+  assert.equal(FormatId.target(by('audit/1'), ADDR, routes), `pages/toss-render.html#audit=${ADDR}`);
+  assert.equal(FormatId.target(by('user-call/1'), ADDR, routes), `pages/user-call.html#src=${ADDR}`);
+  assert.equal(FormatId.target(by('swarm/1'), ADDR, routes), `pages/swarm.html#src=${ADDR}`);
+  assert.equal(FormatId.target(by('data-view/1'), ADDR, routes), `pages/toss-render.html#data=${ADDR}`);
+  assert.equal(FormatId.target(by('sharded/1'), ADDR, routes), `pages/session.html#gh=${ADDR}`);
+  for (const id of ['note', 'branch-brief/1', 'peek/1']) assert.equal(FormatId.target(by(id), ADDR, routes), null, id);
 });
 
 test('a page that reads its store by name takes the file name, and an address with no .json file opens nowhere', () => {

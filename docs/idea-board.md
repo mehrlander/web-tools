@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # The idea board form
 
 An idea board is the output of the [`design-sprint`](../skills/design-sprint/SKILL.md)

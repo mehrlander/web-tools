@@ -1,3 +1,7 @@
+---
+class: convention
+---
+
 # Conversation
 
 Claude, Codex and Gemini sessions should each follow these conventions.
@@ -11,7 +15,7 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - the closing state.
 
 * **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
-  - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only confirmation. Name the next step on the 🟢 line. When the next step is to merge, lead **Ready to merge:** instead.
+  - 🟢 **Ready to continue:** The session has a path to proceed and needs only confirmation. Name the next step on the 🟢 line. For a [reserved merge](https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#reserved-decisions), lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
   - 🟡 **Pending:** Waiting on an action or dependency, such as a running check or another session's report.
   - ⚖️ **Choice needed:** Use ⚖️ only for competing proposals. Give the question, then `Recommended: <answer>, because <reason>.`
@@ -45,7 +49,7 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - **Making a link:** Run [`python/cite.py`](https://github.com/mehrlander/web-tools/blob/main/python/cite.py) `<kind> <id>` from a web-tools checkout. [`cite-kinds.csv`](https://github.com/mehrlander/web-tools/blob/main/skills/default/cite-kinds.csv) lists each kind the script covers and holds its URL template.
   - Reserve `file:line` for grep and debugging.
 
-* **Walkthrough.** When a reply changes or shows a page or Markdown document, include one 👁️‍🗨️ look link stepping through each in discussion order (see [look-markers](https://github.com/mehrlander/web-tools/blob/main/skills/look-markers/SKILL.md#where-it-works)).
+* **Walkthrough.** When a reply changes or shows a page or Markdown document, include one 👁️‍🗨️ look link stepping through each in discussion order (see [pages that can show a walkthrough](https://github.com/mehrlander/web-tools/blob/main/skills/showing/walkthrough.md#pages-that-can-show-a-walkthrough)).
 
 ## A reply that changed files
 
@@ -90,7 +94,7 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 ## Displaying content
 
-* **A look link 👁️‍🗨️.** A look link opens a page with one element highlighted and a note on what to see or do there, or steps through several. The [`look-markers`](https://github.com/mehrlander/web-tools/blob/main/skills/look-markers/SKILL.md) skill says how to make one.
+* **A look link 👁️‍🗨️.** A look link opens a page with one element highlighted and a note on what to see or do there, or steps through several. The [`showing`](https://github.com/mehrlander/web-tools/blob/main/skills/showing/SKILL.md) skill says how to make and test one.
 
 * **Content in the link.** A `#gz=` link carries its content gzipped and base64url-encoded in the address, so it needs no commit or GitHub token; a link's length caps the content. `toss-render.html#gz=` renders a page carried this way. The Web Tools app's `#gz=` carries text files; in web-tools, `npm run -s stage-link -- <file>` prints one that opens the file with a Copy button. For a result that keeps source data in the browser, `npm run -s reception-link -- <fn.js> --note "<what is wanted>"` in web-tools prints a link that runs `<fn.js>` on what the reader pastes.
 

@@ -5,7 +5,7 @@
     python3 python/scheduled-tasks.py --dry-run          # run every stage, write nothing
     python3 python/scheduled-tasks.py --task statutes-rcw --force    # past the gate's schedule
     python3 python/scheduled-tasks.py --dry-run \\
-        --local mehrlander/web-tools-private=../web-tools-private --local mehrlander/home=../home
+        --local mehrlander/web-tools-private=../web-tools-private --local mehrlander/budget-drs=../budget-drs
 
 THE REGISTRY is web-tools-private's data/design/scheduled-tasks.csv, one row per
 task the estate runs on a schedule, and data/design/scheduled-task-stages.csv, each
@@ -129,7 +129,12 @@ class Files:
         return self._api("GET", url, self.read_token, accept="application/vnd.github.raw").decode("utf-8")
 
     def read_with_sha(self, repo, path):
-        """(text, sha) at main, or (None, None) when the file does not exist."""
+        """(text, sha) at main, or (None, None) when the file does not exist.
+
+        The contents API leaves `content` empty for a file over 1 MB, and the
+        caller writes back what it read, so the text is held to the size the
+        same answer names: a short one is read again as the blob, whose limit is
+        100 MB, and a blob that is short too stops the run."""
         url = f"https://api.github.com/repos/{repo}/contents/{path}?ref=main"
         try:
             meta = json.loads(self._api("GET", url, self.read_token))
@@ -137,7 +142,13 @@ class Files:
             if e.code == 404:
                 return None, None
             raise
-        return base64.b64decode(meta["content"]).decode("utf-8"), meta["sha"]
+        raw = base64.b64decode(meta.get("content") or "")
+        if len(raw) != meta["size"]:
+            raw = self._api("GET", f"https://api.github.com/repos/{repo}/git/blobs/{meta['sha']}",
+                            self.read_token, accept="application/vnd.github.raw")
+            if len(raw) != meta["size"]:
+                raise RuntimeError(f"{path}: read {len(raw)} of {meta['size']} bytes, so nothing is written back")
+        return raw.decode("utf-8"), meta["sha"]
 
     def write(self, repo, path, text, sha, message):
         url = f"https://api.github.com/repos/{repo}/contents/{path}"
@@ -171,7 +182,7 @@ def inputs_of(row):
     for pair in filter(None, (p.strip() for p in (row.get("with") or "").split(";"))):
         name, eq, value = pair.partition("=")
         if not eq or not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
-            raise ValueError(f"`with` pair {pair!r} is not name=value")
+            raise ValueError("a `with` pair is not name=value")
         out[name] = value
     return out
 
@@ -193,8 +204,7 @@ class Cron:
     def __init__(self, expr):
         parts = (expr or "").split()
         if len(parts) != 5:
-            raise ValueError(f"schedule {expr!r} is not five cron fields")
-        self.expr = expr
+            raise ValueError("schedule is not five cron fields")
         self.sets = [self._field(p, lo, hi) for p, (lo, hi) in zip(parts, CRON_FIELDS)]
         self.sets[4] = {d % 7 for d in self.sets[4]}
         self.any_day, self.any_weekday = parts[2] == "*", parts[4] == "*"
@@ -205,11 +215,11 @@ class Cron:
         for part in text.split(","):
             m = re.fullmatch(r"(\*|\d+)(?:-(\d+))?(?:/(\d+))?", part)
             if not m:
-                raise ValueError(f"cron field {text!r}")
+                raise ValueError("schedule has a cron field that does not parse")
             a = lo if m.group(1) == "*" else int(m.group(1))
             b = int(m.group(2)) if m.group(2) else (hi if m.group(1) == "*" or m.group(3) else a)
             if not (lo <= a <= b <= hi):
-                raise ValueError(f"cron field {text!r} is out of range")
+                raise ValueError("schedule has a cron field out of range")
             out.update(range(a, b + 1, int(m.group(3) or 1)))
         return out
 
@@ -234,7 +244,7 @@ class Cron:
                 if ms:
                     return t.replace(minute=max(ms))
                 t = t.replace(minute=0) - dt.timedelta(minutes=1)
-        raise ValueError(f"schedule {self.expr!r} never fires")
+        raise ValueError("schedule never fires")
 
     def next(self, now):
         """The first firing after now."""
@@ -249,7 +259,7 @@ class Cron:
                 if ms:
                     return t.replace(minute=min(ms))
                 t = t.replace(minute=0) + dt.timedelta(hours=1)
-        raise ValueError(f"schedule {self.expr!r} never fires")
+        raise ValueError("schedule never fires")
 
 
 def stamp(t):
@@ -272,7 +282,7 @@ class Actions:
     def last_run(self, repo, path):
         if self.fixture:
             return parse_time(self.data.get("runs", {}).get(f"{repo}:{path}"))
-        url = f"https://api.github.com/repos/{repo}/actions/workflows/{Path(path).name}/runs?per_page=1"
+        url = f"https://api.github.com/repos/{repo}/actions/workflows/{Path(path).name}/runs?branch=main&per_page=1"
         runs = json.loads(self.files._api("GET", url, self.token)).get("workflow_runs") or []
         return parse_time(runs[0]["created_at"]) if runs else None
 
@@ -300,7 +310,7 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 class ContentText(HTMLParser):
     """The text of the element whose class names `main-page-content`, a line
     per block, without scripts or styles: the same element the Law view's
-    trimmed copies keep (home data/source/2026-10-09-pension-statutes)."""
+    trimmed copies keep (budget-drs data/source/2026-10-09-pension-statutes)."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.depth = 0          # > 0 inside the content element
@@ -364,7 +374,10 @@ class StatutesRcw:
         rows = csv.DictReader(io.StringIO(self.files.read(self.row["watches"])))
         found = sorted({s for r in rows for s in SECTION.findall(r.get("statutes", ""))},
                        key=lambda s: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", s)])
-        return found[: int(self.row["budget"] or len(found))]
+        budget = int(self.row["budget"] or len(found))
+        if len(found) > budget:
+            log(f"{self.row['id']}: checks {budget} of {len(found)}; the row's budget leaves out the rest")
+        return found[:budget]
 
     def fetch(self, sec):
         if self.pages:
@@ -388,7 +401,10 @@ class StatutesRcw:
                 text = content_text(self.fetch(sec))
                 if not text:
                     raise ValueError("no main-page-content element")
-            except Exception:
+            except Exception as e:
+                if not outcomes["failed"]:          # the first is enough to tell a refusal from a new page shape
+                    log(f"{self.row['id']}: first failure: {type(e).__name__}"
+                        + (f" {e.code}" if isinstance(e, urllib.error.HTTPError) else ""))
                 outcomes["failed"] += 1
                 continue
             fp = "sha256:" + hashlib.sha256(text.encode()).hexdigest()[:16]
@@ -473,7 +489,10 @@ def main(argv=None):
     for r in rows:
         try:
             cron = Cron(r["schedule"])
+            fires = cron.prev(now), cron.next(now)   # a schedule such as 31 February never does
             inputs_of(r)
+            if r["status"] not in ("on", "dry", "off"):
+                raise ValueError("status is not on, dry or off")
         except ValueError as e:
             problems.append(f"{r['id']}: {e}")
             continue
@@ -487,9 +506,9 @@ def main(argv=None):
                 problems.append(f"{r['id']}: the registry declares stages {declared}, the code runs {impl.STAGES}")
                 continue
         elif not entry_parts(r)[0]:
-            problems.append(f"{r['id']}: entry {r['entry']!r} is not owner/repo@ref:path")
+            problems.append(f"{r['id']}: entry is not owner/repo@ref:path")
             continue
-        ready.append((r, cron))
+        ready.append((r, fires))
 
     if a.state_file:
         p = Path(a.state_file)
@@ -500,14 +519,13 @@ def main(argv=None):
     state = state or {"tasks": {}, "runs": []}
 
     wrote, notes_out, summary = False, [], []
-    for r, cron in ready:
+    for r, (fired, nxt) in ready:
         tid, status = r["id"], r["status"]
         dry = a.dry_run or status == "dry"
         # Stage 0, the gate: off, or not fired since the last run.
         if status == "off":
             log(f"{tid}: off")
             continue
-        fired, nxt = cron.prev(now), cron.next(now)
         if not here(r):
             repo, path = entry_parts(r)
             try:
@@ -519,8 +537,9 @@ def main(argv=None):
                     log(f"{tid}: due (fired {stamp(fired)}); dry, not dispatched")
                     continue
                 actions.dispatch(repo, path, inputs_of(r))
-            except urllib.error.HTTPError as e:     # a workflow not on main is a 404
-                problems.append(f"{tid}: GitHub answered {e.code} for {Path(path).name}")
+            except OSError as e:     # a workflow not on main is a 404; a dropped connection has no code
+                said = f"answered {e.code}" if isinstance(e, urllib.error.HTTPError) else f"did not answer ({type(e).__name__})"
+                problems.append(f"{tid}: GitHub {said} for {Path(path).name}")
                 continue
             log(f"{tid}: due (fired {stamp(fired)}); dispatched {Path(path).name}")
             continue
@@ -539,7 +558,11 @@ def main(argv=None):
         log(f"{tid}: due; probe {reached['probe']}, classify {reached['classify']}, report {reached['report']} "
             f"({counts}); outcome {outcome}; next {stamp(nxt)}" + ("; dry, nothing written" if dry else ""))
         summary.append(f"{tid} {outcome}")
+        if all_failed:
+            problems.append(f"{tid}: every target failed")
         if dry:
+            if outcomes["baseline"] and not st:
+                log(f"{tid}: nothing to compare with: dry keeps no fingerprint")
             continue
         state["tasks"][tid] = {"last_run": now.isoformat(timespec="seconds"), "outcome": outcome,
                                "next_at": stamp(nxt), "failures": failures,
@@ -553,12 +576,8 @@ def main(argv=None):
                               "author": f"scheduled/{tid}", **n})
         wrote = True
 
-    if wrote:
-        text = json.dumps(state, indent=1, ensure_ascii=False) + "\n"
-        if a.state_file:
-            Path(a.state_file).write_text(text, encoding="utf-8")
-        else:
-            files.write(STORE, STATE_JSON, text, state_sha, "scheduled-tasks: " + "; ".join(summary) + VIA)
+    # The findings go first: a state saved ahead of a finding that then failed
+    # to file would show the next run an unchanged page, and lose it.
     if notes_out:
         lines = "".join(json.dumps(n, ensure_ascii=False) + "\n" for n in notes_out)
         if a.notes_file:
@@ -575,6 +594,12 @@ def main(argv=None):
                     if e.code not in (409, 422) or attempt == 2:
                         raise
         log(f"filed {len(notes_out)} finding(s) as notes")
+    if wrote:
+        text = json.dumps(state, indent=1, ensure_ascii=False) + "\n"
+        if a.state_file:
+            Path(a.state_file).write_text(text, encoding="utf-8")
+        else:
+            files.write(STORE, STATE_JSON, text, state_sha, "scheduled-tasks: " + "; ".join(summary) + VIA)
     for msg in problems:
         print("FAIL " + msg, file=sys.stderr, flush=True)
     return 1 if problems else 0

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { py } from './python.mjs';
-import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
+import { GIT_ENV, gitWith, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/session-detail-caption.py');
 const HOOKS_JSON = JSON.parse(
@@ -133,6 +133,7 @@ const held = (file = 'docs/a.md', more = {}) => ({ status: 'held', draft: 1, ses
   created: T0, summary: 'S', edits: [{ from: 'a', to: 'b' }, { from: 'c', to: 'd' }], ...more });
 const prop = (n, more = {}) => ({ schema: 'proposition/1', n, title: 'Title ' + n, why: 'W', pairs: [], status: 'open', created: T0, updated: T0,
   sessions: ['f701fa79'], documents: [held()], ...more });
+const data = (program, status = 'open') => JSON.stringify({ id: 'x-aaaaaa', title: 'X: y', status, program }, null, 2);
 const inquiry = (program, status = 'open') => `---\nid: x-aaaaaa\ntitle: "X: y"\nprogram: ${program}\nstatus: ${status}\n---\n\n# X\n\nprogram: other\n`;
 // The scratch archive as a repository whose origin/main holds what land() puts.
 function landing(s) {
@@ -198,15 +199,18 @@ test('a session holding a role is counted by the role, a program with its open i
     land({ 'propositions/1.json': prop(1), 'propositions/2.json': prop(2, { role: 'testing', documents: other }), 'propositions/3.json': prop(3, { role: 'testing' }),
       'propositions/4.json': prop(4, { role: 'bach', documents: other }), 'propositions/5.json': prop(5, { role: 'testing-more' }),
       'inquiries/a.md': inquiry('testing'), 'inquiries/b.md': inquiry('testing', 'closed'), 'inquiries/c.md': inquiry('testing-more'), 'inquiries/d.md': inquiry('bach'),
-      'inquiries/README.md': 'program: testing\n' });
+      'inquiries/README.md': 'program: testing\n',
+      // As data: one open, one that is the Markdown record above, one closed whose Markdown twin says open, and one broken.
+      'inquiries/a.json': data('testing'), 'inquiries/e.json': data('testing'), 'inquiries/f.json': data('testing', 'closed'),
+      'inquiries/f.md': inquiry('testing'), 'inquiries/g.json': '{\n  "program": "testing",\n' });
     const program = as('01Abc');
-    assert.deepEqual(counts(program), [ROLE(2, 'testing'), INQ(1, 'testing')], 'whoever wrote them; the session\'s own without the role are not counted');
+    assert.deepEqual(counts(program), [ROLE(2, 'testing'), INQ(2, 'testing')], 'whoever wrote them; the session\'s own without the role are not counted');
     assert.ok(program.endsWith(' [🛡️](' + APP + '?view=program&program=testing)'), program);
     const cast = as('01Cast');
     assert.deepEqual(counts(cast), [ROLE(1, 'bach')], 'the cast has no inquiries of its own');
     assert.ok(cast.endsWith(' ' + MARK), 'and closes on the Sessions program');
     assert.deepEqual(counts(as('01Nobody')), [MINE(3)], 'no role: by the session');
-    land({ 'propositions/2.json': null, 'propositions/3.json': null, 'inquiries/a.md': null });
+    land({ 'propositions/2.json': null, 'propositions/3.json': null, 'inquiries/a.md': null, 'inquiries/a.json': null, 'inquiries/e.json': null });
     assert.deepEqual(counts(as('01Abc')), [], 'zeros are left off');
   } finally { s.done(); }
 });
@@ -527,6 +531,25 @@ test('a program\'s standing session closes on its program\'s emoji, linking its 
   } finally { s.done(); }
 });
 
+test('a session holding a cast role closes on the role\'s emoji, linking the role\'s page', () => {
+  const s = scratch();
+  try {
+    const declared = path.join(s.dir, 'declared.json');
+    writeFileSync(declared, JSON.stringify({ programs: [SESSIONS, { name: 'testing', emoji: '🛡️', session: 'session_01Abc' }],
+      standing: [{ name: 'ranganathan', emoji: '📇', session: 'session_01Cast', page: 'personas/ranganathan/role.md' },
+        { name: 'shortcuts', emoji: '📲', session: 'session_01Subject', page: 'programs/domain/subject-sessions.md' },
+        { name: 'bach', emoji: '🎼', session: 'session_01Bare' },
+        { name: 'both', emoji: '🎭', session: 'session_01Abc', page: 'personas/both/role.md' }] }));
+    const as = (remote) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
+      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: declared }))
+      .hookSpecificOutput.additionalContext.split('\n')[0];
+    assert.ok(as('cse_01Cast').endsWith(' [📇](https://mehrlander.github.io/web-tools/app/?view=personas&persona=ranganathan)'), 'a cabinet member closes on its persona');
+    assert.ok(as('cse_01Subject').endsWith(' [📲](https://mehrlander.github.io/web-tools/app/?view=program&program=domain)'), 'a role page in a program\'s folder closes on that program');
+    assert.ok(as('cse_01Bare').endsWith(` ${MARK}`), 'a role with no page closes on the Sessions program');
+    assert.ok(as('cse_01Abc').endsWith(' [🛡️](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), 'a program session keeps its program');
+  } finally { s.done(); }
+});
+
 for (const [folder, schema] of [['doc-releases', 'doc-release/1'], ['doc-holds', 'doc-hold/1']])
 test(`a decision on a hold in archive/${folder} is named at the next prompt`, () => {
   const s = scratch();
@@ -544,7 +567,61 @@ test(`a decision on a hold in archive/${folder} is named at the next prompt`, ()
     writeFileSync(held + '.decisions.jsonl', JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
     land();
     const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
-    assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
+    assert.match(second, /Your propositions changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-hold\.py decisions <id>\./);
+  } finally { s.done(); }
+});
+
+const spoken = (out) => JSON.parse(out).hookSpecificOutput.additionalContext;
+const row = (at, more = {}) => JSON.stringify({ answer: 'yes', at, ...more }) + '\n';
+
+test('a call filed and answered between two prompts is named, and a session is not told of its own decision', () => {
+  const s = scratch();
+  try {
+    const { land } = landing(s), at = (n) => ({ SESSION_CAPTION_NOW: String(NOW / 1000 + n * 3600) }), entries = [typed('one'), reply(50_000)];
+    const when = (h) => new Date(NOW + h * HOUR).toISOString();
+    land({ 'propositions/ids.json': {}, 'propositions/9.decisions.jsonl': row(when(-3)) + row(when(-2)) });
+    s.run(entries, { prompt: 'p0' }, at(0));
+    // The session's first call, and its first wording in a proposition with old decisions.
+    land({ 'user-calls/f701fa79-first.json': {}, 'user-calls/f701fa79-first.answers.jsonl': row(when(0.5)), 'propositions/ids.json': { 'f701fa79-x': 9 } });
+    const second = spoken(s.run(entries, { prompt: 'p1' }, at(1)));
+    assert.match(second, /Your user calls changed since the last prompt: f701fa79-first \(1 new answer\)\./);
+    assert.doesNotMatch(second, /propositions changed/, 'nor of decisions older than its part in one');
+    assert.doesNotMatch(spoken(s.run(entries, { prompt: 'p2' }, at(2))), /changed since/, 'each is said once');
+    // Its own decision under a grant is no news; the owner's beside it is.
+    const old = row(when(-3)) + row(when(-2));
+    land({ 'propositions/9.decisions.jsonl': old + row(when(2.2), { by: 'claude:f701fa79' }) });
+    assert.doesNotMatch(spoken(s.run(entries, { prompt: 'p3' }, at(3))), /changed since/);
+    land({ 'propositions/9.decisions.jsonl': old + row(when(2.2), { by: 'claude:f701fa79' }) + row(when(3.5), { by: 'owner' }) });
+    assert.match(spoken(s.run(entries, { prompt: 'p4' }, at(4))), /Your propositions changed since the last prompt: 9 \(1 new decision\)\./);
+  } finally { s.done(); }
+});
+
+test('answers git could not read are told once they are read, and known ones never as new', () => {
+  const s = scratch();
+  try {
+    const { land } = landing(s), entries = [typed('one'), reply(50_000)], call = 'user-calls/f701fa79-a';
+    land({ [call + '.json']: {}, [call + '.answers.jsonl']: row(ago(HOUR)) });
+    s.run(entries, { prompt: 'p0' });
+    const down = { PATH: gitWith('case " $* " in *" cat-file "*) exit 128;; esac').PATH };
+    assert.doesNotMatch(spoken(s.run(entries, { prompt: 'p1' }, down)), /changed since/);
+    assert.doesNotMatch(spoken(s.run(entries, { prompt: 'p2' })), /changed since/, 'the answer it knew is not given as new');
+    land({ [call + '.answers.jsonl']: row(ago(HOUR)) + row(SUBMIT) });
+    s.run(entries, { prompt: 'p3' }, down);
+    assert.match(spoken(s.run(entries, { prompt: 'p4' })), /f701fa79-a \(1 new answer\)/);
+  } finally { s.done(); }
+});
+
+test('where git cannot count what waits, the line says so in place of leaving the mark off', () => {
+  const s = scratch();
+  try {
+    landing(s).land({});
+    const entries = [typed('one'), reply(50_000)];
+    const none = s.run(entries, { prompt: 'p0' });
+    assert.doesNotMatch(none, /🗳️/, 'nothing waits, so no mark');
+    const down = { PATH: gitWith('case " $* " in *" grep "*) exit 128;; esac').PATH };
+    assert.ok(caption(s.run(entries, { prompt: 'p1' }, down)).endsWith(' ' + MINE('?')));
+    assert.equal(s.run(entries, { hook_event_name: 'PostToolUse', tool_name: 'Bash' }, down), '', 'and a Bash call says nothing of it');
+    assert.doesNotMatch(s.run(entries, { prompt: 'p2' }), /🗳️/);
   } finally { s.done(); }
 });
 
@@ -575,6 +652,11 @@ m.fetch_bound(lambda *a: subprocess.run(["git", "-C", args["at"], *a], capture_o
   assert.equal(git('rev-parse', 'origin/main'), repo.git('rev-parse', 'main'));
   assert.ok(git('merge-base', 'HEAD', 'origin/main'), 'the checkout\'s own commit still has its place on main');
   assert.throws(() => git('cat-file', '-e', repo.git('rev-parse', 'side~250')), 'the side\'s oldest commits did not come');
+  // A deeper read of main that the checkout's own history no longer meets.
+  git('checkout', '-q', '--orphan', 'apart'); git('commit', '-q', '-m', 'apart');
+  git('fetch', '-q', '--depth=260', 'origin', 'main');
+  assert.ok(Number(git('rev-list', '--count', 'HEAD..origin/main')) > 200, 'main holds more than the margin');
+  assert.deepEqual(bound(), ['--depth=200'], 'commits that share nothing with main are not counted as behind it');
   git('fetch', '-q', '--unshallow', 'origin');
   assert.deepEqual(bound(), [], 'a full checkout is not made shallow');
 });

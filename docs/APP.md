@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # The Web Tools app
 
 🔷 **Open it:** [Web Tools](https://mehrlander.github.io/web-tools/app/) (append `?repo=owner/repo` to open a repo)

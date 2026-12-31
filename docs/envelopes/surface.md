@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # The surface format
 
 A **surface** is a JSON file: a curated, annotated set of items presented for a reason at a moment. Files stay where they live (a repo, a URL, a local disk); the surface layers selection, arrangement, and commentary over them, and is archivable as a unit when its moment passes. The format originated in the Surfacer desktop app (the home repo, `projects/surfacer/`); this document is the written contract between every implementation.

@@ -66,7 +66,8 @@ test('a record says that a call it links could not be read', async () => {
 });
 test('a store that does not read is said above the list', async () => {
   const c = await view(new Error('GitHub Error 403'), [row('r1', ['z1'])]);
-  assert.match(c.err, /User calls could not be read: GitHub Error 403/);
+  assert.match(c.err, /open calls.*were not read/);
+  assert.match(c.errTip, /GitHub Error 403/, 'the reason');
 });
 test('a closed call is read when its card opens; one that does not read is counted, and asked for again', async () => {
   const files = { 'user-calls/c1.json': 500, 'user-calls/closed/c2.json': text.replace('c1', 'c2').replace('open', 'closed') };

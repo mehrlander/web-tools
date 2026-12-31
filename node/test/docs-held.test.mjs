@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const call = (id, file, extra = {}) => ({ id, kind: 'documentation', open: true, file, base: 'main',
   question: 'Apply edits to ' + file + '?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }], ...extra });
@@ -29,7 +30,8 @@ window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 const released = [], answered = [];
 window.cfgAnswer = (id) => answered.push(id);
-window.GH = class { static FRESH = {}; static ago = () => '25d ago'; async get(path) { if (path === 'state/activity.json') return { text: JSON.stringify({ repos: ACTIVITY }) }; throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
+const gh = fakeGH({ files: { 'me/store:.web-tools.json': {}, 'me/store:state/activity.json': { repos: ACTIVITY } }, answers: { 'compare/**': 404 } });
+window.GH = gh.GH;
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
 // Two matters: one covers c1 whole and c2's one edit, the other c4; the
 // rest name none.
@@ -78,12 +80,75 @@ test('the list opens grouped by matter: the title heads each group, its document
   assert.equal(data.matterEdits('forms-wording-aaaaaa', data.rows.find((r) => r.id === 'c1')).head, '', 'no head when the matter takes every edit: the numbered lines say so');
   assert.equal(data.matterEdits('skill-x-bbbbbb', data.rows.find((r) => r.id === 'c4')).head, '', 'nor over the whole release');
   assert.equal(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), null, 'the row is one line until its flair is tapped');
-  assert.equal(head.querySelector('[data-docs-matter-page]').dataset.titleTip, forms.why, 'the why is the title\'s tip');
+  assert.equal(head.querySelector('[data-docs-matter-peek]').dataset.titleTip, forms.why, 'the why is the title\'s tip');
+  assert.equal(head.querySelector('[data-docs-matter-peek] .ph-caret-down'), null, 'no expander caret on the title');
+  head.querySelector('[data-docs-matter-peek]').click();
+  await tick();
+  const peek = window.document.querySelector('[data-matter-peek-panel]');
+  assert.ok(peek && !peek.hidden, 'tapping the title opens the in-place peek panel');
+  assert.match(peek.textContent, /Forms wording/);
+  assert.match(peek.textContent, /The forms README and kinds page say the same thing two ways\./);
+  assert.ok(peek.querySelector('[data-matter-peek-open]'), 'peek panel offers Go to proposition');
+  assert.ok(peek.querySelector('[data-matter-peek-tab]'), 'peek panel offers New tab');
+  head.querySelector('[data-docs-matter-peek]').click();
+  await tick();
+  assert.ok(peek.hidden, 'tapping the title again closes the peek panel');
   el.querySelector('[data-docs-row="c1"] [data-docs-matter-flair]').click();
   await tick();
   assert.ok(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), 'the flair opens the edits its matter covers');
   data.editsOpen = '';
   assert.deepEqual(Array.from(data.groups[2].rows, (r) => r.id).sort(), ['c3', 'c5']);
+});
+
+test('a proposition uses its animal as the sole leading mark without n. prefix, shows summary and animal_name in peek, and keeps view=props in matterLink', async () => {
+  const prevList = window.Matters.list;
+  const prevApp = window.__app;
+  const prevHref = window.location.href;
+  const routed = [];
+  window.__app = {
+    linkRoute: (href) => ({ kind: 'app', here: true, href }),
+    openLinkRoute: (r) => routed.push(r.href),
+  };
+  window.history.replaceState(null, '', '/app/?view=props&use=gemini/props-peek-panel');
+  window.Matters.list = async () => [
+    {
+      schema: 'matter/1', id: '129', title: 'Peeves cleanup',
+      summary: 'Consolidate peeves into 28 single-word p: slugs across 4 areas.',
+      why: 'Replaces P## IDs, 22 merged_into rows and 7 guidance rows.',
+      status: 'open', created: '2026-12-30T00:00:00Z', updated: '2026-12-30T00:00:00Z',
+      releases: [{ id: 'c1', edits: [1] }], sessions: ['f4a498f9'],
+      proposition: { n: 129, animal: '🐆', animal_name: 'leopard' },
+    },
+  ];
+  try {
+    await data.readMatters(); await tick();
+    const g = data.groups.find((x) => x.matter === '129');
+    assert.equal(g.label, 'Peeves cleanup', 'label omits both animal emoji and n. prefix');
+    assert.match(g.mark, /🐆/, 'animal sits in mark slot');
+    const head = el.querySelector('[data-docs-matter="129"]');
+    assert.ok(head.querySelector('.ph-target') === null || getComputedStyle(head.querySelector('.ph-target')).display === 'none', 'target icon is hidden when animal mark renders');
+    const fallbackHead = data.groups.find((x) => !x.matter);
+    assert.equal(fallbackHead.mark || '', '', 'No proposition keeps empty mark so ph-target shows');
+    head.querySelector('[data-docs-matter-peek]').click();
+    await tick();
+    const peek = window.document.querySelector('[data-matter-peek-panel]');
+    assert.match(peek.textContent, /leopard/, 'peek panel shows animal_name');
+    assert.match(peek.textContent, /Consolidate peeves into 28 single-word p: slugs/, 'peek panel shows summary');
+    head.querySelector('[data-docs-matter-peek]').click();
+    await tick();
+    const ev = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, prevented: false, preventDefault() { this.prevented = true; } };
+    data.matterLink(ev, '129');
+    assert.equal(ev.prevented, true);
+    assert.match(routed[0], /view=props/);
+    assert.doesNotMatch(routed[0], /view=inquiries/);
+    assert.match(routed[0], /floor=matters/);
+    assert.match(routed[0], /floor\.matter=129/);
+  } finally {
+    window.Matters.list = prevList;
+    window.__app = prevApp;
+    window.history.replaceState(null, '', prevHref);
+    await data.readMatters(); await tick();
+  }
 });
 
 // A matter head's copy button: a plain-text reference to the matter's held
@@ -105,9 +170,12 @@ test('a matter\'s copy button copies its title, page and each held document, a n
       '- mehrlander/web-tools:docs/forms/kinds.md (new document) · c2 · page#c2',
     ]);
     const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
+    const peekBtn = head.querySelector('[data-docs-matter-peek]');
     const link = head.querySelector('[data-docs-matter-page]');
-    let followed = 0;
+    assert.ok(link && link.querySelector('.ph-cards-three'), 'the right-edge link wears ph-cards-three');
+    let followed = 0, peeked = 0;
     link.addEventListener('click', () => { followed++; });
+    peekBtn.addEventListener('click', () => { peeked++; });
     const btn = head.querySelector('[data-docs-matter-copy]');
     assert.ok(btn, 'the head has the button');
     assert.equal(btn.dataset.titleTip, 'Copy reference to these edits');
@@ -117,6 +185,7 @@ test('a matter\'s copy button copies its title, page and each held document, a n
     btn.click(); await tick();
     assert.deepEqual(copied, [data.matterReference(forms)], 'the reference is copied once');
     assert.equal(followed, 0, 'the matter link is not followed');
+    assert.equal(peeked, 0, 'the peek panel does not open on copy');
     assert.equal(data.copiedMatter, 'forms-wording-aaaaaa');
     assert.ok(head.querySelector('[data-docs-matter-copy] .ph-check'), 'the button shows it copied');
     assert.ok(el.querySelector('[data-docs-row="c1"]') && el.querySelector('[data-docs-row="c2"]'), 'the group stays open');
@@ -126,7 +195,7 @@ test('a matter\'s copy button copies its title, page and each held document, a n
 // Owner, 2026-12-22: "whether it's a net add or a net removal of content.
 // As a pill?"
 test('a matter head shows its net words over the edits it covers, a new document counted as added', async () => {
-  const c1 = CALLS.find((c) => c.id === 'c1'), c2 = CALLS.find((c) => c.id === 'c2'), was = [c1.edits, c2.edits];
+  const c1 = CALLS.find((c) => c.id === 'c1'), c2 = CALLS.find((c) => c.id === 'c2'), was = [c1.edits, c2.edits], origMatterNet = data.matterNet;
   c1.edits = [{ from: 'one two three four five', to: 'one two' }, { from: 'a', to: 'a b c d e f g h' }];
   c2.edits = [{ from: 'x', to: 'x y' }];
   try {
@@ -144,7 +213,20 @@ test('a matter head shows its net words over the edits it covers, a new document
     // Owner, 2026-12-22: the rows below show how many there are.
     const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
     assert.ok(![...head.querySelectorAll('span')].some((s) => /^\d+$/.test(s.textContent.trim())), 'no count on the head');
-  } finally { [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
+    // Owner, 2026-12-29: the copy button follows the net pill;
+    // owner, 2026-12-30: the cards link follows the copy button at the far right.
+    const copyBtn = head.querySelector('[data-docs-matter-copy]');
+    const cardsLink = head.querySelector('[data-docs-matter-page]');
+    assert.ok(pill.compareDocumentPosition(copyBtn) & 4, 'copy button follows the net pill');
+    assert.ok(copyBtn.compareDocumentPosition(cardsLink) & 4, 'cards link follows the copy button');
+    // own way: right-edge flex alignment is expressed only through ml-auto
+    assert.ok(!copyBtn.classList.contains('ml-auto'), 'net pill pushes the pair right when shown');
+    data.matterNet = () => null;
+    data.matters = [...MATTERS]; await tick();
+    const copyAlone = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"] [data-docs-matter-copy]');
+    // own way: right-edge flex alignment is expressed only through ml-auto
+    assert.ok(copyAlone.classList.contains('ml-auto'), 'copy button aligns right when no net pill shows');
+  } finally { data.matterNet = origMatterNet; [c1.edits, c2.edits] = was; delete c2.new; delete c2.content; data.matters = [...MATTERS]; await tick(); }
 });
 
 test('a tap anywhere on a row selects it; its controls keep their own tap, and a modified click on the name is left to the link', async () => {
@@ -254,7 +336,9 @@ test('by branch, one group per repo@branch, largest first, the sort kept inside,
   assert.equal(data.groups.find((g) => g.label === 'some-feature').pr?.number, 30, 'the branch\'s own pull request');
   data.sort = 'small';
   await tick();
-  assert.deepEqual(Array.from(data.groups[0].rows, (r) => r.id), ['c2', 'c7', 'c6'], 'smallest change first within the group');
+  const sized = data.groups.map((g) => g.rows.reduce((n, r) => n + data.sizeOf(r), 0));
+  assert.deepEqual([...sized], [...sized].sort((a, b) => (a === b ? 0 : a - b)), 'lightest group first');
+  assert.deepEqual(Array.from(data.groups.find((g) => g.label === 'docs-old-topic').rows, (r) => r.id), ['c2', 'c7', 'c6'], 'smallest change first within the group');
   data.sort = 'new';
   await tick();
 });
@@ -500,21 +584,21 @@ test('Newest first is the order a reader sees: a marked row leads, then the late
 });
 
 test('a file the row\'s own branch adds is not called ahead of main, nor is one whose branch could not be read, until a refresh asks again', async () => {
-  const c4 = CALLS.find((c) => c.id === 'c4'), was = c4.edits, get = window.GH.prototype.get, req = window.GH.prototype.req;
+  const c4 = CALLS.find((c) => c.id === 'c4'), was = c4.edits;
   c4.edits = [{ from: 'a', to: 'see [the new page](../new.md)' }];
-  let asked = 0, answer = async () => { throw Object.assign(new Error('500'), { status: 500 }); };
-  window.GH.prototype.get = async function (path) { return path === 'state/docs.json' ? { text: JSON.stringify({ repos: { 'mehrlander/web-tools': { dirs: { 'skills/x': { 'SKILL.md': [5, 's'] } } } } }) } : get.call(this, path); };
-  window.GH.prototype.req = async function (path) { if (!path.startsWith('compare/')) throw new Error('no'); asked++; return answer(); };
+  let asked = 0, answer = 500;
+  gh.files['me/store:state/docs.json'] = { repos: { 'mehrlander/web-tools': { dirs: { 'skills/x': { 'SKILL.md': [5, 's'] } } } } };
+  gh.answers['compare/**'] = () => { asked++; return answer; };
   const flags = () => data.heldRows.find((x) => x.id === 'c4').flags.length;
   try {
     await data.load(true);
     await until(() => /which files a branch adds/.test(data.leftOut), 'the failure to be said');
     assert.deepEqual([flags(), asked], [0, 1]);
-    answer = async () => ({ files: [] });
+    answer = { files: [] };
     await data.load(true);
     await until(() => flags() === 1, 'the flag, once the branch is known to lack it');
     assert.equal(asked, 2);
-  } finally { c4.edits = was; Object.assign(window.GH.prototype, { get, req }); await data.load(true); }
+  } finally { c4.edits = was; delete gh.files['me/store:state/docs.json']; gh.answers['compare/**'] = 404; await data.load(true); }
 });
 
 test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
@@ -528,7 +612,7 @@ test('a held row carries its program mark, the empty mark without one, and no ru
   assert.match(row.innerHTML, /ph-circle-dashed/, 'no program reads as the empty mark');
   for (const r of el.querySelectorAll('[data-docs-row]')) assert.doesNotMatch(r.textContent, /\b\d+\s?(d|w|mo|days?|weeks?)\b|2026-/, 'the filing age leaves the row');
   for (const v of el.querySelectorAll('[data-docs-verdict]')) assert.equal(v.textContent.trim(), '', 'the critic shows its icon alone');
-  assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+d ago$/, 'the filing date leads the critic mark\'s tip');
+  assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+(d|w|mo|y) ago$/, 'the filing date leads the critic mark\'s tip');
   delete CALLS[0].review;
   data.progs = { content: { name: 'content', label: 'Content', icon: 'ph-pen' } };
   assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
@@ -576,24 +660,14 @@ test('readLanded() flushes landed in batches while keeping results and cache int
     edits: [{ from: `old-${i}`, to: `new-${i}` }],
   }));
   const origCalls = data.calls;
-  const origGH = window.GH;
-  const texts = Object.fromEntries(extra.map((_, i) => [`docs/batch-${i}.md`, `before old-${i} after`]));
-  window.GH = class {
-    static FRESH = {};
-    static ago = () => '25d ago';
-    async get(p) {
-      if (p === 'state/docs.json') return { text: JSON.stringify(INDEX) };
-      if (Object.prototype.hasOwnProperty.call(texts, p)) return { text: texts[p] };
-      throw Object.assign(new Error('no'), { status: 404 });
-    }
-    async req() { throw new Error('no'); }
-  };
-  let INDEX, landedUpdates = 0;
+  const text = (i, t) => { gh.files[`mehrlander/web-tools:docs/batch-${i}.md`] = `before ${t}-${i} after`; };
+  extra.forEach((_, i) => text(i, 'old'));
+  let landedUpdates = 0;
   const stopLanded = Alpine.watch(() => data.landed, () => { landedUpdates++; });
   try {
     data.calls = extra;
     data.landed = {};
-    INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
+    gh.files['me/store:state/docs.json'] = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
     await data.readDocIndex(true);
     window.localStorage.removeItem('web-tools:docs-held:landed');
     // Reset update counters after clearing.
@@ -606,7 +680,7 @@ test('readLanded() flushes landed in batches while keeping results and cache int
     assert.equal(landedUpdates, 0, 'unlanded edits left landed untouched');
 
     // Now simulate all 6 edits already landed on main.
-    for (let i = 0; i < 6; i++) texts[`docs/batch-${i}.md`] = `before new-${i} after`;
+    for (let i = 0; i < 6; i++) text(i, 'new');
     landedUpdates = 0;
     await data.readLanded(true);
     await tick(1);
@@ -621,7 +695,7 @@ test('readLanded() flushes landed in batches while keeping results and cache int
   } finally {
     stopLanded();
     data.calls = origCalls;
-    window.GH = origGH;
+    for (const k of Object.keys(gh.files)) if (/docs\/batch-|docs\.json/.test(k)) delete gh.files[k];
     await data.load(true);
   }
 });

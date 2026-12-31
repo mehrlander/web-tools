@@ -1,0 +1,49 @@
+key,when,text
+store_is_root,"any command whose --store is a whole checkout, refused",--store {store} is the checkout root; pass its doc-holds or doc-releases folder
+store_undeclared,"any command where no checkout nearby declares a store, refused","no checkout declares a store (.web-tools.json ""doc-holds"", ""doc-releases"" or ""user-calls""); pass --store"
+store_broken,"a write to a store where a file on main is not valid JSON, refused",nothing written: put {files} on main right first
+store_converted,"a write that began before the store was converted to propositions, refused",the store was converted to propositions while this ran; run the command again
+store_old,"hold in a converted store, on a record not converted yet, refused",{record} is still in the old store; run convert-propositions.py again first
+documents_several,"an id that names several held documents, refused; the documents follow, one a line",{id} names {n} documents; name one:
+propositions_split,"an old id whose edits went to several propositions, refused",{id} was split among propositions {numbers}; name one
+draft_misnamed,"draft with a session or a slug hold would not take, refused; {flag} is session or slug",{faults}. Name it with --{flag}: hold takes no other form
+branch_behind,"draft or review of a document its base changed since the branch was cut, refused","{path} changed on {ref} since this branch was cut, and this copy does not have the change, so the draft would put the older wording back. Merge {ref} into the branch first"
+draft_in_parts,"draft or review of a change no list of edits can carry, refused",the changes to this document cannot be written as edits that apply would put back. Draft it in parts
+draft_name_taken,"review that would commit a draft under the name of another document's, refused","the name {id} is taken by a draft of {file}; give this one another `slug`, with draft --slug or in the draft file"
+draft_lacks_runs,"review of a draft whose committed copy has more critic runs, refused",{draft} holds {there} run(s) and this draft held {here}; run pull {id} and record the run again
+draft_lacks_words,"review of a draft whose committed copy has words this one lacks, refused; {missing} names them","{draft} holds what this draft lacks ({missing}); pull {id} into another file with -o, and record this again there"
+pull_would_lose,"pull onto a file holding what the committed draft lacks, refused; {missing} names it","{file} holds what the committed draft lacks ({missing}), so it was not written over; pull into another file with -o"
+report_kept,"review that failed with its report on standard input, after the reason",The critic's report is kept in {file}; record it with: doc-hold.py review {draft} {document} {file}
+critic_missing,"hold of a draft with no critic run, refused",run peeves-critic and record review DRAFT FILE REPORT before holding
+critic_unclear,"hold where the last critic run has no verdict and no note, refused","the latest peeves-critic report could not be read as a pass or a fail. Read it: where the critic passed the text, say so with review DRAFT --note TEXT, and otherwise record another run"
+critic_failed,"hold where the last critic run failed and has no note, refused","the latest peeves-critic run failed. Fix the trips and record a passing run, or say why the release stands as it is with review DRAFT --note TEXT"
+edits_unsaid,"hold of several edits, some with no line saying what they do, refused","say in one line what edit(s) {edits} each do, for the tooltip the owner reads on them: why DRAFT N ""<line>"" [N ""<line>"" ...]"
+text_held,"hold of an edit to text another hold edits, refused; {holds} pairs their edits","{holds} already holds {document} text this one edits; pass --replaces {ids}, carrying its other edits, or leave that text alone"
+text_held_beside,hold on a document other holds edit elsewhere,"note: also held on {path}, on other text: {ids}. Check that the wording agrees"
+hold_name_taken,"hold under a name that holds another document, refused","the name {id} is taken by {other}, on {file}. Give this draft another `slug`, with draft --slug or in the draft file; where the document moved, pass --replaces {other}"
+link_private,"hold that adds a link to a private repository, refused; {where} is the edits and {links} is links_added","{where}: {links}. Name the path in backticks, without a link"
+links_added,"the {links} of link_private, and a warning when apply adds one","adds {n} link(s) to a private repository, which web-tools' public-github-links test refuses"
+links_removed,a warning when apply removes a link to a private repository,"removes {n} link(s) to a private repository; in the commit that lands it, make the file's count in node/test/public-github-links.test.mjs match"
+propositions_several,"hold of a draft that names several propositions and not which edit goes to which, refused; {what} is the edits left over","{what} would go under several propositions ({propositions}); an edit belongs to one, so name one with --proposition, or list each edit's in the draft's `matters`"
+edits_shared,"hold of a draft that puts an edit under several propositions, refused","edit(s) {edits} fall under several propositions ({propositions}); an edit belongs to one, so name it with --proposition, or list each edit's in the draft's `matters`"
+proposition_holds,"hold under a proposition that holds the document already, refused","proposition {n} already holds {document} as {id}; pass --replaces {id}, carrying its other edits"
+role_on_hold,"hold --role without --new-proposition, refused","--role is a new proposition's, with --new-proposition; proposition role N NAME changes one already filed"
+role_on_frame,"proposition frame --role, refused",proposition frame takes no --role; proposition role N NAME sets it
+copy_revert,after a hold drafted from main,"If you are on a feature branch without Doc-branch-approved, revert your working copy now: git checkout -- {path}"
+animals_spent,a new proposition when every animal is taken,"Animal: none for proposition {n}, since every one is an open proposition's. Once some close: proposition animals"
+propositions_none,"propositions, where none is open",no open proposition; start one with hold --new-proposition TITLE --proposition-why WHY
+decision_missing,"apply of a hold nobody has decided, refused; {page} is its address in the Props view","{id} has no decision to apply. The owner decides it in the Props view ({page}), or a delegate decides it under a grant (doc-hold.py decide). When the owner approved it in chat, quote them: apply ID --owner-words TEXT --said WHERE_WHEN"
+owner_discarded,"apply of a hold whose every edit the owner discarded, refused",the owner discarded {id}; close it with: doc-hold.py close {id} discarded
+grant_discarded,"apply of a hold a delegate discarded under a grant, refused",{id} was {decision} under grant {grant}; close it with: doc-hold.py close {id} {decision}
+checkout_missing,"apply outside a checkout, refused","{id} is on {repo}, and {folder} is no checkout; name that repository's with --repo-dir"
+checkout_other,"apply in a checkout of another repository, refused","{id} is on {repo}, and {folder} is a checkout of {other}; name the right one with --repo-dir"
+document_in_the_way,"apply of a new document where a file stands, refused; {why} says main or no commit has that file","{path} is already there with other text, {why}, and {id} would replace it whole. Draft the change to it as edits, or move that file away first"
+entry_reworded,"apply of a list entry in the owner's own form, refused; the owner's text follows","the owner reworded entry {entry} in a form this cannot take apart, so nothing was written. Write it by hand:"
+version_raised,after apply raised the version of a document sessions work under,{path} is now version {version}. Commit {versions} with it.
+decision_unknown,"close with a word that is no decision, refused","{decision} is no decision a hold closes with; use released, applied or approved where the wording landed, else {others}"
+edits_undecided,"close of a hold as landed while the owner left an edit undecided, refused","the owner left edit(s) {edits} of {id} undecided, and closing it as {decision} would drop them. To keep them proposed, draft them again and hold with --replaces {id}; where they landed or are dropped, close it with --all"
+close_documents,"proposition close on one that still holds a document, refused",proposition {n} still holds {ids}; close those instead
+close_holds,the same refusal in the old store,proposition {n} still covers held {ids}; close those holds instead
+refit_elsewhere,close or refit with no checkout of the document beside the store,"note: no checkout of {repo} here, so {ids} on {path} were not checked against its new text. Beside one, run: doc-hold.py refit {id}"
+refit_lost,"close or refit, for a held edit whose text main no longer has","{id}: {edits} left as held: main no longer has the text, and the change could not be moved onto what it has. Redraft with hold --replaces {id}"
+refit_later,close as landed where main does not have the wording yet,"note: main does not read as {id} proposed. If its landing is still to reach main, run after it: doc-hold.py refit {held}"

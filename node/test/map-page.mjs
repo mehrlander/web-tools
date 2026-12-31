@@ -1,7 +1,7 @@
 // A page holding the Map over the shared fake GitHub, for a test of one tab.
 //
 //   const { window, gh, notes, refused, open } = await mapPage();
-//   const m = await open('zoning', { files: { 'me/repo:a.csv': 'x', 'b.json': 500 }, token: true });
+//   const m = await open('classes', { files: { 'me/repo:a.csv': 'x', 'b.json': 500 }, token: true });
 //   m.part   the tab's own component, null where the frame mounts one it does not own
 //   m.frame  the Map around it
 //   m.sees() what a reader can see        m.done() takes it down

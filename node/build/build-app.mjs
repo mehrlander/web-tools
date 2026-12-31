@@ -2,8 +2,8 @@
 // build-app.mjs — emit the APP's pre-build: the part of lib/ the Web Tools app
 // can reach, frozen into one self-booting artifact at dist/app.js.
 //
-//   node node/build/build-app.mjs            -> dist/app.js
-//   node node/build/build-app.mjs --check    -> exit 1 if dist/app.js is stale
+//   node node/build/build-app.mjs            -> dist/app.js and dist/app-later.js
+//   node node/build/build-app.mjs --check    -> exit 1 if either is stale
 //
 // The whole-library pre-build (build-lib.mjs, dist/web-tools.js) inlines every
 // lib/*.js and executes every component's registration at import. The app was
@@ -30,16 +30,17 @@
 // Deterministic (sorted cache, sorted boot, no stamp), held to lib/ by the
 // commit hook (.githooks/pre-commit) and by node/test/derived-artifacts.test.mjs.
 
-import { bundleText as sourceText, loaderText } from './bundle-text.mjs';
-import { registers, heldBack, manifest } from './registrations.mjs';
+import { readLf, bundleText as sourceText, loaderText } from './bundle-text.mjs';
+import { AHEAD, registers, heldBack, manifest } from './registrations.mjs';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const REPO = 'mehrlander/web-tools';
 const PAGE = 'app/index.html';
-const OUT = 'dist/app.js';
+const OUT = 'dist/app.js', LATER = 'dist/app-later.js';
 const libDir = path.join(repoRoot, 'lib');
 
 function walk(dir) {
@@ -77,10 +78,10 @@ function edges(src) {
 }
 
 // Seeds: the loader's own boot (gh-boot.js reads its BOOT manifest and the FAB
-// block), the six kits the whole-library boot puts ahead of the components
+// block), the kits the whole-library boot puts ahead of the components
 // because a component reads them at init, and the page itself.
-const pageSrc = readFileSync(path.join(repoRoot, PAGE), 'utf8').replace(/\r\n/g, '\n');
-const seeds = ['gh-boot.js', 'alpine-bundle.js', 'kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/programs.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js'];
+const pageSrc = readLf(path.join(repoRoot, PAGE));
+const seeds = ['gh-boot.js', 'alpine-bundle.js', ...AHEAD];
 const reached = new Set();
 const unknownNames = new Set();
 const queue = [...seeds];
@@ -110,6 +111,23 @@ while (queue.length) {
 const LAZY = new Set(['kits/annotate.js', 'kits/pdf.js', 'kits/pdf-tables.js', 'kits/dictate.js', 'kits/xlsx.js', 'kits/redact.js']);
 for (const p of LAZY) reached.delete(p);
 
+// FIRST: loaded by load() and not at start, but asked for by some view before it
+// shows its first content, so carried in dist/app.js beside what starts. The rest go
+// in dist/app-later.js, which the app fetches once a view shows, or when one of them
+// is asked for. A file missing here costs a wait for that second file and no more.
+// Read on 2026-12-30 from the app's views, each on a later visit; the times each
+// browser files (logs/load-timing) name app-later.js where a view waited for it.
+const FIRST = new Set([
+  'app-css-probe', 'call-answer', 'chat-archive', 'connection-index', 'dated-store', 'diagram', 'doc-authors', 'doc-releases', 'estate-branch-row',
+  'estate-branches', 'estate-rail', 'estate-sessions', 'estate-standing', 'estate-writes', 'fab-finds', 'fab-inspect', 'fab-links', 'fab-new',
+  'fab-notes', 'gz-payload', 'headlines', 'inquiry-records', 'io', 'limit-rates', 'linked-swiper', 'list-facets', 'lists', 'matters', 'md-doc', 'new-material',
+  'notes', 'page-reach', 'personas', 'pill-drag', 'program-list', 'program-measures', 'propositions', 'pulls', 'recent-renders', 'research-parts',
+  'row-menu', 'session-usage', 'shell-crawls', 'shell-intake', 'shell-swipe', 'src-doc', 'stage-errands', 'stage-handoff', 'swipe-deck',
+  'table-stats', 'title-tip', 'treemap', 'usage-chart', 'usage-readings', 'watch-feed', 'word-counts'
+].map((k) => `kits/${k}.js`));
+
+for (const p of FIRST) if (!reached.has(p)) throw new Error(`FIRST names ${p}, which the app does not reach`);
+
 const files = [...reached].sort();
 const components = files.filter(p => p.startsWith('alpineComponents/'));
 const skipped = allJs.filter(p => p !== 'gh-api.js' && !reached.has(p));
@@ -121,7 +139,7 @@ for (const rel of files) cache['lib/' + rel] = sourceText(path.join(libDir, rel)
 
 // Same boot order as the whole-library pre-build, over the reached set, less
 // the Map's and the floor panel's parts, which their host loads on first show.
-const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/programs.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js']
+const booted = [...AHEAD, ...components, 'alpine-bundle.js']
   .filter(p => reached.has(p));
 const reads = new Map(files.map(rel => [rel, registers(cache['lib/' + rel])]));
 const extraBoot = booted.filter(p => !reads.get(p).part);
@@ -146,28 +164,44 @@ const header = `// dist/app.js — the Web Tools app's pre-build: the part of li
 
 `;
 
-const out = buildKit.emit({ ghApiSrc, cache, repo: REPO, defaultRef: 'main', header, extraBoot, bare: true, defer });
-const outPath = path.join(repoRoot, OUT);
+const atStart = new Set([...started, 'gh-boot.js']);
+const pick = (own) => Object.fromEntries(Object.entries(cache).filter(([k]) => own(k.slice(4))));
+const isFirst = (rel) => atStart.has(rel) || FIRST.has(rel);
+const second = pick((rel) => !isFirst(rel));
+const out = buildKit.emit({ ghApiSrc, cache: pick(isFirst), repo: REPO, defaultRef: 'main', header, extraBoot, bare: true, defer, later: { file: path.basename(LATER), paths: Object.keys(second) } });
+const later = buildKit.emitLater({ cache: second, header: `// ${LATER} — the rest of the Web Tools app's pre-build: the files that
+// dist/app.js, beside it, names as its own and does not carry, since no view needs
+// one of them to show (FIRST in node/build/build-app.mjs).
+//
+// GENERATED — do not edit. Rebuild: npm run build:app  (refreshed by the
+// commit hook whenever lib/ or app/index.html changes).
+
+` });
+const outputs = [[OUT, out], [LATER, later]];
 
 if (process.argv.includes('--check')) {
-  let cur = '';
-  try { cur = readFileSync(outPath, 'utf8'); } catch {}
-  if (cur !== out) {
-    console.error(`build:app: ${OUT} is stale — run \`npm run build:app\`.`);
-    process.exit(1);
+  for (const [file, text] of outputs) {
+    let cur = '';
+    try { cur = readFileSync(path.join(repoRoot, file), 'utf8'); } catch {}
+    if (cur !== text) {
+      console.error(behind(file));
+      process.exit(1);
+    }
   }
-  console.log(`build:app: ${OUT} is up to date.`);
+  console.log(`build:app: ${OUT} and ${LATER} are up to date.`);
   process.exit(0);
 }
 
-mkdirSync(path.dirname(outPath), { recursive: true });
-writeFileSync(outPath, out);
+for (const [file, text] of outputs) {
+  mkdirSync(path.dirname(path.join(repoRoot, file)), { recursive: true });
+  writeFileSync(path.join(repoRoot, file), text);
+}
 
-const kb = (Buffer.byteLength(out) / 1024).toFixed(0);
+const kb = (text) => (Buffer.byteLength(text) / 1024).toFixed(0);
 console.log('build:app — the app pre-build');
 console.log(`  reached ${files.length} of ${allJs.length - 1} lib files (${components.length} components); not reached (${skipped.length}):`);
 for (const rel of skipped) console.log(`    lib/${rel}${LAZY.has(rel) ? '   (lazy: loads on first use)' : ''}`);
 console.log(`  loaded at start: ${started.length} files, ${Object.keys(defer).length} of them held back until used; ${booted.length - extraBoot.length} parts left to their host; run at once:`);
 for (const rel of started) if (!defer['lib/' + rel]) console.log(`    lib/${rel}   (line ${reads.get(rel).line}: ${reads.get(rel).why})`);
 if (unknownNames.size) console.log(`  x-data names with no component file (inline or foreign): ${[...unknownNames].sort().join(', ')}`);
-console.log(`  -> ${OUT}  (${kb}k)`);
+for (const [file, text] of outputs) console.log(`  -> ${file}  (${kb(text)}k)`);

@@ -70,7 +70,7 @@ test('rows are Gemini\'s headlines, else the exchange\'s own title, under topics
   const heads = [...el.querySelectorAll('[data-turn-list] .sticky')].map((h) => [...h.children].map((c) => c.textContent).join(' '));
   assert.deepEqual(heads, ['🟢 Launch plan', '⚫ Write-up']);
   assert.deepEqual([...el.querySelectorAll('[data-at="tabs"] [role="tab"]')].map((t) => t.textContent.trim().match(/^[A-Za-z]+/)?.[0]),
-    ['Calls', 'Overview', 'Turns', 'Views', 'Files', 'Record'], 'no Outline tab');
+    ['Overview', 'Turns', 'Views', 'Files', 'Record'], 'no Outline tab');
 });
 
 test('a card is Gemini\'s summary over the exchange as session-render draws it', async () => {

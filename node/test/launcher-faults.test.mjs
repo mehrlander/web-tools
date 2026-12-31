@@ -49,13 +49,13 @@ test('the header\'s ring reads the page shown and the one docked beside it, and 
   assert.deepEqual(read, ['standing timer']);
 });
 
-test('the launcher stands clear of the panel after the window turns', () => {
+test('the panel\'s height is read again after the window turns', () => {
   const was = window.innerHeight;
   d.bottom = 'new'; d.bottomPct = 50;
   window.innerHeight = 800; window.dispatchEvent(new window.Event('resize'));
-  assert.equal(d.launchLift, 400);
+  assert.equal(d.panelLift, 400);
   window.innerHeight = 400; window.dispatchEvent(new window.Event('resize'));
-  assert.equal(d.launchLift, 200);
+  assert.equal(d.panelLift, 200);
   window.innerHeight = was;
 });
 

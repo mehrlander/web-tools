@@ -2,10 +2,9 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { normalizeModuleMisses } from './records.mjs';
+import { RUN_SCHEMA, normalizeModuleMisses } from './records.mjs';
 
-const RUN_SCHEMA = 'web-tools-test-run/1';
-const PLAN_SCHEMA = 'web-tools-test-selection/1';
+export const PLAN_SCHEMA = 'web-tools-test-selection/1';
 const shaPattern = /^(?:[a-f\d]{40}|[a-f\d]{64})$/i;
 const broadPaths = new Set([
   'package.json', 'package-lock.json', 'npm-shrinkwrap.json', '.npmrc',

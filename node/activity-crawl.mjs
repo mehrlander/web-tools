@@ -13,14 +13,14 @@
 // the prior cache, and the commit.
 //
 // WHERE IT CAN RUN, and the finding that decides it: GitHub Actions, not a
-// Claude Code session. Two of the crawl's reads are GraphQL (gh.branchPulls for
-// the any-state PR index, gh.branchesDatedSessions for the dated branch walk),
-// and a session's proxy answers api.github.com/graphql with 403. Neither read
-// throws in a way the crawl notices: the branch walk falls back to the dateless
-// REST list, so every branch classifies `older` and `active` reads zero, and the
-// PR index comes back empty. A pass like that reports success and writes a
-// materially wrong entry, which is why the GraphQL preflight below is a hard
-// gate rather than a warning.
+// Claude Code session. One of the crawl's reads is GraphQL, the dated branch
+// walk (gh.branchesDatedSessions), and a session's proxy answers
+// api.github.com/graphql with 403. Without the walk the crawl keeps every stored
+// entry (kits/activity-crawl.js), so the preflight below stops a pass that could
+// only spend calls and store nothing.
+//
+// THE LOG IS PUBLIC, since Actions runs this in web-tools: a repository is named,
+// never a path in one or a file's text (`said`).
 //
 // Credentials: GH_TOKEN (or GITHUB_TOKEN) reads the crawled repos, and
 // GH_WRITE_TOKEN writes the registry if it is set, falling back to the read
@@ -30,11 +30,11 @@
 // same permissions to every repository it selects, so one token doing both jobs
 // is a write token for the whole estate. Two tokens make it a read token for the
 // estate and a write token for one repo.
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { loadKit } from './build/kit-shim.mjs';
 import { createGitBatch, createGitClient, parseGitRepoArgs } from './git-gh.mjs';
-import { installTrafficMeter } from './gh-traffic.mjs';
+import { installTrafficMeter, said } from './gh-traffic.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
@@ -84,7 +84,7 @@ for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/gh-transfer.js', 
                     'lib/kits/repo-activity-cache.js', 'lib/kits/activity-crawl.js',
                     'lib/kits/file-index.js', 'lib/kits/assistant-mark.js', 'lib/kits/doc-authors.js', 'lib/kits/doc-index.js',
                     'lib/kits/session-index.js', 'lib/kits/content-index.js']) {
-  new Function('window', readFileSync(path.join(root, file), 'utf8'))(win);
+  loadKit(root, file, win);
 }
 const { ActivityCrawl: C, BranchStatus: B, RepoActivityCache: A, RepoConfigCache: CC, RepoChecks, CrawlRuns, FileIndex: FI, DocIndex: DI, ContentIndex: CI } = win;
 
@@ -117,10 +117,13 @@ const closeBatches = () => Promise.all([...gitBatches.values()].map(b => b.close
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: 'query { viewer { login } }' }),
   });
-  if (!res.ok) {
-    const detail = (await res.text()).slice(0, 200).replace(/\s+/g, ' ');
-    console.error(`GraphQL is unreachable (${res.status}), so this crawl would write a wrong entry rather than fail: ` +
-                  'the branch walk would fall back to the dateless REST list and the PR index would come back empty.');
+  // A spent allowance is answered with status 200 and `errors`.
+  const text = await res.text();
+  let errors = null;
+  try { errors = JSON.parse(text).errors; } catch { errors = ['not JSON']; }
+  if (!res.ok || errors?.length) {
+    const detail = text.slice(0, 200).replace(/\s+/g, ' ');
+    console.error(`GraphQL is unreachable (${res.status}${res.ok ? ' with errors' : ''}), so no branch list would come with its dates and nothing could be stored.`);
     console.error('Detail: ' + detail);
     console.error('Run this from GitHub Actions. A Claude Code session cannot POST GraphQL.');
     process.exit(1);
@@ -153,7 +156,8 @@ try {
     console.error('A classic token needs the `repo` scope; one with no scopes reads public repositories only.');
     process.exit(1);
   }
-  throw e;
+  console.error(`Cannot read ${CC.CACHE_PATH}: ${said(e)}`);
+  process.exit(1);
 }
 const hidden = new Set(configs.repos?.[REGISTRY]?.config?.hidden || []);
 const members = Object.entries(configs.repos || {})
@@ -174,9 +178,10 @@ if (!targets.length) {
 // The prior cache, read once for the scan gate. It is read AGAIN below, just
 // before the fold, for the same reason the shell re-reads: a crawl takes a
 // while, and folding over the copy read before it would revert whatever landed
-// in between.
+// in between. A save that meets another write folds again (saveActivity).
 let base = await readCache();
 let prev = base?.doc || null;
+const atStart = prev;
 
 const prevMaxPrUpdated = entry => {
   let max = '';
@@ -193,7 +198,7 @@ for (const repo of targets) {
   // Absolute path, so this is the repo listing's row read one repo at a time:
   // `pushed_at` and `default_branch` are all the crawl wants from it.
   try { meta = await new GH({ token }).req('/repos/' + repo); }
-  catch (e) { failed.push(repo); console.warn(`${repo}: cannot read the repo (${e?.message || e})`); continue; }
+  catch (e) { failed.push(repo); console.warn(`${repo}: cannot read the repo (${said(e)})`); continue; }
   const prevRepo = prev?.repos?.[repo];
   const pushedAt = meta?.pushed_at || '';
   const deep = C.needsScan(prevRepo, pushedAt);
@@ -213,15 +218,17 @@ for (const repo of targets) {
     });
     const scan = fetched[repo].scan;
     console.log(`${repo}: ${deep ? (scan ? `scanned ${scan.scanned} of ${scan.older} older branches` : 'scan did not complete') : 'summary only (not pushed since the last scan)'}`);
-    if (deep && fetched[repo].partial) failed.push(repo);
+    if (fetched[repo].undated) console.warn(`${repo}: its branches did not read with their dates, listed without`);
+    if ((deep && fetched[repo].partial) || fetched[repo].undated) failed.push(repo);
   } catch (e) {
     failed.push(repo);
-    console.warn(`${repo}: crawl failed (${e?.message || e})`);
+    console.warn(`${repo}: crawl failed, its earlier entry stands (${said(e)})`);
   }
 }
 
 base = await readCache();
 prev = base?.doc || null;
+dropTaken(prev);
 const nowISO = new Date().toISOString();
 // The carry scope is what this pass SET OUT to cover, and the two modes differ.
 // buildCache prunes anything outside it, which is how the cache tracks estate
@@ -232,6 +239,12 @@ const nowISO = new Date().toISOString();
 const carry = wantAll ? members : [...new Set([...Object.keys(prev?.repos || {}), ...targets])];
 const next = A.buildCache(prev, fetched, nowISO, A.COMMIT_CAP, carry);
 const changed = A.changedRepos(prev, next);
+
+// The reads the document authors' walk may take to bring one repository level
+// with its head. The busiest hour of the week to 2026-12-27 held 311 commits in
+// one repository, which is 363 reads. A walk stops at the head, so an hour with
+// fewer commits costs fewer.
+const AUTHOR_WALK = 400;
 
 // The file-name index (lib/kits/file-index.js), the same leg the app runs after
 // its activity fold, and the documents index (lib/kits/doc-index.js) beside it.
@@ -244,7 +257,7 @@ const INDEXES = [
 for (const ix of INDEXES) {
   await crawlIndex(ix, targets, next).catch(e => {
     failed.push(ix.kit.CACHE_PATH);
-    console.warn(`${ix.label}: ${e?.message || e}`);
+    console.warn(`${ix.label}: ${said(e)}`);
   });
 }
 // The word index over the estate's text files (lib/kits/content-index.js),
@@ -252,7 +265,7 @@ for (const ix of INDEXES) {
 // itself, since it covers more kinds than the documents index lists.
 await crawlContent(targets, next).catch(e => {
   failed.push(CI.MANIFEST);
-  console.warn(`Content index: ${e?.message || e}`);
+  console.warn(`Content index: ${said(e)}`);
 });
 
 await closeBatches();
@@ -268,24 +281,46 @@ console.log('Changed: ' + changed.join(', '));
 if (dryRun) {
   await syncShards(prev, next);
   console.log('Dry run: not committing.');
-  process.exit(0);
+  process.exit(failed.length ? 1 : 0);
 }
-
-next.runs = CrawlRuns.push(prev?.runs, {
-  at: nowISO, ms: Date.now() - t0,
-  checked: targets.length, changed: changed.length, failed: failed.length,
-  pass: 'scan',
-  // Which venue ran it. The ring's other entries all come from a browser, and a
-  // reader comparing durations should be able to see that this one did not.
-  via: 'ci',
-}) ?? prev?.runs;
 
 // The same subject the app writes, deliberately: kits/write-kinds.js classifies
 // a commit by its subject line, and this IS the crawl, whatever ran it.
-await reg.save(A.CACHE_PATH, next, 'Update activity cache (state/activity.json)' + VIA, { sha: base?.sha });
-console.log(`Committed ${A.CACHE_PATH} (${changed.length} repo(s) changed, ${Date.now() - t0}ms).`);
-await syncShards(prev, next);
+let saving = { prev, next, changed };
+const { text } = await saveOver(A.CACHE_PATH, base, readCache, (held) => {
+  if (held !== base) {
+    const doc = held?.doc || null;
+    dropTaken(doc);
+    const again = A.buildCache(doc, fetched, nowISO, A.COMMIT_CAP, wantAll ? members : [...new Set([...Object.keys(doc?.repos || {}), ...targets])]);
+    saving = { prev: doc, next: again, changed: A.changedRepos(doc, again) };
+  }
+  if (!saving.changed.length) return null;
+  saving.next.runs = CrawlRuns.push(saving.prev?.runs, {
+    at: nowISO, ms: Date.now() - t0,
+    checked: targets.length, changed: saving.changed.length, failed: failed.length,
+    pass: 'scan',
+    // Which venue ran it. The ring's other entries all come from a browser, and a
+    // reader comparing durations should be able to see that this one did not.
+    via: 'ci',
+  }) ?? saving.prev?.runs;
+  return JSON.stringify(saving.next, null, 2);
+}, 'Update activity cache (state/activity.json)' + VIA);
+if (text != null) console.log(`Committed ${A.CACHE_PATH} (${saving.changed.length} repo(s) changed, ${Date.now() - t0}ms).`);
+await syncShards(saving.prev, saving.next);
 process.exit(failed.length ? 1 : 0);
+
+// An entry another writer changed since this pass read it stands: the next pass
+// compares it with GitHub and crawls it again if it is behind.
+function dropTaken(doc) {
+  for (const r of Object.keys(fetched)) if (doc?.repos?.[r]?.hash !== atStart?.repos?.[r]?.hash) delete fetched[r];
+}
+
+// Save a file the app writes too (GH.fold): the copy already read is the first
+// one folded on, and a save that meets another write reads again and folds on that.
+function saveOver(file, held, read, make, message) {
+  let first = held;
+  return reg.fold(file, async () => { const h = first; first = null; return h || read(); }, make, message);
+}
 
 // The per-repo files beside the whole (RepoActivityCache.saveShards), in one
 // commit after it. A failure here costs the shards a pass, not the whole file,
@@ -299,7 +334,7 @@ async function syncShards(before, after) {
       + ` under ${A.SHARD_DIR}/.`);
   } catch (e) {
     failed.push(A.SHARD_DIR);
-    console.warn(`Activity shards: ${e?.message || e}`);
+    console.warn(`Activity shards: ${said(e)}`);
   }
 }
 
@@ -316,18 +351,20 @@ function authorRefs(activity) {
 
 async function crawlIndex({ kit, label, about }, repos, act) {
   const t1 = Date.now();
-  let read = null;
-  try { const r = await reg.get(kit.CACHE_PATH, GH.FRESH); read = { doc: JSON.parse(r.text), sha: r.sha }; }
-  catch (e) { if (e?.status !== 404) throw e; }
-  const prevIdx = read?.doc || null;
+  const readIndex = () => reg.get(kit.CACHE_PATH, GH.FRESH).then(r => ({ doc: JSON.parse(r.text), sha: r.sha }))
+    .catch(e => { if (e?.status === 404) return null; throw e; });
+  const read = await readIndex(), atRead = read?.doc || null;
+  let prevIdx = atRead;
   const got = {};
   let calls = 0;
   for (const repo of repos) {
     const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
     const activity = act?.repos?.[repo];
     const refs = authorRefs(activity);
-    const e = await kit.crawlRepo(repo, head, { makeGH: makeRepoGH, prev: prevIdx?.repos?.[repo] || null, refs })
+    const e = await kit.crawlRepo(repo, head, { makeGH: makeRepoGH, prev: prevIdx?.repos?.[repo] || null, refs, authorWalk: AUTHOR_WALK })
       .catch(err => { console.warn(`${repo}: ${label.toLowerCase()} failed (${err?.message || err})`); return null; });
+    // Nothing for a repository with a tip is a read that failed.
+    if (e ? e.unread : head) failed.push(`${repo} ${kit.CACHE_PATH}`);
     if (!e) continue;
     got[repo] = e;
     if (!e.carried) { calls += e.calls || 0; console.log(`${repo}: ${about(e)}`); }
@@ -335,17 +372,28 @@ async function crawlIndex({ kit, label, about }, repos, act) {
   // Scoped like the activity carry: the whole membership on --all, otherwise
   // every repo already indexed plus the ones named, so a single-repo run never
   // drops the rest of the estate.
-  const scope = wantAll ? members : [...new Set([...Object.keys(prevIdx?.repos || {}), ...repos])];
-  const nextIdx = kit.buildIndex(prevIdx, got, scope, new Date().toISOString());
-  const moved = kit.changedRepos(prevIdx, nextIdx);
+  // An entry another writer changed since the read above stands, as in dropTaken.
+  let nextIdx, moved;
+  const foldIdx = (doc) => {
+    prevIdx = doc;
+    const scope = wantAll ? members : [...new Set([...Object.keys(prevIdx?.repos || {}), ...repos])];
+    const mine = Object.fromEntries(Object.entries(got).filter(([r]) => JSON.stringify(prevIdx?.repos?.[r]) === JSON.stringify(atRead?.repos?.[r])));
+    nextIdx = kit.buildIndex(prevIdx, mine, scope, new Date().toISOString());
+    moved = kit.changedRepos(prevIdx, nextIdx);
+  };
+  foldIdx(prevIdx);
   if (!moved.length) { console.log(`${label}: no repo moved.`); return; }
   if (dryRun) { console.log(`${label} would change: ` + moved.join(', ')); return; }
-  nextIdx.runs = CrawlRuns.push(prevIdx?.runs, {
-    at: nextIdx.generatedAt, ms: Date.now() - t1,
-    checked: repos.length, changed: moved.length, calls, via: 'ci',
-  }) ?? prevIdx?.runs;
-  await reg.save(kit.CACHE_PATH, kit.serialize(nextIdx), `Update ${label.toLowerCase()} (${kit.CACHE_PATH})` + VIA, { sha: read?.sha });
-  console.log(`Committed ${kit.CACHE_PATH} (${moved.join(', ')}).`);
+  const { text } = await saveOver(kit.CACHE_PATH, read, readIndex, (held) => {
+    foldIdx(held?.doc || null);
+    if (!moved.length) return null;
+    nextIdx.runs = CrawlRuns.push(prevIdx?.runs, {
+      at: nextIdx.generatedAt, ms: Date.now() - t1,
+      checked: repos.length, changed: moved.length, calls, via: 'ci',
+    }) ?? prevIdx?.runs;
+    return kit.serialize(nextIdx);
+  }, `Update ${label.toLowerCase()} (${kit.CACHE_PATH})` + VIA);
+  if (text != null) console.log(`Committed ${kit.CACHE_PATH} (${moved.join(', ')}).`);
 }
 
 // Several files rather than one: a manifest, and each repo's shards. A shard
@@ -370,8 +418,9 @@ async function crawlContent(repos, act) {
       makeGH: makeRepoGH,
       prev: prevIdx?.repos?.[repo] || null,
       read: async (p) => (await readFile(p))?.doc || null,
-    }).catch(err => { console.warn(`${repo}: content index failed (${err?.message || err})`); return null; });
+    }).catch(err => { failed.push(`${repo} ${CI.MANIFEST}`); console.warn(`${repo}: content index failed (${said(err)})`); return null; });
     if (!e) continue;
+    if (e.unread) failed.push(`${repo} ${CI.MANIFEST}`);
     got[repo] = e;
     if (e.carried) continue;
     calls += e.calls || 0;
@@ -424,7 +473,7 @@ async function readCache() {
     // one, because folding onto null would publish a cache holding only the
     // repos this pass reached.
     if (e?.status === 404) return null;
-    console.error(`Cannot read ${A.CACHE_PATH}: ${e?.message || e}`);
+    console.error(`Cannot read ${A.CACHE_PATH}: ${said(e)}`);
     process.exit(1);
   }
 }

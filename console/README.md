@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # console/: paste-into-DevTools toolkits
 
 Code you paste into a browser console and run against the page in front of

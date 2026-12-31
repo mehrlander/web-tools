@@ -82,7 +82,10 @@ import sys
 import time
 from datetime import datetime, timezone
 
+import strings_file
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+wording = strings_file.read("hook-strings.csv")
 MIN, HOUR, DAY = 60, 3600, 86400
 ESTATE_BEHIND = 60 * MIN
 SESSION_BEHIND = 3 * HOUR
@@ -124,13 +127,15 @@ ENV["GIT_TERMINAL_PROMPT"] = "0"
 
 class Mirror:
     def __init__(self, path, deadline):
-        self.path, self.deadline = path, deadline
+        self.path, self.deadline, self.missing = path, deadline, ""
 
-    def git(self, *args, stdin=None):
-        """A local git command's output, or None."""
+    def git(self, *args):
+        """A local git command's output, or None. No transport is allowed, so an
+        object the mirror lacks fails at once instead of being fetched outside
+        the time limit."""
         try:
-            done = subprocess.run(["git", "-C", self.path, *args], input=stdin, capture_output=True,
-                                  encoding="utf-8", errors="replace", timeout=10, env=ENV)
+            done = subprocess.run(["git", "-C", self.path, *args], capture_output=True, encoding="utf-8",
+                                  errors="replace", timeout=10, env={**ENV, "GIT_ALLOW_PROTOCOL": "none"})
         except (OSError, subprocess.SubprocessError):
             return None
         return done.stdout if done.returncode == 0 else None
@@ -193,22 +198,17 @@ class Mirror:
 
     def blobs(self, oids):
         """{oid: text} for the blobs asked for, in one request; git asks the
-        network only for the ones the mirror lacks. After a failed request only
-        the ones on disk are read, since reading a missing one would fetch it
-        outside the time limit."""
+        network only for the ones the mirror lacks. After a failed request the
+        ones on disk are still read, and `missing` says why the rest are not."""
         oids = [o for o in dict.fromkeys(oids) if o]
         if not oids:
             return {}
         # Wanted blobs are not commits to negotiate from, as in git's own lazy fetch.
-        if self.fetch("--stdin", "origin", stdin="\n".join(oids) + "\n",
-                      config=("fetch.negotiationAlgorithm=noop",)):
-            have = set((self.git("cat-file", "--batch-all-objects", "--batch-check=%(objectname)") or "").split())
-            oids = [o for o in oids if o in have]
-        found = {}
-        for o in oids:
-            text = self.git("cat-file", "blob", o)
-            if text is not None:
-                found[o] = text
+        trouble = self.fetch("--stdin", "origin", stdin="\n".join(oids) + "\n",
+                             config=("fetch.negotiationAlgorithm=noop",))
+        found = {o: text for o in oids if (text := self.git("cat-file", "blob", o)) is not None}
+        if len(found) < len(oids):
+            self.missing = trouble or "a file did not come"
         return found
 
     def commits(self, *args):
@@ -352,9 +352,11 @@ def red_mains(records, when):
     return found
 
 
-def read(m, short, now):
+def read(m, short, now, fresh=True):
     """What there is to say, as (lines, keys); the keys are the parts whose
-    change is worth saying again."""
+    change is worth saying again. A copy that is not fresh, its fetch having
+    failed, cannot say how long ago Gemini last wrote, so it raises no warning
+    that Gemini is behind."""
     when = lambda t: day_clock(t, now)
     lines, keys, warnings = [], [], []
 
@@ -377,7 +379,9 @@ def read(m, short, now):
     # Gemini's last topic write for any session, the daemon's last commit of
     # any kind, and the oldest record committed since that topic write.
     written = m.commits("-n", "8", "refs/heads/background", "--", ":(glob)sessions/topics/**/*.json")
-    last_topics = written[0][1] if written else None
+    # A companion the copy cannot date by a commit still says when it was read.
+    read_at = iso((companion or {}).get("analyzed_at"))
+    last_topics = written[0][1] if written else read_at if read_at and now - read_at < WINDOW else None
     alive = m.commits("-n", "1", "-F", f"--grep={VIA}", "refs/heads/background")
     years = [f"sessions/{y}" for y in sorted({utc(now, "%Y"), utc(now - WINDOW, "%Y")})]
     since = (f"--since=@{last_topics}",) if last_topics is not None else ()
@@ -391,7 +395,7 @@ def read(m, short, now):
     if companion is not None:
         topics = corrected(companion, got.get(fixes, "")
                            if fixes != (companion.get("corrections") or {}).get("blob") else "")
-        read_at, reach = iso(companion.get("analyzed_at")), iso(companion.get("source_ended"))
+        reach = iso(companion.get("source_ended"))
         last = m.commits("-n", "1", "refs/heads/main", "--", record) if record else []
         moved = (f"the record has moved since, last at {when(last[0][1] if last else None)}" if unread
                  else "that reading covers the record as it stands")
@@ -404,31 +408,35 @@ def read(m, short, now):
             keys.append([name] + [(entry or {}).get(k) for k in ("status", "waits_on", "waiting")])
         if len(shown) < len(topics):
             lines.append(f"- and {len(topics) - len(shown)} more, done or dropped")
+    elif oid:
+        lines.append("This session's topics could not be read just now.")
+        keys.append("topics not read")
     else:
         lines.append("No topics yet for this session.")
         keys.append("no topics")
 
-    if waiting_since is not None and now - waiting_since >= ESTATE_BEHIND:
+    if fresh and waiting_since is not None and now - waiting_since >= ESTATE_BEHIND:
         gap = (f"since {when(last_topics)} ({CAP.elapsed(now - last_topics)})" if last_topics is not None
-               else "in two days")
+               else "for longer than this copy shows")
         other = alive[0] if alive and (last_topics is None or alive[0][1] > last_topics) else None
         if other:
             what = other[2][:-len(VIA)] if other[2].endswith(VIA) else other[2]
             tail = (f", though the daemon committed other work at {when(other[1])} ({what}), "
                     "so its topic reader is the part stopped or stuck")
         else:
-            seen = f"since {when(alive[0][1])}" if alive else "in two days"
+            seen = alive[0][1] if alive else last_topics
+            seen = f"since {when(seen)}" if seen is not None else "for longer than this copy shows"
             tail = f", and nothing from the daemon at all {seen}: the Lenovo is asleep or the daemon stopped"
         warnings.append(f"Gemini is behind: no session topics written {gap} while session records "
                         f"have waited since {when(waiting_since)}{tail}.")
         keys.append(["behind", last_topics, bool(other)])
-    elif (unread is not None and now - unread >= SESSION_BEHIND
+    elif (fresh and unread is not None and now - unread >= SESSION_BEHIND
           and last_topics is not None and last_topics > unread):
         warnings.append(f"Gemini has passed over this session: its record has waited since {when(unread)} "
                         f"({CAP.elapsed(now - unread)}) for a reading while Gemini read other sessions, "
                         f"last at {when(last_topics)}.")
         keys.append(["passed over", unread])
-    elif companion is None and last_topics is not None:
+    elif fresh and companion is None and last_topics is not None:
         lines.append(f"Gemini last wrote session topics at {when(last_topics)}, "
                      f"{CAP.elapsed(now - last_topics)} ago.")
 
@@ -441,7 +449,7 @@ def read(m, short, now):
         keys.append(key)
 
     if warnings:
-        lines += warnings + ["Mention this to the owner if your work waits on Gemini."]
+        lines += warnings + [wording("topic_context_gemini")]
 
     records = []
     for c in checked:
@@ -454,8 +462,7 @@ def read(m, short, now):
         lines.append(line)
         keys.append(key)
     if red:
-        lines.append("No pull request waits on these checks. If this session works in one of those "
-                     "repositories, fix its main there or name the failure to the owner.")
+        lines.append(wording("topic_context_main"))
     return lines, keys
 
 
@@ -500,23 +507,29 @@ def main():
         return
 
     m = Mirror(os.path.join(base, session + ".git"), time.monotonic() + FETCH_LIMIT[event])
+    state["checked"] = 0 if resume else now  # a resume's output may not arrive, so the next prompt looks again
+    # Saved before the fetch, as one that fails, so a run the harness stops waits its quarter hour too.
+    CAP.save(state_path, {**state, "failing_since": state.get("failing_since", now)})
     trouble = m.refresh(url, now)
     if trouble == NO_TOPICS:
         return
+    held = m.git("rev-parse", "-q", "--verify", "refs/heads/background")
+    lines, keys = read(m, session[:8], now, fresh=not trouble) if held else ([], [])
+    trouble = trouble or m.missing
     if trouble:
         state.setdefault("failing_since", now)
     else:
         state.pop("failing_since", None)
-    state["checked"] = 0 if resume else now  # a resume's output may not arrive, so the next prompt looks again
-    held = m.git("rev-parse", "-q", "--verify", "refs/heads/background")
-    lines, keys = read(m, session[:8], now) if held else ([], [])
-    if trouble and (event == "SessionStart" or not lines
-                    or now - float(state["failing_since"]) >= FETCH_FAILED_SAY):
+    say_trouble = bool(trouble) and (event == "SessionStart" or not lines
+                                     or now - float(state["failing_since"]) >= FETCH_FAILED_SAY)
+    if say_trouble:
         lines.insert(0, f"Could not refresh this session's topics from the session archive ({trouble}); "
                         + ("what follows is from the last fetch." if lines else "they are unknown for now."))
         keys.append("fetch failed")
     digest = hashlib.sha1(json.dumps(keys).encode()).hexdigest()[:12]
     speak = bool(lines) and ((event == "SessionStart" and not resume) or digest != state.get("said"))
+    if trouble and not say_trouble:
+        speak = False  # an old or partial copy differs from the last reading for no reason in the topics
     if speak and not resume:
         state["said"] = digest
     CAP.save(state_path, state)
@@ -530,6 +543,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        pass
+    except Exception as e:
+        import hook_log
+        hook_log.note("topic-context", e)
     sys.exit(0)

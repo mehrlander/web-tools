@@ -1,0 +1,78 @@
+command,name,required,text
+*,does,,Opens an inquiry record in web-tools-private and adds entries to one.
+*,run,,"In a web-tools-private checkout, or beside one."
+*,changes,,"One file, inquiries/<id>.json; related writes two. It leaves the commit to the session."
+*,--root,no,"The web-tools-private checkout, where it is not found from here."
+*,refuses,,"An em dash, an entry with no text, or a question the record does not have."
+seed,does,,Records an idea for later without assigning a next step.
+seed,id,yes,A slug in lower-case words joined by hyphens.
+seed,--title,yes,A short name for the idea.
+seed,--origin,yes,The session where the owner raised the idea.
+seed,--program,no,The program responsible for the idea.
+seed,--text,no,The owner's words. Defaults to standard input.
+seed,--author,no,The name to sign with.
+seed,prints,,The new record's path.
+promote,does,,Opens an inquiry under the seed's id and keeps its history.
+promote,id,yes,The seed's id.
+promote,--title,yes,The question.
+promote,--goal,yes,The capability or decision sought.
+promote,--program,yes,A program declared in .web-tools.json.
+promote,--text,no,The introduction. Defaults to standard input.
+promote,--next,yes,The first step.
+promote,--next-by,yes,"The owner, program or session to take the step."
+promote,--author,no,The name to sign with.
+promote,prints,,The record's path.
+new,does,,Opens a record at status open.
+new,id,yes,A slug: two or three lower-case words joined by hyphens.
+new,--title,yes,The question.
+new,--goal,yes,"One sentence: the resulting capability, or the decision the record ends with."
+new,--program,yes,A program declared in .web-tools.json.
+new,--next,yes,The next step. The script opens it with who takes it.
+new,--next-by,yes,"Who takes it, in order: owner, a program or role by name, or a session id."
+new,--text,no,"The introduction: the question and where it arose. Without it, the script reads standard input."
+new,--origin,no,The session the question came from.
+new,--initiative,no,The key of the initiative it belongs to.
+new,--branch,no,The branch it is worked on.
+new,--subject,no,The app view or page it is about: view:<name> or page:<path>.
+new,--author,no,"A name to sign with, where the session keeps no program or role."
+new,prints,,"The new record's path, which holds the id every other command takes."
+log,does,,"Adds a dated entry to the log, with the next step."
+log,id,yes,The record.
+log,--text,no,"The entry, in Markdown. Without it, the script reads standard input."
+log,--next,yes,The next step. The script opens it with who takes it.
+log,--next-by,yes,"Who takes it, in order: owner, a program or role by name, or a session id."
+log,--questions,no,"The questions it bears on, by number: 1,2."
+log,--author,no,"A name to sign with, where the session keeps no program or role."
+position,does,,"Adds the session's position on one question, or on the whole inquiry."
+position,id,yes,The record.
+position,--text,no,"The entry, in Markdown. Without it, the script reads standard input."
+position,--question,no,"The question it answers, by number."
+position,--whole,no,It speaks to the whole inquiry. Give this or --question.
+position,--note,no,A short note beside the author's name.
+position,--author,no,"A name to sign with, where the session keeps no program or role."
+decision,does,,Records what the owner decided.
+decision,id,yes,The record.
+decision,--text,no,"The entry, in Markdown. Without it, the script reads standard input."
+decision,--questions,no,"The questions it bears on, by number: 1,2."
+decision,--whole,no,It settles the whole inquiry. Give this or --questions.
+decision,--pending,no,The decision is still waiting on the owner.
+decision,--author,no,"A name to sign with, where the session keeps no program or role."
+question,does,,"Adds a question, with the next free number."
+question,id,yes,The record.
+question,--title,yes,The question.
+question,--text,no,"What bears on it. Without it, the script reads standard input."
+question,--route,yes,"What answers it: owner, step or evidence."
+question,--how,yes,"How that answers it, in one sentence."
+question,--option,no,"One choice, written ""A: text"", with a letter from A to J. Repeat it for each choice."
+landing,does,,Records a pull request or task and its state. An entry for the same pull request replaces the earlier one.
+landing,id,yes,The record.
+landing,--text,no,"The pull request as repository and number, web-tools#12, with its state. Write Merged where it merged. Without it, the script reads standard input."
+landing,--questions,no,"The questions it bears on, by number: 1,2."
+related,does,,"Links two records, and writes both."
+related,id,yes,The record.
+related,other,yes,The other record.
+related,--text,no,"How the other record bears on this one. Without it, the script reads standard input."
+related,--back,yes,How this record bears on the other.
+status,does,,Sets the record's status. closed and dropped also set the date it closed.
+status,id,yes,The record.
+status,status,yes,"seed, open, closed or dropped."

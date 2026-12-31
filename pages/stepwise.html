@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stepwise</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js',
+    'kits/guide-render.js', 'kits/md-diff.js', 'kits/csv.js', 'kits/title-tip.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <link href="https://cdn.jsdelivr.net/npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
-<script src="https://cdn.jsdelivr.net/combine/npm/marked/lib/marked.umd.js,npm/dompurify/dist/purify.min.js"></script>
+
 
 <!--
   stepwise.html — a piece of writing's development, one step at a time, from
@@ -88,34 +95,11 @@
   takes them back to the start and brings them in one at a time; the arrows
   there, a swipe on the detail and the arrow keys move by step.
 -->
-<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
-  }
-  try {
-    await gh.load('kits/gz-payload.js');    // the #gz= codec
-    await gh.load('kits/swipe-deck.js');    // the track
-    await gh.load('kits/drag-splitter.js');    // the seams between list and detail
-    await gh.load('kits/linked-swiper.js'); // the list over the detail
-    await gh.load('kits/guide-render.js');  // Markdown to HTML
-    await gh.load('kits/md-diff.js');       // the redline
-    await gh.load('kits/csv.js');           // skills/peeves/peeves.csv
-    await gh.load('kits/title-tip.js');     // a peeve pill's name and sentence
-  } finally { window.__depsDone(); }
-</script>
 <script>
 document.addEventListener('alpine:init', () => {
   const tokenNow = () => window.GH.token();
   const param = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
+  const subject = () => ['src', 'gh', 'gz', 'run'].map(param).join(' ');
   // Leading frontmatter, split from the body it heads.
   const FRONT = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
   const split = md => {
@@ -143,12 +127,12 @@ document.addEventListener('alpine:init', () => {
     panel: { badge: 'badge-neutral', icon: 'ph-users-three', dot: 'bg-neutral' },
   };
   // A panel's speakers, each a hue of its own in roster order: theme hues the
-  // critic, the proxy and the owner do not hold.
+  // critic, the proxy, the owner and a changed answer do not hold.
   const VOICES = [
     { av: 'bg-primary text-primary-content', say: 'bg-primary/10', edge: 'border-primary' },
     { av: 'bg-accent text-accent-content', say: 'bg-accent/10', edge: 'border-accent' },
-    { av: 'bg-success text-success-content', say: 'bg-success/10', edge: 'border-success' },
     { av: 'bg-neutral text-neutral-content', say: 'bg-base-200', edge: 'border-neutral' },
+    { av: 'border border-base-content', say: 'border border-base-300', edge: 'border-base-content' },
   ];
   // A panel step's payload: a roster of `- **TW**, role: what they do` lines,
   // then turns, each a paragraph opening `**TW:**`.
@@ -186,7 +170,7 @@ document.addEventListener('alpine:init', () => {
   const MARK = 'rounded-sm underline decoration-2 underline-offset-4 cursor-pointer';
   // A step's builds, by kind.
   const KIND = {
-    turns: { noun: 'turn', icon: 'ph-users-three' },
+    turns: { noun: 'turn', icon: 'ph-chats' },
     comments: { noun: 'comment', icon: 'ph-chat-circle-dots' },
     bullets: { noun: 'point', icon: 'ph-list-bullets' },
   };
@@ -271,7 +255,13 @@ document.addEventListener('alpine:init', () => {
 
     async init() {
       await window.__depsReady;
-      try { this.B = await this.read(); } catch (e) { this.err = e.message; return; }
+      // Another document opened in this tab. A step, which the page writes itself, is not one.
+      const was = subject();
+      window.addEventListener('hashchange', () => { if (subject() !== was) location.reload(); });
+      try {
+        this.B = await window.GH.job('Stepwise: read the steps', 'arrival', async () =>
+          (await Promise.all([this.read(), window.GuideRender.needMarked()]))[0]);
+      } catch (e) { this.err = e.message; window.__loadReady?.('stepwise', 'content', 'failed'); return; }
       if (this.B.repo) this.repo = this.B.repo;
       document.title = this.B.title || 'Stepwise';
       const bullets = md => (String(md || '').match(/^[-*+][ \t]/gm) || []).length;
@@ -288,10 +278,16 @@ document.addEventListener('alpine:init', () => {
         if (!s.units) s.kind = null;
       });
       ({ step: this.cur, shown: this.shown } = this.stepOf());
-      if (this.B.steps.some(s => s.comments.some(c => c.peeve))) {
-        try { await this.loadPeeves(); } catch (e) { /* the pills keep their ids and lose their names */ }
-      }
-      this.$nextTick(() => this.mount());
+      this.$nextTick(() => {
+        this.mount();
+        window.__loadReady?.('stepwise', 'content');
+        // The pills show their ids until the list with their names is in.
+        if (this.B.steps.some(s => s.comments.some(c => c.peeve))) {
+          window.GH.job('Stepwise: read the peeves', 'arrival', () => this.loadPeeves())
+            .then(() => { for (const w of this.$root.querySelectorAll('[data-peeve]')) w.replaceWith(this.peevePill(w.dataset.peeve)); })
+            .catch(e => window.__note?.(e, { where: 'pages/stepwise.html', why: 'The peeves are shown by id alone' }));
+        }
+      });
       window.addEventListener('keydown', e => {
         if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
         // The detail answers Left and Right itself while the pointer or focus
@@ -390,7 +386,7 @@ document.addEventListener('alpine:init', () => {
       const here = (param('src') || param('gh')) && this.repo === 'mehrlander/web-tools';
       const text = here
         ? (await new GH({ token: tokenNow(), repo: this.repo, ref: this.ref }).get('skills/peeves/peeves.csv')).text
-        : await (await fetch('../skills/peeves/peeves.csv')).text();
+        : await fetch('../skills/peeves/peeves.csv').then(r => { if (r.ok) return r.text(); throw new Error('peeves.csv: HTTP ' + r.status); });
       this.peeveRef = here ? this.ref : 'main';
       this.peeves = new Map(window.Csv.rows(text).map(r => [r.id, r]));
     },
@@ -405,7 +401,7 @@ document.addEventListener('alpine:init', () => {
         this.repo = a.repo;
         if (a.ref) this.ref = a.ref;
         try { B = JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }
-        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }
+        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }
       } else {
         this.run = RUNS.some(r => r.file === param('run')) ? param('run') : RUNS[0].file;
         const r = await fetch(`demos/${this.run}.json`);
@@ -454,11 +450,11 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    // One block's HTML: the guide renderer, cleaned, with relative links
+    // One block's HTML: the guide renderer, which cleans it, with relative links
     // aimed at the document's own folder on GitHub.
     html(md) {
       const t = document.createElement('template');
-      t.innerHTML = window.DOMPurify.sanitize(window.GuideRender.render(md, {}).html);
+      t.innerHTML = window.GuideRender.render(md, {}).html;
       const base = window.RepoAddress.github.blob(this.repo, this.ref, this.B.file || '');
       for (const a of t.content.querySelectorAll('a[href]')) {
         const href = a.getAttribute('href');
@@ -489,7 +485,7 @@ document.addEventListener('alpine:init', () => {
     // someone else.
     quotation(owner) {
       const fig = h('figure', 'rounded-box border-l-4 border-info bg-base-200 py-3');
-      const host = h('div', 'prose !max-w-none [--rl-wash:8%] px-4 text-base-content/80');
+      const host = h('div', PROSE + ' px-4 text-base-content/80');
       fig.append(icon('ph-quotes text-lg text-info px-4 block'), host);
       if (owner) {
         const cap = h('figcaption', 'px-4 pt-1 flex items-center gap-1.5 text-sm text-base-content/70');
@@ -502,7 +498,7 @@ document.addEventListener('alpine:init', () => {
     folded(st, body) {
       const d = h('details', 'group mx-4 sm:mx-8 mb-4 rounded-box border border-base-300');
       const sum = h('summary', 'list-none [&::-webkit-details-marker]:hidden cursor-pointer px-4 py-2 flex items-center gap-2 text-sm text-base-content/70');
-      sum.append(icon('ph-caret-right transition-transform group-open:rotate-90'), icon(STAGE[st].icon), STAGE[st].label);
+      sum.append(icon('ph-caret-down transition-transform group-open:rotate-180'), icon(STAGE[st].icon), STAGE[st].label);
       const inner = h('div', 'border-t border-base-300 p-2');
       inner.append(body);
       d.append(sum, inner);
@@ -523,6 +519,7 @@ document.addEventListener('alpine:init', () => {
     // to its entry on the Map's Peeves tab.
     peevePill(id) {
       const wrap = h('span', 'inline-flex items-center gap-0.5');
+      wrap.dataset.peeve = id;
       const pill = h('span', 'badge badge-sm badge-outline font-mono', id);
       const p = this.peeves.get(id);
       if (p) {
@@ -553,11 +550,28 @@ document.addEventListener('alpine:init', () => {
         b.append(icon(a.icon), a.label);
         meta.append(b);
       }
-      box.append(meta, h('p', 'm-0! text-lg leading-7', c.payload || ''));
+      box.append(meta, h('p', 'm-0! text-xl leading-8', c.payload || ''));
       if (c.rationale) {
-        // Two lines at rest; a tap reads the rest.
-        const why = h('p', 'm-0! text-lg leading-7 text-base-content/60 line-clamp-2 cursor-pointer', c.rationale);
-        why.addEventListener('click', () => why.classList.toggle('line-clamp-2'));
+        // Two lines at rest; the caret, shown where there is more, reads the rest.
+        const why = h('button', 'grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-2 text-left text-xl leading-8 text-base-content/60');
+        const text = h('span', 'line-clamp-2', c.rationale), caret = icon('ph-caret-down invisible pb-1.5 text-base');
+        why.type = 'button'; why.tabIndex = -1;
+        why.append(text, caret);
+        let open = false;
+        new ResizeObserver(() => {
+          const more = open || text.scrollHeight > text.clientHeight + 1;
+          caret.classList.toggle('invisible', !more);
+          for (const k of ['cursor-pointer', 'hover:text-primary']) why.classList.toggle(k, more);
+          why.tabIndex = more ? 0 : -1;
+          if (more) why.setAttribute('aria-expanded', open); else why.removeAttribute('aria-expanded');
+        }).observe(text);
+        why.addEventListener('click', () => {
+          if (!why.hasAttribute('aria-expanded')) return;
+          open = !open;
+          text.classList.toggle('line-clamp-2', !open);
+          caret.classList.replace(...(open ? ['ph-caret-down', 'ph-caret-up'] : ['ph-caret-up', 'ph-caret-down']));
+          why.setAttribute('aria-expanded', open);
+        });
         box.append(why);
       }
       return box;
@@ -695,7 +709,7 @@ document.addEventListener('alpine:init', () => {
         node.classList.add('my-3', 'hidden');
         built.push({ c, node, marks });
         node.addEventListener('click', e => {
-          if (e.target.closest('a, [data-title-tip]') || !marks.length) return;
+          if (e.target.closest('a, [aria-expanded], [data-title-tip]') || !marks.length) return;
           marks[0].scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
           flash(marks, review(c).on);
         });
@@ -756,7 +770,7 @@ document.addEventListener('alpine:init', () => {
         const r = roster.find(x => x.who === t.who) || { who: t.who };
         const v = voice(t.who), last = k === turns.length - 1 && turns.length > 1;
         const line = h('div', 'grid grid-cols-[auto_minmax(0,1fr)] gap-2 items-start hidden');
-        const say = h('div', `${PROSE.replace('prose-xl', 'prose-lg')} ${v.say} rounded-box rounded-tl-sm px-3 py-2` + (last ? ` border-2 ${v.edge}` : ''));
+        const say = h('div', `${PROSE} ${v.say} rounded-box rounded-tl-sm px-3 py-2` + (last ? ` border-2 ${v.edge}` : ''));
         say.innerHTML = this.html(t.text);
         line.append(avatar(r, 'w-8 h-8'), say);
         talk.append(line);
@@ -821,7 +835,7 @@ document.addEventListener('alpine:init', () => {
 </script>
 </head>
 <body class="bg-base-100 text-base-content">
-<div x-data="stepwise()" class="fixed inset-x-0 top-0 bottom-[var(--deck-bottom,0px)] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+<div x-data="stepwise()" class="h-[calc(100dvh-var(--deck-bottom,0px))] grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
 
   <header class="border-b border-base-300 px-4 py-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
     <i class="ph ph-stairs text-xl"></i>
@@ -840,7 +854,7 @@ document.addEventListener('alpine:init', () => {
   </header>
 
   <main class="min-h-0 min-w-0 grid grid-cols-[minmax(0,1fr)] p-2">
-    <div x-show="err" class="px-4 py-3 text-error" x-text="err"></div>
+    <div x-show="err" class="px-4 py-3 text-error"><span x-text="err"></span> <button type="button" class="link" @click="location.reload()">Try again</button></div>
     <div x-show="!B && !err" class="grid place-items-center"><span class="loading loading-dots loading-lg text-primary"></span></div>
     <div x-ref="root" x-show="B" class="min-h-0 min-w-0">
       <div x-ref="list"></div>

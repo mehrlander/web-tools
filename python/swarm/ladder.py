@@ -21,7 +21,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / 'annotate'))
 import swarm  # noqa: E402  (shared: load, save, where, words, gz)
+from segment import FENCED  # noqa: E402  (python/annotate/segment.py)
 
 TIERS = ['repair', 'green', 'yellow', 'red']
 PROPOSERS = {'trimmer': 'green', 'pincher': 'yellow', 'caveman': 'red'}
@@ -31,15 +33,12 @@ words = swarm.words
 
 
 def peeves():
-    """The owner's active writing peeves, by id, each with the look-for
-    examples of the rows merged into it (the peeves skill's rule)."""
+    """The owner's writing peeves, by id."""
     rows = list(csv.DictReader(PEEVES.open(encoding='utf-8')))
-    out = {}
-    for r in rows:
-        if r['area'] == 'writing' and r['status'] == 'active' and not r['merged_into'].strip():
-            looks = [x['look_for'] for x in [r] + [x for x in rows if x['merged_into'].strip() == r['id']] if x['look_for'].strip()]
-            out[r['id']] = {'name': r['name'], 'peeve': r['peeve'], 'look_for': '; '.join(looks)}
-    return out
+    return {
+        r['id']: {'name': r['name'], 'peeve': r['peeve'], 'look_for': r['look_for'].strip()}
+        for r in rows if r['area'] == 'writing'
+    }
 
 
 def peeves_md():
@@ -81,8 +80,13 @@ def init(run, path, l0, l1, bold=False, title=None):
     run = Path(run); run.mkdir(parents=True, exist_ok=True)
     raw = Path(path).read_text(encoding='utf-8').split('\n')
     chunk = '\n'.join(raw[l0 - 1:l1])
-    blocks = []
-    for b in re.split(r'\n\s*\n', chunk.strip()):
+    # A fence can hold blank lines, so each is taken whole before the split.
+    blocks, parts, at = [], [], 0
+    for m in FENCED.finditer(chunk):
+        parts += [*re.split(r'\n\s*\n', chunk[at:m.start()].strip()), m.group().strip()]
+        at = m.end()
+    parts += re.split(r'\n\s*\n', chunk[at:].strip())
+    for b in filter(None, parts):
         k = kind(b)
         text = b if k in ('list', 'code') else ' '.join(b.split())
         blocks.append({'id': f'P{len(blocks) + 1}', 'kind': k, 'text': text, 'words': words(text)})
@@ -240,7 +244,8 @@ def check(run, out):
             if 'problem' in o:
                 if o['problem'] not in ('unintroduced', 'names', 'connection', 'premise'): errs.append(f'line {i}: problem kind unknown')
                 if not o.get('blocks') or not region(led['blocks'], o['blocks']): errs.append(f'line {i}: blocks unknown')
-                if not str(o.get('quote', '')).strip(): errs.append(f'line {i}: quote is empty')
+                for k in ('quote', 'note'):
+                    if not str(o.get(k, '')).strip(): errs.append(f'line {i}: {k} is empty')
             elif 'repair' in o:
                 errs += check_edit(led['blocks'], o, i)
             else:
@@ -287,6 +292,8 @@ def merge(run, what):
 
     def files(pat):
         fs = sorted(run.glob(pat))
+        if not fs:
+            sys.exit(f'no {pat} in {run}; the ledger is unchanged')
         for f in fs:
             if not check(run, f):
                 sys.exit(f'{f.name} does not pass its check')
@@ -310,6 +317,8 @@ def merge(run, what):
             if sp:
                 cur = blocks_of(compose(full(cur), [(r['id'], sp, r['text'])]), cur)
                 led['repairs'].append(r)
+            else:
+                print(f"{r['kind']} in {', '.join(r['blocks'])} no longer fits after the repairs before it, and is left out: \"{r['from']}\"")
         led['rblocks'] = cur
         if (run / 'reading.json').exists():
             led['reading'] = json.loads((run / 'reading.json').read_text(encoding='utf-8'))

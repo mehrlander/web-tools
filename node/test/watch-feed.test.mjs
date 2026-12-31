@@ -85,9 +85,22 @@ test('standing: the program-session entries any row spawned, started order, with
   assert.equal(s[1].state, 'look');
   assert.deepEqual(s[1].branches, ['claude/content', 'claude/worker-x']);
   assert.equal(s[1].row, rows[1], 'with its own record');
-  assert.deepEqual(s[1].workers, [{ id: 'session_W', title: 'Content worker: x', at: '2026-12-03T00:00:00Z', row: rows[2] }]);
+  assert.deepEqual(s[1].workers, [{ id: 'session_W', title: 'Content worker: x', at: '2026-12-03T00:00:00Z', row: rows[2], label: 'x' }]);
   assert.deepEqual([s[0].row, s[0].workers], [null, []]);
   assert.equal(s[0].short, '', 'a standing session without a record of its own keeps its name');
+});
+
+test('standing: with the declared roles, one row each, its present session first and those before it after', () => {
+  const rows = [{ id: 'bbbbbbbb', agent: 'https://claude.ai/code/session_B', state: 'look', spawned: [['session_W', 'worker: y', [], '2026-12-03T00:00:00Z']] },
+    { id: 'aaaaaaaa', agent: 'https://claude.ai/code/session_A', spawned: [['session_V', 'worker: z', ['program-session'], '2026-11-03T00:00:00Z']] }];
+  const [bach, ...rest] = W.standing(rows, [
+    { name: 'bach', label: 'Bach', emoji: '🎼', persona: 'bach', session: 'session_B', since: '2026-12-01T00:00:00Z', past: [{ session: 'session_A', to: '2026-12-01T00:00:00Z' }] },
+    { name: 'idle', label: 'Idle', emoji: '', session: '', past: [] }]);
+  assert.deepEqual(rest, [], 'a role no session holds has no row, and neither has a tagged session no role declares');
+  assert.deepEqual([bach.program, bach.name, bach.icon, bach.short, bach.persona], ['bach', 'Bach', '🎼', 'bbbbbbbb', 'bach']);
+  assert.deepEqual(bach.holders.map((h) => [h.short, h.since, h.to, h.workers.map((w) => w.label)]),
+    [['bbbbbbbb', '2026-12-01T00:00:00Z', '', ['y']], ['aaaaaaaa', '', '2026-12-01T00:00:00Z', ['z']]]);
+  assert.deepEqual(bach.workers.map((w) => w.label), ['y'], 'the row counts the present session\'s own');
 });
 
 test('ask: what a closing state asks of the owner', () => {
@@ -112,6 +125,9 @@ test('current: the later of the index\'s state and the companion\'s closing line
     { key: 'pending', lead: 'Pending', line: '', at: '' });
   // The same state: the line is the session's own sentence for it.
   assert.equal(W.current(row, last('🟡', 'Pending', '2026-12-24T22:59:00Z')).line, 'see the draft.');
+  // A short answer's name is its question, which goes with the answer, whole.
+  assert.deepEqual(W.current(row, { glyph: '🔵', name: 'Did it land?', at: '2026-12-25T01:00:00Z', line: '🔵 Did it land? Yes: both parts did.' }),
+    { key: 'short', lead: 'Short answer', line: 'Did it land? Yes: both parts did.', at: '2026-12-25T01:00:00Z' });
   assert.deepEqual(W.current(null, null), { key: '', lead: '', line: '', at: '' });
 });
 

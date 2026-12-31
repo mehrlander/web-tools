@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow, startAlpine } from './bootstrap.mjs';
-import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
+import { GIT_ENV, git, scratch, scratchRepo } from './scratch-git.mjs';
 
 const activity = { repos: { 'acme/evidence': {
   prReach: '2026-01-01T00:00:00Z',
@@ -36,7 +36,7 @@ const setActivity = (change, msg) => { change(activity.repos['acme/evidence']); 
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/notes.js', 'lib/kits/findings.js']);
-const storeNotes = () => store.git('show', 'origin/main:notes/notes.jsonl').split('\n').filter(Boolean).map(l => JSON.parse(l));
+const storeNotes = () => git(store.origin, 'show', 'main:notes/notes.jsonl').split('\n').filter(Boolean).map(l => JSON.parse(l));
 const both = (id) => {
   const cli = JSON.parse(py('list', '--all', '--json')).find(f => f.id === id);
   const kit = window.Findings.fold(storeNotes()).find(f => f.id === id);

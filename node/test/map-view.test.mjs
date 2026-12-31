@@ -79,19 +79,18 @@ test('a route counts its artifacts by kind, and only the plugin route has record
   } finally { data.reachRepos = old; }
 });
 
-test('Peeves declares stable page and selected-item note subjects, including merged IDs', () => {
+test('Peeves declares stable page and selected-item note subjects', () => {
   const old = { mapTab: data.mapTab, peevesReg: data.peevesReg, peeveSel: data.peeveSel };
   try {
     data.mapTab = 'peeves';
     data.peevesReg = [
-      { id: 'P33', name: 'Reinventing the wheel', status: 'active', merged_into: '' },
-      { id: 'P45', name: 'Reuse components', status: 'active', merged_into: 'P33' },
+      { id: 'wheel', name: 'Reinventing the wheel' },
+      { id: 'waste', name: 'Wasted space' },
     ];
-    data.peeveSel = 'P33';
+    data.peeveSel = 'wheel';
     assert.equal(data.about.subject.about, 'mehrlander/web-tools:docs/map-tabs.csv#peeves');
-    assert.equal(data.about.selection.label, 'P33 · Reinventing the wheel');
-    assert.equal(data.about.selection.about, 'mehrlander/web-tools:skills/peeves/peeves.csv#P33');
-    assert.ok(data.about.selection.aliases.includes('mehrlander/web-tools:skills/peeves/peeves.csv#P45'));
+    assert.equal(data.about.selection.label, 'p:wheel · Reinventing the wheel');
+    assert.equal(data.about.selection.about, 'mehrlander/web-tools:skills/peeves/peeves.csv#wheel');
     data.mapTab = 'skills';
     assert.equal(data.about.selection, null, 'a hidden list cannot supply the selected subject');
   } finally { Object.assign(data, old); }
@@ -407,10 +406,10 @@ test('an outpost says when it was last read, and draws one path once', () => {
   const row = { id: 'x', record: 'a/b:c/', observed: 'a/b:c/', declared: 'a/b:d.json', check: 'a/b:e.py', outpost_protocol: 'by hand: pasted in' };
   assert.deepEqual([...data.outpostParts(row).map(p => p.k)], ['declared', 'observed', 'check']);
   assert.equal(data.outpostArrival(row).lead, 'by hand');
-  assert.match(data.outpostState({ id: 'y', record: '' }).read, /no reading is kept/);
+  assert.match(data.outpostState({ id: 'y', record: '' }).words, /None kept/);
   data.accountObs = [{ name: 'a', attention: '', observed: '2026-10-15' }, { name: 'b', attention: 'yes', observed: '2026-10-15' }];
   const st = data.outpostState({ id: 'account-skills', record: 'a/b:c.csv' });
-  assert.match(st.words, /^1 need/); assert.equal(st.on, '2026-10-15');
+  assert.match(st.read, /^1 need/); assert.equal(st.on, '2026-10-15');
   Object.assign(data, keep);
 });
 
@@ -467,7 +466,7 @@ test('Showing holds every record, by file, and the FAB tab is its signals by par
   const hosted = all.find(m => m.key === 'hosted');
   assert.ok(!data.opensHas(hosted, 'branch') && data.opensHas(hosted, 'tokenless'), 'a cell lists the marks a row has');
   // The FAB tab: the live signals by part, then the ones not built yet.
-  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph, the first that applies', 'Badge', 'Planned']);
+  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph', 'Badge', 'Planned']);
   assert.ok(data.fabGroups.at(-1).rows.every(r => r.s.status !== 'live'), 'only unbuilt signals are planned');
   assert.equal(data.fabRows.length, data.fabSignals.length, 'every signal is a row');
   const drawn = data.fabSignals.find(r => r.icon.endsWith('.svg'));
@@ -489,7 +488,7 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
   const src = data.showSrc('docs/showing-mechanisms.csv', 'toss');
   assert.match(src.passage, /^```csv\nkey,glyph,label/, 'the source is the row under its header');
   assert.match(src.passage, /\ntoss,/);
-  assert.match(data.fabCard('badge-no-token'), /Appears when[\s\S]*Tapping it/);
+  assert.match(data.fabCard('badge-no-token'), /When this browser holds no[\s\S]*Tapping it/);
   const md = data.showCard('kind:markdown');
   assert.match(md, /Links that show it[\s\S]*Toss/, 'a kind names the links that show it by their labels');
   assert.match(md, /data-show-go="link:toss"/, 'and each opens that link\'s card');
@@ -507,7 +506,7 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
 
 test('a link holds the address forms that carry content its way', async () => {
   await data.loadRoutes();
-  const forms = Object.fromEntries(data.showLinks.map(l => [l.key, Array.from(l.modes, m => m.param)]));
+  const forms = Object.fromEntries(data.showLinks.map(l => [l.key, [...l.modes, ...l.inputs, ...l.hosted].map(m => m.param)]));
   assert.ok(forms.toss.includes('gh') && forms.toss.includes('<route>'), 'the toss points at content');
   assert.ok(forms.packed.includes('gz') && !forms.packed.includes('gh'), 'the packed link carries it');
   assert.deepEqual(Object.values(forms).flat().sort(), Array.from(data.routes.modes, m => m.param).sort(), 'every form sits under one link');
@@ -587,6 +586,17 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   assert.ok(data.kitRows.every(k => k.demo));
   data.kitFilter = '';
   assert.equal(data.kitRows.length, kits.length);
+  // A bar's label narrows the list to its folder, whenever the kits load; the
+  // chart's words draw its bars on a phone, which opens on them alone.
+  assert.match(data.kitsLoadersHtml, /max-sm:hidden" role="group"/);
+  data.kitsLoadersTap({ target: { closest: s => s === '[data-kit-bars]' ? {} : null } });
+  assert.doesNotMatch(data.kitsLoadersHtml, /max-sm:hidden" role="group"/);
+  data.kitLoader = 'pages/|';
+  assert.equal(data.kitRows.length, kits.filter(k => data.kitLoaders(k).includes('pages/')).length);
+  assert.ok(new Set(data.kitRows.map(k => k.when)).size > 1);
+  assert.equal(data.kitLoaderWords, 'Loaded by Pages');
+  assert.match(data.kitsLoadersHtml, /data-node="pages\/\|" aria-pressed="true"/);
+  data.kitLoader = '';
   // The demo opens through this app's own app-view route, not as a bare page.
   const withDemo = kits.find(k => k.demo);
   const href = data.kitDemoHref(withDemo);
@@ -1052,7 +1062,7 @@ test('Events lays out every kind of event in the order a change meets them, with
     // one row in parts.
     assert.equal(new Set(start.hooks.map(h => h.key)).size, start.hooks.length, 'no two rows of an event share a key');
     assert.ok(start.hooks.some(h => h.parts > 1), 'a script registered in parts says so');
-    assert.match(claude.count, /^\d+ files on \d+ events$/);
+    assert.ok(claude.files > 1);
     // A file with several callers has a line for its own events and one per
     // caller, each with that caller's events alone.
     const part = window.Alpine.$data(host.querySelector('[data-map-part=harness]'));
@@ -1228,7 +1238,7 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', step: '', agent: '', field: '', doc: '', tool: '', job: '', lane: '', node: '', term: '', component: '', floortab: '', diagram: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { groupby: '', subjectkey: '', matchwords: '', nearby: '', bucket: '', focus: '', ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', step: '', agent: '', field: '', doc: '', tool: '', job: '', lane: '', node: '', term: '', modelfig: '', modelpart: '', component: '', floortab: '', diagram: '' });
 });
 
 // A figure's selection rides in the address (map.js, figPick): Structure's
@@ -1241,6 +1251,7 @@ test("a figure's node rides with its tab, and its first pick pushes an entry", a
   await shell.routeFromUrl(shell.parseUrl());
   assert.equal(shell.deepLinkParams().get('node'), 'sessions', 'the node survives the stamp');
   assert.equal(makeShell({ search: '?view=map&tab=model&node=sessions' }).shell.mapCtx.node, '', 'node is Structure\'s alone');
+  assert.deepEqual((({ modelfig, modelpart }) => [modelfig, modelpart])(makeShell({ search: '?view=map&tab=model&modelfig=grid&modelpart=part:list' }).shell.mapCtx), ['grid', 'part:list'], 'Model holds its figure and the part picked in it');
   assert.equal(makeShell({ search: '?view=map&node=sessions' }).shell.mapCtx.node, 'sessions', 'a Map address with no tab opens the home tab, Structure');
   const pushed = [], replaced = [];
   history.pushState = (a, b, url) => pushed.push(url);
@@ -1607,82 +1618,73 @@ test('Peeves searches the real list and preserves repository identity in its ref
   const before = data.peeveQ;
   try {
     data.peeveQ = 'accordions';
-    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['P52']);
+    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['expanders']);
     data.peeveQ = 'no-such-peeve';
     assert.equal(data.peeveRows.length, 0);
-    const source = data.peeveReference(data.peevesReg.find(p => p.id === 'P02'));
-    assert.equal(source.repo, 'mehrlander/home');
+    const source = data.peeveReference(data.peevesReg.find(p => p.id === 'bloat'));
+    assert.equal(source.repo, 'mehrlander/web-tools');
     assert.equal(source.path, 'CLAUDE.md');
     assert.equal(source.href, 'https://github.com/' + source.repo + '/blob/main/CLAUDE.md');
-    const hub = data.peeveReference(data.peevesReg.find(p => p.id === 'P42'));
+    const hub = data.peeveReference(data.peevesReg.find(p => p.id === 'prose'));
     assert.equal(hub.repo, 'mehrlander/web-tools');
     assert.equal(hub.path, 'skills/html-style/SKILL.md');
-    assert.equal(data.peeveReference(data.peevesReg.find(p => p.id === 'P52')), null);
+    assert.equal(data.peeveReference(data.peevesReg.find(p => p.id === 'expanders')), null);
   } finally { data.peeveQ = before; }
 });
 
 test('A peeve detail labels references without claiming resolution and escapes source text', async () => {
   await data.loadPeeves();
-  const p = data.peevesReg.find(p => p.id === 'P42');
+  const p = data.peevesReg.find(p => p.id === 'prose');
   const html = data.peeveCard({ ...p, peeve: '<img src=x onerror=alert(1)>' });
   assert.match(html, /References/);
   assert.match(html, /data-peeve-ref="skills\/html-style\/SKILL.md"/);
   assert.match(html, /&lt;img/);
   assert.doesNotMatch(html, /<img|written in|aria-expanded|unaddressed/);
   await data.loadPropsReg();
-  const alone = data.peevesReg.find(r => !r.merged_into && !data.peevesReg.some(x => x.merged_into === r.id));
+  const alone = data.peevesReg.find(r => r.id === 'expanders');
   const was = alone.detector, checked = by => { alone.detector = by; return data.peeveCard(alone).match(/Checked by<\/h3><div[^>]*>([^<]*)</)?.[1]; };
   assert.deepEqual(['reader', 'hook', 'measure'].map(checked), [undefined, 'Hook', 'Measure'], 'a check that is no reader is named');
   alone.detector = was;
 });
 
-test('Peeves presents the reviewed list and resolves merged IDs through their retained entry', async () => {
+test('Peeves presents the flat slug list across four areas', async () => {
   await data.loadPeeves();
   const before = data.peeveQ;
   try {
     data.peeveQ = '';
-    const active = [...window.Csv.rows(readFileSync(path.join(repoRoot, 'skills/peeves/peeves.csv'), 'utf8'))].filter(p => p.status === 'active' && !p.merged_into);
-    assert.deepEqual(Array.from(data.peeveRows, p => p.id).sort(), active.map(p => p.id).sort(), 'one row an active peeve, a merged one under what it joined');
+    const all = [...window.Csv.rows(readFileSync(path.join(repoRoot, 'skills/peeves/peeves.csv'), 'utf8'))];
+    assert.deepEqual(Array.from(data.peeveRows, p => p.id).sort(), all.map(p => p.id).sort(), 'one row per peeve');
     const groups = data.peeveGroups;
+    assert.equal(groups.length, 4, 'four areas');
     assert.deepEqual(Array.from(groups.flatMap(g => g.rows), p => p.id), Array.from(data.peeveRows, p => p.id), 'the areas hold every row once, in the list\'s order');
     for (const g of groups) assert.deepEqual(Array.from(g.rows, p => p.n), Array.from(g.rows, p => p.n).sort((a, b) => b - a), 'most sessions first in ' + g.area);
-    assert.equal(data.peeveRows.find(p => p.id === 'P10').name, 'Term loading');
-    assert.equal(data.peeveRows.find(p => p.id === 'P23').name, 'Missing links');
-    assert.equal(data.peeveRows.find(p => p.id === 'P22').name, 'Raw options');
-    assert.equal(data.peeveRows.find(p => p.id === 'P16').name, 'Subtle veering');
-    assert.equal(data.peeveRows.find(p => p.id === 'P36').name, 'Micromanaged handoffs');
-    assert.match(data.peeveRows.find(p => p.id === 'P16').peeve, /discover the departure later/);
-    data.peeveQ = 'P45';
-    assert.deepEqual(Array.from(data.peeveRows, p => [p.id, p.name]), [['P33', 'Reinventing the wheel']]);
+    assert.equal(data.peeveRows.find(p => p.id === 'load').name, 'Term loading');
+    assert.equal(data.peeveRows.find(p => p.id === 'links').name, 'Missing links');
+    assert.equal(data.peeveRows.find(p => p.id === 'options').name, 'Raw options');
+    assert.equal(data.peeveRows.find(p => p.id === 'veer').name, 'Unapproved veering');
+    assert.match(data.peeveRows.find(p => p.id === 'veer').peeve, /different direction/);
+    data.peeveQ = 'p:wheel';
+    assert.deepEqual(Array.from(data.peeveRows, p => [p.id, p.name]), [['wheel', 'Reinventing the wheel']]);
     const html = data.peeveCard(data.peeveRows[0]);
     assert.match(html, /skills\/html-style\/SKILL.md/);
-    assert.match(html, /Combined entries/);
     assert.match(html, /a one-off control where a kit exists/);
-    const spacing = data.peeveCard(data.peevesReg.find(p => p.id === 'P44'));
+    assert.doesNotMatch(html, /Combined entries/);
+    const spacing = data.peeveCard(data.peevesReg.find(p => p.id === 'waste'));
     assert.equal((spacing.match(/data-peeve-ref="skills\/html-style\/SKILL.md"/g) || []).length, 1);
-    assert.doesNotMatch(spacing, /the reading-column hook refuses/);
-    data.peeveQ = 'page-design';
-    assert.ok(data.peeveRows.some(p => p.id === 'P33'), 'an absorbed area finds its retained entry');
-    data.peeveQ = 'P11';
-    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['P10']);
-    data.peeveQ = 'P03';
-    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['P10'], 'the old jargon ID still finds Term loading');
-    data.peeveQ = 'P46';
-    assert.equal(data.peeveRows.length, 0, 'guidance remains outside the short list');
-    data.peeveQ = 'Shallow defense';
-    assert.match(data.peeveRows[0].peeve, /justification and still be bad/);
+    data.peeveQ = 'register';
+    assert.deepEqual(Array.from(data.peeveRows, p => p.id), ['load']);
   } finally { data.peeveQ = before; }
 });
 
-test('a consolidation combines private quotes from original IDs once and escapes their text', async () => {
+test('source quotes deduplicate and escape their text', async () => {
   await data.loadPeeves();
   const previous = data.peeveQuotes;
   const quote = { quote: '<script>source correction</script>', session: '2026-10-27-deadbeef', short: 'deadbeef' };
   try {
-    data.peeveQuotes = { P23: [quote], P24: [quote, { ...quote, quote: 'A second correction.' }] };
-    const html = data.peeveCard(data.peevesReg.find(p => p.id === 'P23'));
+    data.peeveQuotes = { links: [quote, quote, { ...quote, quote: 'A second correction.' }] };
+    const html = data.peeveCard(data.peevesReg.find(p => p.id === 'links'));
     assert.equal((html.match(/source correction/g) || []).length, 1);
-    assert.match(html, /data-peeve-source="P24"/);
+    assert.match(html, /data-peeve-source="links"/);
     assert.match(html, /A second correction/);
     assert.match(html, /&lt;script&gt;/);
     assert.doesNotMatch(html, /<script>/);

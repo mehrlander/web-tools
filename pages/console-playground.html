@@ -6,13 +6,14 @@
 <title>Console Suite Guide</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧪</text></svg>">
 
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <meta property="og:title" content="Console Suite Guide" />
 <meta property="og:description" content="Tabbed reference and live fixtures for the web-tools console suite" />
 <script type="application/ld+json">{"@type": "WebPage", "name": "Console Suite Guide", "about": "glom suite reference + fixtures"}</script>
 
 <!--
   console-playground.html — the console suite's guide AND its fixtures, in one
-  dependency-free page. The suite (console/suite.js) is loaded at the bottom, so
+  page that needs only the pages' shared stylesheet. The suite (console/suite.js) is loaded at the bottom, so
   help() opens this page and you can work the loop against the fixtures below.
 
   Two layers share the page:
@@ -56,13 +57,6 @@
   .wrap > header.top { } /* header lives inside .wrap */
   h1 { font-size: 19px; margin: 0 0 2px; display: flex; align-items: baseline; gap: 8px; }
   h1 .sub { font-size: 13px; font-weight: 400; color: var(--muted); }
-
-  nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
-  nav.tabs button { font: 500 13px/1 system-ui, sans-serif; padding: 9px 14px; border: 1px solid transparent;
-    border-bottom: none; border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); cursor: pointer; }
-  nav.tabs button:hover { color: var(--ink); background: #eef2f7; }
-  nav.tabs button[aria-selected="true"] { color: var(--accent); background: var(--panel);
-    border-color: var(--line); position: relative; top: 1px; }
 
   .panel { padding-top: 20px; }
   .panel[hidden] { display: none; }
@@ -128,16 +122,16 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap [&_:is(h1,h2,h3)]:font-bold [&_td_a]:link">
 
 <header class="top">
-  <h1>🧪 Console suite <span class="sub">reference &amp; live fixtures — the suite is loaded, open DevTools</span></h1>
-  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <h1>🧪 Console suite <span class="sub">reference &amp; live fixtures</span></h1>
+  <nav class="mt-3 mb-2 flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-base-300/60 p-0.5" id="tabs" role="tablist"></nav>
 </header>
 
 <!-- ============ Playground (default, fixtures live here) ============ -->
 <section class="panel" id="tab-play" role="tabpanel">
-  <p class="note"><b>The suite is loaded.</b> Open DevTools and work the loop against the fixtures below. <code>help()</code> reopens this guide.</p>
+  <p class="note"><b id="suite">Loading the suite.</b> Open DevTools and work the loop against the fixtures below. <code>help()</code> reopens this guide.</p>
   <div class="loop">
     <span class="step" style="--sc:#7c3aed"><b>census / templates</b><small>orient</small></span>
     <span class="arw">→</span>
@@ -422,6 +416,7 @@
   TABS.forEach((t, i) => {
     const b = document.createElement('button');
     b.textContent = t.label; b.dataset.tab = t.id; b.setAttribute('role', 'tab');
+    b.className = 'cursor-pointer rounded-md px-2.5 py-1.5 text-sm font-medium text-base-content/60 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-[var(--accent)] aria-selected:shadow-sm';
     b.setAttribute('aria-selected', 'false');
     b.addEventListener('click', () => select(t.id));
     nav.appendChild(b);
@@ -468,6 +463,7 @@
   select(initial);
 </script>
 
-<script src="../console/suite.js"></script>
+<script src="../console/suite.js" onload="document.getElementById('suite').textContent = 'The suite is loaded.'"
+        onerror="document.getElementById('suite').textContent = 'The suite did not load, so none of its commands are here. Reload to try again.'"></script>
 </body>
 </html>

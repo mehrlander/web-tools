@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runLib, until } from './bootstrap.mjs';
 import { mapPage, REGISTRY } from './map-page.mjs';
+import { print, toData } from '../build/inquiry-data.mjs';
 
 const { window, gh, problems, shown, open } = await mapPage();
 runLib(window, 'lib/kits/traffic.js', 'lib/alpineComponents/connections-map.js');
@@ -11,7 +12,7 @@ window.document.dispatchEvent(new window.CustomEvent('alpine:init'));
 Object.defineProperty(window.document, 'scrollingElement', { value: window.document.documentElement });
 
 const Q = 'web-tools-private:inquiries/', T = 'home:chron/threads/', INDEX = REGISTRY + ':state/connected-web/explore.json';
-const alpha = Q + 'alpha-aaa111.md', beta = Q + 'beta-bbb222.md', gamma = Q + 'gamma-ccc333.md', old = Q + 'old-ddd444.md';
+const alpha = Q + 'alpha-aaa111.md', beta = Q + 'beta-bbb222.json', gamma = Q + 'gamma-ccc333.md', old = Q + 'old-ddd444.md';
 const tools = T + 'tools.md', other = T + 'other.md', third = T + 'third.md', lab = 'home:projects/lab/README.md', den = 'home:projects/den/README.md';
 const script = 'web-tools:lib/a.js', table = 'web-tools:data/x.csv', session = 'session:28cc5a0f', charter = 'web-tools-private:programs/Code/README.md';
 const docs = Array.from({ length: 28 }, (_, i) => `home:docs/d${String(i + 10)}.md`);
@@ -41,7 +42,7 @@ const SNAPSHOT = { schema: 'connected-web-map/1', nodes: NODES, links: LINKS, is
   subjects: { [tools]: 'What the tools do' }, skipped: ['home:big.bin'] };
 const record = (id, title, program, status = 'open') => `---\nid: ${id}\ntitle: ${title}\n${program ? 'program: ' + program + '\n' : ''}status: ${status}\nopened: 2026-12-01\n---\n# ${title}\n`;
 const RECORDS = {
-  [REGISTRY + ':inquiries/alpha-aaa111.md']: record('alpha-aaa111', '"Alpha question"', 'Code'), [REGISTRY + ':inquiries/beta-bbb222.md']: record('beta-bbb222', 'Beta question', 'Testing'),
+  [REGISTRY + ':inquiries/alpha-aaa111.md']: record('alpha-aaa111', '"Alpha question"', 'Code'), [REGISTRY + ':inquiries/beta-bbb222.json']: print(toData(record('beta-bbb222', 'Beta question', 'Testing'))),
   [REGISTRY + ':inquiries/gamma-ccc333.md']: record('gamma-ccc333', 'Gamma question', ''), [REGISTRY + ':inquiries/old-ddd444.md']: record('old-ddd444', 'Old question', 'Code', 'closed'),
 };
 
@@ -103,6 +104,24 @@ test('Programs hold their inquiries, and a program, a pair of programs and the c
   await until(() => m.all('[data-pair]').length === 1, 'the pair');
   assert.equal(blocks().length, 0);
   await m.tap('All programs');
+  // Under a finger the first touch names the pair, and the button opens it.
+  const media = window.matchMedia;
+  window.matchMedia = (q) => ({ ...media.call(window, q), matches: q === '(hover: none)' });
+  try {
+    await until(() => blocks().length === 3, 'every program');
+    m.root.querySelector('[data-cell="Code+Testing"]').click();
+    await until(() => words(m.root.querySelector('[data-cell-at]')) === 'Open 1 related pairs between Code program and Testing', 'the pair named');
+    assert.equal(blocks().length, 3, 'and nothing opened');
+    m.root.querySelector('[data-cell-at] button').click();
+    await until(() => m.all('[data-pair]').length === 1, 'the pair opened');
+    await m.tap('All programs');
+    // A mark goes with the grid it was made in.
+    await until(() => blocks().length === 3, 'every program again');
+    m.root.querySelector('[data-cell="Code+Testing"]').click();
+    await until(() => window.Alpine.$data(m.root.querySelector('[data-cell-at]')).cellAt, 'a cell marked');
+    window.Alpine.$data(m.root.querySelector('[data-cell-at]')).navigate({ nearby: '' });
+    assert.equal(window.Alpine.$data(m.root.querySelector('[data-cell-at]')).cellAt, null);
+  } finally { window.matchMedia = media; }
 
   (await until(() => m.root.querySelector(`[data-inquiry="${alpha}"]`), 'the inquiry')).click();
   await until(() => words(m.root.querySelector('[data-picked]')) === 'Alpha question', 'the inquiry in the middle');
@@ -220,6 +239,28 @@ test('Saved Role links retain the chosen group until the reader changes views', 
   assert.equal(words(select.querySelector('[value="subject"]')), 'Home threads');
   assert.equal(window.__app.mapCtx.bucket, '');
   m.done();
+});
+
+test('A turned page opens at its heading, in Links, in Connections and in the shared items', async () => {
+  const both = Array.from({ length: 9 }, (_, i) => `home:docs/s${i}.md`);
+  const nodes = [...NODES, ...both.map((k) => [k, 'file:md', ''])], at = (k) => nodes.findIndex((n) => n[0] === k);
+  const files = { [INDEX]: { ...SNAPSHOT, nodes, links: [...LINKS, ...both.flatMap((k) => [tools, other].map((t) => [at(t), at(k), 2, 'thread manifest link', 'direct', '']))] } };
+  const turned = async (opts, heading, ready) => {
+    const m = await connections(opts);
+    await ready?.(m);
+    await m.shows(/^1 \/ 2$/m);
+    for (const [way, page] of [['Next', /^2 \/ 2$/m], ['Previous', /^1 \/ 2$/m]]) {
+      shown.length = 0;
+      await m.tap(way);
+      await m.shows(page);
+      await until(() => shown.length, 'the turned page brought into view after ' + way);
+      assert.deepEqual(shown.map((el) => el === m.root ? 'the whole tab' : words(el)), [words(m.root.querySelector(heading))], way);
+    }
+    m.done();
+  };
+  await turned({ tab: 'links' }, '[data-at="connection-links"] h2');
+  await turned({ ctx: { groupby: 'items' } }, '[data-results] strong', (m) => m.search('d'));
+  await turned({ ctx: { groupby: 'subject', bucket: '*' }, files }, '[data-overlap-results] > p');
 });
 
 test('A link that names a role alone opens the roles, and one that names a program its program', async () => {
@@ -350,6 +391,17 @@ test('Subjects show what they share: a subject, a line and an item each open the
   bad.done();
 });
 
+test('A link the code map and a registry both report counts under each, and either filter finds it', async () => {
+  const twin = link(table, script, 'registry kits.used_by', '', { tier: 1 });
+  const m = await connections({ tab: 'links', files: { [INDEX]: { ...SNAPSHOT, links: [...LINKS, twin] } } });
+  const chip = (k) => m.root.querySelector(`[data-record="${k}"]`);
+  await until(() => chip('registry'), 'the records');
+  assert.deepEqual(['code-map', 'registry'].map((k) => words(chip(k))), ['Code map 1', 'Registry 2']);
+  chip('registry').click();
+  await m.shows(/^2 references$/m); await m.shows(/^Code map: loads · Registry: kits used by$/m);
+  m.done();
+});
+
 test('Links filter by state and by the record that states them, and an item\'s own name what links to it', async () => {
   const m = await connections({ tab: 'links' });
   const heads = () => m.all('[data-end]').map((b) => [b.dataset.end, words(b.firstElementChild)]);
@@ -359,18 +411,18 @@ test('Links filter by state and by the record that states them, and an item\'s o
   await until(() => heads().length < 50, 'the rest');
   assert.equal(words(chip('inquiry')), 'Inquiry 3');
   chip('code-map').click();
-  await m.shows(/^1 link$/m); await m.shows(/^Code map: loads$/m); await m.shows(/^Clause 4$/m);
+  await m.shows(/^1 reference$/m); await m.shows(/^Code map: loads$/m); await m.shows(/^Clause 4$/m);
   assert.deepEqual(heads(), [['From', 'a.js'], ['To', 'x.csv']]);
   assert.equal(words(chip('inquiry')), 'Inquiry 3', 'the others keep their counts');
   chip('code-map').click();
   await until(() => heads().length === 50, 'every record');
   m.set('Filter references', 'moved');
-  await m.shows(/^1 link$/m); await m.shows(/^Moved$/m);
+  await m.shows(/^1 reference$/m); await m.shows(/^Moved$/m);
   m.set('Filter references', 'missing');
-  await m.shows(/^6 links$/m);
+  await m.shows(/^6 references$/m);
   assert.ok(m.all('[data-end="To"]').every((b) => b.disabled), 'a target that is not there does not open');
   m.search('three');
-  await m.shows(/^1 link$/m);
+  await m.shows(/^1 reference$/m);
   await m.tap('All');
   await until(() => heads().length === 50, 'all again');
   window.__app.setMapCtx({ focus: script });
@@ -391,14 +443,14 @@ test('Gaps draw each repository by what is linked, and a part of a bar narrows t
   assert.equal(words(bar('home|missing')), '5 unresolved');
   assert.equal(words(bar('*|missing').parentElement), 'Notes 1 unresolved', 'a source that is no repository has its own line');
   assert.equal(bar('home|file:md').getAttribute('aria-label'), 'home, unlinked Markdown, 1');
-  assert.match(words(m.root.querySelector('[data-diagram="map-coverage-repos"]')), / home \S+ 5 unresolved 30 linked, 2 unlinked/);
-  assert.deepEqual([...words(m.root.querySelector('[data-diagram="map-coverage-repos"]')).matchAll(/(\d+) linked, (\d+) unlinked/g)].map((r) => r.slice(1).join()), ['30,2', '0,1', '1,0'], 'the largest repository first');
-  await m.shows(/^2 missing targets, 6 references$/m);
+  const figure = words(m.root.querySelector('[data-diagram="map-coverage-repos"]'));
+  assert.match(figure, /Something links to it 31 Unlinked:.* As of \S+ home 30 of 32 files linked 5 unresolved/);
+  assert.deepEqual([...figure.matchAll(/(\d+) of (\d+) files linked/g)].map((r) => r.slice(1).join()), ['30,32', '0,1', '1,1'], 'the largest repository first');
+  await m.shows(/^2 missing targets$/m);
   const sources = () => m.all('[data-target]')[0].querySelectorAll('[data-end="Source"]');
-  assert.deepEqual([...sources()].map((b) => words(b).slice(0, 12)).length, 3, 'three of its sources');
-  assert.match(words(sources()[0]), /×2/, 'one line for the source that says the same twice');
-  await m.tap('Show all 4');
-  await until(() => sources().length === 4, 'the rest');
+  assert.equal(sources().length, 1, 'one line for the record that names it five times');
+  assert.match(words(sources()[0]), /×5 Markdown link · one, two, three, four/);
+  assert.match(words(m.all('[data-target]')[0]), /home:gone\.md 5 references/, 'the path once');
   bar('*|missing').click();
   await m.shows(/^1 missing target, 1 references in Notes$/m);
   await m.tap('All repositories');

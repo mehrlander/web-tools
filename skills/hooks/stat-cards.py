@@ -32,17 +32,12 @@ _spec.loader.exec_module(_rc)
 
 # A variant prefix (`sm:stats-horizontal`) does not make a new tell; `stats`
 # itself is always on the container.
-STAT = re.compile(r'(?:^|\s)(stats|stat-value)(?=\s|$)')
+STAT = re.compile(rf'(?:^|{_rc.EDGE})(stats|stat-value)(?={_rc.EDGE}|$)')
 OPT_OUT = 'stat-card-ok'
 EXTENSIONS = _rc.EXTENSIONS
 SKIP_DIRS = _rc.SKIP_DIRS
 
-MESSAGE = (
-    '{cls} is a daisyUI stat card (html-style rule 1): a label over a big '
-    'number spends the page\'s best space on a figure with no comparison. Show '
-    'the count with the content or control that gives it context, such as a '
-    'filter pill or a table caption.'
-)
+strings_file = _rc.strings_file
 
 
 def scan_text(text, path):
@@ -54,7 +49,7 @@ def scan_text(text, path):
             continue
         for run in _rc._class_runs(line):
             for m in STAT.finditer(run):
-                out.append((path, i, m.group(1), MESSAGE.format(cls=m.group(1))))
+                out.append((path, i, m.group(1), strings_file.refusal("hook-strings.csv", "stat_card", cls=m.group(1))))
     return out
 
 
@@ -64,18 +59,21 @@ def main(argv):
     ap.add_argument('--check', action='store_true', help='exit 1 when anything is found, for a gate')
     args = ap.parse_args(argv[1:])
 
-    found = []
+    found, files = [], 0
     for path in _rc.walk(args.roots or ['.']):
         try:
             with open(path, encoding='utf-8', errors='replace') as fh:
                 found.extend(scan_text(fh.read(), path))
+            files += 1
         except OSError:
             continue
 
+    if stop := _rc.unread('stat-cards', args.roots, files):
+        return stop
     for path, line, cls, _ in sorted(found):
         print(f'{path}:{line}: {cls}')
     if not found:
-        print('stat-cards: none')
+        print(f'stat-cards: none in {files} file(s)')
         return 0
     print(f'\nstat-cards: {len(found)} in {len({f for f, *_ in found})} file(s); html-style rule 1')
     return 1 if args.check else 0

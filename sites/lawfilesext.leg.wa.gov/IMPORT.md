@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Import provenance
 
 Imported from [`mehrlander/wa-bills`](https://github.com/mehrlander/wa-bills)

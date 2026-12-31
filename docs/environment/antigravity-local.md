@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Antigravity Local Environment
 
 What the Google Antigravity **local host environment** is, how its engine and

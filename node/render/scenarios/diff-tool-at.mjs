@@ -60,7 +60,7 @@ export default async function (page) {
   });
   await page.waitForTimeout(400);
 
-  const input = await page.$('section input[placeholder*="or @ to browse"]');
+  const input = await page.$('section input[placeholder^="owner/repo"]');
   if (!input) throw new Error('the GitHub address field was not found');
   const read = () => page.evaluate(() => {
     const p = document.getElementById('grab-A').__pathPicker;

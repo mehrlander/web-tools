@@ -6,7 +6,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeGH } from './fake-gh.mjs';
-import { runLib, until } from './bootstrap.mjs';
+import { runLib, tick, until } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 import { drawPart, drawn, SIDEBAR, LANDING } from './shell-draw.mjs';
 
@@ -237,7 +237,7 @@ test('the repo masthead and every tab can be pressed, and draw what they name', 
   shell.view = 'landing';
   const menus = [];
   shell.toggleRepoMenu = (repo, from, kind, opts) => menus.push([repo, kind, opts.align]);
-  const { $, args, seen, press } = await drawPart(LANDING, made);
+  const { $, app, args, seen, press } = await drawPart(LANDING, made);
 
   // 1. The repo mark opens the switcher.
   await press('[data-repo-switch]');
@@ -247,15 +247,25 @@ test('the repo masthead and every tab can be pressed, and draw what they name', 
   const tab = (name) => seen('[role=tab]').find((b) => b.textContent.trim().startsWith(name));
   assert.deepEqual(seen('[role=tab]').map((b) => b.textContent.trim().split(/\s/)[0]), ['Overview', 'App', 'Pages', 'Files', 'Atlas']);
   const panes = [];
-  for (const name of ['App', 'Pages', 'Files', 'Overview']) {
+  for (const name of ['App', 'Overview']) {
     await press(tab(name));
     assert.equal(tab(name).getAttribute('aria-selected'), 'true');
     panes.push([shell.landingPane, seen('iframe, [x-data] [x-data]').map((el) => el.getAttribute('src') || el.getAttribute('x-data').split('(')[0])]);
   }
-  assert.deepEqual(panes, [['app', [shell.repoLandingUrl]], ['pages', ['gallery']], ['files', ['fileBrowser']], ['overview', []]]);
+  assert.deepEqual(panes, [['app', [shell.repoLandingUrl]], ['overview', []]]);
 
-  // 3. The file browser is on the browsed ref.
+  // 3. Pages, Files and Atlas open the views the sidebar opens; an old ?tab=
+  // address still draws its pane, and the file browser is on the browsed ref.
+  for (const name of ['Pages', 'Files', 'Atlas']) {
+    await press(tab(name));
+    assert.equal(shell.view, name.toLowerCase());
+    app.view = 'landing'; await until(() => tab(name), 'the strip');
+  }
+  app.landingTab = 'files';
+  await until(() => args.fileBrowser, 'the file browser');
   assert.deepEqual({ ...args.fileBrowser }, { repo: 'mehrlander/home', ref: 'claude/x', dir: '' });
+
+  app.landingTab = 'overview'; await tick();
 
   // 4. The README has !max-w-none (reading column house style).
   // own way: the reading column is a style, and nothing else says it
@@ -538,7 +548,8 @@ test('the sidebar lists the checks that do not pass and the pinned files, and a 
 
 test('the address of a file opens the app view it is, else the page that reads its format, else the file', async () => {
   const { shell, store } = atHome({ files: {
-    'mehrlander/web-tools:docs/formats.csv': 'id,id_key,route,opens\napproval/1,profile,,pages/approve.html#src\n',
+    'mehrlander/web-tools:docs/formats.csv': 'id,id_key,page\napproval/1,profile,pages/approve.html#src\naudit/1,schema,pages/audit-render.html?src\n',
+    'mehrlander/web-tools:docs/routes-routes.csv': 'key,path\naudit,pages/audit-render.html\n', 'me/b:x/audit.json': { schema: 'audit/1' },
     'me/b:x/ask.json': { profile: 'approval/1' }, 'me/b:x/other.json': { a: 1 }, 'me/b:x/cut.json': '{"profile":' } });
   shell.appViewsReady = Promise.resolve();
   shell.appViews = [{ key: 'me/b:app.html', repo: 'me/b', path: 'app.html' }];
@@ -551,5 +562,6 @@ test('the address of a file opens the app view it is, else the page that reads i
   const [ok, read] = await go('x/ask.json');
   assert.equal(ok, true);
   assert.match(read[1], /approve\.html/);
+  assert.match((await go('x/audit.json'))[1][1], /toss-render\.html#audit=me\/b:x\/audit\.json/);
   for (const path of ['x/other.json', 'x/cut.json', 'notes.md']) assert.deepEqual(await go(path), [true, ['file', 'me/b', path]]);
 });

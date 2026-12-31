@@ -100,6 +100,11 @@ from urllib.parse import quote, urlsplit, unquote, parse_qs
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
+sys.path.append(str(ROOT / "skills" / "hooks"))
+try:
+    import script_guide  # noqa: E402
+except ImportError:
+    script_guide = None  # copied without skills/hooks, --help is argparse's
 
 # These open on their literal text and look back from there. With the lookbehind
 # first, the engine tries every character of a page, which took most of the time
@@ -120,9 +125,9 @@ SRCS = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']([^"'?#]+)""", re.I)
 
 
 # Booting the web-tools loader, which loads the kit itself when a fragment asks
-# for a look marker (lib/gh-boot.js, LOOK_BOOT): an import of entry.js or
-# gh-api.js, or of a pre-build.
-BOOTS = re.compile(r"""(?:import\s*\(\s*|import\s+|from\s*|src\s*=\s*)["'`][^"'`]*(?:lib/entry\.js|gh-api\.js|dist/(?:web-tools|app)\.js)""")
+# for a look marker (lib/gh-boot.js, LOOK_BOOT): an import of entry.js,
+# start.js or gh-api.js, or of a pre-build.
+BOOTS = re.compile(r"""(?:import\s*\(\s*|import\s+|from\s*|src\s*=\s*)["'`][^"'`]*(?:lib/(?:entry|start)\.js|gh-api\.js|dist/(?:web-tools|app)\.js)""")
 
 
 def takes_look(text, page=None):
@@ -208,8 +213,11 @@ def read_fresh(info):
         return False
     info["fresh"] = True
     try:
-        out = subprocess.run(["node", str(builder), "--print"], cwd=root, capture_output=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
+        out = subprocess.run(["node", str(builder), "--print"], cwd=root, capture_output=True, check=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError) as e:
+        said = (getattr(e, "stderr", None) or b"").decode("utf-8", "replace").strip().splitlines()
+        print(f"! the component registry could not be read afresh, so a component this branch adds reads as "
+              f"a miss: {said[-1] if said else e}", file=sys.stderr)
         return False
     read_mounted(info, out.decode("utf-8"))
     return True
@@ -253,7 +261,6 @@ def component_names():
     reg = Path(__file__).resolve().parent.parent / "docs" / "components.csv"
     if not reg.is_file():
         return None
-    import csv
     with reg.open(newline="", encoding="utf-8") as f:
         return {n for row in csv.DictReader(f) for n in (row.get("names") or "").split(";") if n}
 
@@ -347,10 +354,9 @@ def asked(info, show=None, tap=None, walkthrough=None, steps=None, path=None):
             return [f"the page declares no walkthrough named {walkthrough!r}"]
         return []
     ats = anchors_of(show, tap, steps, path)
-    return [f"{a!r} is a CSS selector; the kit reads it as a name, so write css:{a}" for a in ats
-            if looks_like_selector(str(a))] \
+    return [x for x in map(miswritten, ats) if x] \
         + [f"{a!r} is not an anchor on this page" for a in ats
-           if not looks_like_selector(str(a)) and resolve(info, str(a)) is None]
+           if not miswritten(a) and resolve(info, str(a)) is None]
 
 
 # A bare selector is read by the kit as a name, so it lands nowhere; a page that
@@ -358,6 +364,21 @@ def asked(info, show=None, tap=None, walkthrough=None, steps=None, path=None):
 # links in one session, each "Not on this page" on the reader's screen). A name
 # may carry ':', '/', '.' and '-' (`table:docs/x.csv`), never these.
 SELECTOR = re.compile(r"[\[\]=>*~+\s]|^[.#]")
+
+
+# `anchors` prints a name and its kind side by side, which reads as `id:card`;
+# the name alone is the anchor.
+PREFIXED_NAME = re.compile(r"(?:id|at):.")
+
+
+def miswritten(at):
+    """What to write in place of an anchor in a form the kit does not define, else ''."""
+    at = str(at)
+    if looks_like_selector(at):
+        return f"{at!r} is a CSS selector; the kit reads it as a name, so write css:{at}"
+    if PREFIXED_NAME.match(at):
+        return f"{at!r} is not an anchor; write the name or id alone: {at[3:]}"
+    return ""
 
 
 def looks_like_selector(at):
@@ -494,6 +515,12 @@ def working_branch(cwd="."):
     return m.group(1), branch
 
 
+def masked(text):
+    """`text` with the user part of any address removed: a remote's address can
+    hold a token, and git repeats the address in what it says."""
+    return re.sub(r"(\w+://)[^/\s@]+@", r"\1", text)
+
+
 def git(repo, *args, env=None, inp=None, check=True):
     # Bytes in, so Windows does not turn LF into CRLF on the way to hash-object;
     # the output is decoded as text mode would, line endings included.
@@ -505,8 +532,9 @@ def git(repo, *args, env=None, inp=None, check=True):
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"git {args[0]} timed out") from None
     r.stdout, r.stderr = (b.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for b in (r.stdout, r.stderr))
+    r.stderr = masked(r.stderr)
     if check and r.returncode:
-        raise RuntimeError(f"git {' '.join(args)} failed: {r.stderr.strip()}")
+        raise RuntimeError(f"git {args[0]} failed: {r.stderr.strip()}")
     return r
 
 
@@ -654,6 +682,11 @@ def validate_steps(steps):
                              + json.dumps({k: fixed[k] for k in ("page", "at", *step) if fixed[k]}, ensure_ascii=False))
         if len(" ".join(step.get("say", "").split())) > 500:
             raise ValueError(f"step {i}: say exceeds the runtime's 500-character limit")
+        # The badge's length as the kit counts it (lib/kits/look.js), in UTF-16 units.
+        badge = " ".join(step.get("mark", "").split())
+        if len(badge.encode("utf-16-le")) // 2 > 3:
+            raise ValueError(f"step {i}: the badge shows three characters of `mark`, so {badge!r} would be cut. "
+                             "Leave `mark` out for the step's number, or give an emoji")
         if "tap" in step and not isinstance(step["tap"], (bool, str)):
             raise ValueError(f"step {i}: tap must be true, false or a label")
         if step.get("tap") and not step.get("at", "").strip():
@@ -695,8 +728,8 @@ def check_saved_steps(page, steps):
     for i, step in enumerate(steps, 1):
         destination, anchor = address(step.get("at"))
         destination = destination or step.get("page") or page
-        if anchor and looks_like_selector(anchor):
-            raise ValueError(f"step {i}: {anchor!r} is a CSS selector; write css:{anchor}")
+        if miswritten(anchor):
+            raise ValueError(f"step {i}: {miswritten(anchor)}")
         u = urlsplit(destination)
         if u.scheme or u.netloc:
             print(f"note: step {i} is on another site, so it is unchecked here", file=sys.stderr)
@@ -787,7 +820,7 @@ def test(o):
         return 2
 
 
-def main(argv=None):
+def parser():
     ap = argparse.ArgumentParser(description="Make a look link for a page and check its anchors.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("anchors", help="list the anchors a page declares")
@@ -805,6 +838,7 @@ def main(argv=None):
     g.add_argument("--steps", help="a JSON list of {at, say?, tap?}, or {say} for a message with no target")
     m.add_argument("--say")
     m.add_argument("--intro", help="a message card shown first, with no target")
+    m.set_defaults(error=m.error)
     v = sub.add_parser("save", help="store a walkthrough in the registry and print its short and long links",
                        description="Check local destinations and store the walkthrough. On failure stdout is empty; "
                        "stderr includes the error and any embedded fallback, which is not a saved reference.")
@@ -821,7 +855,13 @@ def main(argv=None):
     t.add_argument("target", help="a saved walkthrough's id, or a look link in quotes, a toss of a branch's page included")
     t.add_argument("--out", help="the folder for the pictures and report.json; default node/.preview/walkthrough-<id>")
     t.add_argument("--wait", type=float, default=40, help="the most seconds a stop's page may take to load (40)")
-    o = ap.parse_args(argv)
+    return ap
+
+
+def main(argv=None):
+    if script_guide:
+        script_guide.answer(__file__, argv)
+    o = parser().parse_args(argv)
 
     if o.cmd == "test":
         return test(o)
@@ -857,7 +897,7 @@ def main(argv=None):
         return 1 if bad else 0
 
     if o.show is None and o.tap is None and o.walkthrough is None and o.steps is None and not o.intro:
-        m.error("one of --show, --tap, --walkthrough, --steps or --intro is required")
+        o.error("one of --show, --tap, --walkthrough, --steps or --intro is required")
     source = re.split(r"[?#]", o.page)[0]
     try:
         info = read_source(source)

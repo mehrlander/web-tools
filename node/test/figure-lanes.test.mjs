@@ -61,7 +61,7 @@ test('jobsHtml: chips, amber conditions, dashes, escaping and selection', () => 
   assert.match(html, /data-node="cache"[^>]*aria-selected="true"/);
   assert.match(html, /data-node="step1"[^>]*aria-selected="false"/);
   assert.equal((html.match(/data-part="step"/g) || []).length, 3, 'one numbered badge a step');
-  assert.match(html, /data-part="gate"><i [^>]*><\/i><span[^>]*>record changed</, 'a condition is an amber chip');
+  assert.match(html, /data-part="gate"><i [^>]*><\/i><span[^>]*>if record changed</, 'a condition is an amber chip');
   assert.match(html, /News &lt;connections&gt;/, 'text is escaped');
   assert.ok(html.includes('daily ' + local(4, 10)), 'a nested daemon row shows its schedule, in the reader\'s time');
   assert.match(html, /data-fig-link="session-flow" data-fig-item="topics"/, 'a shared job links to the other figure');
@@ -124,6 +124,12 @@ test('compact: a row per job in px, bands by what starts it, the steps numbered 
   assert.equal(new Set(more.map(a => a.rail)).size, 2, 'arrows that overlap take separate rails');
 });
 
+test('compact: steps are drawn, and their arrows, where no row is the one they run under', () => {
+  const c = L.compact(L.jobs(JOBS.map(r => r.id === 'poller' ? { ...r, tick_order: '', starts: 'elsewhere' } : r), EDGES, LANES));
+  assert.deepEqual(c.rows.filter(t => t.n).map(t => t.id), ['step1', 'cache', 'rows']);
+  assert.deepEqual(c.arrows.map(a => a.from + '>' + a.to).sort(), ['capture>poller', 'poller>step1', 'step2>threads']);
+});
+
 test('compactHtml: names, what starts each job, a key, the pick and its arrow marked', () => {
   const m = L.jobs(JOBS, EDGES, LANES), html = L.compactHtml(m, { sel: 'threads' });
   const row = id => html.match(new RegExp('<button[^>]*data-node="' + id + '"[\\s\\S]*?</button>'))[0];
@@ -138,12 +144,12 @@ test('compactHtml: names, what starts each job, a key, the pick and its arrow ma
   assert.match(html, /<path class="text-primary"[^>]*data-from="step2" data-to="threads"/, 'the picked job\'s arrow is marked');
   assert.doesNotMatch(html, /<path class="text-primary"[^>]*data-from="capture"/);
   const key = html.slice(html.indexOf('data-part="compact-key"'));
-  for (const w of ['Gemini text', 'Gemini agent', 'Plain script', 'run order', 'data only, starts nothing']) assert.ok(key.includes(w), 'the key names ' + w);
+  for (const w of ['Gemini text', 'Gemini agent', 'Plain script', 'data']) assert.ok(key.includes(w), 'the key names ' + w);
 });
 
 test('a box that runs part of a longer list says how many, and opens the list', () => {
   const m = L.jobs(JOBS, EDGES, LANES), rest = { id: 'rows', total: 23, tab: 'scheduled', noun: 'scheduled jobs' };
-  assert.match(L.compactHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>All 23<\/span>/);
+  assert.match(L.compactHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>1 of 23<\/span>/);
   assert.match(L.jobsHtml(m, { rest }), /<button[^>]*data-fig-tab="scheduled"[\s\S]*?<span>1 of 23 scheduled jobs<\/span>/);
   for (const html of [L.compactHtml(m), L.jobsHtml(m)]) assert.doesNotMatch(html, /data-fig-tab/, 'without the total there is no count');
 });

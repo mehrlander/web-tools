@@ -4,30 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Idea board</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
 <!--
-  idea-board.html — one idea board in its own window. The board is
+  idea-board.html: one idea board in its own window. The board is
   lib/alpineComponents/idea-board.js, the same component the app's content
   program opens in a takeover; its header says what it reads and how a card is
   drawn, and docs/idea-board.md states the address grammar and the fields.
   This page brings the window and the address (#src= or #gh=, #gz=, #user-call=); with
   none it draws demos/idea-board.json. The component loads the kits it draws
-  with, so the module below imports the pre-build and nothing else.
+  with.
 -->
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
-  }
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start();
+
+  // Another board in the address, which a link puts there, loads nothing by itself. The
+  // component keeps the picks and notes of each board as they are made.
+  const board = () => ['src', 'gh', 'gz', 'user-call'].map((k) => new URLSearchParams(location.hash.slice(1)).get(k) || '').join(' ');
+  let shown = board();
+  addEventListener('hashchange', () => {
+    if (board() === shown) return;
+    shown = board();
+    const old = document.querySelector('[x-data="ideaBoard()"]');
+    old.replaceWith(old.cloneNode(false));
+  });
 </script>
 <style>[x-cloak]{display:none!important}</style>
 </head>

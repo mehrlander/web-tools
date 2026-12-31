@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Plugin marketplace
 
 This repo publishes its portable set as a Claude Code **plugin marketplace**: the native distribution channel for skills, agents, hooks, and scripts. The catalog is [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json). Official reference: [Create and distribute a plugin marketplace](https://code.claude.com/docs/en/plugin-marketplaces); companions are [Create plugins](https://code.claude.com/docs/en/plugins) and [Discover and install plugins](https://code.claude.com/docs/en/discover-plugins).

@@ -82,6 +82,26 @@ test('a report in the critic\'s form is read into its verdict, trips, clear ids,
   assert.equal(r.report, FAILED.trim(), 'the report is kept as it came back');
 });
 
+test('a report citing p: slug ids parses alongside legacy P## ids', () => {
+  const SLUGGED = `**Trips**
+
+- p:vague · E1 · line 12 · "something here" · Use a concrete noun.
+- p:em · E- · line 20 · "a — b" · Replace the em dash.
+- P05 · E- · line 24 · "it runs" · Legacy id still parses.
+
+**Clear**
+p:load, p:cram, P07
+
+**Candidates**
+None.
+
+Verdict: FAIL`;
+  const r = py('parse_report', SLUGGED);
+  assert.equal(r.verdict, 'fail');
+  assert.deepEqual(r.trips.map((t) => [t.peeve, t.edit]), [['p:vague', 1], ['p:em', 0], ['P05', 0]]);
+  assert.deepEqual(r.clear, ['p:load', 'p:cram', 'P07']);
+});
+
 test('a session detail caption among the sections is skipped, opening with the stamp or with a linked ⌂, and with a wider gap between pills', () => {
   const [found] = py('sections', `**Pre-existing**
 - P04 · "it is thin" (line 3).
@@ -109,6 +129,11 @@ test('a report in neither form, or one whose trips are in some other shape, has 
   assert.equal(refused.report, REFUSED, 'kept whole');
   assert.equal(other.verdict, 'unknown', 'a section naming peeves without saying None is not a pass');
   assert.equal(stated.verdict, 'unknown', 'no trips under a stated FAIL is not a pass');
+  // Cut off after the heading, or saying it could not read: nothing was checked.
+  const said = pyMany([
+    '**Trips**', '**Trips**: I could not open the file.', '**Trips**\n\nVerdict: PASS', 'PASS\n\nNothing to report.', '**FAIL**\n\nThe opening is thin.',
+  ].map((x) => ['parse_report', [x]])).map((x) => x.verdict);
+  assert.deepEqual(said, ['unknown', 'unknown', 'pass', 'pass', 'unknown']);
 });
 
 test('the changes between two drafts pair a moved and rewritten paragraph, and cut a list to its changed line', () => {

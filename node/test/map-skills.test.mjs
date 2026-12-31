@@ -44,7 +44,7 @@ const PRIVATE = {
   [OUT + '2026-12-02-two/output.json']: { schema: 'skill-output/1', title: 'The second run', entry: 'index.html', status: 'held', artifacts: [{ path: 'index.html' }, { path: 'data.json' }] },
   [OUT + '2026-12-01-one/report.html']: '<p>',
 };
-const goes = (went) => ({ goMapTab(t) { this.mapTab = t; }, goMapItem(...a) { went.push(a.join(' ')); }, goDocs(s) { went.push('docs ' + s); }, goProgram(n) { went.push('program ' + n); } });
+const goes = (went) => ({ goPersona(n, tab) { went.push('persona ' + n + ' ' + tab); }, goMapTab(t) { this.mapTab = t; }, goMapItem(...a) { went.push(a.join(' ')); }, goDocs(s) { went.push('docs ' + s); }, goProgram(n) { went.push('program ' + n); } });
 
 async function harness(tab, o = {}) {
   const went = [], m = await open(tab, { host: '', token: true, files: { ...FILES, ...PRIVATE }, app: goes(went), ...o });
@@ -66,7 +66,7 @@ test('a skill\'s card says how often it was used and what it holds, and draws it
   await until(() => m.part.skillsReg && m.part.skillUses && m.part.skillExtras, 'the skills');
   const card = await m.pick('yours:alpha', /Cut first\..*Outputs The second run.*Files notes\.md tools\/cut\.py/);
   await until(() => m.card('yours:alpha').querySelector('iframe'), 'its page, running');
-  assert.equal(words(card), '/portable:alpha 12 of the latest 40 sessions Makes a text tight. Process 2 steps 1 Cut 2 2 Check Tighten a text. Alpha Cut first. The reader. One who checks each cut. '
+  assert.equal(words(card), '/portable:alpha 12 sessions Makes a text tight. Process 2 steps 1 Cut 2 2 Check Tighten a text. Alpha Cut first. The reader. One who checks each cut. '
     + 'Page Alpha at work Outputs The second run held 2026-12-02-two data.json 2026-12-01-one 2026-12-01-one Files notes.md tools/cut.py');
   const app = (repo, path, label) => '?' + new URLSearchParams({ view: 'app', appRepo: repo, appPath: path, appLabel: label }), hosted = (repo, kind, path) => `https://github.com/${repo}/${kind}/main/${path}`;
   assert.deepEqual([...card.querySelectorAll('a')].map((a) => a.getAttribute('href')), ['../pages/flow.html#src=' + HUB + ':data/skill-flows/alpha.json', app(HUB, 'skills/alpha/demo.html', 'alpha'),
@@ -123,7 +123,7 @@ test('Skills by use: a square says how often its skill was invoked and opens its
   const m = await harness('skills');
   const box = () => m.el.querySelector('[data-at="diagram-map-skills-use"]');
   await until(() => m.part.skillUses && m.part.skillExtras && /none 1 /.test(words(box())), 'the squares');
-  assert.equal(words(box()), 'sessions that invoked it, of the latest 40 10 or more 1 2 to 9 0 1 1 none 1 read with default 1 Prose 2 Web 1 Session 1');
+  assert.equal(words(box()), 'Latest 40 sessions 10 or more 1 2 to 9 0 1 1 none 1 read with default or an agent 1 Prose 2 Web 1 Session 1');
   const tip = () => m.el.querySelector('[data-map-node-tip]');
   // A strip still taking its place scrolls, and a scroll closes the panel.
   await until(() => /Cut first/.test(words(m.card('yours:alpha'))), 'the strip');
@@ -182,7 +182,7 @@ test('an agent\'s card says when to use it, and its links open its skill, its pr
   const m = await harness('agents');
   await until(() => m.part.agentsReg && m.part.estateAgents && m.part.programRows.length, 'the agents');
   const critic = await m.pick('portable:critic', /Read it all/);
-  assert.equal(words(critic), 'Words Judges a text. preloads alpha model sonnet memory user tools Read, Grep Use when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
+  assert.equal(words(critic), 'Words Persona Judges a text. preloads alpha model sonnet memory user tools read only summon when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
   // The card stands as it was drawn, and the program's own icon takes the stock one's place once read.
   const mark = (sel) => critic.isConnected && critic.querySelector('[data-harness-program] ' + sel);
   await until(() => /<svg id="words"/.test(decodeURIComponent(mark('img')?.src)) && mark('i')?.style.display === 'none' && mark('img').style.display !== 'none', 'the program\'s own icon');
@@ -198,15 +198,19 @@ test('an agent\'s card says when to use it, and its links open its skill, its pr
   assert.deepEqual([taken, m.went], [false, []]);
   press(critic.querySelector('[data-harness-skill="alpha"]'));
   press(critic.querySelector('[data-harness-program]'));
+  const profile = critic.querySelector('[data-harness-persona="critic"]');
+  assert.equal(profile.getAttribute('href'), '?view=personas&persona=critic&tab=agent');
+  press(profile);
   m.part.agentSet = 'inline';
   const reader = await m.pick('alpha:reader', /One who checks each cut/);
   assert.match(words(reader), /^Checks each cut\. in alpha model haiku /);
+  assert.equal(reader.querySelector('[data-harness-persona]'), null);
   assert.deepEqual([...reader.querySelectorAll('[data-harness-doc] [class~="rounded-sm"]')].map(words), ['The reader. One who checks each cut.'], 'its own paragraph is marked');
   m.part.agentSet = 'estate';
   const sorter = await m.pick('estate:' + HOME + ':sorter', /Sort\./);
   assert.match(words(sorter), /^Sorts rows\. model haiku also in plans Sort\./);
   press(sorter.querySelector('[data-harness-agent]'));
-  assert.deepEqual(m.went, ['skills alpha', 'program words', 'agents ' + PLANS + ':sorter']);
+  assert.deepEqual(m.went, ['skills alpha', 'program words', 'persona critic agent', 'agents ' + PLANS + ':sorter']);
   m.part.agentSet = 'critic';
   m.part.agentQ = 'nobody';
   await until(() => /Nothing in this tab matches/.test(m.sees()), 'the words');

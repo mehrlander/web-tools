@@ -44,6 +44,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.append(str(ROOT / "skills" / "inquiries"))
+import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
+sys.path.append(str(ROOT / "skills" / "hooks"))
+try:
+    import script_guide  # noqa: E402
+except ImportError:
+    script_guide = None  # copied without skills/hooks, --help is argparse's
 
 
 def module():
@@ -124,8 +131,10 @@ def run(args, wait, **env):
         got = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=wait, env={**os.environ, **env})
     except FileNotFoundError:
         return None, f"{args[0]} is not installed"
-    except (OSError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
         return None, f"no answer in {wait} seconds"
+    except OSError as e:
+        return None, f"{args[0]} did not start: {e.strerror or e}"
     return (got.stdout, "") if got.returncode == 0 else (None, (got.stderr.strip().splitlines() or ["it failed"])[-1][:200])
 
 
@@ -152,16 +161,19 @@ def record_name(ck, kind, ident):
     """(name, note): the title of an inquiry or the question of a user call as
     its record has it; the name None where the record cannot be read."""
     f = ck.parse(kind, ident)
-    repo, path = (REGISTRY, f"inquiries/{f['id']}.md") if kind == "inquiry" else (f["repo"], f["path"])
+    repo, paths = (REGISTRY, [f"inquiries/{f['id']}.json", f"inquiries/{f['id']}.md"]) if kind == "inquiry" else (f["repo"], [f["path"]])
     why = []
     for name, read in store_sources(repo):
-        text, bad = read(path)
+        for path in paths:
+            text, bad = read(path)
+            if text is not None:
+                break
         if text is None:
             why.append(f"{name}: {bad}")
             continue
         try:
-            found = (re.search(r"^title:[ \t]*(.+)$", text, re.M) or [None, ""])[1] if kind == "inquiry" else json.loads(text).get("question")
-        except ValueError:
+            found = (re.search(r"^title:[ \t]*(.+)$", inquiry_text.as_markdown(text), re.M) or [None, ""])[1] if kind == "inquiry" else json.loads(text).get("question")
+        except (KeyError, TypeError, ValueError):
             found = ""
         found = " ".join(str(found or "").strip().strip("\"'").split())
         if found:
@@ -222,13 +234,20 @@ def cite_proposition(ck, ident, as_json):
     print(json.dumps({"kind": "proposition", "text": md[1:md.index("](")], "url": url, "link": md}, ensure_ascii=False) if as_json else md)
 
 
-def main(argv=None):
+def parser():
     ap = argparse.ArgumentParser(description="Print the Markdown citation link for one cited thing.")
     ap.add_argument("kind", nargs="?")
     ap.add_argument("id", nargs="?")
     ap.add_argument("--text", help="link text for the caption form, in place of the glyph")
     ap.add_argument("--json", action="store_true", help="print kind, text, url and link as JSON")
     ap.add_argument("--list", action="store_true", help="print the kinds")
+    return ap
+
+
+def main(argv=None):
+    if script_guide:
+        script_guide.answer(__file__, argv)
+    ap = parser()
     args = ap.parse_args(argv)
     ck = module()
 

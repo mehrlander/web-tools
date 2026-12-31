@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Registries
 
 A **registry** records properties of a defined set of targets, one entry per

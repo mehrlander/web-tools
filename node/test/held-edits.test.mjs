@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { GIT_ENV, put, scratch, scratchRepo } from './scratch-git.mjs';
+import { GIT_ENV, git as inRepo, put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = join(repoRoot, 'skills/hooks/held-edits.py');
 
@@ -22,10 +22,11 @@ function sandbox(calls = [], answers = {}, releases = [], decisions = {}, extra 
   for (const [id, a] of Object.entries(answers)) files[`user-calls/${id}.answers.jsonl`] = JSON.stringify(a) + '\n';
   for (const rel of releases) files[`doc-releases/${rel.id}.json`] = rel;
   for (const [id, d] of Object.entries(decisions)) files[`doc-releases/${id}.decisions.jsonl`] = JSON.stringify(d) + '\n';
-  repo('s', files);
+  const { dir: store } = repo('s', files);
+  const addToStore = (more) => { put(store, more); inRepo(store, 'add', '-A'); inRepo(store, 'commit', '-qm', 'more'); inRepo(store, 'push', '-q', 'origin', 'main'); };
   const env = { ...GIT_ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box };
   const run = (args, input) => {
-    const r = spawnSync('python3', [SCRIPT, ...args], { cwd: work, encoding: 'utf8', env, input });
+    const r = spawnSync('python3', [SCRIPT, ...args], { cwd: work, encoding: 'utf8', env, input, timeout: 9000 });
     return { status: r.status, out: r.stdout, err: r.stderr };
   };
   const hook = (rel, session = 's1') => {
@@ -33,7 +34,7 @@ function sandbox(calls = [], answers = {}, releases = [], decisions = {}, extra 
     const r = run(['--hook'], JSON.stringify({ session_id: session, tool_input: { file_path } }));
     return r.out.trim() ? JSON.parse(r.out).hookSpecificOutput.additionalContext : '';
   };
-  return { box, work, run, hook, git };
+  return { box, work, run, hook, git, addToStore };
 }
 
 // A held release that names the branch its edits sit on.
@@ -152,4 +153,38 @@ test('the read hook fires on plugin copies: the cache, the marketplace clone and
   assert.match(s.hook(join(clone, 'docs/guide.md'), 'c3'), /p1-guide/, 'marketplace clone, source path');
   assert.match(s.hook('skills/default/guide.md', 'c4'), /p1-guide/, 'vendored copy in the checkout');
   assert.equal(s.hook(join(plugins, 'cache/m/other/abc123/default/guide.md'), 'c5'), '', 'a plugin the catalog does not list');
+});
+
+test('a long held edit is announced at once, not worked out word by word until the hook is stopped', () => {
+  const words = (mark) => Array.from({ length: 2000 }, (_, i) => (i % 25 ? 'w' : mark) + i % 600).join(' ');
+  const s = sandbox([], {}, [onBranch('l1-guide', '', 'docs/guide.md', { file: 'o/r:docs/guide.md', edits: [{ from: words('w'), to: words('X') }] })]);
+  assert.match(s.hook('docs/guide.md'), /l1-guide[\s\S]*list them: python3 /);
+});
+
+test('a held edit to a list entry is shown as its words', () => {
+  const s = sandbox([], {}, [onBranch('e1-guide', '', 'docs/guide.md', { file: 'o/r:docs/guide.md',
+    edits: [{ from: { text: 'Old words here', note: 'why' }, to: { text: 'New words here', note: 'why' } }] })]);
+  assert.match(s.hook('docs/guide.md'), /e1-guide:\n\[-Old-\]\{\+New\+\} words here\nwhy\n/);
+});
+
+test('a hold made after a document was read is named at the next read of its document', () => {
+  const s = sandbox([], {}, [onBranch('k1-guide', '', 'docs/guide.md', { file: 'o/r:docs/guide.md' })]);
+  assert.match(s.hook('docs/guide.md'), /k1-guide/);
+  assert.equal(s.hook('docs/free.md'), '');
+  s.addToStore({ 'doc-releases/k2-free.json': onBranch('k2-free', '', 'docs/free.md', { file: 'o/r:docs/free.md' }) });
+  assert.match(s.hook('docs/free.md'), /k2-free/);
+});
+
+test('a store that is there and does not read is said once a session, and one that is not there never', () => {
+  const s = sandbox([], {}, [onBranch('u1-guide', '', 'docs/guide.md', { file: 'o/r:docs/guide.md' })]);
+  s.addToStore({ 'propositions/ids.json': {}, 'propositions/1.json': '{"cut' });
+  assert.match(s.hook('docs/guide.md'), /^Held edits could not be read, [^\n]+ the store in \S+\/o\/s could not be read: ./);
+  assert.equal(s.hook('docs/free.md'), '');
+  const cli = s.run(['docs/guide.md']);
+  assert.equal(cli.status, 0);
+  assert.match(cli.out, /^Held edits could not be read: the store in /);
+  const alone = sandbox();
+  put(join(alone.box, 'o'), { s: null });
+  assert.equal(alone.hook('docs/guide.md'), '');
+  assert.match(alone.run(['docs/guide.md']).out, /^No doc-release store checkout was found/);
 });

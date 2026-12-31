@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Userscripts
 
 Scripts for the [Userscripts](https://github.com/quoid/userscripts) Safari

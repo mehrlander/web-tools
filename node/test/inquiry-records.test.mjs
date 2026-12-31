@@ -2,8 +2,8 @@
 // against the records on disk and two made-up ones: every record parses to a
 // row, the questions and the latest progress entry are read from their
 // sections, a row's short name comes from name: or the id, its linked user
-// calls are read from both link forms, and the list order runs seed, draft,
-// open, closed, dropped, the latest action first inside each.
+// calls are read from both link forms, and the list order runs seed, open,
+// closed, dropped, the latest action first inside each.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,16 +14,16 @@ import { privateDir, privateSkip } from '../private-root.mjs';
 
 const window = {};
 globalThis.window = window;
-new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
+for (const kit of ['repo-address', 'inquiry-records']) new Function(readFileSync(path.join(repoRoot, `lib/kits/${kit}.js`), 'utf8'))();
 const R = window.InquiryRecords;
 
 const dir = privateDir(R.DIR);
 
 test('every record on disk parses to a row named by its file', { skip: !dir && privateSkip(R.DIR) }, () => {
-  for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
+  for (const f of readdirSync(dir).filter((n) => /\.(?:md|json)$/.test(n))) {
     const row = R.parse(f, readFileSync(path.join(dir, f), 'utf8'));
     assert.ok(row, f);
-    assert.equal(row.id + '.md', f);
+    assert.equal(row.id, f.replace(/\.\w+$/, ''));
     assert.equal(row.file, R.DIR + '/' + f);
   }
 });
@@ -44,6 +44,11 @@ test('list and get read inquiries/, and a failure is the caller\'s, a missing re
   assert.deepEqual((await R.list(gh)).entries.map((e) => e.name), ['a-111111.md']);
   assert.deepEqual(await R.get(gh, 'a-111111'), { path: 'inquiries/a-111111.md', text: 'new' });
   await assert.rejects(R.get(gh, 'b-222222'), /404/);
+  // The data where a record has both forms, by its id or by either path.
+  const both = fakeGh({ 'inquiries/a-111111.md': 'old', 'inquiries/a-111111.json': '{}', 'tracker/inquiries/b-222222.md': 'old b' });
+  for (const at of ['a-111111', 'inquiries/a-111111.md', 'inquiries/a-111111.json'])
+    assert.deepEqual(await R.get(both, at), { path: 'inquiries/a-111111.json', text: '{}' }, at);
+  assert.equal((await R.get(both, 'tracker/inquiries/b-222222.md')).text, 'old b');
   const refused = async () => { throw new Error('rate limited'); };
   await assert.rejects(R.list({ ls: refused }), /rate limited/);
   await assert.rejects(R.get({ get: refused }, 'a-111111'), /rate limited/);
@@ -70,6 +75,7 @@ test('questions and the latest progress entry come from their sections', () => {
 test('siblingId names a record of inquiries/ and nothing else', () => {
   assert.equal(R.siblingId('inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('tracker/inquiries/b-222222.md'), 'b-222222');
+  assert.equal(R.siblingId('inquiries/b-222222.json'), 'b-222222');
   assert.equal(R.siblingId('inquiries/materials/b-222222.md'), '');
   assert.equal(R.siblingId('docs/APP.md'), '');
 });
@@ -106,7 +112,7 @@ test('byAction sorts by latest action', () => {
   const a = R.parse('a.md', rec('a', 'closed', '', '## Progress log\n\n- 2026-12-03: late.'));
   const b = R.parse('b.md', rec('b', 'open', '', '## Progress log\n\n- 2026-12-02: early.'));
   assert.deepEqual(R.byAction([b, a]).map((r) => r.id), ['a', 'b']);
-  assert.ok(R.statusRank('draft') < R.statusRank('dropped') && R.statusRank('x') === R.STATUS.length);
+  assert.ok(R.statusRank('seed') < R.statusRank('open') && R.statusRank('open') < R.statusRank('dropped') && R.statusRank('x') === R.STATUS.length);
 });
 
 test('workthreads() reads sessions/workthreads/current.json as Threads rows, newest first', () => {
@@ -159,4 +165,14 @@ test('a record\'s research links gather by the write-up each belongs to', () => 
     ['research/b/README.md', '', []],
     ['research/note.md', '', []],
   ]);
+});
+
+test('"Pick up here" is a Next, and what it opens is kept as the lead of a Next that follows', () => {
+  const rec = R.read('---\nid: x-aaaaaa\n---\n# X\n\n## Progress log\n\n'
+    + '- 2026-12-26 03:40Z (Pepys standing session): wrote it. Pick up here: the owner says what to keep. Next: the owner answers those two points.\n'
+    + '- 2026-12-27 00:35Z (Pepys standing session): did more. Pick up here, each on a yes: (1) complete the account.\n');
+  assert.equal(rec.log[0].lead, 'the owner says what to keep.');
+  assert.equal(rec.log[0].next, 'the owner answers those two points.');
+  assert.equal(rec.next.next, '(1) complete the account.');
+  assert.equal(rec.log[1].by, 'Pepys');
 });

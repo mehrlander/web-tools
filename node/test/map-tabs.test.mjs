@@ -79,7 +79,7 @@ const GROUPS = [
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['set', 'Writers'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes'], ['processes', 'Processes']]],
-  ['Watch', [['watch', 'Ways in'], ['public', 'Public'], ['names', 'Emails']]],
+  ['Watch', [['watch', 'Ways in'], ['concerns', 'Concerns'], ['public', 'Public'], ['names', 'Emails']]],
 ];
 
 test('an address drawn inside a subview is routable and names a host on the strip', () => {
@@ -172,6 +172,28 @@ test('every tab in the strip is one entry in the array that generates it', async
   } finally { data.mapTab = old; }
 });
 
+test('both directory headers mark Estate and navigate to their siblings without starting a second Map', async () => {
+  const old = window.__app, opened = [];
+  window.__app = { goMap: k => opened.push(k) };
+  try {
+    for (const [key, label] of [['programs', 'Programs'], ['personas', 'Personas']]) {
+      const host = window.document.createElement('div');
+      host.setAttribute('x-data', "map({ directory: '" + key + "' })");
+      window.document.body.append(host);
+      await tick();
+      const selected = [...host.querySelectorAll('[aria-selected=true]')].map(b => b.textContent.trim());
+      assert.deepEqual(selected, ['Estate', label]);
+      assert.deepEqual([...host.querySelectorAll('[data-slot="frame:subtabs"] button')].map(b => b.textContent.trim()),
+        ['Routes', 'Programs', 'Repos', 'Projects', 'Personas', 'Outposts']);
+      assert.ok(!data.drawsTab(key) && !MAP_ROUTES.includes(key), key + ' uses its existing page and view model');
+      assert.equal(host.querySelector('section'), null);
+      [...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Repos').click();
+      host.remove();
+    }
+    assert.deepEqual(opened, ['estate', 'estate']);
+  } finally { window.__app = old; }
+});
+
 // Every element under a node, those still in a template included.
 const everyElement = node => [...node.querySelectorAll('*')].flatMap(e => [e, ...(e.content ? everyElement(e.content) : [])]);
 
@@ -201,7 +223,7 @@ test('a phone holds only the navigation and the current group heading', () => {
 // none is still a Map address.
 test('the Docs view\'s sections are the component\'s DOCS list, and no longer Map addresses', () => {
   assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['skills', 'Skills'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
-    ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning'], ['types', 'Types']]);
+    ['glossary', 'Glossary'], ['comments', 'Comments'], ['classes', 'Classes']]);
   assert.deepEqual(DOCS_SECTIONS, DOCS.map(d => d.k), 'the shell names the same sections in the same order');
   for (const d of DOCS) {
     assert.ok(!MAP_ROUTES.includes(d.k), `${d.k} is not a Map route`);

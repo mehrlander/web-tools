@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Category map</title>
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 
@@ -12,32 +18,17 @@
   the question, a grid of the two characteristics that decide the word with
   the estate's own files in each cell, the words that add to it, the names it
   changes, and the calls left open. The answers and how they were reached are
-  in research/category-mapping/README.md.
+  in pages/cat-map/README.md.
 
   Address: #src=<path on this host>, #gh=owner/repo[@ref]:path or
-  #gz=<gzipped JSON>; with none, research/category-mapping/collections.json.
+  #gz=<gzipped JSON>; with none, cat-map/collections.json beside this page.
   poster=1 drops the header and the reasons, for rendering to an image:
     npm run shot -- pages/cat-map.html --hash 'src=../<answer>.json&poster=1' \
       --width 720 --scale 2 --full --out poster.png
 -->
 <script>
-window.__depsReady = new Promise(r => { window.__depsDone = r; });
 // The poster alone is an image to share, so it skips the standing drawer button.
 if (/(^|[#&])poster=1(&|$)/.test(location.hash)) document.documentElement.setAttribute('data-no-fab', '');
-</script>
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
-  }
-  try { await gh.load('kits/gz-payload.js'); } finally { window.__depsDone(); }
 </script>
 <script>
 document.addEventListener('alpine:init', () => {
@@ -48,11 +39,20 @@ document.addEventListener('alpine:init', () => {
   const ANSWERS = [['Collections', DIR + 'collections.json'], ['Timing', DIR + 'timing.json']];
 
   Alpine.data('catMap', () => ({
-    A: null, err: '', src: '', answers: ANSWERS, poster: param('poster') === '1',
+    A: null, err: '', src: '', answers: ANSWERS, poster: false, asked: 0,
 
     async init() {
       await window.__depsReady;
-      try { this.A = await this.read(); } catch (e) { this.err = e.message; }
+      // Another answer in the address, which a link or a pill puts there, loads nothing by itself.
+      addEventListener('hashchange', () => this.load('tap'));
+      await this.load('arrival');
+    },
+    async load(cause) {
+      const mine = ++this.asked;
+      Object.assign(this, { A: null, err: '', src: '', on: null, poster: param('poster') === '1' });
+      let A = null, err = '';
+      try { A = await window.GH.job('Category map: the answer', cause, () => this.read()); } catch (e) { err = e.message; }
+      if (mine === this.asked) Object.assign(this, { A, err });
     },
     async read() {
       const gz = param('gz'), spec = param('gh');
@@ -70,12 +70,22 @@ document.addEventListener('alpine:init', () => {
       if (!res.ok) throw new Error(`No answer at ${this.src}. Address one with #src=path, #gh=owner/repo@ref:path or #gz=…`);
       return res.json();
     },
-    show(src) { location.hash = 'src=' + src; location.reload(); },
+    show(src) { location.hash = 'src=' + src; },
     names(things) { const n = things || []; return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0] || ''; },
     // The rename an example is waiting for, if any, and the example or rename being pointed at.
     fix(e) { return (this.A.renames || []).find(n => (n.things || []).includes(e)); },
     on: null,
-    goTo(n) { this.on = n; this.$root.querySelector(`[data-rename="${this.A.renames.indexOf(n)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+    // Below 2xl the columns stack, so a tap leaves the box it was in: the entry
+    // comes to the middle of the screen and keeps the way back.
+    from: null,
+    goTo(n, el) {
+      this.on = n;
+      const stacked = !matchMedia('(min-width: 96rem)').matches;
+      this.from = stacked ? { n, el } : null;
+      this.$root.querySelector(`[data-rename="${this.A.renames.indexOf(n)}"]`)?.scrollIntoView({ block: stacked ? 'center' : 'nearest', behavior: 'smooth' });
+    },
+    goBack() { this.from?.el.scrollIntoView({ block: 'center', behavior: 'smooth' }); this.from = null; },
+    jump(part) { this.$root.querySelector(`[data-part-of="${part}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
     count(rows, noun) {
       const n = (rows || []).length, w = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] || String(n);
       return `${w} ${noun}${n === 1 ? '' : 's'}`;
@@ -98,6 +108,11 @@ document.addEventListener('alpine:init', () => {
       <div class="grid gap-3">
         <h1 class="text-3xl sm:text-[44px] leading-tight font-bold" x-text="A.title"></h1>
         <p x-show="A.lede" class="text-lg sm:text-[22px] leading-7 sm:leading-8 text-base-content/70" x-text="A.lede"></p>
+        <!-- Where the columns stack, the parts that ask for an answer are far below the grid. -->
+        <nav x-show="!poster && ((A.renames || []).length || (A.open || []).length)" aria-label="Further down" class="2xl:hidden flex flex-wrap gap-x-6">
+          <button x-show="(A.renames || []).length" class="link link-primary link-hover inline-flex items-center gap-1 min-h-11 text-base sm:text-lg" @click="jump('renames')"><i class="ph ph-arrow-down"></i><span x-text="count(A.renames, 'name') + ' to fix'"></span></button>
+          <button x-show="(A.open || []).length" class="link link-primary link-hover inline-flex items-center gap-1 min-h-11 text-base sm:text-lg" @click="jump('open')"><i class="ph ph-arrow-down"></i><span x-text="count(A.open, 'call') + ' for you'"></span></button>
+        </nav>
       </div>
 
       <div class="grid gap-8 sm:gap-9 content-start" :class="!poster && '2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] 2xl:gap-x-14'">
@@ -116,13 +131,13 @@ document.addEventListener('alpine:init', () => {
                 <div class="rounded-2xl p-3 sm:p-4 grid content-start gap-1.5" :class="c.word ? 'bg-primary/10' : c.impossible ? 'bg-[repeating-linear-gradient(45deg,transparent_0_6px,rgba(0,0,0,0.05)_6px_12px)]' : 'border-2 border-dashed border-base-300'">
                   <div class="leading-none" :class="c.word ? 'text-2xl sm:text-[32px] font-bold text-primary' : 'text-xl sm:text-[26px] italic text-base-content/50'" x-text="c.word || (c.impossible ? 'impossible' : 'no word yet')"></div>
                   <div class="text-base sm:text-lg leading-6" x-text="c.gloss"></div>
-                  <ul class="font-mono text-sm sm:text-base leading-6 sm:leading-7 [overflow-wrap:anywhere]">
+                  <ul class="text-base sm:text-lg leading-6 sm:leading-7 [overflow-wrap:anywhere]">
                     <template x-for="e in c.examples || []" :key="e">
                       <li>
                         <span x-text="e"></span>
                         <template x-if="fix(e)">
                           <button class="cursor-pointer rounded px-1.5 text-left bg-base-100 border border-base-300 hover:border-primary" :class="on === fix(e) && 'ring-2 ring-warning'"
-                                  @mouseenter="on = fix(e)" @mouseleave="on = null" @click="goTo(fix(e))">
+                                  @mouseenter="on = fix(e)" @mouseleave="on = null" @click="goTo(fix(e), $el)">
                             <s class="text-red-700" x-text="fix(e).from"></s> <span x-text="'→ ' + fix(e).becomes"></span>
                           </button>
                         </template>
@@ -133,7 +148,7 @@ document.addEventListener('alpine:init', () => {
                     <div class="mt-1 border-l-4 border-primary/40 pl-3 grid gap-1">
                       <div class="leading-none text-xl sm:text-2xl font-bold text-primary" x-text="c.sub.word"></div>
                       <div class="text-base sm:text-lg leading-6" x-text="c.sub.gloss"></div>
-                      <div class="font-mono text-sm sm:text-base leading-6 [overflow-wrap:anywhere]" x-text="c.sub.examples.join(', ')"></div>
+                      <div class="text-base sm:text-lg leading-6 [overflow-wrap:anywhere]" x-text="c.sub.examples.join(', ')"></div>
                     </div>
                   </template>
                 </div>
@@ -151,13 +166,13 @@ document.addEventListener('alpine:init', () => {
             <div class="rounded-2xl border border-base-300 p-4 grid content-start gap-1">
               <div class="flex items-center gap-2 text-xl sm:text-[24px] font-bold"><i class="ph text-primary" :class="'ph-' + (w.icon || 'plus')"></i><span x-text="w.word"></span></div>
               <div class="text-base sm:text-lg leading-6" x-text="w.gloss"></div>
-              <ul class="font-mono text-sm sm:text-base leading-6 sm:leading-7 [overflow-wrap:anywhere]">
+              <ul class="text-base sm:text-lg leading-6 sm:leading-7 [overflow-wrap:anywhere]">
                 <template x-for="e in w.examples || []" :key="e">
                   <li>
                     <span x-text="e"></span>
                     <template x-if="fix(e)">
                       <button class="cursor-pointer rounded px-1.5 text-left bg-base-100 border border-base-300 hover:border-primary" :class="on === fix(e) && 'ring-2 ring-warning'"
-                              @mouseenter="on = fix(e)" @mouseleave="on = null" @click="goTo(fix(e))">
+                              @mouseenter="on = fix(e)" @mouseleave="on = null" @click="goTo(fix(e), $el)">
                         <s class="text-red-700" x-text="fix(e).from"></s> <span x-text="'→ ' + fix(e).becomes"></span>
                       </button>
                     </template>
@@ -172,20 +187,21 @@ document.addEventListener('alpine:init', () => {
       </div>
       <div class="grid gap-8 sm:gap-9 content-start min-w-0">
       <div x-show="(A.renames || []).length" class="grid gap-3">
-        <h2 class="text-xl sm:text-[26px] font-bold" x-text="count(A.renames, 'name') + ' to fix'"></h2>
+        <h2 data-part-of="renames" class="scroll-mt-20 text-xl sm:text-[26px] font-bold" x-text="count(A.renames, 'name') + ' to fix'"></h2>
         <div class="grid gap-4">
           <template x-for="(n, k) in A.renames || []" :key="k">
             <div class="grid gap-0.5 text-base sm:text-lg leading-6 rounded -mx-2 px-2" :data-rename="k" :class="on === n && 'ring-2 ring-warning'" @mouseenter="on = n" @mouseleave="on = null">
               <div><span x-text="names(n.things) + ', now called '"></span><span class="text-red-700 line-through" x-text="n.from"></span></div>
-              <div class="flex items-baseline gap-2"><i class="ph ph-arrow-right text-base-content/40"></i><span class="font-semibold" x-text="n.becomes"></span></div>
+              <div class="flex items-baseline gap-2"><span class="text-base-content/40" aria-hidden="true">→</span><span class="font-semibold" x-text="n.becomes"></span></div>
               <div x-show="!poster" class="text-base-content/60" x-text="n.why"></div>
+              <button x-show="from?.n === n" class="link link-primary link-hover justify-self-start inline-flex items-center gap-1 min-h-11" @click="goBack()"><i class="ph ph-arrow-up"></i>Back</button>
             </div>
           </template>
         </div>
       </div>
 
       <div x-show="(A.open || []).length" class="grid gap-3">
-        <h2 class="text-xl sm:text-[26px] font-bold" x-text="count(A.open, 'call') + ' for you'"></h2>
+        <h2 data-part-of="open" class="scroll-mt-20 text-xl sm:text-[26px] font-bold" x-text="count(A.open, 'call') + ' for you'"></h2>
         <ol class="grid gap-2 list-decimal pl-7 text-base sm:text-lg leading-7">
           <template x-for="(o, k) in A.open || []" :key="k">
             <li><span class="font-semibold" x-text="o.question"></span><span x-show="o.recommend" x-text="' Recommended: ' + o.recommend + '.'"></span> <span x-show="!poster" class="text-base-content/60" x-text="o.why"></span></li>

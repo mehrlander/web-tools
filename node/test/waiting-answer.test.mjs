@@ -504,7 +504,7 @@ test('a withdrawn vote leaves the row: an author\'s latest vote is the one that 
 });
 
 
-// &session=<short> (2026-12-02): the session page's Calls tab links each call
+// &session=<short> (2026-12-02): the session page links each call
 // here, holding the session's calls alone; a chip names the session, opens its
 // page in this tab, and drops the filter.
 test('a session filter keeps one session\'s calls in every tab, under a chip that drops it', async () => {
@@ -520,7 +520,7 @@ test('a session filter keeps one session\'s calls in every tab, under a chip tha
     await until(() => chip().style.display !== 'none');
     assert.equal(JSON.stringify(data.openCalls.map((c) => c.id)), '["cafe0001-mine"]');
     assert.equal(JSON.stringify(data.tabs.map((t) => [t.key, t.n]).filter(([k]) => k !== 'docs')), '[["you",1],["decision",1],["merge",0]]');
-    assert.equal(chip().querySelector('[data-waiting-session-link]').getAttribute('href'), 'session#cafe0001&pane=calls');
+    assert.equal(chip().querySelector('[data-waiting-session-link]').getAttribute('href'), 'session#cafe0001');
     assert.ok(!chip().querySelector('[data-waiting-session-link]').target, 'the same tab');
     window.__app.waitingSession = 'cafe0001';
     chip().querySelector('[data-waiting-session-clear]').click();
@@ -539,8 +539,8 @@ test('consultation shares notes with a call without requesting or recording an a
   try {
     data.calls = [rfc, { ...CALLS[1], open: true, consultation }];
     data.syncCount();
-    assert.equal(window.__app.waitingCount, 1);
-    assert.equal(data.callsOf('you', data.openCalls).length, 1);
+    assert.equal(window.__app.waitingCount, 2, 'All and the badge count a request for comment');
+    assert.equal(data.callsOf('you', data.openCalls).length, 2);
     assert.equal(data.callsOf('decision', data.openCalls).length, 1);
     assert.equal(data.callsOf('comment', data.openCalls).length, 2);
     data.setTab('comment'); data.focusCall(rfc.id); data.markNear();
@@ -626,7 +626,7 @@ test('comments are asked for from the card, an invitation is copied, and one tha
       const review = await (await until(() => q('[data-call-review]')), q('[data-call-review]')), form = review.querySelector('form');
       const fill = () => { for (const [sel, v] of [['input', 'Code'], ['textarea', 'Which parts?']]) { const n = form.querySelector(sel); n.value = v; n.dispatchEvent(new window.Event('input', { bubbles: true })); } };
       const submit = () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-      review.querySelector('details').open = true;
+      review.querySelector('[data-request-comments]').click();
       fill(); submit();
       await until(() => /403/.test(words(review.querySelector('[role=alert]'))));
       assert.match(words(review.querySelector('[role=alert]')), /^Invitation not saved\. GitHub Error 403$/);
@@ -634,7 +634,7 @@ test('comments are asked for from the card, an invitation is copied, and one tha
       refuse = false; submit();
       const copy = () => review.querySelector('[data-copy-invitation]');
       await until(copy);
-      assert.equal(review.querySelector('details').open, false);
+      await until(() => form.style.display === 'none');
       copy().click();
       await until(() => words(copy()) === 'Copied');
       assert.deepEqual(copied, ['For Code: Which parts?']);
@@ -646,22 +646,22 @@ test('comments are asked for from the card, an invitation is copied, and one tha
     } finally { window.copy = was; Object.assign(U, had); }
   }));
 
-test('the session that filed a call opens on its calls, from the deck once the deck has closed', () =>
-  withCalls([{ id: 's5-filed' }], async () => {
+test('the session that filed a call opens at the turn that filed it, from the deck once the deck has closed', () =>
+  withCalls([{ id: 's5-filed', created: '2026-10-06T10:00:00Z' }], async () => {
     const opened = [], hear = (e) => opened.push({ ...e.detail, deck: !!data._deck });
     window.document.addEventListener('web-tools:open-session', hear);
     try {
       const link = () => [...window.document.querySelectorAll('[data-waiting-session]')].at(-1);
       const tap = (n, more = {}) => n.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ...more }));
       tap(link());
-      assert.deepEqual(opened, [{ id: 'bbbb2222', pane: 'calls', deck: false }]);
+      assert.deepEqual(opened, [{ id: 'bbbb2222', pane: 'turns', at: '2026-10-06T10:00:00Z', deck: false }]);
       assert.equal(tap(link(), { ctrlKey: true }), true, 'a new tab is the browser\'s');
       assert.equal(opened.length, 1);
       await data.openDeck();
       await until(() => data._deck);
       data.openSessionCalls(data.calls[0]);
       await until(() => opened.length === 2);
-      assert.deepEqual(opened[1], { id: 'bbbb2222', pane: 'calls', deck: false });
+      assert.deepEqual(opened[1], { id: 'bbbb2222', pane: 'turns', at: '2026-10-06T10:00:00Z', deck: false });
     } finally { window.document.removeEventListener('web-tools:open-session', hear); }
   }));
 

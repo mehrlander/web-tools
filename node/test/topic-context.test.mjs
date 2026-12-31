@@ -13,7 +13,7 @@ import { readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { blobSha } from './fake-gh.mjs';
-import { GIT_ENV, git, put, scratch } from './scratch-git.mjs';
+import { GIT_ENV, git, gitWith, put, scratch } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/topic-context.py');
 const HOOKS_JSON = JSON.parse(
@@ -81,12 +81,12 @@ function topicArchive() {
   const jobs = (at, rows) => commit('background', { [JOBS]: JSON.stringify(rows) }, at,
     'scheduled: update daemon run state via Gemini daemon');
 
-  const run = (payload = {}, { now = NOW, env = {} } = {}) => execFileSync('python3', [HOOK], {
+  const run = (payload = {}, { now = NOW, env = {}, timeout } = {}) => execFileSync('python3', [HOOK], {
     input: typeof payload === 'string' ? payload
       : JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: SESSION, cwd: root, ...payload }),
     env: { ...GIT_ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '',
       TOPIC_CONTEXT_NOW: String(now / 1000), OWNER_TZ: 'America/Los_Angeles', ...env },
-    encoding: 'utf8',
+    encoding: 'utf8', timeout,
   }).trim();
   const unplug = () => renameSync(origin, origin + '.away');
   const replug = () => renameSync(origin + '.away', origin);
@@ -169,6 +169,20 @@ test('records waiting an hour with no topic written: behind, stuck or asleep by 
   assert.doesNotMatch(asleep, /passed over/, 'behind covers this session too');
   t.jobs(ago(20 * MIN), { 'pr-checks': { fired: minute(ago(20 * MIN)) } });
   assert.match(context(t.run({ source: 'compact' })), /while session records have waited since 8:34am, though the daemon committed other work at 9:54am \(scheduled: update daemon run state\), so its topic reader is the part stopped or stuck\./);
+});
+
+test('an old copy, its fetch having failed, raises no warning that Gemini is behind', () => {
+  const t = topicArchive();
+  const blob = t.record(ago(3 * HOUR));
+  t.topics(ago(2 * HOUR), { [COMPANION]: companion({ blob, ended: ago(3 * HOUR), analyzed: ago(2 * HOUR) }) });
+  t.otherRecord(ago(100 * MIN));
+  assert.match(context(t.run()), /\nGemini is behind: /, 'the same archive warns while it can be fetched');
+  t.unplug();
+  const old = context(t.run({ source: 'compact' }, { now: NOW + 12 * HOUR }));
+  assert.match(old, /^Could not refresh [^\n]+; what follows is from the last fetch\.\nThis session's topics/);
+  assert.doesNotMatch(old, /behind|passed over|ago\./);
+  t.replug();
+  assert.match(context(t.run({ source: 'compact' }, { now: NOW + 12 * HOUR })), /\nGemini is behind: /, 'it warns again once refreshed');
 });
 
 test('a job tried since its last success is failing: named, with its error quoted when it has one', () => {
@@ -286,6 +300,46 @@ test('a failed fetch is said in one line, at once at session start and after an 
   assert.match(late, /^Could not refresh [^\n]+; what follows is from the last fetch\.\nThis session's topics/);
   assert.equal(prompt(NOW + 110 * MIN), '', 'and is said once');
   assert.match(context(t.run({ source: 'compact' }, { now: NOW + 120 * MIN })), /^Could not refresh [^\n]+; what follows is from the last fetch\.\nThis session's topics/);
+});
+
+test('topics whose files do not come are unread, not absent, and are not news once they are back', () => {
+  const noFiles = { PATH: gitWith('case " $* " in *" --stdin "*) echo "fatal: no answer" >&2; exit 128;; esac').PATH };
+  const s = topicArchive();
+  fresh(s);
+  const start = context(s.run({}, { env: noFiles }));
+  assert.match(start, /^Could not refresh [^\n]+\(fatal: no answer\)[^\n]+\nThis session's topics could not be read just now\./);
+  assert.doesNotMatch(start, /No topics yet/);
+  assert.match(context(s.run({ hook_event_name: 'UserPromptSubmit' }, { now: NOW + 20 * MIN }), 'UserPromptSubmit'),
+    /as Gemini read them/, 'the reading comes as soon as its files do');
+  s.jobs(NOW + 21 * MIN, { 'pr-checks': { fired: minute(NOW + 21 * MIN) } });
+  const prompt = (now, env) => s.run({ hook_event_name: 'UserPromptSubmit' }, { now, env });
+  assert.equal(prompt(NOW + 40 * MIN, noFiles), '', 'a file that did not come is no news at a prompt');
+  assert.equal(prompt(NOW + 60 * MIN), '', 'nor is the same reading afterwards');
+});
+
+test('a run the harness stops in its fetch waits its quarter hour like any other', () => {
+  const s = topicArchive();
+  fresh(s);
+  const calls = path.join(s.dir, 'calls');
+  const { PATH } = gitWith(`case " $* " in *" fetch "*) echo x >> '${calls}'; exec sleep 5;; esac`);
+  const prompt = (now) => s.run({ hook_event_name: 'UserPromptSubmit' }, { now, env: { PATH }, timeout: 1500 });
+  assert.throws(() => prompt(NOW), /ETIMEDOUT/);
+  assert.equal(prompt(NOW + MIN), '');
+  assert.equal(readFileSync(calls, 'utf8'), 'x\n', 'the next prompt does not fetch again');
+});
+
+test('a mirror with topics it cannot date by a commit names the reading, not a span it does not hold', () => {
+  const s = topicArchive();
+  const blob = s.record(ago(40 * HOUR));
+  s.topics(ago(36 * HOUR), { [COMPANION]: companion({ blob, ended: ago(40 * HOUR), analyzed: ago(36 * HOUR) }) });
+  s.otherRecord(ago(30 * HOUR));
+  s.otherRecord(ago(29 * HOUR));
+  assert.match(context(s.run()), /no session topics written since 11\/12 10:14pm \(1d 12h\)[^\n]+ nothing from the daemon at all since 11\/12 10:14pm:/);
+  const t = topicArchive();
+  t.commit('background', { 'state/other.json': '{}' }, ago(30 * HOUR), 'other');
+  t.record(ago(30 * HOUR));
+  t.record(ago(29 * HOUR), '{}');
+  assert.match(context(t.run()), /no session topics written for longer than this copy shows [^\n]+ nothing from the daemon at all for longer than this copy shows:/);
 });
 
 test('anything it was not aimed at passes silently, and it never fails a turn', () => {

@@ -192,6 +192,9 @@ import re
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import strings_file  # noqa: E402
+
 FLOOR = 150_000  # context tokens below which no idle prod follows the action recap
 RECAP = 10       # minutes from a session's last response to its action recap
 RECAP_DUE = 5    # minutes of idleness from which an idle prod read counts as due for the recap
@@ -206,7 +209,6 @@ OLD_FOLDER = "check-in"   # the same under the old name, read where the new one 
 TAIL = 400_000
 WAKE_TAIL = 4_000_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-NOT_OWNER = ("<task-notification", "<agent-message", "[SYSTEM", "<system", "Another Claude")
 
 # The message's opening, sent and read: the mark, with the variation selector a
 # model may add when it copies the clock, then the id and its full stop.
@@ -216,31 +218,8 @@ READ = re.compile("^[ \\t]*\u23f1\ufe0f? (?:idle-prod|check-in) ([\\w:-]+)\\.", 
 TRIGGER = re.compile(r"trigger_id\W+(trig_[\w-]+)")
 OWNER_FIRST = re.compile(r"\s*(?:the )?owner\b", re.I)
 
-# Every word the hook sends a session is a row of idle-prod-strings.csv, beside
-# this file, under a key; wording(key) returns it. A blank in braces is filled by
-# the code below. The file is read once, at import; where it cannot be read the
-# table is empty, and the KeyError the first lookup raises leaves the hook
-# silent, as any failure does. Under the tests a missing key fails the case and
-# names the key.
-STRINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "idle-prod-strings.csv")
-
-
-def read_strings(path):
-    """The rows of `path` as {key: text}, or {} where it cannot be read."""
-    import csv
-    try:
-        with open(path, encoding="utf-8", newline="") as fh:
-            return {row["key"]: row["text"] for row in csv.DictReader(fh)}
-    except (OSError, ValueError, KeyError, csv.Error):
-        return {}
-
-
-TEXT = read_strings(STRINGS)
-
-
-def wording(key):
-    """The registry's string under `key`."""
-    return TEXT[key]
+# Every word the hook sends a session is a row of idle-prod-strings.csv.
+wording = strings_file.read("idle-prod-strings.csv")
 
 
 # ── The rules ───────────────────────────────────────────────────────────────
@@ -250,9 +229,26 @@ def message(stamp):
     return wording("message").format(id=stamp)
 
 
+_CAPTION = []
+
+
+def caption():
+    """session-detail-caption.py, loaded once: its clock, its standing(), and
+    its list of the openings that are not the owner's."""
+    if not _CAPTION:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CAPTION.append(module)
+    return _CAPTION[0]
+
+
 def owner(prompt):
-    """Whether a submitted prompt is one the owner typed, not a wake."""
-    return isinstance(prompt, str) and not prompt.lstrip().startswith(NOT_OWNER)
+    """Whether a submitted prompt is one the owner typed, not a wake, an outside
+    event or another session's message."""
+    return isinstance(prompt, str) and not prompt.lstrip().startswith(caption().NOT_OWNER)
 
 
 def cloud(environ):
@@ -266,12 +262,7 @@ def owner_clock(at):
     session-detail-caption.py's clock and zone; in UTC with a Z where that file
     cannot be loaded."""
     try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.clock(at).split(" ", 1)[1]
+        return caption().clock(at).split(" ", 1)[1]
     except Exception:
         utc = time.gmtime(at)
         return f"{utc.tm_hour}:{utc.tm_min:02d}Z"
@@ -282,12 +273,7 @@ def program_session(environ):
     session-detail-caption.py's standing(); False where that file cannot be
     loaded."""
     try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("session_detail_caption", os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "session-detail-caption.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.standing(environ) is not None
+        return caption().standing(environ) is not None
     except Exception:
         return False
 

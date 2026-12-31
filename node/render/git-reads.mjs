@@ -27,11 +27,20 @@ import { siblingRoot } from './cdn.mjs';
 
 const API = 'https://api.github.com/';
 const JSON_LIMIT = 1 << 20;
+// A fetch that asks for a login or stalls ends, and the read then goes to GitHub.
+const FETCH = { timeout: 60000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } };
 const run = (root, args, input) => new Promise(done => {
-  const p = execFile('git', ['-C', root, ...args], { encoding: 'buffer', maxBuffer: 256 << 20, windowsHide: true },
-    (e, out) => done(e ? null : out));
+  const p = execFile('git', ['-C', root, ...args], { encoding: 'buffer', maxBuffer: 256 << 20, windowsHide: true, ...(args[0] === 'fetch' ? FETCH : {}) },
+    (e, out, err) => { if (e && args[0] === 'fetch') sayFailed(root, e, err); done(e ? null : out); });
   if (input != null) { p.stdin.on('error', () => {}); p.stdin.end(input); }
 });
+const failed = new Set();
+function sayFailed(root, e, err) {
+  if (failed.has(root)) return;
+  failed.add(root);
+  const why = e.killed ? 'it ran past 60 s' : String(err).trim().split('\n')[0] || e.message;
+  console.error(`git-reads: a fetch in ${root} failed, so what it was for is read from GitHub's API: ${why}`);
+}
 const once = (map, key, make) => { if (!map.has(key)) map.set(key, make()); return map.get(key); };
 
 /** A git object as { sha, type, bytes }, or null when the checkout does not have it. */

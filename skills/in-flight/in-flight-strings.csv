@@ -1,0 +1,14 @@
+key,when,text
+claim_landed,the reality of a stale claim whose branch is merged; {kind} is task or inquiry,branch fully merged; close the {kind}
+claim_unplaced,the same column where a shallow clone cannot place the branch,"no merge-base, but the clone is shallow; run `git fetch --unshallow`"
+pull_unplaced,the reason beside an open pull request whose branch a shallow clone cannot place,"undecidable: clone is shallow, run `git fetch --unshallow`"
+clone_partial,a repository whose clone fetches only some branches,"⚠ **This clone fetches only {branches}**, so another branch is not here to be found. To bring every one: `git remote set-branches origin ""*"" && git fetch origin`."
+clone_shallow,a repository whose clone is shallow; {branches} counts those it could not classify,"⚠ **This clone is shallow, so {branches} could not be classified.** A missing merge-base here means the common ancestor was not fetched, not that the branch is on a foreign history line. Do not retire a branch, a claim, or an open pull request on that reading. Run `git fetch --unshallow` and scan again for an answer that distinguishes the two."
+stale_claims,above the table of claims whose branch is not live,**Stale claims ({n}).** These say work is in progress; the branch says otherwise. Close or re-point them.
+nothing_unlanded,"under a table of live branches, one of which changes no path main lacks","⚠ Zero unlanded paths on a branch that is ahead: its content is already on base, reached by a squash. Treat as landed."
+collision,"a scan of --paths, under the live branches that touch them",Read those branches before starting.
+collision_others,"after collision, where the scan saw every branch",Anything not listed above is merged or on a dead history line and cannot conflict.
+clear,a scan of --paths that saw every branch and found none on them,**Clear on {paths}.** No live branch touches them. Safe to start.
+scan_partial,"the end of the report, where any clone is shallow","One or more clones are shallow, so the reading above is partial. Re-run after `git fetch --unshallow` before acting on an absence."
+stale_claims_fix,"the end of the report, where any claim is stale","Stale claims are listed per repo. Each is a tracker task asserting work is underway when its branch has landed or vanished. Fixing them is a task-file edit committed to the base branch, not branch work."
+refs_old,the end of a report run without --fetch; {age} says the refs are over an hour old or carry no time,Refs for {repos} {age}. Rerun with `--fetch` for a current picture.

@@ -2,7 +2,7 @@
 // build-lib.mjs — emit "the pre-build": the whole lib/ frozen into one
 // self-booting, offline artifact at dist/web-tools.js.
 //
-//   node node/build/build-lib.mjs            -> dist/web-tools.js
+//   node node/build/build-lib.mjs            -> dist/web-tools.js, dist/web-tools-later.js
 //
 // Unlike node/build/build.mjs (which walks a single page's gh.load graph and
 // caches only what that page reaches), this caches *every* lib/*.js, so a page
@@ -21,11 +21,12 @@
 // pre-build rule in docs/commit-rules.csv keeps it in sync.
 
 import { bundleText as sourceText, loaderText } from './bundle-text.mjs';
-import { registers, heldBack, manifest } from './registrations.mjs';
+import { AHEAD, registers, heldBack, manifest } from './registrations.mjs';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadKit } from './kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { behind } from './commit-rules.mjs';
 
 const REPO = 'mehrlander/web-tools';
 const libDir = path.join(repoRoot, 'lib');
@@ -56,18 +57,14 @@ for (const rel of allJs) cache['lib/' + rel] = sourceText(path.join(libDir, rel)
 // Register all components, then boot Alpine (alpine-bundle.js last — it fires
 // alpine:init, which runs every component's registration handler).
 //
-// kits/url-params.js and kits/repo-address.js go FIRST, ahead of the
-// components. They are the kits a component reads at init: kits/stage-link.js delegates
-// the fragment-first param read to one and the owner/repo[@ref]:path grammar to
-// the other, and a page's own gh.load chain runs AFTER this import, so a
-// component that read a stage link during init would find them undefined.
+// The kits a component reads at init go first (AHEAD, registrations.mjs).
 const components = allJs.filter(p => p.startsWith('alpineComponents/'));
 //
 // Of these, a file that only registers is held back until something it
 // registers is asked for (registrations.mjs, lib/build.js `defer`), and the
 // Map's and the floor panel's parts are left to their host, which loads each on
 // first show.
-const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/programs.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js'];
+const booted = [...AHEAD, ...components, 'alpine-bundle.js'];
 const bootKits = manifest(cache['lib/gh-boot.js']);
 const reads = new Map([...bootKits, ...booted].map(rel => [rel, registers(cache['lib/' + rel])]));
 const extraBoot = booted.filter(p => !reads.get(p).part);
@@ -82,11 +79,36 @@ const header = `// dist/web-tools.js — the pre-build: the whole web-tools lib/
 // carry no comments; lib/ has them, on the same line numbers.
 //
 // GENERATED — do not edit. Rebuild: npm run build:lib  (auto-refreshed by the
-// commit-time hook in .claude/settings.json whenever lib/ changes).
+// commit hook, .githooks/pre-commit, by the rules in docs/commit-rules.csv).
 
 `;
 
-const out = buildKit.emit({ ghApiSrc, cache, repo: REPO, defaultRef: 'main', header, extraBoot, bare: true, defer });
+// FIRST: loaded by load() and not at start, but asked for by some page of pages/ as it
+// opens, so carried beside what starts. The rest go in dist/web-tools-later.js, which
+// lib/start.js has the page fetch once it shows, or load() when one of them is asked
+// for. A file missing here costs a wait for that second file and no more. Read on
+// 2026-12-30 from the pages that use the library, with every file a page gives start().
+const FIRST = new Set(['gh-store.js', ...[
+  'app-css-probe', 'branch-brief', 'branch-status', 'call-answer', 'call-marks', 'chat-render', 'closing-state', 'cm6-merge', 'content-registry',
+  'csv', 'dated-store', 'doc-releases', 'drag-splitter', 'errands', 'fab-tuck', 'file-deck', 'format-id', 'guide-render', 'gz-payload',
+  'inquiry-records', 'io', 'kept-files', 'last-write', 'linked-swiper', 'matters', 'md-diff', 'panel-tip', 'persistence', 'propositions', 'pulls',
+  'read-aloud', 'record-models', 'repo-address', 'repo-sessions-cache', 'report-layout', 'research-parts', 'review-target', 'route-activity',
+  'row-menu', 'session-export', 'session-record', 'session-render', 'session-usage', 'state-files', 'subject-channel', 'swipe-deck', 'table-stats',
+  'title-tip', 'turn-view', 'turn-views', 'usage-chart', 'user-calls', 'watch-feed', 'word-counts'
+].map((k) => `kits/${k}.js`)]);
+for (const p of FIRST) if (!allJs.includes(p)) throw new Error(`FIRST names ${p}, which lib/ does not hold`);
+const atStart = new Set(['gh-boot.js', ...bootKits, ...extraBoot, ...FIRST]);
+const pick = (own) => Object.fromEntries(Object.entries(cache).filter(([k]) => own(k.slice(4))));
+const second = pick((rel) => !atStart.has(rel));
+const out = buildKit.emit({ ghApiSrc, cache: pick((rel) => atStart.has(rel)), repo: REPO, defaultRef: 'main', header, extraBoot, bare: true, defer, later: { file: 'web-tools-later.js', paths: Object.keys(second) } });
+const later = buildKit.emitLater({ cache: second, header: `// dist/web-tools-later.js — the rest of the pre-build: the files of lib/ that
+// dist/web-tools.js, beside it, names as its own and does not carry, since no page
+// needs one of them to open (FIRST in node/build/build-lib.mjs).
+//
+// GENERATED — do not edit. Rebuild: npm run build:lib  (auto-refreshed by the
+// commit hook, .githooks/pre-commit, by the rules in docs/commit-rules.csv).
+
+` });
 
 const distDir = path.join(repoRoot, 'dist');
 // Budget Lens owns registration order and starts Alpine after its own
@@ -105,19 +127,17 @@ const lensCache = Object.fromEntries(lens.map(rel => {
 }));
 const lensOut = buildKit.emit({ ghApiSrc, cache: lensCache, repo: REPO, defaultRef: 'main', bare: true,
   header: '// Budget Lens startup modules. Generated by npm run build:lib.\n' });
-const outputs = { 'web-tools.js': out, 'budget-lens.js': lensOut };
+const outputs = { 'web-tools.js': out, 'web-tools-later.js': later, 'budget-lens.js': lensOut };
 
-// --check: compare instead of write, the same idiom pages-index uses. The
-// commit hook is supposed to keep this file matching lib/, but a hook
-// only runs where it is wired: a session whose project root sits above the repo
-// never loads .claude/settings.json, and the staleness was silent. Emit is
+// --check: compare instead of write, as pages-index does. A commit can miss the
+// hook (derived-artifacts.test.mjs says how), so the suite runs this. Emit is
 // deterministic, so comparing bytes is the whole test.
 if (process.argv.includes('--check')) {
   for (const [file, expected] of Object.entries(outputs)) {
     let cur = '';
     try { cur = readFileSync(path.join(distDir, file), 'utf8'); } catch {}
     if (cur !== expected) {
-      console.error('build:lib: dist/' + file + ' is stale. Run npm run build:lib.');
+      console.error(behind('dist/' + file));
       process.exit(1);
     }
   }
@@ -128,9 +148,9 @@ if (process.argv.includes('--check')) {
 mkdirSync(distDir, { recursive: true });
 for (const [file, source] of Object.entries(outputs)) writeFileSync(path.join(distDir, file), source);
 
-const kb = (Buffer.byteLength(out) / 1024).toFixed(0);
+const kb = (text) => (Buffer.byteLength(text) / 1024).toFixed(0);
 console.log('build:lib — the pre-build');
 console.log(`  cached lib/ files (${allJs.length}):`);
 for (const rel of allJs) console.log(`    lib/${rel}`);
 console.log(`  auto-boot: gh-boot.js + ${components.length} components + alpine-bundle.js, ${Object.keys(defer).length} files held back until used`);
-console.log(`  -> dist/web-tools.js  (${kb}k)`);
+console.log(`  -> dist/web-tools.js  (${kb(out)}k), dist/web-tools-later.js  (${kb(later)}k)`);

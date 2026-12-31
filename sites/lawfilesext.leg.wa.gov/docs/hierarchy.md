@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Washington State Legislative Bill Hierarchy Parsing
 
 Parsing the hierarchical paragraph numbering in Washington State legislative documents (RCW, bills, session laws).

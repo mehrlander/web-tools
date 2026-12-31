@@ -1,3 +1,7 @@
+---
+class: evaluation
+---
+
 # Gold set: Related lens
 
 Hand-labelled passage pairs that score the cosine cutoffs of the Themes tab's

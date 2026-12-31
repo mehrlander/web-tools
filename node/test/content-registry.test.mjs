@@ -10,7 +10,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const w = {};
 // kits/csv.js first: the registry delegates its line splitter to it, the same
@@ -86,4 +88,19 @@ test('the repo\'s own registry parses and classifies its own oddballs', () => {
   assert.equal(CR.resolve(rows, 'data/design/content.csv').mode, 'hybrid-authored');
   assert.equal(CR.resolve(rows, 'dist/web-tools.js').mode, 'mechanical');
   assert.equal(CR.resolve(rows, 'lib/gh-api.js').mode, 'hybrid-authored');
+});
+
+test('registry.py reads a part named by heading or id whole, and corpus says what it cut and how many there were', () => {
+  const root = put(scratch('content-registry-'), {
+    'data/design/content.csv': ['locator,creation_mode,analysis_use,description', 'a.md#heading=setup,human-authored,prose-review,', 'p.html#html-id=box,human-authored,prose-review,',
+      'long.md,human-authored,prose-review,'].join('\n') + '\n',
+    'a.md': '# A\n\n## Setup\n\nRun this:\n\n```bash\n# a comment\nls\n```\n\nThen stop.\n\n## Next\n\nNo.\n',
+    'p.html': '<div data-id="box">wrong one</div><div id="box"><p>One.</p><div>Two.</div></div>\n',
+    'long.md': 'x'.repeat(1500) + '\n' });
+  const out = execFileSync('python3', [path.join(repoRoot, 'skills/content-registry/registry.py'), 'corpus', root, 'prose-review'], { encoding: 'utf8' });
+  assert.match(out, /===== a\.md#heading=setup \[human-authored\]\n[\s\S]*# a comment\nls\n```\n\nThen stop\.\n/);
+  assert.doesNotMatch(out, /Next|wrong one/);
+  assert.match(out, /html-id=box \[human-authored\]\n<p>One\.<\/p><div>Two\.<\/div>\n/);
+  assert.match(out, /===== long\.md \[human-authored\] \(400 of 1501 characters\)\n/);
+  assert.match(out, /\n3 items\n$/);
 });

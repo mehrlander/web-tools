@@ -33,7 +33,7 @@ test('the profile marks a distinct count it stopped counting', () => {
   assert.equal(cols.find(c => c.name === 'k').distinctCount, 3);
 });
 
-test("the explorer's Pivot reads the shared engine: an Across column and a skipped-row note", (t) => {
+test("the explorer's pivot reads the shared engine: an Across column and a skipped-row note", (t) => {
   const container = window.document.createElement('div');
   window.document.body.append(container);
   const rows = [
@@ -47,11 +47,7 @@ test("the explorer's Pivot reads the shared engine: an Across column and a skipp
   TableStats.pivot.tree = (...a) => { asked++; return engine(...a); };
   t.after(() => { TableStats.pivot.tree = engine; });
   const exp = TabularExplorer.mount(container, { rows, name: 'f.csv' });
-  exp.setView('pivot');
-  const selects = [...container.querySelectorAll('select')];
-  const across = selects.find(s => s.previousSibling?.textContent === 'Across:');
-  across.value = 'year';
-  across.dispatchEvent(new window.Event('change'));
+  exp.place('fund', 'rows'); exp.place('year', 'cols'); exp.place('amount', 'value');
   const head = [...container.querySelectorAll('thead th')].map(th => th.textContent);
   assert.deepEqual(head, ['fund', 'Rows', '2027', '2028', 'SUM of amount (total)']);
   const foot = [...container.querySelectorAll('tfoot td')].map(td => td.textContent);
@@ -113,8 +109,8 @@ test('the explorer draws and copies a pivot by a column called level', async (t)
   window.copy.text = async (s) => { copied.push(s); return true; };
   t.after(() => { window.copy.text = text; });
   const exp = TabularExplorer.mount(container, { rows: [{ level: 'a', n: '1' }, { level: 'b', n: '2' }, { level: 'a', n: '3' }], name: 'f.csv' });
-  exp.setView('pivot');
-  const body = () => [...container.querySelectorAll('tbody tr')].map(tr => tr.cells[0].textContent);
+  exp.place('level', 'rows'); exp.place('n', 'value');
+  const body = () => [...container.querySelectorAll('[data-pane=pivot] tbody tr')].map(tr => tr.cells[0].textContent);
   assert.deepEqual(body(), ['a', 'b']);
   [...container.querySelectorAll('button')].find(b => /copy/i.test(b.title + b.textContent + (b.getAttribute('aria-label') || ''))).click();
   await until(() => copied.length, 'the copy');

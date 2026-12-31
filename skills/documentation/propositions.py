@@ -64,14 +64,36 @@ IDS = "ids.json"
 # out: 🐸, which is Bashō's. No cast member,
 # standing session, program, agent or reply convention may use one of these;
 # node/test/proposition-caption.test.mjs checks that.
-ANIMALS = tuple(
-    "🦉🐢🦊🐙🦋🐘🦜🐝🐼🦀🦒🐍🐧🐌🦁🐳🦩🐞🐨🦕"
-    "🦆🦓🐡🐮🦎🐵🦚🐜🐷🐬🦥🐤🐊🐰🦑🐪🦢🐛🐯🦔"
-    "🦈🐴🦃🦏🐠🐻🦅🦂🦘🐶🐲🦭🐔🦛🦐🐱🦤🪲🦌🦄"
-    "🦇🦖🐹🐆🐦🦙🐗🦨🐑🦝🦍🦦🐀🦬")
+ANIMAL_LIST = (
+    ("🦉", "owl"), ("🐢", "turtle"), ("🦊", "fox"), ("🐙", "octopus"), ("🦋", "butterfly"),
+    ("🐘", "elephant"), ("🦜", "parrot"), ("🐝", "bee"), ("🐼", "panda"), ("🦀", "crab"),
+    ("🦒", "giraffe"), ("🐍", "snake"), ("🐧", "penguin"), ("🐌", "snail"), ("🦁", "lion"),
+    ("🐳", "whale"), ("🦩", "flamingo"), ("🐞", "ladybug"), ("🐨", "koala"), ("🦕", "sauropod"),
+    ("🦆", "duck"), ("🦓", "zebra"), ("🐡", "pufferfish"), ("🐮", "cow"), ("🦎", "lizard"),
+    ("🐵", "monkey"), ("🦚", "peacock"), ("🐜", "ant"), ("🐷", "pig"), ("🐬", "dolphin"),
+    ("🦥", "sloth"), ("🐤", "chick"), ("🐊", "crocodile"), ("🐰", "rabbit"), ("🦑", "squid"),
+    ("🐪", "dromedary"), ("🦢", "swan"), ("🐛", "caterpillar"), ("🐯", "tiger"), ("🦔", "hedgehog"),
+    ("🦈", "shark"), ("🐴", "horse"), ("🦃", "turkey"), ("🦏", "rhino"), ("🐠", "fish"),
+    ("🐻", "bear"), ("🦅", "eagle"), ("🦂", "scorpion"), ("🦘", "kangaroo"), ("🐶", "dog"),
+    ("🐲", "dragon"), ("🦭", "seal"), ("🐔", "chicken"), ("🦛", "hippo"), ("🦐", "shrimp"),
+    ("🐱", "cat"), ("🦤", "dodo"), ("🪲", "beetle"), ("🦌", "deer"), ("🦄", "unicorn"),
+    ("🦇", "bat"), ("🦖", "trex"), ("🐹", "hamster"), ("🐆", "leopard"), ("🐦", "bird"),
+    ("🦙", "llama"), ("🐗", "boar"), ("🦨", "skunk"), ("🐑", "sheep"), ("🦝", "raccoon"),
+    ("🦍", "gorilla"), ("🦦", "otter"), ("🐀", "rat"), ("🦬", "bison"),
+    ("🐫", "camel"), ("🐏", "ram"), ("🐐", "goat"), ("🐂", "ox"), ("🐃", "buffalo"),
+    ("🐎", "stallion"), ("🐓", "rooster"), ("🐥", "duckling"), ("🐣", "hatchling"), ("🐁", "mouse"),
+    ("🐿", "chipmunk"), ("🐺", "wolf"), ("🐩", "poodle"), ("🐒", "chimp"), ("🦧", "orangutan"),
+    ("🦡", "badger"), ("🦫", "beaver"), ("🦣", "mammoth"), ("🦞", "lobster"), ("🦪", "oyster"),
+    ("🦗", "cricket"), ("🦟", "mosquito"), ("🪱", "worm"), ("🪰", "fly"), ("🪳", "roach"),
+    ("🪼", "jellyfish"), ("🪿", "goose"), ("🪸", "coral"), ("🫎", "moose"), ("🫏", "donkey"),
+    ("🐚", "shell"), ("🐇", "hare"), ("🐟", "minnow"), ("🐕", "hound"), ("🐈", "tabby"),
+)
+ANIMALS = tuple(a for a, _ in ANIMAL_LIST)
+ANIMAL_NAMES = dict(ANIMAL_LIST)
 # What an `animal` may be: one emoji from Unicode's animals. Wider than ANIMALS,
 # so an animal taken off that list leaves its proposition valid.
-ANIMAL = re.compile("[\U0001F400-\U0001F43C\U0001F43F\U0001F980-\U0001F9A9\U0001F9AB-\U0001F9AD\U0001FAB0-\U0001FAB3\U0001FABC\U0001FABF]")
+ANIMAL = re.compile("[\U0001F400-\U0001F43C\U0001F43F\U0001F980-\U0001F9AD\U0001FAB0-\U0001FAB3\U0001FAB8\U0001FABC\U0001FABF\U0001FACE\U0001FACF]")
+ANIMAL_NAME = re.compile(r"[a-z][a-z0-9 -]{0,30}")
 # The net words, over a proposition's documents, from which it is a cut (tool)
 # and is tagged `bulk`. Not yet confirmed by the owner (2026-12-24).
 CUT_WORDS = 20
@@ -84,8 +106,12 @@ ROLE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # The verdicts that settle an edit, as kits/doc-releases.js's DECIDED has them.
 DECIDED = ("confirmed", "discarded", "amended")
 NOT_DOC = ("schema", "id", "matters", "proposition")
-MATTER_KEYS = ("title", "why", "status", "created", "updated", "sessions", "drafted", "links", "condition", "spot",
+MATTER_KEYS = ("title", "summary", "why", "status", "created", "updated", "sessions", "drafted", "links", "condition", "spot",
                "placements", "note", "pairs")
+
+
+def animal_name_of(emoji):
+    return ANIMAL_NAMES.get(emoji or "", "")
 
 
 def copy(x):
@@ -130,6 +156,7 @@ def holds(p):
             r["matters"] = [{"id": str(p["n"]), "title": p.get("title"),
                              "covers": [{"edit": k} for k in range(1, len(d["edits"]) + 1)]}]
         r["proposition"] = {"n": p["n"], "title": p.get("title"), "document": i, "draft": d.get("draft", 1),
+                            **({"animal_name": p["animal_name"]} if p.get("animal_name") else {}),
                             **({"role": p["role"]} if p.get("role") else {})}
         out.append(r)
     return out
@@ -143,7 +170,8 @@ def matter(p):
     needs = [str(x["proposition"]) for x in p.get("needs") or [] if "proposition" in x]
     if needs:
         m["needs"] = needs
-    m["proposition"] = {"n": p["n"], **({"animal": p["animal"]} if p.get("animal") else {})}
+    m["proposition"] = {"n": p["n"], **({"animal": p["animal"]} if p.get("animal") else {}),
+                        **({"animal_name": p["animal_name"]} if p.get("animal_name") else {})}
     return m
 
 
@@ -213,7 +241,11 @@ def start(n, props, now, title, why, **more):
     """A new open proposition numbered `n`, with an animal none of the open
     ones among `props` has."""
     animal = free_animal(props)
-    return {"schema": SCHEMA, "n": n, **({"animal": animal} if animal else {}), "title": title.strip(), "why": why.strip(),
+    aname = ANIMAL_NAMES.get(animal, "") if animal else ""
+    summary = str(more.pop("summary", "") or "").strip()
+    return {"schema": SCHEMA, "n": n, **({"animal": animal} if animal else {}),
+            **({"animal_name": aname} if aname else {}), "title": title.strip(),
+            **({"summary": summary} if summary else {}), "why": why.strip(),
             "pairs": [], "status": "open", "created": now, "updated": now, "sessions": [], "documents": [], **more}
 
 
@@ -378,6 +410,10 @@ def errors(p, matter_errors, hold_errors):
         return errs + ["n is a whole number from 1"]
     if "animal" in p and not (isinstance(p["animal"], str) and ANIMAL.fullmatch(p["animal"])):
         errs.append("animal is one animal emoji")
+    if "animal_name" in p and not (isinstance(p["animal_name"], str) and ANIMAL_NAME.fullmatch(p["animal_name"])):
+        errs.append("animal_name is a lowercase plain-English animal name")
+    if "summary" in p and not (isinstance(p["summary"], str) and 0 < len(p["summary"].strip()) <= 240 and "\n" not in p["summary"]):
+        errs.append("summary is one line of 240 characters at most")
     if "role" in p and not (isinstance(p["role"], str) and ROLE.fullmatch(p["role"])):
         errs.append("role is the name of one standing role")
     pairs = p.get("pairs")
@@ -388,8 +424,7 @@ def errors(p, matter_errors, hold_errors):
         return errs + ["documents is a list of entries, empty until wording is held"]
     # The matter's rules, on a record that names one release whatever the
     # proposition holds: it may have no document yet.
-    m = {**matter({**p, "documents": []}), "releases": [{"id": "00000000-any"}]}
-    m.pop("needs", None)
+    m = {**matter({**p, "documents": [], "needs": []}), "releases": [{"id": "00000000-any"}]}
     errs += matter_errors(m)
     needs = p.get("needs", [])
     if not isinstance(needs, list) or any(
@@ -401,8 +436,12 @@ def errors(p, matter_errors, hold_errors):
     if not isinstance(was, dict) or set(was) - {"matters", "holds"} or any(
             not isinstance(v, list) or any(not isinstance(x, str) for x in v) for v in was.values()):
         errs.append("was is {matters: [id], holds: [id]}")
-    for i, (d, r) in enumerate(zip(docs, holds(p)), 1):
+    # An entry whose edits are no list cannot be read as a hold, so it is read without them.
+    whole = [d if isinstance(d.get("edits", []), list) else {k: v for k, v in d.items() if k != "edits"} for d in docs]
+    for i, (d, r) in enumerate(zip(docs, holds({**p, "documents": whole})), 1):
         at = f"documents[{i}]"
+        if whole[i - 1] is not d:
+            errs.append(f"{at}.edits is a list of edits")
         if d.get("status") not in DOC_STATUSES:
             errs.append(f"{at}.status is held, released or closed")
         if not number(d.get("draft")):

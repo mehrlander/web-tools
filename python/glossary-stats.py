@@ -57,8 +57,10 @@ PHRASE = re.compile(r"^[a-z][a-z'-]*( [a-z][a-z'-]*){0,2}$")
 
 
 def corpus(root=ROOT):
-    files = [f for f in subprocess.run(["git", "ls-files", "-z", "--", "*.md"], cwd=root,
-                                       capture_output=True, text=True).stdout.split("\0") if f]
+    r = subprocess.run(["git", "ls-files", "-z", "--", "*.md"], cwd=root, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"glossary-stats: git could not list {root}: {r.stderr.strip()}")
+    files = [f for f in r.stdout.split("\0") if f]
     skip = dc.record_paths(root) | dc.vendored_paths(root)
     # The glossary's own folder names every term by design, so counting it
     # would move every score whenever the format document is edited.

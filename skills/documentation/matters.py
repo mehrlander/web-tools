@@ -1,5 +1,9 @@
-"""matters.py: the matter store, one `matter/1` file per matter in
-web-tools-private's matters/ folder on main. doc-release.py loads it.
+"""matters.py: the `matter/1` record, which doc-hold.py loads.
+
+The store of them, matters/ in web-tools-private, closed on 2026-12-24, when
+each became a numbered proposition (propositions.py). In use here still are the
+checks and the matching of edits, which a proposition borrows with the fields
+it takes over, and the ids the old records are read by.
 
 A matter is why a set of held documentation edits was made. It covers edits
 in one or more held releases (doc-holds/<id>.json, or doc-releases/ until the move), and one release can

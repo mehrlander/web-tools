@@ -157,6 +157,25 @@ test('a signed errand result pasted before the Stage was opened leads to its err
   finally { m.done(); data.errandFromStore = was; }
 });
 
+test('the errands heading opens and closes its list, and a card stands after the row it belongs to', async () => {
+  const root = window.document, was = data.errandsOpen;
+  data.errands = ['one', 'two', 'three'].map((id) => errand({ id, title: 'Errand ' + id }));
+  data.errandsOpen = false;
+  const fold = root.querySelector('[data-errands-fold]'), body = root.querySelector('[data-errands-body]');
+  const shut = () => /@max-\[42rem\]:hidden/.test(body.className);
+  await until(shut, 'a narrow stage showing the heading alone');
+  fold.click();
+  await until(() => !shut(), 'the list');
+  assert.equal(data.errandsOpen, true);
+  assert.equal(fold.getAttribute('aria-expanded'), 'true');
+  const rows = await until(() => { const all = [...body.querySelectorAll('[role=option]')]; return all.length === 3 && all; }, 'a row each');
+  rows[1].click();
+  await until(() => /Errand two/.test(body.querySelector('[data-part=detail]')?.textContent), 'its card');
+  const order = (e) => +e.style.order;
+  assert.ok(order(rows[1]) < order(body.querySelector('[data-part=detail]')) && order(body.querySelector('[data-part=detail]')) < order(rows[2]));
+  data.errands = []; data.errandsOpen = was;
+});
+
 test('files that would land on one path are not sent', async () => {
   store.stage = [{ repo: 'me/a', ref: '', path: 'x.md' }, { repo: 'me/b', ref: '', path: 'x.md' }];
   data.destSpec = 'me/dest:d';

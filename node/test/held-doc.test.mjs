@@ -6,7 +6,7 @@
 // main's text; a branch that carries the new text is still read as the copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, runLib, startAlpine } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine, mount, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: `<!doctype html><html><body></body></html>` });
 const TEXTS = { 'claude/rename': 'Old wording here.\n', main: 'Old wording here.\n', 'claude/carries': 'New wording here.\n' };
@@ -55,6 +55,49 @@ test('the strip names the document Approve approves, with its repository and pat
   assert.ok(kind.kind.icon && strip.querySelector('i.' + kind.kind.icon), 'under the mark of its kind');
   assert.equal(strip.querySelector('i.' + kind.kind.icon).getAttribute('aria-label'), kind.kind.one);
   const name = window.document.querySelector('[data-held-doc-strip] [data-held-doc-name]');
-  assert.match(name.textContent, /CLAUDE\.md\s+home:CLAUDE\.md/);
+  assert.match(name.textContent, /^\s*home:\s*CLAUDE\.md\s*$/, 'the address once');
   assert.equal(name.getAttribute('data-title-tip'), 'me/home:CLAUDE.md');
+});
+
+test('the proposition badge opens an in-place peek panel instead of navigating away', async () => {
+  window.Matters = {
+    page: (m) => 'https://example.test/app/?view=inquiries&floor=matters&floor.matter=' + m.id,
+    standalone: (m) => 'https://example.test/pages/matter.html#id=' + m.id,
+    one: async () => ({
+      id: '108',
+      title: 'Choose where a scheduled job runs',
+      why: 'Clear doctrine of where scheduled jobs run.',
+      status: 'open',
+      releases: [{ id: 'c6f83b8d-job' }],
+      sessions: ['c6f83b8d'],
+      proposition: { n: 108, animal: '🐰' },
+    }),
+  };
+  window.opts = {
+    call: {
+      id: 'c6f83b8d-job',
+      file: 'me/web-tools@main:docs/machines.md',
+      edits: [{ from: 'Old wording here.', to: 'New wording here.' }],
+      proposition: { n: 108, animal: '🐰', title: 'Choose where a scheduled job runs' },
+    },
+  };
+  window.document.body.replaceChildren();
+  await mount(window, 'heldDoc', { props: window.opts });
+  const badge = await until(() => window.document.querySelector('[data-held-doc-proposition]'), 'proposition badge');
+  assert.ok(badge, 'proposition badge renders');
+  assert.equal(badge.tagName, 'BUTTON', 'proposition badge is a button, not a link');
+  assert.equal(badge.querySelector('.ph-caret-down'), null, 'no expander caret on the badge');
+  badge.click();
+  const peek = await until(() => {
+    const el = window.document.querySelector('[data-held-doc-prop-peek]');
+    return el && !el.hidden ? el : null;
+  }, 'proposition peek panel');
+  assert.ok(peek && !peek.hidden, 'tapping the badge opens the peek panel');
+  assert.match(peek.textContent, /Clear doctrine of where scheduled jobs run\./);
+  assert.ok(peek.querySelector('[data-prop-peek-open]'), 'peek panel links to proposition');
+  assert.ok(peek.querySelector('[data-prop-peek-tab]'), 'peek panel offers New tab');
+  badge.click();
+  await until(() => peek.hidden, 'proposition peek panel hidden');
+  assert.ok(peek.hidden, 'tapping the badge again closes the peek panel');
+  delete window.Matters;
 });

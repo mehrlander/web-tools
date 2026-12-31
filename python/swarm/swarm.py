@@ -16,6 +16,12 @@ import base64, gzip, hashlib, json, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# What this and dome.py tell an agent or a session to do beyond the briefs is in
+# swarm-strings.csv. A rule a line breaks and what was done are said in the code.
+sys.path.append(str(HERE.parents[1] / 'skills' / 'hooks'))
+from strings_file import beside  # noqa: E402
+
+wording = beside(__file__)
 SEGMENT = HERE.parent / 'annotate' / 'segment.py'
 TAGS = {'core': 'c', 'tactic': 't', 'draft': 'd', 'word': 'w'}
 # What each role may write; 'vote' is a vote line. A role not listed may write anything.
@@ -76,6 +82,8 @@ def where(path, l0, l1):
 
 def init(run, path, l0, l1, title=None):
     run = Path(run); run.mkdir(parents=True, exist_ok=True)
+    if (run / 'ledger.json').exists():
+        sys.exit(wording('run_exists', run=run))
     raw = Path(path).read_text(encoding='utf-8').split('\n')
     base = sum(len(x) + 1 for x in raw[:l0 - 1])
     chunk = '\n'.join(raw[l0 - 1:l1])
@@ -129,7 +137,7 @@ def context(run, n, role):
               h['text'], '', f"Dropped units: {', '.join(h['dropped']) or 'none'}"]
         L += [f"Lost core: {c['id']}: {c['lost']}" for c in h['core'] if 'lost' in c]
     elif led['entries']:
-        L += ['', '## Current best', '', 'None yet: this is the first harvest.']
+        L += ['', '## Current best', '', wording('first_harvest')]
     ctx.write_text('\n'.join(L) + '\n', encoding='utf-8')
     print(ctx); print(out)
 
@@ -176,7 +184,7 @@ def check_reader(led, lines, role=None):
         elif not str(o.get('text', '')).strip():
             errs.append(f'line {i}: text is empty')
         elif tag == 'core' and words(o['text']) > 20:
-            errs.append(f'line {i}: a core item runs {words(o["text"])} words; keep it to 15 or fewer')
+            errs.append(f'line {i}: ' + wording('core_long', n=words(o['text'])))
     return errs
 
 
@@ -192,13 +200,14 @@ def check_harvest(led, o):
         at = text.find(q, pos) if q else -1
         if at < 0: errs.append(f'map {k}: quote not found in text after the previous quote: "{q[:60]}"'); continue
         pos = at + len(q); covered += len(re.sub(r'\W', '', q))
+        if 'from' not in m: errs.append(f'map {k}: needs "from", the units it came from (an empty list for none)')
         bad = [a for a in m.get('from', []) if a not in uids]
         if bad: errs.append(f'map {k}: unknown units {bad}')
         bad = [u for u in m.get('uses', []) if u not in ids]
         if bad: errs.append(f'map {k}: unknown entries {bad}')
     total = len(re.sub(r'\W', '', text))
     if total and covered < 0.95 * total:
-        errs.append(f'map covers {covered} of {total} letters of text; quote every sentence or list item')
+        errs.append(wording('map_short', covered=covered, total=total))
     want = {e['id'] for e in live_core(led)}
     got = [c.get('id') for c in o.get('core', [])]
     if set(got) != want or len(got) != len(set(got)):
@@ -220,7 +229,7 @@ def check(run, out):
     return not errs
 
 
-def merge(run, n, model='sonnet'):
+def merge(run, n, model=''):
     run, n, led = Path(run), int(n), load(run)
     if any(r['n'] == n for r in led['rounds']):
         sys.exit(f'round {n} is already merged')
@@ -254,11 +263,11 @@ def merge(run, n, model='sonnet'):
     print(f"round {n}: " + '; '.join(f"{r['role']} {len(r['entries'])} entries, {r['votes']} votes" for r in rnd['readers']))
 
 
-def harvest(run, n, model='sonnet'):
+def harvest(run, n, model=''):
     run, n, led = Path(run), int(n), load(run)
     rnd = next((r for r in led['rounds'] if r['n'] == n), None)
     if not rnd:
-        sys.exit(f'merge round {n} first')
+        sys.exit(wording('merge_first', n=n))
     o = json.loads((run / f'r{n}-harvest.json').read_text(encoding='utf-8'))
     errs = check_harvest(led, o)
     if errs:
@@ -298,7 +307,7 @@ if __name__ == '__main__':
     elif a[0] == 'check':
         sys.exit(0 if check(a[1], a[2]) else 1)
     elif a[0] in ('merge', 'harvest'):
-        m = a[a.index('--model') + 1] if '--model' in a else 'sonnet'
+        m = a[a.index('--model') + 1] if '--model' in a else ''
         (merge if a[0] == 'merge' else harvest)(a[1], a[2], m)
     else:
         {'context': context, 'merge': merge, 'harvest': harvest, 'status': status, 'gz': gz}[a[0]](*a[1:])

@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Walkthrough</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧹</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/gz-payload.js', 'gh-store.js', 'kits/swipe-deck.js', 'kits/drag-splitter.js',
+    'kits/linked-swiper.js', 'kits/panel-tip.js', 'kits/subject-channel.js', 'kits/file-deck.js',
+    'kits/cm6-merge.js', 'alpineComponents/file-review.js']);
+</script>
 <link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
 <script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <script src="https://cdn.jsdelivr.net/combine/npm/marked/lib/marked.umd.js,npm/dompurify/dist/purify.min.js"></script>
@@ -34,55 +42,32 @@
   Lists are html-style rule 11 (kits/linked-swiper.js): one root, re-mounted
   with the rows of the lens in view.
 -->
-<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
-<script type="module">
-  const q = new URLSearchParams(location.search);
-  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
-  if (ref) {
-    if (/\.\.|%/.test(ref)) throw new Error('?use= names no ref of this repository: ' + ref);
-    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
-    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
-    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
-    try { await import(url); } finally { URL.revokeObjectURL(url); }
-  } else {
-    await import('../dist/web-tools.js');
-  }
-  try {
-    await gh.load('kits/gz-payload.js');
-    await gh.load('gh-store.js');
-    await gh.load('kits/swipe-deck.js');
-    await gh.load('kits/drag-splitter.js');
-    await gh.load('kits/linked-swiper.js');
-    await gh.load('kits/subject-channel.js');
-    await gh.load('kits/file-deck.js');
-    await gh.load('kits/cm6-merge.js');
-    await gh.load('alpineComponents/file-review.js');
-  } finally { window.__depsDone(); }
-</script>
 </head>
 <body class="h-dvh flex flex-col bg-base-200 text-base-content overflow-hidden [&[x-cloak]]:hidden"
-      x-data="walkthrough()" x-cloak @click="act($event)">
+      x-data="walkthrough()" x-cloak @click="act($event)" @pointerover="mate($event, true)" @pointerout="mate($event, false)">
 
 <header class="flex-none border-b border-base-300 bg-base-100">
   <div class="flex items-center gap-2 px-3 pt-2">
     <i class="ph ph-broom text-lg text-base-content/60"></i>
     <h1 class="min-w-0 flex-1 truncate text-base font-bold" x-text="env?.manifest?.name || 'Walkthrough'"></h1>
-    <button type="button" class="btn btn-ghost btn-sm btn-square" x-show="env" @click="$refs.info.showModal()"
+    <button type="button" class="btn btn-ghost btn-sm btn-square" x-show="env" @click="info($el)" data-info aria-expanded="false"
             aria-label="Pull requests and sources"><i class="ph ph-info text-lg"></i></button>
   </div>
-  <div role="tablist" class="tabs tabs-border flex-nowrap overflow-x-auto px-1" x-show="env">
+  <div class="flex px-3 pt-1 pb-2" x-show="env">
+  <div role="tablist" class="scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     <template x-for="l in lenses" :key="l.id">
-      <button type="button" role="tab" class="tab flex-none gap-1.5 text-sm" :class="lens === l.id && 'tab-active'" @click="setLens(l.id)">
+      <button type="button" role="tab" class="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium transition-colors" :class="lens === l.id ? 'bg-base-100 text-base-content shadow-sm' : 'text-base-content/60 hover:text-base-content'" :aria-selected="lens === l.id" @click="setLens(l.id)">
         <span x-text="l.label"></span><span class="font-mono text-xs text-base-content/50" x-show="l.n" x-text="l.n"></span>
       </button>
     </template>
+  </div>
   </div>
 </header>
 
 <div x-show="loading" class="flex items-center gap-2 px-3 py-3 opacity-70">
   <span class="loading loading-spinner loading-sm"></span> Loading
 </div>
-<div x-show="error" class="alert alert-error m-3 px-3 py-2">
+<div x-show="error" role="alert" class="alert alert-error m-3 px-3 py-2 text-base">
   <i class="ph ph-warning-circle"></i><span x-text="error"></span>
 </div>
 <form x-show="!loading && !env" class="flex gap-2 p-3" @submit.prevent="openSrc()">
@@ -114,8 +99,8 @@
   </div>
 </main>
 
-<dialog x-ref="info" class="modal">
-  <div class="modal-box max-w-3xl text-sm">
+<div x-ref="info" role="region" aria-label="Pull requests and sources"
+     class="fixed z-50 hidden overflow-auto overscroll-contain rounded-lg border border-base-300 bg-base-100 p-3 text-sm shadow-lg">
     <h2 class="mb-2 text-base font-bold">Repositories</h2>
     <table class="table table-sm mb-4">
       <tbody>
@@ -129,18 +114,16 @@
         </template>
       </tbody>
     </table>
-    <div class="font-mono text-xs text-base-content/60">
+    <div class="font-mono text-xs text-base-content/60 [overflow-wrap:anywhere]">
       <a class="underline" target="_blank" :href="srcUrl" x-text="src"></a>
       <div x-text="env?.manifest?.created_at"></div>
     </div>
-    <div class="modal-action"><form method="dialog"><button class="btn btn-sm">Close</button></form></div>
-  </div>
-  <form method="dialog" class="modal-backdrop"><button>close</button></form>
-</dialog>
+</div>
 
 <script>
 document.addEventListener('alpine:init', () => {
   const esc = (s) => window.esc(s);
+  const noted = (e, why) => window.__note?.(e, { where: 'pages/walkthrough.html', why });
   const md = (s, inline) => {
     if (!s) return '';
     return window.markdownHtml(s, { inline });
@@ -156,7 +139,7 @@ document.addEventListener('alpine:init', () => {
   Alpine.data('walkthrough', () => ({
     env: null, src: '', srcInput: '', loading: true, error: '',
     lens: 'documents', sel: {}, filters: { repo: '', outcome: '' }, tab: 'host',
-    _swiper: null, _deck: null, _index: new Map(),
+    _swiper: null, _deck: null, _deckRows: [], _index: new Map(),
 
     get token() { return window.GH.token(); },
     gh() { return window.RepoAddress.github; },
@@ -168,6 +151,7 @@ document.addEventListener('alpine:init', () => {
     // are listed but kept out of the word totals.
     get prose() { return this.docs.filter(d => this.m(d).counted); },
     m(d) { return d.metadata || {}; },
+    outcomeOf(d) { return this.m(d).outcome || 'not in a wave'; },
     repoOf(d) { return (d.target?.source?.repository || '').split('/')[1] || ''; },
     plain(t) { return String(t || '').replace(/`/g, ''); },
     get srcUrl() {
@@ -209,7 +193,7 @@ document.addEventListener('alpine:init', () => {
     stats(list) {
       const outcomes = {};
       for (const d of list) {
-        const o = this.m(d).outcome || 'not in a wave';
+        const o = this.outcomeOf(d);
         (outcomes[o] ||= { outcome: o, docs: 0, removed: 0 }).docs++;
         outcomes[o].removed += Math.max(0, this.removed(d));
       }
@@ -234,11 +218,11 @@ document.addEventListener('alpine:init', () => {
       const opts = (key, values) => [{ value: '', label: 'All', n: null }, ...values.map(v => ({ value: v, label: v, n: count(key, v) }))];
       return [
         { key: 'repo', label: 'Repo', options: opts('repo', [...new Set(this.docs.map(d => this.repoOf(d)))]) },
-        { key: 'outcome', label: 'Outcome', options: opts('outcome', [...new Set(this.docs.map(d => this.m(d).outcome))].sort()) },
+        { key: 'outcome', label: 'Outcome', options: opts('outcome', [...new Set(this.docs.map(d => this.outcomeOf(d)))].sort()) },
       ];
     },
     filtered(f = this.filters) {
-      return this.docs.filter(d => (!f.repo || this.repoOf(d) === f.repo) && (!f.outcome || this.m(d).outcome === f.outcome));
+      return this.docs.filter(d => (!f.repo || this.repoOf(d) === f.repo) && (!f.outcome || this.outcomeOf(d) === f.outcome));
     },
     // The Documents list in three levels: the estate, then each area, then the
     // area's documents, largest cut first. An area no filtered document is in
@@ -294,12 +278,12 @@ document.addEventListener('alpine:init', () => {
     pathHtml(d) {
       const p = d.title, i = p.lastIndexOf('/');
       return `<span class="flex min-w-0">`
-        + (i >= 0 ? `<span class="min-w-0 truncate text-base-content/50">${esc(p.slice(0, i + 1))}</span>` : '')
-        + `<span class="min-w-0 shrink-0 truncate">${esc(p.slice(i + 1))}</span></span>`;
+        + (i >= 0 ? `<span class="min-w-0 shrink-[999] truncate text-base-content/50">${esc(p.slice(0, i + 1))}</span>` : '')
+        + `<span class="min-w-0 truncate">${esc(p.slice(i + 1))}</span></span>`;
     },
     rowHtml(it) {
       const sel = this.sel[this.lens] === it.id;
-      const base = 'flex cursor-pointer items-baseline gap-2 border-b px-2.5 py-1.5 text-sm aria-selected:bg-base-300';
+      const base = 'flex cursor-pointer items-baseline gap-2 border-b px-2.5 py-1.5 text-sm aria-selected:bg-base-300 data-mate:bg-primary/10';
       const row = (cls, name, right) => `<div role="option" tabindex="0" data-item="${esc(it.id)}" aria-selected="${sel}"
         class="${base} ${cls}">${name}${right}</div>`;
       const mono = t => `<span class="flex-none font-mono text-xs text-base-content/60">${esc(t)}</span>`;
@@ -344,7 +328,10 @@ document.addEventListener('alpine:init', () => {
           onPick: (id, via) => {
             this.sel[this.lens] = id;
             this.address();
-            if (this._deck && via !== 'deck') this._deck.deck.go(this.rows().findIndex(r => r.id === id), 'instant');
+            if (!this._deck || via === 'deck') return;
+            // The deck keeps the rows it opened with, whatever the list is filtered to since.
+            const k = this._deckRows.findIndex(r => r.id === id);
+            if (k >= 0) this._deck.deck.go(k, 'instant'); else this._deck.close?.();
           },
           deck: () => this.openDeck(),
         });
@@ -365,7 +352,7 @@ document.addEventListener('alpine:init', () => {
       return { code: this.repoOf(it) + ' ' + p.slice(0, i + 1), title: p.slice(i + 1) };
     },
     openDeck() {
-      const rows = this.rows();
+      const rows = this._deckRows = this.rows();
       this._deck = swipeDeck.open({
         count: rows.length, start: Math.max(0, rows.findIndex(r => r.id === this.sel[this.lens])),
         title: LENSES.find(l => l[0] === this.lens)[1], icon: 'ph-broom', innerClass: 'w-full',
@@ -429,10 +416,10 @@ document.addEventListener('alpine:init', () => {
       const max = Math.max(1, ...areas.filter(a => a.counted).map(a => Math.max(a.before, a.after)));
       out.push(`<div>${label('Areas')}<div class="overflow-x-auto"><table class="${this.table(size)}">`
         + `<thead><tr class="text-xs"><th>Area</th><th class="w-1/4 min-w-16">${this.key}</th><th class="text-right">Cut</th><th class="text-right max-sm:hidden">Survey est.</th></tr></thead><tbody>`
-        + areas.map(a => `<tr class="cursor-pointer hover:bg-base-200 ${a.counted ? '' : 'text-base-content/60'}" data-act="goto" data-id="${esc('area:' + a.area)}">`
+        + areas.map(a => `<tr class="cursor-pointer hover:bg-base-200 data-mate:bg-primary/10 ${a.counted ? '' : 'text-base-content/60'}" data-act="goto" data-id="${esc('area:' + a.area)}">`
           + `<td>${esc(a.area)}</td><td>${a.counted ? this.bar(a.before, a.after, max) : ''}</td>`
           + `<td class="text-right tabular-nums">${a.counted ? this.pct(a.before, a.after) : `${a.docs} files`}`
-          + `${a.counted && a.est != null ? `<span class="block whitespace-nowrap text-base text-base-content/60 sm:hidden">est. −${a.est}%</span>` : ''}</td>`
+          + `${a.counted && a.est != null ? `<span class="block whitespace-nowrap text-base-content/60 sm:hidden">est. −${a.est}%</span>` : ''}</td>`
           + `<td class="text-right tabular-nums text-base-content/60 max-sm:hidden">${a.counted && a.est != null ? '−' + a.est + '%' : ''}</td></tr>`).join('')
         + '</tbody></table></div></div>');
       out.push(`<div>${label('Stages')}<div class="overflow-x-auto"><table class="${this.table(size)}"><tbody>`
@@ -461,8 +448,8 @@ document.addEventListener('alpine:init', () => {
       if (s.counted) out.push(this.figure(s.before, s.after, s.est));
       const top = ds.filter(d => this.removed(d) > 0).sort((a, b) => this.removed(b) - this.removed(a)).slice(0, 8);
       if (top.length) out.push(`<div>${label('Largest reductions')}<div class="overflow-x-auto"><table class="${this.table(size)}"><tbody>`
-        + top.map(d => `<tr class="cursor-pointer hover:bg-base-200" data-act="goto" data-id="${esc(d.id)}">`
-          + `<td class="max-w-0">${this.pathHtml(d)}</td><td class="w-1/4 min-w-16">${this.bar(this.m(d).words_before, this.m(d).words_after, this.m(top[0]).words_before)}</td>`
+        + top.map(d => `<tr class="cursor-pointer hover:bg-base-200 data-mate:bg-primary/10" data-act="goto" data-id="${esc(d.id)}">`
+          + `<td class="max-w-0 max-sm:w-full">${this.pathHtml(d)}</td><td class="w-1/4 min-w-16">${this.bar(this.m(d).words_before, this.m(d).words_after, this.m(top[0]).words_before)}</td>`
           + `<td class="whitespace-nowrap text-right tabular-nums">${this.pct(this.m(d).words_before, this.m(d).words_after)}</td></tr>`).join('')
         + '</tbody></table></div></div>');
       out.push(this.outcomes(s.outcomes, size));
@@ -520,8 +507,8 @@ document.addEventListener('alpine:init', () => {
       return out.join('');
     },
     gotoBtn(r) {
-      return `<button type="button" class="btn btn-ghost btn-sm h-auto min-h-0 justify-start py-1 text-left font-normal" data-act="goto" data-id="${esc(r.id)}">`
-        + `<i class="ph ph-file-text"></i><span class="break-all">${esc(`${this.repoOf(r)} ${r.title}`)}</span></button>`;
+      return `<button type="button" class="btn btn-ghost btn-sm h-auto min-h-0 justify-start py-1 text-left font-normal data-mate:bg-primary/10" data-act="goto" data-id="${esc(r.id)}">`
+        + `<span class="break-all">${esc(`${this.repoOf(r)} ${r.title}`)}</span><i class="ph ph-arrow-right"></i></button>`;
     },
 
     // The file card ------------------------------------------------------------
@@ -531,10 +518,15 @@ document.addEventListener('alpine:init', () => {
     // It opens on the reading picked last, and tells this page when the reader
     // picks another.
     mountReview(box) {
-      if (box.dataset.mounted) return;
+      if (box.dataset.mounted != null) return;
       const it = this.byId(box.dataset.review), s = it?.target?.source;
       const cmp = (this.ctx.compares || []).find(c => c.repository === s?.repository);
-      if (!s || !cmp || !window.Alpine) return;
+      if (it && !cmp) {
+        box.dataset.mounted = '';
+        box.innerHTML = this.docSummary(it, box.dataset.size || 'text-sm') + '<p class="text-sm text-base-content/70">The surface names no comparison for this document.</p>';
+        return;
+      }
+      if (!s || !window.Alpine) return;
       const key = box.dataset.mounted = '__walkthrough_' + (SEQ++), size = box.dataset.size || 'text-sm';
       window[key] = {
         repo: s.repository, ref: cmp.head.ref, base: cmp.base.revision, baseName: 'main',
@@ -584,9 +576,27 @@ document.addEventListener('alpine:init', () => {
         + kit.slice(cut).replace('<div class="flex flex-none items-center">', '<div class="flex flex-none items-center max-sm:hidden">');
     },
     releaseReview(root) {
-      for (const box of root?.querySelectorAll?.('[data-mounted]') || []) delete window[box.dataset.mounted];
+      for (const box of root?.querySelectorAll?.('[data-mounted]') || []) if (box.dataset.mounted) delete window[box.dataset.mounted];
     },
 
+    // The repositories and the surface's address, under the header's button.
+    info(btn) {
+      const tip = this.$refs.info;
+      const shut = () => { tip.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+      if (!tip.classList.contains('hidden')) return shut();
+      this._info ||= window.PanelTip.wire(tip, { onClose: shut, except: ['[data-info]'], stale: 'geometry' });
+      tip.classList.remove('hidden');
+      btn.setAttribute('aria-expanded', 'true');
+      window.PanelTip.place(btn, tip, { width: 640, align: 'end', gutter: 8, apply: true });
+    },
+    // An item under the pointer, in the list or in a card, marks its other
+    // places (html-style rule 16).
+    mate(e, on) {
+      const b = e.target.closest('[data-item],[data-act="goto"]');
+      if (!b) return;
+      const id = CSS.escape(b.dataset.item || b.dataset.id);
+      for (const x of document.querySelectorAll(`[data-item="${id}"],[data-act="goto"][data-id="${id}"]`)) x.toggleAttribute('data-mate', on);
+    },
     act(e) {
       const b = e.target.closest('[data-act]');
       if (!b) return;
@@ -605,8 +615,8 @@ document.addEventListener('alpine:init', () => {
     },
     openSrc() {
       if (!this.srcInput.trim()) return;
-      location.hash = 'src=' + this.srcInput.trim();
-      location.reload();
+      const h = '#src=' + this.srcInput.trim();
+      if (location.hash === h) location.reload(); else location.hash = h;
     },
     // Every item by id, with the estate and one item per area beside the
     // surface's own, so the three levels of the list are rows like any other.
@@ -618,11 +628,16 @@ document.addEventListener('alpine:init', () => {
     },
     async init() {
       await window.__depsReady;
-      this.src = this.param('src') || '';
+      this.src = this.srcInput = this.param('src') || '';
+      // Another surface in the same tab. The page writes its own address with replaceState, which is no event.
+      window.addEventListener('hashchange', () => { if ((this.param('src') || '') !== this.src) location.reload(); });
       try {
         if (!this.src) return;
+        window.__loadAsk?.('page/walkthrough', 0);
+        window.__loadPlace?.('page/walkthrough', () => this.$refs.list, { asked: true, rows: '[data-item]' });
         const a = window.RepoAddress.parse(this.src);
-        this.env = JSON.parse((await new GH({ token: this.token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text);
+        if (!a?.path) { this.error = 'Not a surface address: ' + this.src + '. Write owner/repo@ref:path.surface.json.'; return; }
+        this.env = JSON.parse((await window.GH.job('Walkthrough: read the surface', 'arrival', () => new window.GH({ token: this.token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path))).text);
         this.index();
         const lens = LENSES.some(l => l[0] === this.param('lens')) ? this.param('lens') : 'documents';
         for (const k of ['repo', 'outcome']) this.filters[k] = this.param(k) || '';
@@ -630,7 +645,9 @@ document.addEventListener('alpine:init', () => {
         this.sel[lens] = this.param('item') || undefined;
         this.setLens(lens);
       } catch (e) {
-        this.error = `${this.src}: ${e.message || e}`;
+        this.env = null;
+        this.error = `${this.src} could not be read: ${window.GH.why(e)}`;
+        noted(e, 'The surface is not shown');
       } finally {
         this.loading = false;
       }

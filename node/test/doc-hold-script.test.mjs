@@ -202,6 +202,24 @@ test('draft --new holds full file content without base edits and apply recreates
   } finally { s.done(); }
 });
 
+test('each row a CSV file changes is an edit of its own, placed on its own line', () => {
+  const s = sandbox();
+  try {
+    const file = join(s.repo, 'docs/guide.csv'), out = join(s.box, 'csv.json');
+    const rows = ['key,text', 'one,First.', 'two,"Second, in', 'two lines."', 'three,Third.'];
+    const write = (r) => writeFileSync(file, r.join('\n') + '\n');
+    write(rows);
+    git(s.repo, 'add', '-A'); git(s.repo, 'commit', '-qm', 'rows'); git(s.repo, 'push', '-q', 'origin', 'HEAD:main');
+    write(['key,text', 'one,The first.', 'two,"Second, in', 'two lines."', 'three,Third.', 'four,Fourth.']);
+    const dr = s.run(s.repo, ['draft', file, '--session', 'abcd1234', '--slug', 'rows', '-o', out]);
+    assert.equal(dr.status, 0, dr.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')).edits, [
+      { from: 'one,First.', to: 'one,The first.' }, { from: 'three,Third.', to: 'three,Third.\nfour,Fourth.' }]);
+    const spans = s.run(s.repo, ['review', out, file, '--spans']);
+    assert.match(spans.stdout, /^E1 {2}line 2\nE2 {2}line 6$/m);
+  } finally { s.done(); }
+});
+
 // A hold drafted, critic-passed and held, as SKILL.md's Review runs it, with a
 // line on each edit where there are several.
 function holdOne(s, { session, slug, about, script, text = '# Guide\n\nClear first sentence.\n\nSecond sentence.\n' }) {

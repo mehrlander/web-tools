@@ -6,7 +6,7 @@
 // go. A browser's own painting is node/render/scenarios/floor-times.mjs's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fakeLayout, mount, repoRoot, startAlpine } from './bootstrap.mjs';
 import { FLOOR_PARTS, FLOOR_ROWS, FabParts } from './fab-source.mjs';
@@ -91,6 +91,23 @@ test('a message in the place of content is told by its outcome, and an error onl
   assert.deepEqual([Object.keys(views.empty).join(), Object.keys(views.failed).join(), views.content], ['floor: none,floor: partly', 'floor: refused', undefined], 'and the day\'s file keeps the three apart');
 });
 
+test('a table\'s row is content, and a framed page\'s own report is that of the place that shows it', async (t) => {
+  const p = await page(t), { window } = p;
+  window.__loadPlace('branches', () => p.body);
+  p.put('<div class="tabulator-row">a row</div>');
+  await p.time.advance(100);
+  p.put('<iframe></iframe>');
+  const frame = p.body.firstChild.contentWindow, said = { view: 'atlas', kind: 'content', outcome: 'empty', ask: 0, at: 5, ms: 5, cold: true };
+  window.__loadAsk('atlas', 0);
+  window.__loadPlace('atlas', () => p.body, { asked: true });
+  await p.time.advance(300);
+  assert.deepEqual(p.marks(), ['branches content'], 'a frame that has said nothing is no content');
+  frame.__loadTiming = { views: [said] };
+  window.__adoptTiming(said, 'repo-atlas.html');
+  await p.time.advance(100);
+  assert.deepEqual([...window.__loadTiming.views].filter((v) => v.view === 'atlas').map((v) => [v.outcome, v.frame]), [['empty', 'repo-atlas.html'], ['empty', undefined]]);
+});
+
 test('a place has one content for an opening, and the place opened next is the one timed', async (t) => {
   const p = await page(t), { window } = p, open = (k) => window.__loadPlace(k, () => p.body.querySelector('#' + k.slice(7)));
   p.put('<div id="a"></div><div id="b"></div>');
@@ -167,5 +184,6 @@ test('docs/unmarked-content.csv names places there are, each with a reason, and 
     const place = tab === '*' ? view : view + '/' + tab;
     assert.ok(declared.has(place) || tools.has(place) || views.has(view), 'no place is ' + place);
   }
-  assert.ok(csv.length <= 18, csv.length + ' places mark nothing, and 18 did when the list was made: mark the new one (gh-boot.js, __loadPlace)');
+  for (const [, , , why] of csv) for (const [f] of why.matchAll(/\bpages\/[\w-]+\.html/g)) assert.ok(existsSync(path.join(repoRoot, f)), 'there is no ' + f);
+  assert.ok(csv.length <= 7, csv.length + ' places mark nothing, and 7 did on 2026-12-30: mark the new one (gh-boot.js, __loadPlace)');
 });

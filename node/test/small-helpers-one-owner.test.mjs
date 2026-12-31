@@ -5,6 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { repoRoot } from '../repo-root.mjs';
 import { excusesHold, linesMatching, sources } from './one-home.mjs';
 import { RealGH, runLib } from './bootstrap.mjs';
 
@@ -40,7 +43,7 @@ const HELPERS = [
   { call: 'markdownHtml.line(text)', home: VANILLA, shape: /\*\\\*\/g, '<(strong|b)\b/,
     seen: ["          .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')", ".replace(/\\*\\*([^*]+)\\*\\*/g, '<b>$1</b>');"],
     others: { 'lib/kits/inquiry-records.js': 'a record\'s links to its neighbors, and Markdown\'s escapes', 'lib/alpineComponents/floor-finds.js': 'bold alone, in the owner\'s own words',
-      'pages/links.html': 'keeps a relative link', 'pages/naming-study.html': 'as links.html' } },
+      'pages/naming-study.html': 'keeps a relative link' } },
   { call: 'window.saveFile(data, name, type)', home: VANILLA, shape: /\ba\.download = |setAttribute\('download'|download: name \}/,
     seen: ['a.download = name;'], others: { 'lib/kits/swipe-deck.js': 'the Lenovo\'s phone pages load it with no bundle', 'lib/kits/io.js': 'a page outside the app loads it alone' } },
   { call: 'window.hasWords(q)(...texts)', home: VANILLA, shape: /(terms|words)\.every\(\(?\w+\)? => .*includes\(|\.toLowerCase\(\)\.includes\(q\)/,
@@ -139,4 +142,10 @@ test('io.js saves a file on a page that loads it alone', (t) => {
   try { runLib(window, 'lib/kits/io.js'); window.io.save('abc', 'a.svg', 'image/svg+xml'); }
   finally { [globalThis.document, URL.createObjectURL] = had; }
   assert.deepEqual(clicked, [['blob:3', 'a.svg']]);
+});
+
+test('a script under node/ runs a browser file through loadKit in node/build/kit-shim.mjs', () => {
+  const dir = path.join(repoRoot, 'node'), copies = (names, read) => names.filter((f) => /new Function\('window'/.test(read(f)));
+  assert.deepEqual(copies(['a'], () => "new Function('window', src)(win);"), ['a'], 'the rule catches one');
+  assert.deepEqual(copies(readdirSync(dir).filter((f) => f.endsWith('.mjs')), (f) => readFileSync(path.join(dir, f), 'utf8')), []);
 });

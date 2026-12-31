@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # kits/
 
 Themed logic libraries loaded via `gh.load`. Each kit is a plain script
@@ -64,7 +68,7 @@ elsewhere:
 | `treemap.js` | `pages/repo-atlas.html` | |
 | `data-shelf.js` | `popups/data-shelf.html` | |
 | `annotate.js` | `pages/annotate.html` | |
-| `peek.js` | `pages/peek.html` | `node/render/scenarios/peek-walk.mjs` drives the browser facts jsdom has no layout for |
+| `peek.js` | `lib/kits/demos/peek.html` | `node/render/scenarios/peek-walk.mjs` drives the browser facts jsdom has no layout for |
 | `pdf.js` | `pages/pdf-inspect.html` | `npm run test:pdf`; `npm run test:pdf-versions` settles version pinning; `npm run test:viewer-pdf` asserts the viewer's `pdf` mode never requests pdf-lib. Tolerances and limits: [`docs/pdf-structure.md`](../../docs/pdf-structure.md) |
 | `docx.js` | the viewer's `page` mode | `npm run test:viewer-docx`; `--docx <file> --shot out.png` renders a real file |
 | `xlsx-extract.js` | `pages/data-view.html` renders its output | contract: [`docs/envelopes/workbook-extract.md`](../../docs/envelopes/workbook-extract.md) |

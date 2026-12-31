@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import jsdomPkg from 'jsdom';
 import { loadKit } from './bootstrap.mjs';
+import { schemaErrors } from './format-schema.mjs';
 
 const { JSDOM } = jsdomPkg;
 globalThis.DOMParser = new JSDOM('').window.DOMParser;
@@ -387,6 +388,17 @@ test("a pivot cache's own cut rides through rather than being re-reported", () =
 });
 
 // Claim 4.
+test('an extract of everything matches its version\'s schema', () => {
+  const all = XlsxExtract.KINDS.map(k => k.id), sheets = ['Ledger', 'Notes'];
+  const v1 = XlsxExtract.extract(read(), { sheets, kinds: all }, { now: NOW });
+  assert.deepEqual(schemaErrors('workbook-extract-v1.schema.json', v1), []);
+  const v2 = XlsxExtract.extractSelected(read(), {
+    sheets: sheets.map(name => ({ name, kinds: all })), objects: XlsxExtract.catalog(read()).objects.map(o => o.id),
+  }, { now: NOW });
+  assert.ok(v1.items.length && v2.picked.objects.length, 'both hold something to check');
+  assert.deepEqual(schemaErrors('workbook-extract-v2.schema.json', v2), []);
+});
+
 test('the envelope reads as a data-view envelope today, unchanged', () => {
   const env = take({ sheets: ['Ledger'], kinds: ['values', 'comments'] });
   assert.equal(env.kind, 'workbook-extract/1');

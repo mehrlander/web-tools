@@ -18,7 +18,8 @@
 //                               argument to `npm run shot`; drivers are passed
 //                               by path, so no other route will ever name one
 //                 imported      another harness file imports or invokes it
-//                 argv          carries a shebang; run by hand
+//                 argv          carries a shebang, or a document gives the command;
+//                               run by hand
 //               The push routes (an event asks), added 2026-09-10:
 //                 env:build     the environment's setup script, fetched and
 //                               run by bash from the claude.ai environment
@@ -50,6 +51,9 @@
 //               than MANY_CALLERS run names their top folders (`node/`)
 //               instead: nearly every script imports node/repo-root.mjs, so
 //               naming them all would have every new script rewrite its row.
+//   loaded_by   the callers that only load the file for its functions, by an
+//               import or as a module found by path, and never start it. The
+//               Events view says "uses" for these and "runs" for the rest.
 //   emits       writes a file (a generator rather than a reader); for a
 //               workflow, runs `git push`, so its run lands a commit (added
 //               2026-10-07: the file-write patterns below never match YAML, so
@@ -60,12 +64,12 @@
 //   lines       file length, about (counts.mjs)
 //
 // node/test/ is deliberately absent: docs/tests.csv is that folder's registry,
-// and one file must not answer to two registries. Skill-bundle scripts under
-// skills/ (corpus_search.py and kin) are absent for a different
-// reason: they are the internals of skills that travel to other repos, not
-// this repo's machinery, and no warning state applies to them. The plugin's
-// hook bundle at skills/hooks/ is the one exception: it runs HERE,
-// on platform events, in every session.
+// and one file must not answer to two registries.
+//
+// A SCRIPT IN A SKILL'S OWN FOLDER has a row since 2026-12-30, with `skills` as
+// its layer whatever the skill. A script with a guide beside it, <name>-guide.csv
+// (what --help prints), takes its `role` from the guide's `does` line, so it is
+// described in one place.
 //
 // Written in two places (docs/commit-rules.csv). The commit hook runs --rows,
 // which keeps one row per file, since a person writes the new row's `role` on
@@ -75,16 +79,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { parseCsv, writeCsv } from './registries-load.mjs';
+import { parseCsv, readToRewrite, writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
-import { keepCount } from './counts.mjs';
+import { countLines, keepCount } from './counts.mjs';
 
 const MANY_CALLERS = 40;
 
 // Fixed here so a restamp cannot reorder the file.
-const HARNESS_COLS = ['path', 'role', 'layer', 'lines', 'invocation', 'callers', 'emits', 'named', 'tested'];
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../repo-root.mjs';
+const HARNESS_COLS = ['path', 'role', 'layer', 'lines', 'invocation', 'callers', 'loaded_by', 'emits', 'named', 'tested'];
+import { isMain, repoRoot } from '../repo-root.mjs';
 
 const CODE_EXT = ['.mjs', '.js', '.cjs', '.py', '.sh'];
 
@@ -101,7 +104,8 @@ function npmScriptMap(repoRoot) {
   const scripts = JSON.parse(read(repoRoot, 'package.json')).scripts || {};
   for (const [name, cmd] of Object.entries(scripts)) {
     for (const m of cmd.matchAll(/[\w./-]+\.(?:mjs|js|cjs|py|sh)/g)) {
-      if (!out.has(m[0])) out.set(m[0], name);
+      const file = m[0].replace(/^\.\//, '');
+      if (!out.has(file)) out.set(file, name);
     }
   }
   return out;
@@ -194,7 +198,8 @@ const ruleCommands = (repoRoot) => parseCsv(read(repoRoot, 'docs/commit-rules.cs
 const RUN = /\b(?:python3?|node|bash|sh)\s+(?:-\S+\s+)*["']?\.?\/?((?:[\w.$\{\}-]+\/)*([\w.-]+\.(?:py|mjs|js|cjs|sh)))\b/g;
 
 /**
- * path -> sorted callers, for every subject. See the header's `callers`.
+ * path -> { callers, loadedBy }, each sorted, for every subject. See the
+ * header's `callers` and `loaded_by`.
  * @param {string} repoRoot
  * @param {string[]} subjects  the harness files
  * @param {string[]} files     every tracked file
@@ -203,8 +208,12 @@ const RUN = /\b(?:python3?|node|bash|sh)\s+(?:-\S+\s+)*["']?\.?\/?((?:[\w.$\{\}-
 export function deriveCallers(repoRoot, subjects, files, npm) {
   const known = new Set(subjects);
   const callers = new Map(subjects.map(p => [p, new Set()]));
-  const add = (target, from) => {
-    if (callers.has(target) && target !== from) callers.get(target).add(from.startsWith('node/test/') ? 'node/test/' : from);
+  const starts = new Map(subjects.map(p => [p, new Set()]));
+  const add = (target, from, loads = false) => {
+    if (!callers.has(target) || target === from) return;
+    const who = from.startsWith('node/test/') ? 'node/test/' : from;
+    callers.get(target).add(who);
+    if (!loads) starts.get(target).add(who);
   };
   const byScript = new Map();
   for (const rel of subjects) {
@@ -222,22 +231,30 @@ export function deriveCallers(repoRoot, subjects, files, npm) {
     const code = codeOf(from, read(repoRoot, from));
     const dir = path.posix.dirname(from);
     for (const m of code.matchAll(/(?:from\s+|import\s*\(\s*|require\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) {
-      add(path.posix.normalize(path.posix.join(dir, m[1])), from);
+      add(path.posix.normalize(path.posix.join(dir, m[1])), from, true);
+    }
+    // A file node preloads: the path of the variable that --import names.
+    for (const [, name] of code.matchAll(/--import \$\{(\w+)\}/g)) {
+      const m = code.match(new RegExp('\\b' + name + ' = [^;\\n]*[\'"]([\\w./-]+)[\'"]'));
+      if (m) add(m[1], from, true);
     }
     if (from.endsWith('.py')) {
       for (const m of code.matchAll(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm)) {
         const mod = (m[1] || m[2]).replace(/^\.+/, '').split('.');
         for (const base of [dir, 'python']) {
           const t = path.posix.join(base, ...mod) + '.py';
-          if (known.has(t)) add(t, from);
+          if (known.has(t)) add(t, from, true);
         }
       }
-      // A hyphenated name cannot be imported, so such a module is loaded by
-      // path through importlib, with the file named in a string.
-      if (code.includes('spec_from_file_location')) {
-        for (const m of code.matchAll(/['"]([\w.-]+\.py)['"]/g)) {
-          for (const t of subjects) if (t.endsWith('/' + m[1])) add(t, from);
-        }
+    }
+    // A hyphenated name cannot be imported, so such a module is loaded by
+    // path through importlib, with the file named in a string. A shell hook
+    // does so inside a heredoc.
+    if (/\.(py|sh)$/.test(from) && code.includes('spec_from_file_location')) {
+      for (const m of code.matchAll(/['"]([\w.-]+\.py)['"]/g)) {
+        // Of several files with one name, the one whose folder the caller names too.
+        const named = subjects.filter(t => t.endsWith('/' + m[1]));
+        for (const t of named) if (named.length === 1 || code.includes(path.posix.basename(path.posix.dirname(t)))) add(t, from, true);
       }
     }
     // A command inside a string counts: checkout-setup.mjs registers git's
@@ -268,18 +285,40 @@ export function deriveCallers(repoRoot, subjects, files, npm) {
       if (from && t) add(t, from);
     }
   }
-  // A document that gives the command stands for a reader running it.
+  // A document that gives the command stands for a reader running it. A skill's
+  // own documents may give it by the script's name and what follows, with no
+  // interpreter or folder: `doc-hold.py draft <path>`.
+  const skillOf = p => (layerOf(p) === 'skills' ? p.split('/')[1] : '');
   for (const doc of files.filter(f => f.endsWith('.md'))) {
-    for (const m of read(repoRoot, doc).matchAll(RUN)) if (known.has(m[1])) callers.get(m[1]).add(doc);
+    const text = read(repoRoot, doc), own = skillOf(doc);
+    for (const m of text.matchAll(RUN)) if (known.has(m[1])) add(m[1], doc);
+    for (const t of own ? subjects.filter(p => skillOf(p) === own) : []) {
+      const name = path.posix.basename(t).replace(/[.]/g, '\\.');
+      if (new RegExp('(?:^|[`\\s/])' + name + '"? +[\\w<"\\[-]', 'm').test(text)) add(t, doc);
+    }
   }
   const top = (c) => (c === 'node/test/' ? c : c.split('/')[0] + '/');
-  return new Map([...callers].map(([p, c]) => [p, [...(c.size > MANY_CALLERS ? new Set([...c].map(top)) : c)].sort()]));
+  const listed = (c) => [...(c.size > MANY_CALLERS ? new Set([...c].map(top)) : c)].sort();
+  return new Map([...callers].map(([p, c]) => {
+    const all = listed(c), started = new Set(c.size > MANY_CALLERS ? [...starts.get(p)].map(top) : starts.get(p));
+    return [p, { callers: all, loadedBy: all.filter(x => !started.has(x)) }];
+  }));
+}
+
+/** The folder a file sits in. The scripts in skills' own folders share one, `skills`. */
+const layerOf = (p) => (/^skills\/(?!hooks\/)/.test(p) ? 'skills' : path.posix.dirname(p));
+
+/** What a branch writes of a row: the layer, and the role where a guide beside the script says it. */
+function rowOf(repoRoot, files, p) {
+  const guide = p.replace(/\.\w+$/, '-guide.csv');
+  const role = files.includes(guide) && parseCsv(read(repoRoot, guide)).find(r => r.command === '*' && r.name === 'does')?.text;
+  return { layer: layerOf(p), ...(role && { role }) };
 }
 
 /** The files the registry has a row for, sorted. */
 export const subjectsOf = (files) => files.filter(f =>
     ((f.startsWith('node/') || f.startsWith('python/') ||
-      f.startsWith('.claude/') || f.startsWith('skills/hooks/')) &&
+      f.startsWith('.claude/') || f.startsWith('skills/')) &&
      !f.startsWith('node/test/') &&
      CODE_EXT.some(e => f.endsWith(e))) ||
     // Git hooks are extensionless by contract; the folder is the filter.
@@ -324,6 +363,7 @@ export function deriveTools(repoRoot) {
   for (const rel of subjects) {
     const src = srcs.get(rel);
     const base = path.posix.basename(rel);
+    const { callers: by, loadedBy } = callers.get(rel);
     let invocation;
     if (rel.startsWith('node/render/scenarios/')) invocation = 'driver';
     else if (fetchesItselfIntoBash(rel, src)) invocation = 'env:build';
@@ -332,15 +372,20 @@ export function deriveTools(repoRoot) {
     else if (hookEvents.has(base)) invocation = 'hook:' + hookEvents.get(base);
     else if (rel.startsWith('.github/workflows/')) invocation = 'ci:' + workflowEvents(src);
     else if (npm.has(rel) || npm.has(base)) invocation = 'npm:' + (npm.get(rel) || npm.get(base));
-    else if (imported.has(rel)) invocation = 'imported';
-    else if (invoked.has(base) && (callers.get(rel) || []).some(c => !c.endsWith('.md'))) invocation = 'imported';
+    // A skill gives the command, though another script may load the file too.
+    else if (layerOf(rel) === 'skills' && by.some(c => c.endsWith('.md'))) invocation = 'argv';
+    // A command only the suite imports is still a command a person runs.
+    else if (imported.has(rel) && !(src.startsWith('#!') && by.every(c => c === 'node/test/' || c.endsWith('.md')))) invocation = 'imported';
+    else if (invoked.has(base) && by.some(c => !c.endsWith('.md') && c !== 'node/test/')) invocation = 'imported';
     else if (src.startsWith('#!')) invocation = 'argv';
+    else if (loadedBy.some(c => c !== 'node/test/')) invocation = 'imported';
     else invocation = 'none found';
     out.set(rel, {
-      layer: path.posix.dirname(rel),
-      lines: src ? src.split('\n').length : 0,
+      ...rowOf(repoRoot, files, rel),
+      lines: countLines(src),
       invocation,
-      callers: (callers.get(rel) || []).join(';'),
+      callers: by.join(';'),
+      loaded_by: loadedBy.join(';'),
       // yes/no rather than a raw boolean, which is the estate's CSV spelling
       // (manifest-fields.required, properties.exclusive) and is declared as a
       // closed domain so the gate holds it. Letting a JS boolean stringify
@@ -371,9 +416,13 @@ export function deriveTools(repoRoot) {
  * @param {Map<string, {role?: string}>} byPath  registry rows by path, mutated
  * @param {string[]} added  paths new to the registry this run
  * @param {string[]} gone   paths no longer on disk
+ * A file whose own name changed shares no basename, so git's reading of the
+ * staged rename (renamesIn) answers for it.
+ * @param {string[]} [cells]  the columns a person wrote
+ * @param {Map<string, string>} [renames]  new path -> old path
  * @returns {string[]} one "from -> to" line per carried role
  */
-export function carryMovedRoles(byPath, added, gone) {
+export function carryMovedRoles(byPath, added, gone, cells = ['role'], renames = new Map()) {
   const byBase = (list) => {
     const m = new Map();
     for (const p of list) {
@@ -384,28 +433,38 @@ export function carryMovedRoles(byPath, added, gone) {
   };
   const goneByBase = byBase(gone), addedByBase = byBase(added);
   const carried = [];
-  for (const [b, to] of addedByBase) {
-    const from = goneByBase.get(b);
-    if (!to || !from || !byPath.get(from)?.role) continue;
-    byPath.get(to).role = byPath.get(from).role;
+  const pairs = new Map([...addedByBase].filter(([b, to]) => to && goneByBase.get(b)).map(([b, to]) => [to, goneByBase.get(b)]));
+  for (const to of added) if (gone.includes(renames.get(to))) pairs.set(to, renames.get(to));
+  for (const [to, from] of pairs) {
+    const held = byPath.get(from);
+    if (!cells.some(c => held?.[c])) continue;
+    for (const c of cells) byPath.get(to)[c] = held[c];
     carried.push(`${from} -> ${to}`);
   }
   return carried;
 }
 
+/** The renames staged in this checkout, new path -> old path. At 90% alike,
+ *  since two short scripts can look like one another. */
+export function renamesIn(repoRoot) {
+  const out = execFileSync('git', ['diff', '--cached', '-M90%', '--diff-filter=R', '--name-status', '-z', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).split('\0');
+  const map = new Map();
+  for (let i = 0; i + 2 < out.length; i += 3) map.set(out[i + 2], out[i + 1]);
+  return map;
+}
+
 // ── CLI: restamp docs/harness.csv, or with --rows only keep its rows in step ─
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   const file = path.join(repoRoot, 'docs', 'harness.csv');
   const rowsOnly = process.argv.includes('--rows');
-  let registry;
-  try { registry = { tools: parseCsv(readFileSync(file, 'utf8')) }; }
-  catch { registry = { tools: [] }; }
+  const registry = { tools: readToRewrite(file, HARNESS_COLS) };
   // The folder is in the path itself, so --rows writes it too.
-  const derived = rowsOnly ? new Map(subjectsOf(tracked(repoRoot)).map(p => [p, { layer: path.posix.dirname(p) }]))
+  const files = tracked(repoRoot);
+  const derived = rowsOnly ? new Map(subjectsOf(files).map(p => [p, rowOf(repoRoot, files, p)]))
     : deriveTools(repoRoot);
 
-  const byPath = new Map((registry.tools || []).map(t => [t.path, t]));
+  const byPath = new Map(registry.tools.map(t => [t.path, t]));
   const added = [];
   for (const [p] of derived) {
     if (!byPath.has(p)) {
@@ -416,7 +475,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   }
   const gone = [...byPath.keys()].filter(p => !derived.has(p));
 
-  const carried = carryMovedRoles(byPath, added, gone);
+  const carried = carryMovedRoles(byPath, added, gone, ['role'], added.length && gone.length ? renamesIn(repoRoot) : undefined);
 
   const rows = [...byPath.values()].filter(t => derived.has(t.path));
 

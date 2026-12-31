@@ -86,3 +86,33 @@ test('callers are what runs a file, never a mention of it', () => {
   });
   assert.equal(rows.get('node/argv.mjs').invocation, 'argv', 'a comment naming a command-line tool does not make it imported');
 });
+
+test('a script a package.json command loads by ./ path, a preloaded file and a shell hook\'s engine all have a route', () => {
+  const { dir } = scratchRepo({ files: {
+    'package.json': { scripts: { slow: 'node --require ./node/testing/slow.cjs x' } },
+    'docs/commit-rules.csv': 'rule,command\n',
+    'node/testing/slow.cjs': '', 'node/testing/block.mjs': '',
+    'node/testing/browser.mjs': "const preload = path.join(root, 'node/testing/block.mjs');\nenv.X = `--import ${preload}`;\n",
+    // own way: a fixture's text, a loader the index has to see
+    'skills/hooks/guard.sh': 'python3 - <<PY\nimportlib.util.spec_from_file_location("e", "engine.py")\nPY\n', 'skills/hooks/engine.py': '',
+    'node/seed.mjs': '#!/usr/bin/env node\n', 'node/test/s.test.mjs': "import '../seed.mjs';\nimport { a } from '../seed.mjs';\n",
+  } });
+  const rows = deriveTools(dir);
+  assert.equal(rows.get('node/testing/slow.cjs').invocation, 'npm:slow');
+  assert.equal(rows.get('node/testing/block.mjs').callers, 'node/testing/browser.mjs');
+  assert.equal(rows.get('skills/hooks/engine.py').loaded_by, 'skills/hooks/guard.sh');
+  assert.equal(rows.get('node/seed.mjs').invocation, 'argv', 'a test importing a command does not hide how it is run');
+});
+
+test('a script in a skill has a row: its skill gives the command by name, and its guide says what it does', () => {
+  const { dir } = scratchRepo({ files: {
+    'package.json': { scripts: {} }, 'docs/commit-rules.csv': 'rule,command\n', 'docs/harness.csv': 'path,role\nskills/a/old.py,what a person wrote\n',
+    'skills/a/SKILL.md': 'Run `hold.py draft <path>`, which `lib.py` helps.\n', 'skills/b/SKILL.md': '`hold.py list` is another skill\'s.\n',
+    'skills/a/hold.py': '#!/usr/bin/env python3\nimport lib\n', 'skills/a/old.py': 'import hold\n', 'skills/a/lib.py': '',
+    'skills/a/hold-guide.csv': 'command,name,required,text\n*,does,,Holds a change.\ndraft,does,,Writes a draft.\n',
+  } });
+  const rows = deriveTools(dir), of = (p) => { const r = rows.get('skills/a/' + p + '.py'); return [r.layer, r.invocation, r.callers]; };
+  assert.deepEqual(of('hold'), ['skills', 'argv', 'skills/a/SKILL.md;skills/a/old.py'], 'run by hand, though another script loads it');
+  assert.deepEqual(of('lib'), ['skills', 'imported', 'skills/a/hold.py'], 'a name with nothing after it is no command');
+  assert.deepEqual(['hold', 'old', 'lib'].map((p) => rows.get('skills/a/' + p + '.py').role), ['Holds a change.', undefined, undefined]);
+});

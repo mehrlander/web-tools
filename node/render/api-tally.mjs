@@ -136,10 +136,15 @@ export function parseLine(line) {
 
 const quiet = () => !!process.env.NODE_TEST_CONTEXT;
 
+// On stderr where stdout is closed, so the calls it counts are not lost.
+function say(line) {
+  for (const fd of [1, 2]) try { writeSync(fd, line + '\n'); return; } catch {}
+}
+
 function print() {
   const line = formatLine(state);
   state.counts = zero(); state.refused = 0; state.renders = 0; state.printed++;
-  if (!quiet()) { try { writeSync(1, line + '\n'); } catch {} }
+  if (!quiet()) say(line);
   return line;
 }
 
@@ -177,7 +182,7 @@ export function endRender() {
 export function forwardTally(text) {
   const keep = [];
   for (const l of String(text ?? '').split('\n')) {
-    if (parseLine(l)) { if (!quiet()) { try { writeSync(1, l.trim() + '\n'); } catch {} } }
+    if (parseLine(l)) { if (!quiet()) say(l.trim()); }
     else keep.push(l);
   }
   return keep.join('\n');

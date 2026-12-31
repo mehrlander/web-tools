@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Propositions: the record format
 
 A **proposition** is a numbered record of one proposed documentation change: the reason for it, and its wording in each document it changes. The number stays the same through every redraft. Its schema is `proposition/1`. The wording proposed for one document is a [doc hold](doc-release.md). The Web Tools app lists the open propositions on the floor panel's Propositions tab. [`pages/matter.html`](../../pages/matter.html)`#id=<number>` shows one on a page of its own.

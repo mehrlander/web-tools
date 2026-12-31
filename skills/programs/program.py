@@ -5,7 +5,7 @@ A program is declared under `programs` in web-tools-private's .web-tools.json
 (docs/CONSTELLATION.md, "Projects and research"). This reads the declaration
 and collects what needs no judgment: commits to the watched files since the
 program's last note (a generator-written registry left out, and a warning
-where a checkout's history is shallower than the window), its open inquiries, the snags whose targets include a watched
+where they may not be all), its open inquiries, the snags whose targets include a watched
 file, the notes addressed to the charter (the README.md of the program's folder,
 or of a folder the declaration's `formerly` names) or a watched file, and each measure's
 summary. Reading it is the session's job.
@@ -48,6 +48,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import note  # noqa: E402  (skills/notes/note.py, the notes store's one reader and writer)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import watches  # noqa: E402  (skills/programs/watches.py, a declaration's watched paths)
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "inquiries"))
+import inquiry_text  # noqa: E402  (skills/inquiries/inquiry_text.py, a record's Markdown or JSON)
 
 # The one repository that declares programs (docs/manifest.md, `programs`).
 HOME = "mehrlander/web-tools-private"
@@ -57,45 +59,35 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
-def fetch(repo, ref="main", since=None):
-    """Fetch origin's ref into a checkout. A shallow checkout fetches no blobs
-    and only the commits after `since` (only the tip without it), because a
-    plain fetch pulls every commit since its old tip, blobs included; blobs the
-    report reads later arrive on demand."""
-    args = ["fetch", "-q"]
-    if git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
-        args += ["--filter=blob:none", f"--shallow-since={since[:10]}" if since else "--depth=1"]
-    git(repo, *args, "origin", ref)
+def words(res):
+    """git's last line of complaint."""
+    return ((res.stderr or "").strip().splitlines() or [f"git exited {res.returncode}"])[-1][:300]
 
 
-def git_blobs(repo, specs):
-    if not specs:
+def git_blobs(repo, oids):
+    """{oid: text}, leaving out what could not be read. A repository kept without
+    file contents is sent them in one fetch, since git would fetch them one by one."""
+    if not oids:
         return {}
+    if git(repo, "config", "remote.origin.promisor").stdout.strip() == "true":
+        subprocess.run(["git", "-C", repo, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags",
+                        "--no-write-fetch-head", "--filter=blob:none", "--stdin", "origin"],
+                       input=("\n".join(oids) + "\n").encode(), capture_output=True)
     res = subprocess.run(["git", "-C", repo, "cat-file", "--batch"],
-                         input=("\n".join(specs) + "\n").encode("utf-8"), capture_output=True)
+                         input=("\n".join(oids) + "\n").encode(), capture_output=True)
     buf, pos, out = res.stdout, 0, {}
-    for spec in specs:
+    for oid in oids:
         nl = buf.find(b"\n", pos)
         if nl == -1:
             break
         hdr = buf[pos:nl].decode("utf-8", errors="replace")
         pos = nl + 1
         if hdr.endswith(" missing"):
-            out[spec] = ""
             continue
         size = int(hdr.split()[2])
-        out[spec] = buf[pos:pos + size].decode("utf-8", errors="replace")
+        out[oid] = buf[pos:pos + size].decode("utf-8", errors="replace")
         pos += size + 1
     return out
-
-
-def declared(repo):
-    try:
-        with open(os.path.join(repo, ".web-tools.json"), encoding="utf-8") as fh:
-            progs = json.load(fh).get("programs")
-    except (OSError, ValueError):
-        return None
-    return progs if isinstance(progs, list) and progs else None
 
 
 def find_declarations():
@@ -113,40 +105,24 @@ def find_declarations():
             kids = [os.path.join(here, d) for d in sorted(os.listdir(here))]
         except OSError:
             kids = []
-        kid = next((k for k in kids if os.path.isdir(k) and declared(k) and watches.slug(k) == home), None)
+        kid = next((k for k in kids if os.path.isdir(k) and watches.programs_of(k) and watches.slug(k) == home), None)
         found = [d for d in watches.declarations(kid) if d[0] == home] if kid else []
     if not found:
         raise SystemExit(f"program.py: no {home} checkout here or beside it declares programs in .web-tools.json")
     return found
 
 
-def slug(repo):
-    url = git(repo, "remote", "get-url", "origin").stdout.strip().removesuffix(".git")
-    parts = [p for p in url.replace(":", "/").split("/") if p]
-    return "/".join(parts[-2:]) if len(parts) >= 2 else os.path.basename(repo)
-
-
 MEASURE_FETCH_TIMEOUT = 120
+# How far back a side repository reads main, first to last, until it holds the
+# window asked for, from the depth that served the last report. At 2,000 commits
+# web-tools-private took 32 MB and 7 s, and 1 s at each report after (2026-12-27).
+HISTORY_DEPTHS = (200, 1000, 5000, 20000)
 
 
-def read_measure(repo, owner, ref, path):
-    """A measure's text and None, or None and the reason it could not be read.
-
-    A path on the declaring repository's main is read from its origin/main,
-    which the report has just fetched. Any other repository or ref is read
-    through a bare side repository in the declaring checkout's git directory,
-    one per source repository: it fetches only the ref's tip, without blobs,
-    into its own origin/<ref>, and `git show` then pulls the one blob. A
-    checkout's own fetch would not do: a single-branch clone maps only main,
-    so a fetch of another ref lands in FETCH_HEAD and origin/<ref> never
-    appears or stays stale, and a full clone would pull the ref's whole history
-    (the background branch runs to tens of thousands of commits)."""
-    me = slug(repo)
-    if (not owner or owner == me) and ref == "main":
-        res = git(repo, "show", f"origin/main:{path}")
-        return (res.stdout, None) if res.returncode == 0 else (None, f"`{path}` is not on {me}'s origin/main")
-    owner = owner or me
-    checkout = watches.sibling(repo, owner)
+def side_repo(repo, owner):
+    """The bare side repository in checkout `repo`'s git directory that reads
+    `owner`, as (its path, the address it fetches, why there is none or "")."""
+    checkout = repo if owner == watches.slug(repo) else watches.sibling(repo, owner)
     url = git(checkout, "remote", "get-url", "origin").stdout.strip() if checkout else ""
     url = url or f"https://github.com/{owner}.git"
     common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()
@@ -154,23 +130,70 @@ def read_measure(repo, owner, ref, path):
     if not os.path.isdir(side):
         res = subprocess.run(["git", "init", "-q", "--bare", side], capture_output=True, text=True)
         if res.returncode:
-            return None, f"no side repository at {side}: {res.stderr.strip()}"
+            return side, url, f"no side repository at {side}: {res.stderr.strip()}"
     if git(side, "remote", "get-url", "origin").returncode:
         git(side, "remote", "add", "origin", url)
     else:
         git(side, "remote", "set-url", "origin", url)
-    tracking = f"refs/remotes/origin/{ref}"
+    return side, url, ""
+
+
+def side_fetch(side, url, ref, depth=1):
+    """Fetch a ref into the side repository's origin/<ref>, without blobs; "" or why not."""
     try:
-        res = subprocess.run(["git", "-C", side, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin",
-                              f"+refs/heads/{ref}:{tracking}"], capture_output=True, text=True, timeout=MEASURE_FETCH_TIMEOUT,
-                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        res = subprocess.run(["git", "-C", side, "fetch", "-q", f"--depth={depth}", "--filter=blob:none", "origin",
+                              f"+refs/heads/{ref}:refs/remotes/origin/{ref}"], capture_output=True, text=True,
+                             timeout=MEASURE_FETCH_TIMEOUT, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     except subprocess.TimeoutExpired:
-        return None, f"fetching {ref} from {url} took over {MEASURE_FETCH_TIMEOUT} s"
-    if res.returncode:
-        err = (res.stderr.strip().splitlines() or ["no message"])[-1]
-        return None, f"fetching {ref} from {url} failed: {err}"
+        return f"fetching {ref} from {url} took over {MEASURE_FETCH_TIMEOUT} s"
+    return f"fetching {ref} from {url} failed: {words(res)}" if res.returncode else ""
+
+
+def current(repo, base, owner, start):
+    """The repository to read `owner`'s main from, and "" or why it may be old. A
+    full checkout is fetched and read. A shallow one is left as it is: a bounded
+    fetch cuts what its branches stand on and an unbounded one can bring the whole
+    history, so main is read through the side repository, back to `start`."""
+    if git(base, "rev-parse", "--is-shallow-repository").stdout.strip() != "true":
+        res = git(base, "fetch", "-q", "origin", "main")
+        return base, words(res) if res.returncode else ""
+    side, url, why = side_repo(repo, owner)
+    served = int(git(side, "config", "program.depth").stdout.strip() or 0)
+    for depth in [d for d in HISTORY_DEPTHS if d >= served] if not why else ():
+        why = side_fetch(side, url, "main", depth)
+        if why:
+            break
+        git(side, "config", "program.depth", str(depth))
+        cut = complete_from(side)
+        if not cut or (start and cut <= start):
+            break
+    held = git(side, "rev-parse", "-q", "--verify", "origin/main").returncode == 0
+    return side if held else base, why
+
+
+def read_measure(repo, view, owner, ref, path):
+    """A measure's text and None, or None and the reason it could not be read.
+
+    A path on the declaring repository's main is read from `view`, where the
+    report has just read that main. Any other repository or ref is read
+    through a bare side repository in the declaring checkout's git directory,
+    one per source repository: it fetches only the ref's tip, without blobs,
+    into its own origin/<ref>, and `git show` then pulls the one blob. A
+    checkout's own fetch would not do: a single-branch clone maps only main,
+    so a fetch of another ref lands in FETCH_HEAD and origin/<ref> never
+    appears or stays stale, and a full clone would pull the ref's whole history
+    (the background branch runs to tens of thousands of commits)."""
+    me = watches.slug(repo)
+    if (not owner or owner == me) and ref == "main":
+        res = git(view, "show", f"origin/main:{path}")
+        return (res.stdout, None) if res.returncode == 0 else (None, f"`{path}` is not on {me}'s origin/main")
+    owner = owner or me
+    side, url, why = side_repo(repo, owner)
+    why = why or side_fetch(side, url, ref)
+    if why:
+        return None, why
     try:
-        res = subprocess.run(["git", "-C", side, "show", f"{tracking}:{path}"], capture_output=True, text=True,
+        res = subprocess.run(["git", "-C", side, "show", f"refs/remotes/origin/{ref}:{path}"], capture_output=True, text=True,
                              encoding="utf-8", errors="replace", timeout=MEASURE_FETCH_TIMEOUT,
                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     except subprocess.TimeoutExpired:
@@ -195,12 +218,11 @@ def complete_from(repo):
         return None
     try:
         with open(os.path.join(repo, git(repo, "rev-parse", "--git-path", "shallow").stdout.strip())) as fh:
-            cuts = fh.read().split()
+            cuts = set(fh.read().split())
     except OSError:
         return None
-    dates = [parse_time(git(repo, "log", "-1", "--format=%cI", c).stdout.strip()) for c in cuts
-             if git(repo, "merge-base", "--is-ancestor", c, "origin/main").returncode == 0]
-    return max((d for d in dates if d), default=None)
+    held = dict(line.split() for line in git(repo, "log", "--format=%H %cI", "origin/main").stdout.splitlines())
+    return max((d for c in cuts if (d := parse_time(held.get(c, "")))), default=None)
 
 
 def generator_written(repo, watched):
@@ -217,35 +239,48 @@ def generator_written(repo, watched):
 
 
 def open_program_inquiries(repos, prog):
-    """The open and draft inquiry records whose program: is this program (or a
+    """The open inquiry records whose program: is this program (or a
     name its `formerly` gave it), read at origin/main of the first repository
     that holds inquiry records: inquiries/, or tracker/inquiries/ before the
-    2026-12-09 move. Tracker tasks, which this listed before, are retired."""
+    2026-12-09 move, with how many records could not be read. None where main
+    itself could not. Tracker tasks, which this listed before, are retired."""
     names = {prog["name"]} | {old.rstrip("/").split("/")[-1] for old in prog.get("formerly") or [] if old.strip("/")}
     for repo in dict.fromkeys(r for r in repos if r):
-        listing = git(repo, "ls-tree", "-z", "--name-only", "origin/main:inquiries").stdout
-        folder = "inquiries"
-        if not listing.strip():
-            listing = git(repo, "ls-tree", "-z", "--name-only", "origin/main:tracker/inquiries").stdout
-            folder = "tracker/inquiries"
-        files = [f for f in listing.split("\0") if f.endswith(".md")]
+        for folder in ("inquiries/", "tracker/inquiries/"):
+            listing = git(repo, "ls-tree", "-z", "origin/main", "--", folder)
+            if listing.returncode:
+                return None, 0
+            files = {name.rsplit("/", 1)[1]: meta.split()[2] for meta, name in
+                     (row.split("\t", 1) for row in listing.stdout.split("\0") if row)}
+            files = {name: files[name] for name in inquiry_text.chosen(files)}
+            if files:
+                break
         if not files:
             continue
-        blobs = git_blobs(repo, [f"origin/main:{folder}/{f}" for f in files])
-        rows = []
-        for f in files:
-            text = blobs.get(f"origin/main:{folder}/{f}", "")
+        blobs = git_blobs(repo, list(files.values()))
+        rows, broken = [], 0
+        for f, oid in files.items():
+            try:
+                text = inquiry_text.as_markdown(blobs.get(oid, ""))
+            except (KeyError, TypeError, ValueError):
+                broken += 1
+                continue
             m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
             front = dict((k.strip(), v.strip()) for k, v in
                          (l.split(":", 1) for l in (m.group(1).splitlines() if m else []) if ":" in l))
-            if front.get("status") not in ("open", "draft") or front.get("program") not in names:
+            if front.get("status") != "open" or front.get("program") not in names:
                 continue
             log = [l for l in text.split("## Progress log", 1)[-1].splitlines() if l.startswith("- ")] if "## Progress log" in text else []
             nxt = log[-1].split("Next:", 1)[1].strip() if log and "Next:" in log[-1] else ""
-            rows.append({"id": front.get("id") or f[:-3], "status": front["status"],
+            rows.append({"id": front.get("id") or f.rpartition(".")[0], "status": front["status"],
                          "next": nxt[:120], "title": front.get("title") or ""})
-        return sorted(rows, key=lambda r: (r["status"] != "open", r["id"]))
-    return []
+        return sorted(rows, key=lambda r: r["id"]), len(set(files.values()) - set(blobs)) + broken
+    return [], 0
+
+
+def stale(name, repo, why):
+    held = git(repo, "log", "-1", "--format=%h, %cd", "--date=short", "origin/main").stdout.strip()
+    return f"Not up to date: {name} ({why})" + (f"; read at {held}" if held else "") + ".\n"
 
 
 def table(columns, rows):
@@ -255,7 +290,7 @@ def table(columns, rows):
 
 
 def report(repo, prog, since):
-    me = slug(repo)
+    me = watches.slug(repo)
     pairs = watches.watched(prog, me)
     # The watched paths by repository, each read from its own checkout: this
     # one for the declaring repository, a sibling for another.
@@ -291,31 +326,39 @@ def report(repo, prog, since):
         # current clock time, which drops the commits made earlier that day.
         since = last[-1] if last else (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d")
 
-    fetch(repo, "main", since)
     print(f"## Changes to watched files since {since}\n")
     # Each commit with the files it touched, so the count can be read per
     # watched entry: a month of a broad program runs to hundreds of commits.
     # A path in another repository is named owner/repo:path, and its commits
     # are that repository's.
-    start, commits, per_entry, generated, unread = parse_time(since), [], {}, [], []
+    start, commits, per_entry, generated, unread, failed = parse_time(since), [], {}, [], [], []
+    view, why = current(repo, repo, me, start)
+    if why and me not in by_repo:
+        print(stale(me, view, why))
     for r, paths in by_repo.items():
         base = repo if r == me else watches.sibling(repo, r)
         label = (lambda g: g) if r == me else (lambda g, r=r: f"{r}:{g}")
         if not base:
             unread.append(r)
             continue
-        if base != repo:
-            fetch(base, "main", since)
+        base, old = (view, why) if r == me else current(repo, base, r, start)
+        if old:
+            print(stale(r, base, old))
         cut = complete_from(base)
         if cut and start and start < cut:
-            print(f"The {r} checkout's history is shallow and complete only from {cut.date()}, so earlier "
-                  f"commits are missing from the counts below. `git fetch --shallow-since={since[:10]} origin main` deepens it.\n")
+            print(f"The history of {r} read here is shallow and complete only from {cut.date()}, so earlier "
+                  "commits are missing from the counts below.\n")
         gen = generator_written(base, paths)
         generated += [label(g) for g in gen]
         counted = [g for g in paths if g not in gen]
-        log = git(base, "log", "--no-merges", f"--since={since}", "--format=@%h %ad %s", "--date=short",
-                  "--name-only", "-z", "origin/main", "--", *counted).stdout if counted else ""
-        for line in log.split("\0"):
+        if not counted:
+            continue
+        # A date alone is that day's start: git would read it as that day at the present clock time.
+        log = git(base, "log", "--no-merges", f"--since={start.isoformat() if start else since}", "--format=@%h %ad %s",
+                  "--date=short", "--name-only", "-z", "origin/main", "--", *counted)
+        if log.returncode:
+            failed.append(f"`{r}` ({words(log)})")
+        for line in log.stdout.split("\0"):
             line = line.removeprefix("\n")      # git's break after a commit's line
             if line.startswith("@"):
                 commits.append(line[1:] if r == me else f"{r} {line[1:]}")
@@ -325,8 +368,10 @@ def report(repo, prog, since):
                         per_entry.setdefault(label(g), set()).add(commits[-1])
     if unread:
         print("Not read, as no checkout of it sits beside this one: " + ", ".join(f"`{r}`" for r in unread) + ".\n")
+    if failed:
+        print("Unavailable: " + ", ".join(failed) + ".\n")
     if not commits:
-        print("None.")
+        print("None." if not failed else "None in the repositories that were read.")
     else:
         top = sorted(per_entry.items(), key=lambda kv: (-len(kv[1]), kv[0]))
         print(f"{len(commits)} commits. By watched path, a commit counting once for each it touched:\n")
@@ -343,7 +388,7 @@ def report(repo, prog, since):
         owner, _, path = m.partition(":") if ":" in m else ("", "", m)
         owner, _, ref = owner.partition("@")
         ref = ref or "main"
-        raw, why = read_measure(repo, owner, ref, path)
+        raw, why = read_measure(repo, view, owner, ref, path)
         if why:
             print(f"- `{m}`: not readable, {why}\n")
             continue
@@ -365,20 +410,24 @@ def report(repo, prog, since):
         print()
 
     print("## Open inquiries\n")
-    open_rows = open_program_inquiries([repo, store_repo], prog)
-    print(table(["id", "status", "next", "title"],
-                [[r["id"], r["status"], r["next"].replace("|", "/"), r["title"]] for r in open_rows]) if open_rows else "None.")
+    open_rows, missed = open_program_inquiries([view, store_repo], prog)
+    print("Unavailable." if open_rows is None else table(["id", "status", "next", "title"],
+          [[r["id"], r["status"], r["next"].replace("|", "/"), r["title"]] for r in open_rows]) if open_rows else "None.")
+    if missed:
+        print(f"\n{missed} inquiry records could not be read, so this list may not be whole.")
 
     print("\n## Snags on watched files\n")
-    snag_file = os.path.join(store_repo, "lists", "snag.json") if store_repo else ""
-    try:
-        items = json.loads(git(store_repo, "show", "origin/main:lists/snag.json").stdout)["items"] if store_repo else []
-    except (ValueError, KeyError, TypeError):
-        items = []
+    items, no_snags = [], "no snag list beside this checkout"
+    if store_repo:
+        try:
+            text = note.main_of(store_repo, "program.py").read("lists/snag.json")
+            items, no_snags = json.loads(text)["items"] if text else [], ""
+        except (SystemExit, ValueError, KeyError, TypeError) as e:
+            no_snags = str(e) or "the snag list does not parse"
     hits = sorted((i for i in items if any(about_program(t) for t in i.get("targets") or [])),
                   key=lambda i: -len(i.get("seen") or []))
     print("\n".join(f"- `{i['id']}` · {len(i.get('seen') or [])} dates · {i['text']}" for i in hits[:12]) if hits
-          else ("None." if snag_file else "Unavailable: no snag list beside this checkout."))
+          else f"Unavailable: {no_snags}." if no_snags else "None.")
     if len(hits) > 12:
         print(f"\n{len(hits) - 12} more, seen on fewer dates.")
 
@@ -386,6 +435,8 @@ def report(repo, prog, since):
     if notes is None:
         print("Unavailable.")
     else:
+        if len(notes) > 10:
+            print(f"Last 10 of {len(notes)}:\n")
         print("\n".join(f"- {n['at'][:10]} · {n.get('author', '')} · `{n['about']}` · {n['text']}" for n in notes[-10:]) or "None.")
 
 

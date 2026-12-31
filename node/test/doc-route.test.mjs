@@ -9,10 +9,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, chmodSync, readFileSync, statSync, utimesSync } from 'node:fs';
 import { join, delimiter } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { GIT_ENV, git, put, scratch, scratchRepo } from './scratch-git.mjs';
+import { until } from './bootstrap.mjs';
+import { GIT_ENV, git, gitWith, put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const ROUTER = join(repoRoot, 'skills/hooks/doc-route.py');
 const GATE = join(repoRoot, 'skills/hooks/commit-consent.py');
@@ -54,8 +55,8 @@ function sandbox({ seed = {}, staged = {}, calls = [], releases = [], prs = {}, 
   } });
   const env = { ...GIT_ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box, FAKE_GH_PRS: join(box, 'prs.json'),
                 PATH: `${join(box, 'bin')}${delimiter}${process.env.PATH}` };
-  const run = (args, input) => {
-    const r = spawnSync('python3', [ROUTER, ...args], { cwd: work, encoding: 'utf8', env, input });
+  const run = (args, input, more = {}) => {
+    const r = spawnSync('python3', [ROUTER, ...args], { cwd: work, encoding: 'utf8', env: { ...env, ...more }, input });
     return { status: r.status, out: r.stdout, err: r.stderr };
   };
   const hook = (rel, session = 's1') => {
@@ -325,6 +326,29 @@ test('the documentation test is governing-docs.py: research, generated files and
   } finally { s.done(); }
 });
 
+// Text a hook sends a session is a row of a CSV the hook looks up by key; its
+// wording waits for the owner's approval, wherever the file is and whatever it
+// is called. Other tables, tooltips among them, do not.
+test('a CSV of strings sent to a session is documentation, by its header; another CSV is not', () => {
+  const s = sandbox({ seed: { '.gitattributes': 'skills/hooks/made-strings.csv edit=regenerated\n',
+                              'skills/hooks/nudge-strings.csv': 'key,when,text\nstart,a new session,"Read the map, then begin."\n',
+                              'tools/messages.csv': 'key,when,text,note\na,b,c,d\n',
+                              'skills/hooks/made-strings.csv': 'key,when,text\na,b,c\n',
+                              'docs/tooltips.csv': 'placement,file,line,mechanism,form,text,expression,words,source\n',
+                              'docs/table.csv': 'id,title\nkey,"key,when,text"\n', 'data/empty.csv': '' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const denied = (rel) => s.hook(rel, rel).json?.permissionDecision === 'deny';
+    for (const rel of ['skills/hooks/nudge-strings.csv', 'tools/messages.csv'])
+      assert.ok(denied(rel), `${rel} is documentation`);
+    for (const rel of ['skills/hooks/made-strings.csv', 'docs/tooltips.csv', 'docs/table.csv', 'data/empty.csv'])
+      assert.ok(!denied(rel), `${rel} is not documentation`);
+    assert.match(s.run(['skills/hooks/nudge-strings.csv']).out, /strings sent to a session/);
+    const no = s.commit({ 'skills/hooks/nudge-strings.csv': 'key,when,text\nstart,a new session,Begin.\n' }, 'Shorten the start line\n');
+    assert.match(no.err, /nudge-strings\.csv/, 'the commit gate names it too');
+  } finally { s.done(); }
+});
+
 // A content repository declares its own documentation in .web-tools.json's
 // docs list; a bundle README marked write-once stays exempt inside it.
 test('a docs declaration in .web-tools.json makes its matches documentation, write-once still exempt', () => {
@@ -407,6 +431,16 @@ test('CI fails a pull request whose document another branch holds, unless a comm
   } finally { s.done(); }
 });
 
+test('CI fails a pull request it could not compare with its base', () => {
+  const s = sandbox();
+  try {
+    const r = s.run(['--ci', 'origin/nope', 'HEAD', '--branch', 'claude/work']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /::error::Could not compare origin\/nope and HEAD/);
+    assert.equal(s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']).status, 0, 'one with nothing changed still passes');
+  } finally { s.done(); }
+});
+
 test('a branch-free held release flags duplicate edits and suggests --replaces', () => {
   const s = sandbox({
     seed: { [DOC]: 'x' },
@@ -464,4 +498,54 @@ test('a document whose name is not plain ASCII, or holds a space, is held, check
       assert.ok(push.out.includes(`::warning file=${doc}::`), push.out);
     } finally { s.done(); }
   }
+});
+
+test('held wording git could not read is said, and the verdict is the one it was', () => {
+  const s = sandbox({ seed: { [DOC]: '# G\n' }, releases: [held('docs/docs')] });
+  try {
+    const down = { PATH: gitWith('case " $* " in *" archive "*) echo "fatal: no answer" >&2; exit 128;; esac').PATH };
+    git(s.work, 'checkout', '-q', '-b', 'claude/x');
+    assert.match(s.run([DOC]).out, /held on docs\/docs/);
+    const r = s.run([DOC], undefined, down);
+    assert.match(r.out, /Held wording could not be read in full \(.*fatal: no answer\), so a hold on this document may be missing here\./);
+    assert.match(r.out, /Holders may be unseen \(held wording was not read in full\)/);
+    assert.doesNotMatch(r.out, /No doc-release store checkout was found/);
+    assert.equal(r.status, 1);
+  } finally { s.done(); }
+});
+
+test('the push report takes every document an approval names, finds one that moved, and says when it could not look', () => {
+  const s = sandbox({ seed: { 'docs/a.md': '# A\n\nOne.\nTwo.\nThree.\nFour.\n', 'docs/b.md': '# B\n' } });
+  try {
+    const push = (msg, files) => { const before = git(s.work, 'rev-parse', 'HEAD'); s.git('rev-parse', 'HEAD'); put(s.work, files); git(s.work, 'add', '-A'); git(s.work, 'commit', '-q', '-m', msg); return s.run(['--pushed', before, 'HEAD']); };
+    assert.equal(push('Doc-change-approved: "yes" -> docs/a.md; docs/b.md', { 'docs/a.md': '# A\n\nOne.\nTwo.\nThree.\nFive.\n', 'docs/b.md': '# B2\n' }).out, '');
+    const moved = push('move', { 'docs/a.md': null, 'docs/c.md': '# A\n\nOne.\nTwo.\nThree.\nSix.\n' });
+    assert.match(moved.out, /::warning file=docs\/c\.md::/);
+    assert.equal(push('only a move', { 'docs/c.md': null, 'docs/d.md': '# A\n\nOne.\nTwo.\nThree.\nSix.\n' }).out, '');
+    const lost = s.run(['--pushed', '1'.repeat(40), 'HEAD']);
+    assert.deepEqual([lost.status, /::warning::The push 1+\.\.HEAD could not be read here/.test(lost.out)], [0, true]);
+  } finally { s.done(); }
+});
+
+test('a background fetch that failed is tried again soon, one that worked after six hours', async () => {
+  const s = sandbox();
+  try {
+    const mark = join(s.work, '.git/doc-route-fetch'), age = () => (Date.now() - statSync(mark).mtimeMs) / 3600e3;
+    const log = join(s.box, 'fetches'), git1 = (exit) => ({ PATH: gitWith(`case " $* " in *" fetch "*) echo x >> "${log}"; exit ${exit};; esac`).PATH });
+    const asked = () => { try { return readFileSync(log, 'utf8').length / 2; } catch { return 0; } };
+    s.run(['--fetch'], undefined, git1(128));
+    await until(() => age() > 5.7, 'the mark to go back, so the next start in a quarter of an hour asks');
+    s.run(['--fetch'], undefined, git1(0));
+    assert.equal(asked(), 1, 'and not one before it');
+    const old = (Date.now() - 7 * 3600e3) / 1000; utimesSync(mark, old, old);
+    s.run(['--fetch'], undefined, git1(0));
+    await until(() => asked() === 2, 'the second fetch');
+    assert.ok(age() < 0.1);
+  } finally { s.done(); }
+});
+
+test('the verdicts the header lists are those the router gives', () => {
+  const text = readFileSync(ROUTER, 'utf8'), listed = text.split('VERDICTS')[1].split('\n\n')[0];
+  const given = [...text.split('def route(')[1].split('\ndef ')[0].matchAll(/verdict(?:, target)? = "([\w-]+)"|verdict="([\w-]+)"/g)].map((m) => m[1] || m[2]);
+  assert.deepEqual([...listed.matchAll(/^  ([a-z][\w-]+)(?=\s|$)/gm)].map((m) => m[1]).sort(), [...new Set(given)].sort());
 });

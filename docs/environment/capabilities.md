@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Capabilities: what the box can run and reach
 
 What the Claude Code web sandbox can *do*: its toolchain, git transport, what it

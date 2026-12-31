@@ -23,7 +23,9 @@ get_session and hands it to `standing-pass.py check`, which takes a role when
 the title is a role's. That check saves its result (TITLE CHECK below), and a
 session it found to have a parent, one another session created, is not asked
 again. The added line is printed only from GitHub's main: a checkout made
-before a pass names an earlier holder.
+before a pass names an earlier holder. Where GitHub does not answer in time, a
+session the checkout names as a holder or an earlier one is told that its role
+was not checked.
 
 STANDING CONTEXT. An entry of `standing` may name a role page, `page`, a path
 in web-tools-private that says what the role is; a program has its charter for
@@ -64,7 +66,8 @@ compares session_name with the title exactly, so standing-pass.py has a new
 holder set its own title to the role's exact one.
 
 Both read main on GitHub through `gh api`, since a checkout can hold an id from
-before a hand-off, and fall back to the checkout. A name is the
+before a hand-off, and fall back to the checkout, which stderr then says with
+the copy's time. An answer from main is final. A name is the
 entry's `name` or `label`, in any case and without its accents. Exit 2 when no
 standing session has it. python/cite.py loads this file for the same rows.
 """
@@ -76,6 +79,9 @@ import sys
 import time
 import unicodedata
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for a caller that loads this file by path
+import strings_file  # noqa: E402
+
 REGISTRY = "mehrlander/web-tools-private"
 REMOTE = f"repos/{REGISTRY}/contents/.web-tools.json"
 HOOK_WAIT = 3    # seconds the hook gives GitHub; hooks.json stops it at 5
@@ -83,31 +89,7 @@ PASS = "standing-pass"    # the stem of the script that gives a role to a sessio
 
 SAVED = "standing-declarations.json"
 
-SENDER = (" For the id send_message takes: python3 {script} <name> (with --title before the name, "
-          "the title follows on a second line). Pass the title as session_name and the id as session_id: "
-          "a session that passed its role on and was renamed then refuses the message.")
-TAKE = ("Read this session's title, created_at and parent_session_id (get_session, no id), then run: "
-        "python3 {script} check --title \"<title>\" --created <created_at> [--parent <parent_session_id>]. "
-        "It gives this session a standing role when the title is that role's ({titles}) and the session "
-        "has no parent.")
-HOLDER = ("This session holds the standing role {title}. When the owner says to pass the baton, run: "
-          "python3 {script} hand-off, and carry out the steps it prints. "
-          "If its title ends \"- retired <date>\", it has already handed the role off: start no new work for it.")
-HANDED = ("This session has retired from the standing role {title} and gave the owner the prompt that starts the next "
-          "holder, {prompt}; no session has taken the role yet. Start no new work for the role beyond what its scheduled "
-          "tasks ask until the new holder has recreated them. If the owner asks for "
-          "the prompt, give it again. If the owner keeps the role here, set this session's title back to \"{title}\" "
-          "and run: python3 {script} take {name} --title \"{title}\"")
-CONTEXT = ("As the holder of {title}, read its standing context whole now, before other work, unless this "
-           "conversation still holds the full text: {names}.")
-WIND_DOWN = ("This session held the standing role {title} until {to}; {holder} holds it now. Wind down: "
-             "send that session (send_message, session_id {holder}) a brief of work in flight: open pull "
-             "requests, held documents, child sessions with their ids, decisions waiting. Tell each child "
-             "session the holder's id. If you have already sent the brief, or the owner's hand-off prompt carried it, do not send it again; only forward "
-             "what your children send. A child's @parent is still this session: while a child is running, "
-             "forward what it sends to the holder, and ask not to be archived until the last one finishes. "
-             "Disable this session's pending idle prod (update_trigger, enabled false) and unsubscribe from "
-             "its pull requests (unsubscribe_pr_activity). Start no new work for the role.")
+wording = strings_file.read("standing-sessions-strings.csv")
 
 
 def plain(name):
@@ -201,20 +183,21 @@ def context_docs(entry):
 
 def context_names(docs):
     """The documents as a session is told to read them."""
-    return "; ".join(f"the {d['skill']} skill (invoke /portable:{d['skill']})" if d["skill"]
-                     else f"{d['label']} (on main)" for d in docs)
+    return "; ".join(wording("context_skill").format(skill=d["skill"]) if d["skill"]
+                     else wording("context_memory").format(script=os.path.join(os.path.dirname(os.path.abspath(__file__)), "memory.py")) if d["path"].endswith("/memory.json")
+                     else wording("context_document").format(label=d["label"]) for d in docs)
 
 
 def context_line(row):
     """The instruction to read a role's standing context, or ""."""
     docs = context_docs(row)
-    return CONTEXT.format(title=title(row), names=context_names(docs)) if docs else ""
+    return wording("context").format(title=title(row), names=context_names(docs)) if docs else ""
 
 
 def wind_down(row, entry):
     """The words that tell an earlier holder of a role to hand its work on."""
-    return WIND_DOWN.format(title=title(row), to=str(entry.get("to") or "an unrecorded time"),
-                            holder=row["session"])
+    return wording("wind_down").format(title=title(row), to=str(entry.get("to") or wording("wind_down_undated")),
+                                       holder=row["session"])
 
 
 def declared(environ, wait):
@@ -272,19 +255,35 @@ def read(checkout):
     return []
 
 
-def live(timeout=15, keep=""):
-    """The rows on GitHub's main, or [] where gh cannot read them. `keep` is
+def copy_time(checkout):
+    """What a checkout's own answer is read from, for a reader who asked for main's."""
+    try:
+        with open(saved_path(checkout), encoding="utf-8") as fh:
+            return f"the copy saved at {json.load(fh)['read_at']}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "the checkout's manifest, as old as its last pull"
+
+
+def answered(timeout=15, keep=""):
+    """The rows on GitHub's main, or None where gh cannot read them. `keep` is
     the checkout that saves what was read."""
     try:
         got = subprocess.run(["gh", "api", REMOTE, "-H", "Accept: application/vnd.github.raw"],
                              capture_output=True, encoding="utf-8", timeout=timeout)
         config = json.loads(got.stdout) if got.returncode == 0 else None
     except (OSError, ValueError, subprocess.SubprocessError):
-        return []
+        return None
+    if not isinstance(config, dict):
+        return None
     found = rows(config)
     if found and keep:
         save(keep, config)
     return found
+
+
+def live(timeout=15, keep=""):
+    """answered(), with [] where gh cannot read them."""
+    return answered(timeout, keep) or []
 
 
 def title_path(environ, session):
@@ -337,7 +336,7 @@ def line(found, script):
              (("The owner's standing sessions", "standing"), ("Program sessions", "programs")) if names(group)]
     if not parts:
         return ""
-    return " ".join(parts) + SENDER.format(script=script)
+    return " ".join([*parts, wording("lookup").format(script=script)])
 
 
 def added(found, session, script, checked=None):
@@ -352,13 +351,14 @@ def added(found, session, script, checked=None):
     taker = os.path.join(os.path.dirname(script), PASS + ".py")
     if kind == "holder":
         prompt = (checked or {}).get("prompt")
-        return (HANDED if prompt else HOLDER).format(title=title(row), name=row["name"], script=taker, prompt=prompt)
+        return (wording("handed") if prompt else wording("holder")).format(
+            title=title(row), name=row["name"], script=taker, prompt=prompt)
     if kind == "past":
         return wind_down(row, entry)
     if (checked or {}).get("parent"):
         return ""
     titles = ", ".join(f"\"{title(r)}\"" for r in found if r["emoji"])
-    return TAKE.format(titles=titles, script=taker) if titles else ""
+    return wording("take").format(titles=titles, script=taker) if titles else ""
 
 
 def started_by():
@@ -375,19 +375,23 @@ def main(argv):
         with_title = "--title" in argv
         name = " ".join(a for a in argv if a != "--title")
         local = archive(os.environ)
-        for found in (live, lambda: read(local) if local else []):
-            row = find(found(), name)
-            if row:
-                print(row["session"])
-                if with_title:
-                    print(title(row))
-                return 0
+        found = answered()
+        old = found is None and local
+        row = find(read(local) if old else found or [], name)
+        if row:
+            if old:
+                print(f"standing-sessions: GitHub did not answer; read from {copy_time(local)}", file=sys.stderr)
+            print(row["session"])
+            if with_title:
+                print(title(row))
+            return 0
         print(f"standing-sessions: no standing session is named {name!r}", file=sys.stderr)
         return 2
     try:
         source = started_by()
         local = archive(os.environ)
-        current = live(HOOK_WAIT, local) if local else []
+        got = answered(HOOK_WAIT, local) if local else []
+        current = got or []
         script = os.path.abspath(__file__)
         text = line(current or read(local), script) if local else ""
         if text:
@@ -395,15 +399,19 @@ def main(argv):
             # Only from GitHub's main: a checkout made before a pass names an earlier holder.
             session = os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")
             checked = title_check(os.environ, session)
-            more = added(current, session, script, checked)
+            kind, row, _ = role(read(local), session) if got is None else (None, None, None)
+            did = wording("unchecked_holder") if kind == "holder" else wording("unchecked_past")
+            more = (wording("unchecked").format(title=title(row), did=did, script=script) if kind
+                    else added(current, session, script, checked))
             if more:
                 print(more)
             held = holding(current, session, checked)
             context = context_line(held) if held and source != "compact" else ""
             if context:
                 print(context)
-    except Exception:  # a hook never fails into the session
-        pass
+    except Exception as e:  # a hook never fails into the session
+        import hook_log
+        hook_log.note("standing-sessions", e)
     return 0
 
 

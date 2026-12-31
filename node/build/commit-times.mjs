@@ -33,7 +33,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { repoRoot } from '../repo-root.mjs';
+import { isMain, repoRoot } from '../repo-root.mjs';
 import { direct, readRules } from './commit-rules.mjs';
 
 // One change of each kind a commit commonly carries. The added text changes the
@@ -174,17 +174,26 @@ function options(argv) {
   return o;
 }
 
-export function measure(o, say = () => {}) {
+export async function measure(o, say = () => {}) {
   const load = [os.loadavg()[0]];
   const home = mkdtempSync(path.join(os.tmpdir(), 'commit-times-'));
   const trees = [], hook = {}, rules = {};
+  // `finally` does not run on a signal, and a worktree left behind stays
+  // registered in the owner's checkout. The signal is taken between two runs.
+  let stopped = '';
+  const stop = (signal) => { stopped = signal; };
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, stop);
+  const turn = async () => { await new Promise(r => setImmediate(r)); if (stopped) throw new Error(`stopped by ${stopped}`); };
   try {
-    for (const ref of [o.ref, o.against].filter(Boolean)) if (!trees.some(t => t.ref === ref)) trees.push(addTree(ref, home));
+    const refs = [o.ref, o.against].filter(Boolean), at = refs.map(r => git(repoRoot, 'rev-parse', '--verify', r + '^{commit}').trim());
+    if (at[1] && at[0] === at[1]) throw new Error(`${refs.join(' and ')} are the same commit, ${at[0].slice(0, 10)}`);
+    for (const ref of refs) trees.push(addTree(ref, home));
     // The first run of each command fills the disk cache, and is not kept.
     for (let n = 0; n <= o.runs; n++) {
       const order = n % 2 ? trees : [...trees].reverse();
       if (o.part !== 'rules') for (const c of o.cases) for (const t of order) {
         const r = runHook(t.tree, CASES[c]);
+        await turn();
         if (n) ((hook[t.sha] ??= {})[c] ??= []).push(r);
       }
       if (o.part !== 'hook') {
@@ -194,12 +203,14 @@ export function measure(o, say = () => {}) {
           const rule = known[t.sha].find(r => r.rule === name);
           if (!rule) throw new Error(`no rule ${name} at ${t.ref}`);
           const r = runRule(t.tree, rule);
+          await turn();
           if (n) ((rules[t.sha] ??= {})[name] ??= []).push(r);
         }
       }
       say(n ? `run ${n} of ${o.runs} done` : 'warm-up done');
     }
   } finally {
+    for (const signal of ['SIGINT', 'SIGTERM']) process.off(signal, stop);
     for (const t of trees) {
       // The link goes first, so no removal can follow it into node_modules.
       rmSync(path.join(t.tree, 'node_modules'), { force: true });
@@ -213,14 +224,14 @@ export function measure(o, say = () => {}) {
     hook: Object.keys(hook).length ? hook : null, rules: Object.keys(rules).length ? rules : null };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   try {
     const o = options(process.argv.slice(2));
     if (!o) {
       const head = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport ')[0].split('\n').slice(1);
       console.log(head.map(l => l.replace(/^\/\/ ?/, '')).join('\n').trim());
     } else {
-      const result = measure(o, (line) => process.stderr.write(line + '\n'));
+      const result = await measure(o, (line) => process.stderr.write(line + '\n'));
       if (o.json) writeFileSync(o.json, JSON.stringify(result, null, 1) + '\n');
       console.log(report(result));
     }

@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Annotating a document
 
 An **annotation** splits a document into units about a sentence long and gives each

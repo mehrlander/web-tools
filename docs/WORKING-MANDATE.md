@@ -1,3 +1,7 @@
+---
+class: doctrine
+---
+
 # Working mandate
 
 The owner guides work by stepping between sessions. A session that stops to ask a question waits for the owner's return.

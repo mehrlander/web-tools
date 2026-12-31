@@ -18,7 +18,7 @@ test('declared columns survive empty datasets and retain source labels', () => {
   assert.deepEqual(Array.from(profile.columns, c => c.title), [' a ', '', ' a ']);
 });
 
-test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and CSV download', async t => {
+test('explorer uses explicit labels safely in grid, columns, pivot, filters and CSV download', async t => {
   const priorTable = window.Tabulator, priorIo = window.io;
   t.after(() => {
     window.Tabulator = priorTable; window.io = priorIo;
@@ -40,30 +40,35 @@ test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and 
   assert.equal(grid.columns[0].title, '&lt;b&gt;Group&lt;/b&gt;');
   assert.equal(grid.columns[1].title, '');
   assert.equal(grid.nestedFieldSeparator, false);
-  assert.equal(grid.initialHeaderFilter[0].field, 'a.b');
-  explorer.setView('columns');
-  assert.equal(container.querySelector('tbody tr td:nth-child(2)').textContent, '<b>Group</b>');
+  assert.deepEqual({ ...explorer.state().pivot.text }, { 'a.b': 'A' }, 'the filter it opened on');
+  assert.ok([...container.querySelectorAll('[data-pane=columns] li')].some(li => li.textContent.includes('<b>Group</b>')));
+  explorer.place('amount', 'value'); explorer.place('a.b', 'rows');
+  assert.ok(container.querySelector('[data-pane=pivot]').textContent.includes('SUM of <b>Group</b>'));
   assert.equal(container.querySelectorAll('b').length, 0);
-  explorer.setView('pivot');
-  assert.ok(Array.from(container.querySelectorAll('option')).some(o => o.value === 'amount' && o.textContent === '<b>Group</b>'));
-  assert.ok(container.textContent.includes('SUM of <b>Group</b>'));
   container.querySelector('i.ph-download-simple').closest('a').click();
   await until(() => saved.length);
   assert.deepEqual(saved, [['data.v2.csv', '<b>Group</b>,,<b>Group</b>\nA,"keep, this",12']]);
   explorer.destroy();
 });
 
-// A stand-in grid that keeps the settings it was given.
-const mounted = (t, rows) => {
+// A stand-in grid that keeps the settings and the filter it was given.
+const mounted = (t, rows, width) => {
   const prior = window.Tabulator;
   let grid;
-  window.Tabulator = class { constructor(_target, opts) { grid = opts; } clearFilter() {} setHeaderFilterValue(...a) { this.set = a; } getColumn() {} redraw() {} destroy() {} };
+  window.Tabulator = class { constructor(_target, opts) { grid = opts; } setFilter(f) { this.keeps = f; } clearFilter() { this.keeps = null; } getColumn() {} redraw() {} destroy() {} };
   t.after(() => { window.Tabulator = prior; });
   const container = window.document.createElement('div');
   window.document.body.append(container);
   const explorer = TabularExplorer.mount(container, { rows, name: 'x.json' });
   t.after(() => explorer.destroy());
-  return { grid, container, explorer };
+  if (width) explorer.fit(width);
+  const kept = () => rows.filter((r) => !explorer.table.keeps || explorer.table.keeps(r));
+  // The open column card: the docked list's, or the one a pill opens.
+  const card = () => window.document.querySelector('[role=dialog]:not(.hidden)') || container.querySelector('[data-pane=columns] > div:last-child');
+  const pill = (name) => container.querySelector(`[data-pane=strip] [data-col-pill="${name}"]`);
+  const type = (sel, v) => { const box = card().querySelector(sel); box.value = v; box.dispatchEvent(new window.Event('input')); };
+  const value = (v) => [...card().querySelectorAll('li button')].find((b) => b.firstElementChild.textContent === v);
+  return { grid, container, explorer, kept, card, pill, type, value };
 };
 
 test('every key of every JSON record is a column, its name shown as text', (t) => {
@@ -86,14 +91,24 @@ test('no new grid leaves its columns to autoColumns', () => {
   assert.deepEqual(found.filter(f => !known.includes(f)), [], 'columns come from the profile, their titles escaped');
 });
 
-test('a tapped value filters to the rows equal to it, and a typed one to those holding it', (t) => {
-  const { grid, explorer } = mounted(t, [{ k: 'Port' }, { k: 'Portals' }]);
-  const { headerFilterFunc: match } = grid.columns[0];
-  assert.deepEqual(['Port', ' Port ', 'Portals', null].map(v => match('port', v)), [true, true, true, false]);
-  explorer.filterByColumnValue('k', 'Port');
-  assert.deepEqual(Array.from(explorer.table.set), ['k', 'Port']);
-  assert.deepEqual(['Port', ' Port ', 'Portals', null].map(v => match('Port', v)), [true, true, false, false]);
-  assert.equal(match('Por', 'Portals'), true, 'typing again matches in part');
+test('a value tapped on a column\'s card keeps the rows equal to it, and a typed one those holding it', (t) => {
+  const rows = [...Array.from({ length: 12 }, (_, i) => ({ k: 'v' + i % 10 })), { k: 'v1x' }];
+  const { container, explorer, kept, card, pill, type, value } = mounted(t, rows, 400);
+  pill('k').click();
+  type('[data-col-text=k]', 'V1');
+  assert.deepEqual(kept().map(r => r.k), ['v1', 'v1', 'v1x']);
+  type('[data-col-text=k]', '');
+  value('v1').click();
+  assert.deepEqual(kept().map(r => r.k), ['v1', 'v1']);
+  value('v2').click();
+  assert.equal(kept().length, 3, 'a second value is added');
+  assert.equal(container.querySelector('[data-clear-filters]').textContent, '3/13');
+  window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.ok(!window.document.querySelector('[role=dialog]:not(.hidden)'));
+  container.querySelector('[data-clear-filters]').click();
+  assert.equal(kept().length, 13);
+  explorer.filterByColumnValue('k', 'v1');
+  assert.equal(kept().length, 2);
 });
 
 test('a small measure keeps its decimals in the pivot, and its bar', (t) => {
@@ -106,19 +121,15 @@ test('a small measure keeps its decimals in the pivot, and its bar', (t) => {
   assert.deepEqual([...table.querySelectorAll('tbody .bg-primary\\/15')].map(b => b.style.width), ['100%', '50%']);
 });
 
-test('the pivot filter reaches every value of a field, and says how many it does not list', (t) => {
-  const rows = Array.from({ length: 2100 }, (_, i) => ({ id: 'v' + i, n: 1 }));
-  const { container, explorer } = mounted(t, rows);
+test('a column\'s card finds any of its values, and says how many it does not list', (t) => {
+  const rows = Array.from({ length: 2100 }, (_, i) => ({ id: i % 2 ? 'v' + i : 'w' + i % 40, n: 1 }));
+  const { container, explorer, kept, card, pill, type } = mounted(t, rows, 400);
   explorer.place('id', 'rows');
-  container.querySelector('[data-pivot-filter=id]').click();
-  const card = window.document.querySelector('[data-pivot-filter-card]');
-  assert.match(card.textContent, /2,100 values/);
-  assert.match(card.textContent, /1,600 rarer values not listed/);
-  card.querySelector('[data-pivot-only=v7]').click();
-  assert.equal(explorer.state().pivot.excluded.id.length, 2099);
-  assert.equal(container.querySelectorAll('[data-pane=pivot] tbody tr').length, 1);
-  explorer.setView('columns');
-  assert.match(container.textContent, /2,000\+/, 'the profile stopped counting there');
+  pill('id').click();
+  assert.match(card().textContent, /1,070 values/);
+  type('[data-col-text=id]', 'v2099');
+  assert.equal(kept().length, 1);
+  assert.equal(container.querySelectorAll('[data-pane=pivot] tbody tr').length, 1, 'the pivot is narrowed with the table');
 });
 
 test('the profile types empty, numeric, categorical, and text columns', () => {
@@ -162,50 +173,24 @@ test('the profile types empty, numeric, categorical, and text columns', () => {
   assert.equal(emptyCol.fillRate, 0);
 });
 
-test('TabularExplorer.mount builds navigation, columns schema matrix, and pivot stages', () => {
+test('TabularExplorer.mount builds the grid, its columns and its actions, and takes them away', () => {
   const container = window.document.createElement('div');
   window.document.body.append(container);
-
-  const sample = [
-    { program: 'A', amount: '10' },
-    { program: 'A', amount: '20' },
-    { program: 'B', amount: '30' },
-  ];
-
   const explorer = TabularExplorer.mount(container, {
-    rows: sample,
-    name: 'test.csv',
+    rows: [{ program: 'A', amount: '10' }, { program: 'A', amount: '20' }, { program: 'B', amount: '30' }], name: 'test.csv',
   });
-
   assert.ok(container.querySelector('.tabular-explorer'));
-  assert.ok(container.querySelector('button i.ph-table'));
-  assert.ok(container.querySelector('[role=tab] i.ph-columns'));
-  assert.ok(container.querySelector('button i.ph-square-split-horizontal'));
-
   // The card button carries the row count, the set it browses
-  const cardBtn = container.querySelector('button i.ph-cards-three')?.parentElement;
-  assert.ok(cardBtn);
-  assert.equal(cardBtn.textContent.trim(), '3 rows');
-
-  // Three-dot menu exists for options
+  assert.equal(container.querySelector('button i.ph-cards-three').parentElement.textContent.trim(), '3 rows');
   assert.ok(container.querySelector('details summary i.ph-dots-three-vertical'));
-
-  // Switch to columns (or profile)
-  explorer.setView('columns');
-  const colRows = container.querySelectorAll('tbody tr');
-  assert.ok(colRows.length >= 2, 'lists dataset columns in schema table');
-
-  // Verify inspector is present
-  assert.ok(container.querySelector('.font-bold'), 'inspector renders active column details');
-
-  // Switch to pivot
-  explorer.setView('pivot');
-  const pivotTable = [...container.querySelectorAll('table')].filter(t => !t.closest('.hidden'));
-  assert.equal(pivotTable.length, 1);
-  assert.equal(pivotTable[0].querySelector('thead th').textContent, 'program');
-
+  assert.equal(container.querySelectorAll('[data-pane=columns] li[data-pill-from=list]').length, 2);
+  explorer.fit(TabularExplorer.NARROW_PX - 1);
+  assert.deepEqual([...container.querySelectorAll('[data-pane=strip] [data-col-pill]')].map(b => b.dataset.colPill), ['program', 'amount']);
+  container.querySelector('[data-pane=strip] [data-col-pill]').click();
+  assert.ok(window.document.querySelector('[role=dialog]'));
   explorer.destroy();
   assert.equal(container.children.length, 0);
+  assert.equal(window.document.querySelector('[role=dialog]'), null, 'its card goes with it');
 });
 
 test('PivotFields places a field in one role, lets a filter ride beside, and counts a non-number value', () => {
@@ -249,68 +234,50 @@ test('PivotFields places a field in one role, lets a filter ride beside, and cou
   assert.ok(F.isEmpty(F.place(F.blank(), 'x', 'tray')));
 });
 
-test('Columns docks beside the table, returns to a tab, and stays a tab below the sm width', () => {
+test('the columns are a list beside the table, a strip when collapsed or narrow, and the choice is kept', (t) => {
   window.localStorage.removeItem('tabular-explorer.dock');
-  const container = window.document.createElement('div');
-  window.document.body.append(container);
-  const explorer = TabularExplorer.mount(container, {
-    rows: [{ program: 'A', amount: '10' }, { program: 'A', amount: '20' }, { program: 'B', amount: '30' }],
-    name: 'test.csv',
-  });
-  const side = container.querySelector('[data-pane="columns"]');
-  const tab = container.querySelector('[role=tab][data-pill-drag="columns"]');
-  assert.equal(explorer.state().docked, false);
-  assert.ok(side.classList.contains('hidden'));
+  t.after(() => window.localStorage.removeItem('tabular-explorer.dock'));
+  const { container, explorer } = mounted(t, [{ program: 'A', amount: '10' }, { program: 'A', amount: '20' }, { program: 'B', amount: '30' }]);
+  const side = container.querySelector('[data-pane="columns"]'), header = container.querySelector('[data-pane=strip]').parentElement;
+  const shown = () => [!side.classList.contains('hidden'), !header.classList.contains('hidden')];
+  assert.deepEqual(shown(), [true, false]);
+  side.querySelector('button[aria-label="Columns as a strip above the table"]').click();
+  assert.deepEqual(shown(), [false, true]);
+  assert.equal(window.localStorage.getItem('tabular-explorer.dock'), 'strip');
+  header.querySelector('button[aria-label="Columns as a list beside the table"]').click();
+  assert.deepEqual(shown(), [true, false]);
 
-  // The dock button on the tab docks it.
-  explorer.setView('columns');
-  tab.querySelector('button').click();
-  assert.equal(explorer.state().docked, true);
-  assert.ok(!side.classList.contains('hidden'));
-  assert.ok(tab.classList.contains('hidden'));
-  assert.equal(side.querySelectorAll('li[data-pill-from="list"]').length, 2);
-  assert.ok(side.textContent.includes('program'), 'the short card names the selected column');
-  assert.equal(window.localStorage.getItem('tabular-explorer.dock'), 'columns');
-
-  // Below the sm width the pane hides and the tab, undraggable, is back.
   explorer.fit(TabularExplorer.NARROW_PX - 1);
-  assert.equal(explorer.state().docked, false);
-  assert.ok(side.classList.contains('hidden'));
-  assert.ok(!tab.classList.contains('hidden'));
-  assert.equal(tab.getAttribute('data-pill-drag'), null);
+  assert.deepEqual(shown(), [false, true]);
+  assert.equal(header.querySelector('button[aria-label="Columns as a list beside the table"]'), null);
   explorer.dock(true);
   assert.equal(explorer.state().docked, false, 'docking is unavailable while narrow');
   explorer.fit(1000);
-  assert.equal(explorer.state().docked, true, 'the dock returns with the width');
+  assert.equal(explorer.state().docked, true, 'the list returns with the width');
+});
 
-  // The pivot pane opens with a field and closes with the last one.
-  const pane = container.querySelector('[data-pane="pivot"]');
+test('the pivot opens with a field, closes with the last one, and leaves the column filters alone', (t) => {
+  const { container, explorer, kept } = mounted(t, [{ program: 'A', amount: '10' }, { program: 'A', amount: '20' }, { program: 'B', amount: '30' }]);
+  const pane = container.querySelector('[data-pane="pivot"]'), open = () => !pane.classList.contains('hidden');
   explorer.place('program', 'rows');
-  assert.equal(explorer.state().pivotOpen, true);
-  assert.ok(!pane.classList.contains('hidden'));
-  assert.deepEqual(Array.from(pane.querySelectorAll('[data-pill-zone]'), z => z.dataset.pillZone), ['rows', 'cols', 'value', 'filters']);
-  assert.ok(pane.querySelector('table'), 'the pane draws the pivot');
+  assert.ok(open());
+  assert.deepEqual(Array.from(container.querySelectorAll('[data-pill-zone]:not([data-pill-zone=open])'), z => z.dataset.pillZone), ['rows', 'cols', 'value']);
   assert.ok(pane.textContent.includes('Grand Total'));
   explorer.place('amount', 'value');
   assert.ok(pane.textContent.includes('SUM of amount'));
+  explorer.filterByColumnValue('program', 'A');
+  assert.equal(pane.querySelectorAll('tbody tr').length, 1);
   explorer.remove('program', 'rows');
   explorer.remove('amount', 'value');
-  assert.equal(explorer.state().pivotOpen, false);
-  assert.ok(pane.classList.contains('hidden'));
-
-  // The return control undocks.
-  side.querySelector('button[aria-label="Return Columns to a tab"]').click();
-  assert.equal(explorer.state().docked, false);
-  assert.ok(!tab.classList.contains('hidden'));
-  explorer.fit(TabularExplorer.NARROW_PX - 1);
-  explorer.dock(true);
-  explorer.fit(1000);
-  assert.equal(explorer.state().docked, false, 'a dock refused while narrow is not kept for later');
-  window.localStorage.removeItem('tabular-explorer.dock');
-  explorer.destroy();
+  assert.equal(open(), false);
+  assert.equal(kept().length, 2);
+  explorer.place('amount', 'value');
+  container.querySelector('[aria-label="Close the pivot"]').click();
+  assert.equal(open(), false);
+  assert.equal(kept().length, 2, 'closing the pivot keeps the filter too');
 });
 
-test('PivotFields supports exclusion sets, numeric ranges, badges, and filtering directly on a rows pill', () => {
+test('PivotFields supports exclusion sets, numeric ranges and badges', () => {
   const F = TabularExplorer.PivotFields;
   const rows = [
     { program: 'A', amount: 10 },
@@ -327,62 +294,30 @@ test('PivotFields supports exclusion sets, numeric ranges, badges, and filtering
   s = F.setRange(s, 'amount', 'hi', '60');
   assert.equal(F.filterBadge(s, 'amount'), '≥20 ≤60');
   assert.deepEqual(F.keep(s, rows).map((r) => r.amount), [25, 50]);
-
-  const container = window.document.createElement('div');
-  window.document.body.append(container);
-  const explorer = TabularExplorer.mount(container, { rows, name: 'test.csv' });
-  explorer.place('program', 'rows');
-  const pane = container.querySelector('[data-pane="pivot"]');
-  const fBtn = pane.querySelector('[data-pivot-filter="program"]');
-  assert.ok(fBtn, 'every placed pill carries a filter trigger button');
-  fBtn.click();
-  const card = window.document.querySelector('[data-pivot-filter-card]');
-  assert.ok(card && !card.classList.contains('hidden'), 'clicking the filter trigger opens the values card');
-  const cbC = card.querySelector('input[data-pivot-check="C"]');
-  cbC.checked = false;
-  cbC.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert.deepEqual([...explorer.state().pivot.excluded.program], ['C']);
-  assert.equal(pane.querySelector('[data-pivot-filter="program"]').textContent.trim(), '2/3');
-  explorer.destroy();
 });
 
-test('the Columns view is narrowed by name and by type, ordered, and a value tapped in it filters the table', (t) => {
-  const rows = [{ fund: 'GF', amount: '10', note: '' }, { fund: 'GF', amount: '20', note: '' }, { fund: 'ERS', amount: '30', note: 'late' }]
-    .map((r) => ({ ...r, ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['blank' + i, ''])) }));
-  const { container, explorer } = mounted(t, rows);
-  explorer.setView('columns');
-  const names = () => [...container.querySelectorAll('tbody tr')].map((r) => r.children[1].textContent);
-  const press = (label) => [...container.querySelectorAll('button')].find((b) => b.firstElementChild?.textContent === label).click();
-  assert.equal(names().length, 23);
-  const find = (v) => { const box = container.querySelector('input[type=search]'); box.value = v; box.dispatchEvent(new window.Event('input')); };
-  find('zzz');
-  assert.match(container.textContent, /No columns match this filter/);
-  find('');
-  press('Numeric');
-  assert.deepEqual(names(), ['amount']);
-  assert.match(container.textContent, /Distribution \(10 bins\)/, 'the one listed is read out');
-  press('All');
-  press('Distinct');
-  assert.deepEqual(names().slice(0, 2), ['amount', 'fund']);
-  find('FUN');
-  assert.deepEqual(names(), ['fund']);
-  container.querySelector('[data-title-tip=\'Filter Data view by fund = "GF"\']').click();
-  assert.equal(container.querySelector('.tab-active').textContent.trim().slice(0, 4), 'Data');
-  assert.deepEqual([...explorer.table.set], ['fund', 'GF']);
+test('a number\'s card draws its spread and filters by bounds', (t) => {
+  const { kept, card, pill, type } = mounted(t, Array.from({ length: 30 }, (_, i) => ({ n: String(i + 1), blank: '' })), 400);
+  pill('n').click();
+  assert.equal(card().querySelectorAll('[data-diagram] rect').length, 10);
+  assert.match(card().querySelector('rect title').textContent, /rows$/);
+  type('[data-col-range=lo]', '10'); type('[data-col-range=hi]', '12');
+  assert.deepEqual(kept().map(r => r.n), ['10', '11', '12']);
+  assert.match(pill('n').textContent, /≥10 ≤12/);
+  type('[data-col-range=lo]', ''); type('[data-col-range=hi]', '');
+  assert.equal(kept().length, 30);
+  pill('blank').click();
+  assert.match(card().textContent, /30 blank/);
 });
 
-test('the Pivot tab groups by two columns, spreads a third across, and copies what it shows', async (t) => {
+test('the pivot groups by two columns, spreads a third across, and copies what it shows', async (t) => {
   const { container, explorer } = mounted(t, [
     { fund: 'GF', year: '2025', kind: 'x', amount: '10' }, { fund: 'GF', year: '2026', kind: 'y', amount: '30' }, { fund: 'ERS', year: '2025', kind: 'x', amount: '5' }]);
-  explorer.setView('pivot');
-  const choose = (label, value) => {
-    const s = [...container.querySelectorAll('select')].find((x) => x.previousElementSibling?.textContent === label);
-    s.value = value; s.dispatchEvent(new window.Event('change'));
-  };
-  const table = () => [...container.querySelectorAll('table')].at(-1);
+  const table = () => container.querySelector('[data-pane=pivot] table');
   const line = (r) => [...r.children].map((c) => c.textContent);
-  choose('Rows:', 'fund'); choose('then:', 'kind'); choose('Across:', 'year'); choose('Measure:', 'amount');
-  choose('Aggregate:', 'max');
+  explorer.place('fund', 'rows'); explorer.place('kind', 'rows'); explorer.place('year', 'cols'); explorer.place('amount', 'value');
+  const agg = container.querySelector('[aria-label=Aggregate]');
+  agg.value = 'max'; agg.dispatchEvent(new window.Event('change'));
   assert.deepEqual(line(table().querySelector('thead tr')), ['fund', 'kind', 'Rows', '2025', '2026', 'MAX of amount (total)']);
   assert.deepEqual([...table().querySelectorAll('tbody tr')].map(line).sort(), [['ERS', 'x', '1', '5', '', '5'], ['GF', 'x', '1', '10', '', '10'], ['GF', 'y', '1', '', '30', '30']]);
   assert.deepEqual(line(table().querySelector('tfoot tr')), ['Grand Total', '3 groups', '3', '10', '30', '30']);
@@ -395,33 +330,19 @@ test('the Pivot tab groups by two columns, spreads a third across, and copies wh
   assert.match(copied[0], /^fund\tkind\t.*\n[^]*GF\ty\t1\t\t30\t30/);
   copy.click();
   await until(() => copy.textContent === 'Copy failed', 'the refusal');
-  choose('Measure:', '');
-  assert.deepEqual(line(table().querySelector('tfoot tr')).slice(0, 2), ['Grand Total', '3 groups']);
+  explorer.remove('amount', 'value');
   assert.equal(table().querySelector('thead tr').lastElementChild.textContent, 'Rows (total)');
 });
 
-test('a number is filtered by bounds and a text by all or none, and the card closes on Escape or a tap outside', (t) => {
-  const { container, explorer } = mounted(t, [{ k: 'a', v: 1 }, { k: 'b', v: 5 }, { k: 'c', v: 9 }]);
-  explorer.place('k', 'rows'); explorer.place('v', 'filters');
-  const card = () => [...window.document.querySelectorAll('[data-pivot-filter-card]')].at(-1);
-  const shown = () => [...container.querySelectorAll('[data-pane=pivot] tbody tr')].map((r) => r.firstElementChild.textContent).join('');
-  const button = (label) => [...card().querySelectorAll('button')].find((b) => b.textContent === label);
-  container.querySelector('[data-pivot-filter=v]').click();
-  const lo = card().querySelector('[data-pivot-range=lo]');
-  lo.value = '4'; lo.dispatchEvent(new window.Event('input'));
-  assert.equal(shown(), 'bc');
-  window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-  assert.ok(card().classList.contains('hidden'));
-  container.querySelector('[data-pivot-filter=v]').click();
-  button('Clear bounds').click();
-  assert.equal(shown(), 'abc');
-  window.document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
-  assert.ok(card().classList.contains('hidden'));
-  container.querySelector('[data-pivot-filter=k]').click();
-  button('None').click();
-  assert.equal(shown(), '');
-  button('All').click();
-  assert.equal(shown(), 'abc');
+test('a tap on a figure of the pivot shows the rows behind it, and the chip brings the rest back', (t) => {
+  const { container, explorer, kept } = mounted(t, [{ k: 'a', y: '1', v: 1 }, { k: 'a', y: '2', v: 5 }, { k: 'b', y: '1', v: 9 }]);
+  explorer.place('k', 'rows'); explorer.place('y', 'cols'); explorer.place('v', 'value');
+  const cell = [...container.querySelectorAll('[data-pane=pivot] tbody td')].find((c) => c.textContent === '5');
+  (cell.querySelector('.cursor-pointer') || cell).click();
+  assert.deepEqual(kept().map(r => r.v), [5]);
+  assert.equal(explorer.state().pivotOpen, false, 'the row shows in the pivot\'s place');
+  container.querySelector('[aria-label="Show every row again"]').click();
+  assert.equal(kept().length, 3);
 });
 
 test('Options hides the empty columns and shows them again, and the row count opens the rows as cards', (t) => {
@@ -439,4 +360,23 @@ test('Options hides the empty columns and shows them again, and the row count op
   window.recordDeck = { fromGrid: (g, o) => decks.push(o.title) };
   container.querySelector('[aria-label="Browse 2 rows as cards"]').click();
   assert.deepEqual(decks, ['x.json']);
+});
+
+
+test('opts.pivot starts the pane on a setup, at any width', (t) => {
+  const rows = [
+    { Fund: 'Trust', Year: '2026', Amount: 1 }, { Fund: 'Trust', Year: '2027', Amount: 3 }, { Fund: 'Roads', Year: '2026', Amount: 5 }];
+  const container = window.document.createElement('div');
+  const pivot = { rows: ['Fund'], cols: ['Year'], value: 'Amount', agg: 'sum', filters: ['Fund'], excluded: { Fund: ['Roads'] }, ranges: {} };
+  const explorer = TabularExplorer.mount(container, { rows, name: 'x', opts: { pivot } });
+  t.after(() => explorer.destroy());
+  for (const width of [1000, 390]) {
+    explorer.fit(width);
+    const pane = container.querySelector('[data-pane=pivot]');
+    assert.ok(!pane.classList.contains('hidden'));
+    assert.match(pane.textContent, /Trust/);
+    assert.doesNotMatch(pane.textContent, /Roads/, 'the item the setup leaves out');
+  }
+  assert.match(container.querySelector('[data-col-pill=Fund]').textContent, /1\/2/, 'the column\'s pill says so');
+  assert.deepEqual(pivot.excluded, { Fund: ['Roads'] }, 'the caller\'s setup is not changed');
 });

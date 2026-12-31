@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot, loadKit } from './bootstrap.mjs';
 import { py } from './python.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 import { privateRoot, privateSkip } from '../private-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
@@ -59,6 +60,16 @@ test("the edit-policy engine's own cases pass", () => {
   assert.equal(py('skills/hooks/check-edit-policy.py', 'm.judge("append-only", "M", b"a", b"new, then a")'), 'changed before its end', 'nor may text go in ahead of an append-only file');
 });
 
+test('in CI, a branch with no history in common with main is not called clean', () => {
+  const repo = scratchRepo({ origin: true });
+  repo.git('checkout', '-q', '--orphan', 'alone');
+  repo.commit('alone', { 'x.md': 'x\n' });
+  const run = (...a) => spawnSync('python3', [path.join(repoRoot, 'skills/hooks/check-edit-policy.py'), ...a], { cwd: repo.dir, encoding: 'utf8' });
+  const ci = run('--range');
+  assert.deepEqual([ci.status, ci.stdout], [2, 'edit policy: not checked (no history in common with origin/main to compare against)\n']);
+  assert.equal(run('--staged').status, 0, 'a commit is not stopped by it');
+});
+
 test("every value of the estate's own attributes has a definition in docs/vocabularies.csv", () => {
   // The Map view's Attributes tab shows each value with its definition, so a
   // value with none would reach the reader as a bare word. An attribute git or
@@ -97,9 +108,9 @@ test('every file a commit rule rebuilds whole is regenerated, and every regenera
   const files = Object.keys(edit);
   const staged = [...new Set(rules.flatMap(r => (r.outputs || '').split(';').map(s => s.trim()).filter(Boolean)))];
   // A hand-kept file a rule writes marked regions into is rebuilt in part.
-  const REGIONS = { 'pages/toss-render.html': 'node/build/toss-inline.mjs' };
+  const REGIONS = new Set(rules.filter(r => ['toss-inline', 'agent-prompts'].includes(r.rule)).flatMap(r => r.outputs.split(';')));
   const whole = staged.filter(s => {
-    if (s in REGIONS) return false;
+    if (REGIONS.has(s)) return false;
     const reg = regs.find(r => r.path === s);
     if (!reg) return true;
     return reg.membership === 'computed' && props.filter(p => p.registry === reg.id).every(p => p.mode === 'computed');

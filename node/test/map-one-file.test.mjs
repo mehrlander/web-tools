@@ -104,8 +104,9 @@ test('a tab names the files it reads as its sources, and each one it could not r
       const f = await show(tab);
       // A file kept from an earlier opening is not asked for again.
       const asked = await until(() => gh.requests.some(r => nameOf(r) === failing), '', 500);
-      if (asked) await until(() => says(f), '', 4000);
-      if (asked && !says(f) && !SAID.test(f.sees())) silent.push(tab + ': ' + failing);
+      // Some tabs say it elsewhere, so every tenth look reads the whole tab.
+      let looks = 0;
+      if (asked && !await until(() => says(f) || ++looks % 10 === 0 && SAID.test(f.sees()), '', 4000)) silent.push(tab + ': ' + failing);
       f.done();
     }
   }

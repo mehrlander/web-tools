@@ -24,7 +24,7 @@ const FILES = {
   'programs/one/brief.json': { mission: 'What it is for.', plots: { Forms: 'A line.' } },
   'programs/two/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg" fill="#0891b2"/>',
   'inquiries/a.md': '---\nid: a\ntitle: An inquiry\nstatus: open\nprogram: one\n---\n',
-  'inquiries/b.md': '---\nid: b\ntitle: Another\nstatus: open\nprogram: one\n---\n',
+  'inquiries/b.json': '{ "id": "b", "title": "Another", "status": "open", "program": "one" }',
   'notes/notes.jsonl': JSON.stringify({ id: 'n1', at: '2026-12-24T03:00:00Z', author: 'owner', about: AT + 'programs/one/README.md', text: 'The first note' }) + '\n',
   'progress/index.json': { daily: [{ label: '2026-12-02', path: 'progress/d.json', counts: { one: 1 } }], weekly: [] },
   'progress/d.json': { items: [{ kind: 'note', at: '2026-12-02', title: 'x', text: 'Moved', programs: ['one'] }] },
@@ -133,17 +133,17 @@ test('the changes run newest first over every watched path, and a commit to two 
   await until(() => /First.*Second.*Third.*Both/s.test(sees('[data-program-commits]')), 'the rows in that order');
 });
 
-test('a note written anywhere on the page reaches the Talk tab, on the reader\'s own day', async () => {
-  await open({ tab: 'talk' });
+test('a note written anywhere on the page reaches the messages under the plots, on the reader\'s own day', async () => {
+  await open({ tab: 'areas' });
   await until(() => page.el.querySelectorAll('[data-talk-thread]').length === 1, 'the thread');
-  assert.match(sees(), /owner 2026-12-23/, '03:00 UTC is the evening before in Los Angeles');
+  assert.match(sees(), /owner Wed, Dec 23/, '03:00 UTC is the evening before in Los Angeles');
   const N = window.Notes;
   await N.append(new window.GH({ token: 't', repo: HOME, ref: 'main' }), N.make({ author: 'owner', about: AT + 'programs/one/README.md', text: 'From the floor panel' }));
   await until(() => /From the floor panel/.test(sees()), 'the new note');
 });
 
 test('a note that could not be saved stays in the box, with the reason', async () => {
-  await open({ tab: 'talk' });
+  await open({ tab: 'areas' });
   for (const [status, why] of [[403, /403/], [0, /Failed to fetch|did not answer/]]) {
     page.data.openCompose('new');
     page.data.compose.text = 'My words';
@@ -197,6 +197,7 @@ test('a panel, a board or a mark whose first load fails opens at the next try', 
   await until(() => noted.includes('The program two shows a stock icon'), 'the mark\'s failure');
   const { data } = page, mark = page.el.querySelector('h1'), now = window.Date.now;
   refusedKit = 'kits/panel-tip.js';
+  window.PanelTip = undefined;
   await data.toggleChartTip('k', mark, { title: 'A mark' });
   assert.equal(data.chartTip, null);
   assert.ok(noted.includes('The panel of a chart mark did not open'));

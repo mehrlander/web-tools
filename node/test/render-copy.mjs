@@ -90,13 +90,22 @@ async function open(url, { block = false } = {}) {
   const page = await ctx.newPage();
   const errors = [], reached = [];
   page.on('pageerror', e => errors.push(String(e.message || e)));
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const url = route.request().url();
     if (url.startsWith(origin)) return route.continue();
     if (block && REPO_HOST(url)) { reached.push(url); return route.abort(); }
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
+    // renderCopy asks GitHub for the page's source, and main may hold an older page
+    // than the one opened here, with other files in its chain.
+    const own = CASES.find(c => REPO_HOST(url) && new URL(url).pathname.endsWith('/' + c.page));
+    if (own) {
+      const text = await readFile(path.join(root, own.page));
+      let body = text;
+      try { body = JSON.stringify({ ...JSON.parse(r.body), content: text.toString('base64'), size: text.length }); } catch { /* asked for as raw text */ }
+      return route.fulfill({ status: 200, contentType: r.contentType, body });
+    }
     return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   await page.goto(url, { waitUntil: 'load', timeout: 30000 });

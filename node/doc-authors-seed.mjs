@@ -9,12 +9,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { loadKit } from './build/kit-shim.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 import { findRepositoryCheckout } from './workspace-paths.mjs';
 
 const win = {};
-for (const file of ['lib/kits/assistant-mark.js', 'lib/kits/repo-address.js', 'lib/kits/doc-authors.js'])
-  new Function('window', readFileSync(path.join(root, file), 'utf8'))(win);
+for (const file of ['lib/kits/assistant-mark.js', 'lib/kits/repo-address.js', 'lib/kits/doc-authors.js', 'lib/kits/file-index.js', 'lib/kits/doc-index.js'])
+  loadKit(root, file, win);
 const A = win.DocAuthors;
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -71,18 +72,18 @@ export function seed(registry, { repos = [], ref = '', checkout = repo => findRe
       git(dir, 'cat-file', '-e', entry.sha + '^{commit}');
       const complete = git(dir, 'rev-parse', '--is-shallow-repository').trim() === 'false';
       const main = A.snapshot(history(dir, entry.sha), { sha: entry.sha, complete });
-      const refs = {};
-      updates[repo] = { version: A.VERSION, main, refs };
-      reports.push({ repo, complete, files: Object.keys(main.files).length, refs: Object.keys(refs).length,
+      updates[repo] = { version: A.VERSION, main, refs: {} };
+      reports.push({ repo, complete, files: Object.keys(main.files).length,
         bytes: Buffer.byteLength(JSON.stringify(updates[repo])) });
     } catch (e) { reports.push({ repo, skipped: String(e.message).split('\n')[0] }); }
   }
   return { updates, reports };
 }
 
+// The branches' evidence is the crawl's, read at 20 calls a pass, so it stays.
 export function fold(index, updates) {
   return { ...index, repos: Object.fromEntries(Object.entries(index.repos || {}).map(([repo, entry]) =>
-    [repo, updates[repo] ? { ...entry, authorship: updates[repo] } : entry])) };
+    [repo, updates[repo] ? { ...entry, authorship: { ...updates[repo], ...(entry.authorship?.refs && { refs: entry.authorship.refs }) } } : entry])) };
 }
 
 export function main(argv = process.argv.slice(2)) {
@@ -96,7 +97,7 @@ export function main(argv = process.argv.slice(2)) {
     const file = path.join(registry, 'state/docs.json');
     const current = JSON.parse(argv.includes('--out') && ref ? registryFiles(registry, ref).get('state/docs.json') : readFileSync(file, 'utf8'));
     const output = argv.includes('--out') ? path.resolve(arg('--out')) : file;
-    writeFileSync(output, JSON.stringify(fold(current, updates), null, 2) + '\n');
+    writeFileSync(output, win.DocIndex.serialize(fold(current, updates)));
   }
   return reports.some(r => r.skipped) ? 1 : 0;
 }
