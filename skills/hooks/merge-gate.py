@@ -10,13 +10,15 @@ where commit-consent.py lets them through. This hook checks that merge:
 
   - an MCP call to merge_pull_request (owner, repo, pullNumber);
   - a Bash command whose text names repos/<owner>/<repo>/pulls/<n>/merge or
-    .../pulls/<n>/ccr/auto_merge with a writing method (gh api with -X PUT, or
-    with fields and no method).
+    .../pulls/<n>/ccr/auto_merge with a writing method (gh api or curl with -X
+    or --request PUT, or gh api with fields and no method);
+  - gh pr merge <n> in a Bash command, in the repository --repo or a pull
+    request's address names, else the one the command runs in.
 
 It checks direct merge commands only, and is not a lock. The hook reads the
 command's text, so a merge it does not spell out passes unseen: one run inside
-a script file (bash chain.sh, where chain.sh runs gh api -X PUT), or one whose
-URL is built from variables.
+a script file (bash chain.sh, where chain.sh runs gh api -X PUT), one whose
+URL is built from variables, or one made through GitHub's GraphQL API.
 
 WHICH FILES. The pull request's files from the GitHub API. A file whose status
 is modified or renamed is checked when governing-docs.py counts it as
@@ -30,20 +32,23 @@ vendored copy) is covered by evidence for either.
 WHAT COUNTS AS APPROVAL, for each such document, any one of:
   a. in the pull request's commits, Doc-change-approved: "<words>" -> <path>,
      Doc-branch-approved: "<words>" -> <path>, or Approved: <id>, which covers
-     the path its doc release's file names when <id> is a release in the store,
-     and every document otherwise, as doc-route.py --ci treats it;
+     the documents of the proposal or release <id> names in the store: a
+     proposal's number, one of its documents (<n>-<entry>), or an id from before
+     the numbers. An id the store does not know covers nothing and is named;
   b. the same trailer in the merge call's commit message (the MCP input's
      commit_title or commit_message, or gh's -f/-F commit_message=...);
   c. a doc-release record for the path that is released, or whose decision
      approves (Approved, Apply, Keep, Take, Accept and the like), read from the
-     store checkout's origin/main as doc-route.py reads it.
+     store checkout's origin/main as doc-route.py reads it. An uncited release must match
+     all additions and deletions for the file, regardless of the approval date.
 
 ON A REFUSAL it prints, per document, doc-route.py's route for it and every doc
 release that names it, with its state, so the session sees whether approval is
 missing or only its citation.
 
-It never blocks on its own failure: no gh, no network, an unreadable payload or
-a parse error lets the merge through, as doc-route.py's hook does.
+It never blocks on its own failure: no gh, no network or a fault here lets the
+merge through, as doc-route.py's hook does, and says that it was not checked.
+So does a cited approval where the store could not be read.
 """
 import importlib.util
 import json
@@ -52,11 +57,13 @@ import re
 import shlex
 import subprocess
 import sys
+from difflib import unified_diff
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRAILERS = ("Doc-change-approved", "Doc-branch-approved")
 APPROVING = re.compile(r"^\s*(approv|appl(y|ied)|keep|take|accept|yes\b|amended|already applied|merge approved)", re.I)
 URL = re.compile(r"repos/([\w.-]+)/([\w.-]+)/pulls/(\d+)/(merge|ccr/auto_merge)\b")
+ORIGIN = re.compile(r"([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 WRITES = {"PUT", "POST", "PATCH"}
 REVIEW = "https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#review"
 
@@ -87,32 +94,78 @@ def pages(endpoint, cap=30):
 
 # The merge calls a tool use makes: (owner, repo, number, commit message).
 
-def bash_merges(command):
-    """Each merge a command's text names, one per simple command (split at
-    unquoted ; & | and parentheses; a newline does not split, so a quoted
-    multi-line commit message survives). gh api's method is -X/--method, else
-    POST when it sends fields, else GET; a GET (the merged-yet check) or a
-    DELETE (turning auto-merge off) is not a merge."""
-    found = []
+# A heredoc's body is a file's text, not words of the command.
+HEREDOC = re.compile(r"""(?<!<)<<-?[ \t]*\\?(['"]?)(\w+)\1([^\n]*)\n(.*?)^[ \t]*\2[ \t]*$""", re.S | re.M)
+PULL = re.compile(r"github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
+PR_VALUES = {"-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email", "--match-head-commit"}
+
+
+def bash_merges(command, cwd):
+    """Each merge a command's text names, one per simple command: split at
+    unquoted ; & | and parentheses, and at each gh or curl, since a new line does
+    not split and a quoted multi-line commit message must survive. gh api's method
+    is -X/--method, else POST when it sends fields, else GET; a GET (the
+    merged-yet check) or a DELETE (turning auto-merge off) is not a merge. The
+    heredocs' text counts as the message, which may be written in one."""
+    bodies = "\n".join(m.group(4) for m in HEREDOC.finditer(command))
+    command = HEREDOC.sub(lambda m: m.group(3), command)
     try:
         lex = shlex.shlex(command, posix=True, punctuation_chars=True)
         lex.whitespace_split = True
         tokens = list(lex)
     except ValueError:
-        tokens = command.split()
+        tokens, bodies = command.split(), bodies + "\n" + command
     segs, cur = [], []
     for t in tokens:
-        if t and set(t) <= set(";&|()"):
+        if t and set(t) <= set(";&|()") or t in ("gh", "curl"):
             segs.append(cur)
             cur = []
-        else:
+        if not (t and set(t) <= set(";&|()")):
             cur.append(t)
     segs.append(cur)
+    found = []
     for w in segs:
         m = next((URL.search(a) for a in w if URL.search(a)), None)
-        if m:
-            found += merge_of(w, m)
-    return found
+        found += merge_of(w, m) if m else pr_merge(w, cwd) if w[:3] == ["gh", "pr", "merge"] else []
+    return [(o, r, n, msg + "\n" + bodies) for o, r, n, msg in found]
+
+
+def pr_merge(w, cwd):
+    """[(owner, repo, number, message)] for `gh pr merge`; the number is None
+    where the command does not give it."""
+    named, repo, msg, i = "", "", [], 3
+    while i < len(w):
+        a, eq, value = w[i].partition("=")
+        if a == "--disable-auto":
+            return []
+        if a in PR_VALUES:
+            if not eq:
+                i += 1
+                value = w[i] if i < len(w) else ""
+            if a in ("-R", "--repo"):
+                repo = value
+            elif a in ("-b", "--body", "-t", "--subject"):
+                msg.append(value)
+            elif a in ("-F", "--body-file"):
+                msg.append(read_file(value))
+        elif not a.startswith("-"):
+            named = named or w[i]
+        i += 1
+    at = PULL.search(named)
+    if at:
+        return [(at.group(1), at.group(2), int(at.group(3)), "\n".join(msg))]
+    m = ORIGIN.search(repo or git_origin(cwd))
+    if not m:
+        raise ValueError("the command does not say which repository gh pr merge is for")
+    return [(m.group(1), m.group(2), int(named) if named.isdigit() else None, "\n".join(msg))]
+
+
+def read_file(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return ""
 
 
 def merge_of(w, m):
@@ -121,9 +174,9 @@ def merge_of(w, m):
     method, fields, msg = None, False, []
     for i, a in enumerate(w):
         nxt = w[i + 1] if i + 1 < len(w) else ""
-        if a in ("-X", "--method"):
+        if a in ("-X", "--method", "--request"):
             method = nxt.upper()
-        elif a.startswith("--method="):
+        elif a.startswith(("--method=", "--request=")):
             method = a.split("=", 1)[1].upper()
         elif re.fullmatch(r"-X\w+", a):
             method = a[2:].upper()
@@ -132,11 +185,7 @@ def merge_of(w, m):
             if nxt.startswith(("commit_message=", "commit_title=")):
                 value = nxt.split("=", 1)[1]
                 if a in ("-F", "--field") and value.startswith("@"):
-                    try:
-                        with open(value[1:], encoding="utf-8") as fh:
-                            value = fh.read()
-                    except OSError:
-                        value = ""
+                    value = read_file(value[1:])
                 msg.append(value)
     if (method or ("POST" if fields else "GET")) not in WRITES:
         return []
@@ -150,7 +199,7 @@ def merges(data):
         msg = "\n".join(str(inp.get(k) or "") for k in ("commit_title", "commit_message"))
         return [(inp["owner"], inp["repo"], int(inp.get("pullNumber") or inp.get("pull_number")), msg)]
     if name == "Bash":
-        return bash_merges(str(inp.get("command") or ""))
+        return bash_merges(str(inp.get("command") or ""), data.get("cwd") or project_root())
     return []
 
 
@@ -167,11 +216,61 @@ def trailer_paths(text):
     return paths, re.findall(r"^Approved:\s*(\S+)", text, re.M)
 
 
-def describe(rel_obj):
-    dec = rel_obj.get("closed") or rel_obj.get("_decision") or {}
+def decision(rel_obj):
+    return rel_obj.get("closed") or rel_obj.get("_decision") or {}
+
+
+def says_yes(rel_obj):
+    dec = decision(rel_obj)
+    return rel_obj.get("status") == "released" or bool(APPROVING.match(str(dec.get("decision") or dec.get("answer") or "")))
+
+
+def matches_edits(record, file):
+    """Match the entire wording change. Missing or partial evidence needs an explicit citation."""
+    patch = (file.get("patch") or "").splitlines()
+    if not patch or not patch[0].startswith("@@ "):
+        return False
+    def changed(lines):
+        return [line for line in lines if line.startswith(("+", "-"))]
+    actual = changed(patch)
+    for key, sign in (("additions", "+"), ("deletions", "-")):
+        if key in file and file[key] != sum(line.startswith(sign) for line in actual):
+            return False
+    expected = []
+    for edit in record.get("edits") or []:
+        if not isinstance(edit, dict) or not all(isinstance(edit.get(k), str) for k in ("from", "to")):
+            return False
+        diff = unified_diff(edit["from"].splitlines(), edit["to"].splitlines(), n=0)
+        expected.extend(changed(list(diff)[2:]))
+    return bool(actual) and actual == expected
+
+
+def describe(rel_obj, file):
+    dec = decision(rel_obj)
     ans = str(dec.get("decision") or dec.get("answer") or "")
     state = rel_obj.get("status", "?") + (f', decision "{ans}"' if ans else "")
+    if says_yes(rel_obj) and not matches_edits(rel_obj, file):
+        state += ", the approved edits do not match the complete change"
     return f"  doc release {rel_obj.get('id', '?')}: {state}"
+
+
+def cited_releases(ident, releases, root):
+    """The records an Approved: trailer names: by id, by its proposal's number, or
+    by an id from before the numbers. [] when the store knows none."""
+    hits = [r for r in releases if ident in (r.get("id"), str((r.get("proposition") or {}).get("n")))]
+    if hits:
+        return hits
+    dh = load("doc_hold", os.path.join("..", "documentation", "doc-hold.py"))
+    old = os.getcwd()
+    os.chdir(root)
+    try:
+        store, path = dh.HoldStore.find(None)
+        new = dh.read_propositions(store, dh.propositions_folder(path))
+    finally:
+        os.chdir(old)
+    named = dh.PR.resolve(ident, new[0], new[1]) if new else []
+    return [r for r in releases for n, i in named
+            if r.get("id") == f"{n}-{i}" or i is None and (r.get("proposition") or {}).get("n") == n]
 
 
 # Where the repo is checked out.
@@ -189,17 +288,24 @@ def find_checkout(repo):
         except OSError:
             pass
     for d in cands:
-        r = subprocess.run(["git", "-C", d, "remote", "get-url", "origin"], capture_output=True, text=True)
-        m = re.search(r"([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", r.stdout.strip()) if r.returncode == 0 else None
+        m = ORIGIN.search(git_origin(d))
         if m and f"{m.group(1)}/{m.group(2)}".lower() == repo.lower():
             top = subprocess.run(["git", "-C", d, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
             return top.stdout.strip() or d
     return None
 
 
-def check(owner, repo, number, message):
-    """The refusal text for one merge, or None to let it through."""
+def git_origin(d):
+    r = subprocess.run(["git", "-C", d, "remote", "get-url", "origin"], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def check(owner, repo, number, message, notes):
+    """The refusal text for one merge, or None to let it through; `notes`
+    collects what the session is told about a merge let through unchecked."""
     full = f"{owner}/{repo}"
+    if number is None:
+        raise ValueError("the command does not give the pull request's number")
     pr = gh(f"repos/{full}/pulls/{number}")
     branch = pr["head"]["ref"]
     files = pages(f"repos/{full}/pulls/{number}/files")
@@ -217,14 +323,16 @@ def check(owner, repo, number, message):
     paths, cited = trailer_paths(msgs + "\n" + message)
     dr = load("doc_route", "doc-route.py")
     found = dr.store_releases(root or project_root())
-    releases = found or []
-    ids = {rel_obj.get("id"): rel_obj for rel_obj in releases}
+    releases, unknown = found or [], []
+    if cited and found is None:
+        notes.append(f"{full}#{number} cites Approved: {', '.join(cited)}, and the store of approvals could not be read, so "
+                     "which documents that covers was not checked.")
+        return None
     for i in cited:
-        if i not in ids:
-            return None
-        f = dr.call_file(ids[i])
-        if f and f[0] == full:
-            paths.add(f[2])
+        named = cited_releases(i, releases, root or project_root())
+        if not named:
+            unknown.append(i)
+        paths |= {f[2] for r in named if (f := dr.call_file(r)) and f[0] == full}
     by_path = {f["filename"]: f for f in files}
 
     def release_approves(rel_obj, path):
@@ -233,9 +341,7 @@ def check(owner, repo, number, message):
             return False
         if f[1] and f[1] != branch:
             return False
-        dec = (rel_obj.get("closed") or rel_obj.get("_decision") or {})
-        ans = str(dec.get("decision") or dec.get("answer") or "")
-        return rel_obj.get("status") == "released" or bool(APPROVING.match(ans))
+        return says_yes(rel_obj) and matches_edits(rel_obj, by_path[path])
 
     def covered(p):
         return p in paths or any(release_approves(rel_obj, p) for rel_obj in releases)
@@ -251,6 +357,7 @@ def check(owner, repo, number, message):
     out = [f"Merge refused: {full}#{number} modifies documentation with no cited owner approval: "
            + ", ".join(missing) + ".",
            "",
+           *([f"Approved: {', '.join(unknown)} names no proposal or release in the store, so it covers nothing.", ""] if unknown else []),
            "Cite the approval for each, by any one of:",
            "  - a trailer in the merge's commit message, or in a commit on the branch: "
            "Doc-change-approved: \"<the owner's words>\" -> <path>",
@@ -266,7 +373,7 @@ def check(owner, repo, number, message):
         else:
             out.append(f"{p}: no local checkout of {full}, so doc-route.py was not asked.")
         named = [r for r in releases if (dr.call_file(r) or (None,))[0] == full and dr.call_file(r)[2] == p]
-        out += [describe(r) for r in named] or ["  No doc release names it."]
+        out += [describe(r, by_path[p]) for r in named] or ["  No doc release names it."]
         out.append("")
     if found is None:
         out.append("No doc-release store checkout was found, so doc releases were not read.")
@@ -274,16 +381,25 @@ def check(owner, repo, number, message):
 
 
 def hook():
+    reasons, notes = [], []
+    unchecked = lambda e: notes.append("The documentation gate did not check this merge: "
+                                       f"{str(e) or type(e).__name__}. Look at the pull request's documents yourself.")
     try:
         data = json.load(sys.stdin)
         found = merges(data)
-        reasons = [r for r in (check(*m) for m in found) if r]
-    except Exception:
-        return 0     # the gate failing must never block a merge
-    if not reasons:
-        return 0
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                             "permissionDecisionReason": "\n\n".join(reasons)}}))
+    except Exception as e:     # the gate failing must never block a merge
+        found = []
+        unchecked(e)
+    for m in found:
+        try:
+            reasons.append(check(*m, notes))
+        except Exception as e:
+            unchecked(e)
+    reasons = [r for r in reasons if r]
+    said = {"permissionDecision": "deny", "permissionDecisionReason": "\n\n".join(reasons + notes)} if reasons else (
+        {"additionalContext": "\n\n".join(notes)} if notes else None)
+    if said:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **said}}))
     return 0
 
 

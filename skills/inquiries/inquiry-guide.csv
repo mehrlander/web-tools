@@ -4,6 +4,24 @@ command,name,required,text
 *,changes,,"One file, inquiries/<id>.json; related writes two. It leaves the commit to the session."
 *,--root,no,"The web-tools-private checkout, where it is not found from here."
 *,refuses,,"An em dash, an entry with no text, or a question the record does not have."
+seed,does,,Records an idea for later without assigning a next step.
+seed,id,yes,A slug in lower-case words joined by hyphens.
+seed,--title,yes,A short name for the idea.
+seed,--origin,yes,The session where the owner raised the idea.
+seed,--program,no,The program responsible for the idea.
+seed,--text,no,The owner's words. Defaults to standard input.
+seed,--author,no,The name to sign with.
+seed,prints,,The new record's path.
+promote,does,,Opens a draft under the seed's id and keeps its history.
+promote,id,yes,The seed's id.
+promote,--title,yes,The question.
+promote,--goal,yes,The capability or decision sought.
+promote,--program,yes,A program declared in .web-tools.json.
+promote,--text,no,The introduction. Defaults to standard input.
+promote,--next,yes,The first step.
+promote,--next-by,yes,"The owner, program or session to take the step."
+promote,--author,no,The name to sign with.
+promote,prints,,The record's path.
 new,does,,Opens a record as a draft.
 new,id,yes,A slug: two or three lower-case words joined by hyphens.
 new,--title,yes,The question.
