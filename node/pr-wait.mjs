@@ -2,7 +2,7 @@
 // Wait for a pull request's checks at a pace that spends few API calls, and
 // merge it once they pass when asked.
 //
-//   npm run -s pr-wait -- <number> [--merge] [--repo owner/name]
+//   npm run -s pr-wait -- <number> [--merge] [--main] [--repo owner/name]
 //                         [--checks <regex>] [--first 4] [--limit 40]
 //
 // --repo defaults to the origin of the folder it runs in, so from another
@@ -10,6 +10,12 @@
 // the checks whose names match. --first and --limit are minutes: the wait
 // before the first call, and the longest wait in all. In a Claude session run
 // it in the background: it prints one line at the end and exits.
+//
+// --main waits for the full suite on main after the merge, which a web-tools pull
+// request does not wait for: its checks run about 30 seconds of the tests nearest
+// its change. With --merge it follows the merge; alone it reads one already made.
+// The first look comes ten minutes after the merge is read, and --limit counts from
+// there again. The session that merged repairs what fails.
 //
 // The pace: no call for the first four minutes, then one a minute. When GitHub
 // refuses for its rate limit, no call until the time GitHub gives. A wait of
@@ -70,9 +76,10 @@ const BAD = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'st
 const at = (ms) => new Date(ms).toISOString().slice(11, 16) + 'Z';
 
 /** Wait, and merge when `merge`. Resolves to {outcome, text, calls}. */
-export async function prWait({ repo, number, merge = false, checks = null, first = 4, limit = 40 },
+export async function prWait({ repo, number, merge = false, main = false, checks = null, first = 4, limit = 40 },
   { api = gh, gate = askGate, now = Date.now, sleep = (ms) => new Promise(r => setTimeout(r, ms)) } = {}) {
-  const pull = `repos/${repo}/pulls/${number}`, end = now() + limit * MINUTE;
+  const pull = `repos/${repo}/pulls/${number}`;
+  let end = now() + limit * MINUTE;
   let calls = 0, polled = false, note = '';
   const done = (outcome, text) => { throw { outcome, text: text + note }; };
   const call = async (method, route, fields) => { calls++; return api(method, route, fields); };
@@ -107,7 +114,24 @@ export async function prWait({ repo, number, merge = false, checks = null, first
     return settled(r.status === 200 ? r.body : await look(pull));
   };
 
+  // The full suite on the merge's own commit.
+  const onMain = async (sha) => {
+    [polled, first, end] = [false, 10, now() + limit * MINUTE];
+    let runs = [];
+    do runs = counted((await look(`repos/${repo}/commits/${sha}/check-runs?per_page=100`)).check_runs || []).filter(c => /^test\b/.test(c.name));
+    while (runs.some(c => c.status !== 'completed'));
+    const failed = runs.filter(c => BAD.has(c.conclusion));
+    if (failed.length) done('failed', `merged, and main fails at ${sha.slice(0, 9)}: ${failed.map(c => `${c.name} (${c.conclusion}, ${c.html_url})`).join(', ')}`);
+    if (!runs.length) done('none', `merged, and no suite has started on main at ${sha.slice(0, 9)}`);
+    done('green', `merged, and main passed the full suite at ${sha.slice(0, 9)}`);
+  };
+
   try {
+    if (main && !merge) {
+      const { status, body } = await call('GET', pull);
+      if (!body.merged) done('error', status === 200 ? 'not merged, so main has no run of it; add --merge to merge it first' : `GitHub answered ${status}: ${body.message || ''}`);
+      await onMain(body.merge_commit_sha);
+    }
     let p = settled(await look(pull)), sha = null;
     // Follow the branch: a push during the wait starts the checks again.
     while (p.head.sha !== sha) {
@@ -133,6 +157,7 @@ export async function prWait({ repo, number, merge = false, checks = null, first
       if (r.status >= 300 || !r.status) spawnSync('gh', ['pr', 'ready', String(number), '--repo', repo], { windowsHide: true, timeout: MINUTE });
     }
     const m = await call('PUT', `${pull}/merge`, { merge_method: 'merge', sha });
+    if (m.body.merged && main) await onMain(m.body.sha);
     if (m.body.merged) done('merged', `as ${m.body.sha}`);
     settled(await look(pull));
     done('refused', `GitHub answered ${m.status} to the merge: ${m.body.message || ''}`);
@@ -146,7 +171,7 @@ export function parseArgs(argv) {
   const o = { merge: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--merge') o.merge = true;
+    if (a === '--merge' || a === '--main') o[a.slice(2)] = true;
     else if (a === '--repo' || a === '--checks') o[a.slice(2)] = argv[++i];
     else if (a === '--first' || a === '--limit') o[a.slice(2)] = Number(argv[++i]);
     else if (/^\d+$/.test(a)) o.number = Number(a);

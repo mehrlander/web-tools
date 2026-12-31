@@ -93,7 +93,7 @@ jobs:
     # A pull request waits for 30 seconds of testing: the tests nearest its change,
     # shared among eight machines (npm run test:quick -- --part). On trial from
     # 2026-12-31. The full suite runs on main after the merge, and the session that
-    # merged acts on what it finds (node/testing/main-verdict.py). To run the full
+    # merged acts on what it finds (npm run pr-wait -- <number> --main). To run the full
     # suite on a branch, start this workflow on it by hand: eight machines share it
     # by recorded time (npm test -- --part). An observed or preflight run needs one
     # whole run, so it keeps a single unsplit job, part 0.
@@ -112,7 +112,7 @@ jobs:
           # Choosing files from prior observations requires their source commit
           # and ancestry. A pull request's checkout is its merge with main, whose
           # first parent, the second commit, is what its change is read against.
-          fetch-depth: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe)) && '0' || '2' }}
+          fetch-depth: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe)) && '0' || github.event_name == 'pull_request' && '2' || '1' }}
           filter: blob:none
 
       # 22, not 20, and not by preference: `node --test` only expands a glob

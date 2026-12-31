@@ -86,6 +86,31 @@ test('no checks, a closed pull request, a wrong number and the time limit each e
   assert.deepEqual([late.outcome, late.minutes <= 20, late.calls], ['late', true, 17]);
 });
 
+const MERGED = pr({ merged: true, state: 'closed', merge_commit_sha: NEW });
+
+test('--main waits ten minutes, then for the suite on the merge commit, and names a failure there', async () => {
+  const other = check({ name: 'route', conclusion: 'failure' });
+  const good = await play({ main: true, pulls: [MERGED], checks: [RUNNING, [...GREEN, other]] });
+  assert.equal(good.outcome, 'green', 'only the suite counts');
+  assert.deepEqual(good.seen.map(s => s.at), [0, 10, 11]);
+  assert.ok(good.seen[1].route.includes(NEW));
+  const bad = await play({ main: true, pulls: [MERGED], checks: [[check({ name: 'test (0)', conclusion: 'failure' })]] });
+  assert.equal(bad.outcome, 'failed');
+  assert.match(bad.text, /main fails at bbbbbbbbb: test \(0\) \(failure, https:\/\/x\)/);
+});
+
+test('--main never calls a run it did not see finish a pass', async () => {
+  assert.equal((await play({ main: true, pulls: [MERGED], checks: [[]] })).outcome, 'none');
+  assert.equal((await play({ main: true, pulls: [MERGED], checks: [RUNNING] })).outcome, 'late');
+  assert.equal((await play({ main: true })).outcome, 'error', 'a pull request not merged has no run on main');
+});
+
+test('--merge --main merges, then waits for main', async () => {
+  const r = await play({ merge: true, main: true });
+  assert.equal(r.outcome, 'green'); assert.match(r.text, /main passed the full suite at c1/);
+  assert.deepEqual(r.seen.slice(-2).map(s => [s.method, s.route.includes('/commits/c1/')]), [['PUT', false], ['GET', true]]);
+});
+
 test('--checks counts only the checks it names', async () => {
   const slow = check({ name: 'measures', status: 'queued', conclusion: null });
   assert.equal((await play({ checks: [[check(), slow]], limit: 10 })).outcome, 'late');

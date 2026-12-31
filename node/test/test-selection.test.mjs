@@ -245,12 +245,12 @@ test('CI gives observed runs full history and 20 minutes while ordinary branch c
   const contexts = [
     ['main push', 'push', 'refs/heads/main', {}, '0', 20, true],
     ['branch push', 'push', 'refs/heads/codex/example', {}, '1', 12, false],
-    ['pull request', 'pull_request', 'refs/pull/123/merge', {}, '1', 12, false],
+    ['pull request', 'pull_request', 'refs/pull/123/merge', {}, '2', 12, false],
     ['manual observation', 'workflow_dispatch', 'refs/heads/codex/example', { observe: true }, '0', 20, true],
     ['manual preflight', 'workflow_dispatch', 'refs/heads/codex/example', { preflight: true }, '1', 20, false],
     ['manual ordinary run', 'workflow_dispatch', 'refs/heads/codex/example', {}, '1', 12, false],
     ['manual main run', 'workflow_dispatch', 'refs/heads/main', {}, '0', 20, true],
-    ['pull request with main ref', 'pull_request', 'refs/heads/main', {}, '1', 12, false],
+    ['pull request with main ref', 'pull_request', 'refs/heads/main', {}, '2', 12, false],
   ];
   for (const [label, event_name, ref, inputs, depth, minutes, observed] of contexts) {
     const github = { event_name, ref };
