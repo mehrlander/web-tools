@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, until } from './bootstrap.mjs';
 import { declarations } from '../build/view-models.mjs';
 
 // A card another component draws carries its marks there.
@@ -120,7 +120,7 @@ test('on the page each value carries its path, and Escape, a tap elsewhere and t
   let back = 0, shown = 0;
   const m = drawn(w, { show: () => shown++, back: () => back++ }), page = () => d.querySelector('[data-wire-page]');
   d.querySelector('[data-wire-over]').click();
-  await new Promise(r => setTimeout(r, 450));
+  await until(page, 'the paths on the page');
   assert.equal(shown, 1, 'the sidebar steps aside');
   const at = Object.fromEntries([...page().querySelectorAll('[data-over]')].map(b => [b.getAttribute('aria-label'), b.textContent]));
   assert.equal(at.motto, 'motto');
