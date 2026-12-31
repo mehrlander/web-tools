@@ -22369,15 +22369,23 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
  \n\
-\n\
  \n\
- \n\
- \n\
-\n\
  \n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -23499,7 +23507,7 @@ document.addEventListener('alpine:init', function () {\n\
   const qBadges = (x) => `<template x-for=\"n in qRefs(${x}.qs)\" :key=\"n\"><button type=\"button\" class=\"badge badge-sm cursor-pointer border font-mono\" :class=\"qstate(n).pill\" @click=\"pick(n)\" x-text=\"'Q' + n\"></button></template>`;\n\
  \n\
   const datesHtml = (cls, attrs = '') => `<span class=\"${cls} items-center gap-1.5 font-mono text-xs tabular-nums\"${attrs} :data-title-tip=\"'Opened ' + rec.front.opened + (rec.front.closed ? ', ' + rec.status + ' ' + rec.front.closed : lastDay() ? ', latest action ' + lastDay() : '')\">\n\
-  <i class=\"ph ph-calendar-blank text-sm\"></i><span data-prop=\"opened\" x-text=\"shortDate(rec.front.opened)\"></span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" class=\"text-base-content/50\">&rarr;</span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" x-text=\"shortDate(lastDay())\"></span></span>`;\n\
+  <i class=\"ph ph-calendar-blank text-sm\"></i><span data-prop=\"opened\" x-text=\"shortDate(rec.front.opened)\"></span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" class=\"text-base-content/50\">&rarr;</span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" data-prop=\"latest\" x-text=\"shortDate(lastDay())\"></span></span>`;\n\
  \n\
   const PARTS = `\n\
             <template x-for=\"p in parts()\" :key=\"p.key\">\n\
@@ -23512,7 +23520,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
   const PART_ICONS = `\n\
             <template x-for=\"p in iconParts()\" :key=\"p.key\">\n\
-              <button type=\"button\" :data-row=\"p.key\" @click=\"part === p.key ? closePart() : openPart(p.key, $el)\" :aria-label=\"p.label\" :aria-expanded=\"part === p.key\" :data-title-tip=\"part ? null : p.label\"\n\
+              <button type=\"button\" :data-row=\"p.key\" :data-prop=\"p.prop\" @click=\"part === p.key ? closePart() : openPart(p.key, $el)\" :aria-label=\"p.label\" :aria-expanded=\"part === p.key\" :data-title-tip=\"part ? null : p.label\"\n\
                       class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-field px-2 hover:text-primary @max-3xl:h-11 @max-3xl:px-2.5\"\n\
                       :class=\"part === p.key ? 'bg-primary/10 text-primary' : 'text-base-content/70'\">\n\
                 <i class=\"ph text-xl\" :class=\"p.icon\"></i>\n\
@@ -24805,15 +24813,15 @@ document.addEventListener('alpine:init', function () {\n\
       const r = this.rec, calls = this.callList().length;\n\
       return [\n\
         { key: 'goal', label: 'Goal', icon: 'ph-target', n: '', on: r.goal || r.intro || r.standing },\n\
-        { key: 'prior', label: 'Prior discussion', icon: 'ph-quotes', n: '', on: r.prior },\n\
-        { key: 'other', label: 'More background', icon: 'ph-article', n: r.other?.length, on: r.other?.length },\n\
+        { key: 'prior', prop: 'prior', label: 'Prior discussion', icon: 'ph-quotes', n: '', on: r.prior },\n\
+        { key: 'other', prop: 'background', label: 'More background', icon: 'ph-article', n: r.other?.length, on: r.other?.length },\n\
         { key: 'positions', label: 'Positions', icon: 'ph-chat-centered-text', n: r.positions.length, on: r.positions.length },\n\
-        { key: 'whole', label: 'General', icon: 'ph-chats', n: this.unplaced().length, on: this.unplaced().length },\n\
-        { key: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
-        { key: 'landing', label: 'Landing', icon: 'ph-git-merge', n: r.landing.length, on: r.landing.length },\n\
-        { key: 'related', label: 'Related', icon: 'ph-files', n: r.related.length, on: r.related.length },\n\
-        { key: 'research', label: 'Research', icon: 'ph-flask', n: this.studies().length, on: this.studies().length },\n\
-        { key: 'backlinks', label: 'Linked from', icon: 'ph-arrow-elbow-down-left', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
+        { key: 'whole', prop: 'general', label: 'General', icon: 'ph-chats', n: this.unplaced().length, on: this.unplaced().length },\n\
+        { key: 'decisions', prop: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
+        { key: 'landing', prop: 'landing', label: 'Landing', icon: 'ph-git-merge', n: r.landing.length, on: r.landing.length },\n\
+        { key: 'related', prop: 'related', label: 'Related', icon: 'ph-files', n: r.related.length, on: r.related.length },\n\
+        { key: 'research', prop: 'research', label: 'Research', icon: 'ph-flask', n: this.studies().length, on: this.studies().length },\n\
+        { key: 'backlinks', prop: 'backlinks', label: 'Linked from', icon: 'ph-arrow-elbow-down-left', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
       ].filter((p) => p.on);\n\
     },\n\
     partOf(key) { return this.parts().find((p) => p.key === key); },\n\
@@ -38258,7 +38266,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
