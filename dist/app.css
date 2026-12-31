@@ -6045,6 +6045,9 @@
   .max-h-\[70\%\] {
     max-height: 70%;
   }
+  .max-h-\[70dvh\] {
+    max-height: 70dvh;
+  }
   .max-h-\[70vh\] {
     max-height: 70vh;
   }
