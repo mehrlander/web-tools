@@ -9932,19 +9932,21 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
  \n\
  \n\
 \n\
+ \n\
   const HEAD = (v) => `\n\
-              <header class=\"flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm text-sm\" :class=\"[${v}.level ? 'mt-0.5 border-b border-base-200 pl-4 pb-0.5 text-base-content/80' : 'border-b border-base-300 pb-0.5', ${v}.matter && ${v}.matter === focusMatter ? 'bg-primary/10' : '']\" data-part=\"group\" :data-docs-head=\"${v}.facet\" :data-docs-head-value=\"${v}.value\" :data-docs-matter=\"${v}.matter || null\" @contextmenu.prevent=\"excludeGroup(${v}.facet, ${v}.value)\">\n\
+              <header class=\"flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm text-sm\" :class=\"[${v}.level ? 'mt-0.5 border-b border-base-200 pl-4 pb-0.5 text-base-content/80' : 'border-b border-base-300 pb-0.5', ${v}.matter && (${v}.matter === focusMatter || ${v}.matter === peekedMatter) ? 'bg-primary/10' : '']\" data-part=\"group\" :data-docs-head=\"${v}.facet\" :data-docs-head-value=\"${v}.value\" :data-docs-matter=\"${v}.matter || null\" @contextmenu.prevent=\"excludeGroup(${v}.facet, ${v}.value)\">\n\
                 <i x-show=\"!${v}.mark\" class=\"ph shrink-0 self-center text-base text-base-content/60\" :class=\"${v}.icon\" :data-title-tip=\"${v}.tip\"></i>\n\
-                <span x-show=\"${v}.mark\" class=\"inline-flex shrink-0 self-center\" x-html=\"${v}.mark\"></span>\n\
+                <span x-show=\"${v}.mark\" class=\"inline-flex shrink-0 self-center\" :data-title-tip=\"${v}.markTip || null\" x-html=\"${v}.mark\"></span>\n\
                 <template x-if=\"${v}.matter\">\n\
                   <span class=\"flex min-w-0 flex-1 basis-40 items-baseline gap-1.5\">\n\
-                    <a :href=\"window.Matters?.page?.({ id: ${v}.matter })\" target=\"_blank\" rel=\"noopener\" @click=\"matterLink($event, ${v}.matter)\" class=\"min-w-0 truncate cursor-pointer text-base-content hover:text-primary\"\n\
-                       :class=\"${v}.level ? '' : 'font-medium'\" :data-title-tip=\"${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + ': open the proposition page'\"\n\
-                       data-docs-head-label data-docs-matter-page data-at=\"docs-matter-head\" x-text=\"${v}.label\"></a>\n\
+                    <button type=\"button\" @click.stop=\"peekMatter($event.currentTarget, ${v}.matter)\" class=\"min-w-0 truncate cursor-pointer text-left text-base-content hover:text-primary\"\n\
+                            :class=\"[${v}.level ? '' : 'font-medium', peekedMatter === ${v}.matter ? 'text-primary' : '']\" :aria-expanded=\"peekedMatter === ${v}.matter ? 'true' : 'false'\"\n\
+                            :data-title-tip=\"${v}.tipBody || ${v}.why\" :data-title-tip-lead=\"${v}.label\" :aria-label=\"${v}.label + (${v}.animalName ? ' (' + ${v}.animalName + ')' : '') + ': show proposition details'\"\n\
+                            data-docs-head-label data-docs-matter-peek data-at=\"docs-matter-head\" x-text=\"${v}.label\"></button>\n\
                     <span x-show=\"${v}.net?.tool\" class=\"shrink-0 self-center text-base leading-none\" role=\"img\" :aria-label=\"${v}.net?.tool?.key\" :data-title-tip=\"${v}.net?.tool?.tip\" x-text=\"${v}.net?.tool?.glyph\" data-docs-matter-tool></span>\n\
                     <i x-show=\"${v}.drafted\" class=\"ph ph-scribble-loop shrink-0 self-center text-base text-base-content/50\" aria-hidden=\"true\"></i><span x-show=\"${v}.drafted\" class=\"shrink-0 self-center text-base-content/60\"\n\
                        data-title-tip=\"Drafted by a session from the release's own rationale, for the owner's review\" data-docs-matter-drafted>drafted</span>\n\
@@ -9961,10 +9963,14 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
                     <button type=\"button\" @click.stop.prevent=\"copyMatter(${v})\" data-docs-matter-copy\n\
-                            class=\"relative shrink-0 self-center cursor-pointer text-base-content/60 hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
+                            class=\"relative shrink-0 self-center cursor-pointer px-0.5 text-base-content/60 hover:text-primary before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']\"\n\
                             :class=\"!${v}.net && 'ml-auto'\"\n\
                             :aria-label=\"copiedMatter === ${v}.matter ? 'Copied' : 'Copy reference to these edits'\" :data-title-tip=\"copiedMatter === ${v}.matter ? 'Copied' : 'Copy reference to these edits'\">\n\
-                      <i class=\"ph text-base\" :class=\"copiedMatter === ${v}.matter ? 'ph-check text-success' : 'ph-copy'\"></i></button></span>\n\
+                      <i class=\"ph text-base\" :class=\"copiedMatter === ${v}.matter ? 'ph-check text-success' : 'ph-copy'\"></i></button>\n\
+                    <a :href=\"window.Matters?.page?.({ id: ${v}.matter })\" target=\"_blank\" rel=\"noopener\" @click.stop=\"matterLink($event, ${v}.matter)\" data-docs-matter-page\n\
+                       class=\"relative shrink-0 self-center cursor-pointer px-0.5 text-base-content/60 hover:text-primary before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']\"\n\
+                       :aria-label=\"'Read ' + ${v}.label + ' as cards'\" data-title-tip=\"Read this proposition as cards\">\n\
+                      <i class=\"ph ph-cards-three text-base\"></i></a></span>\n\
                 </template>\n\
                 <template x-if=\"!${v}.matter\">\n\
                   <span class=\"flex min-w-0 flex-wrap items-baseline gap-x-2\">\n\
@@ -10212,7 +10218,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
    const asked = new Set(), off = [];\n\
    const on = (name, fn) => { document.addEventListener(name, fn); off.push(() => document.removeEventListener(name, fn)); };\n\
-   let copiedT = 0;\n\
+   let copiedT = 0, matterPeek = null;\n\
    return {\n\
     cfg, PROPS, PAGE, LANDED,\n\
     loading: true, error: '',\n\
@@ -10241,6 +10247,8 @@ ${SESSIONS('ml-[1.625rem]')}\n\
     matters: [], focusMatter: (PROPS && window.__app?.propsMatter) || '',\n\
  \n\
     copiedMatter: '',\n\
+\n\
+    peekedMatter: '',\n\
 \n\
     editsOpen: '',\n\
     get token() { return window.GH.token(); },\n\
@@ -10706,10 +10714,21 @@ ${ROWS('h')}\n\
     },\n\
  \n\
  \n\
-\n\
+ \n\
     matterLink(e, id) {\n\
-      const a = window.__app, href = window.Matters?.page?.({ id });\n\
-      if (!a?.linkRoute || !a.openLinkRoute || !href || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n\
+      const a = window.__app, fallback = window.Matters?.page?.({ id });\n\
+      if (!a?.linkRoute || !a.openLinkRoute || !id || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n\
+      let href = fallback;\n\
+      if (typeof location !== 'undefined' && location.search) {\n\
+        const p = new URLSearchParams(location.search);\n\
+        if (PROPS || p.get('view') === 'props') {\n\
+          if (!p.get('view')) p.set('view', 'props');\n\
+          p.set('floor', 'matters');\n\
+          p.set('floor.matter', String(id));\n\
+          href = (location.origin || '') + location.pathname + '?' + p.toString();\n\
+        }\n\
+      }\n\
+      if (!href) return;\n\
       let r = null;\n\
       try { r = a.linkRoute(href, 'drop'); } catch (err) {}\n\
       if (r && r.kind === 'app' && r.here) { e.preventDefault(); a.openLinkRoute(r); }\n\
@@ -10719,6 +10738,100 @@ ${ROWS('h')}\n\
       this.copiedMatter = g.matter;\n\
       clearTimeout(copiedT);\n\
       copiedT = setTimeout(() => { if (this.copiedMatter === g.matter) this.copiedMatter = ''; }, 1600);\n\
+    },\n\
+\n\
+\n\
+\n\
+    matterPeekHtml(m, g) {\n\
+      const esc = (t) => window.esc(String(t ?? ''));\n\
+      const n = m.proposition?.n || 0;\n\
+      const animal = m.proposition?.animal || '';\n\
+      const animalName = m.proposition?.animal_name || m.animal_name || '';\n\
+      const summary = m.summary && m.summary !== m.title ? m.summary : '';\n\
+      const statusCls = { open: 'badge-info badge-soft text-base-content', released: 'badge-success badge-soft text-base-content', dropped: 'badge-ghost' }[m.status] || 'badge-ghost';\n\
+      const d = m.updated ? new Date(String(m.updated)) : null;\n\
+      const when = d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';\n\
+      const net = this.matterNet(m);\n\
+      const flairs = [];\n\
+      const docCount = (m.releases || []).length;\n\
+      if (docCount) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"><i class=\"ph ph-files text-sm\"></i>${docCount} ${docCount === 1 ? 'doc' : 'docs'}</span>`);\n\
+      if (m.needs?.length) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border px-2 py-0.5 text-xs tabular-nums ${m.status === 'open' ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-base-300 bg-base-200/60 text-base-content/80'}\"><i class=\"ph ph-hourglass-medium text-sm\"></i>${m.needs.length} ${m.needs.length === 1 ? 'need' : 'needs'}</span>`);\n\
+      if (m.sessions?.length) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"><i class=\"ph ph-chat-circle text-sm\"></i>${m.sessions.length === 1 ? esc(m.sessions[0]) : m.sessions.length + ' sessions'}</span>`);\n\
+      const linkMarks = [['inquiry', 'ph-seal-question', 'inquiry'], ['workthread', 'ph-git-commit', 'thread'], ['user_call', 'ph-scales', 'call'], ['note', 'ph-note-pencil', 'note'], ['annotation', 'ph-note-pencil', 'annotation']];\n\
+      for (const [k, ic, label] of linkMarks) if (m.links?.[k]) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs text-base-content/80\"><i class=\"ph ${ic} text-sm\"></i>1 ${label}</span>`);\n\
+      if (m.drafted) flairs.push('<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs text-base-content/80\"><i class=\"ph ph-scribble-loop text-sm\"></i>drafted</span>');\n\
+      const pairs = m.pairs?.length && window.Matters?.pairsOf ? window.Matters.pairsOf(m) : [];\n\
+      for (const p of pairs) flairs.push(`<span class=\"badge badge-sm badge-ghost border\" title=\"${esc(p.tip)}\">${esc(p.label)}</span>`);\n\
+      const cond = m.condition && m.condition !== m.why ? `<p class=\"mt-1.5 text-xs leading-5 text-base-content/70\">${esc(m.condition)}</p>` : '';\n\
+      const pageHref = window.Matters?.page?.({ id: m.id }) || '';\n\
+      const tabHref = window.Matters?.standalone?.({ id: m.id }) || pageHref;\n\
+      const copied = this.copiedMatter === m.id;\n\
+      return `<div class=\"px-3 pt-2.5 pb-1.5 flex items-center gap-1.5 text-xs text-base-content/60\">`\n\
+        + (animal ? `<span class=\"text-base leading-none text-base-content\" aria-hidden=\"true\">${esc(animal)}</span>` : '<i class=\"ph ph-target text-sm\"></i>')\n\
+        + `<span class=\"font-semibold text-base-content tabular-nums\">${n ? 'Proposition ' + esc(n) : 'Proposition'}</span>`\n\
+        + (animalName ? `<span class=\"text-base-content/55\">${esc(animalName)}</span>` : '')\n\
+        + (m.status ? `<span class=\"badge badge-sm border ${statusCls}\">${esc(m.status)}</span>` : '')\n\
+        + `<span class=\"ml-auto tabular-nums\">${net ? esc(net.text) + ' words' : when ? 'updated ' + esc(when) : ''}</span></div>`\n\
+        + `<div class=\"px-3 pb-2.5\">`\n\
+        + `<p class=\"text-sm font-semibold leading-snug text-base-content\">${esc(m.title || '')}</p>`\n\
+        + (summary ? `<p class=\"mt-1 text-xs leading-5 text-base-content/85\" data-matter-peek-summary>${esc(summary)}</p>` : '')\n\
+        + (m.why ? `<p class=\"mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/45\">Backstory</p><p class=\"mt-0.5 text-xs leading-5 text-base-content/80\">${esc(m.why)}</p>` : '')\n\
+        + cond\n\
+        + (flairs.length ? `<div class=\"mt-2 flex flex-wrap items-center gap-1.5\">${flairs.join('')}</div>` : '')\n\
+        + `</div>`\n\
+        + `<div class=\"flex items-center gap-1.5 border-t border-base-200 bg-base-200/40 px-2.5 py-2\">`\n\
+        + (pageHref ? `<a href=\"${esc(pageHref)}\" target=\"_blank\" rel=\"noopener\" data-matter-peek-open class=\"btn btn-primary btn-xs gap-1\"><i class=\"ph-bold ph-arrow-right\"></i>Go to proposition</a>` : '')\n\
+        + (tabHref ? `<a href=\"${esc(tabHref)}\" target=\"_blank\" rel=\"noopener\" data-matter-peek-tab class=\"btn btn-ghost btn-xs border border-base-300 bg-base-100 gap-1\"><i class=\"ph ph-arrow-square-out\"></i>New tab</a>` : '')\n\
+        + `<button type=\"button\" data-matter-peek-copy class=\"btn btn-ghost btn-xs btn-square border border-base-300 bg-base-100 ml-auto\" aria-label=\"Copy reference to these edits\" data-title-tip=\"Copy reference to these edits\"><i class=\"ph ${copied ? 'ph-check text-success' : 'ph-copy'} text-sm\"></i></button>`\n\
+        + `</div>`;\n\
+    },\n\
+    async peekMatter(btn, id) {\n\
+      if (this.peekedMatter === id) { this.hideMatterPeek(); return; }\n\
+      const m = this.matterIdx.byId.get(id);\n\
+      if (!m) return;\n\
+      if (!window.PanelTip && window.gh?.load) await window.gh.load('kits/panel-tip.js').catch(() => {});\n\
+      let el = matterPeek;\n\
+      if (!el) {\n\
+        el = matterPeek = document.createElement('div');\n\
+        el.setAttribute('role', 'dialog');\n\
+        el.setAttribute('data-matter-peek-panel', '');\n\
+        el.className = 'fixed z-[56] w-80 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-lg';\n\
+        el.hidden = true;\n\
+        el.addEventListener('click', (e) => {\n\
+          const openA = e.target.closest?.('[data-matter-peek-open]');\n\
+          if (openA) { this.matterLink(e, this.peekedMatter); this.hideMatterPeek(); return; }\n\
+          if (e.target.closest?.('[data-matter-peek-tab]')) { this.hideMatterPeek(); return; }\n\
+          const copyBtn = e.target.closest?.('[data-matter-peek-copy]');\n\
+          if (copyBtn) {\n\
+            e.preventDefault();\n\
+            const curId = this.peekedMatter;\n\
+            const g = this.groups.find((x) => x.matter === curId) || this.groups.flatMap((x) => x.groups || []).find((x) => x.matter === curId);\n\
+            const done = async () => {\n\
+              if (g) await this.copyMatter(g);\n\
+              else {\n\
+                const mm = this.matterIdx.byId.get(curId);\n\
+                const text = [(mm?.proposition?.n ? 'Proposition ' + mm.proposition.n + ': ' : '') + (mm?.title || ''), window.Matters?.page?.({ id: curId }) || ''].filter(Boolean).join('\\n');\n\
+                if (await window.copy.text(text)) { this.copiedMatter = curId; clearTimeout(copiedT); copiedT = setTimeout(() => { if (this.copiedMatter === curId) this.copiedMatter = ''; }, 1600); }\n\
+              }\n\
+              const ic = copyBtn.querySelector('i');\n\
+              if (ic && this.copiedMatter === curId) ic.className = 'ph ph-check text-success text-sm';\n\
+            };\n\
+            done();\n\
+          }\n\
+        });\n\
+        document.body.appendChild(el);\n\
+        window.PanelTip?.wire(el, { onClose: () => this.hideMatterPeek(), except: ['[data-docs-matter-peek]'], stale: 'geometry', label: 'proposition peek' });\n\
+      }\n\
+      const g = this.groups.find((x) => x.matter === id) || this.groups.flatMap((x) => x.groups || []).find((x) => x.matter === id);\n\
+      el.innerHTML = this.matterPeekHtml(m, g);\n\
+      el.setAttribute('aria-label', (m.proposition?.n ? 'Proposition ' + m.proposition.n : m.title || 'Proposition'));\n\
+      el.hidden = false;\n\
+      this.peekedMatter = id;\n\
+      window.PanelTip?.place?.(btn, el, { gutter: 8, apply: true });\n\
+    },\n\
+    hideMatterPeek() {\n\
+      if (matterPeek && !matterPeek.hidden) matterPeek.hidden = true;\n\
+      this.peekedMatter = '';\n\
     },\n\
 \n\
 \n\
@@ -11258,6 +11371,8 @@ ${ROWS('h')}\n\
     destroy() {\n\
       for (const stop of off.splice(0)) stop?.();\n\
       clearTimeout(copiedT);\n\
+      matterPeek?.remove();\n\
+      matterPeek = null;\n\
     },\n\
  \n\
     get depth() { return window.ListFacets?.DEPTH || 2; },\n\
@@ -11410,8 +11525,16 @@ ${ROWS('h')}\n\
         const m = this.matterIdx.byId.get(value);\n\
         if (!m) return { label: 'No proposition', tip: 'Held edits no proposition covers yet, and documents with nothing held' };\n\
         const n = m.proposition?.n;\n\
-        return { label: (n ? (m.proposition.animal ? m.proposition.animal + ' ' : '') + n + '. ' : '') + (m.title || m.why), why: m.why, drafted: !!m.drafted, matter: m.id, net: this.matterNet(m),\n\
-                 tip: m.title + ' (' + (n ? 'Proposition ' : '') + m.id + ', ' + m.status + ')' };\n\
+        const animal = m.proposition?.animal || '';\n\
+        const animalName = m.proposition?.animal_name || m.animal_name || '';\n\
+        const esc = (t) => window.esc(String(t ?? ''));\n\
+        const mark = animal ? `<span class=\"text-base leading-none text-base-content\" aria-hidden=\"true\">${esc(animal)}</span>` : '';\n\
+        const label = m.title || m.summary || m.why;\n\
+        const summary = m.summary && m.summary !== label ? m.summary : '';\n\
+        const tipBody = summary ? summary + (m.why ? ' · ' + m.why : '') : m.why;\n\
+        const who = (n ? 'Proposition ' + n : m.id) + (animalName ? ' · ' + animalName : '');\n\
+        return { label, mark, markTip: who, animalName, summary, tipBody, why: m.why, drafted: !!m.drafted, matter: m.id, net: this.matterNet(m),\n\
+                 tip: (m.summary || m.title) + ' (' + who + ', ' + m.status + ')' };\n\
       }\n\
       if (key === 'program') return value === window.ListFacets.NONE ? { label: 'No program', tip: 'Watched by no program' } : { label: value, tip: 'Watched by ' + value };\n\
       if (key === 'author') return { label: this.authorLabel(value), mark: this.authorMark(value), tip: 'File contributor: ' + this.authorLabel(value) };\n\
@@ -21367,6 +21490,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const register = () => Alpine.data('heldDoc', function (opts) {\n\
     const o = opts || {};\n\
+    let propPeek = null, propPeekData = null;\n\
     return {\n\
       description: 'One documentation call\\'s document, rendered with its held edits on its text, under a one-line strip with its place in the list, the chips\\' tally, the swipe deck and Approve',\n\
       c: o.call || null,\n\
@@ -21375,6 +21499,7 @@ document.addEventListener('alpine:init', () => {\n\
       armed: false, busy: false, sendErr: '', done: false, _armT: 0,\n\
  \n\
       propHref: '',\n\
+      propPeekOpen: false,\n\
       kindsIn: false,\n\
 \n\
       template: `\n\
@@ -21400,11 +21525,12 @@ document.addEventListener('alpine:init', () => {\n\
               <span class=\"hidden min-w-0 shrink-[3] truncate text-base-content/60 lg:inline\" x-show=\"where.split\" x-text=\"where.before\"></span>\n\
               <span class=\"min-w-0 truncate text-base font-medium\" :class=\"where.split && 'lg:-mx-1.5'\" x-text=\"where.name\"></span>\n\
               <span class=\"hidden min-w-0 shrink-[3] truncate text-base-content/60 lg:inline\" x-text=\"where.after\"></span></span>\n\
-            <a x-show=\"!!c?.proposition\" :href=\"propHref || null\" target=\"_blank\" rel=\"noopener\"\n\
-               class=\"min-w-0 flex-1 basis-24 truncate cursor-pointer hover:text-primary\" :class=\"o.strip?.headed?.() && 'max-sm:flex-none'\" data-title-tip-lead=\"Proposition\" :data-title-tip=\"c?.proposition?.title\" data-held-doc-proposition>\n\
+            <button type=\"button\" x-show=\"!!c?.proposition\" @click.stop=\"peekProposition($event.currentTarget)\"\n\
+                    :aria-expanded=\"propPeekOpen ? 'true' : 'false'\"\n\
+                    class=\"min-w-0 flex-1 basis-24 truncate cursor-pointer text-left hover:text-primary\" :class=\"[o.strip?.headed?.() && 'max-sm:flex-none', propPeekOpen && 'text-primary']\" :data-title-tip-lead=\"c?.proposition ? 'Proposition ' + c.proposition.n + (c.proposition.animal_name ? ' · ' + c.proposition.animal_name : '') : 'Proposition'\" :data-title-tip=\"c?.proposition?.title\" data-held-doc-proposition>\n\
               <span class=\"font-medium tabular-nums\" x-text=\"c?.proposition ? (c.proposition.animal || 'Proposition') + ' ' + c.proposition.n : ''\"></span>\n\
 \n\
-              <span class=\"text-base-content/70\" :class=\"o.strip?.headed?.() && 'max-sm:hidden lg:hidden'\" x-text=\"c?.proposition?.title || ''\"></span></a>\n\
+              <span class=\"text-base-content/70\" :class=\"o.strip?.headed?.() && 'max-sm:hidden lg:hidden'\" x-text=\"c?.proposition?.title || ''\"></span></button>\n\
             <span x-show=\"!!tally\" class=\"min-w-0 truncate text-base-content/60 tabular-nums\" x-text=\"tally\" data-held-doc-tally></span>\n\
             <div class=\"ml-auto flex items-center gap-1\">\n\
               <a x-show=\"!!agent\" :href=\"agent || null\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-sm btn-ghost btn-square max-sm:hidden\" data-held-doc-agent\n\
@@ -21473,7 +21599,110 @@ document.addEventListener('alpine:init', () => {\n\
           .then(() => { this.propHref = window.Matters?.page?.({ id: String(this.c.proposition.n) }) || ''; }, () => {});\n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
       },\n\
-      destroy() { clearTimeout(this._armT); if (this.$refs.doc) window.HeldEdits?.unmark?.(this.$refs.doc); },\n\
+      destroy() { clearTimeout(this._armT); if (this.$refs.doc) window.HeldEdits?.unmark?.(this.$refs.doc); propPeek?.remove(); propPeek = null; },\n\
+      propPeekHtml(m) {\n\
+        const esc = (t) => window.esc(String(t ?? ''));\n\
+        const p = m.proposition || this.c?.proposition || {};\n\
+        const n = p.n || 0;\n\
+        const animal = p.animal || '';\n\
+        const animalName = p.animal_name || m.animal_name || '';\n\
+        const summary = m.summary && m.summary !== (m.title || p.title) ? m.summary : '';\n\
+        const statusCls = { open: 'badge-info badge-soft text-base-content', released: 'badge-success badge-soft text-base-content', dropped: 'badge-ghost' }[m.status] || 'badge-ghost';\n\
+        const d = m.updated ? new Date(String(m.updated)) : null;\n\
+        const when = d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';\n\
+        const flairs = [];\n\
+        const docCount = (m.releases || []).length;\n\
+        if (docCount) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"><i class=\"ph ph-files text-sm\"></i>${docCount} ${docCount === 1 ? 'doc' : 'docs'}</span>`);\n\
+        if (m.needs?.length) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border px-2 py-0.5 text-xs tabular-nums ${m.status === 'open' ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-base-300 bg-base-200/60 text-base-content/80'}\"><i class=\"ph ph-hourglass-medium text-sm\"></i>${m.needs.length} ${m.needs.length === 1 ? 'need' : 'needs'}</span>`);\n\
+        if (m.sessions?.length) flairs.push(`<span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"><i class=\"ph ph-chat-circle text-sm\"></i>${m.sessions.length === 1 ? esc(m.sessions[0]) : m.sessions.length + ' sessions'}</span>`);\n\
+        const pageHref = this.propHref || window.Matters?.page?.({ id: m.id || String(n) }) || '';\n\
+        const tabHref = window.Matters?.standalone?.({ id: m.id || String(n) }) || pageHref;\n\
+        return `<div class=\"px-3 pt-2.5 pb-1.5 flex items-center gap-1.5 text-xs text-base-content/60\">`\n\
+          + (animal ? `<span class=\"text-base leading-none text-base-content\" aria-hidden=\"true\">${esc(animal)}</span>` : '<i class=\"ph ph-target text-sm\"></i>')\n\
+          + `<span class=\"font-semibold text-base-content tabular-nums\">${n ? 'Proposition ' + esc(n) : 'Proposition'}</span>`\n\
+          + (animalName ? `<span class=\"text-base-content/55\">${esc(animalName)}</span>` : '')\n\
+          + (m.status ? `<span class=\"badge badge-sm border ${statusCls}\">${esc(m.status)}</span>` : '')\n\
+          + (when ? `<span class=\"ml-auto tabular-nums\">updated ${esc(when)}</span>` : '')\n\
+          + `</div>`\n\
+          + `<div class=\"px-3 pb-2.5\">`\n\
+          + `<p class=\"text-sm font-semibold leading-snug text-base-content\">${esc(m.title || p.title || '')}</p>`\n\
+          + (summary ? `<p class=\"mt-1 text-xs leading-5 text-base-content/85\" data-prop-peek-summary>${esc(summary)}</p>` : '')\n\
+          + (m.why ? `<p class=\"mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/45\">Backstory</p><p class=\"mt-0.5 text-xs leading-5 text-base-content/80\">${esc(m.why)}</p>` : '')\n\
+          + (flairs.length ? `<div class=\"mt-2 flex flex-wrap items-center gap-1.5\">${flairs.join('')}</div>` : '')\n\
+          + `</div>`\n\
+          + `<div class=\"flex items-center gap-1.5 border-t border-base-200 bg-base-200/40 px-2.5 py-2\">`\n\
+          + (pageHref ? `<a href=\"${esc(pageHref)}\" target=\"_blank\" rel=\"noopener\" data-prop-peek-open class=\"btn btn-primary btn-xs gap-1\"><i class=\"ph-bold ph-arrow-right\"></i>Go to proposition</a>` : '')\n\
+          + (tabHref ? `<a href=\"${esc(tabHref)}\" target=\"_blank\" rel=\"noopener\" data-prop-peek-tab class=\"btn btn-ghost btn-xs border border-base-300 bg-base-100 gap-1\"><i class=\"ph ph-arrow-square-out\"></i>New tab</a>` : '')\n\
+          + `<button type=\"button\" data-prop-peek-copy class=\"btn btn-ghost btn-xs btn-square border border-base-300 bg-base-100 ml-auto\" aria-label=\"Copy reference\" data-title-tip=\"Copy reference\"><i class=\"ph ph-copy text-sm\"></i></button>`\n\
+          + `</div>`;\n\
+      },\n\
+      async peekProposition(btn) {\n\
+        if (this.propPeekOpen) { this.hidePropPeek(); return; }\n\
+        const p = this.c?.proposition;\n\
+        if (!p) return;\n\
+        if (!window.PanelTip && window.gh?.load) await window.gh.load('kits/panel-tip.js').catch(() => {});\n\
+        const fallback = { id: String(p.n), title: p.title, why: this.c?.why || '', status: 'open', releases: [], sessions: this.c?.session ? [this.c.session] : [], proposition: p };\n\
+        let m = fallback;\n\
+        try {\n\
+          if (!window.Matters && window.gh?.load) await window.gh.load('kits/matters.js').catch(() => {});\n\
+          const got = await window.Matters?.one?.(String(p.n));\n\
+          if (got) m = got;\n\
+        } catch (e) { window.__note?.(e, { where: 'alpineComponents/held-doc.js', why: 'The proposition peek shows what the row already holds' }); }\n\
+        propPeekData = m;\n\
+        let el = propPeek;\n\
+        if (!el) {\n\
+          el = propPeek = document.createElement('div');\n\
+          el.setAttribute('role', 'dialog');\n\
+          el.setAttribute('data-held-doc-prop-peek', '');\n\
+          el.className = 'fixed z-[56] w-80 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-lg';\n\
+          el.hidden = true;\n\
+          el.addEventListener('click', (e) => {\n\
+            const openA = e.target.closest?.('[data-prop-peek-open]');\n\
+            if (openA) {\n\
+              const a = window.__app;\n\
+              let href = openA.getAttribute('href');\n\
+              if (typeof location !== 'undefined' && location.search) {\n\
+                const q = new URLSearchParams(location.search);\n\
+                if (q.get('view') === 'props') {\n\
+                  q.set('floor', 'matters');\n\
+                  q.set('floor.matter', String(propPeekData?.id || p.n));\n\
+                  href = (location.origin || '') + location.pathname + '?' + q.toString();\n\
+                }\n\
+              }\n\
+              if (a?.linkRoute && a.openLinkRoute && href && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {\n\
+                let r = null;\n\
+                try { r = a.linkRoute(href, 'drop'); } catch {}\n\
+                if (r && r.kind === 'app' && r.here) { e.preventDefault(); a.openLinkRoute(r); }\n\
+              }\n\
+              this.hidePropPeek();\n\
+              return;\n\
+            }\n\
+            if (e.target.closest?.('[data-prop-peek-tab]')) { this.hidePropPeek(); return; }\n\
+            const copyBtn = e.target.closest?.('[data-prop-peek-copy]');\n\
+            if (copyBtn) {\n\
+              e.preventDefault();\n\
+              const mm = propPeekData || fallback;\n\
+              const pageHref = this.propHref || window.Matters?.page?.({ id: mm.id || String(p.n) }) || '';\n\
+              const text = [(p.n ? 'Proposition ' + p.n + ': ' : '') + (mm.title || p.title || ''), pageHref].filter(Boolean).join('\\n');\n\
+              Promise.resolve(window.copy?.text?.(text)).then((ok) => {\n\
+                const ic = copyBtn.querySelector('i');\n\
+                if (ok && ic) { ic.className = 'ph ph-check text-success text-sm'; setTimeout(() => { if (ic.isConnected) ic.className = 'ph ph-copy text-sm'; }, 1600); }\n\
+              });\n\
+            }\n\
+          });\n\
+          document.body.appendChild(el);\n\
+          window.PanelTip?.wire(el, { onClose: () => this.hidePropPeek(), except: ['[data-held-doc-proposition]'], stale: 'geometry', label: 'proposition peek' });\n\
+        }\n\
+        el.innerHTML = this.propPeekHtml(m);\n\
+        el.setAttribute('aria-label', p.n ? 'Proposition ' + p.n : 'Proposition');\n\
+        el.hidden = false;\n\
+        this.propPeekOpen = true;\n\
+        window.PanelTip?.place?.(btn, el, { gutter: 8, apply: true });\n\
+      },\n\
+      hidePropPeek() {\n\
+        if (propPeek && !propPeek.hidden) propPeek.hidden = true;\n\
+        this.propPeekOpen = false;\n\
+      },\n\
 \n\
 \n\
 \n\
@@ -23618,16 +23847,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
-\n\
  \n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -23636,11 +23859,25 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
+\n\
+\n\
+\n\
+ \n\
  \n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
  \n\
  });\n\
       window.ViewDeclarations?.declare?.('inquiries', { item: () => this.onScreen(), refresh: [{\n\
@@ -24749,7 +24986,7 @@ document.addEventListener('alpine:init', function () {\n\
   const qBadges = (x) => `<template x-for=\"n in qRefs(${x}.qs)\" :key=\"n\"><button type=\"button\" class=\"badge badge-sm cursor-pointer border font-mono\" :class=\"qstate(n).pill\" @click=\"pick(n)\" x-text=\"'Q' + n\"></button></template>`;\n\
  \n\
   const datesHtml = (cls, attrs = '') => `<span class=\"${cls} items-center gap-1.5 font-mono text-xs tabular-nums\"${attrs} :data-title-tip=\"'Opened ' + rec.front.opened + (rec.front.closed ? ', ' + rec.status + ' ' + rec.front.closed : lastDay() ? ', latest action ' + lastDay() : '')\">\n\
-  <i class=\"ph ph-calendar-blank text-sm\"></i><span data-prop=\"opened\" x-text=\"shortDate(rec.front.opened)\"></span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" class=\"text-base-content/50\">&rarr;</span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" x-text=\"shortDate(lastDay())\"></span></span>`;\n\
+  <i class=\"ph ph-calendar-blank text-sm\"></i><span data-prop=\"opened\" x-text=\"shortDate(rec.front.opened)\"></span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" class=\"text-base-content/50\">&rarr;</span><span x-show=\"lastDay() && lastDay() !== rec.front.opened\" data-prop=\"latest\" x-text=\"shortDate(lastDay())\"></span></span>`;\n\
  \n\
   const PARTS = `\n\
             <template x-for=\"p in parts()\" :key=\"p.key\">\n\
@@ -24762,7 +24999,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
   const PART_ICONS = `\n\
             <template x-for=\"p in iconParts()\" :key=\"p.key\">\n\
-              <button type=\"button\" :data-row=\"p.key\" @click=\"part === p.key ? closePart() : openPart(p.key, $el)\" :aria-label=\"p.label\" :aria-expanded=\"part === p.key\" :data-title-tip=\"part ? null : p.label\"\n\
+              <button type=\"button\" :data-row=\"p.key\" :data-prop=\"p.prop\" @click=\"part === p.key ? closePart() : openPart(p.key, $el)\" :aria-label=\"p.label\" :aria-expanded=\"part === p.key\" :data-title-tip=\"part ? null : p.label\"\n\
                       class=\"inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-field px-2 hover:text-primary @max-3xl:h-11 @max-3xl:px-2.5\"\n\
                       :class=\"part === p.key ? 'bg-primary/10 text-primary' : 'text-base-content/70'\">\n\
                 <i class=\"ph text-xl\" :class=\"p.icon\"></i>\n\
@@ -26055,15 +26292,15 @@ document.addEventListener('alpine:init', function () {\n\
       const r = this.rec, calls = this.callList().length;\n\
       return [\n\
         { key: 'goal', label: 'Goal', icon: 'ph-target', n: '', on: r.goal || r.intro || r.standing },\n\
-        { key: 'prior', label: 'Prior discussion', icon: 'ph-quotes', n: '', on: r.prior },\n\
-        { key: 'other', label: 'More background', icon: 'ph-article', n: r.other?.length, on: r.other?.length },\n\
+        { key: 'prior', prop: 'prior', label: 'Prior discussion', icon: 'ph-quotes', n: '', on: r.prior },\n\
+        { key: 'other', prop: 'background', label: 'More background', icon: 'ph-article', n: r.other?.length, on: r.other?.length },\n\
         { key: 'positions', label: 'Positions', icon: 'ph-chat-centered-text', n: r.positions.length, on: r.positions.length },\n\
-        { key: 'whole', label: 'General', icon: 'ph-chats', n: this.unplaced().length, on: this.unplaced().length },\n\
-        { key: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
-        { key: 'landing', label: 'Landing', icon: 'ph-git-merge', n: r.landing.length, on: r.landing.length },\n\
-        { key: 'related', label: 'Related', icon: 'ph-files', n: r.related.length, on: r.related.length },\n\
-        { key: 'research', label: 'Research', icon: 'ph-flask', n: this.studies().length, on: this.studies().length },\n\
-        { key: 'backlinks', label: 'Linked from', icon: 'ph-arrow-elbow-down-left', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
+        { key: 'whole', prop: 'general', label: 'General', icon: 'ph-chats', n: this.unplaced().length, on: this.unplaced().length },\n\
+        { key: 'decisions', prop: 'decisions', label: 'Decisions', icon: 'ph-gavel', n: r.decisions.length + calls, on: r.decisions.length + calls },\n\
+        { key: 'landing', prop: 'landing', label: 'Landing', icon: 'ph-git-merge', n: r.landing.length, on: r.landing.length },\n\
+        { key: 'related', prop: 'related', label: 'Related', icon: 'ph-files', n: r.related.length, on: r.related.length },\n\
+        { key: 'research', prop: 'research', label: 'Research', icon: 'ph-flask', n: this.studies().length, on: this.studies().length },\n\
+        { key: 'backlinks', prop: 'backlinks', label: 'Linked from', icon: 'ph-arrow-elbow-down-left', n: this.backlinks?.length || 0, on: this.backlinks?.length || this.backlinksErr },\n\
       ].filter((p) => p.on);\n\
     },\n\
     partOf(key) { return this.parts().find((p) => p.key === key); },\n\
@@ -36352,12 +36589,14 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
 \n\
       reach: [\n\
         { k: 'reach', n: 'Routes', i: 'ph-share-network' },\n\
+        { k: 'programs', n: 'Programs', i: 'ph-columns', directory: true },\n\
  \n\
 \n\
 \n\
 \n\
         { k: 'estate', n: 'Repos', i: 'ph-cards' },\n\
         { k: 'projects', n: 'Projects', i: 'ph-folders' },\n\
+        { k: 'personas', n: 'Personas', i: 'ph-users-three', directory: true },\n\
         { k: 'outposts', n: 'Outposts', i: 'ph-flag-pennant', m: 'outposts' },\n\
       ],\n\
       research: [\n\
@@ -36454,6 +36693,11 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
       { k: 'classes', n: 'Classes', i: 'ph-tree-view' },\n\
     ],\n\
   };\n\
+ \n\
+ \n\
+  const estateNavigation = MAP_STRIP.SUBVIEWS.reach;\n\
+  const directoryTab = k => estateNavigation.some(v => v.directory && v.k === k);\n\
+  MAP_STRIP.SUBVIEWS.reach = estateNavigation.filter(v => !v.directory);\n\
   const DOCS_KEYS = MAP_STRIP.DOCS.map(d => d.k);\n\
  \n\
   MAP_STRIP.SUBVIEW_PARENT = Object.fromEntries(Object.entries(MAP_STRIP.SUBVIEWS)\n\
@@ -36530,6 +36774,80 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
     for (const m of more) Object.defineProperties(map, Object.getOwnPropertyDescriptors(m));\n\
     return map;\n\
   };\n\
+ \n\
+\n\
+  function navigation() {\n\
+    return {\n\
+ \n\
+ \n\
+      TABS: MAP_STRIP.TABS,\n\
+      SUBVIEWS: MAP_STRIP.SUBVIEWS,\n\
+      SUBVIEW_PARENT: MAP_STRIP.SUBVIEW_PARENT,\n\
+      WITHIN: MAP_STRIP.WITHIN,\n\
+      DOCS: MAP_STRIP.DOCS,\n\
+      get subviewKey(){ return this.WITHIN.find(w => w.k === this.mapTab)?.host || this.mapTab; },\n\
+      get displayTab(){ return directoryTab(this.mapTab) ? 'reach' : this.SUBVIEW_PARENT[this.mapTab] || this.mapTab; },\n\
+      get subviews(){ return this.displayTab === 'reach' ? estateNavigation : this.SUBVIEWS[this.displayTab] || []; },\n\
+\n\
+ \n\
+      revealTab(el){\n\
+        const strip = el?.closest('.scroll-strip') || el?.parentElement;\n\
+        if (!strip) return;\n\
+        const a = el.getBoundingClientRect(), b = strip.getBoundingClientRect();\n\
+\n\
+\n\
+        if (!b.width && window.ResizeObserver) return void new ResizeObserver((_, shown) => {\n\
+          if (!strip.clientWidth) return;\n\
+          shown.disconnect();\n\
+          if ((el.getAttribute('aria-selected') ?? el.getAttribute('aria-pressed')) === 'true') this.revealTab(el);\n\
+        }).observe(strip);\n\
+        if (a.left < b.left) strip.scrollLeft += a.left - b.left - 8;\n\
+        else if (a.right > b.right) strip.scrollLeft += a.right - b.right + 8;\n\
+      },\n\
+      markStyle(src){ return src ? { '--mark': 'url(\"' + src + '\")' } : {}; },\n\
+\n\
+ \n\
+      mapMark(key){ return window.__app?.hubMarkSrc?.('docs/favicons/map/' + key + '.svg') || ''; },\n\
+    };\n\
+  }\n\
+  const mapStickNav = mapStick + ' max-lg:top-0 max-lg:z-30 max-lg:pt-2 max-lg:-mt-2';\n\
+  const navTemplate = `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      <div x-show=\"!host\" class=\"${mapStickNav}\" data-map-sticky=\"nav\">\n\
+      <div class=\"${mapPillStrip} items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 mb-2 w-fit\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
+\n\
+        <template x-for=\"t in TABS\" :key=\"t.k\">\n\
+          <button role=\"tab\" @click=\"setTab(t.k)\"\n\
+                  :aria-selected=\"displayTab === t.k\"\n\
+                  x-effect=\"displayTab === t.k && $nextTick(() => revealTab($el))\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
+                  :class=\"displayTab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <span x-show=\"mapMark(t.m || t.k)\" class=\"max-sm:hidden inline-block size-[1.125rem] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
+                  :style=\"markStyle(mapMark(t.m || t.k))\" aria-hidden=\"true\"></span>\n\
+            <i aria-hidden=\"true\" x-show=\"!mapMark(t.m || t.k)\" class=\"ph text-lg max-sm:hidden\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
+        </template>\n\
+      </div>\n\
+      <template x-if=\"subviews.length > 1\">\n\
+        <div class=\"${mapPillStrip} items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 mb-2 w-fit\"\n\
+             role=\"tablist\" :aria-label=\"displayTab + ' views'\" data-slot=\"frame:subtabs\">\n\
+          <template x-for=\"s in subviews\" :key=\"s.k\">\n\
+            <button role=\"tab\" @click=\"setTab(s.k)\" :aria-selected=\"subviewKey === s.k\"\n\
+                    x-effect=\"subviewKey === s.k && $nextTick(() => revealTab($el))\"\n\
+                    class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                    :class=\"subviewKey === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
+              <span x-show=\"s.m && mapMark(s.m)\" class=\"inline-block size-4 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
+                    :style=\"markStyle(s.m && mapMark(s.m))\" aria-hidden=\"true\"></span>\n\
+              <i aria-hidden=\"true\" x-show=\"!(s.m && mapMark(s.m))\" class=\"ph text-base\" :class=\"s.i\"></i><span x-text=\"s.n\"></span></button>\n\
+          </template>\n\
+        </div>\n\
+      </template>\n\
+      </div>`;\n\
+\n\
 \n\
  \n\
  \n\
@@ -36551,6 +36869,11 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
  \n\
 \n\
   Alpine.data('map', function(opts = {}) {\n\
+    if (opts.directory) return mix({\n\
+      host: '', mapTab: opts.directory, template: navTemplate,\n\
+      init(){ window.mountTemplate(this); },\n\
+      setTab(tab){ if (tab !== this.mapTab) window.__app.goMap(tab); },\n\
+    }, navigation());\n\
  \n\
 \n\
     const parts = new Map(), opening = new Map(), seated = new Map();\n\
@@ -36559,7 +36882,6 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
  \n\
 \n\
     const reading = new Map(), runs = new Map(), picks = new Map(), opened = new Set(), strips = new Map(), early = new Map(), fits = new Map(), tips = new Map(), decks = new Map();\n\
-    const mapStickNav = mapStick + ' max-lg:top-0 max-lg:z-30 max-lg:pt-2 max-lg:-mt-2';\n\
  \n\
  \n\
     const FIG_INDENT = ['pl-1', 'pl-5', 'pl-9', 'pl-13', 'pl-17', 'pl-21'];\n\
@@ -36571,43 +36893,7 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
 \n\
       template: `\n\
         <div class=\"w-full\" data-map-layout>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div x-show=\"!host\" class=\"${mapStickNav}\" data-map-sticky=\"nav\">\n\
-          <div class=\"${mapPillStrip} items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 mb-2 w-fit\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
-\n\
-            <template x-for=\"t in TABS\" :key=\"t.k\">\n\
-              <button role=\"tab\" @click=\"setTab(t.k)\"\n\
-                      :aria-selected=\"displayTab === t.k\"\n\
-                      x-effect=\"displayTab === t.k && $nextTick(() => revealTab($el))\"\n\
-                      class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"displayTab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <span x-show=\"mapMark(t.m || t.k)\" class=\"max-sm:hidden inline-block size-[1.125rem] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
-                      :style=\"markStyle(mapMark(t.m || t.k))\" aria-hidden=\"true\"></span>\n\
-                <i x-show=\"!mapMark(t.m || t.k)\" class=\"ph text-lg max-sm:hidden\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
-            </template>\n\
-          </div>\n\
-          <template x-if=\"subviews.length > 1\">\n\
-            <div class=\"${mapPillStrip} items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 mb-2 w-fit\"\n\
-                 role=\"tablist\" :aria-label=\"displayTab + ' views'\" data-slot=\"frame:subtabs\">\n\
-              <template x-for=\"s in subviews\" :key=\"s.k\">\n\
-                <button role=\"tab\" @click=\"setTab(s.k)\" :aria-selected=\"subviewKey === s.k\"\n\
-                        x-effect=\"subviewKey === s.k && $nextTick(() => revealTab($el))\"\n\
-                        class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                        :class=\"subviewKey === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
-                  <span x-show=\"s.m && mapMark(s.m)\" class=\"inline-block size-4 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
-                        :style=\"markStyle(s.m && mapMark(s.m))\" aria-hidden=\"true\"></span>\n\
-                  <i x-show=\"!(s.m && mapMark(s.m))\" class=\"ph text-base\" :class=\"s.i\"></i><span x-text=\"s.n\"></span></button>\n\
-              </template>\n\
-            </div>\n\
-          </template>\n\
-          </div>\n\
+          ${navTemplate}\n\
 \n\
           <p x-show=\"tabLeftOut\" class=\"mb-2 text-base text-error break-words\" role=\"status\" data-map-left-out x-text=\"tabLeftOut\"></p>\n\
           <section x-show=\"mapTab==='connections' || mapTab==='links' || mapTab==='coverage'\">\n\
@@ -36714,18 +37000,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       propsReg: null,\n\
       propsLoading: false,\n\
       propsErr: '',\n\
- \n\
- \n\
-      TABS: MAP_STRIP.TABS,\n\
-      SUBVIEWS: MAP_STRIP.SUBVIEWS,\n\
-      SUBVIEW_PARENT: MAP_STRIP.SUBVIEW_PARENT,\n\
-      WITHIN: MAP_STRIP.WITHIN,\n\
-      DOCS: MAP_STRIP.DOCS,\n\
-      get subviewKey(){ return this.WITHIN.find(w => w.k === this.mapTab)?.host || this.mapTab; },\n\
-      get displayTab(){ return this.SUBVIEW_PARENT[this.mapTab] || this.mapTab; },\n\
       drawsTab(k){ return this.TABS.some(t => t.k === k) || Object.values(this.SUBVIEWS).some(list => list.some(v => v.k === k))\n\
         || this.WITHIN.some(w => w.k === k) || DOCS_KEYS.includes(k); },\n\
-      get subviews(){ return this.SUBVIEWS[this.displayTab] || []; },\n\
       _overviewTop: null,\n\
  \n\
 \n\
@@ -37099,24 +37375,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       },\n\
 \n\
 \n\
- \n\
-      revealTab(el){\n\
-        const strip = el?.closest('.scroll-strip') || el?.parentElement;\n\
-        if (!strip) return;\n\
-        const a = el.getBoundingClientRect(), b = strip.getBoundingClientRect();\n\
-\n\
-\n\
-        if (!b.width && window.ResizeObserver) return void new ResizeObserver((_, shown) => {\n\
-          if (!strip.clientWidth) return;\n\
-          shown.disconnect();\n\
-          if ((el.getAttribute('aria-selected') ?? el.getAttribute('aria-pressed')) === 'true') this.revealTab(el);\n\
-        }).observe(strip);\n\
-        if (a.left < b.left) strip.scrollLeft += a.left - b.left - 8;\n\
-        else if (a.right > b.right) strip.scrollLeft += a.right - b.right + 8;\n\
-      },\n\
-\n\
       setTab(tab){\n\
         if (tab === this.mapTab) return;\n\
+        if (directoryTab(tab)) return window.__app.goMap(tab);\n\
 \n\
 \n\
         if (tab === 'docs') return window.__app?.goDocs?.('documents');\n\
@@ -37683,10 +37944,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
       repoMark(repo){ return window.__app?.repoMarkSrc?.(repo) || ''; },\n\
-      markStyle(src){ return src ? { '--mark': 'url(\"' + src + '\")' } : {}; },\n\
-\n\
- \n\
-      mapMark(key){ return window.__app?.hubMarkSrc?.('docs/favicons/map/' + key + '.svg') || ''; },\n\
 \n\
 \n\
       hubAppHref(path, label){\n\
@@ -37962,7 +38219,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         window.__app?.routeFromUrl?.(p);\n\
       },\n\
 \n\
-    }, window.MapDeck.members(), window.MapPatterns.members());\n\
+    }, navigation(), window.MapDeck.members(), window.MapPatterns.members());\n\
   });\n\
 });\n\
 ",
@@ -39892,32 +40149,33 @@ document.addEventListener('alpine:init', function() {\n\
           <template x-if=\"!hasToken()\"><p class=\"p-6 text-base text-base-content/60\">Save a GitHub token to read the personas: they are in a private repository.</p></template>\n\
           <template x-if=\"hasToken() && !name\">\n\
             <section class=\"flex h-full min-h-0 flex-col\" data-at=\"personas-list\">\n\
-              <header class=\"flex shrink-0 items-center gap-3 px-4 py-2\" data-part=\"title\">\n\
-                <h1 class=\"text-xl font-bold\">Personas</h1>\n\
-                <span class=\"text-base-content/60 tabular-nums\" x-show=\"groups.length\" x-text=\"all.length\"></span>\n\
-                <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-sm btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-lg\"></i></button>\n\
-              </header>\n\
               <p x-show=\"err\" class=\"px-4 text-base text-error break-words\" x-text=\"err\"></p>\n\
               <p x-show=\"left\" class=\"px-4 text-base text-error break-words\" x-text=\"left\"></p>\n\
               <p x-show=\"loading && !groups.length\" class=\"px-4 text-base text-base-content/60\">Loading…</p>\n\
-              <div x-show=\"groups.length\" class=\"${mapPillStrip} shrink-0 items-center gap-1.5 px-4 pb-2\" role=\"group\" aria-label=\"Kind of persona\" data-at=\"personas-groups\" data-slot=\"frame:count-chips\">\n\
-                <template x-for=\"g in [{ key: '', label: 'All', rows: all }, ...groups]\" :key=\"g.key\">\n\
-                  <button type=\"button\" @click=\"setGroup(g.key)\" class=\"${mapChip}\" :class=\"group === g.key ? '${mapChipOn}' : '${mapChipOff}'\" :aria-pressed=\"String(group === g.key)\" :data-persona-filter=\"g.key\"><i x-show=\"g.icon\" class=\"ph text-base\" :class=\"g.icon\" aria-hidden=\"true\"></i><span x-text=\"g.label\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"g.rows.length\"></span></button>\n\
+            <div class=\"flex shrink-0 items-center gap-1 px-4 pb-2\">\n\
+              <h1 class=\"sr-only\">Personas</h1>\n\
+              <div x-show=\"groups.length\" class=\"${mapPillStrip} min-w-0 items-center gap-1.5\" role=\"group\" aria-label=\"Kind of persona\" data-at=\"personas-groups\" data-slot=\"frame:count-chips\">\n\
+                <template x-for=\"g in filters\" :key=\"g.key\">\n\
+                  <button type=\"button\" @click=\"setGroup(g.key)\" class=\"${mapChip}\" :class=\"group === g.key ? '${mapChipOn}' : '${mapChipOff}'\"\n\
+                          x-effect=\"if (group === g.key && !name) $nextTick(() => reveal($el))\"\n\
+                          :aria-pressed=\"String(group === g.key)\" :data-persona-filter=\"g.key\"><i x-show=\"g.icon\" class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"tabular-nums opacity-70\" x-text=\"g.rows.length\"></span></button>\n\
                 </template>\n\
               </div>\n\
+              <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-xs btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-base\"></i></button>\n\
+            </div>\n\
               <div x-ref=\"root\" x-init=\"$nextTick(() => attach())\" x-show=\"groups.length\" data-pattern=\"linked-swiper\">\n\
                 <div x-ref=\"list\" role=\"listbox\" aria-label=\"Personas\" data-part=\"list\">\n\
                   <template x-for=\"g in shown\" :key=\"g.key\">\n\
                     <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
-                      <h2 x-show=\"!group\" class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
+                      <h2 x-show=\"!group\" class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.key === 'agents' && all.some(p => p.member && p.agent) ? 'Other subagents' : g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
                       <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
                         <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\" data-props=\"row\"\n\
                              class=\"flex cursor-pointer items-start gap-3 border-b border-base-200 px-4 py-2 hover:bg-base-200/60 aria-selected:bg-primary/10\">\n\
                           <span x-show=\"p.emoji\" data-prop=\"glyph\" class=\"w-7 shrink-0 text-center text-xl leading-6\" x-text=\"p.emoji\"></span>\n\
                           <img x-show=\"p.icon\" data-prop=\"glyph\" :src=\"p.icon\" alt=\"\" class=\"size-6 shrink-0\">\n\
                           <span class=\"min-w-0 flex-1\">\n\
-                            <span class=\"flex items-baseline gap-x-2\"><span class=\"shrink-0 text-base font-medium\" data-prop=\"label\" x-text=\"p.label\"></span><span class=\"truncate text-sm text-base-content/60\" data-prop=\"group\" x-text=\"p.under\"></span></span>\n\
-                            <span class=\"block truncate text-sm text-base-content/70\" data-prop=\"line\" x-text=\"p.line\"></span>\n\
+                            <span class=\"flex items-baseline gap-x-2\"><span class=\"shrink-0 text-base font-medium\" data-prop=\"label\" x-text=\"p.label\"></span><span class=\"truncate text-sm text-base-content/60\" data-prop=\"group\" x-text=\"group === 'agents' ? p.agent?.team : p.under\"></span></span>\n\
+                            <span class=\"block truncate text-sm text-base-content/70\" data-prop=\"line\" x-text=\"group === 'agents' ? p.agent?.role : p.line\"></span>\n\
                           </span>\n\
                         </div>\n\
                       </template>\n\
@@ -39951,30 +40209,18 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
- \n\
 \n\
  \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
  \n\
  \n\
  \n\
@@ -39983,9 +40229,22 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
  \n\
  });\n\
         window.ViewDeclarations?.declare?.('personas', { item: () => this.onScreen(), refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
@@ -40006,10 +40265,22 @@ document.addEventListener('alpine:init', function() {\n\
         const p = this.rowOf(this.name || this.item), at = this.$root.querySelector(`[data-persona=\"${p?.name}\"] [data-persona-at]`)?.dataset.personaAt;\n\
         return p && { kind: p.kind, fill: { name: p.name, ...(at ? { path: at } : {}) }, has: { motto: !!p.motto } };\n\
       },\n\
-      rowOf(name) { return this.all.find(p => p.name === name) || null; },\n\
+      rowOf(name) { return this.all.find(p => p.name === name) || this.all.find(p => p.agent?.id.split(':').pop() === name) || null; },\n\
 \n\
       get group() { const k = window.__app?.personaGroup || ''; return this.groups.some(g => g.key === k) ? k : ''; },\n\
-      get shown() { return this.group ? this.groups.filter(g => g.key === this.group) : this.groups; },\n\
+ \n\
+\n\
+      get filters() {\n\
+        return [{ key: '', label: 'All', rows: this.all }, ...this.groups.map(g => g.key !== 'agents' ? g\n\
+          : { ...g, rows: this.all.filter(p => p.agent).sort((a, b) => a.label.localeCompare(b.label)) })];\n\
+      },\n\
+      get shown() { return this.group ? this.filters.filter(g => g.key === this.group) : this.groups.filter(g => g.rows.length); },\n\
+      reveal(button) {\n\
+        const strip = button.parentElement;\n\
+        if (!strip?.clientWidth) return;\n\
+        const r = button.getBoundingClientRect(), box = strip.getBoundingClientRect();\n\
+        if (r.left < box.left || r.right > box.right) strip.scrollLeft += r.left - box.left - (box.width - r.width) / 2;\n\
+      },\n\
       get rows() { return this.shown.flatMap(g => g.rows); },\n\
       setGroup(key) { window.__app?.setPersonaGroup?.(key); },\n\
       get item() { return this.rows.find(p => p.name === window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
@@ -40037,7 +40308,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!root?.isConnected) return;\n\
         swiper = window.linkedSwiper.attach({\n\
           root, list, detail: card, key: 'persona-row', noun: 'persona', dragSplitter: 'personas-list', slim: true,\n\
-          listMax: 'max-h-[min(42dvh,26rem)]', innerClass: 'h-full w-full min-w-0', slidePad: '', slideScroll: false, preload: 0,\n\
+          listMax: 'max-h-[min(30dvh,14rem)]', innerClass: 'h-full w-full min-w-0', slidePad: '', slideScroll: false, preload: 0,\n\
           ids: () => this.rows.map(p => p.name), sel: () => this.item,\n\
           head: ({ i, n, tight }) => this.headHtml(this.rows[i], i, n, tight),\n\
           body: (name, el) => {\n\
@@ -40053,13 +40324,17 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       onOpen(ev) {\n\
         const a = ev.target.closest('[data-persona-open]');\n\
-        if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;\n\
-        ev.preventDefault(); window.__app?.goPersona?.(a.dataset.personaOpen);\n\
+        if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;\n\
+        const name = a.dataset.personaOpen;\n\
+        const card = [...this.$refs.card.querySelectorAll('[data-persona]')].find(el => el.dataset.persona === name);\n\
+        const active = card?.querySelector('[data-persona-tab][aria-selected=\"true\"]');\n\
+        ev.preventDefault(); window.__app?.goPersona?.(name, active?.dataset.personaTab || a.dataset.openTab || '');\n\
       },\n\
       headHtml(p, i, n, tight) {\n\
         if (!p) return '';\n\
         const mark = p.emoji ? `<span class=\"mr-2 flex-none text-lg\" data-prop=\"glyph\">${esc(p.emoji)}</span>` : p.icon ? `<img src=\"${esc(p.icon)}\" alt=\"\" class=\"mr-2 size-5 flex-none\" data-prop=\"glyph\">` : '';\n\
-        const open = `<a href=\"${esc(window.RepoAddress.app({ view: 'personas', persona: p.name }))}\" data-persona-open=\"${esc(p.name)}\" class=\"btn btn-ghost btn-sm btn-square -my-1 flex-none\" aria-label=\"Open as a page\" data-title-tip=\"Open as a page\"><i class=\"ph ph-arrows-out-simple text-lg\"></i></a>`;\n\
+        const tab = this.group === 'agents' && p.member ? 'agent' : '';\n\
+        const open = `<a href=\"${esc(window.RepoAddress.app({ view: 'personas', persona: p.name, ...(tab && { tab }) }))}\" data-open-tab=\"${tab}\" data-persona-open=\"${esc(p.name)}\" class=\"btn btn-ghost btn-sm btn-square -my-1 flex-none\" aria-label=\"Open as a page\" data-title-tip=\"Open as a page\"><i class=\"ph ph-arrows-out-simple text-lg\"></i></a>`;\n\
         return mark + window.linkedSwiper.head({ title: p.label }, i, n, 'persona', { tight, slim: true, beside: open, prop: 'label' });\n\
       },\n\
     };\n\
@@ -40069,7 +40344,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   Alpine.data('personaPage', function(view, fixed = '') {\n\
     return {\n\
-      view, fixed, at: '', err: '', shown: '',\n\
+      view, fixed, at: '', err: '', shown: '', summon: '',\n\
       template: `\n\
         <section class=\"flex h-full min-h-0 flex-col\" data-at=\"persona-page\" :data-persona=\"name\" :data-props=\"fixed ? null : 'detail'\">\n\
           <header class=\"shrink-0 px-4\" :class=\"fixed ? 'pt-1' : 'sm:px-6 pt-3'\">\n\
@@ -40088,7 +40363,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </template>\n\
               </div>\n\
             </div>\n\
-            <div x-show=\"p?.member\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
+            <div x-show=\"p?.member && !agent\" class=\"flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-base-content/70\" data-at=\"persona-facts\">\n\
               <span x-show=\"p?.motto\" class=\"italic\" data-prop=\"motto\" x-text=\"p?.motto\"></span>\n\
               <span x-show=\"p?.figure\" data-prop=\"figure\" x-text=\"p?.figure\"></span>\n\
               <template x-for=\"g in p?.programs || []\" :key=\"g.name\">\n\
@@ -40096,6 +40371,17 @@ document.addEventListener('alpine:init', function() {\n\
               </template>\n\
               <a x-show=\"p?.session\" :href=\"p?.session ? window.RepoAddress.session(p.session) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 py-1 text-primary\" data-persona-session data-prop=\"session\"><i class=\"ph ph-chat-circle\"></i>Session</a>\n\
             </div>\n\
+            <template x-if=\"agent\">\n\
+              <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-1 text-sm text-base-content/75\" data-persona-agent data-prop=\"agent-facts\" @click=\"followAgent($event)\">\n\
+              <p x-show=\"!fixed\" class=\"w-full text-base\" x-text=\"agent?.role\"></p>\n\
+                <button x-show=\"agentProgram\" type=\"button\" class=\"inline-flex items-center gap-1 text-primary hover:underline\" @click=\"openProgram(agentProgram.name)\">\n\
+                  <span x-text=\"agentProgram?.emoji\"></span><span x-text=\"agentProgram?.label\"></span>\n\
+                </button>\n\
+                <span class=\"contents\" x-html=\"agentFacts\"></span>\n\
+                <a :href=\"agentHref\" class=\"inline-flex items-center gap-1 text-primary hover:underline\" data-show-agent><i class=\"ph ph-wrench\" aria-hidden=\"true\"></i>Harness</a>\n\
+              <div x-show=\"!fixed && summon\" class=\"w-full\" x-html=\"summon\"></div>\n\
+              </div>\n\
+            </template>\n\
           </header>\n\
           <p x-show=\"err || view.err\" class=\"px-4 sm:px-6 pt-3 text-base text-error break-words\" x-text=\"err || view.err\"></p>\n\
           <p x-show=\"view.loading && !p\" class=\"px-4 sm:px-6 pt-3 text-base text-base-content/60\">Loading…</p>\n\
@@ -40117,12 +40403,29 @@ document.addEventListener('alpine:init', function() {\n\
       get name() { return this.fixed || this.view.name; },\n\
       get p() { return this.view.rowOf(this.name); },\n\
       get tabs() { return this.p?.tabs || []; },\n\
-      get tab() { const asked = this.fixed ? this.at : window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
+      get tab() { const asked = this.fixed ? this.at || (this.view.group === 'agents' ? 'agent' : '') : window.__app?.personaTab || ''; return this.tabs.some(t => t.k === asked) ? asked : this.tabs[0]?.k || ''; },\n\
       get doc() { return this.tabs.find(t => t.k === this.tab)?.at || ''; },\n\
+      get agent() { return this.tab === 'agent' || this.p?.kind === 'agent' ? this.p?.agent : null; },\n\
+      get agentProgram() {\n\
+        return this.agent && window.__app?.sidebarPrograms?.find(p => window.RepoAddress.watching(p.watches, 'mehrlander/web-tools', this.agent.path));\n\
+      },\n\
+      get agentHref() { return this.agent && window.RepoAddress.app({ view: 'map', tab: 'agents', agent: this.agent.id }); },\n\
+      get agentFacts() {\n\
+        return this.agent && window.MapUi.agentFacts({ agent: this.agent, model: this.agent.model }, (name) =>\n\
+          `<a href=\"${esc(window.RepoAddress.app({ view: 'context', tab: 'skills', skill: name }))}\" data-persona-skill=\"${esc(name)}\" class=\"inline-flex items-center gap-1 text-primary hover:underline\"><i class=\"ph ph-sparkle\" aria-hidden=\"true\"></i>${esc(name)}</a>`);\n\
+      },\n\
+      followAgent(ev) {\n\
+        const a = ev.target.closest('a');\n\
+        if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;\n\
+        ev.preventDefault();\n\
+        if (a.dataset.personaSkill) window.__app.goMapItem('skills', a.dataset.personaSkill);\n\
+        else window.__app.goMapItem('agents', this.agent.id);\n\
+      },\n\
       setTab(k) { if (this.fixed) this.at = k; else window.__app?.goPersona?.(this.name, k); },\n\
       back() {\n\
-        if (!this.view.rows.some(r => r.name === this.name)) window.__app?.setPersonaGroup?.('');\n\
-        window.__app?.goPersonas?.(this.name);\n\
+        const name = this.p?.name || this.name;\n\
+        if (!this.view.rows.some(r => r.name === name)) window.__app?.setPersonaGroup?.('');\n\
+        window.__app?.goPersonas?.(name);\n\
       },\n\
       openProgram(name) { window.__app?.goProgram?.(name); },\n\
 \n\
@@ -40130,7 +40433,7 @@ document.addEventListener('alpine:init', function() {\n\
       mountDoc(at) {\n\
         const box = this.$refs.doc;\n\
         if (!box || this.shown === at && box.firstChild) return;\n\
-        this.shown = at; box.replaceChildren();\n\
+        this.shown = at; this.summon = ''; box.replaceChildren();\n\
         if (at) window.Alpine.nextTick(() => { if (this.shown === at) this.tab === 'memory' ? this.mountMemory(at, box) : this.mountFile(at, box); });\n\
       },\n\
 \n\
@@ -40163,7 +40466,12 @@ document.addEventListener('alpine:init', function() {\n\
         return window.__job('Personas: a file', { cause: 'tap' }, async () => {\n\
           try {\n\
             const { text } = await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path);\n\
-            if (el.isConnected) await el.__viewer?.show(path, text, { repo, ref: 'main' });\n\
+            if (!el.isConnected) return;\n\
+            if (!this.fixed && this.agent && at === this.doc) {\n\
+              const head = window.SourcePeek?.splitFrontmatter(text);\n\
+              if (head?.fields) this.summon = window.MapUi.agentSummon(head.fields, this.agent.role);\n\
+            }\n\
+            await el.__viewer?.show(path, text, { repo, ref: 'main' });\n\
           } catch (e) {\n\
             if (!el.isConnected) return;\n\
             const note = document.createElement('p');\n\
@@ -84682,8 +84990,48 @@ window.FabTuck = {\n\
   };\n\
   const weekLabel = (week, prev) => { const { mon, day } = weekParts(week, prev); return mon ? mon + ' ' + day : day; };\n\
 \n\
+ \n\
+  const personaGroups = [\n\
+    { key: 'cabinet', label: 'Cabinet', icon: 'ph-users-three' },\n\
+    { key: 'programs', label: 'Program sessions', icon: 'ph-chat-circle' },\n\
+    { key: 'voices', label: 'Writing voices', icon: 'ph-quotes' },\n\
+    { key: 'lenses', label: 'Analysis lenses', icon: 'ph-eyeglasses' },\n\
+    { key: 'agents', label: 'Subagents', icon: 'ph-robot' },\n\
+  ];\n\
+\n\
+ \n\
+  const agentFacts = (it, link, beside = '', twins = []) => {\n\
+    const a = it.agent;\n\
+    const pre = (a?.preloads || '').split(';').filter(Boolean);\n\
+    const fact = (k, v, cls = '') => `<span class=\"${cls}\"><span class=\"text-base-content/50\">${esc(k)} </span>${v}</span>`;\n\
+    const skills = v => v.map(s => link(s.split(':').pop(), 'mr-2')).join('');\n\
+    const by = (a?.called_by || '').split(';').filter(Boolean);\n\
+\n\
+ \n\
+    const tools = (a?.tools || '').split(';').filter(Boolean), more = tools.filter(t => !['Read', 'Grep', 'Glob'].includes(t));\n\
+    const toolsSaid = !tools.length ? (a?.kind === 'definition' ? 'all' : '') : more.length ? tools.join(', ') : 'read only';\n\
+    return [\n\
+      it.skill ? fact('in', link(it.skill)) : '',\n\
+      pre.length ? fact('preloads', skills(pre)) : '',\n\
+      by.length ? fact('called by', skills(by)) : '',\n\
+      it.model ? fact('model', `<span class=\"font-mono\">${esc(it.model)}</span>`, beside) : '',\n\
+      a?.memory ? fact('memory', `<span class=\"font-mono\">${esc(a.memory)}</span>`) : '',\n\
+      toolsSaid ? fact('tools', `<span data-title-tip=\"${esc(tools.join(', ') || 'No limit in its file')}\">${esc(toolsSaid)}</span>`) : '',\n\
+      ...twins.map(t => fact('also in', t)),\n\
+    ].filter(Boolean).join('');\n\
+  };\n\
+\n\
+\n\
+  const agentSummon = (fields, shown) => {\n\
+    const about = fields.find(f => f.key === 'description')?.value || '';\n\
+    const when = about === shown ? '' : about.split(/(?<=\\.)\\s+/).filter(x => /^(Summon|Use)\\b/.test(x)).join(' ');\n\
+\n\
+    const said = when.replace(/^(Summon|Use(?: it)?) (?=(when|on|after|before|for|as|to|while)\\b)/, '');\n\
+    return when ? `<p class=\"not-prose flex items-baseline gap-2 border-l-2 border-primary/40 pl-3\"><span class=\"text-base-content/50 shrink-0\">${said === when ? 'when to call' : 'summon'}</span><span>${esc(said)}</span></p>` : '';\n\
+  };\n\
+\n\
   window.MapUi = {\n\
-    REGISTRY_GLYPH, useRef, SET_MANIFEST, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS,\n\
+    personaGroups, agentFacts, agentSummon, REGISTRY_GLYPH, useRef, SET_MANIFEST, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS,\n\
     ROUTES_KINDS, SUBJECTS, ROUTES_PASTE, DOCS_MANIFEST, THEMES_GRAPH, CONV_DOC, TESTS_MANIFEST,\n\
     AGENTS_MANIFEST, TOOLS_MANIFEST, SKILLS_MANIFEST, SKILL_ARCHIVE, KITS_MANIFEST, COMPONENTS_MANIFEST,\n\
     OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, CTX_MANIFEST, CTX_TOPICS, LT_DATA, esc,\n\
@@ -104435,6 +104783,7 @@ window.StageLink = (() => {\n\
 \n\
  \n\
  \n\
+\n\
 \n\
 \n\
 \n\

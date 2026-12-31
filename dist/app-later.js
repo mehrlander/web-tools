@@ -10691,27 +10691,13 @@ function registerMapSkills() {\n\
       },\n\
       agentCardHtml(it){\n\
         const a = it.agent, p = a ? this.agentProgram(a) : null;\n\
-        const pre = (a?.preloads || '').split(';').filter(Boolean);\n\
-        const fact = (k, v, cls = '') => `<span class=\"${cls}\"><span class=\"text-base-content/50\">${esc(k)} </span>${v}</span>`;\n\
- \n\
         const beside = '[[data-harness-root]:not([data-ls-stacked])_&]:hidden';\n\
-        const skills = v => v.map(s => this.harnessSkillLink(s.split(':').pop(), 'mr-2')).join('');\n\
-        const by = (a?.called_by || '').split(';').filter(Boolean);\n\
-\n\
- \n\
-        const tools = (a?.tools || '').split(';').filter(Boolean), more = tools.filter(t => !['Read', 'Grep', 'Glob'].includes(t));\n\
-        const toolsSaid = !tools.length ? (a?.kind === 'definition' ? 'all' : '') : more.length ? 'read, ' + more.join(', ') : 'read only';\n\
-        const facts = [\n\
-          it.skill ? fact('in', this.harnessSkillLink(it.skill)) : '',\n\
-          pre.length ? fact('preloads', skills(pre)) : '',\n\
-          by.length ? fact('called by', skills(by)) : '',\n\
-          it.model ? fact('model', `<span class=\"font-mono\">${esc(it.model)}</span>`, beside) : '',\n\
-          a?.memory ? fact('memory', `<span class=\"font-mono\">${esc(a.memory)}</span>`) : '',\n\
-          toolsSaid ? fact('tools', `<span data-title-tip=\"${esc(tools.join(', ') || 'No limit in its file')}\">${esc(toolsSaid)}</span>`) : '',\n\
-          ...this.agentTwins(it).map(t => fact('also in', `<a href=\"?${esc(new URLSearchParams({ view: 'map', tab: 'agents', agent: t.repo + ':' + t.name }).toString())}\" data-harness-agent=\"${esc(t.repo + ':' + t.name)}\" class=\"inline-flex items-center gap-1 text-primary hover:underline\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i>${esc(t.repo.split('/').pop())}</a>`)),\n\
-        ].filter(Boolean).join('');\n\
+        const twins = this.agentTwins(it).map(t => `<a href=\"?${esc(new URLSearchParams({ view: 'map', tab: 'agents', agent: t.repo + ':' + t.name }).toString())}\" data-harness-agent=\"${esc(t.repo + ':' + t.name)}\" class=\"inline-flex items-center gap-1 text-primary hover:underline\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i>${esc(t.repo.split('/').pop())}</a>`);\n\
+        const facts = window.MapUi.agentFacts(it, (name, cls) => this.harnessSkillLink(name, cls), beside, twins);\n\
+        const profile = a?.kind === 'definition' && this.hasToken()\n\
+          ? `<a class=\"inline-flex items-center gap-1 text-sm text-primary hover:underline\" href=\"?${esc(new URLSearchParams({ view: 'personas', persona: it.name, tab: 'agent' }).toString())}\" data-harness-persona=\"${esc(it.name)}\"><i class=\"ph ph-users-three\" aria-hidden=\"true\"></i>Persona</a>` : '';\n\
         return `<div data-harness-card=\"${esc(it.id)}\" data-harness-agent-card class=\"flex min-w-0 flex-col gap-4\">`\n\
-          + `<div class=\"flex flex-col gap-1.5\">${p ? `<div>${this.harnessProgramChip(p)}</div>` : ''}`\n\
+          + `<div class=\"flex flex-col gap-1.5\">${p || profile ? `<div class=\"flex items-center gap-4\">${this.harnessProgramChip(p)}${profile}</div>` : ''}`\n\
           + (it.sub ? `<p class=\"text-base text-base-content/70 ${beside}\">${esc(it.sub)}</p>` : '')\n\
           + (facts ? `<div class=\"flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm\">${facts}</div>` : '') + '</div>'\n\
           + this.harnessDocHtml(it, 'the agent file')\n\
@@ -10823,7 +10809,7 @@ function registerMapSkills() {\n\
 \n\
                 const about = head.fields.find(f => f.key === 'description')?.value || '';\n\
                 const rest = agent ? head.fields : head.fields.filter(f => f.key !== 'description' && !(f.key === 'name' && f.value === it.name));\n\
-                body.insertAdjacentHTML('afterbegin', agent ? this.harnessSummonHtml(head.fields, it.sub) : about ? `<p>${esc(about)}</p>` : '');\n\
+                body.insertAdjacentHTML('afterbegin', agent ? window.MapUi.agentSummon(head.fields, it.sub) : about ? `<p>${esc(about)}</p>` : '');\n\
                 if (rest.length) body.insertAdjacentHTML('beforeend', '<h4>File header</h4>' + window.SourcePeek.metaHtml(rest));\n\
               }\n\
               if (it.anchor) this.harnessAnchor(doc, it.anchor);\n\
@@ -10961,16 +10947,6 @@ function registerMapSkills() {\n\
           return (await walk(dir, 0)).filter(p => p !== a.path).sort();\n\
         });\n\
       },\n\
- \n\
-\n\
- \n\
-      harnessSummonHtml(fields, shown){\n\
-        const about = fields.find(f => f.key === 'description')?.value || '';\n\
-        const when = about === shown ? '' : about.split(/(?<=\\.)\\s+/).filter(x => /^(Summon|Use)\\b/.test(x)).join(' ');\n\
-\n\
-        const said = when.replace(/^(Summon|Use(?: it)?) (?=(when|on|after|before|for|as|to|while)\\b)/, '');\n\
-        return when ? `<p class=\"not-prose flex items-baseline gap-2 border-l-2 border-primary/40 pl-3\"><span class=\"text-base-content/50 shrink-0\">${said === when ? 'when to call' : 'summon'}</span><span>${esc(said)}</span></p>` : '';\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -11051,11 +11027,13 @@ function registerMapSkills() {\n\
           const pg = !sk && e.target.closest?.('[data-harness-program]');\n\
           const bu = !sk && !pg && e.target.closest?.('[data-skill-bundle]');\n\
           const ag = !sk && !pg && !bu && e.target.closest?.('[data-harness-agent]');\n\
-          if (!sk && !pg && !bu && !ag) return;\n\
+          const persona = e.target.closest?.('[data-harness-persona]');\n\
+          if (!sk && !pg && !bu && !ag && !persona) return;\n\
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;\n\
           if (bu && !window.__app?.goDocs) return;\n\
           e.preventDefault();\n\
           for (const root of document.querySelectorAll('[data-harness-root]')) this.stripAt(root)?.closeDeck();\n\
+          if (persona) return window.__app?.goPersona?.(persona.dataset.harnessPersona, 'agent');\n\
           if (bu) return window.__app.goDocs('default');\n\
           if (ag) return window.__app?.goMapItem?.('agents', ag.dataset.harnessAgent);\n\
           if (sk) return window.__app?.goMapItem?.('skills', sk.dataset.harnessSkill);\n\
@@ -16837,6 +16815,9 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -16844,11 +16825,20 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
 \n\
  \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
  \n\
  \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 (() => {\n\
   if (window.DataWireframe) return;\n\
@@ -16867,7 +16857,31 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
   };\n\
   const pathOf = (s) => s.replace(/^[^:/\\s]+\\/[^:/\\s]+:/, '');\n\
 \n\
-  const COLORS = ['text-sky-600', 'text-amber-600', 'text-emerald-600', 'text-fuchsia-600', 'text-indigo-600', 'text-rose-600', 'text-stone-500'];\n\
+  const COLORS = ['text-sky-600', 'text-amber-600', 'text-emerald-600', 'text-fuchsia-600', 'text-indigo-600', 'text-rose-600', 'text-stone-500', 'text-lime-600', 'text-orange-700'];\n\
+\n\
+\n\
+ \n\
+ \n\
+  const ICON = 'i[class*=\"ph-\"], img, svg', EMOJI = /^(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}{2})[\\u200d\\ufe0f\\p{Extended_Pictographic}]*$/u;\n\
+  const wordsIn = (el) => (el.innerText ?? el.textContent ?? '').trim();\n\
+\n\
+  const bareOf = (el) => { const t = wordsIn(el).replace(/[\\d\\s]/g, ''); return !t || EMOJI.test(t); };\n\
+\n\
+  const tippedOf = (el) => !!(el.closest('[data-title-tip]') || (el.getBoundingClientRect().height <= 90 && el.querySelector('[data-title-tip]')));\n\
+  const iconOf = (i, char = '') => {\n\
+    const acts = i.closest('button, a, [role=button], [data-row-card]');\n\
+    return { cls: i.tagName === 'I' ? [...i.classList].filter(c => /^ph(-|$)/.test(c)).join(' ') : '', char, src: i.tagName === 'IMG' ? i.src : '', svg: /^svg$/i.test(i.tagName) ? i.outerHTML : '',\n\
+      color: i.ownerDocument.defaultView.getComputedStyle(i).color, tip: i.closest('[data-title-tip]')?.dataset.titleTip || '',\n\
+      says: i.getAttribute('aria-label') || i.alt || acts?.getAttribute('aria-label') || '', acts: acts ? (acts.tagName === 'A' ? 'link' : acts.dataset.rowCard ? 'card' : 'button') : '', el: i };\n\
+  };\n\
+  const iconsOf = (el) => {\n\
+ \n\
+    if (el.getBoundingClientRect().height > 90) return [];\n\
+    let l = el.matches(ICON) ? [el] : [...el.querySelectorAll(ICON)];\n\
+    if (!l.length) { const p = el.previousElementSibling; if (p?.matches(ICON) && !p.closest('[data-prop]')) l = [p]; }\n\
+    const on = l.filter(i => shown(i.getBoundingClientRect())).map(i => iconOf(i));\n\
+    return on.length ? on : [el, ...el.querySelectorAll('*')].filter(e => !e.children.length && EMOJI.test(e.textContent.trim())).map(e => iconOf(e, e.textContent.trim()));\n\
+  };\n\
 \n\
 \n\
  \n\
@@ -16890,7 +16904,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
       const R = root.getBoundingClientRect(), found = new Map();\n\
       const first = new Map();\n\
       for (const el of root.querySelectorAll('[data-prop]')) {\n\
-        const r = placeOf(el), mid = r.left + r.width / 2;\n\
+        let r = placeOf(el); const mid = r.left + r.width / 2;\n\
         if (!shown(r) || mid < R.left || mid > R.right || el.querySelector('[data-prop]') || el.closest('[data-props]') !== root) continue;\n\
         const key = el.dataset.prop, item = el.closest('[data-prop-each]'), set = item?.dataset.propEach || '';\n\
         let up = 0;\n\
@@ -16902,9 +16916,10 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
         }\n\
         const held = found.get(key);\n\
         if (held) { held.n++; held.els.push(el); continue; }\n\
-        const css = win.getComputedStyle(el);\n\
+        const css = win.getComputedStyle(el), icons = iconsOf(el), lead = icons[0]?.el.getBoundingClientRect();\n\
+        if (lead && lead.left < r.left && lead.left >= R.left) { r = { left: lead.left, top: r.top, width: r.left + r.width - lead.left, height: r.height }; }\n\
         found.set(key, { key, n: 1, els: [el], each: set, x: r.left - R.left, y: r.top - R.top - up, w: Math.min(r.width, R.right - r.left), h: r.height,\n\
-          bold: +css.fontWeight >= 500, italic: css.fontStyle === 'italic' });\n\
+          bold: +css.fontWeight >= 500, italic: css.fontStyle === 'italic', icons, bare: bareOf(el), tipped: tippedOf(el) });\n\
       }\n\
  \n\
       const slots = [...found.values()], edge = Math.min(...slots.map(s => s.x));\n\
@@ -16930,13 +16945,15 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
     const fill = item?.fill || {}, has = item?.has || {}, src = model?.sources || [], out = {};\n\
     const words = (s) => String(s || '').replace(/\\{(\\w+)\\}/g, (m, k) => (fill[k] == null ? m : fill[k]));\n\
     for (const s of model?.slots || []) {\n\
-      const from = (s.from[item?.kind] || s.from.all || []).filter(f => !f.needs || has[f.needs]).map(f => {\n\
+      const read = (f) => {\n\
         const at = src.findIndex(x => pathOf(x.source) === f.in), whole = at < 0 ? '' : src[at].source;\n\
         const real = whole ? (filled?.(whole, fill) || [whole])[0] : '', cut = real.indexOf(':');\n\
         return { source: whole, repo: cut > 0 ? real.slice(0, cut) : '', file: cut > 0 ? real.slice(cut + 1) : real, field: words(f.field), note: words(f.note), or: !!f.or, color: at < 0 ? '' : COLORS[at % COLORS.length] };\n\
-      });\n\
+      };\n\
+      const from = (s.from[item?.kind] || s.from.all || []).filter(f => !f.needs || has[f.needs]).map(read), fl = s.flair || {};\n\
       const last = /(?:^|[.\\]])([A-Za-z_]\\w*)(?:\\[\\])?$/.exec(from[0]?.field || '');\n\
-      out[s.key] = { key: s.key, name: s.name || (last && !/\\s/.test(from[0].field) ? last[1] : s.key), says: s.name || s.key, from };\n\
+      out[s.key] = { key: s.key, name: s.name || (last && !/\\s/.test(from[0].field) ? last[1] : s.key), says: s.name || s.key, from, flair: { icon: fl.icon || '', tap: fl.tap || '', tip: (fl.tip || []).map(read) },\n\
+        panel: s.panel ? { each: s.panel.each || '', slots: s.panel.slots.map(p => ({ ...read(p), name: p.name, icon: p.icon || '' })) } : null };\n\
     }\n\
     return out;\n\
   };\n\
@@ -16944,10 +16961,12 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
 \n\
+  const CHIP = 'fixed z-[76] flex cursor-pointer items-center gap-1 rounded-md bg-primary px-2 py-0.5 text-[13px] leading-5 text-primary-content shadow after:absolute after:-inset-2.5';\n\
+  const chipHtml = (says) => `<i class=\"ph ph-arrow-u-up-left text-sm\" aria-hidden=\"true\"></i>${esc(says)}`;\n\
   let ring = null;\n\
   const unring = () => { if (!ring) return; cancelAnimationFrame(ring.raf); ring.box.remove(); ring.chip?.remove(); ring.off?.(); ring = null; };\n\
   const frameAt = (win) => { if (win === window) return { left: 0, top: 0 }; try { return win.frameElement.getBoundingClientRect(); } catch { return { left: 0, top: 0 }; } };\n\
-  const drawRing = (win, els, { chip, color = '' } = {}) => {\n\
+  const drawRing = (win, els, { chip } = {}) => {\n\
     unring();\n\
     const box = document.createElement('div');\n\
     box.dataset.wireRing = ''; box.className = 'pointer-events-none fixed inset-0 z-[74] overflow-hidden';\n\
@@ -16958,7 +16977,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
     if (chip && on.length) {\n\
       const b = ring.chip = document.createElement('button');\n\
       b.type = 'button'; b.dataset.wireChip = '';\n\
-      b.className = 'fixed z-[76] flex max-w-[calc(100vw-7rem)] cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-left text-sm text-primary-content shadow-lg';\n\
+      b.className = CHIP;\n\
       b.innerHTML = chip.html; b.addEventListener('click', (ev) => { ev.stopPropagation(); unring(); chip.back(); });\n\
       document.body.append(b);\n\
       const away = (ev) => { if (!b.contains(ev.target)) unring(); };\n\
@@ -16977,18 +16996,75 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
       const c = ring.chip;\n\
       if (c) {\n\
  \n\
-        const h = c.offsetHeight, low = window.innerHeight - h - 48, last = placeOf(chip.of || on[0]);\n\
-        c.style.left = '12px';\n\
-        c.style.top = (last.height < 90 && o.top + last.bottom > low - 8 && o.top + last.top < low + h ? 12 : low) + 'px';\n\
+        const f = placeOf(chip.of || on[0]);\n\
+        c.style.left = o.left + Math.max(2, Math.min(win.innerWidth - 2, f.right + 2) - c.offsetWidth) + 'px';\n\
+        c.style.top = o.top + (f.top > 34 ? f.top - c.offsetHeight - 4 : f.bottom + 4) + 'px';\n\
       }\n\
       ring.raf = requestAnimationFrame(follow);\n\
     };\n\
     follow();\n\
   };\n\
 \n\
+ \n\
+\n\
+ \n\
+  const kindOf = (d, tipped) => (d?.panel ? 'panel' : tipped ? 'title' : 'none');\n\
+  const FILL = { panel: 'bg-violet-200', title: 'bg-violet-50 inset-ring-1 inset-ring-violet-300', none: 'bg-base-300/60' };\n\
+  const SAYS = { title: 'title-tip', panel: 'panel-tip' };\n\
+  const caret = '<i class=\"ph-bold ph-caret-down shrink-0 text-[10px] text-violet-900\" aria-hidden=\"true\"></i>';\n\
+ \n\
+  const dots = (d, m) => [...new Map(d.from.filter(f => !f.or && f.color && placeIn(m, f) > 0).map(f => [f.source, f])).values()].map(f => `<i class=\"ph-fill ph-circle shrink-0 text-[8px] ${f.color}\" aria-hidden=\"true\"></i>`).join('');\n\
+ \n\
+  const icon = (m, big) => {\n\
+    const art = m.char ? esc(m.char) : m.src ? `<img src=\"${esc(m.src)}\" alt=\"\" class=\"size-full\">` : m.svg ? `<span class=\"block size-full [&>svg]:size-full\">${m.svg}</span>` : `<i class=\"${esc(m.cls)}\"></i>`;\n\
+    return `<span class=\"grid shrink-0 place-items-center leading-none ${big ? 'size-6 text-xl' : 'size-4 ' + (m.char ? 'text-[13px]' : 'text-base') + (m.acts ? ' box-content border-b-[1.5px] border-current pb-0.5' : '')}\" style=\"color:${esc(m.color)}\" aria-hidden=\"true\">${art}</span>`;\n\
+  };\n\
+  const once = (icons) => [...new Map((icons || []).map(m => [m.cls || m.char || m.src || m.svg, m])).values()];\n\
+\n\
+ \n\
+  const pathIn = (d) => { const f = d.from.find(x => !x.or)?.field || ''; return (/^\\S+$/.test(f) ? f : f.split(', ')[0].trim().replace(/\\s.*$/, '') || d.name).replace(/\\[(?!-)[^\\]]*\\]/g, '[]'); };\n\
+  const setPath = (r, set, slots) => r.slots.filter(s => s.each === set && slots[s.key]).map(s => /^(.*\\[\\])\\./.exec(pathIn(slots[s.key]))?.[1]).find(Boolean) || '';\n\
+\n\
+  const pathFor = (p, width) => { const room = Math.floor((width - 8) / 7.3), end = p.replace(/^.*(?=\\.)/, ''); return p.length <= room || end === p ? p : end.length < room ? '…' + end.slice(1) : end.slice(1); };\n\
+ \n\
+  const placeIn = (model, f) => model.sources.findIndex(x => x.source === f.source);\n\
+  const ACTS = { link: 'opens a link', card: 'opens a card' };\n\
+  const fieldHtml = (f) => (f.field ? `<div class=\"flex items-start gap-1.5 pt-0.5\"><i class=\"ph ph-brackets-curly mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Property\"></i><span class=\"min-w-0 break-words font-medium ${/\\s/.test(f.field) ? '' : 'font-mono'}\">${esc(f.field)}</span></div>` : '');\n\
+\n\
+  const tipHtml = (d, el, hidden) => {\n\
+    const now = wordsIn(el).replace(/\\s+/g, ' '), marks = once(iconsOf(el)).slice(0, 4), own = el.closest('[data-title-tip]')?.dataset.titleTip || '', fl = d.flair;\n\
+    const tips = [...new Set([...marks.map(m => m.tip), own].filter(Boolean))], acts = marks.find(m => m.acts)?.acts || '', tap = acts && (fl.tap || (d.panel ? '' : ACTS[acts]));\n\
+    return `\n\
+    <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
+      ${hidden ? '<button type=\"button\" data-wire-show aria-label=\"Show on the page\" class=\"-my-2 -mr-3 grid size-11 shrink-0 cursor-pointer place-items-center text-primary hover:opacity-75\"><i class=\"ph ph-crosshair text-xl\" aria-hidden=\"true\"></i></button>' : ''}</div>\n\
+    <div class=\"space-y-2.5 px-3 py-2.5 text-[13px]\">\n\
+      ${now && !EMOJI.test(now) && !/^\\d+$/.test(now) ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
+      ${marks.length ? `<div data-wire-icon class=\"flex items-start gap-2\"><span class=\"flex gap-1\">${marks.map(m => icon(m, true)).join('')}</span><span class=\"min-w-0 break-words pt-0.5\">${esc(fl.icon || marks[0].says || 'Icon')}</span></div>` : ''}\n\
+      ${tips.length ? `<div data-wire-tooltip><div class=\"flex items-start gap-1.5\"><i class=\"ph ph-chat-centered-text mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Tooltip\"></i><span class=\"min-w-0 break-words\">${tips.map(t => `“${esc(t)}”`).join(' ')}</span></div>\n\
+        <div class=\"pl-[22px] text-base-content/60\">${fl.tip.map(f => [f.field && `<span class=\"${/\\s/.test(f.field) ? '' : 'break-all font-mono'}\">${esc(f.field)}</span>`, f.field && f.source !== d.from[0]?.source ? `in ${esc(f.file)}` : '', f.note && esc(f.note)].filter(Boolean).join(' · ')).join('<br>') || 'Not in the model.'}</div></div>` : ''}\n\
+      ${tap ? `<div data-wire-tap class=\"flex items-start gap-1.5\"><i class=\"ph ph-hand-tap mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"A tap\"></i><span class=\"min-w-0 break-words\">${esc(tap[0].toUpperCase() + tap.slice(1))}</span></div>` : ''}\n\
+      ${d.panel ? `<div data-wire-panel class=\"rounded-md bg-violet-50 px-2 py-1.5\"><div class=\"flex items-center gap-1.5 pb-1 font-medium\">${caret}Panel-tip${d.panel.each ? `<span class=\"ml-auto font-mono font-normal text-base-content/60\">${esc(d.panel.each)}</span>` : ''}</div>\n\
+        <div class=\"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1\">${d.panel.slots.map(p => `<span class=\"flex items-center gap-1\">${p.icon ? `<i class=\"ph ${esc(p.icon)} text-base text-base-content/60\" aria-hidden=\"true\"></i>` : ''}${esc(p.name)}</span><span class=\"min-w-0\"><span class=\"break-words ${/\\s/.test(p.field) ? '' : 'font-mono'}\">${esc(d.panel.each && p.field.startsWith(d.panel.each) ? p.field.slice(d.panel.each.length) : p.field)}</span>${p.source && p.source !== d.from[0]?.source ? `<span class=\"block break-words text-base-content/60\"><i class=\"ph-fill ph-circle mr-1 text-[8px] ${p.color}\" aria-hidden=\"true\"></i>${esc(p.file)}</span>` : ''}${p.note ? `<span class=\"block text-base-content/60\">${esc(p.note)}</span>` : ''}</span>`).join('')}</div></div>` : ''}\n\
+      ${d.from.map(f => `<div data-wire-from>\n\
+        ${f.or ? '<div class=\"text-base-content/60\">where that is empty</div>' : ''}\n\
+        ${f.file ? `<a class=\"flex items-start gap-1.5 hover:text-primary\" target=\"_blank\" rel=\"noopener\" ${f.repo && !/[{]/.test(f.repo + f.file) ? `href=\"${esc(window.RepoAddress?.github?.blob?.(f.repo, 'main', f.file) || '')}\"` : ''}>\n\
+          <i class=\"ph-fill ph-circle mt-1.5 shrink-0 text-[10px] ${f.color}\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block break-all font-mono\">${esc(f.file)}</span><span class=\"block text-base-content/60\">${esc(f.repo)}</span></span></a>` : ''}\n\
+        ${fieldHtml(f)}\n\
+        ${f.note ? `<div class=\"pt-0.5 text-base-content/70 ${f.file ? 'pl-[22px]' : ''}\">${esc(f.note)}</div>` : ''}</div>`).join('') || '<p>No source is declared for this value.</p>'}\n\
+    </div>`; };\n\
+  const tipAt = (key, html, from) => {\n\
+    const tip = document.createElement('div');\n\
+    tip.dataset.wireTip = key;\n\
+    tip.className = 'fixed z-[90] overflow-y-auto rounded-xl border border-base-300 bg-base-100 text-base-content shadow-xl';\n\
+    tip.innerHTML = html;\n\
+    document.body.append(tip);\n\
+    window.PanelTip?.place(from, tip, { width: 328, gutter: 10, apply: true });\n\
+    return tip;\n\
+  };\n\
+\n\
 \n\
   let again = '';\n\
-  const mount = (host, { win = window, model, item, filled, source, aside, show, back }) => {\n\
+  const mount = (host, { win = window, model, item, filled, drew, aside, show, back }) => {\n\
     let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false;\n\
     const boxes = (key) => [...host.querySelectorAll(`[data-wire=\"${key}\"]`)];\n\
 \n\
@@ -17006,30 +17082,62 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
         const on = key ? ks.includes(b.dataset.wire) : !!file && slots[b.dataset.wire]?.from.some(f => f.source === file);\n\
         b.toggleAttribute('data-on', on);\n\
       });\n\
-      source?.(key ? (slots[key]?.from || []).map(f => f.source) : []);\n\
+      const read = key ? (slots[key]?.from || []).map(f => f.source) : [file];\n\
+      host.querySelectorAll('[data-wire-file]').forEach(b => b.toggleAttribute('data-on', read.includes(b.dataset.wireFile)));\n\
     };\n\
     const hover = (key) => { if (open || lit === key) return; lit = key; mark(key); key ? drawRing(win, elsOf(key)) : unring(); };\n\
     const closeTip = () => { held?.detach?.(); tip?.remove(); tip = held = null; if (open) { open = ''; mark(''); unring(); } };\n\
 \n\
-    const box = (s, w) => {\n\
-      const d = slots[s.key] || { name: s.key, from: [] }, tall = s.h > 90;\n\
-      const files = [...new Map(d.from.filter(f => !f.or && f.color).map(f => [f.source, f])).values()];\n\
-      return `<button type=\"button\" data-wire=\"${esc(s.key)}\" aria-label=\"${esc(d.name + ', ' + d.says)}\" style=\"flex:${Math.max(1, Math.round(100 * s.w / w))} 1 auto${tall ? ';min-height:' + Math.round(Math.min(150, 64 + s.h / 8)) + 'px' : ''}\"\n\
-        class=\"inline-flex min-w-0 max-w-full cursor-pointer ${tall ? 'items-start pt-1.5' : 'items-center'} gap-1 rounded border border-base-300 bg-base-100 px-1.5 py-0.5 text-left text-[13px] leading-5 pointer-coarse:min-h-9 hover:border-primary data-on:border-primary data-on:bg-primary/10 data-on:ring-1 data-on:ring-primary\">\n\
-        ${files.map(f => `<i class=\"ph-fill ph-circle text-[8px] ${tall ? 'mt-1.5' : ''} ${f.color}\" aria-hidden=\"true\"></i>`).join('')}<span class=\"truncate ${s.bold ? 'font-semibold' : ''} ${s.italic ? 'italic' : ''}\">${esc(d.name)}</span>${s.n > 1 && !s.each ? `<span class=\"text-xs tabular-nums text-base-content/60\">×${s.n}</span>` : ''}</button>`;\n\
+ \n\
+ \n\
+    const grid = (r) => {\n\
+      const all = lines(r), at = [0], starts = r.slots.map(s => s.x), near = Math.min(18, r.w * .05);\n\
+ \n\
+      const votes = (x) => starts.filter(y => Math.abs(y - x) < 4).length;\n\
+      [...starts].sort((a, b) => votes(b) - votes(a) || a - b).forEach(x => { if (at.every(a => Math.abs(a - x) > near)) at.push(x); });\n\
+      at.sort((a, b) => a - b).push(r.w);\n\
+      const end = at.length, col = (x) => at.reduce((b, a, i) => Math.abs(a - x) < Math.abs(at[b] - x) ? i : b, 0) + 1;\n\
+      let html = '', set = '';\n\
+      all.forEach((l, i) => {\n\
+        const first = l.each && l.each !== set; set = l.each;\n\
+        let next = 1;\n\
+        l.slots.forEach((s, k) => {\n\
+          const after = l.slots[k + 1], right = s.x + s.w, times = first && !after && r.sets[set] > 1 ? r.sets[set] : 0;\n\
+          const from = Math.max(next, Math.min(end - 1, col(s.x))), limit = after ? Math.max(from + 1, col(after.x)) : end;\n\
+\n\
+          const to = times || right > r.w * .85 ? end : after ? (after.x - right < r.w * .12 ? limit : from + 1) : right > at[from] ? col(right) : from + 1;\n\
+          next = Math.min(limit, Math.max(from + 1, to));\n\
+          html += cell(s, `grid-area:${i + 1}/${from}/${i + 2}/${next}`, times);\n\
+        });\n\
+      });\n\
+      return `<div data-wire-grid class=\"-mr-1 grid gap-y-1\" style=\"grid-template-columns:${at.slice(1).map((x, i) => `minmax(min-content,${Math.round(x - at[i])}fr)`).join(' ')}\">${html}</div>`;\n\
+    };\n\
+ \n\
+ \n\
+    const cell = (s, place, times) => {\n\
+      const d = slots[s.key] || { name: s.key, says: s.key, from: [] }, tall = s.h > 90, icons = once(s.icons).slice(0, 3);\n\
+      const kind = kindOf(d, s.tipped);\n\
+      const count = (n, cls = '') => (n > 1 ? `<span class=\"text-xs tabular-nums text-base-content/60 ${cls}\">×${n}</span>` : '');\n\
+      return `<button type=\"button\" data-wire=\"${esc(s.key)}\" data-wire-kind=\"${kind}\" aria-label=\"${esc([d.name, d.says, SAYS[kind]].filter(Boolean).join(', '))}\" style=\"${place}${tall ? ';min-height:' + Math.round(Math.min(110, 48 + s.h / 10)) + 'px' : ''}\"\n\
+        class=\"mr-1 flex min-h-7 cursor-pointer ${tall ? 'items-start pt-1' : 'items-center'} gap-1 overflow-hidden whitespace-nowrap rounded-sm ${FILL[kind]} px-1 py-0.5 text-left text-[13px] leading-5 hover:bg-primary/15 data-on:ring-2 data-on:ring-primary\">\n\
+        ${icons.map(m => icon(m)).join('')}${s.bare && icons.length ? '' : `<span class=\"min-w-0 truncate ${s.bold ? 'font-semibold' : ''}\">${esc(d.name)}</span>`}${dots(d, model())}${kind === 'panel' ? caret : ''}${s.each ? '' : count(s.n)}${count(times, 'ml-auto')}</button>`;\n\
     };\n\
 \n\
-    const line = (l, w) => {\n\
-      let x = 0, h = '';\n\
-      for (const s of l.slots) {\n\
-        const gap = Math.round(100 * (s.x - x) / w);\n\
-        if (gap > 3 && s.x - x > 20) h += `<span aria-hidden=\"true\" style=\"flex:${gap} 1 0\"></span>`;\n\
-        h += box(s, w); x = s.x + s.w;\n\
-      }\n\
-      const rest = Math.round(100 * (w - x) / w);\n\
-      return `<div class=\"flex flex-wrap items-center gap-1\">${h}${rest > 3 ? `<span aria-hidden=\"true\" style=\"flex:${rest} 1 0\"></span>` : ''}</div>`;\n\
+    const files = () => {\n\
+      const m = model(), src = window.ViewDeclarations?.fetched?.(m)?.sources || m?.sources || [], fill = item?.()?.fill || {};\n\
+      const used = new Set(regions.flatMap(r => r.slots.flatMap(s => (slots[s.key]?.from || []).map(f => f.source))));\n\
+      const list = src.map((s, i) => ({ s, i, on: used.has(s.source), at: (filled?.(s.source, fill) || [s.source])[0] })).filter(x => x.s.state !== 'absent');\n\
+      return [['Values come from', x => x.on && !x.i], ['Values with a dot also use', x => x.on && x.i], ['Also read', x => !x.on]].map(([says, is]) => [says, list.filter(is)]).filter(g => g[1].length)\n\
+        .map(([says, xs]) => `<div data-wire-files><div class=\"pb-0.5 text-[13px] font-medium text-base-content/70\">${says}</div>${xs.map(({ s, i, on, at }) => `<div data-wire-file=\"${esc(s.source)}\" class=\"flex items-center gap-1.5 rounded-sm py-0.5 text-[13px] data-on:bg-primary/10 ${on ? '' : 'text-base-content/60'}\">${on && i ? `<i class=\"ph-fill ph-circle text-[8px] ${COLORS[i % COLORS.length]}\" aria-hidden=\"true\"></i>` : ''}<span class=\"min-w-0 grow break-all font-mono\">${esc(pathOf(at).replace(/^GET \\/repos\\//, ''))}</span>${s.state === 'fetched' ? '<i class=\"ph ph-check-circle shrink-0 text-base text-success\" data-title-tip=\"Fetched by this page\" aria-label=\"Fetched by this page\"></i>' : ''}</div>`).join('')}</div>`).join('');\n\
+    };\n\
+\n\
+    const key = () => {\n\
+      const on = new Set(regions.flatMap(r => r.slots.map(s => kindOf(slots[s.key], s.tipped))));\n\
+      return ['title', 'panel'].filter(k => on.has(k)).map(k => `<span class=\"flex items-center gap-1 rounded-sm px-1.5 ${FILL[k]}\">${SAYS[k]}${k === 'panel' ? caret : ''}</span>`).join('');\n\
     };\n\
     const REGION = { row: ['ph-rows', 'List row'], detail: ['ph-article', 'Detail'], part: ['ph-square-split-horizontal', 'Beside it'] };\n\
+ \n\
+    const fit = () => host.querySelectorAll('[data-wire-grid]').forEach(g => { if (g.clientWidth && g.scrollWidth > g.clientWidth + 5) g.style.gridTemplateColumns = g.style.gridTemplateColumns.replace(/minmax\\(min-content,[^)]*\\)/g, 'minmax(1.4rem,auto)'); });\n\
     const draw = () => {\n\
       if (dead) return;\n\
       regions = measure(win);\n\
@@ -17040,63 +17148,40 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
       sig = next;\n\
       const was = open; closeTip();\n\
       host.hidden = !regions.length;\n\
-      host.innerHTML = regions.map(r => {\n\
-        const [icon, says] = REGION[r.region], name = esc(r.name || says);\n\
-        let html = '', set = '';\n\
-        for (const l of lines(r)) {\n\
-          if (l.each !== set) { if (set) html += '</div></div>'; set = l.each;\n\
-            if (set) html += `<div class=\"flex items-start gap-1.5\">${r.sets[set] > 1 ? `<span class=\"order-last w-7 pt-1 text-xs tabular-nums text-base-content/60\">×${r.sets[set]}</span>` : ''}<div class=\"min-w-0 grow space-y-1 border-l-2 border-base-300 pl-1.5\">`; }\n\
-          html += line(l, r.w);\n\
-        }\n\
-        if (set) html += '</div></div>';\n\
-        return `<div data-wire-region=\"${r.region}\"><div class=\"flex items-center gap-1.5 pb-1 text-[13px] font-medium\"><i class=\"ph ${icon} text-base text-base-content/60\" aria-hidden=\"true\"></i>${name}</div>\n\
-          <div class=\"space-y-1 rounded-lg border border-base-300 bg-base-200/50 p-1.5\">${html}</div></div>`;\n\
-      }).join('');\n\
+      host.innerHTML = regions.map((r, i) => {\n\
+        const [icon, says] = REGION[r.region];\n\
+        return `<div data-wire-region=\"${r.region}\"><div class=\"flex items-center gap-1.5 pb-1 text-[13px] font-medium text-base-content/70\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i><span class=\"shrink-0\">${esc(r.name || says)}</span><span class=\"min-w-0 grow truncate font-normal text-base-content/60\">${r.region === 'row' ? esc(model()?.row || '') : ''}</span>${i ? '' : '<button type=\"button\" data-wire-over class=\"-my-2 flex shrink-0 cursor-pointer items-center gap-1 py-2 font-normal text-primary hover:opacity-75\"><i class=\"ph ph-selection-all text-base\" aria-hidden=\"true\"></i>On the page</button>'}</div>${grid(r)}</div>`;\n\
+      }).join('') + (regions.length ? `<div data-wire-key class=\"flex flex-wrap gap-1.5 text-[13px] leading-5\">${key()}</div>` + files() : '');\n\
+      drew?.(regions.length > 0);\n\
+      fit(); setTimeout(fit, 500);\n\
       if (was && boxes(was)[0]) pick(was, boxes(was)[0], false);\n\
 \n\
       const to = again; again = '';\n\
       if (to) setTimeout(() => { const b = !dead && !open && boxes(to)[0]; if (b) pick(to, b, false); }, 400);\n\
     };\n\
 \n\
-\n\
-    const tipHtml = (d, now, hidden) => `\n\
-      <div class=\"flex items-center gap-2 border-b border-base-200 px-3 py-2\"><span class=\"min-w-0 grow truncate text-sm font-semibold\">${esc(d.name)}</span>\n\
-        ${hidden ? `<button type=\"button\" data-wire-show class=\"btn btn-primary btn-sm shrink-0 font-normal pointer-coarse:h-11\"><i class=\"ph ph-crosshair text-base\" aria-hidden=\"true\"></i>Show on the page</button>` : ''}</div>\n\
-      <div class=\"space-y-2.5 px-3 py-2.5 text-[13px]\">\n\
-        ${now ? `<p class=\"line-clamp-3 break-words text-base-content/70\">${esc(now)}</p>` : ''}\n\
-        ${d.from.map(f => `<div data-wire-from>\n\
-          ${f.or ? '<div class=\"text-base-content/60\">where that is empty</div>' : ''}\n\
-          ${f.file ? `<a class=\"flex items-start gap-1.5 hover:text-primary\" target=\"_blank\" rel=\"noopener\" ${f.repo && !/[{]/.test(f.repo + f.file) ? `href=\"${esc(window.RepoAddress?.github?.blob?.(f.repo, 'main', f.file) || '')}\"` : ''}>\n\
-            <i class=\"ph-fill ph-circle mt-1.5 shrink-0 text-[10px] ${f.color}\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block break-all font-mono\">${esc(f.file)}</span><span class=\"block text-base-content/60\">${esc(f.repo)}</span></span></a>` : ''}\n\
-          ${f.field ? `<div class=\"flex items-start gap-1.5 pt-0.5\"><i class=\"ph ph-brackets-curly mt-0.5 shrink-0 text-base text-base-content/60\" aria-label=\"Property\"></i><span class=\"min-w-0 break-words font-medium ${/\\s/.test(f.field) ? '' : 'font-mono'}\">${esc(f.field)}</span></div>` : ''}\n\
-          ${f.note ? `<div class=\"pt-0.5 text-base-content/70 ${f.file ? 'pl-[22px]' : ''}\">${esc(f.note)}</div>` : ''}</div>`).join('') || '<p>No source is declared for this value.</p>'}\n\
-      </div>`;\n\
     const pick = (key, from, scroll = true) => {\n\
       const same = open === key;\n\
       closeTip();\n\
       if (same) return;\n\
       open = key; lit = '';\n\
-      const d = slots[key] || { name: key, says: key, from: [] }, els = elsOf(key), el = regions.findLast(r => r.slots.some(s => s.key === key))?.slots.find(s => s.key === key).els[0];\n\
+      const d = slots[key] || { name: key, says: key, from: [], flair: { icon: '', tap: '', tip: [] } }, els = elsOf(key), el = regions.findLast(r => r.slots.some(s => s.key === key))?.slots.find(s => s.key === key).els[0];\n\
       if (scroll) el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });\n\
       mark(key); drawRing(win, els);\n\
       const cover = aside?.()?.getBoundingClientRect?.(), o = frameAt(win);\n\
       const hid = !!cover && els.every(e => { const r = e.getBoundingClientRect(); return o.left + r.left + Math.min(r.width / 2, 60) > cover.left; });\n\
-      tip = document.createElement('div');\n\
-      tip.dataset.wireTip = key;\n\
-      tip.className = 'fixed z-[90] overflow-y-auto rounded-xl border border-base-300 bg-base-100 text-base-content shadow-xl';\n\
-      tip.innerHTML = tipHtml(d, (el?.innerText ?? el?.textContent ?? '').replace(/\\s+/g, ' ').trim(), hid);\n\
-      document.body.append(tip);\n\
-      window.PanelTip?.place(from, tip, { width: 328, gutter: 10, apply: true });\n\
+      tip = tipAt(key, el ? tipHtml(d, el, hid) : '', from);\n\
       held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], label: 'data property' });\n\
       tip.querySelector('[data-wire-show]')?.addEventListener('click', () => {\n\
-        const file = d.from[0]?.file || '';\n\
         closeTip(); show?.();\n\
         el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });\n\
-        drawRing(win, els, { chip: { of: el, html: `<i class=\"ph ph-arrow-u-up-left text-lg\" aria-hidden=\"true\"></i><span class=\"min-w-0\"><span class=\"block font-semibold\">${esc(d.name)}</span>${file ? `<span class=\"block truncate opacity-90\">${esc(file)}</span>` : ''}</span>`, back: () => { again = key; back?.(); } } });\n\
+        drawRing(win, els, { chip: { of: el, html: chipHtml(d.name), back: () => { again = key; back?.(); } } });\n\
       });\n\
     };\n\
 \n\
-    const onClick = (ev) => { const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b); };\n\
+    const onClick = (ev) => { \n\
+      if (ev.target.closest('[data-wire-over]')) { closeTip(); show?.(); setTimeout(() => overlay(win, { model, item, filled, back }), 350); return; }\n\
+      const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b); };\n\
     const over = (ev) => { if (ev.pointerType !== 'touch') hover(ev.target.closest('[data-wire]')?.dataset.wire || ''); };\n\
     const leave = () => hover('');\n\
 \n\
@@ -17112,7 +17197,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
     const later = () => { clearTimeout(timer); timer = setTimeout(() => { draw(); timer = setTimeout(draw, 500); }, 120); };\n\
     const MO = win.MutationObserver;\n\
     if (MO) {\n\
-      seen = new MO(ms => { if (ms.some(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && !t.closest('[data-fab-viewport],[data-wire-ring],[data-wire-tip],[data-wire-chip]') && t !== document.body; })) later(); });\n\
+      seen = new MO(ms => { if (ms.some(m => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && !t.closest('[data-fab-viewport],[data-wire-ring],[data-wire-tip],[data-wire-chip],[data-wire-page]') && t !== document.body; })) later(); });\n\
       seen.observe(win.document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'data-props'] });\n\
     }\n\
     win.addEventListener('resize', later);\n\
@@ -17121,7 +17206,77 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
       destroy() { dead = true; clearTimeout(timer); seen?.disconnect(); win.removeEventListener('resize', later); win.document.removeEventListener('pointerover', onPage); if (tip || lit) { closeTip(); unring(); } host.replaceChildren(); } };\n\
   };\n\
 \n\
-  window.DataWireframe = { mount, measure, lines, slotsFor, COLORS, unring };\n\
+ \n\
+\n\
+ \n\
+\n\
+  let over = null;\n\
+  const overlay = (win, { model, item, filled, back }) => {\n\
+    over?.();\n\
+    const m = model(), slots = slotsFor(m, item?.() || null, filled), doc = win.document, box = document.createElement('div'), chip = document.createElement('button');\n\
+    let all = [], tip = null, frame = 0, drag = null;\n\
+    box.dataset.wirePage = ''; box.className = 'fixed inset-0 z-[74] touch-none overflow-hidden bg-base-100/50';\n\
+    chip.type = 'button'; chip.dataset.wireChip = ''; chip.className = CHIP + ' bottom-16 left-4'; chip.innerHTML = chipHtml('Data');\n\
+    const seenAt = (e, b) => {\n\
+      let top = 0, bottom = win.innerHeight;\n\
+      for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll|hidden|clip/.test(win.getComputedStyle(a).overflowY)) { const c = a.getBoundingClientRect(); top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom); }\n\
+      if (b.top < top - 2 || b.top + Math.min(b.height, 20) > bottom + 2 || b.left > win.innerWidth - 8) return 0;\n\
+      const hit = doc.elementFromPoint ? doc.elementFromPoint(b.left + Math.min(6, b.width / 2), b.top + Math.min(b.height / 2, 14)) : e;\n\
+      return hit && (e.contains(hit) || hit.contains(e) && hit.closest('[data-props]')) ? bottom : 0;\n\
+    };\n\
+ \n\
+    const rowKeys = (r) => { const held = new Set(r.slots.map(s => s.key)); return [...r.slots, ...[...new Set([...doc.querySelectorAll('[data-props=\"row\"] [data-prop]')].map(e => e.dataset.prop))].filter(k => !held.has(k)).map(key => ({ key, each: '', els: [] }))]; };\n\
+\n\
+    const lead = (r, each, set) => { const l = r.slots.filter(x => x.each === each && slots[x.key] && pathIn(slots[x.key]).startsWith(set + '.')); return l.sort((a, b) => a.y - b.y || a.x - b.x).find(x => x.w > 140) || l.sort((a, b) => b.w - a.w)[0]; };\n\
+    const draw = () => {\n\
+      frame = 0; all = []; box.hidden = true;\n\
+      let html = '';\n\
+      for (const r of measure(win)) for (const s of r.region === 'row' ? rowKeys(r) : r.slots) {\n\
+        const d = slots[s.key]; if (!d) continue;\n\
+        const set = s.each ? setPath(r, s.each, slots) : '', p = pathIn(d), short = set && p.startsWith(set + '.');\n\
+        const els = r.region === 'row' ? [...doc.querySelectorAll(`[data-props=\"row\"] [data-prop=\"${s.key}\"]`)] : s.els;\n\
+        let first = short && s === lead(r, s.each, set);\n\
+        for (const e of els) {\n\
+          const b = placeOf(e), bottom = shown(b) && seenAt(e, b); if (!bottom) continue;\n\
+          const icons = iconsOf(e), bare = icons.length && bareOf(e), marks = (dots(d, m).match(/<i /g) || []).length + (kindOf(d) === 'panel'), kind = kindOf(d, tippedOf(e)), fill = kind === 'none' ? 'bg-base-300' : FILL[kind], left = Math.max(0, b.left - 3), width = Math.min(win.innerWidth, b.left + b.width + 3) - left, extra = marks && width > 100 ? 4 + 13 * marks : 0;\n\
+          html += `<button type=\"button\" data-over=\"${all.push({ s, d, e }) - 1}\" data-wire-kind=\"${kind}\" aria-label=\"${esc(d.name)}\" style=\"left:${left}px;top:${b.top - 1}px;width:${width}px;height:${Math.min(bottom, b.top + b.height + 1) - b.top + 1}px\"\n\
+            class=\"absolute flex cursor-pointer overflow-hidden rounded-sm px-1 text-left font-mono text-[12px] leading-4 text-base-content hover:ring-2 hover:ring-primary ${b.height > 40 ? 'items-start pt-0.5' : 'items-center'} ${bare ? 'justify-center ring-1 ring-base-100 ' + (kind === 'none' ? 'bg-base-100' : fill) : fill + ' ring-1 ring-base-100'}\">${bare ? once(icons).slice(0, Math.max(1, Math.floor(b.width / 26))).map(x => icon(x, b.width >= 26)).join('') + (kind === 'panel' && b.width >= 26 ? `<span class=\"absolute bottom-0 right-0.5 leading-none\">${caret}</span>` : '') : b.width < 26 ? '' : `<span class=\"truncate\">${first ? `<span class=\"text-base-content/60\">${esc(set)}</span>` : ''}${esc(pathFor(short ? p.slice(set.length) : p, width - extra))}</span>${extra ? `<span class=\"ml-1 flex h-4 shrink-0 items-center gap-1\">${dots(d, m)}${kind === 'panel' ? caret : ''}</span>` : ''}`}</button>`;\n\
+          first = false;\n\
+        }\n\
+      }\n\
+      box.innerHTML = html; box.hidden = false;\n\
+    };\n\
+    const shut = () => { tip?.remove(); tip = null; };\n\
+    const later = () => { shut(); frame ||= requestAnimationFrame(draw); };\n\
+    const close = () => { if (over !== close) return; over = null; shut(); cancelAnimationFrame(frame); box.remove(); chip.remove();\n\
+      win.removeEventListener('resize', later); doc.removeEventListener('scroll', later, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', away, true); };\n\
+    const onKey = (ev) => { if (ev.key !== 'Escape') return; ev.stopPropagation(); tip ? shut() : close(); };\n\
+    const away = (ev) => { if (!ev.target.closest?.('[data-wire-page],[data-wire-chip],[data-wire-tip],[data-look]')) close(); };\n\
+    const scroll = (x, y, dy) => {\n\
+      const el = doc.elementsFromPoint?.(x, y).find(e => !box.contains(e));\n\
+      for (let a = el; a; a = a.parentElement) if (a.scrollHeight > a.clientHeight + 1 && /auto|scroll/.test(win.getComputedStyle(a).overflowY)) { const was = a.scrollTop; a.scrollTop += dy; if (a.scrollTop !== was) return; }\n\
+      win.scrollBy(0, dy);\n\
+    };\n\
+    box.addEventListener('wheel', (ev) => scroll(ev.clientX, ev.clientY, ev.deltaY), { passive: true });\n\
+    box.addEventListener('pointerdown', (ev) => { drag = { y: ev.clientY, moved: false }; });\n\
+    box.addEventListener('pointermove', (ev) => { if (!drag || ev.pointerType === 'mouse') return; const dy = drag.y - ev.clientY; if (!drag.moved && Math.abs(dy) < 6) return; drag = { y: ev.clientY, moved: true }; scroll(ev.clientX, ev.clientY, dy); });\n\
+    box.addEventListener('click', (ev) => {\n\
+      if (drag?.moved) { drag = null; return; }\n\
+      const b = ev.target.closest('[data-over]'), was = tip?.dataset.of;\n\
+      if (!b) return tip ? shut() : close();\n\
+      shut();\n\
+      if (was === b.dataset.over) return;\n\
+      const { s, d, e } = all[b.dataset.over];\n\
+      tip = tipAt(s.key, tipHtml(d, e, false), b); tip.dataset.of = b.dataset.over;\n\
+    });\n\
+    chip.addEventListener('click', () => { close(); back?.(); });\n\
+    draw();\n\
+    document.body.append(box, chip);\n\
+    win.addEventListener('resize', later); doc.addEventListener('scroll', later, true); document.addEventListener('keydown', onKey, true); document.addEventListener('click', away, true);\n\
+    over = close;\n\
+    return close;\n\
+  };\n\
+  window.DataWireframe = { mount, overlay, measure, lines, slotsFor, COLORS, unring };\n\
 })();\n\
 ",
   "lib/kits/diagram-series.js": "\n\
@@ -23422,13 +23577,12 @@ window.FabData = {\n\
                         this.m = m; this.f = !m ? null : live ? D.fetched(m, undefined, id) : { sources: m.sources };\n\
                         this.file = D && m ? D.modelFile(id, m.tab) : ''; this.own = D?.record?.(id) || null; this.wired(D, id, mine); },\n\
                       // The drawing of the item on screen, for a model with slots (kits/data-wireframe.js).\n\
-                      wire: null, drawn: '', lit: [], dead: false, wired(D, id, mine) {\n\
+                      wire: null, drawn: '', shows: false, dead: false, wired(D, id, mine) {\n\
                         const key = mine && this.m?.slots?.length && !this.pick ? id + ' ' + this.m.tab : '';\n\
                         if (key === this.drawn) { this.wire?.draw(); return; }\n\
-                        this.wire?.destroy(); this.wire = null; this.drawn = key;\n\
-                        if (key) this.drawWire(this.$refs.wire, D, () => this.m, (at) => { this.lit = at; }).then(w => { if (this.dead || this.drawn !== key) w?.destroy(); else this.wire = w; }); },\n\
+                        this.wire?.destroy(); this.wire = null; this.shows = false; this.drawn = key;\n\
+                        if (key) this.drawWire(this.$refs.wire, D, () => this.m, (on) => { this.shows = on; }).then(w => { if (this.dead || this.drawn !== key) w?.destroy(); else this.wire = w; }); },\n\
                       destroy() { this.dead = true; this.wire?.destroy(); },\n\
-                      dot(s) { return this.wire && this.m ? window.DataWireframe.COLORS[this.m.sources.findIndex(x => x.source === s.source) % window.DataWireframe.COLORS.length] : ''; },\n\
                       name: '', page: false, file: '', own: null, files: false,\n\
                       read(retry) { const { D } = this.dataSubject(); this.wait = true; this.failed = false;\n\
                         D.loadModels(null, { retry }).then(() => { this.wait = false; this.failed = D.modelsFailed(); }); },\n\
@@ -23510,7 +23664,7 @@ window.FabData = {\n\
                     </template>\n\
                     <template x-if=\"m\">\n\
                       <div x-show=\"!own || files\" class=\"space-y-2\" data-shown=\"content\">\n\
-                        <div data-fab-data-row :data-shape=\"m.shape\">\n\
+                        <div x-show=\"!shows\" data-fab-data-row :data-shape=\"m.shape\">\n\
                           <div class=\"text-[13px] font-medium flex items-center gap-1.5\"><i class=\"ph text-base text-base-content/60\" :class=\"shape().icon\" aria-hidden=\"true\"></i><span data-fab-data-shape x-text=\"shape().says\"></span></div>\n\
                           <div class=\"text-[13px] leading-5\" x-text=\"m.row\"></div>\n\
                           <div x-show=\"m.key\" class=\"text-[12px] text-base-content/55 flex items-baseline gap-1\">\n\
@@ -23518,12 +23672,11 @@ window.FabData = {\n\
                           </div>\n\
                         </div>\n\
                         <template x-for=\"g in sets()\" :key=\"g.k\">\n\
-                          <div data-fab-data-sources :data-group=\"g.k\">\n\
+                          <div x-show=\"!shows\" data-fab-data-sources :data-group=\"g.k\">\n\
                             <div class=\"text-[13px] font-medium border-t border-base-200 pt-2\" x-text=\"g.label\"></div>\n\
                             <template x-for=\"s in g.items\" :key=\"s.source\">\n\
-                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\" data-fab-data-source :data-role=\"s.role\" :data-state=\"s.state\"\n\
-                                   :class=\"lit.includes(s.source) && 'rounded bg-primary/10'\" @pointerenter=\"wire?.mark('', s.source)\" @pointerleave=\"wire?.mark(wire.open)\">\n\
-                                <i class=\"ph shrink-0\" :class=\"dot(s) ? 'ph-fill ph-circle mt-1.5 mx-0.5 text-[12px] ' + dot(s) : 'text-base mt-0.5 text-base-content/50 ' + icon(s)\" :data-title-tip=\"kind(s)\" :aria-label=\"kind(s)\"></i>\n\
+                              <div class=\"flex items-start gap-1.5 py-1 min-w-0\" data-fab-data-source :data-role=\"s.role\" :data-state=\"s.state\">\n\
+                                <i class=\"ph shrink-0\" :class=\"'text-base mt-0.5 text-base-content/50 ' + icon(s)\" :data-title-tip=\"kind(s)\" :aria-label=\"kind(s)\"></i>\n\
                                 <div class=\"grow min-w-0\">\n\
                                   <template x-for=\"n in names(s)\" :key=\"n\"><div class=\"font-mono text-[13px] break-all\" x-text=\"n\"></div></template>\n\
                                   <div class=\"text-[12px] text-base-content/55 flex flex-wrap gap-x-2\">\n\
@@ -23560,12 +23713,12 @@ window.FabData = {\n\
  \n\
 \n\
       openData() {},\n\
-      async drawWire(host, D, model, source) {\n\
+      async drawWire(host, D, model, drew) {\n\
         try {\n\
           const W = await this._need('kits/data-wireframe.js', 'DataWireframe');\n\
           await this._need('kits/panel-tip.js', 'PanelTip');\n\
           if (!host?.isConnected) return null;\n\
-          return W.mount(host, { model, source, item: () => D.itemOf(), filled: D.filled, aside: () => host.closest('[data-fab-data-pane]'),\n\
+          return W.mount(host, { model, drew, item: () => D.itemOf(), filled: D.filled, aside: () => host.closest('[data-fab-data-pane]'),\n\
             show: () => this.close(), back: () => { this.activeTab = 'data'; this.open = true; } });\n\
         } catch (e) { window.__note?.(e, { where: 'kits/fab-data.js', why: 'The drawing of the page is left out of the Data tab' }); return null; }\n\
       },\n\

@@ -395,7 +395,7 @@
 
 ["comment",[
 "The sidebar: in a repo its views, pins and recent files; in the estate the",
-"Programs, the Repos index and the pages repositories promote, which the header",
+"Programs, Personas, the Repos index and the pages repositories promote, which the header",
 "also has but may not have room to show. It hides on a desktop when there is",
 "nothing in it (showSidebar).",
 "One state, sidebarOpen, two mechanisms: below lg the panel is a fixed overlay",
@@ -462,7 +462,10 @@
 "are already in the sidebar config, so no charter fetch is needed."
 ],[],[]],
 
-["comment","The cabinet, a glyph a member; the icon on the right opens every persona.",[],[]],
+["comment",[
+"The same groups as Estate › Personas. Keep one-tap links to the",
+"standing cabinet members without fetching their files at launch."
+],[],[]],
 
 ["comment",[
 "Repos: the estate's members (estate:true in their own config), grouped and",
@@ -3438,7 +3441,7 @@
 "worked out once for a config, since a redraw of that list asks many times."
 ],[],[]],
 
-["comment","The cabinet members that have a session, for the sidebar's row of glyphs.",[],[]],
+["comment","The cabinet members that have a session, for named sidebar shortcuts.",[],[]],
 
 ["comment","A program's own icon, an SVG drawn in its own colour like a project's.",[],[]],
 
@@ -24677,13 +24680,6 @@
 "and to the kit itself, since a card full screen stands outside this part."
 ],[],[]],
 
-["comment","What the list prints whole beside the card is left off the card there.",[],[]],
-
-["comment",[
-"The three reading tools are the usual limit, so they go by one word;",
-"a definition that names none has them all."
-],[],[]],
-
 ["comment",[
 "── A skill's process ─────────────────────────────────────────────────",
 "The skill's Process section as a chain of its named steps, drawn from",
@@ -24734,14 +24730,6 @@
 "The files in a skill's folder beside SKILL.md, two folders deep, read",
 "once per address through the contents API."
 ],[],[]],
-
-["comment",[
-"An agent file's header repeats the facts line above it, all but when",
-"to summon the agent: those sentences of its description lead, unless the",
-"card already prints the whole description, and the header closes the text."
-],[],[]],
-
-["comment","The opening word is the label; a sentence that starts another way (\"Summon also\") stays whole.",[],[]],
 
 ["comment",[
 "An inline reader's place in its skill's text: the block its roster",
@@ -26478,6 +26466,11 @@
 "so an old ?view=map&tab= link still finds a section."
 ],[],[]],
 
+["comment",[
+"Two entries in Estate open the shell's existing directories. Only the",
+"subviews drawn here belong in the Map's route, model and sources tables."
+],[],[]],
+
 ["comment","Each address's tab, where the address is not the tab's own: { links: 'connections', ... }.",[],[]],
 
 ["comment",[
@@ -26522,6 +26515,47 @@
 ],[],[]],
 
 ["comment",[
+"Estate's comparison and persona list have their own scroll panes and",
+"addresses. Share the two rows of navigation without starting any Map reads."
+],[],[]],
+
+["comment",[
+"The strip, the tabs and their subviews as data (MAP_STRIP, above the",
+"component, where window.MapTabs names a tab for views outside it)."
+],[],[]],
+
+["comment",[
+"A strip of tabs or chips scrolls sideways, so the one an address picks",
+"can sit past its edge. Scroll the strip alone; the page stays put."
+],[],[]],
+
+["comment","A subview strip can unmount before its nextTick runs.",[],[]],
+
+["comment",[
+"A tab drawn before its view is shown has no place yet, so it is",
+"revealed once the strip has a width."
+],[],[]],
+
+["comment",[
+"A Map mark the hub draws for a tab group or an outpost, in",
+"docs/favicons/map/, painted the same way."
+],[],[]],
+
+["comment",[
+"data-slot names the unit slot an element fills (data/ui-units/",
+"codebook.md, \"Slots\"): this strip is the Tabs of every Map tab,",
+"the sub-strip the Second-level switch of a tab that has one, and",
+"the toolbar its controls and Sources action."
+],["data/ui-units/codebook.md"],[]],
+
+["comment",[
+"Both tab levels stay on one line at every width. Opening an",
+"address reveals its selected tab within the scrolling strip."
+],[],[]],
+
+["comment","A tab opens the route it names, its first subview's.",[],[]],
+
+["comment",[
 "The Map view: the estate's coordination layer made inspectable. It is the",
 "operational face of the constellation doctrine (home's",
 "created/2026-06-27-constellation-architecture.md, kernel at the hub's",
@@ -26559,25 +26593,6 @@
 "The list's indent by depth and its dot by the node's tone, as whole",
 "class names so Tailwind generates them."
 ],[],[]],
-
-["comment",[
-"The tab strip. Who carries what is a property of each repo, so",
-"that lives on the Repos cards, not here."
-],[],[]],
-
-["comment",[
-"data-slot names the unit slot an element fills (data/ui-units/",
-"codebook.md, \"Slots\"): this strip is the Tabs of every Map tab,",
-"the sub-strip the Second-level switch of a tab that has one, and",
-"the toolbar its controls and Sources action."
-],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"Both tab levels stay on one line at every width. Opening an",
-"address reveals its selected tab within the scrolling strip."
-],[],[]],
-
-["comment","A tab opens the route it names, its first subview's.",[],[]],
 
 ["comment","What the open tab goes without, where the tab has no line of its own for it.",[],[]],
 
@@ -26644,11 +26659,6 @@
 ["comment","The view this copy is mounted in, when it is not the Map: 'docs'.",[],[]],
 
 ["comment","Estate › Repos's grid, mounted on its first visit and kept.",[],[]],
-
-["comment",[
-"The strip, the tabs and their subviews as data (MAP_STRIP, above the",
-"component, where window.MapTabs names a tab for views outside it)."
-],[],[]],
 
 ["comment",[
 "the pane's scroll when the Overview was left (markMapScroll)",
@@ -26801,18 +26811,6 @@
 "down the list the reader had got, and a return to it lands where the",
 "reader left it (html-style rule 5: a detail view that replaces a long",
 "list saves and restores the list's scroll)."
-],[],[]],
-
-["comment",[
-"A strip of tabs or chips scrolls sideways, so the one an address picks",
-"can sit past its edge. Scroll the strip alone; the page stays put."
-],[],[]],
-
-["comment","A subview strip can unmount before its nextTick runs.",[],[]],
-
-["comment",[
-"A tab drawn before its view is shown has no place yet, so it is",
-"revealed once the strip has a width."
 ],[],[]],
 
 ["comment","A tab tap: render it, fetch what it needs, and stamp the URL.",[],[]],
@@ -27086,11 +27084,6 @@
 ["comment",[
 "A repository's drawn mark, which the shell reads from the hub",
 "(repoMarkSrc), painted as a mask in the text colour; '' draws the glyph."
-],[],[]],
-
-["comment",[
-"A Map mark the hub draws for a tab group or an outpost, in",
-"docs/favicons/map/, painted the same way."
 ],[],[]],
 
 ["comment",[
@@ -27852,6 +27845,11 @@
 ],[],[]],
 
 ["comment","The group the pills hold the list to; '' and a key no group has show every one.",[],[]],
+
+["comment",[
+"A person appears once in All. Subagents also finds each cabinet",
+"member whose profile carries an agent definition."
+],[],[]],
 
 ["comment","The list and its cards, attached each time the list is drawn.",[],[]],
 
@@ -50078,18 +50076,30 @@
 "                            drawn on its own",
 "  data-prop=\"<key>\"         on each element that shows one value",
 "  data-prop-each            on each item of a repeated set, drawn once with its count",
-"and its model (kits/view-declarations.js) gives `slots`, one per key: { key, name?, from },",
-"a slot with no name taking its field's, and `from` holding, for each kind of item, the list of [{ in, field, note?, or?, needs? }]:",
+"and its model (kits/view-declarations.js) gives `slots`, one per key:",
+"{ key, name?, from, flair?, panel? }, a slot with no name taking its field's, and `from`",
+"holding, for each kind of item, the list of [{ in, field, note?, or?, needs? }]:",
 "`in` a declared source's path, `field` the property inside it, `or` a second choice",
 "used where the first is empty, `needs` a value of the item without which the entry",
 "is passed over. The view's `item()` returns { kind, fill, has } for the item on screen.",
 "",
-"The drawing is read off the page: elements that stand on one line there share a line",
-"here, a wide one is wider, and a gap stays a gap. A box is never narrower than its",
-"name, so on a wide page the short values are drawn wider than they are. A tap on a",
-"box opens a panel-tip naming its file and field, and rings the value on the page.",
+"`flair` says what the value's icon and tooltip are: { icon?, tip?, tap? }, `icon` what",
+"the icon stands for, `tip` where the tooltip's words come from, a list of",
+"[{ in?, field?, note? }] as in `from`, and `tap` what a tap on it does. The icon itself",
+"and the tooltip's words are read off the page.",
 "",
-"  mount(host, { win, model, item, color, show, back }) -> { draw, destroy, mark }",
+"`panel` says the value opens a panel-tip, and what that panel holds: { each?, slots },",
+"`each` the list it repeats over and `slots` a list of { name, in, field, icon? }. A value",
+"with a panel is filled darker and carries a caret, one with a title-tip alone is filled",
+"lighter, and one with neither is gray.",
+"",
+"The drawing is read off the page: elements that stand on one line there share a line",
+"here, and a value starts at the column its left edge has there. A tap on a cell opens",
+"a panel-tip naming its icon, tooltip, file and field, and rings the value on the page.",
+"`overlay` lays each value's path in its file over the page itself.",
+"",
+"  mount(host, { win, model, item, filled, drew, aside, show, back }) -> { draw, destroy, mark }",
+"  overlay(win, { model, item, filled, back }) -> close",
 "  measure(win), lines(set), slotsFor(model, item)      the parts, no drawing"
 ],[],[]],
 
@@ -50099,6 +50109,18 @@
 ],[],[]],
 
 ["comment","One color for each source of the model, in the model's order.",[],[]],
+
+["comment",[
+"The icons that belong to a value: those inside its element, else one just before it.",
+"Each with what it says when pointed at, and whether it does something when tapped.",
+"A value that is an emoji alone is its own icon."
+],[],[]],
+
+["comment","Nothing but icons and a count: the icon alone says what the value is.",[],[]],
+
+["comment","Whether pointing at a value where it stands shows a title-tip. A tall block's own controls do not count.",[],[]],
+
+["comment","A tall block, such as a rendered document, holds controls of its own.",[],[]],
 
 ["comment",[
 "── WHAT IS ON THE PAGE ──",
@@ -50127,7 +50149,28 @@
 "the value as the page scrolls. `chip` names the property beside it and leads back."
 ],[],[]],
 
-["comment","Low on the left, clear of the launcher, or at the top where the value is there.",[],[]],
+["comment","Above the value's right end, or below it where the value stands at the top.",[],[]],
+
+["comment",[
+"── ONE VALUE, SAID ──",
+"Which popup a value opens, and the fill that says so: a panel-tip, which has values of",
+"its own, by the model; a title-tip, which is one line, by the page; or none."
+],[],[]],
+
+["comment","The files a value reads beyond the one the view reads first, a dot each.",[],[]],
+
+["comment","An icon as the page draws it. One that does something when tapped has a line under it.",[],[]],
+
+["comment",[
+"A value's place in its file, in dots: `goal`, `questions[].title`, `log[-1].next`.",
+"`setPath` is the list a repeated set comes from, so each of its values needs only its end."
+],[],[]],
+
+["comment","A path in the width there is, in 12 px monospace: whole, else its last part.",[],[]],
+
+["comment","The file's place in the model's list: 0 is the one the view reads first.",[],[]],
+
+["comment","One property: what it shows now; its icon, its tooltip and what a tap does; then each file and field it is read from.",[],[]],
 
 ["comment",[
 "── THE DRAWING ──",
@@ -50141,18 +50184,45 @@
 
 ["comment","Marks: the open box's, else the one under the pointer.",[],[]],
 
-["comment","A gap is drawn where the page leaves more than a word's width of space.",[],[]],
+["comment",[
+"One grid for a region: a column line at each left edge the page has, so a value that",
+"is indented there, or that lines up under another, does so here."
+],[],[]],
+
+["comment","The edges the most values start from come first; one a few pixels off joins its neighbor.",[],[]],
+
+["comment","A value reaches the edge it reaches on the page; one with little space after it reaches the next value.",[],[]],
+
+["comment",[
+"A value's cell: its icons as the page draws them, its name unless the page shows an icon alone,",
+"and a dot for each file it reads beyond the one the view reads first."
+],[],[]],
+
+["comment","Every file the view reads, each once: the one the values come from, those a dot stands for, then the rest.",[],[]],
+
+["comment","The fills the drawing uses, named.",[],[]],
+
+["comment","Too many names for the width: each column takes what its names need, and the longest are cut.",[],[]],
 
 ["comment","Back from the page: the tip opens once the sidebar has slid in.",[],[]],
-
-["comment","One property: what it shows now, then each file and field it is read from.",[],[]],
 
 ["comment","The pointer on the page marks the box of the value under it.",[],[]],
 
 ["comment",[
 "The page changes under an open tab: a card swiped to, a tab picked, a file drawn.",
 "Drawn once as the change lands and once when a card has slid into place."
-],[],[]]
+],[],[]],
+
+["comment",[
+"── THE NAMES ON THE PAGE ──",
+"Each value's place in its file, laid over the value. An icon that stands alone stays in",
+"view with a line round it. A tap says what the value is, a drag or a wheel scrolls the",
+"page beneath, and a tap anywhere else, Escape or the chip takes the names away."
+],[],[]],
+
+["comment","The picked row's values, and those only other rows have.",[],[]],
+
+["comment","The value of a set that carries the list's own name: the first with room for it, else the widest.",[],[]]
 ]],
 ["lib/kits/dated-store.js",[
 ["header",[
@@ -72133,7 +72203,20 @@
 "A column head in two lines, the month over the day, or in one. The month",
 "shows where it changes from the week before, `prev`, so a run of narrow",
 "columns reads \"Sep 7  14  21  28  Oct 5\"."
-],[],[]]
+],[],[]],
+
+["comment","The sidebar and directory share their groups without reading private files at boot.",[],[]],
+
+["comment","One reading of docs/agents.csv for Personas and Harness, including their decks.",["docs/agents.csv"],[]],
+
+["comment",[
+"The three reading tools are the usual limit, so they go by one word;",
+"a definition that names none has them all."
+],[],[]],
+
+["comment","The agent file's description can also say when to call the agent.",[],[]],
+
+["comment","The opening word is the label; a sentence that starts another way (\"Summon also\") stays whole.",[],[]]
 ]],
 ["lib/kits/mark-pad.js",[
 ["header",[
@@ -97006,7 +97089,8 @@
 "",
 "`slots` says which property fills each place on the page, so the Data tab can",
 "draw the page with the properties' names in place of their values",
-"(kits/data-wireframe.js, which gives a slot's form and the page's marks).",
+"(kits/data-wireframe.js, which gives a slot's form and the page's marks),",
+"and what each value's icon and tooltip are.",
 "",
 "A view whose tabs live in files of their own declares its model in parts:",
 "each file declares the same id with `part: true` and its own `tabs`, and a",
@@ -125124,6 +125208,10 @@
 ],[],[]],
 
 ["comment","A card another component draws carries its marks there.",[],[]],
+
+["comment","The flair: a tooltip or a tap on the marked element itself is in the model, and a tooltip's words have a source.",[],[]],
+
+["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]],
 
 ["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]]
 ]],
