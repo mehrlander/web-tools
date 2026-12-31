@@ -59508,7 +59508,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const TABS = [\n\
     { key: 'sessions', label: 'Sessions', icon: 'ph-list-bullets', tip: 'Sessions: what each one used, and on what' },\n\
-    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: what 1% of a week buys, and how well that fits each week' },\n\
+    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: what a full week buys, and how well that fits each week' },\n\
   ];\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
@@ -59668,7 +59668,7 @@ document.addEventListener('alpine:init', () => {\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
-    limit: null, live: null, limitError: '', limitSel: '',\n\
+    limit: null, live: null, limitError: '', limitSel: '', limitPlan: false,\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
 \n\
@@ -59888,7 +59888,7 @@ document.addEventListener('alpine:init', () => {\n\
         note(e, this.limit ? 'the weekly limit stays as it was last drawn' : 'there is no weekly limit to draw');\n\
       }\n\
     },\n\
-\n\
+ \n\
     get limitLinks() {\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
       return { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) };\n\
@@ -59907,7 +59907,7 @@ document.addEventListener('alpine:init', () => {\n\
         listMax: 'max-h-[min(34dvh,17rem)]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]', slidePad: 'px-3.5 pt-2.5 pb-4',\n\
         ids: () => L.ids(weeks), sel: () => this.limitSel,\n\
         head: ({ i, n, id, tight }) => window.linkedSwiper.head({ title: id ? L.title(weeks, id) : '' }, i, n, 'week', { tight, slim: true }),\n\
-        body: (id) => L.card(weeks, id, { links: this.limitLinks }),\n\
+        body: (id) => L.card(weeks, id, { links: this.limitLinks, plan: this.limitPlan }),\n\
         onPick: (id) => { this.limitSel = id; this.closeSource(); },\n\
       });\n\
     },\n\
@@ -59915,13 +59915,21 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
     limitTap(e) {\n\
       const t = e.target instanceof Element ? e.target : null;\n\
-      const mark = t?.closest('[data-limit-tip]'), stretch = t?.closest('[data-limit-stretch]');\n\
+      const mark = t?.closest('[data-limit-tip]'), stretch = t?.closest('[data-limit-stretch]'), basis = t?.closest('[data-limit-basis]');\n\
       if (mark) return this.openSource(mark);\n\
+      const redraw = (el, id, pick) => { el.outerHTML = window.LimitRates.card(weeks, id, { pick, links: this.limitLinks, plan: this.limitPlan }); };\n\
+ \n\
+      if (basis) {\n\
+        this.closeSource();\n\
+        this.limitPlan = basis.getAttribute('data-limit-basis') === 'plan';\n\
+        for (const el of this.$refs.limitCard.querySelectorAll('[data-limit-card]')) redraw(el, el.getAttribute('data-limit-card'), el.querySelector('[data-limit-sheet]')?.getAttribute('data-limit-sheet') || '');\n\
+        return;\n\
+      }\n\
       const card = stretch?.closest('[data-limit-card]');\n\
       if (!card) return;\n\
       this.closeSource();\n\
       const id = card.getAttribute('data-limit-card'), was = card.querySelector('[data-limit-sheet]').getAttribute('data-limit-sheet'), to = stretch.getAttribute('data-limit-stretch');\n\
-      card.outerHTML = window.LimitRates.card(weeks, id, { pick: to === was ? '' : to, links: this.limitLinks });\n\
+      redraw(card, id, to === was ? '' : to);\n\
     },\n\
     openSource(mark) {\n\
       const again = source?.mark === mark;\n\

@@ -504,11 +504,15 @@ test('Rates: a list and its cards, a stretch worked through in its week, and wha
   assert.equal(sheet().getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z');
   assert.match(text(sheet()), /Calculated\s*30%\s*Reported\s*26→56\s*30%/);
   const mark = () => sheet().querySelector('[data-limit-tip="calc"]');
-  tap(mark()); assert.match(text(pop()), /^Calculated .*Tokens.*API list prices.*dollars per 1%/);
+  tap(mark()); assert.match(text(pop()), /^Calculated .*Tokens.*API list prices.*dollars in a full week/);
   tap(mark()); assert.equal(pop(), null, 'a second tap closes it');
   tap($('[data-limit-head] [data-limit-tip="read"]')); assert.match(text(pop()), /^Reported .*0% → 92%/, "the list's own mark is about the picked week");
   await show('sessions'); assert.equal(pop(), null, 'and leaving the tab closes it');
   await show('rates');
+  tap(sheet().querySelector('[data-limit-basis="plan"]'));
+  assert.equal(sheet().getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z', 'the other dollars keep the stretch');
+  assert.equal(sheet().querySelector('[data-limit-basis="plan"]').getAttribute('aria-pressed'), 'true');
+  assert.match(text(sheet()), /of \$46.*Calculated\s*30%/);
   tap(stretch()); await settle();
   assert.equal(sheet().getAttribute('data-limit-sheet'), week, 'a second tap goes back to the week');
   assert.deepEqual(moved(), [], 'no tap in the card goes anywhere');

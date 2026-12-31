@@ -75,3 +75,15 @@ test('a calculated figure opens on its tokens, prices, rate and fit; a reported 
   assert.match(read, /0% → 92%/); assert.ok(read.includes(links.live));
   assert.match(L.tip(r, 'rates', 'calc', links), /Anthropic publishes none/);
 });
+
+test('on the plan basis a full week is one price for every model, and the percents hold', () => {
+  const r = L.fold(FILE), [week] = r.weeks;
+  const read = (plan) => [...L.card(r, week.id, { plan }).matchAll(/data-limit-model="([^"]+)".*?>\$([\d.,]+)<span[^>]*>of \$([\d,]+)<\/span><\/span>\s*<span[^>]*>([\d.]+)%/gs)]
+    .map((m) => ({ key: m[1], cost: +m[2].replaceAll(',', ''), of: +m[3].replaceAll(',', ''), pct: +m[4] }));
+  const api = read(false), plan = read(true);
+  assert.equal(api.length, week.lines.length); assert.equal(plan.length, api.length);
+  assert.ok(new Set(api.map((l) => l.of)).size > 1, 'at API prices Fable has its own full week');
+  assert.deepEqual([...new Set(plan.map((l) => l.of))], [46]);
+  assert.deepEqual(plan.map((l) => l.pct), api.map((l) => l.pct));
+  for (const l of [...api, ...plan]) near(100 * l.cost / l.of, l.pct, l.key, 1);
+});

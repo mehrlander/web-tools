@@ -10619,6 +10619,9 @@
   .pl-\[22px\] {
     padding-left: 22px;
   }
+  .\!text-left {
+    text-align: left !important;
+  }
   .text-center {
     text-align: center;
   }
