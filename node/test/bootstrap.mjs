@@ -210,7 +210,11 @@ const VANILLA = path.join(repoRoot, 'lib', 'vanilla-bundle.js');
 export function withMarkdown(w) {
   if (w.markdownHtml) return w;
   const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
-  new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
+  // Its timers are the window's, as on a page, so closing the window cancels
+  // them. On Node's own, a download's minute held the test file open.
+  const timers = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'];
+  new Function('window', 'document', ...timers, readFileSync(VANILLA, 'utf8'))(own, w.document,
+    ...timers.map((k) => (...a) => (w[k] ?? globalThis[k])(...a)));
   w.markdownHtml = own.markdownHtml;
   for (const k of ['esc', 'plural', 'h', 'copy', 'mountTemplate', 'viewParts', 'partSeat', 'loadAsset', 'saveFile', 'hasWords']) w[k] ??= own[k];
   return w;
