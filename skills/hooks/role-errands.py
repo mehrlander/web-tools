@@ -8,7 +8,9 @@ branch of web-tools-private. agent_errand.py there files one for a role with
 errands/results/<id>.json exists or the request is withdrawn, and this hook
 prints one line for it at each prompt until then. It goes to whichever session
 .web-tools.json on GitHub's main declares as the role's holder at that moment, so
-a role that is passed takes its errands along.
+a role that is passed takes its errands along, an earlier holder's unfinished claim
+included. An errand some other session has claimed is that session's to finish, so
+it is not shown.
 
 A holder's prompt looks again once CHECK_EVERY has passed since the last look, and
 prints what that look found until then. A session that holds no role looks for one
@@ -92,17 +94,22 @@ def live(m, role):
 
 def lines(found, row, store, mine):
     script = os.path.join(store, "sessions", "tools", "agent_errand.py")
-    out = []
-    for rid, req, claim in found[:MAX]:
+    out, shown = [], []
+    earlier = {SS.key(p["session"]) for p in row["past"]}
+    for rid, req, claim in found:
         holder = SS.key(str((claim or {}).get("session") or "").rsplit("/", 1)[-1])
         said = (wording("role_errand_open") if claim is None else
-                wording("role_errand_mine") if holder and holder == SS.key(mine) else wording("role_errand_claimed"))
+                wording("role_errand_mine") if holder == SS.key(mine) else
+                wording("role_errand_passed") if holder in earlier else "")
+        if said:
+            shown.append((rid, req, claim, said))
+    for rid, req, claim, said in shown[:MAX]:
         out.append(said.format(
             title=" ".join(str(req.get("title") or "").split()), id=rid, role=SS.title(row), script=script,
             filed=req.get("createdAt") or "an unknown time",
-            by=(claim or {}).get("session") or (claim or {}).get("by") or "another session"))
-    if len(found) > MAX:
-        out.append(f"+{len(found) - MAX} more: python3 {script} --agent claude list")
+            by=(claim or {}).get("session")))
+    if len(shown) > MAX:
+        out.append(f"+{len(shown) - MAX} more: python3 {script} --agent claude list")
     return out
 
 

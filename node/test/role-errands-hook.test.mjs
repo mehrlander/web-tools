@@ -27,8 +27,8 @@ function setting(files) {
   scratchRepo({ files: { '.web-tools.json': { sessions: 'sessions' }, 'sessions/tools/on-stop.sh': '' }, at: store })
     .git('remote', 'add', 'origin', 'file://' + origin);
   const programs = path.join(dir, 'programs.json');
-  const hold = (session) => writeFileSync(programs, JSON.stringify({
-    programs: [{ name: 'content', label: 'Content', emoji: '🌱', session }, { name: 'code', session: 'session_01Code' }] }));
+  const hold = (session, past = []) => writeFileSync(programs, JSON.stringify({
+    programs: [{ name: 'content', label: 'Content', emoji: '🌱', session, past }, { name: 'code', session: 'session_01Code' }] }));
   hold('session_01Content');
   const run = (at = 0, session = 'cse_01Content', payload = {}) => execFileSync('python3', [HOOK], {
     input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', ...payload }), encoding: 'utf8',
@@ -52,7 +52,7 @@ test('the holder sees each open errand for its role, oldest first, and no other'
   assert.equal(s.run(0, 'cse_01Content', { agent_id: 'x' }), '', 'a subagent');
 });
 
-test('it shows at every prompt while live, says who claimed it, and stops once closed', () => {
+test('it shows at every prompt while live, says when this session has claimed it, and stops once closed or once another session claims it', () => {
   const s = setting(request('claude-a1', 'content'));
   const claim = (session) => s.change({ 'errands/claims/claude-a1.json': { id: 'claude-a1', by: 'host', session: `https://claude.ai/code/${session}` } });
   const first = s.run();
@@ -61,17 +61,21 @@ test('it shows at every prompt while live, says who claimed it, and stops once c
   assert.equal(s.run(50), first, 'no second look within the minute');
   assert.match(s.run(70), /^Errand you claimed for 🌱 Content, not closed yet.* close claude-a1 /);
   claim('session_01Other');
-  assert.match(s.run(140), /claimed by https:\/\/claude\.ai\/code\/session_01Other.* release claude-a1/);
+  assert.equal(s.run(140), '', 'claimed by a session that never held the role');
+  claim('session_01Content');
+  assert.match(s.run(210), /claimed for/);
   s.change({ 'errands/results/claude-a1.json': { ok: true } });
-  assert.equal(s.run(210), '');
+  assert.equal(s.run(280), '');
 });
 
-test('it follows the role to a new holder', () => {
+test('it follows the role to a new holder, with a claim the earlier one left', () => {
   const s = setting(request('claude-a1', 'content'));
   assert.match(s.run(), /claude-a1/);
-  s.hold('session_01Next');
+  s.hold('session_01Next', [{ session: 'session_01Content', to: '2026-12-31' }]);
   assert.equal(s.run(70), '', 'the earlier holder');
-  assert.match(s.run(70, 'cse_01Next'), /claude-a1/);
+  assert.match(s.run(70, 'cse_01Next'), /^Errand left for 🌱 Content, filed/);
+  s.change({ 'errands/claims/claude-a1.json': { session: 'https://claude.ai/code/session_01Content' } });
+  assert.match(s.run(140, 'cse_01Next'), /claimed by its earlier holder https:\/\/claude\.ai\/code\/session_01Content .* release claude-a1/);
 });
 
 test('an errand stays shown when the store does not answer', () => {
