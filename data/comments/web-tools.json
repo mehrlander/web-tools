@@ -121414,6 +121414,11 @@
 ],[],[]],
 
 ["comment",[
+"Its timers are the window's, as on a page, so closing the window cancels",
+"them. On Node's own, a download's minute held the test file open."
+],[],[]],
+
+["comment",[
 "Once the file's last test has ended, every window makeWindow() handed out is",
 "checked and closed. A timer still pending in an open window (a toast's 8 s, a",
 "poll's 15 s) would keep the process alive until it fired, with nothing left",
