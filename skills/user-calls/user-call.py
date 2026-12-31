@@ -153,7 +153,7 @@ CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 # A peeves-critic run's verdict, and how the session answered each trip in it.
 VERDICTS = {"pass", "fail", "unknown"}
 TRIP_ANSWERS = {"changed", "kept"}
-PEEVE = r"P\d{2,3}"
+PEEVE = r"(?:P\d{2,3}|p:[a-z][a-z0-9-]*)"
 # A trip's edit tag: E2 for the second span the critic was given, E- (or
 # `outside`) for a trip outside every edit.
 EDIT_TAG = r"\**(?:E(\d{1,2})|E\s?[-\u2013\u2014]|E0|outside)\**"
@@ -696,7 +696,7 @@ def review_errors(r):
         for j, t in enumerate(trips):
             tat = f"{at}.trips[{j}]"
             if not isinstance(t, dict) or not re.fullmatch(PEEVE, str(t.get("peeve") or "")):
-                errs.append(f"{tat} names its peeve, as P05"); continue
+                errs.append(f"{tat} names its peeve, as p:vague or P05"); continue
             if t["peeve"] not in report:
                 errs.append(f"{tat}: {t['peeve']} is not in the run's report")
             if t.get("quote") and flat(t["quote"]) not in flat(report):
