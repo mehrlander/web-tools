@@ -49,13 +49,11 @@ const deck = () => {
 };
 const deckReads = async (text) => { await until(() => deck().includes(text), '', 15000).catch(() => {}); assert.ok(deck().includes(text), text + ' in: ' + deck()); };
 const deckShut = async () => { [...document.querySelectorAll('.sd-header')].at(-1).querySelector('[aria-label="Close"]').click(); await until(() => !document.querySelector('.sd-header'), 'the deck to close'); };
-const PEEVES = hub({ 'skills/peeves/peeves.csv': table(`id|name|area|peeve|look_for|owner|detector|sessions|status|merged_into
-A1|Slow start|code|It starts slowly.|a wait|docs/start.md (rule 1)|reader|3|active|
-A2|Loud colour|page-design|Too bright.|red text|home notes/tone.md; docs/start.md|lint|40|active|
-A3|Bare link|page-design|A link with no words.|a raw address||measure|9|active|
-A4|Red alone|page-design|Red for all.|all red|lib/tint.js|hook|55|active|A2
-A5|Quiet rule|code|Kept elsewhere.|x||reader|20|guidance|
-A6|Zebra order|code|Rows out of order.|a bad sort||reader|3|active|`) });
+const PEEVES = hub({ 'skills/peeves/peeves.csv': table(`id|name|area|peeve|look_for|owner|detector|sessions
+p:slow|Slow start|code|It starts slowly.|a wait|docs/start.md (rule 1)|reader|3
+p:loud|Loud colour|page-design|Too bright.|red text; all red|home notes/tone.md; docs/start.md|lint|55
+p:bare|Bare link|page-design|A link with no words.|a raw address||measure|9
+p:zebra|Zebra order|code|Rows out of order.|a bad sort||reader|3`) });
 const KITS = hub({ 'docs/kits.csv': table(`path|namespace|gloss|lines|boot|demo|users|used_by|tested
 lib/kits/ash.js|Ash|Draws ash.|1200|no|yes|2|pages/a.html;lib/alpineComponents/x.js|yes
 lib/kits/birch.js|Birch|Draws birch bark.|40|yes|no|3|pages/a.html;pages/b.html;app/index.html|no
@@ -312,29 +310,29 @@ attic|The attic|up the stairs|mehrlander/den:a.json|a list|outpost|daily|mehrlan
 const PLACED = { ...CLASSES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,class\na/*,memo\nb/*,map\n',
   [REGISTRY + ':data/documents/tree.json']: { repos: ['web-tools', 'home'], near: { talk: { example: 'a note to a friend', near_miss: 'a chart of the hall (Places)' } },
     classes: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
-test('Peeves lists the active ones by area, the area with most sessions first, and a merged one counts in the entry it joined', async () => {
+test('Peeves lists each one by area, the area with most sessions first', async () => {
   const m = await see('peeves', PEEVES);
-  await m.reads(`4 peeves and 1 more marked guidance [Peeves by area, each as wide as its sessions] ... Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions] ... Code [Slow start, ~3 sessions] [Zebra order, ~3 sessions]
+  await m.reads(`4 peeves [Peeves by area, each as wide as its sessions] ... Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions] ... Code [Slow start, ~3 sessions] [Zebra order, ~3 sessions]
     ... [Pages] Pages Loud colour [tone] ~55 sessions Bare link ~9 sessions [Code] Code Slow start [start] ~3 sessions Zebra order ~3 sessions
-    ... A2 Loud colour ... 1/4 ... Too bright. References tone · start · tint Looks like red text; all red Combined entries A2 Loud colour ~40 sessions A4 Red alone ~55 sessions Checked by Lint; Hook`);
+    ... p:loud Loud colour ... 1/4 ... Too bright. References tone · start Looks like red text; all red Checked by Lint`);
   assert.deepEqual(m.all('[data-row] [style*="width"]').map((b) => Math.round(parseFloat(b.style.width))), [100, 16, 5, 5], 'against the most of any');
-  await m.tap('[data-row="A6"]');
-  await m.reads('A6 Zebra order ... 4/4');
-  assert.equal(m.address().peeve, 'A6');
+  await m.tap('[data-row="p:zebra"]');
+  await m.reads('p:zebra Zebra order ... 4/4');
+  assert.equal(m.address().peeve, 'p:zebra');
   m.type('all red');
-  await m.reads('1 peeve ... A2 Loud colour');
+  await m.reads('1 peeve ... p:loud Loud colour');
   await m.rows(['Loud colour']);
   m.type('');
   await m.reads('4 peeves ... /4');
-  await m.tap('[data-node="A3"]');
-  await m.reads('4 peeves ... A3 Bare link ... 2/4');
-  assert.equal(m.address().peeve, 'A3');
+  await m.tap('[data-node="p:bare"]');
+  await m.reads('4 peeves ... p:bare Bare link ... 2/4');
+  assert.equal(m.address().peeve, 'p:bare');
   // The chart holds every peeve, so a tap reaches one the search hides.
   m.type('all red');
-  await m.reads('A2 Loud colour [Read 1 peeve one at a time]');
-  await m.tap('[data-node="A6"]');
-  await m.reads('4 peeves ... A6 Zebra order ... 4/4');
-  assert.equal(m.address().peeve, 'A6');
+  await m.reads('p:loud Loud colour [Read 1 peeve one at a time]');
+  await m.tap('[data-node="p:zebra"]');
+  await m.reads('4 peeves ... p:zebra Zebra order ... 4/4');
+  assert.equal(m.address().peeve, 'p:zebra');
   await m.done();
 });
 

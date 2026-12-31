@@ -33,15 +33,12 @@ words = swarm.words
 
 
 def peeves():
-    """The owner's active writing peeves, by id, each with the look-for
-    examples of the rows merged into it (the peeves skill's rule)."""
+    """The owner's writing peeves, by id."""
     rows = list(csv.DictReader(PEEVES.open(encoding='utf-8')))
-    out = {}
-    for r in rows:
-        if r['area'] == 'writing' and r['status'] == 'active' and not r['merged_into'].strip():
-            looks = [x['look_for'] for x in [r] + [x for x in rows if x['merged_into'].strip() == r['id']] if x['look_for'].strip()]
-            out[r['id']] = {'name': r['name'], 'peeve': r['peeve'], 'look_for': '; '.join(looks)}
-    return out
+    return {
+        r['id']: {'name': r['name'], 'peeve': r['peeve'], 'look_for': r['look_for'].strip()}
+        for r in rows if r['area'] == 'writing'
+    }
 
 
 def peeves_md():
