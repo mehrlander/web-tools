@@ -1532,17 +1532,17 @@
    "path": "lib/alpineComponents/inquiries.js",
    "layer": "component",
    "family": "alpineComponents/inquiries",
-   "lines": 1168,
-   "bytes": 79318,
+   "lines": 1176,
+   "bytes": 84189,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 55450,
-     "gz": 15248
+     "raw": 55485,
+     "gz": 15254
     },
     "lib": {
-     "raw": 55450,
-     "gz": 15248
+     "raw": 55485,
+     "gz": 15254
     }
    }
   },
@@ -1551,16 +1551,16 @@
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
    "lines": 1621,
-   "bytes": 118562,
+   "bytes": 118743,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 101795,
-     "gz": 25468
+     "raw": 101980,
+     "gz": 25515
     },
     "lib": {
-     "raw": 101795,
-     "gz": 25468
+     "raw": 101980,
+     "gz": 25515
     }
    },
    "reads": [
@@ -2415,15 +2415,15 @@
    "layer": "component",
    "family": "alpineComponents/personas",
    "lines": 377,
-   "bytes": 32616,
+   "bytes": 32693,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 24740,
+     "raw": 24741,
      "gz": 6847
     },
     "lib": {
-     "raw": 24740,
+     "raw": 24741,
      "gz": 6847
     }
    }
@@ -3785,17 +3785,17 @@
    "path": "lib/kits/data-wireframe.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 452,
-   "bytes": 37496,
+   "lines": 475,
+   "bytes": 41073,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 32845,
-     "gz": 10683
+     "raw": 35815,
+     "gz": 11431
     },
     "lib": {
-     "raw": 32845,
-     "gz": 10683
+     "raw": 35815,
+     "gz": 11431
     }
    }
   },

@@ -50077,7 +50077,7 @@
 "  data-prop=\"<key>\"         on each element that shows one value",
 "  data-prop-each            on each item of a repeated set, drawn once with its count",
 "and its model (kits/view-declarations.js) gives `slots`, one per key:",
-"{ key, name?, from, flair? }, a slot with no name taking its field's, and `from`",
+"{ key, name?, from, flair?, panel? }, a slot with no name taking its field's, and `from`",
 "holding, for each kind of item, the list of [{ in, field, note?, or?, needs? }]:",
 "`in` a declared source's path, `field` the property inside it, `or` a second choice",
 "used where the first is empty, `needs` a value of the item without which the entry",
@@ -50087,6 +50087,11 @@
 "the icon stands for, `tip` where the tooltip's words come from, a list of",
 "[{ in?, field?, note? }] as in `from`, and `tap` what a tap on it does. The icon itself",
 "and the tooltip's words are read off the page.",
+"",
+"`panel` says the value opens a panel-tip, and what that panel holds: { each?, slots },",
+"`each` the list it repeats over and `slots` a list of { name, in, field, icon? }. A value",
+"with a panel is filled darker and carries a caret, one with a title-tip alone is filled",
+"lighter, and one with neither is gray.",
 "",
 "The drawing is read off the page: elements that stand on one line there share a line",
 "here, and a value starts at the column its left edge has there. A tap on a cell opens",
@@ -50110,6 +50115,10 @@
 "Each with what it says when pointed at, and whether it does something when tapped.",
 "A value that is an emoji alone is its own icon."
 ],[],[]],
+
+["comment","Nothing but icons and a count: the icon alone says what the value is.",[],[]],
+
+["comment","Whether pointing at a value where it stands shows a title-tip. A tall block's own controls do not count.",[],[]],
 
 ["comment","A tall block, such as a rendered document, holds controls of its own.",[],[]],
 
@@ -50144,8 +50153,11 @@
 
 ["comment",[
 "── ONE VALUE, SAID ──",
-"The fill of a value on the page, one for each file, in the order of COLORS."
+"Which popup a value opens, and the fill that says so: a panel-tip, which has values of",
+"its own, by the model; a title-tip, which is one line, by the page; or none."
 ],[],[]],
+
+["comment","The files a value reads beyond the one the view reads first, a dot each.",[],[]],
 
 ["comment","An icon as the page draws it. One that does something when tapped has a line under it.",[],[]],
 
@@ -50188,7 +50200,9 @@
 
 ["comment","Every file the view reads, each once: the one the values come from, those a dot stands for, then the rest.",[],[]],
 
-["comment","Too many names for the width: the columns shrink and the longest names are cut.",[],[]],
+["comment","The fills the drawing uses, named.",[],[]],
+
+["comment","Too many names for the width: each column takes what its names need, and the longest are cut.",[],[]],
 
 ["comment","Back from the page: the tip opens once the sidebar has slid in.",[],[]],
 
