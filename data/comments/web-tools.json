@@ -27283,6 +27283,8 @@
 "runs cut to their ends."
 ],[],[]],
 
+["comment","The same with nothing cut, for a text read whole.",[],[]],
+
 ["comment","The kits the view reads through, where the host has not loaded them.",[],[]],
 
 ["comment","Where a related thing stands, as its row draws it.",[],[]],
@@ -27425,7 +27427,7 @@
 ["comment",[
 "A document's card: the document with its edits marked in place, or, for a",
 "new document, one no reader can place and a file that is not Markdown,",
-"the edits alone."
+"the edits alone. A CSV file reads as the cells its edits change."
 ],[],[]],
 
 ["comment",[
@@ -27444,6 +27446,16 @@
 "Scrolled by the card's own body: scrollIntoView would also carry the",
 "strip across to a card that is not the one shown."
 ],[],[]],
+
+["comment",[
+"Each cell the edits change, read as a short document under its row's key",
+"and its column's name, an added row all marked as added. A cell is drawn as plain words, since it can hold",
+"a placeholder such as <report.md> that Markdown would take for a tag."
+],[],["report.md"]],
+
+["comment","Main has moved past the edits: their own rows under main's headings.",[],[]],
+
+["comment","The edits already decided, and the count this proposition does not cover.",[],[]],
 
 ["comment","\"2 of 5\" between a previous and a next button.",[],[]],
 
@@ -50008,6 +50020,14 @@
 "Header-driven, so a column reorder upstream cannot silently shift meanings.",
 "A row with more cells than the header has a comma outside quotes, which moves",
 "every later cell to the wrong name, so it is told."
+],[],[]],
+
+["comment",[
+"What differs between two copies of a file, by row and cell: a row both hold",
+"is left out, and the rest pair by their first cell, a repeated one in order.",
+"[{ key, kind: 'added' | 'removed' | 'changed', cells: [{ col, was, now }] }],",
+"in the new copy's order with the removed rows last. A changed row gives the",
+"cells that differ, an added or removed one each cell it fills but the first."
 ],[],[]],
 
 ["comment",[
@@ -141624,7 +141644,11 @@
 
 ["comment","The list a page left open still holds, and the store as it is now.",[],[]],
 
-["comment","Approve sends each release's own decisions; another matter's edit is left as it stands.",[],[]]
+["comment","Approve sends each release's own decisions; another matter's edit is left as it stands.",[],[]],
+
+["comment","One edit over the whole file, as holds made before edits were cut by row.",[],[]],
+
+["comment","Main has moved past the edit, and the copy it was written on is not read.",[],[]]
 ]],
 ["node/test/matter-docket.test.mjs",[
 ["header",[
@@ -193955,11 +193979,17 @@
 ],[],[]],
 
 ["docstring",[
+"A CSV file's rows as [first, last] line indexes. A line break inside",
+"quotes stays in its row, as lib/kits/csv.js's cells() reads it."
+],[],[]],
+
+["docstring",[
 "A text's blocks as [first, last] line indexes: its runs of non-blank",
 "lines, except that in leading frontmatter each fence and each top-level",
 "property is a block, and the line after the closing fence starts one, so",
 "one changed field is one block and the title under it is another.",
-"lib/kits/md-diff.js's blocks() splits the same way."
+"lib/kits/md-diff.js's blocks() splits the same way. In a CSV file, by its",
+"`path`, each row is a block."
 ],[],[]],
 
 ["docstring","The text's blocks (line_blocks), each (text, first line, last line).",[],[]],
@@ -194090,7 +194120,8 @@
 
 ["docstring",[
 "The text's blocks (line_blocks), each with whether it sits on the line",
-"right after the block before it, as frontmatter's blocks do."
+"right after the block before it, as frontmatter's blocks do. In a file whose",
+"`path` ends .csv each row is a block."
 ],[],[]],
 
 ["docstring",[
@@ -194099,7 +194130,7 @@
 ],[],[]],
 
 ["docstring",[
-"A documentation call's edits from two copies of a document: home's",
+"A documentation call's edits from two copies of the document at `path`: home's",
 "propose.py pairing, kept the same so a pass filed either way pairs alike,",
 "except that frontmatter pairs by property (line_blocks)."
 ],[],[]],
