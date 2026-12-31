@@ -59938,7 +59938,7 @@ document.addEventListener('alpine:init', () => {\n\
       const el = document.createElement('div');\n\
       el.className = 'fixed z-50 w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg';\n\
       el.setAttribute('role', 'dialog');\n\
-      el.innerHTML = window.LimitRates.tip(weeks, mark.closest('[data-limit-head]') ? this.limitSel : mark.getAttribute('data-for'), mark.getAttribute('data-limit-tip'), this.limitLinks);\n\
+      el.innerHTML = window.LimitRates.tip(weeks, mark.closest('[data-limit-head]') ? this.limitSel : mark.getAttribute('data-for'), mark.getAttribute('data-limit-tip'), this.limitLinks, { model: mark.getAttribute('data-model') || '', plan: this.limitPlan });\n\
       document.body.append(el);\n\
       const held = window.PanelTip.hold(el, mark, { align: 'end' });\n\
       const wired = window.PanelTip.wire(el, { onClose: () => this.closeSource(), except: ['[data-limit-tip]'], stale: 'geometry', label: 'limit-source' });\n\

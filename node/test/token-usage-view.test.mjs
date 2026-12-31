@@ -502,7 +502,7 @@ test('Rates: a list and its cards, a stretch worked through in its week, and wha
   const stretch = () => shown(week).querySelector('[data-limit-stretch="2026-11-10T00:00:00Z"]');
   tap(stretch()); await settle();
   assert.equal(sheet().getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z');
-  assert.match(text(sheet()), /Calculated\s*30%\s*Reported\s*26→56\s*30%/);
+  assert.match(text(sheet()), /Calculated\s*30%\s*Reported\s*30%/);
   const mark = () => sheet().querySelector('[data-limit-tip="calc"]');
   tap(mark()); assert.match(text(pop()), /^Calculated .*Tokens.*API list prices.*dollars in a full week/);
   tap(mark()); assert.equal(pop(), null, 'a second tap closes it');

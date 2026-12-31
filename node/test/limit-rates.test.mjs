@@ -44,8 +44,8 @@ test('a week adds its stretches, and use the records lack shows as unexplained',
   near(now.sum, now.rows.reduce((a, x) => a + x.sum, 0), 'the week and its stretches');
   near(now.lines.reduce((a, l) => a + l.points, 0), now.sum, 'the week and its models');
   const html = L.card(r, now.id, { pick: '2026-11-11T00:00:00Z' });
-  assert.match(html, /Reported, but not in the records<\/span><span[^>]*>30%/);
-  assert.match(html, /href="https:\/\/example\.com\/report"/);
+  assert.match(html, /data-limit-tip="gap"[\s\S]*?30%/);
+  assert.match(L.tip(r, '2026-11-11T00:00:00Z', 'gap'), /do not show[\s\S]*href="https:\/\/example\.com\/report"/);
 });
 
 test('a model with no price is named, not counted as free', () => {
@@ -62,7 +62,7 @@ test('the list is the rates, then a row a week, newest first', () => {
 });
 
 test('a week is held against the Fable limit, half of it, and a stretch is not', () => {
-  const r = L.fold(FILE), [week] = r.weeks, line = (h) => /data-limit-fable>.*?font-medium">([\d.]+)%/s.exec(h)?.[1];
+  const r = L.fold(FILE), [week] = r.weeks, line = (h) => /data-limit-tip="fable".*?([\d.]+)%/s.exec(h)?.[1];
   near(+line(L.card(r, week.id)), 2 * week.est.fable, 'Fable against its own limit', 0.6);
   assert.equal(line(L.card(r, week.id, { pick: week.rows[0].id })), undefined);
 });
@@ -86,4 +86,15 @@ test('on the plan basis a full week is one price for every model, and the percen
   assert.deepEqual([...new Set(plan.map((l) => l.of))], [46]);
   assert.deepEqual(plan.map((l) => l.pct), api.map((l) => l.pct));
   for (const l of [...api, ...plan]) near(100 * l.cost / l.of, l.pct, l.key, 1);
+});
+
+test('a model is set against Opus on Opus\'s own tokens, by price or by share of the week', () => {
+  const r = L.fold(FILE), week = r.weeks.find((w) => ['opus', 'fable'].every((k) => w.lines.some((l) => l.key === k)));
+  const [opus, fable] = ['opus', 'fable'].map((k) => week.lines.find((l) => l.key === k)), P = window.SessionUsage.PRICES;
+  const last = (plan) => +/Same work.*?([\d.]+)×/s.exec(L.tip(r, week.id, 'times', {}, { model: 'fable', plan }))[1];
+  const [a, b] = [opus, fable].map((l) => P[l.models.at(-1)]);
+  const api = (opus.d.read * b.cacheRead / a.cacheRead + opus.d.fresh * b.input / a.input + opus.d.output * b.output / a.output) / opus.cost;
+  near(last(false), api, 'at API prices', 0.06); near(last(true), api * opus.rate / fable.rate, 'of the week', 0.06);
+  const html = L.card(r, week.id, { plan: true });
+  assert.match(html, />1×</); assert.ok(html.includes(last(true) + '×'));
 });
