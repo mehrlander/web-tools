@@ -18196,15 +18196,14 @@
 "The list's facets (status, program, subject) are declared once and",
 "drawn twice through kits/list-facets.js (inquiry list-grouping-crz1pn):",
 "as filter rows, by program and, once a record names one, by subject, and as the list's grouping, at most two levels. The grouping",
-"defaults to status, seed, draft, then open, closed and dropped; the Group row",
+"defaults to status, seed, open, closed and dropped; the Group row",
 "shows the levels in force and the facets that can be added. A tap on a",
 "facet in the Group row or on a filter row's label adds it or takes it",
 "away, and on a wide screen a filter row's label can be dragged into the",
 "list to add it and a level dragged out of the list to take it away. The",
 "grouping is in the address as `&group=` (none for flat), left out at the",
 "default, and each filter pick as `&program=` or `&subject=`. Inside a group the rows run by latest action. A seed is an",
-"idea not yet a question for an inquiry. A draft is a record",
-"its program's standing session has not yet taken up. A box narrows by",
+"idea not yet a question for an inquiry. A box narrows by",
 "words in a record's id, title or text (data-find-input). A record's",
 "`subject:` (a view or a page) is flair on its row.",
 "",
@@ -29193,13 +29192,13 @@
 
 ["comment",[
 "── The inquiries ───────────────────────────────────────────────────",
-"The registry's open and draft records, by the program each names, read",
+"The registry's open records, by the program each names, read",
 "once for the list and every page."
 ],[],[]],
 
 ["comment","null until they are read.",[],[]],
 
-["comment","Latest action first inside a status, as the Inquiries view runs them.",[],[]],
+["comment","Latest action first, as the Inquiries view runs them.",[],[]],
 
 ["comment","One record in the Inquiries view.",[],[]],
 
@@ -50186,6 +50185,8 @@
 
 ["comment","One property: what it shows now; its icon, its tooltip and what a tap does; then each file and field it is read from.",[],[]],
 
+["comment","how long the pointer rests on a value before its card opens, and is off it before the card closes",[],[]],
+
 ["comment",[
 "── THE DRAWING ──",
 "the box to reopen when the reader comes back from the page"
@@ -50209,7 +50210,7 @@
 
 ["comment",[
 "A value's cell: its icons as the page draws them, its name unless the page shows an icon alone,",
-"and a dot for each file it reads beyond the one the view reads first."
+"and a dot for each file it reads beyond the one the view reads first. A cell of icons is as wide as they are."
 ],[],[]],
 
 ["comment","Every file the view reads, each once: the one the values come from, those a dot stands for, then the rest.",[],[]],
@@ -50219,6 +50220,8 @@
 ["comment","Too many names for the width: each column takes what its names need, and the longest are cut.",[],[]],
 
 ["comment","Back from the page: the tip opens once the sidebar has slid in.",[],[]],
+
+["comment","`keep` is a click's: the card stays until the next press. A card the pointer opened closes as it leaves.",[],[]],
 
 ["comment","The pointer on the page marks the box of the value under it.",[],[]],
 
@@ -50230,7 +50233,7 @@
 ["comment",[
 "── THE NAMES ON THE PAGE ──",
 "Each value's place in its file, laid over the value. An icon that stands alone stays in",
-"view with a line round it. A tap says what the value is, a drag or a wheel scrolls the",
+"view with a line round it. Hovering or a tap says what the value is, a drag or a wheel scrolls the",
 "page beneath, and a tap anywhere else, Escape or the chip takes the names away."
 ],[],[]],
 
@@ -67972,7 +67975,8 @@
 "`pill` the state's badge. A `quiet` state is written as no word beside a",
 "question: the question's text and its positions already show it.",
 "Amber is kept for what waits on the owner, so no state is drawn in it.",
-"A record's status as every view draws it, an icon in its colour."
+"A record's status as every view draws it, an icon in its colour. `draft`",
+"stays mapped only as a display fallback for historical records."
 ],[],[]],
 
 ["comment","The rollup inverted: for each record, the sessions that addressed it.",[],[]],
@@ -80817,7 +80821,7 @@
 ],[],[]],
 
 ["comment",[
-"A store's open and draft inquiries, by the program: each names, and the",
+"A store's open inquiries, by the program each names, and the",
 "records that could not be read (InquiryRecords.readAll)."
 ],[],[]],
 
@@ -138188,8 +138192,8 @@
 "against the records on disk and two made-up ones: every record parses to a",
 "row, the questions and the latest progress entry are read from their",
 "sections, a row's short name comes from name: or the id, its linked user",
-"calls are read from both link forms, and the list order runs seed, draft,",
-"open, closed, dropped, the latest action first inside each."
+"calls are read from both link forms, and the list order runs seed, open,",
+"closed, dropped, the latest action first inside each."
 ],[],[]],
 
 ["comment",[
@@ -146222,7 +146226,7 @@
 ["comment","The registries the fixture's tiles read.",[],[]],
 
 ["comment",[
-"The inquiry store's records: two of surfacing's open or draft, one closed,",
+"The inquiry store's records: two of surfacing's open, one closed, one seed,",
 "one another program's."
 ],[],[]],
 
@@ -146339,7 +146343,7 @@
 "folder opens as a folder, which no preview can draw."
 ],[],[]],
 
-["comment","The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.",[],[]],
+["comment","The open inquiries (closed and seed excluded), and the talk threads on the charter, as their tabs list them.",[],[]],
 
 ["comment","Below the threshold nothing picks, and the name is a heading as before.",[],[]],
 
@@ -188426,7 +188430,7 @@
 "    doc-hold.py why DRAFT|<id> N TEXT [N TEXT ...] [--store D]",
 "      (one line per edit, what that edit does; the reading shows it as the",
 "      edit's tooltip, and hold refuses a draft of several edits without one)",
-"    doc-hold.py hold [DRAFT] (--proposition ID[,ID] | --new-proposition TITLE --proposition-why WHY)",
+"    doc-hold.py hold [DRAFT] (--proposition ID[,ID] | --new-proposition TITLE --proposition-why WHY [--proposition-summary SUMMARY])",
 "                    [--replaces ID[,ID]] [--about TEXT] [--role NAME] [--store D]",
 "      (with --replaces, an edit overlapping a replaced hold's edit keeps",
 "      that edit's propositions; the rest go under --proposition or --new-proposition,",
@@ -188468,6 +188472,7 @@
 "      (what must land before proposition N, in place of what it named: each a",
 "      pull request, owner/repo#n, or another proposition)",
 "    doc-hold.py proposition title N TITLE [--store D]",
+"    doc-hold.py proposition summary N SUMMARY [--store D]",
 "    doc-hold.py proposition role N[,N] NAME|none [--store D]",
 "      (the standing role a proposition belongs to, in place of the one it had)",
 "    doc-hold.py proposition animals [--store D]",
@@ -193207,7 +193212,7 @@
 ],["docs/properties.csv","docs/registries.md"],[]],
 
 ["docstring",[
-"The open and draft inquiry records whose program: is this program (or a",
+"The open inquiry records whose program: is this program (or a",
 "name its `formerly` gave it), read at origin/main of the first repository",
 "that holds inquiry records: inquiries/, or tracker/inquiries/ before the",
 "2026-12-09 move, with how many records could not be read. None where main",
