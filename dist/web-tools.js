@@ -85010,10 +85010,10 @@ window.FabTuck = {\n\
  \n\
   const personaGroups = [\n\
     { key: 'cabinet', label: 'Cabinet', icon: 'ph-users-three' },\n\
-    { key: 'programs', label: 'Program sessions', icon: 'ph-chat-circle' },\n\
-    { key: 'voices', label: 'Writing voices', icon: 'ph-quotes' },\n\
-    { key: 'lenses', label: 'Analysis lenses', icon: 'ph-eyeglasses' },\n\
-    { key: 'agents', label: 'Subagents', icon: 'ph-robot' },\n\
+    { key: 'programs', label: 'Program sessions', shortcut: 'Sessions', icon: 'ph-chat-circle' },\n\
+    { key: 'voices', label: 'Writing voices', shortcut: 'Voices', icon: 'ph-quotes' },\n\
+    { key: 'lenses', label: 'Analysis lenses', shortcut: 'Lenses', icon: 'ph-eyeglasses' },\n\
+    { key: 'agents', label: 'Subagents', shortcut: 'Subagents', icon: 'ph-robot' },\n\
   ];\n\
 \n\
  \n\
