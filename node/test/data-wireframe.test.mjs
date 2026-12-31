@@ -10,8 +10,8 @@ import path from 'node:path';
 import { makeWindow, repoRoot, runLib, until } from './bootstrap.mjs';
 import { declarations } from '../build/view-models.mjs';
 
-// A card another component draws carries its marks there.
-const ALSO = { inquiries: ['lib/alpineComponents/inquiry-brief.js'] };
+// A card another component or a kit draws carries its marks there.
+const ALSO = { inquiries: ['lib/alpineComponents/inquiry-brief.js'], personas: ['lib/kits/memory-list.js'] };
 const SLOTTED = declarations().flatMap(d => d.tabs.filter(t => t.slots).map(t => ({ ...t, at: d.id + (t.tab ? '/' + t.tab : ''), file: d.file })));
 
 test('each declared slot is marked on the page, each mark is declared, and each reads a declared source', () => {
