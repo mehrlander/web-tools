@@ -74,7 +74,7 @@ const DOCS_SECTIONS = routeKeys('DOCS_SECTIONS');
 const GROUPS = [
   ['Connections', [['connections', 'Graph'], ['links', 'Links'], ['coverage', 'Coverage']]],
   ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['icons', 'Icons']]],
-  ['Estate', [['reach', 'Routes'], ['programs', 'Programs'], ['estate', 'Repos'], ['projects', 'Projects'], ['personas', 'Personas'], ['outposts', 'Outposts']]],
+  ['Estate', [['reach', 'Routes'], ['estate', 'Repos'], ['projects', 'Projects'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['set', 'Writers'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
@@ -183,6 +183,9 @@ test('both directory headers mark Estate and navigate to their siblings without 
       await tick();
       const selected = [...host.querySelectorAll('[aria-selected=true]')].map(b => b.textContent.trim());
       assert.deepEqual(selected, ['Estate', label]);
+      assert.deepEqual([...host.querySelectorAll('[data-slot="frame:subtabs"] button')].map(b => b.textContent.trim()),
+        ['Routes', 'Programs', 'Repos', 'Projects', 'Personas', 'Outposts']);
+      assert.ok(!data.drawsTab(key) && !MAP_ROUTES.includes(key), key + ' uses its existing page and view model');
       assert.equal(host.querySelector('section'), null);
       [...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Repos').click();
       host.remove();
@@ -308,12 +311,6 @@ test('every tab key the view dispatches on has an entry', () => {
   const shown = new Set([...src.matchAll(/<section x-show="((?:mapTab==='[a-z-]+'(?: \|\| )?)+)"/g)]
     .flatMap(m => [...m[1].matchAll(/mapTab==='([a-z-]+)'/g)].map(k => k[1])));
   // The Docs view's sections are drawn by the same markup (MAP_STRIP.DOCS).
-  // The shell seats these two directories under the Map strip so their
-  // list and standalone page can share a single component.
-  for (const t of ['programs', 'personas']) {
-    assert.ok(shell.includes("map({ directory: '" + t + "' })"), t + ' has a directory header');
-    shown.add(t);
-  }
   const declared = new Set([...TABS.map(t => t.k), ...Object.keys(SUBVIEW_PARENT), ...DOCS.map(d => d.k)]);
   for (const [child, parent] of Object.entries(SUBVIEW_PARENT))
     assert.ok(TABS.some(t => t.k === parent), `${child} names missing top-level parent ${parent}`);

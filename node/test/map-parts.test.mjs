@@ -29,7 +29,6 @@ const table = frame.slice(frame.indexOf('const MAP_PARTS = {'), frame.indexOf('c
 const PARTS = [...table.matchAll(/^    (\w+): \{ file: '([^']+)', data: '(\w+)', tabs: \[([^\]]*)\] \}/gm)]
   .map(m => ({ key: m[1], file: 'lib/' + m[2], data: m[3], tabs: [...m[4].matchAll(/'([\w-]+)'/g)].map(t => t[1]) }));
 const TABS = parseCsv(read('docs/map-tabs.csv')).map(r => r.tab);
-const directories = [...read('app/index.html').matchAll(/map\(\{ directory: '(\w+)' \}\)/g)].map(m => m[1]);
 // The tabs a file's markup shows: its sections' x-show.
 const drawn = src => new Set([...src.matchAll(/<section x-show="([^"]*)"/g)]
   .flatMap(m => [...m[1].matchAll(/mapTab ?===? ?'([\w-]+)'|\[([^\]]*)\]\.includes\(mapTab\)/g)]
@@ -46,7 +45,7 @@ test('a kit a tab cannot do without is loaded by its own file, before it is used
 });
 
 test('every Map address is drawn by one part, or by the frame while INLINE names it', () => {
-  const owners = new Map(TABS.map(t => [t, directories.includes(t) ? ['directory'] : PARTS.filter(p => p.tabs.includes(t)).map(p => p.key)]));
+  const owners = new Map(TABS.map(t => [t, PARTS.filter(p => p.tabs.includes(t)).map(p => p.key)]));
   assert.deepEqual([...owners].filter(([, o]) => o.length > 1), [], 'a tab belongs to one part');
   assert.deepEqual([...owners].filter(([t, o]) => !o.length && !INLINE.includes(t)).map(([t]) => t), [],
     'a new Map tab gets a file of its own: add a part to MAP_PARTS (map.js) and draw the tab there');

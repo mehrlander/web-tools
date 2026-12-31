@@ -623,7 +623,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
             <i aria-hidden="true" class="ph ph-squares-four"></i>All</button>
         </div>
         <div class="grid grid-cols-2 gap-x-1">
-          <template x-for="g in window.MapUi.personaGroups" :key="g.key">
+          <template x-for="g in window.MapUi?.personaGroups || []" :key="g.key">
             <div :class="g.key==='cabinet' && 'col-span-2'">
               <button type="button" @click="sidebarPersonaGo('', g.key)" :data-sidebar-group="g.key" :aria-label="g.label"
                       :aria-current="view==='personas' && !personaName && personaGroup===g.key ? 'page' : null"
@@ -1306,7 +1306,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // than in map(), since the shell reads ?tab= before that mounts. A tab shares its key
 // with the subview it lands on.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'programs', 'personas', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'concerns', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'processes', 'concerns', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart (inquiry app-structure-089kht).

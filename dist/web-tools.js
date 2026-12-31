@@ -36304,7 +36304,6 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
     try { const q = new URLSearchParams(location.search); return q.get('view') === 'map' ? q.get('tab') : null; }\n\
     catch { return null; }\n\
   })();\n\
-  const directoryTab = tab => tab === 'programs' || tab === 'personas';\n\
  \n\
  \n\
 \n\
@@ -36353,14 +36352,14 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
 \n\
       reach: [\n\
         { k: 'reach', n: 'Routes', i: 'ph-share-network' },\n\
-        { k: 'programs', n: 'Programs', i: 'ph-columns' },\n\
+        { k: 'programs', n: 'Programs', i: 'ph-columns', directory: true },\n\
  \n\
 \n\
 \n\
 \n\
         { k: 'estate', n: 'Repos', i: 'ph-cards' },\n\
         { k: 'projects', n: 'Projects', i: 'ph-folders' },\n\
-        { k: 'personas', n: 'Personas', i: 'ph-users-three' },\n\
+        { k: 'personas', n: 'Personas', i: 'ph-users-three', directory: true },\n\
         { k: 'outposts', n: 'Outposts', i: 'ph-flag-pennant', m: 'outposts' },\n\
       ],\n\
       research: [\n\
@@ -36457,6 +36456,11 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
       { k: 'classes', n: 'Classes', i: 'ph-tree-view' },\n\
     ],\n\
   };\n\
+ \n\
+ \n\
+  const estateNavigation = MAP_STRIP.SUBVIEWS.reach;\n\
+  const directoryTab = k => estateNavigation.some(v => v.directory && v.k === k);\n\
+  MAP_STRIP.SUBVIEWS.reach = estateNavigation.filter(v => !v.directory);\n\
   const DOCS_KEYS = MAP_STRIP.DOCS.map(d => d.k);\n\
  \n\
   MAP_STRIP.SUBVIEW_PARENT = Object.fromEntries(Object.entries(MAP_STRIP.SUBVIEWS)\n\
@@ -36545,8 +36549,8 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
       WITHIN: MAP_STRIP.WITHIN,\n\
       DOCS: MAP_STRIP.DOCS,\n\
       get subviewKey(){ return this.WITHIN.find(w => w.k === this.mapTab)?.host || this.mapTab; },\n\
-      get displayTab(){ return this.SUBVIEW_PARENT[this.mapTab] || this.mapTab; },\n\
-      get subviews(){ return this.SUBVIEWS[this.displayTab] || []; },\n\
+      get displayTab(){ return directoryTab(this.mapTab) ? 'reach' : this.SUBVIEW_PARENT[this.mapTab] || this.mapTab; },\n\
+      get subviews(){ return this.displayTab === 'reach' ? estateNavigation : this.SUBVIEWS[this.displayTab] || []; },\n\
 \n\
  \n\
       revealTab(el){\n\
@@ -36588,7 +36592,7 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
                   :class=\"displayTab === t.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
             <span x-show=\"mapMark(t.m || t.k)\" class=\"max-sm:hidden inline-block size-[1.125rem] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
                   :style=\"markStyle(mapMark(t.m || t.k))\" aria-hidden=\"true\"></span>\n\
-            <i x-show=\"!mapMark(t.m || t.k)\" class=\"ph text-lg max-sm:hidden\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
+            <i aria-hidden=\"true\" x-show=\"!mapMark(t.m || t.k)\" class=\"ph text-lg max-sm:hidden\" :class=\"t.i\"></i><span x-text=\"t.n\"></span></button>\n\
         </template>\n\
       </div>\n\
       <template x-if=\"subviews.length > 1\">\n\
@@ -36601,7 +36605,7 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
                     :class=\"subviewKey === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
               <span x-show=\"s.m && mapMark(s.m)\" class=\"inline-block size-4 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
                     :style=\"markStyle(s.m && mapMark(s.m))\" aria-hidden=\"true\"></span>\n\
-              <i x-show=\"!(s.m && mapMark(s.m))\" class=\"ph text-base\" :class=\"s.i\"></i><span x-text=\"s.n\"></span></button>\n\
+              <i aria-hidden=\"true\" x-show=\"!(s.m && mapMark(s.m))\" class=\"ph text-base\" :class=\"s.i\"></i><span x-text=\"s.n\"></span></button>\n\
           </template>\n\
         </div>\n\
       </template>\n\
@@ -37007,7 +37011,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.load();\n\
         this.declareReread();\n\
         window.GH.job(this.jobView() + ': tab ledes', 'arrival', () => this.loadTabLedes());\n\
-        if (!this.host && arrivedTab && !directoryTab(arrivedTab) && arrivedTab !== this.mapTab && this.drawsTab(arrivedTab) && !DOCS_KEYS.includes(arrivedTab)) this.mapTab = arrivedTab;\n\
+        if (!this.host && arrivedTab && arrivedTab !== this.mapTab && this.drawsTab(arrivedTab) && !DOCS_KEYS.includes(arrivedTab)) this.mapTab = arrivedTab;\n\
  \n\
  \n\
 \n\
@@ -40130,7 +40134,7 @@ document.addEventListener('alpine:init', function() {\n\
             </div>\n\
             <template x-if=\"agent\">\n\
               <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-1 text-sm text-base-content/75\" data-persona-agent data-prop=\"agent-facts\" @click=\"followAgent($event)\">\n\
-              <p x-show=\"!fixed\" class=\"w-full text-base\" x-text=\"agent.role\"></p>\n\
+              <p x-show=\"!fixed\" class=\"w-full text-base\" x-text=\"agent?.role\"></p>\n\
                 <button x-show=\"agentProgram\" type=\"button\" class=\"inline-flex items-center gap-1 text-primary hover:underline\" @click=\"openProgram(agentProgram.name)\">\n\
                   <span x-text=\"agentProgram?.emoji\"></span><span x-text=\"agentProgram?.label\"></span>\n\
                 </button>\n\
