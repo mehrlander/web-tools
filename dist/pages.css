@@ -6479,6 +6479,9 @@
   .max-h-\[58dvh\] {
     max-height: 58dvh;
   }
+  .max-h-\[60\%\] {
+    max-height: 60%;
+  }
   .max-h-\[60dvh\] {
     max-height: 60dvh;
   }
@@ -18067,6 +18070,11 @@
       gap: calc(var(--spacing) * 1.5);
     }
   }
+  @container (width < 13rem) {
+    .\@max-\[13rem\]\:hidden {
+      display: none;
+    }
+  }
   @container (width >= 520px) {
     .\@min-\[520px\]\:min-h-\[266px\] {
       min-height: 266px;
@@ -19693,6 +19701,9 @@
     }
     .pointer-coarse\:px-2 {
       padding-inline: calc(var(--spacing) * 2);
+    }
+    .pointer-coarse\:py-1 {
+      padding-block: var(--spacing);
     }
     .pointer-coarse\:py-1\.5 {
       padding-block: calc(var(--spacing) * 1.5);
