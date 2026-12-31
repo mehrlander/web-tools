@@ -2278,7 +2278,7 @@ document.addEventListener('click',function(e){
       if (!page || !to.href.startsWith(site.href)) return '';
       if (to.pathname === location.pathname && !to.search && !to.hash) return '';
       return to.href + (to.hash ? '&' : '#') + keys;
-    } catch { return ''; }
+    } catch (e) { console.warn('The page of walkthrough ' + m[1] + ' could not be read.', e); return ''; }
   }
 
   const gh   = param('gh');
