@@ -1710,17 +1710,17 @@
    "path": "lib/alpineComponents/map-classes.js",
    "layer": "component",
    "family": "alpineComponents/map-classes",
-   "lines": 350,
-   "bytes": 27540,
+   "lines": 405,
+   "bytes": 33270,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 26237,
-     "gz": 7145
+     "raw": 31835,
+     "gz": 8177
     },
     "lib": {
-     "raw": 26237,
-     "gz": 7145
+     "raw": 31835,
+     "gz": 8177
     }
    },
    "reads": [

@@ -21107,11 +21107,20 @@
 
 ["comment","A name, its definition, a column per repository, the total and the archived.",[],[]],
 
+["comment","The interface: a class, then a column per place its properties are kept.",[],[]],
+
 ["comment",[
 "The grid: a row per class with its definition, a column per",
 "repository. A number opens that class in that repository, and its",
 "blue is how many, so a picked row is grey."
 ],[],[]],
+
+["comment",[
+"What each class promises: its header fields, its sections, and the",
+"fields kept outside the document, side by side."
+],[],[]],
+
+["comment","The left pane: each class's documents counted, or what each class promises.",[],[]],
 
 ["comment","While a search is on, the one class, family or zone its hits are cut to.",[],[]],
 
@@ -21126,6 +21135,10 @@
 "Zone, family, class; then what sits beside those: captured material,",
 "and the documents no class was found for."
 ],[],[]],
+
+["comment","The families in the tree's order, each with its classes, for the interface.",[],[]],
+
+["comment","What a class asks for in one place. Its sections are always in the text.",[],[]],
 
 ["comment",[
 "The picked row: a class with its form, or a zone or family with its",
