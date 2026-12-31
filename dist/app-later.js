@@ -17064,10 +17064,16 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
   const REST = 120, GONE = 220;\n\
 \n\
+ \n\
+ \n\
+ \n\
+  const EARLY = 300;\n\
+  const pressShuts = (tip, shut) => tip.addEventListener('click', (ev) => { if (!ev.target.closest('a[href],button') && !String(window.getSelection?.() || '').trim()) shut(ev); });\n\
+\n\
 \n\
   let again = '';\n\
   const mount = (host, { win = window, model, item, filled, drew, aside, show, back }) => {\n\
-    let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false, kept = false, under = null, rest = 0;\n\
+    let sig = '', slots = {}, regions = [], open = '', lit = '', tip = null, held = null, seen = null, timer = 0, dead = false, kept = false, under = null, rest = 0, since = 0;\n\
     const boxes = (key) => [...host.querySelectorAll(`[data-wire=\"${key}\"]`)];\n\
 \n\
 \n\
@@ -17164,11 +17170,11 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
  \n\
     const pick = (key, from, scroll = true, keep = true) => {\n\
-      const same = open === key, was = kept;\n\
-      if (same && keep && !was) { kept = true; clearTimeout(rest); return; }\n\
+      const same = open === key;\n\
+      if (same && !kept && Date.now() - since < EARLY) return;\n\
       closeTip();\n\
       if (same) return;\n\
-      open = key; lit = ''; kept = keep;\n\
+      open = key; lit = ''; kept = keep; since = Date.now();\n\
       const d = slots[key] || { name: key, says: key, from: [], flair: { icon: '', tap: '', tip: [] } }, els = elsOf(key), el = regions.findLast(r => r.slots.some(s => s.key === key))?.slots.find(s => s.key === key).els[0];\n\
       if (scroll) el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });\n\
       mark(key); drawRing(win, els);\n\
@@ -17177,6 +17183,8 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
       tip = tipAt(key, el ? tipHtml(d, el, hid) : '', from);\n\
       held = window.PanelTip?.wire(tip, { onClose: closeTip, except: ['[data-wire]'], stale: () => (kept ? 'geometry' : true), label: 'data property' });\n\
       tip.addEventListener('pointerenter', () => clearTimeout(rest)); tip.addEventListener('pointerleave', leave);\n\
+ \n\
+      pressShuts(tip, (ev) => { closeTip(); under = document.elementFromPoint?.(ev.clientX, ev.clientY)?.closest('[data-wire]') || null; });\n\
       tip.querySelector('[data-wire-show]')?.addEventListener('click', () => {\n\
         closeTip(); show?.();\n\
         el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });\n\
@@ -17186,7 +17194,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
     const onClick = (ev) => { \n\
       if (ev.target.closest('[data-wire-over]')) { closeTip(); show?.(); setTimeout(() => overlay(win, { model, item, filled, back }), 350); return; }\n\
-      const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b); };\n\
+      const b = ev.target.closest('[data-wire]'); if (b) pick(b.dataset.wire, b, true, b !== under); };\n\
     const over = (ev) => {\n\
       if (ev.pointerType === 'touch') return;\n\
       const b = ev.target.closest('[data-wire]'), key = b?.dataset.wire || '';\n\
@@ -17226,7 +17234,7 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
   const overlay = (win, { model, item, filled, back }) => {\n\
     over?.();\n\
     const m = model(), slots = slotsFor(m, item?.() || null, filled), doc = win.document, box = document.createElement('div'), chip = document.createElement('button');\n\
-    let all = [], tip = null, frame = 0, drag = null, kept = false, rest = 0;\n\
+    let all = [], tip = null, frame = 0, drag = null, kept = false, rest = 0, since = 0, under = null;\n\
     box.dataset.wirePage = ''; box.className = 'fixed inset-0 z-[74] touch-none overflow-hidden bg-base-100/50';\n\
     chip.type = 'button'; chip.dataset.wireChip = ''; chip.className = CHIP + ' bottom-16 left-4'; chip.innerHTML = chipHtml('Data');\n\
     const seenAt = (e, b) => {\n\
@@ -17260,12 +17268,13 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
     };\n\
     const shut = () => { clearTimeout(rest); tip?.remove(); tip = null; };\n\
     const open = (b, keep) => {\n\
-      shut(); kept = keep;\n\
+      shut(); kept = keep; since = Date.now();\n\
       const { s, d, e } = all[b.dataset.over];\n\
       tip = tipAt(s.key, tipHtml(d, e, false), b); tip.dataset.of = b.dataset.over;\n\
       tip.addEventListener('pointerenter', () => clearTimeout(rest)); tip.addEventListener('pointerleave', gone);\n\
+      pressShuts(tip, (ev) => { shut(); under = doc.elementsFromPoint?.(ev.clientX, ev.clientY).find(e => box.contains(e))?.closest('[data-over]') || null; });\n\
     };\n\
-    const gone = () => { clearTimeout(rest); if (tip && !kept) rest = setTimeout(shut, GONE); };\n\
+    const gone = () => { under = null; clearTimeout(rest); if (tip && !kept) rest = setTimeout(shut, GONE); };\n\
     const later = () => { shut(); frame ||= requestAnimationFrame(draw); };\n\
     const close = () => { if (over !== close) return; over = null; shut(); cancelAnimationFrame(frame); box.remove(); chip.remove();\n\
       win.removeEventListener('resize', later); doc.removeEventListener('scroll', later, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', away, true); };\n\
@@ -17283,13 +17292,14 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
       if (drag?.moved) { drag = null; return; }\n\
       const b = ev.target.closest('[data-over]'), was = tip?.dataset.of;\n\
       if (!b) return tip && kept ? shut() : close();\n\
-      if (was === b.dataset.over) { if (kept) return shut(); clearTimeout(rest); kept = true; return; }\n\
-      open(b, true);\n\
+      if (was === b.dataset.over) { if (kept || Date.now() - since >= EARLY) shut(); return; }\n\
+      open(b, b !== under);\n\
     });\n\
     box.addEventListener('pointerover', (ev) => {\n\
       if (ev.pointerType === 'touch' || tip && kept) return;\n\
       const b = ev.target.closest('[data-over]');\n\
-      clearTimeout(rest);\n\
+      if (b && b === under) return;\n\
+      under = b; clearTimeout(rest);\n\
       if (b ? tip?.dataset.of !== b.dataset.over : tip) rest = setTimeout(() => (b?.isConnected ? open(b, false) : shut()), b ? REST : GONE);\n\
     });\n\
     box.addEventListener('pointerleave', gone);\n\
