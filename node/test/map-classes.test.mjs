@@ -28,7 +28,7 @@ classes.docClasses = {
   zones: [{ value: 'garden', label: 'Garden', gloss: 'g' }, { value: 'managed', label: 'Managed stream', gloss: 'm' }],
   families: [{ family: 'policy', zone: 'garden', title: 'Policy', gloss: 'p' }, { family: 'process', zone: 'managed', title: 'Process', gloss: 'c' }],
   classes: [['rule', 'policy'], ['task', 'process'], ['errand', 'process'], ['submission', 'process']]
-    .map(([id, family]) => ({ class: id, family, zone: '', title: id, gloss: '', properties: [] })),
+    .map(([id, family]) => ({ class: id, family, zone: '', title: id, gloss: '', properties: [], sections: [] })),
 };
 classes.dtRuled = new Set(['rule', 'task', 'errand']);
 classes.placed = { repos: ['a', 'b'],

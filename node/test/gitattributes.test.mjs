@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot, loadKit } from './bootstrap.mjs';
 import { py } from './python.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 import { privateRoot, privateSkip } from '../private-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
@@ -57,6 +58,16 @@ test("the edit-policy engine's own cases pass", () => {
     { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
   assert.equal(py('skills/hooks/check-edit-policy.py', 'm.judge("append-only", "M", b"a", b"new, then a")'), 'changed before its end', 'nor may text go in ahead of an append-only file');
+});
+
+test('in CI, a branch with no history in common with main is not called clean', () => {
+  const repo = scratchRepo({ origin: true });
+  repo.git('checkout', '-q', '--orphan', 'alone');
+  repo.commit('alone', { 'x.md': 'x\n' });
+  const run = (...a) => spawnSync('python3', [path.join(repoRoot, 'skills/hooks/check-edit-policy.py'), ...a], { cwd: repo.dir, encoding: 'utf8' });
+  const ci = run('--range');
+  assert.deepEqual([ci.status, ci.stdout], [2, 'edit policy: not checked (no history in common with origin/main to compare against)\n']);
+  assert.equal(run('--staged').status, 0, 'a commit is not stopped by it');
 });
 
 test("every value of the estate's own attributes has a definition in docs/vocabularies.csv", () => {

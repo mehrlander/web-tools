@@ -172,6 +172,28 @@ test('every tab in the strip is one entry in the array that generates it', async
   } finally { data.mapTab = old; }
 });
 
+test('both directory headers mark Estate and navigate to their siblings without starting a second Map', async () => {
+  const old = window.__app, opened = [];
+  window.__app = { goMap: k => opened.push(k) };
+  try {
+    for (const [key, label] of [['programs', 'Programs'], ['personas', 'Personas']]) {
+      const host = window.document.createElement('div');
+      host.setAttribute('x-data', "map({ directory: '" + key + "' })");
+      window.document.body.append(host);
+      await tick();
+      const selected = [...host.querySelectorAll('[aria-selected=true]')].map(b => b.textContent.trim());
+      assert.deepEqual(selected, ['Estate', label]);
+      assert.deepEqual([...host.querySelectorAll('[data-slot="frame:subtabs"] button')].map(b => b.textContent.trim()),
+        ['Routes', 'Programs', 'Repos', 'Projects', 'Personas', 'Outposts']);
+      assert.ok(!data.drawsTab(key) && !MAP_ROUTES.includes(key), key + ' uses its existing page and view model');
+      assert.equal(host.querySelector('section'), null);
+      [...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Repos').click();
+      host.remove();
+    }
+    assert.deepEqual(opened, ['estate', 'estate']);
+  } finally { window.__app = old; }
+});
+
 // Every element under a node, those still in a template included.
 const everyElement = node => [...node.querySelectorAll('*')].flatMap(e => [e, ...(e.content ? everyElement(e.content) : [])]);
 

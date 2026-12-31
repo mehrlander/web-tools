@@ -16,7 +16,7 @@ import { privateDir, privateRoot, privateSkip } from '../private-root.mjs';
 const dir = privateDir('inquiries') || privateDir('tracker/inquiries');
 const skip = !dir && privateSkip('inquiries');
 const files = dir ? readdirSync(dir).filter((f) => /\.(?:md|json)$/.test(f)).sort() : [];
-const STATUS = new Set(['seed', 'draft', 'open', 'closed', 'dropped']);
+const STATUS = new Set(['seed', 'open', 'closed', 'dropped']);
 const PROGRAMS = (() => {
   try { return new Set(JSON.parse(readFileSync(path.join(privateRoot, '.web-tools.json'), 'utf8')).programs.map((p) => p.name)); }
   catch { return null; }

@@ -27,7 +27,7 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
     doc-hold.py why DRAFT|<id> N TEXT [N TEXT ...] [--store D]
       (one line per edit, what that edit does; the reading shows it as the
       edit's tooltip, and hold refuses a draft of several edits without one)
-    doc-hold.py hold [DRAFT] (--proposition ID[,ID] | --new-proposition TITLE --proposition-why WHY)
+    doc-hold.py hold [DRAFT] (--proposition ID[,ID] | --new-proposition TITLE --proposition-why WHY [--proposition-summary SUMMARY])
                     [--replaces ID[,ID]] [--about TEXT] [--role NAME] [--store D]
       (with --replaces, an edit overlapping a replaced hold's edit keeps
       that edit's propositions; the rest go under --proposition or --new-proposition,
@@ -69,6 +69,7 @@ or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
       (what must land before proposition N, in place of what it named: each a
       pull request, owner/repo#n, or another proposition)
     doc-hold.py proposition title N TITLE [--store D]
+    doc-hold.py proposition summary N SUMMARY [--store D]
     doc-hold.py proposition role N[,N] NAME|none [--store D]
       (the standing role a proposition belongs to, in place of the one it had)
     doc-hold.py proposition animals [--store D]
@@ -923,7 +924,7 @@ def base_text(file_path, ref, text):
     return old, None
 
 
-def placeable(old, new, found):
+def placeable(old, new, found, path=""):
     """The edits `found` between two copies of a document where they can be put
     back on `old`, else the same change as edits that can. UC.edits anchors an
     added block on its neighbour alone, which may stand twice in the document
@@ -932,7 +933,7 @@ def placeable(old, new, found):
     same = lambda es: UC.blocks(apply_edits_to_text(old, es)[0]) == UC.blocks(new)
     if same(found):
         return found
-    A, B = UC.tight_blocks(old), UC.tight_blocks(new)
+    A, B = UC.tight_blocks(old, path), UC.tight_blocks(new, path)
     parts = []
     for op, i, k, j, m in difflib.SequenceMatcher(a=[x for x, _ in A], b=[x for x, _ in B], autojunk=False).get_opcodes():
         if op == "replace" and k - i == m - j:
@@ -1029,7 +1030,7 @@ def cmd_draft(argv):
             obj["base_blob_sha"] = sha
         try:
             found = (UC.list_edits(old_text, new_text) if rel.endswith(".json") else
-                     placeable(old_text, new_text, UC.edits(old_text, new_text)))
+                     placeable(old_text, new_text, UC.edits(old_text, new_text, rel), rel))
             beside = unheld_changes(old_text, new_text) if rel.endswith(".json") else []
         except ValueError as e:
             sys.exit(f"doc-hold: {e}")
@@ -1244,7 +1245,7 @@ def cmd_review(argv, store_dir=None):
             if sha:
                 draft["base_blob_sha"] = sha
             try:
-                dropped = UC.refresh_edits(draft, placeable(old, text, UC.edits(old, text)))
+                dropped = UC.refresh_edits(draft, placeable(old, text, UC.edits(old, text, argv[3]), argv[3]))
             except ValueError as e:
                 sys.exit(f"doc-hold: {e}")
             warn(f"edit {k} matched no edit now and was dropped" for k in dropped)
@@ -1429,7 +1430,7 @@ def name_free(store, r, rid, gone):
     return same
 
 
-def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role=None):
+def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role=None, new_summary=""):
     """`hold` on a converted store: each edit goes to one proposition. A
     document --replaces names keeps its number and its entry, with the next
     draft; the same <session>-<slug> held again replaces its own."""
@@ -1504,7 +1505,7 @@ def hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role
                 n = PR.next_number({int(k): 1 for k in props}, ids)
                 came = next((x["role"] for h in gone if (x := props[str(h["proposition"]["n"])]).get("role")), "")
                 mine_is = role or came or filed_by
-                p = props[str(n)] = PR.start(n, props.values(), now, m["title"], m["why"], **({"role": mine_is} if mine_is else {}))
+                p = props[str(n)] = PR.start(n, props.values(), now, m["title"], m["why"], summary=new_summary, **({"role": mine_is} if mine_is else {}))
                 started.append(n)
             if pairs:
                 p["pairs"] = pairs
@@ -1580,6 +1581,7 @@ def cmd_hold(argv, store_dir):
     argv, picked = UC.flag(argv, "--matter")
     argv, new_title = UC.flag(argv, "--new-matter")
     argv, new_why = UC.flag(argv, "--matter-why")
+    argv, new_summary = UC.flag(argv, "--proposition-summary")
     argv, role = UC.flag(argv, "--role")
     argv, pairs = pairs_flag(argv)
     picked = [x.strip() for x in (picked or "").split(",") if x.strip()]
@@ -1612,7 +1614,7 @@ def cmd_hold(argv, store_dir):
     rid = f"{r['session']}-{r['slug']}"
     store = HoldStore(store_dir)
     if store.converted:
-        return hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role)
+        return hold_proposition(store, r, replaces, picked, new_title, new_why, pairs, role, new_summary or "")
     if role:
         sys.exit("doc-hold: --role is a proposition's, and this store is not converted yet")
     if pairs:
@@ -2755,10 +2757,10 @@ def cmd_proposition(argv, store, sub):
             p.update(status=status, updated=now, note=note, closed={"at": now, "decision": status, "note": note})
             return store.prop_files([p]), f"proposition {p['n']}: {status}\n\n{note}", [p]
         done = store.transact(build)
-    elif sub in ("needs", "title"):
+    elif sub in ("needs", "title", "summary"):
         if len(argv) != 5 or not argv[4].strip():
             sys.exit("doc-hold: proposition needs N NEED[,NEED]|none, each owner/repo#n or a proposition" if sub == "needs"
-                     else "doc-hold: proposition title N TITLE")
+                     else f"doc-hold: proposition {sub} N {sub.upper()}")
 
         def build():
             p = opened(argv[3])
@@ -2766,6 +2768,9 @@ def cmd_proposition(argv, store, sub):
             if sub == "title":
                 was, p["title"] = p["title"], argv[4].strip()
                 return store.prop_files([p]), f"proposition {p['n']}: titled {p['title']}\n\nIt was: {was}", [p]
+            if sub == "summary":
+                was, p["summary"] = p.get("summary", ""), argv[4].strip()
+                return store.prop_files([p]), f"proposition {p['n']}: summary updated" + (f"\n\nIt was: {was}" if was else ""), [p]
             needs = []
             for x in [] if argv[4].strip() == "none" else split(argv[4]):
                 k = store.matter_id(x)
@@ -2797,20 +2802,31 @@ def cmd_proposition(argv, store, sub):
         done = store.transact(build)
     elif sub == "animals":
         def build():
-            props, given = dict(store.state[0]), []
+            props, given, named = dict(store.state[0]), [], []
             for n, p in sorted(props.items()):
                 if p["status"] == "open" and not p.get("animal"):
                     animal = PR.free_animal(props.values())
                     if not animal:
                         break
+                    aname = PR.animal_name_of(animal)
                     # After the number, where start() puts it.
-                    props[n] = {"schema": p["schema"], "n": n, "animal": animal, **{k: v for k, v in p.items() if k not in ("schema", "n")}}
+                    props[n] = {"schema": p["schema"], "n": n, "animal": animal, **({"animal_name": aname} if aname else {}),
+                                **{k: v for k, v in p.items() if k not in ("schema", "n")}}
                     given.append(props[n])
+                elif p["status"] == "open" and p.get("animal") and not p.get("animal_name"):
+                    aname = PR.animal_name_of(p["animal"])
+                    if aname:
+                        props[n] = {"schema": p["schema"], "n": n, "animal": p["animal"], "animal_name": aname,
+                                    **{k: v for k, v in p.items() if k not in ("schema", "n", "animal")}}
+                        named.append(props[n])
             if not given:
                 left = sum(p["status"] == "open" and not p.get("animal") for p in props.values())
-                sys.exit(f"doc-hold: every animal is taken, and {left} open proposition(s) wait for one" if left else
-                         "doc-hold: every open proposition has an animal")
-            return store.prop_files(given), f"propositions: an animal for {len(given)} open one(s)", given
+                if left:
+                    sys.exit(f"doc-hold: every animal is taken, and {left} open proposition(s) wait for one")
+                if not named:
+                    sys.exit("doc-hold: every open proposition has an animal and animal_name")
+                return store.prop_files(named), f"propositions: animal_name for {len(named)} open one(s)", []
+            return store.prop_files(given + named), f"propositions: an animal for {len(given)} open one(s)", given
         done = store.transact(build)
         say_animals(done)
         return
@@ -2818,6 +2834,7 @@ def cmd_proposition(argv, store, sub):
         argv, jfile = UC.flag(argv, "--json")
         argv, title = UC.flag(argv, "--title")
         argv, why = UC.flag(argv, "--why")
+        argv, summary = UC.flag(argv, "--summary")
         argv, note = UC.flag(argv, "--note")
         argv, ann = UC.flag(argv, "--annotation")
         argv, needs = UC.flag(argv, "--needs")
@@ -2841,7 +2858,7 @@ def cmd_proposition(argv, store, sub):
                 if missing:
                     sys.exit(f"doc-hold: --needs names no proposition {', '.join(missing)}")
                 n = PR.next_number(*store.state[:2])
-                p = PR.start(n, store.state[0].values(), now, title, why, pairs=pairs, drafted=True, **fr, **({"role": role} if role else {}),
+                p = PR.start(n, store.state[0].values(), now, title, why, summary=summary or "", pairs=pairs, drafted=True, **fr, **({"role": role} if role else {}),
                              **({"links": links} if links else {}), **({"needs": [{"proposition": int(x)} for x in need]} if need else {}))
                 return store.prop_files([p]), f"proposition {n}: filed", [p]
         else:
@@ -2980,13 +2997,13 @@ def current_names(argv):
 COMMANDS = {
     "draft": "--session --slug --summary --why --about --base --branch --pr --new", "pull": "", "why": "",
     "review": "--spans --local --answers --kept --note --base",
-    "hold": "--proposition --new-proposition --proposition-why --replaces --about --role --pairs",
+    "hold": "--proposition --new-proposition --proposition-why --proposition-summary --replaces --about --role --pairs",
     "propositions": "--all --json", "list": "--repo --path --session --all --json", "decisions": "",
     "apply": "--repo-dir --proposition --owner-words --said --all-edits", "close": "--by --all", "refit": "",
     "grant": "--to --ids --words --said --allow --hours --by", "decide": "--grant --by --note", "closure": "--json",
     "patch": "", "stats": "--doc --json", "check": "--repos --json", "orphans": "--days --repos --json",
-    "proposition": "--proposition --new-proposition --proposition-why --condition --spot --taken --not-taken --note "
-                   "--annotation --needs --role --pairs --json --title --why",
+    "proposition": "--proposition --new-proposition --proposition-why --proposition-summary --condition --spot --taken --not-taken --note "
+                   "--annotation --needs --role --pairs --json --title --summary --why",
 }
 
 

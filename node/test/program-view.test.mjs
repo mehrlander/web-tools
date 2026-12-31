@@ -175,11 +175,12 @@ const csvs = {
   'docs/context-sources.csv': 'id,arrives\n' + ['hook', 'hook', 'hook', 'instructions', 'install', 'message', 'none', 'settings', 'skill', 'tool']
     .map((a, i) => 's' + i + ',' + a).join('\n') + '\n',
 };
-// The inquiry store's records: two of surfacing's open or draft, one closed,
+// The inquiry store's records: two of surfacing's open, one closed, one seed,
 // one another program's.
 const inq = (id, title, status, program) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n\n# ${title}\n`;
-const inquiries = { 'a.md': inq('a', 'A', 'draft', 'surfacing'), 'b.md': inq('b', 'B', 'closed', 'surfacing'),
-  'c.md': inq('c', 'C', 'open', 'app'), 'e.json': print(toData(inq('e', 'Draft the page', 'open', 'surfacing'))) };
+const inquiries = { 'a.md': inq('a', 'A', 'open', 'surfacing'), 'b.md': inq('b', 'B', 'closed', 'surfacing'),
+  'c.md': inq('c', 'C', 'open', 'app'), 's.md': inq('s', 'S', 'seed', 'surfacing'),
+  'e.json': print(toData(inq('e', 'Draft the page', 'open', 'surfacing'))) };
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
@@ -978,9 +979,9 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(data.commitsOf(p).rows[0].repo, hub, 'a commit row keeps the repository it was read from');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
-  // The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open Draft the page', 'draft A']);
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-task] i')].map(i => i.style.display), ['none', ''], 'a mark on the draft alone');
+  // The open inquiries (closed and seed excluded), and the talk threads on the charter, as their tabs list them.
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open A', 'open Draft the page']);
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-task] i')].map(i => i.style.display), ['none', 'none'], 'no mark on open inquiries');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
   assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
   assert.deepEqual(unexpected(), []);
@@ -1134,9 +1135,9 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.ok(shown('[data-program-tasks]'));
   assert.equal(shown('[data-program-commits]'), false);
   const tasks = [...page.querySelectorAll('[data-program-task]')];
-  assert.deepEqual(tasks.map(t => t.querySelector('a').textContent), ['Draft the page', 'A'], 'titles, open first');
-  assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
-  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.json'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
+  assert.deepEqual(tasks.map(t => t.querySelector('a').textContent), ['A', 'Draft the page'], 'open inquiry titles');
+  assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'open']);
+  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/a.md'], ['mehrlander/web-tools-private', 'inquiries/e.json']]);
   assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'),
     'https://mehrlander.github.io/web-tools/app/?use=codex/program-preview&view=inquiries&program=surfacing', 'in the version this page runs at');
 

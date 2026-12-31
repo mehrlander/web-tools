@@ -18932,7 +18932,8 @@ window.copy.text = (text) => {\n\
 //\n\
 // `slots` says which property fills each place on the page, so the Data tab can\n\
 // draw the page with the properties' names in place of their values\n\
-// (kits/data-wireframe.js, which gives a slot's form and the page's marks).\n\
+// (kits/data-wireframe.js, which gives a slot's form and the page's marks),\n\
+// and what each value's icon and tooltip are.\n\
 //\n\
 // A view whose tabs live in files of their own declares its model in parts:\n\
 // each file declares the same id with `part: true` and its own `tabs`, and a\n\
@@ -28402,6 +28403,34 @@ if (boot) {\n\
     });\n\
   }\n\
 \n\
+  // What differs between two copies of a file, by row and cell: a row both hold\n\
+  // is left out, and the rest pair by their first cell, a repeated one in order.\n\
+  // [{ key, kind: 'added' | 'removed' | 'changed', cells: [{ col, was, now }] }],\n\
+  // in the new copy's order with the removed rows last. A changed row gives the\n\
+  // cells that differ, an added or removed one each cell it fills but the first.\n\
+  function changes(was, now) {\n\
+    const read = (text) => {\n\
+      const [head = [], ...body] = cells(text);\n\
+      return { head: head.map(h => h.trim()), body: body.map(r => ({ r, id: line(r) })) };\n\
+    };\n\
+    const a = read(was), b = read(now), cols = [...new Set([...b.head, ...a.head])];\n\
+    const at = (t, x, col) => x?.r[t.head.indexOf(col)] ?? '';\n\
+    if (a.head.join() === b.head.join()) {\n\
+      const same = new Map();\n\
+      for (const x of a.body) same.set(x.id, [...(same.get(x.id) || []), x]);\n\
+      b.body = b.body.filter(x => { const twin = same.get(x.id)?.shift(); if (twin) twin.met = true; return !twin; });\n\
+      a.body = a.body.filter(x => !x.met);\n\
+    }\n\
+    const old = new Map();\n\
+    for (const x of a.body) old.set(x.r[0], [...(old.get(x.r[0]) || []), x]);\n\
+    const pairs = b.body.map(x => [old.get(x.r[0])?.shift(), x]);\n\
+    for (const left of old.values()) for (const x of left) pairs.push([x, null]);\n\
+    return pairs.map(([x, y]) => ({\n\
+      key: (y || x).r[0], kind: !x ? 'added' : !y ? 'removed' : 'changed',\n\
+      cells: cols.map(col => ({ col, was: at(a, x, col), now: at(b, y, col) })).filter((c, i) => c.was !== c.now && (i || (x && y))),\n\
+    })).filter(r => r.kind !== 'changed' || r.cells.length);\n\
+  }\n\
+\n\
   // A blank cell means NOT ASSERTED. Where a column has to tell that from\n\
   // \"checked, and the answer is none\", its value domain carries an explicit\n\
   // token; list() returns [] for a blank cell, while split() retains [''].\n\
@@ -28424,7 +28453,7 @@ if (boot) {\n\
   const join = (xs) => xs.map(x => String(x).replace(/\\\\/g, '\\\\\\\\').replace(/;/g, '\\\\;')).join(';');\n\
   const list = (s) => (s ? split(s).map(x => x.trim()).filter(Boolean) : []);\n\
 \n\
-  window.Csv = { parseLine, line, cells, rows, list, split, join };\n\
+  window.Csv = { parseLine, line, cells, changes, rows, list, split, join };\n\
 })();\n\
 ",
   "lib/kits/md-edit-studio.js": "// kits/md-edit-studio.js — the section editor as a studio: the source and a live\n\

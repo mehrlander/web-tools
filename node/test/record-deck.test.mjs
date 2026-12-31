@@ -7,7 +7,7 @@
 //
 //   - a bare array of records needs no configuration, and a RAGGED one still
 //     shows every field, which is the failure a first-row read would have;
-//   - empty fields are NAMED at the foot rather than dropped, since a
+//   - fields most rows leave blank are NAMED at the foot rather than dropped, since a
 //     90-column fact table is mostly blank on any row and a reader cannot tell
 //     a blank field from a field the format lost;
 //   - zero is not empty;
@@ -43,7 +43,7 @@ test('a bare array needs no columns, and a ragged one keeps every field', async 
   const handle = await shown(recordDeck.open({ rows, title: 'Vendor payments' }));
   const first = slideText(handle, 0);
   assert.match(first, /ODP BUSINESS SOLUTIONS/, 'the headline is the first non-numeric column');
-  assert.match(first, /Empty: subobj$/, 'the field row 0 lacks is named, not dropped');
+  assert.match(first, /subobj–$/, 'a field half the rows fill keeps its place, with a dash');
   assert.equal(first.match(/ODP BUSINESS SOLUTIONS/g).length, 1, 'and the headline is not said again as a field');
   await shut(handle);
 });
@@ -57,7 +57,7 @@ test('numeric columns are detected, and zero is not empty', async () => {
   const handle = await shown(recordDeck.open({ rows }));
   const text = slideText(handle, 0);
   assert.match(text, /amount0/, 'a zero amount is a fact, so it is a filled field');
-  assert.doesNotMatch(text, /Empty:/);
+  assert.doesNotMatch(text, /Blank:/);
   assert.match(text, /CORE/, 'the headline is the first non-numeric column, not the id');
   await shut(handle);
 });
@@ -211,6 +211,38 @@ test('explicit blank labels survive when a caller opens records without a grid',
     ['second']);
   assert.equal(handle.deck.track.children[0].querySelector('p').textContent, '');
   await shut(handle);
+});
+
+test('a field\'s width comes from its usual values, and long text and lists follow the short fields', () => {
+  const rows = Array.from({ length: 20 }, (_, i) => ({ year: 2000 + i, note: 'A sentence that runs on well past the width of any short field, number ' + i, agency_name: i ? 'DRS' : 'A name far longer than the others in this column', total_amount: i ? '1486650.0' : '0.5', files: 'lib/a.js;lib/b.js', seldom: i ? '' : 'x' }));
+  const plan = recordDeck.plan(rows), el = window.document.createElement('div');
+  const draw = (i) => { recordDeck.card(el, rows[i], i, plan, { headline: false }); return [...el.querySelectorAll('dt')]; };
+  const width = (dts, name) => dts.find(d => d.textContent === name).parentElement.className;
+  const first = draw(0);
+  assert.deepEqual(first.map(d => d.textContent), ['year', 'agency name', 'total amount', 'seldom', 'note', 'files'].filter(x => x !== 'seldom' || rows[0].seldom));
+  assert.equal(el.querySelectorAll('li').length, 2, 'a semicolon list is a list');
+  const odd = [...el.querySelectorAll('dd')][1];
+  assert.ok(odd.hasAttribute('data-clamped'), 'a value longer than usual is cut');
+  assert.match(el.textContent, /total amount0\.5/, 'a fraction is not rounded away');
+  const next = draw(1);
+  for (const name of ['year', 'agency name', 'total amount']) assert.equal(width(next, name), width(first, name), name + ' keeps its width');
+  assert.match(el.textContent, /year2001/, 'a year takes no separator');
+  assert.match(el.textContent, /1,486,650/);
+  assert.match(el.textContent, /Blank: seldom$/);
+});
+
+test('a tap opens a cut value in full and copies it as the file has it', async (t) => {
+  const copied = [];
+  window.copy = { text: async (v) => { copied.push(v); return true; } };
+  t.after(() => { delete window.copy; });
+  const rows = [{ k: 'a', cost: '1200.0' }], el = window.document.createElement('div');
+  recordDeck.card(el, rows[0], 0, recordDeck.plan(rows), { headline: false });
+  const dd = [...el.querySelectorAll('dd')][1];
+  assert.equal(dd.textContent, '1,200');
+  dd.click();
+  await until(() => /copied/.test(dd.textContent), 'the copy');
+  assert.deepEqual(copied, ['1200.0']);
+  assert.ok(!dd.hasAttribute('data-clamped'));
 });
 
 test('an empty collection opens nothing rather than an empty deck', () => {

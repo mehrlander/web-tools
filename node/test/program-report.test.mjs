@@ -94,7 +94,8 @@ test('the report renders tabular and flat-object measures and lists the open inq
       summary: { files: 17, copies_edited: 4, sources_ahead: 0 }
     }),
     'inquiries/i-open-aaaaaa.md': inq('i-open-aaaaaa', 'open', 'demo', 'Open record', 'the owner answers a | b'),
-    'inquiries/i-old-aaaaaa.md': inq('i-old-aaaaaa', 'draft', 'legacy', 'Former program name', ''),
+    'inquiries/i-old-aaaaaa.md': inq('i-old-aaaaaa', 'open', 'legacy', 'Former program name', ''),
+    'inquiries/i-seed-aaaaaa.md': inq('i-seed-aaaaaa', 'seed', 'demo', 'Seed idea', ''),
     'inquiries/i-data-aaaaaa.json': data(inq('i-data-aaaaaa', 'open', 'demo', 'Kept as data', 'the owner reads it')),
     'inquiries/i-data-aaaaaa.md': inq('i-data-aaaaaa', 'open', 'demo', 'Its older form', ''),
     'inquiries/i-done-aaaaaa.md': inq('i-done-aaaaaa', 'closed', 'demo', 'Closed record', ''),
@@ -112,9 +113,9 @@ test('the report renders tabular and flat-object measures and lists the open inq
   assert.match(out, /\| i-open-aaaaaa \| open \| the owner answers a \/ b\. \| Open record \|/);
   assert.match(out, /\| i-data-aaaaaa \| open \| the owner reads it\. \| Kept as data \|/);
   assert.doesNotMatch(out, /Its older form/);
-  assert.match(out, /\| i-old-aaaaaa \| draft \|  \| Former program name \|/);
+  assert.match(out, /\| i-old-aaaaaa \| open \|  \| Former program name \|/);
   assert.match(out, / · On docs\/forms\/x\.md/, 'a note on a file under a watched folder');
-  assert.doesNotMatch(out, /i-done|i-other|t-proj|Open tasks|On docs\/other/);
+  assert.doesNotMatch(out, /i-done|i-other|i-seed|t-proj|Open tasks|On docs\/other/);
 });
 
 test('a measure on another branch is read from a single-branch shallow clone, and an unreadable one says why', () => {

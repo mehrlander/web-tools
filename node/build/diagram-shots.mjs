@@ -90,7 +90,7 @@ const RECIPES = {
   'atlas-treemap': { page: 'pages/repo-atlas.html', query: 'repo=mehrlander/web-tools', wait: 12000 },
   // The app frames pages/inspection.html to show the file.
   'bakeoff-process': { page: 'pages/inspection.html', query: 'src=mehrlander/web-tools:pages/demos/inspection-bakeoff.json&how=1' },
-  'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, switches to Columns and picks a numeric column; no address holds those steps.' },
+  'viewer-tabular-histogram': { why: 'It is drawn inside the file viewer after a reader opens a delimited file, and picks a numeric column; no address holds those steps.' },
   // A phone-width window: a compact form is as wide as its tiles, not its pane.
   'program-figure-compact': { query: 'view=map&tab=lenovo', width: 400 },
   'program-figure-stages-compact': { query: 'view=map&tab=processes&lane=record', width: 400 },

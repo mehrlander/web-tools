@@ -395,7 +395,7 @@
 
 ["comment",[
 "The sidebar: in a repo its views, pins and recent files; in the estate the",
-"Programs, the Repos index and the pages repositories promote, which the header",
+"Programs, Personas, the Repos index and the pages repositories promote, which the header",
 "also has but may not have room to show. It hides on a desktop when there is",
 "nothing in it (showSidebar).",
 "One state, sidebarOpen, two mechanisms: below lg the panel is a fixed overlay",
@@ -462,7 +462,10 @@
 "are already in the sidebar config, so no charter fetch is needed."
 ],[],[]],
 
-["comment","The cabinet, a glyph a member; the icon on the right opens every persona.",[],[]],
+["comment",[
+"The same groups as Estate › Personas. Keep one-tap links to the",
+"standing cabinet members without fetching their files at launch."
+],[],[]],
 
 ["comment",[
 "Repos: the estate's members (estate:true in their own config), grouped and",
@@ -3438,7 +3441,7 @@
 "worked out once for a config, since a redraw of that list asks many times."
 ],[],[]],
 
-["comment","The cabinet members that have a session, for the sidebar's row of glyphs.",[],[]],
+["comment","The cabinet members that have a session, for named sidebar shortcuts.",[],[]],
 
 ["comment","A program's own icon, an SVG drawn in its own colour like a project's.",[],[]],
 
@@ -10630,11 +10633,12 @@
 ["comment",[
 "One group head, at either level, its group the Alpine variable `v`.",
 "A matter's head is one line (owner, 2026-12-16: \"they need a short name",
-"to fit in our list\"): its title, a link to the matter's page with its",
-"why in the tip; a drafted matter's mark as an icon (ph-scribble-loop, not",
-"a pencil, which reads as an edit control); the net-words pill; and a",
-"button at the right that copies a reference to the matter's held edits",
-"(copyMatter)."
+"to fit in our list\"): its title, which opens a peek panel in place",
+"showing its backstory and metadata (owner, 2026-12-30); a drafted",
+"matter's mark as an icon (ph-scribble-loop, not a pencil, which reads as",
+"an edit control); the net-words pill; a button that copies a reference to",
+"the matter's held edits (copyMatter); and a cards-three link at the right",
+"edge that opens the proposition's page (matterLink)."
 ],[],[]],
 
 ["comment",[
@@ -10648,9 +10652,9 @@
 "into a conversation about them (owner, 2026-12-22).",
 "Sits at the right after the net pill (owner,",
 "2026-12-29), pushing right itself when no pill shows.",
-"A 44px target drawn round an icon-sized box, so the",
-"line keeps its height; .stop keeps the tap off the",
-"matter link and the group's fold."
+"A 44px-tall target keeps horizontal zones apart from",
+"the adjacent cards button; .stop keeps the tap off the",
+"group's fold."
 ],[],[]],
 
 ["comment",[
@@ -10802,6 +10806,8 @@
 
 ["comment","The matter whose reference was just copied (copyMatter), for its check.",[],[]],
 
+["comment","The matter whose in-place peek panel is open (peekMatter).",[],[]],
+
 ["comment","The row whose matter edits are open under it, or ''.",[],[]],
 
 ["comment",[
@@ -10928,9 +10934,15 @@
 ],[],[]],
 
 ["comment",[
-"The matter head's link, in the app: its address (Matters.page) routed",
-"here, the matter over the Activity view's docket, rather than in a new",
-"tab. A modified click, or a page without the app, keeps the tab."
+"The matter head's link, in the app: from Props, keep view=props and open",
+"the proposition overlay over it instead of switching to view=inquiries.",
+"A modified click, or a page without the app, keeps the standalone route."
+],[],[]],
+
+["comment",[
+"The proposition peek panel opened from a group head title (owner,",
+"2026-12-30): shows the backstory and metadata already in memory without",
+"navigating away, with explicit actions in the footer."
 ],[],[]],
 
 ["comment",[
@@ -21107,11 +21119,20 @@
 
 ["comment","A name, its definition, a column per repository, the total and the archived.",[],[]],
 
+["comment","The interface: a class, then a column per place its properties are kept.",[],[]],
+
 ["comment",[
 "The grid: a row per class with its definition, a column per",
 "repository. A number opens that class in that repository, and its",
 "blue is how many, so a picked row is grey."
 ],[],[]],
+
+["comment",[
+"What each class promises: its header fields, its sections, and the",
+"fields kept outside the document, side by side."
+],[],[]],
+
+["comment","The left pane: each class's documents counted, or what each class promises.",[],[]],
 
 ["comment","While a search is on, the one class, family or zone its hits are cut to.",[],[]],
 
@@ -21126,6 +21147,10 @@
 "Zone, family, class; then what sits beside those: captured material,",
 "and the documents no class was found for."
 ],[],[]],
+
+["comment","The families in the tree's order, each with its classes, for the interface.",[],[]],
+
+["comment","What a class asks for in one place. Its sections are always in the text.",[],[]],
 
 ["comment",[
 "The picked row: a class with its form, or a zone or family with its",
@@ -24664,13 +24689,6 @@
 "and to the kit itself, since a card full screen stands outside this part."
 ],[],[]],
 
-["comment","What the list prints whole beside the card is left off the card there.",[],[]],
-
-["comment",[
-"The three reading tools are the usual limit, so they go by one word;",
-"a definition that names none has them all."
-],[],[]],
-
 ["comment",[
 "── A skill's process ─────────────────────────────────────────────────",
 "The skill's Process section as a chain of its named steps, drawn from",
@@ -24721,14 +24739,6 @@
 "The files in a skill's folder beside SKILL.md, two folders deep, read",
 "once per address through the contents API."
 ],[],[]],
-
-["comment",[
-"An agent file's header repeats the facts line above it, all but when",
-"to summon the agent: those sentences of its description lead, unless the",
-"card already prints the whole description, and the header closes the text."
-],[],[]],
-
-["comment","The opening word is the label; a sentence that starts another way (\"Summon also\") stays whole.",[],[]],
 
 ["comment",[
 "An inline reader's place in its skill's text: the block its roster",
@@ -26465,6 +26475,11 @@
 "so an old ?view=map&tab= link still finds a section."
 ],[],[]],
 
+["comment",[
+"Two entries in Estate open the shell's existing directories. Only the",
+"subviews drawn here belong in the Map's route, model and sources tables."
+],[],[]],
+
 ["comment","Each address's tab, where the address is not the tab's own: { links: 'connections', ... }.",[],[]],
 
 ["comment",[
@@ -26509,6 +26524,47 @@
 ],[],[]],
 
 ["comment",[
+"Estate's comparison and persona list have their own scroll panes and",
+"addresses. Share the two rows of navigation without starting any Map reads."
+],[],[]],
+
+["comment",[
+"The strip, the tabs and their subviews as data (MAP_STRIP, above the",
+"component, where window.MapTabs names a tab for views outside it)."
+],[],[]],
+
+["comment",[
+"A strip of tabs or chips scrolls sideways, so the one an address picks",
+"can sit past its edge. Scroll the strip alone; the page stays put."
+],[],[]],
+
+["comment","A subview strip can unmount before its nextTick runs.",[],[]],
+
+["comment",[
+"A tab drawn before its view is shown has no place yet, so it is",
+"revealed once the strip has a width."
+],[],[]],
+
+["comment",[
+"A Map mark the hub draws for a tab group or an outpost, in",
+"docs/favicons/map/, painted the same way."
+],[],[]],
+
+["comment",[
+"data-slot names the unit slot an element fills (data/ui-units/",
+"codebook.md, \"Slots\"): this strip is the Tabs of every Map tab,",
+"the sub-strip the Second-level switch of a tab that has one, and",
+"the toolbar its controls and Sources action."
+],["data/ui-units/codebook.md"],[]],
+
+["comment",[
+"Both tab levels stay on one line at every width. Opening an",
+"address reveals its selected tab within the scrolling strip."
+],[],[]],
+
+["comment","A tab opens the route it names, its first subview's.",[],[]],
+
+["comment",[
 "The Map view: the estate's coordination layer made inspectable. It is the",
 "operational face of the constellation doctrine (home's",
 "created/2026-06-27-constellation-architecture.md, kernel at the hub's",
@@ -26546,25 +26602,6 @@
 "The list's indent by depth and its dot by the node's tone, as whole",
 "class names so Tailwind generates them."
 ],[],[]],
-
-["comment",[
-"The tab strip. Who carries what is a property of each repo, so",
-"that lives on the Repos cards, not here."
-],[],[]],
-
-["comment",[
-"data-slot names the unit slot an element fills (data/ui-units/",
-"codebook.md, \"Slots\"): this strip is the Tabs of every Map tab,",
-"the sub-strip the Second-level switch of a tab that has one, and",
-"the toolbar its controls and Sources action."
-],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"Both tab levels stay on one line at every width. Opening an",
-"address reveals its selected tab within the scrolling strip."
-],[],[]],
-
-["comment","A tab opens the route it names, its first subview's.",[],[]],
 
 ["comment","What the open tab goes without, where the tab has no line of its own for it.",[],[]],
 
@@ -26631,11 +26668,6 @@
 ["comment","The view this copy is mounted in, when it is not the Map: 'docs'.",[],[]],
 
 ["comment","Estate › Repos's grid, mounted on its first visit and kept.",[],[]],
-
-["comment",[
-"The strip, the tabs and their subviews as data (MAP_STRIP, above the",
-"component, where window.MapTabs names a tab for views outside it)."
-],[],[]],
 
 ["comment",[
 "the pane's scroll when the Overview was left (markMapScroll)",
@@ -26788,18 +26820,6 @@
 "down the list the reader had got, and a return to it lands where the",
 "reader left it (html-style rule 5: a detail view that replaces a long",
 "list saves and restores the list's scroll)."
-],[],[]],
-
-["comment",[
-"A strip of tabs or chips scrolls sideways, so the one an address picks",
-"can sit past its edge. Scroll the strip alone; the page stays put."
-],[],[]],
-
-["comment","A subview strip can unmount before its nextTick runs.",[],[]],
-
-["comment",[
-"A tab drawn before its view is shown has no place yet, so it is",
-"revealed once the strip has a width."
 ],[],[]],
 
 ["comment","A tab tap: render it, fetch what it needs, and stamp the URL.",[],[]],
@@ -27076,11 +27096,6 @@
 ],[],[]],
 
 ["comment",[
-"A Map mark the hub draws for a tab group or an outpost, in",
-"docs/favicons/map/, painted the same way."
-],[],[]],
-
-["comment",[
 "A page of the hub opened as an app view of this app, so the launcher's",
 "layer strip and takes reach it: a kit's demo, a skill's."
 ],[],[]],
@@ -27283,6 +27298,8 @@
 "runs cut to their ends."
 ],[],[]],
 
+["comment","The same with nothing cut, for a text read whole.",[],[]],
+
 ["comment","The kits the view reads through, where the host has not loaded them.",[],[]],
 
 ["comment","Where a related thing stands, as its row draws it.",[],[]],
@@ -27425,7 +27442,7 @@
 ["comment",[
 "A document's card: the document with its edits marked in place, or, for a",
 "new document, one no reader can place and a file that is not Markdown,",
-"the edits alone."
+"the edits alone. A CSV file reads as the cells its edits change."
 ],[],[]],
 
 ["comment",[
@@ -27444,6 +27461,16 @@
 "Scrolled by the card's own body: scrollIntoView would also carry the",
 "strip across to a card that is not the one shown."
 ],[],[]],
+
+["comment",[
+"Each cell the edits change, read as a short document under its row's key",
+"and its column's name, an added row all marked as added. A cell is drawn as plain words, since it can hold",
+"a placeholder such as <report.md> that Markdown would take for a tag."
+],[],["report.md"]],
+
+["comment","Main has moved past the edits: their own rows under main's headings.",[],[]],
+
+["comment","The edits already decided, and the count this proposition does not cover.",[],[]],
 
 ["comment","\"2 of 5\" between a previous and a next button.",[],[]],
 
@@ -27827,6 +27854,11 @@
 ],[],[]],
 
 ["comment","The group the pills hold the list to; '' and a key no group has show every one.",[],[]],
+
+["comment",[
+"A person appears once in All. Subagents also finds each cabinet",
+"member whose profile carries an agent definition."
+],[],[]],
 
 ["comment","The list and its cards, attached each time the list is drawn.",[],[]],
 
@@ -35663,8 +35695,8 @@
 ["lib/alpineComponents/token-usage.js",[
 ["header",[
 "token-usage.js — the Token usage tab of the app's Activity row: where token spending",
-"goes across every recorded session, as five readings behind five pills, and",
-"a sixth pill that sets those tokens beside Claude's weekly limit.",
+"goes across every recorded session, as one list of sessions with the picked",
+"session's detail beside it, and those tokens beside Claude's weekly limit.",
 "",
 "web-tools-private keeps one usage extract per session,",
 "sessions/usage/YYYY/MM/<record name>.json (schema usage/1, written at every",
@@ -35683,53 +35715,40 @@
 "  cfg.openCompaction(name)  open that summary in the Compactions tab",
 "  cfg.shown()               whether this tab is the one on screen",
 "",
-"A row is one line. Where it has a bar, the bar is short and inline, on one",
-"scale down its list (Spend's rows excepted: their figure carries the size), and the row ends in the bar and a dollar figure, so a",
-"figure keeps its place from reading to reading.",
+"SESSIONS is a list and its cards (kits/linked-swiper.js). The first row and",
+"card are all the sessions together; the others are one session each, dearest",
+"first. Every card has the same parts in the same order, because each is",
+"UsageReadings.fold over all the extracts or over one:",
 "",
-"  Spend        one stacked bar of the four things the money goes on, then a",
-"               row per session: its day, its name, its own four-way split as",
-"               a full bar, its dollars. A pane of 48rem also has its prompts and its",
-"               idle re-loads; a narrower one gives them in the bar's tip.",
-"  Per prompt   a row per bin of calls per prompt: two bars on one scale, the",
-"               share of prompts, outlined, over the share of calls, filled,",
-"               then each share and count.",
-"  Re-loads     a row per thing that ended an idle gap: how many re-loads,",
-"               the median gap, and the dollars they wrote as its bar.",
-"  Next message a row per session: how long idle, its name, its context's",
-"               size, and what the next message would cost as its bar,",
-"               orange where the cache has lapsed; where it is warm, grey,",
-"               with the bar it becomes in outline and the minutes left.",
-"  Weekly limit  from its own file, sessions/limit/stretches.json: how tokens",
-"               become API dollars and dollars percent of the week, one",
-"               stretch at a time (kits/limit-rates.js draws it all). It is",
-"               drawn before its pill opens, so a look link can point into it.",
-"  Compactions  a dot per compaction over the break-even curve, then a row",
-"               per compaction, of two lines in a narrow pane.",
+"  the split     five parts of the spend, each with its figure",
+"  next message  what the next message costs now, and once the cache lapses",
+"  the chart     all: what each day used. One session: each prompt's cost",
+"                behind its context, with its compactions (kits/usage-chart.js)",
+"  re-loads      by what ended the idle gap",
+"  calls         prompts binned by their model calls",
+"  compactions   all: a dot each over the break-even curve, which picks its",
+"                session. One session: a row each, with the way to its summary",
 "",
-"NOTHING IN THE PANE MOVES THE READER UNLESS THEY ASKED TO LEAVE. A tap on a",
-"row, a bar or a dot marks it, and what else on the pane is the same thing,",
-"where it stands: a bar's part with its legend entry and the bars in its",
-"tone, a compaction's row with its dot. A tapped dot also gives its row's",
-"figures in a title-tip, at the dot, and the list does not scroll to the row.",
-"The one way out of a row is the small arrow after its name (OUT): a link",
-"to the session's Cost tab, the session, or the compaction's summary. The",
-"six pills carry their words at every width, in a strip that scrolls",
-"sideways where the pane is narrower. The period (7 days, 30 days, All)",
-"narrows all six readings. What arrives later has its room kept (rule 15): the",
-"reading line shows the progress and then the count in one slot, and the",
-"scatter's host is as tall as the chart before the chart is drawn.",
+"THE STRIP OVER THE LIST IS THE LEGEND AND THE SORT. A part tapped there, or",
+"on a card's split, orders the list by that part, puts that part's figure on",
+"each row, and fades the other parts wherever they are drawn.",
 "",
-"The three lists with a row per session or compaction are written as strings,",
-"one binding a list: a component's binding for each cell of a thousand rows",
-"stopped the page for a second at each pill.",
+"THE UNIT is percent of a week's limit, or dollars at API list prices. The",
+"percent is an estimate: dollars over the rate fitted to the readings of the",
+"limit (LimitRates.fold's `per`). Without that file the view shows dollars.",
 "",
-"A hue means one thing on every pane and on the session's own chart",
-"(UsageChart.HUES): blue is reading the context, orange an idle re-load, and",
-"grey is the rest of the spend. Calls is about neither, so it takes no hue:",
-"its two bars are the text colour, one filled and one outlined. An estimated",
-"figure (kits/usage-readings.js) leads with \"≈\", and \"→\" stands between",
-"a before and an after.",
+"WEEKLY LIMIT, the second tab, is kits/limit-rates.js's worksheet from",
+"sessions/limit/stretches.json. It is drawn before the tab opens, so a look",
+"link can point into it.",
+"",
+"A tap picks, sorts or marks where it stands. The ways out are the arrow in a",
+"session's card head, a compaction's arrow and its mark on the chart.",
+"",
+"A hue means one thing on every chart (UsageChart.HUES): blue is reading the",
+"context, orange an idle re-load, green the helpers a session started, and",
+"grey the rest. Calls per prompt is about none of them, so its two bars are",
+"the text colour, one filled and one outlined. \"≈\" leads an estimate, and \"→\"",
+"stands between a before and an after.",
 "",
 "The scatter's fill- and stroke- classes on theme colours compile because the",
 "app boots through lib/gh-boot.js, which registers the theme colours with",
@@ -35747,82 +35766,27 @@
 "hundred objects nothing on the page reacts to."
 ],[],[]],
 
-["comment","A pill's tip is its name and what the reading is of.",[],[]],
+["comment","A label is short, and its tip says the rest.",[],[]],
 
-["comment","A label is short, the same on every reading, and its tip says the rest.",[],[]],
+["comment","The list's order: a part, all of them, or the next message.",[],[]],
 
-["comment",[
-"A ROW IS ONE LINE, and it ends in the same two columns on every reading,",
-"a bar and a dollar figure, so a figure keeps its place from reading to",
-"reading. The bar is short and inline, in a faint track that is the list's",
-"one scale: the dearest row fills it. What a wider pane has room for goes",
-"between the name and the bar."
-],[],[]],
+["comment","The row and card of all the sessions together.",[],[]],
 
-["comment","A list's head row: its columns named once, so a row carries figures alone.",[],[]],
+["comment","A table's head row: its columns named once, so a row carries figures alone.",[],[]],
 
-["comment",[
-"Spend: the day, the session and its way out; from 48rem its prompts and",
-"its idle re-loads; the bar; the figure. On a phone the bar is a 1.5rem",
-"chip, so a name shows about 22 characters (decided 2026-11-21)."
-],[],[]],
-
-["comment",[
-"Continue: how long idle, the session with its context's size, which a",
-"narrow pane sets under the bar to leave the name its line; the bar;",
-"the figure. A warm session's minutes left go under its row, or before",
-"the bar from 42rem, where every row keeps that room."
-],[],[]],
-
-["comment",[
-"Re-loads: what ended the gap, how many times, the median gap; the bar;",
-"the figure."
-],[],[]],
-
-["comment",[
-"Calls: the bin, its two bars one over the other, then a share and a count",
-"for the prompts and the same for the calls. The bars have what a narrow",
-"pane leaves them, and no more than 24rem of a wide one."
-],[],[]],
-
-["comment","A figure wider than its column runs left over the gap, never off the pane.",[],[]],
-
-["comment",[
-"A row a tap marks where it stands. A marked row drops its hover tint, or",
-"the tint would hide the mark from the pointer that made it."
-],[],[]],
-
-["comment",[
-"A row's way out, the one part of it that leaves the pane: a small arrow",
-"after the name, as a session's brief writes \"Open session\" before one",
-"(alpineComponents/session-brief.js). Its padding is the tap's room and",
-"adds nothing to the row's height."
-],[],[]],
-
-["comment","One row of a list: `on` where a tap has marked it.",[],[]],
-
-["comment",[
-"The row a tap marked says its whole name in a narrow pane, to three lines,",
-"since a name there can be a session's first prompt."
-],[],[]],
-
-["comment",[
-"A compaction's row has no bar: the chart over the list is its picture.",
-"Wide, six columns: when, whose, the context before and after, the calls",
-"that followed, the cost, the saving. Narrow, the calls sit at the end of",
-"the first line and the other three figures under it."
-],[],[]],
+["comment","A session's row: the day, the name, its split, its figure.",[],[]],
 
 ["comment",[
 "The scatter's plot is 170 tall under a 520px pane and 200 from there, with",
-"30 above it and 36 for the axis under it. HOLD is that height on the host,",
-"so the rows under the chart are in place before it is drawn."
+"30 above it and 36 for the axis under it."
 ],[],[]],
 
 ["comment",[
 "Calls per prompt takes no hue of the spend's: both bars are the text",
 "colour, the calls filled and the prompts outlined."
 ],[],[]],
+
+["comment","The share of a card's split that has room for its figure on a phone.",[],[]],
 
 ["comment",[
 "A day (YYYY-MM-DD) or a time as a short date, the day as written and the",
@@ -35836,9 +35800,7 @@
 "curve of the typical compaction dashed across, the ground under it tinted.",
 "A dot is named by data-usage-dot (the summary's name) and gives its row's",
 "figures in a title-tip, under the session's name (o.name, cut short: a",
-"title-tip does not scroll); the rows under the chart are the keyboard's",
-"way to each. A dot in focus is ringed by the chart's own mark, as one",
-"pointed at is, so it draws no outline box of its own."
+"title-tip does not scroll)."
 ],[],[]],
 
 ["comment","Break-even: under the curve a compaction has not yet paid for itself.",[],[]],
@@ -35856,15 +35818,11 @@
 ["comment","For the suite: the drawing and the vocabulary, without a page.",[],[]],
 
 ["comment",[
-"Not on `this`: a name Alpine does not know lands on the app. `part` and",
-"`pick` are the legend part and the compaction a tap keeps marked, `mark`",
-"the one marked now, `row` the marked session's id."
+"Not on `this`: a name Alpine does not know lands on the app. `usd` is the",
+"reading in dollars, `per` the rate, `sizes` the observer of drawn charts."
 ],[],[]],
 
-["comment",[
-"What the next message costs moves with the clock.",
-"What the reader has the focus in is left as it stands."
-],[],[]],
+["comment","What the next message costs moves with the clock.",[],[]],
 
 ["comment","A reader coming back to the tab gets the store as it is now.",[],[]],
 
@@ -35875,6 +35833,8 @@
 "what the rows are built from, for the FAB sidebar's Data tab and",
 "docs/view-models.csv. node/test/view-models.test.mjs holds it to this code."
 ],["docs/view-models.csv"],[]],
+
+["comment","Both, then one drawing: the figures are in the limit's unit.",[],[]],
 
 ["comment","A blob by its sha: an address whose content cannot change.",[],[]],
 
@@ -35903,8 +35863,10 @@
 ["comment","A tap on a stretch works it through beside the list.",[],[]],
 
 ["comment",[
-"The period narrows every reading: the turns that ran in it, with their",
-"re-loads, and the compactions and sessions in it."
+"The period narrows every figure: the turns that ran in it, with their",
+"re-loads and compactions.",
+"The current limit runs from its last reset: a week before the next one, or",
+"later where a reading fell since. Without a known reset it is seven days."
 ],[],[]],
 
 ["comment",[
@@ -35913,25 +35875,19 @@
 ],[],[]],
 
 ["comment",[
-"A pill changes the reading and nothing else: no pill moves, and the",
-"marks of the reading that closed go with it."
+"── Words and figures ────────────────────────────────────────────────",
+"The unit on screen: dollars wherever there is no rate.",
+"How many weekly limits the period drew on: one, and one more for each fall",
+"between two readings inside it. 0 where the readings begin after it does."
 ],[],[]],
+
+["comment","Rounded for a glance: $15k, $5.5k, $941.",[],[]],
 
 ["comment","A bin's count, short from a hundred thousand: its column is six characters.",[],[]],
 
 ["comment",[
 "A session by the title the sessions index gives it, else what it was",
 "first asked, else its short id."
-],[],[]],
-
-["comment",[
-"What a session's row says of it beside its money: the prompts that",
-"drew a model call, as Calls counts them, and its idle re-loads."
-],[],[]],
-
-["comment",[
-"A session's bar is too short to read a part's dollars from, so its",
-"title-tip gives the four, and the two counts a narrow pane has no column for."
 ],[],[]],
 
 ["comment",[
@@ -35942,75 +35898,46 @@
 ["comment","The view's jump-over: the folder it reads, on GitHub.",[],[]],
 
 ["comment",[
-"The scale of the Continue bars: the dearest next message, or the dearest",
-"a warm session would become."
+"── The list ─────────────────────────────────────────────────────────",
+"What a row's figure is: the part the list is sorted by, or the whole."
 ],[],[]],
 
-["comment","── The lists, as strings: one binding a list ────────────────────────",[],[]],
+["comment","The four or five parts of a spend, filling the bar.",[],[]],
+
+["comment","A warm session is the exception, so it alone has a mark: its minutes left.",[],[]],
 
 ["comment",[
-"── Bars, as strings ─────────────────────────────────────────────────",
-"The four parts of a spend on a scale of `max`."
+"The list and the open card, drawn again. The cards are dealt again only",
+"when the rows or what they show changed."
+],[],[]],
+
+["comment","Read again at a later time: what the built cards say of the next message.",[],[]],
+
+["comment",[
+"── A card ───────────────────────────────────────────────────────────",
+"One reading, of every session or of one, and the same in dollars."
 ],[],[]],
 
 ["comment",[
-"The next message, in the row's track: an orange bar where the cache has",
-"lapsed; where it is warm, a grey one and then, in outline, the rest of",
-"the bar it becomes."
+"── A card's charts ──────────────────────────────────────────────────",
+"Each is drawn at its host's own width, and again when that changes. The",
+"host has the chart's height before it is drawn."
 ],[],[]],
 
 ["comment",[
-"A warm session's row says what is ahead of it: the minutes its cache has",
-"left, and what the next message costs after them."
+"Each local day's five parts, by when each prompt was sent, a day with",
+"nothing included. A turn begun before the period stands on its first day."
 ],[],[]],
 
 ["comment",[
 "── A part and what is drawn in its tone ─────────────────────────────",
-"A legend entry and the bars in its tone are one thing: pointing at any",
-"of them fades every other part in the pane, and a tap on any of them, a",
-"session's bar included, keeps the mark until the next tap."
+"Pointing at a part fades the others wherever they are drawn; the part",
+"the list is sorted by stays marked."
 ],[],[]],
 
-["comment","A tap on a row beside its bar is the row's (rowTap) and leaves the parts as they are.",[],[]],
+["comment","── A tap on a card ──────────────────────────────────────────────────",[],[]],
 
-["comment",[
-"── A row ────────────────────────────────────────────────────────────",
-"A tap on a session's row marks the row where it stands, and a second",
-"tap lets it go. It goes nowhere: the row's arrow is the way out, and a",
-"tap on the row's bar is its part's (partTap)."
-],[],[]],
-
-["comment","The app opens the session's card, as its own session links do.",[],[]],
-
-["comment",[
-"── The compactions scatter ──────────────────────────────────────────",
-"Drawn at the host's own width, and again when that or the readings",
-"change. The host keeps the chart's height (HOLD), so the rows under it",
-"do not move when the chart lands."
-],[],[]],
-
-["comment","A new drawing has no mark: the tapped compaction's is put back.",[],[]],
-
-["comment",[
-"A dot and its row are one compaction: marking either marks both, where",
-"each stands. Nothing here scrolls."
-],[],[]],
-
-["comment",[
-"Pointing marks for as long as the pointer stays; a tap keeps the mark",
-"(pick), and leaving returns to it."
-],[],[]],
-
-["comment",[
-"A tap on a dot marks it and its row, and opens the dot's title-tip: the",
-"row's figures, at the dot. The row may be out of view and stays there.",
-"A tap on the plot beside the dots lets the mark go."
-],[],[]],
-
-["comment",[
-"A tap on a row marks it and its dot; a second tap lets them go. The",
-"row's arrow is the way to its summary."
-],[],[]]
+["comment","The app opens the session's card, as its own session links do.",[],[]]
 ]],
 ["lib/alpineComponents/tools.js",[
 ["comment",[
@@ -50001,6 +49928,14 @@
 ],[],[]],
 
 ["comment",[
+"What differs between two copies of a file, by row and cell: a row both hold",
+"is left out, and the rest pair by their first cell, a repeated one in order.",
+"[{ key, kind: 'added' | 'removed' | 'changed', cells: [{ col, was, now }] }],",
+"in the new copy's order with the removed rows last. A changed row gives the",
+"cells that differ, an added or removed one each cell it fills but the first."
+],[],[]],
+
+["comment",[
 "A blank cell means NOT ASSERTED. Where a column has to tell that from",
 "\"checked, and the answer is none\", its value domain carries an explicit",
 "token; list() returns [] for a blank cell, while split() retains [''].",
@@ -50150,18 +50085,30 @@
 "                            drawn on its own",
 "  data-prop=\"<key>\"         on each element that shows one value",
 "  data-prop-each            on each item of a repeated set, drawn once with its count",
-"and its model (kits/view-declarations.js) gives `slots`, one per key: { key, name?, from },",
-"a slot with no name taking its field's, and `from` holding, for each kind of item, the list of [{ in, field, note?, or?, needs? }]:",
+"and its model (kits/view-declarations.js) gives `slots`, one per key:",
+"{ key, name?, from, flair?, panel? }, a slot with no name taking its field's, and `from`",
+"holding, for each kind of item, the list of [{ in, field, note?, or?, needs? }]:",
 "`in` a declared source's path, `field` the property inside it, `or` a second choice",
 "used where the first is empty, `needs` a value of the item without which the entry",
 "is passed over. The view's `item()` returns { kind, fill, has } for the item on screen.",
 "",
-"The drawing is read off the page: elements that stand on one line there share a line",
-"here, a wide one is wider, and a gap stays a gap. A box is never narrower than its",
-"name, so on a wide page the short values are drawn wider than they are. A tap on a",
-"box opens a panel-tip naming its file and field, and rings the value on the page.",
+"`flair` says what the value's icon and tooltip are: { icon?, tip?, tap? }, `icon` what",
+"the icon stands for, `tip` where the tooltip's words come from, a list of",
+"[{ in?, field?, note? }] as in `from`, and `tap` what a tap on it does. The icon itself",
+"and the tooltip's words are read off the page.",
 "",
-"  mount(host, { win, model, item, color, show, back }) -> { draw, destroy, mark }",
+"`panel` says the value opens a panel-tip, and what that panel holds: { each?, slots },",
+"`each` the list it repeats over and `slots` a list of { name, in, field, icon? }. A value",
+"with a panel is filled darker and carries a caret, one with a title-tip alone is filled",
+"lighter, and one with neither is gray.",
+"",
+"The drawing is read off the page: elements that stand on one line there share a line",
+"here, and a value starts at the column its left edge has there. A tap on a cell opens",
+"a panel-tip naming its icon, tooltip, file and field, and rings the value on the page.",
+"`overlay` lays each value's path in its file over the page itself.",
+"",
+"  mount(host, { win, model, item, filled, drew, aside, show, back }) -> { draw, destroy, mark }",
+"  overlay(win, { model, item, filled, back }) -> close",
 "  measure(win), lines(set), slotsFor(model, item)      the parts, no drawing"
 ],[],[]],
 
@@ -50171,6 +50118,18 @@
 ],[],[]],
 
 ["comment","One color for each source of the model, in the model's order.",[],[]],
+
+["comment",[
+"The icons that belong to a value: those inside its element, else one just before it.",
+"Each with what it says when pointed at, and whether it does something when tapped.",
+"A value that is an emoji alone is its own icon."
+],[],[]],
+
+["comment","Nothing but icons and a count: the icon alone says what the value is.",[],[]],
+
+["comment","Whether pointing at a value where it stands shows a title-tip. A tall block's own controls do not count.",[],[]],
+
+["comment","A tall block, such as a rendered document, holds controls of its own.",[],[]],
 
 ["comment",[
 "── WHAT IS ON THE PAGE ──",
@@ -50199,7 +50158,28 @@
 "the value as the page scrolls. `chip` names the property beside it and leads back."
 ],[],[]],
 
-["comment","Low on the left, clear of the launcher, or at the top where the value is there.",[],[]],
+["comment","Above the value's right end, or below it where the value stands at the top.",[],[]],
+
+["comment",[
+"── ONE VALUE, SAID ──",
+"Which popup a value opens, and the fill that says so: a panel-tip, which has values of",
+"its own, by the model; a title-tip, which is one line, by the page; or none."
+],[],[]],
+
+["comment","The files a value reads beyond the one the view reads first, a dot each.",[],[]],
+
+["comment","An icon as the page draws it. One that does something when tapped has a line under it.",[],[]],
+
+["comment",[
+"A value's place in its file, in dots: `goal`, `questions[].title`, `log[-1].next`.",
+"`setPath` is the list a repeated set comes from, so each of its values needs only its end."
+],[],[]],
+
+["comment","A path in the width there is, in 12 px monospace: whole, else its last part.",[],[]],
+
+["comment","The file's place in the model's list: 0 is the one the view reads first.",[],[]],
+
+["comment","One property: what it shows now; its icon, its tooltip and what a tap does; then each file and field it is read from.",[],[]],
 
 ["comment",[
 "── THE DRAWING ──",
@@ -50213,18 +50193,45 @@
 
 ["comment","Marks: the open box's, else the one under the pointer.",[],[]],
 
-["comment","A gap is drawn where the page leaves more than a word's width of space.",[],[]],
+["comment",[
+"One grid for a region: a column line at each left edge the page has, so a value that",
+"is indented there, or that lines up under another, does so here."
+],[],[]],
+
+["comment","The edges the most values start from come first; one a few pixels off joins its neighbor.",[],[]],
+
+["comment","A value reaches the edge it reaches on the page; one with little space after it reaches the next value.",[],[]],
+
+["comment",[
+"A value's cell: its icons as the page draws them, its name unless the page shows an icon alone,",
+"and a dot for each file it reads beyond the one the view reads first."
+],[],[]],
+
+["comment","Every file the view reads, each once: the one the values come from, those a dot stands for, then the rest.",[],[]],
+
+["comment","The fills the drawing uses, named.",[],[]],
+
+["comment","Too many names for the width: each column takes what its names need, and the longest are cut.",[],[]],
 
 ["comment","Back from the page: the tip opens once the sidebar has slid in.",[],[]],
-
-["comment","One property: what it shows now, then each file and field it is read from.",[],[]],
 
 ["comment","The pointer on the page marks the box of the value under it.",[],[]],
 
 ["comment",[
 "The page changes under an open tab: a card swiped to, a tab picked, a file drawn.",
 "Drawn once as the change lands and once when a card has slid into place."
-],[],[]]
+],[],[]],
+
+["comment",[
+"── THE NAMES ON THE PAGE ──",
+"Each value's place in its file, laid over the value. An icon that stands alone stays in",
+"view with a line round it. A tap says what the value is, a drag or a wheel scrolls the",
+"page beneath, and a tap anywhere else, Escape or the chip takes the names away."
+],[],[]],
+
+["comment","The picked row's values, and those only other rows have.",[],[]],
+
+["comment","The value of a set that carries the list's own name: the first with room for it, else the widest.",[],[]]
 ]],
 ["lib/kits/dated-store.js",[
 ["header",[
@@ -52980,8 +52987,8 @@
 "its basenames, agent definitions, a root README.md or docs/, and the",
 "markdown globs of the repo's skills/file-retrieval/sources.csv (or its",
 "fallback globs). It skips what needs the file or the tree: .gitattributes",
-"edit policies, generated-file banners, declared research and projects, and",
-"proposed lists. So a file governing-docs.py would exempt can still read as",
+"edit policies, generated-file banners, declared research and projects,",
+"proposed lists and the CSVs of strings sent to a session. So a file governing-docs.py would exempt can still read as",
 "documentation here, which costs only a folded list.",
 "",
 "  DocCopies.basis(path, globs?)        -> why `path` is documentation, or null",
@@ -68725,11 +68732,13 @@
 ["header",[
 "kits/limit-rates.js — Claude's weekly limit beside the tokens that used it:",
 "tokens to API dollars to percent of the week, for the Token usage view's",
-"Weekly limit pill.",
+"percent unit and its Rates tab.",
 "",
-"  LimitRates.fold(file, { since }) -> { periods, weeks, rows }",
+"  LimitRates.fold(file) -> { periods, weeks, rows, per }, where",
+"                                      per(model, t) is the dollars of that model",
+"                                      that used 1% of a week at time t",
 "  LimitRates.priced(model, tokens)         one model's tokens and dollars",
-"  LimitRates.html(r, { pick, live, links })   the pane, a string",
+"  LimitRates.html(r, { pick, links })   the pane, a string",
 "",
 "The file is web-tools-private's sessions/limit/stretches.json (schema",
 "limit/1, sessions/tools/limit_stretches.py): readings of the limit, and the",
@@ -68749,6 +68758,11 @@
 ],[],[]],
 
 ["comment","Dollars of Fable a period needs before a rate is fitted to them.",[],[]],
+
+["comment",[
+"The most of a week's limit that Fable may use on the Max and Ultra plans:",
+"https://support.claude.com/en/articles/15424964"
+],[],[]],
 
 ["comment",[
 "One model's tokens and dollars in the three kinds the worksheet shows:",
@@ -68785,12 +68799,7 @@
 "or divided by."
 ],[],[]],
 
-["comment","What 1% of the week buys, a period a row.",[],[]],
-
-["comment",[
-"This week so far, on a bar the whole week wide: the account's own figure,",
-"and what the records say it went on up to the last stretch counted."
-],[],[]]
+["comment","What 1% of the week buys, a period a row. Its head is the colors' key.",[],[]]
 ]],
 ["lib/kits/lineup.js",[
 ["header",[
@@ -72203,7 +72212,20 @@
 "A column head in two lines, the month over the day, or in one. The month",
 "shows where it changes from the week before, `prev`, so a run of narrow",
 "columns reads \"Sep 7  14  21  28  Oct 5\"."
-],[],[]]
+],[],[]],
+
+["comment","The sidebar and directory share their groups without reading private files at boot.",[],[]],
+
+["comment","One reading of docs/agents.csv for Personas and Harness, including their decks.",["docs/agents.csv"],[]],
+
+["comment",[
+"The three reading tools are the usual limit, so they go by one word;",
+"a definition that names none has them all."
+],[],[]],
+
+["comment","The agent file's description can also say when to call the agent.",[],[]],
+
+["comment","The opening word is the label; a sentence that starts another way (\"Summon also\") stays whole.",[],[]]
 ]],
 ["lib/kits/mark-pad.js",[
 ["header",[
@@ -81878,11 +81900,8 @@
 ],[],[]],
 
 ["comment",[
-"A value as text, and the rule is that the record shows what it holds.",
-"No thousands separators, no date parsing, no unit guessing: `2023` in an",
-"id column must not come back as `2,023`, and a kit with no idea what a",
-"column MEANS cannot tell that column from an amount. Formatting is the",
-"host's job, through the columns it passes."
+"A value as text: what the record holds, with no date parsing and no unit",
+"guessing."
 ],[],[]],
 
 ["comment",[
@@ -81925,24 +81944,27 @@
 ],[],[]],
 
 ["comment",[
-"One field. Label above value on a phone, beside it from sm up.",
-"",
-"`break-words` and `min-w-0` on both halves are the load-bearing part, and",
-"the reason is in swipe-deck's own note: a slide must be exactly one track",
-"width or every index past it is wrong. A 400-character note or an unbroken",
-"URL in one cell is all it takes, so nothing here may set its own width."
+"How wide a field's cell starts, read once from the table so a field keeps",
+"its place on every card. A short field starts at the width its values",
+"usually need (`wide`, the length 85 in 100 stay within) or its label needs,",
+"the cells of a line then share what is left of it, and a longer value than",
+"usual is cut at two lines. Text that runs to sentences, and a semicolon",
+"list, take a block of their own under the short ones."
+],[],[]],
+
+["comment",[
+"An amount gets its thousands separators; a year, a code or a count of",
+"unknown meaning stays as written. A tap copies the value as the file has it."
+],[],[]],
+
+["comment",[
+"One field: its label on a tinted strip, any note on what the column means,",
+"then the value. Neighbouring cells share one border line."
 ],[],[]],
 
 ["comment","A web address opens, as it does in the grid; every other value copies on a tap.",[],[]],
 
-["comment",[
-"Mono and tabular for a number, but NOT right-aligned. Right alignment",
-"earns its keep in a table, where a column of numbers stacks and the",
-"decimal points line up; a card shows one value per field, so aligning",
-"it to the far edge only pushes it away from the label it belongs to.",
-"Measured at 1100px, where the gutter is around 480px wide and `606.88`",
-"sat at the opposite end of the card from AMOUNT."
-],[],[]],
+["comment","a cut value opens in full",[],[]],
 
 ["comment",[
 "A whole record.",
@@ -81953,15 +81975,17 @@
 "of nothing. Hiding them silently is the other failure: the reader cannot",
 "tell a field that is empty from a field the format dropped. So their names",
 "close the slide in one run of text.",
+"A short field blank on this record but filled on at least half the others",
+"keeps its cell, with a dash, so the fields after it do not move.",
 "`headline: false` is for a host whose own head row names the record: the",
-"naming field is then a row among the others, since that head may cut it short."
+"naming field is then a field among the others, since that head may cut it short."
 ],[],[]],
 
 ["comment","The field in the headline is not said again: its name and note stand by it.",[],[]],
 
 ["comment",[
-"What every card of one table shares: its columns, the fields that name a",
-"record, and name(row, i), the name itself."
+"What every card of one table shares: its columns with their shapes, the",
+"fields that name a record, and name(row, i), the name itself."
 ],[],[]],
 
 ["comment",[
@@ -87557,7 +87581,9 @@
 "much context it left behind.",
 "",
 "  SessionUsage.read(record) -> { prompts, compactions, totals }",
-"  SessionUsage.fromExtract(extract)  the same, from a usage extract",
+"  SessionUsage.fromExtract(extract, { per })  the same, from a usage extract;",
+"                             `per(model, t)` is what to divide dollars by, for",
+"                             costs in another unit",
 "  SessionUsage.PRICES        the price table, USD per million tokens",
 "  SessionUsage.isOwnerPrompt(row)  a prompt the owner typed",
 "  SessionUsage.stepCost(step)      { context, input, read, output, written, cost,",
@@ -87571,15 +87597,23 @@
 "sessions/README.md.",
 "",
 "A STEP is one row of `record.responses` (schema 16 on) that carries `usage`:",
-"one model call in the main conversation. Subagents' calls are not in that",
-"list, which is why the modelled total sits below the harness's own",
-"`cost.totalCostUSD`, which counts them. Its context is everything the call",
+"one model call in the main conversation. Its context is everything the call",
 "read in: fresh input, cache reads and cache writes.",
 "",
 "A PROMPT is a row of `record.prompts` with no `origin`: the owner typed it.",
 "Rows with an origin came from another session or the harness (session-render",
 "keeps the same distinction for search). Each step belongs to the latest",
 "prompt at or before it, and a step before the first prompt to the first.",
+"",
+"THE HELPERS are the subagents the session started, whose calls are in",
+"`record.agents[].responses`. Each prompt's `agents` is what they cost while it",
+"was the latest, and `totals.agents` their whole cost. No other figure counts",
+"them; the harness's own `cost.totalCostUSD` does.",
+"",
+"A COMPACTION HAPPENS AT ITS BOUNDARY, the compact_boundary row of",
+"`record.events`. The harness can write a summary ahead of need: the context",
+"then drops at the boundary, minutes or hours after the summary's own time,",
+"which its name keeps. sessions/tools/usage.py states the rule in full.",
 "",
 "AN IDLE RE-LOAD: the prompt cache lasts an hour, so a step after a longer gap",
 "writes the whole context again. Read off the step itself rather than the",
@@ -87617,6 +87651,11 @@
 ],[],[]],
 
 ["comment","The prompt a time belongs to: the latest at or before it, else the first.",[],[]],
+
+["comment",[
+"The time each compaction took effect: its own, or its boundary's where the",
+"summary was written ahead."
+],[],[]],
 
 ["comment",[
 "A compaction between the previous step and this one: this step opens",
@@ -94068,27 +94107,15 @@
 "inspection for tabular data (CSV, TSV, JSON rows).",
 "",
 "Bridges the gap between a raw grid and a full transformation pipeline:",
-"  - Data: full virtualized grid (Tabulator) with column search, filter toggling,",
-"          empty-column suppression, and record-deck cards integration.",
-"  - Profile: visual EDA column profiling inspired by modern data science tools:",
-"             * Dataset completeness banner & type summary",
-"             * Rich column cards with inferred types (Numeric, Categorical, ID, Temporal, Empty)",
-"             * Fill rate bars (% populated vs % null)",
-"             * Categorical top-value frequency bars with counts & share",
-"             * Numeric 5-number summary (Min, 25%, Median, Mean, 75%, Max, Sum) + SVG distribution histograms",
-"             * Financial & accounting coercion: understands `$`, `,`, and `(23.00)`",
-"             * Interactive click-to-filter: clicking a category value jumps to Data filtered to that value",
-"  - Pivot: interactive slice-and-dice matrix:",
-"           * 1-3 row grouping dimensions, optional column dimension",
-"           * Aggregates (Sum, Mean, Count, Min, Max) on numeric measures",
-"           * Proportional horizontal data bars in cells",
-"           * Grand total, Copy",
-"  - Row detail: the selected row's record, open under the table by default",
+"  - Columns: one pill per column over the table, or a list docked at its left",
+"           edge from NARROW_PX of the explorer's width. A column's card gives",
+"           its fill, spread and values, and filters by them.",
+"  - Pivot: a column placed in Rows, Across or Value, from its card or by",
+"           dragging it, opens a pivot under the table. The column filters",
+"           narrow the table and the pivot together, and a tap on a figure",
+"           shows the rows behind it.",
+"  - Row detail: the selected row's record, under the table by default",
 "           (kits/grid-detail.js). A swipe there moves the selection.",
-"  - Docked panes (from 640px of the explorer's width): Columns docks at the",
-"           table's left edge as a list with a short card; columns dragged",
-"           from it build a pivot in a pane under the table. See",
-"           \"Docked panes\" below.",
 "",
 "Usage:",
 "  window.TabularExplorer.mount(container, {",
@@ -94096,9 +94123,8 @@
 "    columns,       // optional [{ field, title, ... }]",
 "    name,          // file name for titles & downloads",
 "    opts,          // optional { filter, onWorkbench, filtersFrom, pivot, ... }; `pivot`",
-"                   // is a PivotFields state to open on. Below NARROW_PX,",
-"                   // where the pane hides, the Pivot tab opens on it.",
-"  }) -> { destroy, setView, dock(on), fit(width), place(field, zone),",
+"                   // is a PivotFields state to open on.",
+"  }) -> { destroy, dock(on), fit(width), place(field, zone),",
 "          remove(field, zone), state(), ... }",
 "  window.TabularExplorer.PivotFields  -> the pivot pane's pure field state"
 ],[],[]],
@@ -94114,16 +94140,12 @@
 ["comment",[
 "---- Docked panes (inquiry table-panes-8u6kh9) ---------------------------",
 "",
-"At or above NARROW_PX of the explorer's own width, the Columns tab can",
-"dock at the table's left edge: by dragging the tab onto the zone that",
-"lights there, or by the dock button on the tab. A column dragged from the",
-"docked list onto the table's bottom edge opens a pivot pane under the",
-"table, whose four zones (rows, across, value, filter) take the fields;",
-"the placement is pages/pivot-concepts.html's \"One line\" builder, the",
-"roles as labelled groups on one wrapping line, which costs a bottom pane",
-"the least height. Below NARROW_PX the panes hide and the tabs work alone.",
-"The drags are kits/pill-drag.js, the splits kits/drag-splitter.js.",
-"Tailwind's sm, 40rem, measured on the explorer"
+"From NARROW_PX of the explorer's own width the columns are a list docked at",
+"the table's left edge, which collapses to a strip of pills over it; below",
+"that width they are the strip. The pivot pane's zones (rows, across, value)",
+"take the fields. The drags are kits/pill-drag.js, the splits",
+"kits/drag-splitter.js.",
+"measured on the explorer: below it the list is a strip of pills"
 ],[],[]],
 
 ["comment",[
@@ -94140,22 +94162,13 @@
 
 ["comment","A drop from one of the pane's zones onto another moves the field.",[],[]],
 
+["comment","The values a column is narrowed to, and the text its values must hold.",[],[]],
+
 ["comment","Filters by any field carrying excluded or range state (regardless of zone).",[],[]],
 
-["comment","'data' | 'columns' | 'pivot'",[],[]],
-
-["comment","'index' | 'name' | 'missing' | 'cardinality'",[],[]],
-
-["comment","Header Bar: Segmented Tabs on the left, Actions on the right",[],[]],
+["comment","Header bar: the columns as pills on the left, the actions on the right.",[],[]],
 
 ["comment","Main content view stages",[],[]],
-
-["comment",[
-"The Columns tab is also the pill that docks it (kits/pill-drag.js),",
-"and carries the dock button, so it is a div: a button cannot hold one."
-],[],[]],
-
-["comment","The tab strip is where the docked pane's handle drops to undock.",[],[]],
 
 ["comment",[
 "---- DATA VIEW (Tabulator) --------------------------------------------",
@@ -94169,16 +94182,6 @@
 ["comment","The selected row's record under the table (kits/grid-detail.js).",[],[]],
 
 ["comment",[
-"`filtersFrom`: a table with fewer rows opens without the filter boxes,",
-"which Show header filters in Options brings back."
-],[],[]],
-
-["comment",[
-"A value tapped in Columns stands in its header box and matches whole;",
-"what the reader types there matches in part."
-],[],[]],
-
-["comment",[
 "Declared, never Tabulator's own autoColumns: that reads the first",
 "record alone and writes a key into the page as markup. A column",
 "with nested values names its sorter: Tabulator's guess fails on one."
@@ -94190,15 +94193,8 @@
 ],[],[]],
 
 ["comment",[
-"One switch with two doors: this view's Options menu and",
-"the column menu read and write the same setting."
-],[],[]],
-
-["comment","Hidden, never removed, as the column menu does it (kits/row-menu.js).",[],[]],
-
-["comment",[
-"The value lands in the header filter, so the row has to be showing:",
-"a hidden one would narrow the grid with nothing saying why."
+"One filter per column, set on its card, and it narrows the table and the",
+"pivot together. A figure of the pivot narrows the table further."
 ],[],[]],
 
 ["comment",[
@@ -94208,11 +94204,6 @@
 
 ["comment","2. Three-dot dropdown menu for secondary options",[],[]],
 
-["comment",[
-"Show or hide the header filters. Also in every column header's",
-"right-click menu; this is the door a reader can see."
-],[],[]],
-
 ["comment","Toggle empty columns (if empty columns exist)",[],[]],
 
 ["comment",[
@@ -94221,57 +94212,7 @@
 "the menu opens, since the filters move it while the menu is shut."
 ],[],[]],
 
-["comment","---- COLUMNS VIEW (Master-Detail Schema Matrix) ------------------------",[],[]],
-
-["comment",[
-"1. Header: the file's figures on one line, then one row of pills per",
-"control. A row never wraps; it scrolls sideways when its pills overflow."
-],[],[]],
-
-["comment","A name search earns its place only on a wide file",[],[]],
-
-["comment","Type: the types this file has, and only when it has more than one",[],[]],
-
-["comment","Order: each pill sorts by the column it names; Filled puts the emptiest first",[],[]],
-
-["comment","2. Master-Detail Split Pane Container",[],[]],
-
-["comment",[
-"Left Pane: Column Schema Table",
-"",
-"STACKED BELOW md, the list keeps up to 45% of the height and scrolls,",
-"and the inspector scrolls in the rest, so a tall inspector never",
-"leaves the view with no list to go back to."
-],[],[]],
-
-["comment","Right Pane: Active Column Inspector",[],[]],
-
-["comment",[
-"Dense Schema Table",
-"Fixed layout: Summary takes what the other columns leave, so a long",
-"value cannot widen the table past the pane."
-],[],[]],
-
-["comment","Summary cell preview",[],[]],
-
-["comment",[
-"One line of chips: a chip that does not fit wraps to a second line,",
-"which the row's height hides, and the inspector lists every value",
-"whole. A column of unique values counts 1 for each, so its counts",
-"are left off."
-],[],[]],
-
-["comment","Below sm the Type column is hidden and its icon rides here instead",[],[]],
-
-["comment","Right Inspector Panel",[],[]],
-
-["comment","Completeness / Quality summary",[],[]],
-
-["comment","Numeric Deep Dive",[],[]],
-
-["comment","5-number summary matrix",[],[]],
-
-["comment","Categorical & Temporal Frequency Table",[],[]],
+["comment","How a number's values spread: ten bins, each naming its range.",[],[]],
 
 ["comment",[
 "---- PIVOT VIEW ---------------------------------------------------------",
@@ -94283,12 +94224,10 @@
 "when one is chosen, and the grand total last."
 ],[],[]],
 
-["comment","The docked pane may have scanned the rows already.",[],[]],
-
-["comment","The tab and the pane copy the same way: the flat rows, tab-separated.",[],[]],
+["comment","The pivot's flat rows, tab-separated.",[],[]],
 
 ["comment",[
-"The pivot's table, for the tab and the pane alike: the leaves under",
+"The pivot's table: the leaves under",
 "their groups, a column axis when one is chosen, the grand total last."
 ],[],[]],
 
@@ -94297,16 +94236,16 @@
 "it twice."
 ],[],[]],
 
-["comment","The Pivot tab stands in for the pane it opened on, filters included.",[],[]],
+["comment",[
+"One pane under the table: the selected row, or the pivot once one is",
+"made. `low` is which of the two shows."
+],[],[]],
+
+["comment","The rows behind one figure of the pivot: the table keeps those alone.",[],[]],
 
 ["comment","The pivot pane takes the same place, so it is open instead of this one.",[],[]],
 
-["comment","Show what the state says. The tab and the pane never show at once.",[],[]],
-
-["comment",[
-"On the open tab only: a tab at rest has no edge, so its button read",
-"as a tab of its own. Dragging the tab docks it from anywhere."
-],[],[]],
+["comment","Show what the state says.",[],[]],
 
 ["comment",[
 "A table still building has no renderer to redraw, and draws at this",
@@ -94316,20 +94255,21 @@
 ["comment",[
 "The docked list: a row per column, its type glyph, name and fill bar,",
 "each row a pill for the pivot pane; the selected column's short card",
-"under it."
+"under it.",
+"Where a column stands in the pivot, set by a tap; the drag does the same."
 ],[],[]],
 
-["comment",[
-"The Columns tab's profile card cut to one column's width: the fill,",
-"then the four figures of a number or the five commonest values."
-],[],[]],
+["comment","What a column is narrowed to, after its name wherever the name stands.",[],[]],
 
 ["comment",[
-"The pivot pane: the four zones on one wrapping line, then the table.",
-"Any placed field pill carries an integrated filter badge and caret",
-"button (and desktop right-click) opening an interactive exclusion /",
-"numeric range card matching pages/pivot-concepts.html and list-facets.js."
+"A column's card: how full it is, then the filter its values call for.",
+"Numbers take a least and a most; many values, a search over the list;",
+"few, the list alone. A tap on a value keeps the rows that hold it."
 ],[],[]],
+
+["comment","Row or Pivot, once there is a pivot; then the rows a figure stands for.",[],[]],
+
+["comment","The pivot pane: its zones on the bar over it, then the table.",[],[]],
 
 ["comment","Every value of a field with its count, commonest first, counted once.",[],[]],
 
@@ -94344,6 +94284,11 @@
 ["comment",[
 "The explorer's own width decides, not the window's: the viewer sits",
 "in a pane of the app as often as it fills a page."
+],[],[]],
+
+["comment",[
+"Initial render",
+"the grid takes the same filter once it is built"
 ],[],[]]
 ]],
 ["lib/kits/term-marks.js",[
@@ -96511,6 +96456,8 @@
 "(lib/vanilla-bundle.js)."
 ],[],[]],
 
+["comment","Reading the context, an idle re-load, a session's helpers.",[],[]],
+
 ["comment",[
 "The context line is drawn a touch lighter than its hue, so it sits",
 "back from the marks on it and the bars behind it."
@@ -96548,7 +96495,10 @@
 
 ["comment","The marked prompt's band across the panel, under the marks.",[],[]],
 
-["comment","Bars: the warm part from the axis, the idle re-load stacked on it.",[],[]],
+["comment",[
+"Bars: the warm part from the axis, the idle re-load stacked on it, and",
+"what the session's helpers used on that."
+],[],[]],
 
 ["comment",[
 "The context line. A compaction draws the climb to the context it",
@@ -96581,17 +96531,23 @@
 
 ["comment","Mark prompt k (or none): the band and the dot.",[],[]],
 
-["comment","The dot sits on the line's own vertex for this prompt.",[],[]]
+["comment","The dot sits on the line's own vertex for this prompt.",[],[]],
+
+["comment",[
+"What was spent each day, a column a day: the parts of `days`, each",
+"{ day, label, parts }, stacked in the order of `tones`",
+"([part, fill, opacity]). A day's title-tip gives its figure."
+],[],[]]
 ]],
 ["lib/kits/usage-readings.js",[
 ["header",[
 "kits/usage-readings.js — every session's usage extract folded into five",
 "readings of where token spending goes, for the app's Usage tab.",
 "",
-"  UsageReadings.fold(extracts, { now, since }) -> { now, sessions, spend, calls,",
+"  UsageReadings.fold(extracts, { now, since, per }) -> { now, sessions, spend, calls,",
 "      reloads, continue, compactions }",
 "  UsageReadings.since(extract, t)           its turns that ran at `t` or later, or null",
-"  UsageReadings.session(extract, now)       one session's part of each",
+"  UsageReadings.session(extract, now, per)  one session's part of each",
 "  UsageReadings.breakEven(before, typical)  the calls a typical compaction",
 "      of that context needs to pay for itself, or null",
 "",
@@ -96602,10 +96558,16 @@
 "when fold runs: this file holds no price. A model that table lacks adds",
 "nothing, and spend.unpriced names it.",
 "",
-"  spend        the cost in four parts: reading the context on each call",
+"`per(model, t)` is what those dollars are divided by, for every cost below in",
+"another unit: dollars per 1% of the weekly limit gives percent of a week.",
+"",
+"  spend        the cost in five parts: reading the context on each call",
 "               (cache reads, and the little input no cache held), idle",
 "               re-loads (what the steps that re-wrote a lapsed context",
-"               wrote), other cache writes, output. The same per session.",
+"               wrote), other cache writes, output, and everything the",
+"               session's helpers (its subagents) used. The same per session,",
+"               and `spent` is a session's parts turn by turn, with the time.",
+"               No other reading counts the helpers.",
 "               `earlier` is the part from turns begun before `since`.",
 "  calls        model calls per owner prompt, in bins of 1, 2-3, 4-7 and",
 "               doubling to 64 and over, as shares of prompts and of calls.",
@@ -96644,6 +96606,8 @@
 "`last_step_model`: the busiest model of the last prompt that used one."
 ],[],[]],
 
+["comment","Each hour it ran in, where the extract has them, else the turn whole.",[],[]],
+
 ["comment",[
 "The summarizing call, estimated: the old context read once and the",
 "summary written out. Then the first call after, as recorded. `fixed`",
@@ -96656,10 +96620,12 @@
 "summary's output and its first write), context afterwards and read price."
 ],[],[]],
 
+["comment","A turn cut to the hours that start at `from` or later, or null where it has none.",[],[]],
+
 ["comment",[
 "An extract cut to the turns still running at `t` or begun after it, or null",
-"where nothing did. An extract times no step but the last and the re-loads,",
-"so a turn (a prompt with its steps, or the steps of a session with no",
+"where nothing did. A turn that ran past the hour it began in has its sums by",
+"hour, and is cut at the hour `t` falls in. Any other turn (a prompt with its steps, or the steps of a session with no",
 "prompt) counts whole, by the last time known in it. Its re-loads go with it,",
 "so Spend and Re-loads count the same ones. `earlier` holds the kept turns",
 "that began before `t`: what the period counts from before its start."
@@ -97132,7 +97098,8 @@
 "",
 "`slots` says which property fills each place on the page, so the Data tab can",
 "draw the page with the properties' names in place of their values",
-"(kits/data-wireframe.js, which gives a slot's form and the page's marks).",
+"(kits/data-wireframe.js, which gives a slot's form and the page's marks),",
+"and what each value's icon and tooltip are.",
 "",
 "A view whose tabs live in files of their own declares its model in parts:",
 "each file declares the same id with `part: true` and its own `tabs`, and a",
@@ -117666,15 +117633,16 @@
 "proportions. Such a shot holds what each session was first asked, so it",
 "stays out of this repository.",
 "",
-"USAGE_PANE=spend|calls|reloads|continue|compactions|limit picks the reading;",
-"without it the pane is left on the one it opened on, or a look link chose.",
-"USAGE_SCOPE=warm|lapsed picks the Continue chip.",
+"USAGE_PANE=rates opens the Rates tab; without it the view stays where",
+"it opened, or where a look link took it.",
+"USAGE_DAYS=now|7|30|0 picks the period, USAGE_UNIT=week|usd the unit,",
+"USAGE_SORT=<part>|next the list's order, and USAGE_SEL=<n> the nth session of",
+"that list.",
 "USAGE_NOW=<ISO time> sets the page's clock, which Continue reads; without it",
 "the clock is twenty minutes after the newest session's last step, so at",
 "least one session is warm.",
 "USAGE_LIMIT=<file> is the weekly limit's stretches, the suite's fixture where",
-"it is not given, and USAGE_LIMIT_PICK=<n> taps the nth row of that list.",
-"USAGE_MARK=<n> marks the nth compaction row (1-based) and its dot.",
+"it is not given, USAGE_ACCOUNT=<file> the account's newest reading, and USAGE_LIMIT_PICK=<n> taps the nth row of that list.",
 "USAGE_TIP=<selector> hovers the first match, which opens its title-tip.",
 "USAGE_TAP=<selector> taps a match where it stands, with a finger under",
 "--touch and the mouse without, and prints `tap: {...}`: the page's address",
@@ -117684,7 +117652,7 @@
 "no other over it. The tap goes to the match's own place on the screen, so",
 "the driver scrolls nothing to reach it.",
 "",
-"The stand-in answers the two reads the pane makes: the listings under",
+"The stand-in answers the two reads the view makes: the tree of",
 "sessions/usage, each file with its git blob sha, and a blob by that sha."
 ],[],[]],
 
@@ -124187,8 +124155,8 @@
 "the fastest way to teach a session that the answer is --no-verify, which the",
 "engine's own comment says. Three such refusals have been found by running it,",
 "each on a file nobody authored: a new contract written to spec, a regenerated",
-"index, and a vendored copy. The first two were designed out; the third is the",
-"`is_copy` rule below, and this file is what stops a fourth arriving unseen.",
+"index, and a vendored copy. The first two were designed out; the third marks",
+"itself in .gitattributes, and this file is what stops a fourth arriving unseen.",
 "",
 "Each case is a throwaway git repository, because the gate reads the INDEX",
 "(`git show :path`) and the head, not the working tree, so nothing short of a",
@@ -124221,16 +124189,10 @@
 ["comment",[
 "The third, and the one this repo hit: three docs ship inside a plugin skill",
 "by being copied from docs/, main revised one, and the commit re-running the",
-"copier was refused. A banner is not available here, because byte-equality",
-"with the source is the whole point and the check that holds the copy in",
-"place compares bytes."
+"copier was refused. A copy can hold no banner, so the mark is beside it."
 ],[],[]],
 
-["comment",[
-"The boundary the rule needs, or `is_copy` would excuse every edit to a file",
-"that merely shares a name with another. Same name, different bytes, so the",
-"twin is not a twin."
-],[],[]],
+["comment","Its copy was committed first: the source is no less a document for that.",[],[]],
 
 ["comment",[
 "A dated log of what was tried and what came back is research, filed",
@@ -125255,6 +125217,10 @@
 ],[],[]],
 
 ["comment","A card another component draws carries its marks there.",[],[]],
+
+["comment","The flair: a tooltip or a tap on the marked element itself is in the model, and a tooltip's words have a source.",[],[]],
+
+["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]],
 
 ["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]]
 ]],
@@ -127836,6 +127802,12 @@
 ],[],[]],
 
 ["comment",[
+"Text a hook sends a session is a row of a CSV the hook looks up by key; its",
+"wording waits for the owner's approval, wherever the file is and whatever it",
+"is called. Other tables, tooltips among them, do not."
+],[],[]],
+
+["comment",[
 "A content repository declares its own documentation in .web-tools.json's",
 "docs list; a bundle README marked write-once stays exempt inside it."
 ],[],[]]
@@ -127960,7 +127932,10 @@
 
 ["comment","Owner, 2026-12-22: the rows below show how many there are.",[],[]],
 
-["comment","Owner, 2026-12-29: the copy button sits at the far right, after the net pill.",[],[]],
+["comment",[
+"Owner, 2026-12-29: the copy button follows the net pill;",
+"owner, 2026-12-30: the cards link follows the copy button at the far right."
+],[],[]],
 
 ["comment","own way: right-edge flex alignment is expressed only through ml-auto",[],[]],
 
@@ -141614,7 +141589,11 @@
 
 ["comment","The list a page left open still holds, and the store as it is now.",[],[]],
 
-["comment","Approve sends each release's own decisions; another matter's edit is left as it stands.",[],[]]
+["comment","Approve sends each release's own decisions; another matter's edit is left as it stands.",[],[]],
+
+["comment","One edit over the whole file, as holds made before edits were cut by row.",[],[]],
+
+["comment","Main has moved past the edit, and the copy it was written on is not read.",[],[]]
 ]],
 ["node/test/matter-docket.test.mjs",[
 ["header",[
@@ -142672,7 +142651,7 @@
 
 ["comment",[
 "* `files`: [{filename, status, sha?}]; `messages`: the PR's commit messages;",
-"`releases`: doc-release records in the store."
+"`releases`: doc-release records in the store, `store` more files of it."
 ],[],[]],
 
 ["comment","The gate's whole PATH, so with no fake gh in it the case has none at all.",[],[]]
@@ -147477,7 +147456,7 @@
 "",
 "  - a bare array of records needs no configuration, and a RAGGED one still",
 "    shows every field, which is the failure a first-row read would have;",
-"  - empty fields are NAMED at the foot rather than dropped, since a",
+"  - fields most rows leave blank are NAMED at the foot rather than dropped, since a",
 "    90-column fact table is mostly blank on any row and a reader cannot tell",
 "    a blank field from a field the format lost;",
 "  - zero is not empty;",
@@ -152514,7 +152493,9 @@
 ["comment",[
 "The fixture reaches what it is for: both re-load kinds, a priced and an",
 "unpriced model, a compaction inside a prompt, a prompt with no steps."
-],[],[]]
+],[],[]],
+
+["comment","The context drops at the boundary, not when the summary was written.",[],[]]
 ]],
 ["node/test/session-usage.test.mjs",[
 ["header",[
@@ -158891,17 +158872,11 @@
 ["comment","With nothing taken the names are the plain ones.",[],[]]
 ]],
 ["node/test/tabular-explorer.test.mjs",[
-["comment","A stand-in grid that keeps the settings it was given.",[],[]],
+["comment","A stand-in grid that keeps the settings and the filter it was given.",[],[]],
+
+["comment","The open column card: the docked list's, or the one a pill opens.",[],[]],
 
 ["comment","The card button carries the row count, the set it browses",[],[]],
-
-["comment","Three-dot menu exists for options",[],[]],
-
-["comment","Switch to columns (or profile)",[],[]],
-
-["comment","Verify inspector is present",[],[]],
-
-["comment","Switch to pivot",[],[]],
 
 ["comment","Rows to across: one role at a time.",[],[]],
 
@@ -158911,15 +158886,7 @@
 
 ["comment","Removing every field empties the state, which closes the pane.",[],[]],
 
-["comment","An unknown zone places nothing.",[],[]],
-
-["comment","The dock button on the tab docks it.",[],[]],
-
-["comment","Below the sm width the pane hides and the tab, undraggable, is back.",[],[]],
-
-["comment","The pivot pane opens with a field and closes with the last one.",[],[]],
-
-["comment","The return control undocks.",[],[]]
+["comment","An unknown zone places nothing.",[],[]]
 ]],
 ["node/test/take-honesty.test.mjs",[
 ["header",[
@@ -159500,13 +159467,11 @@
 "of sessions/usage, each file with its git blob sha, and a blob by that",
 "sha. The extracts are the made-up ones usage-readings.test.mjs works by",
 "hand; here the question is what reaches the page: which files are read and",
-"when, what each pane draws from a reading, and what a tap does. Nothing in",
-"the pane may move the reader unless they asked to leave, so every scroll",
-"the page could make and every link a click would follow is recorded below,",
-"and a tap on a row, a bar or a dot must leave both lists empty. jsdom has no",
-"layout, so the scatter is driven as the string it is and its host's width",
-"set by hand, and a row's one line is read off its grid: as many cells as",
-"its narrow template has tracks."
+"when, what the list and each card draw from a reading, and what a tap does.",
+"A tap picks, sorts or marks where it stands, so every scroll the page could",
+"make and every link a click would follow is recorded below. jsdom has no",
+"layout, so a chart's host is given its width by hand, and a row's one line is",
+"read off its grid: as many cells as its narrow template has tracks."
 ],[],[]],
 
 ["comment","The newest session's last step is 09:45; this is fifteen minutes on.",[],[]],
@@ -159557,50 +159522,6 @@
 "A row is one line where it has as many cells as its narrow grid has tracks:",
 "a cell that only a wider pane shows is `hidden` here."
 ],[],[]],
-
-["comment",[
-"What a choice changes on a pill is its colour and its shadow: nothing",
-"that has a size."
-],[],[]],
-
-["comment","A strip that did scroll would be wider than its box: nothing reads that.",[],[]],
-
-["comment",[
-"One line: the bar is a cell of the row, between the name and the figure,",
-"and the two counts are cells only a pane of 48rem shows."
-],[],[]],
-
-["comment",[
-"aaaa0001 by hand: 13M read at $0.20 and 1k of input at $4; 250k re-written",
-"at $8; the other 650k of writes at $8; 65k of output at $20. Four prompts,",
-"one of which drew no call."
-],[],[]],
-
-["comment","A tap on the total bar or the legend keeps the mark until the next tap.",[],[]],
-
-["comment","A tap on a session's bar is its part's too: it marks, and opens nothing.",[],[]],
-
-["comment","A tap on the row beside its bar is the row's, and leaves the part marked.",[],[]],
-
-["comment","The mark: one row at a time, where the row stands, until the next tap.",[],[]],
-
-["comment","The way out: the arrow after the name, named and tipped, to the Cost tab.",[],[]],
-
-["comment","The legend and the bars mark each other, as the spend's do.",[],[]],
-
-["comment","One scale for all: the dearest lapsed row is 3.20, the warm one becomes 8.00.",[],[]],
-
-["comment","A tap marks the row and goes nowhere; the arrow opens the session.",[],[]],
-
-["comment","A dot's tip is its row: the figures, under the session's name.",[],[]],
-
-["comment","The tap's mark stays: pointing elsewhere shows that one, leaving returns.",[],[]],
-
-["comment","A new drawing of the chart puts the mark back.",[],[]],
-
-["comment","A tap on a row marks it and its dot, goes nowhere, and a second lets go.",[],[]],
-
-["comment","A tap on the plot beside the dots lets a dot's mark go.",[],[]],
 
 ["comment",[
 "The note was hidden while a token was set; x-show reveals it a frame",
@@ -181164,6 +181085,12 @@
 ],["docs/routes-routes.csv"],[]],
 
 ["comment",[
+"`#look=<id>` alone names a saved walkthrough and no file. Its record holds",
+"the page it runs on, so go there with the walkthrough's keys. '' when the",
+"record names no page of this site, or this one with nothing to render."
+],[],[]],
+
+["comment",[
 "In top mode an address in the query leaves the real fragment to the page",
 "(topAddressInQuery puts it there), so that fragment is the address's",
 "#frag. Unread, a walkthrough arriving at ?top&gh=…#steps=… found no look",
@@ -189696,8 +189623,11 @@
 "branch. A pure rename passes.",
 "",
 "EXCEPTIONS are deliberate and named: a line `Edit-policy-exception: <path>` in",
-"the commit message (--staged) or in any commit message between BASE and HEAD",
-"(--range).",
+"any commit message between BASE and HEAD, or in the message of the commit being",
+"made (--staged).",
+"",
+"NOTHING TO COMPARE, as where HEAD shares no history with origin/main, is said to",
+"be unchecked. The commit goes through; --range exits 2.",
 "",
 "Usage:",
 "  check-edit-policy.py --staged --message <file>   the commit-msg hook",
@@ -189712,6 +189642,8 @@
 ["docstring","True when the two texts differ only inside link targets.",[],[]],
 
 ["docstring","The violation, in words, or None.",[],[]],
+
+["docstring","(violations, what was compared), the violations None where nothing was.",[],[]],
 
 ["comment","An added file is new on this branch, and a copy leaves its source as it was.",[],[]]
 ]],
@@ -189731,7 +189663,8 @@
 "",
 "THE TWO TRIGGERS, both narrow on purpose.",
 "",
-"  a MODIFIED documentation file, on main -> Doc-change-approved, or Approved",
+"  a MODIFIED documentation file, on main -> Doc-change-approved naming that",
+"  file, or Approved; a file moved and reworded in one commit is a modified one",
 "  a document off its holding branch  -> Doc-branch-approved",
 "",
 "Unapproved documentation edits are held in doc-holds/ on web-tools-private",
@@ -189779,9 +189712,13 @@
 "prose, not the words that authorized the work. If you have not shown the prose,",
 "show it before you commit.",
 "",
+"NOT AN AUTHOR'S OWN: a merge, which git has under way when this runs, and a",
+"message git writes itself (Revert \"...\", fixup!, squash!, amend!).",
+"",
 "Usage, from a repo's .githooks/commit-msg:",
 "    python3 <this> \"$1\"           # $1 is the message file git passes",
-"Exit 0 to allow, 1 to reject with the prompt on stderr."
+"Exit 0 to allow, 1 to reject with the prompt on stderr. A fault in the gate",
+"allows the commit and says on stderr that the documents were not checked."
 ],["docs/envelopes/approval.md"],[]],
 
 ["comment",[
@@ -189800,38 +189737,16 @@
 "in force, the same answer the edit-time hook and CI give."
 ],[],[]],
 
-["docstring",[
-"A vendored copy is not authored language either, and nothing in the file",
-"says so. A generated artifact usually announces itself in a banner, which",
-"is what is_generated reads; a copy announces nothing, because being",
-"byte-identical to its source is the whole point and a banner would break the",
-"check that holds it there.",
-"",
-"Found by this gate stopping its own repo's CI. web-tools ships three docs",
-"inside a plugin skill by copying them from docs/, main revised one of them,",
-"and the commit that re-ran the copier was refused: the language had been",
-"approved where it was written, and the commit propagating it had nothing to",
-"ask about. That is the third false positive of one family, after a new file",
-"written to spec and a regenerated index, and the comment above engine()",
-"already says why they matter more than they look: a gate that stops a",
-"generator teaches a session that the answer is --no-verify.",
-"",
-"Same basename and identical bytes, against the index rather than the working",
-"tree, so the twin is a file this commit is being measured against. Narrow on",
-"purpose: two unrelated documents that happen to share a name will not be",
-"identical, and a copy that has drifted from its source is authored again and",
-"is caught again."
-],[],[]],
-
 ["comment","The branches a document commit must already carry approval on.",[],[]],
 
 ["docstring","True on a named branch other than main, where the merge is the gate.",[],[]],
 
 ["docstring",[
 "(status, path) for what this commit carries. A rename reports its new",
-"path, which is the one a reader will look for. NUL-separated: otherwise git",
-"quotes a path that is not plain ASCII, and `\"docs/M\\\\303\\\\270de.md\"` matches no",
-"document pattern, so the gate let its change through."
+"path, which is the one a reader will look for, and is left out when the file",
+"moved with its content unchanged. NUL-separated: otherwise git quotes a path",
+"that is not plain ASCII, and `\"docs/M\\\\303\\\\270de.md\"` matches no document",
+"pattern, so the gate let its change through."
 ],[],["270de.md"]],
 
 ["docstring","origin/main (or origin/master), else a local main or master; None when none exists.",[],[]],
@@ -189851,13 +189766,13 @@
 
 ["docstring",[
 "doc-route.py's text for each path, and (path, reason) pairs it says are",
-"on the wrong branch. A router that cannot load or fails says nothing and",
-"blocks nothing."
+"on the wrong branch. A router that cannot load or fails blocks nothing, and",
+"says so."
 ],[],[]],
 
-["comment","A merge or a revert is not an authored change, and neither is a fixup.",[],[]],
+["comment","A merge is under way while git keeps MERGE_HEAD; its message is anyone's words.",[],[]],
 
-["comment","an engine that cannot load must never block a commit",[],[]]
+["comment","the gate failing must never block a commit",[],[]]
 ]],
 ["skills/hooks/context-size-hint.py",[
 ["header",[
@@ -190156,6 +190071,12 @@
 "A JSON file under a lists/ folder is documentation when its top-level object",
 "has \"edit\": \"propose\": a list the owner signs off.",
 "",
+"A CSV file is documentation when it is a strings registry: its header has the",
+"columns key, when and text, a string a hook or a script sends a session, by",
+"key, with the case that sends it. The owner approves that wording as he does a",
+"document's (user call a5dce315-hook-text-home, 2026-12-25). A table of",
+"tooltips has other columns and is not one.",
+"",
 "It is never documentation when it is written freely by design (chron/, blog/,",
 "tracker/tasks/, a dump tray), is research the repo declares in .web-tools.json",
 "(a declared path, or the folder of a declared README.md), or has no wording to",
@@ -190167,10 +190088,10 @@
 ],["CLAUDE.md","AGENTS.md","skills/README.md"],[]],
 
 ["comment",[
-"A banner opens a line, alone or inside a comment: \"<!-- generated by …\",",
-"\"Generated by `tool.py`; re-run rather than edit\", \"Do not hand-edit\". Prose",
-"that only mentions generating, such as \"do not hand-edit the CSV\" in the file",
-"a CSV is built from, is not one."
+"A banner opens a line and is known by one of two signs: it opens a comment",
+"(\"<!-- generated by …\"), or it names a file or a folder (\"Generated by",
+"`tool.py`; re-run rather than edit\"). Prose that only starts so, such as \"Do not",
+"edit your PATH by hand\" or \"Generated pages come from the build\", is not one."
 ],[],[]],
 
 ["docstring",[
@@ -190189,6 +190110,8 @@
 ],[],[]],
 
 ["docstring","A list whose header says changes to it are proposed, not made.",[],[]],
+
+["docstring","A table of the strings sent to a session, by its header row.",[],[]],
 
 ["docstring",[
 "The basis on which `rel`, a path inside the checkout at `root`, is",
@@ -190845,6 +190768,7 @@
 "                              pull request",
 "",
 "Exit 1 with one line per finding, naming the file and line; exit 0 otherwise.",
+"Exit 2, with git's own words, when git could not read what was to be checked.",
 "--no-verify bypasses the hook, as it does the consent gate beside it; the suite",
 "does not."
 ],[],[]],
@@ -190854,7 +190778,15 @@
 "path, from (number, text) pairs."
 ],[],[]],
 
+["docstring","git could not read what this was to check.",[],[]],
+
+["comment","quotepath off, so an accent in a file's name does not put it in quotes.",[],[]],
+
 ["docstring","The added lines of the staged diff, by file, with their new line numbers.",[],[]],
+
+["comment","The prefixes are given, since a person's settings can take them away or change them.",[],[]],
+
+["comment","A tab follows a name that holds a space; a name with a quote mark is in quotes.",[],[]],
 
 ["docstring","Every tracked text file's lines. git grep -I skips binary files.",[],[]]
 ]],
@@ -190895,13 +190827,15 @@
 "",
 "  - an MCP call to merge_pull_request (owner, repo, pullNumber);",
 "  - a Bash command whose text names repos/<owner>/<repo>/pulls/<n>/merge or",
-"    .../pulls/<n>/ccr/auto_merge with a writing method (gh api with -X PUT, or",
-"    with fields and no method).",
+"    .../pulls/<n>/ccr/auto_merge with a writing method (gh api or curl with -X",
+"    or --request PUT, or gh api with fields and no method);",
+"  - gh pr merge <n> in a Bash command, in the repository --repo or a pull",
+"    request's address names, else the one the command runs in.",
 "",
 "It checks direct merge commands only, and is not a lock. The hook reads the",
 "command's text, so a merge it does not spell out passes unseen: one run inside",
-"a script file (bash chain.sh, where chain.sh runs gh api -X PUT), or one whose",
-"URL is built from variables.",
+"a script file (bash chain.sh, where chain.sh runs gh api -X PUT), one whose",
+"URL is built from variables, or one made through GitHub's GraphQL API.",
 "",
 "WHICH FILES. The pull request's files from the GitHub API. A file whose status",
 "is modified or renamed is checked when governing-docs.py counts it as",
@@ -190915,30 +190849,41 @@
 "WHAT COUNTS AS APPROVAL, for each such document, any one of:",
 "  a. in the pull request's commits, Doc-change-approved: \"<words>\" -> <path>,",
 "     Doc-branch-approved: \"<words>\" -> <path>, or Approved: <id>, which covers",
-"     the path its doc release's file names when <id> is a release in the store,",
-"     and every document otherwise, as doc-route.py --ci treats it;",
+"     the documents of the proposal or release <id> names in the store: a",
+"     proposal's number, one of its documents (<n>-<entry>), or an id from before",
+"     the numbers. An id the store does not know covers nothing and is named;",
 "  b. the same trailer in the merge call's commit message (the MCP input's",
 "     commit_title or commit_message, or gh's -f/-F commit_message=...);",
 "  c. a doc-release record for the path that is released, or whose decision",
 "     approves (Approved, Apply, Keep, Take, Accept and the like), read from the",
-"     store checkout's origin/main as doc-route.py reads it.",
+"     store checkout's origin/main as doc-route.py reads it. An uncited release must match",
+"     all additions and deletions for the file, regardless of the approval date.",
 "",
 "ON A REFUSAL it prints, per document, doc-route.py's route for it and every doc",
 "release that names it, with its state, so the session sees whether approval is",
 "missing or only its citation.",
 "",
-"It never blocks on its own failure: no gh, no network, an unreadable payload or",
-"a parse error lets the merge through, as doc-route.py's hook does."
+"It never blocks on its own failure: no gh, no network or a fault here lets the",
+"merge through, as doc-route.py's hook does, and says that it was not checked.",
+"So does a cited approval where the store could not be read."
 ],[],[]],
 
 ["comment","The merge calls a tool use makes: (owner, repo, number, commit message).",[],[]],
 
+["comment","A heredoc's body is a file's text, not words of the command.",[],[]],
+
 ["docstring",[
-"Each merge a command's text names, one per simple command (split at",
-"unquoted ; & | and parentheses; a newline does not split, so a quoted",
-"multi-line commit message survives). gh api's method is -X/--method, else",
-"POST when it sends fields, else GET; a GET (the merged-yet check) or a",
-"DELETE (turning auto-merge off) is not a merge."
+"Each merge a command's text names, one per simple command: split at",
+"unquoted ; & | and parentheses, and at each gh or curl, since a new line does",
+"not split and a quoted multi-line commit message must survive. gh api's method",
+"is -X/--method, else POST when it sends fields, else GET; a GET (the",
+"merged-yet check) or a DELETE (turning auto-merge off) is not a merge. The",
+"heredocs' text counts as the message, which may be written in one."
+],[],[]],
+
+["docstring",[
+"[(owner, repo, number, message)] for `gh pr merge`; the number is None",
+"where the command does not give it."
 ],[],[]],
 
 ["docstring",[
@@ -190951,9 +190896,19 @@
 "the ids of Approved: <id> trailers."
 ],[],[]],
 
+["docstring","Match the entire wording change. Missing or partial evidence needs an explicit citation.",[],[]],
+
+["docstring",[
+"The records an Approved: trailer names: by id, by its proposal's number, or",
+"by an id from before the numbers. [] when the store knows none."
+],[],[]],
+
 ["comment","Where the repo is checked out.",[],[]],
 
-["docstring","The refusal text for one merge, or None to let it through.",[],[]],
+["docstring",[
+"The refusal text for one merge, or None to let it through; `notes`",
+"collects what the session is told about a merge let through unchecked."
+],[],[]],
 
 ["comment","the gate failing must never block a merge",[],[]]
 ]],
@@ -193917,11 +193872,17 @@
 ],[],[]],
 
 ["docstring",[
+"A CSV file's rows as [first, last] line indexes. A line break inside",
+"quotes stays in its row, as lib/kits/csv.js's cells() reads it."
+],[],[]],
+
+["docstring",[
 "A text's blocks as [first, last] line indexes: its runs of non-blank",
 "lines, except that in leading frontmatter each fence and each top-level",
 "property is a block, and the line after the closing fence starts one, so",
 "one changed field is one block and the title under it is another.",
-"lib/kits/md-diff.js's blocks() splits the same way."
+"lib/kits/md-diff.js's blocks() splits the same way. In a CSV file, by its",
+"`path`, each row is a block."
 ],[],[]],
 
 ["docstring","The text's blocks (line_blocks), each (text, first line, last line).",[],[]],
@@ -194052,7 +194013,8 @@
 
 ["docstring",[
 "The text's blocks (line_blocks), each with whether it sits on the line",
-"right after the block before it, as frontmatter's blocks do."
+"right after the block before it, as frontmatter's blocks do. In a file whose",
+"`path` ends .csv each row is a block."
 ],[],[]],
 
 ["docstring",[
@@ -194061,7 +194023,7 @@
 ],[],[]],
 
 ["docstring",[
-"A documentation call's edits from two copies of a document: home's",
+"A documentation call's edits from two copies of the document at `path`: home's",
 "propose.py pairing, kept the same so a pass filed either way pairs alike,",
 "except that frontmatter pairs by property (line_blocks)."
 ],[],[]],

@@ -2,8 +2,8 @@
 // against the records on disk and two made-up ones: every record parses to a
 // row, the questions and the latest progress entry are read from their
 // sections, a row's short name comes from name: or the id, its linked user
-// calls are read from both link forms, and the list order runs seed, draft,
-// open, closed, dropped, the latest action first inside each.
+// calls are read from both link forms, and the list order runs seed, open,
+// closed, dropped, the latest action first inside each.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -112,7 +112,7 @@ test('byAction sorts by latest action', () => {
   const a = R.parse('a.md', rec('a', 'closed', '', '## Progress log\n\n- 2026-12-03: late.'));
   const b = R.parse('b.md', rec('b', 'open', '', '## Progress log\n\n- 2026-12-02: early.'));
   assert.deepEqual(R.byAction([b, a]).map((r) => r.id), ['a', 'b']);
-  assert.ok(R.statusRank('draft') < R.statusRank('dropped') && R.statusRank('x') === R.STATUS.length);
+  assert.ok(R.statusRank('seed') < R.statusRank('open') && R.statusRank('open') < R.statusRank('dropped') && R.statusRank('x') === R.STATUS.length);
 });
 
 test('workthreads() reads sessions/workthreads/current.json as Threads rows, newest first', () => {

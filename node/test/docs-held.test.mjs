@@ -80,12 +80,75 @@ test('the list opens grouped by matter: the title heads each group, its document
   assert.equal(data.matterEdits('forms-wording-aaaaaa', data.rows.find((r) => r.id === 'c1')).head, '', 'no head when the matter takes every edit: the numbered lines say so');
   assert.equal(data.matterEdits('skill-x-bbbbbb', data.rows.find((r) => r.id === 'c4')).head, '', 'nor over the whole release');
   assert.equal(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), null, 'the row is one line until its flair is tapped');
-  assert.equal(head.querySelector('[data-docs-matter-page]').dataset.titleTip, forms.why, 'the why is the title\'s tip');
+  assert.equal(head.querySelector('[data-docs-matter-peek]').dataset.titleTip, forms.why, 'the why is the title\'s tip');
+  assert.equal(head.querySelector('[data-docs-matter-peek] .ph-caret-down'), null, 'no expander caret on the title');
+  head.querySelector('[data-docs-matter-peek]').click();
+  await tick();
+  const peek = window.document.querySelector('[data-matter-peek-panel]');
+  assert.ok(peek && !peek.hidden, 'tapping the title opens the in-place peek panel');
+  assert.match(peek.textContent, /Forms wording/);
+  assert.match(peek.textContent, /The forms README and kinds page say the same thing two ways\./);
+  assert.ok(peek.querySelector('[data-matter-peek-open]'), 'peek panel offers Go to proposition');
+  assert.ok(peek.querySelector('[data-matter-peek-tab]'), 'peek panel offers New tab');
+  head.querySelector('[data-docs-matter-peek]').click();
+  await tick();
+  assert.ok(peek.hidden, 'tapping the title again closes the peek panel');
   el.querySelector('[data-docs-row="c1"] [data-docs-matter-flair]').click();
   await tick();
   assert.ok(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), 'the flair opens the edits its matter covers');
   data.editsOpen = '';
   assert.deepEqual(Array.from(data.groups[2].rows, (r) => r.id).sort(), ['c3', 'c5']);
+});
+
+test('a proposition uses its animal as the sole leading mark without n. prefix, shows summary and animal_name in peek, and keeps view=props in matterLink', async () => {
+  const prevList = window.Matters.list;
+  const prevApp = window.__app;
+  const prevHref = window.location.href;
+  const routed = [];
+  window.__app = {
+    linkRoute: (href) => ({ kind: 'app', here: true, href }),
+    openLinkRoute: (r) => routed.push(r.href),
+  };
+  window.history.replaceState(null, '', '/app/?view=props&use=gemini/props-peek-panel');
+  window.Matters.list = async () => [
+    {
+      schema: 'matter/1', id: '129', title: 'Peeves cleanup',
+      summary: 'Consolidate peeves into 28 single-word p: slugs across 4 areas.',
+      why: 'Replaces P## IDs, 22 merged_into rows and 7 guidance rows.',
+      status: 'open', created: '2026-12-30T00:00:00Z', updated: '2026-12-30T00:00:00Z',
+      releases: [{ id: 'c1', edits: [1] }], sessions: ['f4a498f9'],
+      proposition: { n: 129, animal: '🐆', animal_name: 'leopard' },
+    },
+  ];
+  try {
+    await data.readMatters(); await tick();
+    const g = data.groups.find((x) => x.matter === '129');
+    assert.equal(g.label, 'Peeves cleanup', 'label omits both animal emoji and n. prefix');
+    assert.match(g.mark, /🐆/, 'animal sits in mark slot');
+    const head = el.querySelector('[data-docs-matter="129"]');
+    assert.ok(head.querySelector('.ph-target') === null || getComputedStyle(head.querySelector('.ph-target')).display === 'none', 'target icon is hidden when animal mark renders');
+    const fallbackHead = data.groups.find((x) => !x.matter);
+    assert.equal(fallbackHead.mark || '', '', 'No proposition keeps empty mark so ph-target shows');
+    head.querySelector('[data-docs-matter-peek]').click();
+    await tick();
+    const peek = window.document.querySelector('[data-matter-peek-panel]');
+    assert.match(peek.textContent, /leopard/, 'peek panel shows animal_name');
+    assert.match(peek.textContent, /Consolidate peeves into 28 single-word p: slugs/, 'peek panel shows summary');
+    head.querySelector('[data-docs-matter-peek]').click();
+    await tick();
+    const ev = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, prevented: false, preventDefault() { this.prevented = true; } };
+    data.matterLink(ev, '129');
+    assert.equal(ev.prevented, true);
+    assert.match(routed[0], /view=props/);
+    assert.doesNotMatch(routed[0], /view=inquiries/);
+    assert.match(routed[0], /floor=matters/);
+    assert.match(routed[0], /floor\.matter=129/);
+  } finally {
+    window.Matters.list = prevList;
+    window.__app = prevApp;
+    window.history.replaceState(null, '', prevHref);
+    await data.readMatters(); await tick();
+  }
 });
 
 // A matter head's copy button: a plain-text reference to the matter's held
@@ -107,9 +170,12 @@ test('a matter\'s copy button copies its title, page and each held document, a n
       '- mehrlander/web-tools:docs/forms/kinds.md (new document) · c2 · page#c2',
     ]);
     const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
+    const peekBtn = head.querySelector('[data-docs-matter-peek]');
     const link = head.querySelector('[data-docs-matter-page]');
-    let followed = 0;
+    assert.ok(link && link.querySelector('.ph-cards-three'), 'the right-edge link wears ph-cards-three');
+    let followed = 0, peeked = 0;
     link.addEventListener('click', () => { followed++; });
+    peekBtn.addEventListener('click', () => { peeked++; });
     const btn = head.querySelector('[data-docs-matter-copy]');
     assert.ok(btn, 'the head has the button');
     assert.equal(btn.dataset.titleTip, 'Copy reference to these edits');
@@ -119,6 +185,7 @@ test('a matter\'s copy button copies its title, page and each held document, a n
     btn.click(); await tick();
     assert.deepEqual(copied, [data.matterReference(forms)], 'the reference is copied once');
     assert.equal(followed, 0, 'the matter link is not followed');
+    assert.equal(peeked, 0, 'the peek panel does not open on copy');
     assert.equal(data.copiedMatter, 'forms-wording-aaaaaa');
     assert.ok(head.querySelector('[data-docs-matter-copy] .ph-check'), 'the button shows it copied');
     assert.ok(el.querySelector('[data-docs-row="c1"]') && el.querySelector('[data-docs-row="c2"]'), 'the group stays open');
@@ -146,9 +213,12 @@ test('a matter head shows its net words over the edits it covers, a new document
     // Owner, 2026-12-22: the rows below show how many there are.
     const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
     assert.ok(![...head.querySelectorAll('span')].some((s) => /^\d+$/.test(s.textContent.trim())), 'no count on the head');
-    // Owner, 2026-12-29: the copy button sits at the far right, after the net pill.
+    // Owner, 2026-12-29: the copy button follows the net pill;
+    // owner, 2026-12-30: the cards link follows the copy button at the far right.
     const copyBtn = head.querySelector('[data-docs-matter-copy]');
+    const cardsLink = head.querySelector('[data-docs-matter-page]');
     assert.ok(pill.compareDocumentPosition(copyBtn) & 4, 'copy button follows the net pill');
+    assert.ok(copyBtn.compareDocumentPosition(cardsLink) & 4, 'cards link follows the copy button');
     // own way: right-edge flex alignment is expressed only through ml-auto
     assert.ok(!copyBtn.classList.contains('ml-auto'), 'net pill pushes the pair right when shown');
     data.matterNet = () => null;

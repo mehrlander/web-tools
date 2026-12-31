@@ -64,62 +64,38 @@
       "gloss": "Opening an inquiry needs the owner's assent."
     },
     {
-      "id": "D",
+      "id": "S",
       "actor": "any",
-      "label": "Write the record",
-      "gloss": "inquiry.py new writes the record and gives it an id. The program field names the program whose standing session keeps the record, and the goal field states the Goal. Each related record links back to the new one."
-    },
-    {
-      "id": "E",
-      "actor": "any",
-      "label": "Leave the record at draft?",
-      "gloss": "The opener may leave the record at status: draft for the program's standing session.",
+      "label": "Seed an idea for later",
+      "gloss": "inquiry.py seed logs an idea at status: seed with no goal, program, or next step required. The idea waits until the owner agrees to promote it.",
       "exits": [
         {
-          "to": "F",
-          "label": "yes"
+          "to": "C",
+          "label": "ready"
         },
         {
-          "to": "G",
-          "label": "no"
+          "to": "Z",
+          "label": "drop"
         }
       ]
     },
     {
-      "id": "F",
+      "id": "D",
       "actor": "any",
-      "label": "Record waits at status: draft",
-      "gloss": "The record waits for its program's standing session to take it up.",
+      "label": "Write or promote the record",
+      "gloss": "inquiry.py new writes the record and inquiry.py promote turns a seed into an open inquiry while keeping its id, origin, and log. The program field names the program whose standing session keeps the record, and the goal field states the Goal.",
       "exits": [
         {
           "to": "G",
-          "label": "taken up"
-        },
-        {
-          "to": "H",
-          "label": "not taken up"
+          "label": "open"
         }
-      ],
-      "end": true
-    },
-    {
-      "id": "H",
-      "actor": "hook",
-      "label": "Start hook names the draft",
-      "gloss": "inquiry-pending.py names each draft to its program's standing session at start, resume and compaction.",
-      "exits": [
-        {
-          "to": "F",
-          "label": "still draft"
-        }
-      ],
-      "end": true
+      ]
     },
     {
       "id": "G",
       "actor": "keeper",
       "label": "status: open",
-      "gloss": "The program's standing session sets status: open when it takes up a draft, and keeps the record from here.",
+      "gloss": "The record opens directly at status: open. Its program's standing session keeps the record from here and sees it when Next: names that session.",
       "exits": [
         {
           "to": "N",

@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, runLib } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, until } from './bootstrap.mjs';
 import { declarations } from '../build/view-models.mjs';
 
 // A card another component draws carries its marks there.
@@ -25,6 +25,14 @@ test('each declared slot is marked on the page, each mark is declared, and each 
     for (const s of v.slots) for (const [kind, from] of Object.entries(s.from)) for (const f of from) {
       if (f.in) assert.ok(paths.includes(f.in), `${v.at} ${s.key}, ${kind}: ${f.in} is no source of the model`);
       else assert.ok(f.note, `${v.at} ${s.key}, ${kind}: a value from no file says where it comes from`);
+    }
+    // The flair: a tooltip or a tap on the marked element itself is in the model, and a tooltip's words have a source.
+    for (const s of v.slots) for (const f of s.flair?.tip || []) assert.ok(f.in ? paths.includes(f.in) : f.note, `${v.at} ${s.key}: its tooltip's source is not declared`);
+    for (const s of v.slots) for (const p of s.panel?.slots || []) assert.ok(p.name && (p.in ? paths.includes(p.in) : p.note), `${v.at} ${s.key}: a value in its panel-tip has no declared source`);
+    for (const [tag, key] of src.matchAll(/<[a-z]+ (?:(?!<[a-z]+ )[^\n])*?data-prop="([\w-]+)"(?:(?!<[a-z]+ |<\/)[^\n])*/g)) {
+      const fl = v.slots.find(s => s.key === key)?.flair || {};
+      if (/data-title-tip=/.test(tag)) assert.ok(fl.tip?.length, `${v.at} ${key}: the page gives it a tooltip the model does not describe`);
+      if (/data-row-card=/.test(tag)) assert.ok(v.slots.find(s => s.key === key)?.panel, `${v.at} ${key}: the page gives it a panel-tip the model does not describe`);
     }
   }
 });
@@ -49,7 +57,7 @@ const open = () => {
 const model = { sources: [{ source: 'o/r:p/{name}.json' }, { source: 'o/r:all.csv' }], slots: [
   { key: 'label', from: { member: [{ in: 'all.csv', field: 'rows[{name}].title' }, { or: true, in: 'p/{name}.json', field: 'label' }], voice: [{ in: 'all.csv', field: 'first cell' }] } },
   { key: 'line', from: { member: [{ needs: 'motto', in: 'p/{name}.json', field: 'motto' }, { in: 'p/{name}.json', field: 'figure' }] } },
-  { key: 'motto', from: { member: [{ in: 'p/{name}.json', field: 'motto' }] } }, { key: 'name', name: 'resource', from: { member: [{ in: 'p/{name}.json', field: 'items[].at' }] } }] };
+  { key: 'motto', flair: { icon: 'A quill, for a motto', tip: [{ in: 'all.csv', field: 'rows[{name}].note' }], tap: 'Opens the sheet' }, from: { member: [{ in: 'p/{name}.json', field: 'motto' }] } }, { key: 'name', name: 'resource', from: { member: [{ in: 'p/{name}.json', field: 'items[].at' }] } }] };
 const fillIn = (s, f) => [s.replace('{name}', f.name)];
 
 test('the drawing keeps the picked row, the page\'s lines and one item of a repeated set', () => {
@@ -82,10 +90,62 @@ test('a tap names the file and rings the value on the page, and leaving takes bo
   const tip = d.querySelector('[data-wire-tip="motto"]');
   assert.match(tip.textContent, /Rules\s+p\/hand\.json/);
   assert.equal(d.querySelector('[data-wire-ring]').children.length, 2, 'the motto and the row\'s line');
-  assert.deepEqual([...host.querySelectorAll('[data-on]')].map(b => b.dataset.wire), ['line', 'motto'], 'the row shows the same field under another key');
+  assert.deepEqual([...host.querySelectorAll('[data-wire][data-on]')].map(b => b.dataset.wire), ['line', 'motto'], 'the row shows the same field under another key');
   host.querySelector('[data-wire="label"]').click();
   assert.equal(d.querySelectorAll('[data-wire-tip]').length, 1, 'one tip at a time');
   assert.equal(d.querySelector('[data-wire-ring]').children.length, 2, 'the row and the detail are both ringed');
   m.destroy();
   assert.equal(d.querySelector('[data-wire-tip],[data-wire-ring]'), null);
+});
+
+const drawn = (w, more = {}) => w.DataWireframe.mount(w.document.getElementById('host'), { model: () => model, item: () => ({ kind: 'member', fill: { name: 'hand' }, has: { motto: true } }), filled: fillIn, ...more });
+
+test('an icon is drawn in its cell, and a tap says what it stands for, where its tooltip comes from and what it does', () => {
+  const w = open(), d = w.document, el = d.querySelector('[data-props="detail"] [data-prop="motto"]');
+  el.outerHTML = '<a href="#" data-prop="motto" data-title-tip="Said in 1909" data-box="200,206,80,18"><i class="ph ph-feather" data-box="200,206,16,16"></i></a>';
+  // own way: the drawing is read from where each element stands, so each needs its own box
+  for (const e of d.querySelectorAll('a[data-box], a > [data-box]')) e.getBoundingClientRect = () => RECT(...e.dataset.box.split(',').map(Number));
+  const m = drawn(w), cell = d.querySelector('[data-wire-region="detail"] [data-wire="motto"]');
+  assert.ok(cell.querySelector('.ph-feather'), 'the page\'s own icon');
+  assert.equal(cell.textContent.trim(), '', 'a value the page shows as an icon alone has no name beside it');
+  cell.click();
+  const said = (k) => d.querySelector(`[data-wire-tip] [data-wire-${k}]`)?.textContent.replace(/\s+/g, ' ').trim();
+  assert.equal(said('icon'), 'A quill, for a motto');
+  assert.equal(said('tooltip'), '“Said in 1909” rows[hand].note · in all.csv');
+  assert.equal(said('tap'), 'Opens the sheet');
+  m.destroy();
+});
+
+test('on the page each value carries its path, and Escape, a tap elsewhere and the chip each take the paths away', async () => {
+  const w = open(), d = w.document;
+  let back = 0, shown = 0;
+  const m = drawn(w, { show: () => shown++, back: () => back++ }), page = () => d.querySelector('[data-wire-page]');
+  d.querySelector('[data-wire-over]').click();
+  await until(page, 'the paths on the page');
+  assert.equal(shown, 1, 'the sidebar steps aside');
+  const at = Object.fromEntries([...page().querySelectorAll('[data-over]')].map(b => [b.getAttribute('aria-label'), b.textContent]));
+  assert.equal(at.motto, 'motto');
+  assert.equal(at.title, 'title', 'a path too long for its place keeps its last part');
+  page().querySelector('[aria-label="motto"]').click();
+  assert.ok(d.querySelector('[data-wire-tip]'));
+  const esc = () => d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  esc(); assert.ok(page() && !d.querySelector('[data-wire-tip]'), 'the tip goes first');
+  esc(); assert.equal(page(), null);
+  const again = () => w.DataWireframe.overlay(w, { model: () => model, item: () => ({ kind: 'member', fill: { name: 'hand' }, has: {} }), filled: fillIn, back: () => back++ });
+  again(); page().click(); assert.equal(page(), null);
+  again(); again(); assert.equal(d.querySelectorAll('[data-wire-page]').length, 1);
+  d.querySelector('[data-wire-chip]').click();
+  assert.deepEqual([page(), back], [null, 1]);
+  m.destroy();
+});
+
+test('a value says which popup it opens, and a panel-tip names the values it holds', () => {
+  const w = open(), d = w.document, more = { ...model, slots: model.slots.map(s => (s.key === 'name' ? { ...s, panel: { each: 'items[]', slots: [{ name: 'address', in: 'p/{name}.json', field: 'items[].at' }, { name: 'owner', in: 'all.csv', field: 'rows[{name}].by' }] } } : s)) };
+  d.querySelector('[data-props="detail"] [data-prop="motto"]').dataset.titleTip = 'Said in 1909';
+  const m = drawn(w, { model: () => more }), cell = (k) => d.querySelector(`[data-wire-region="detail"] [data-wire="${k}"]`);
+  assert.deepEqual(['label', 'motto', 'name'].map(k => cell(k).dataset.wireKind), ['none', 'title', 'panel']);
+  assert.match(d.querySelector('[data-wire-key]').textContent, /title-tip.*panel-tip/);
+  cell('name').click();
+  assert.match(d.querySelector('[data-wire-panel]').textContent.replace(/\s+/g, ' '), /items\[\].*address ?\.at.*owner ?rows\[hand\]\.by ?all\.csv/);
+  m.destroy();
 });
