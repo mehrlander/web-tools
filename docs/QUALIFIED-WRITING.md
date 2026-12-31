@@ -1,3 +1,7 @@
+---
+class: convention
+---
+
 # Qualified writing
 
 For every piece of prose a session writes: documents, commit

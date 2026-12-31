@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Outposts
 
 An **outpost** is a place outside git that holds the estate's material and that

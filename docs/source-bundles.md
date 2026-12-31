@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Source bundles
 
 A **source bundle** is a folder of material from outside the repository, kept

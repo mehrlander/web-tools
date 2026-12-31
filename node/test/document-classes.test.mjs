@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { loadKit, repoRoot } from './bootstrap.mjs';
+import { py } from './python.mjs';
 
 const { Csv } = loadKit('csv');
 const rows = f => Csv.rows(readFileSync(path.join(repoRoot, 'docs', f), 'utf8'));
@@ -35,4 +37,28 @@ test('a class that asks for properties says where they are held, and its contrac
     assert.equal(!!t.properties, !!t.held_in, `${t.class}: properties and held_in go together`);
     for (const f of [t.contract, t.check].filter(Boolean)) assert.ok(existsSync(path.join(repoRoot, f)), `${t.class}: ${f} is missing`);
   }
+});
+
+test('a class says whether its documents may have other sections, wherever it lists some', () => {
+  for (const t of CLASSES) assert.ok(!t.sections || t.other_sections, `${t.class}: says nothing of other sections`);
+});
+
+test('every document that states a class has what the class asks for', () => {
+  const r = spawnSync('python3', ['python/doc-class.py', 'check'], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('stating a class leaves the text and the other fields as they were, and a closed class takes no other section', () => {
+  const row = { held_in: 'front-matter', properties: 'date;by?', sections: 'One;Two?', other_sections: 'no' };
+  assert.deepEqual(py('python/doc-class.py', [
+    ['with_class', '# A\n\nb', 'note'],
+    ['with_class', '---\nx: 1\nclass: old\n---\n# A', 'note'],
+    ['compare', 'a.md', '---\nclass: t\n---\n## Three\n\n```\n## Not one\n```\n', { t: row }],
+    ['compare', 'a.md', '# A', { t: row }],
+  ]), [
+    '---\nclass: note\n---\n\n# A\n\nb',
+    '---\nclass: note\nx: 1\n---\n# A',
+    ['no date in its front matter', 'no section One', 'section Three is not one the class lists'],
+    [],
+  ]);
 });

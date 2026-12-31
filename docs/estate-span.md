@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # What the hub knows about the rest of the estate
 
 The registries answer questions about this repository. A handful reach past it,

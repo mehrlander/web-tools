@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Claude Code web environment and persistence
 
 This page describes the Claude Code web environment and the state that persists across sessions. See [capabilities.md](capabilities.md) for installed tools and network access.

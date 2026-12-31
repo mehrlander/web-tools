@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # github
 
 Everything about working *with GitHub itself*: what its renderer can do, how a

@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Machines: where work can run
 
 Each machine is a row of [machines.csv](machines.csv), and who works on each is a row of [writers.csv](writers.csv).

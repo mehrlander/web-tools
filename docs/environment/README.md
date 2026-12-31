@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Environment
 
 The execution environments and harnesses web-tools is developed in, split by concern so each page answers one question. A **harness** is the software that runs a model as an assistant. A harness:

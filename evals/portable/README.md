@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Portable plugin evals
 
 Cases for `claude plugin eval`, which runs each case in a fresh `claude -p` session with the `portable` plugin and again without it, and reports the score difference. The question they answer: does the plugin change what a session's reply looks like, on the conventions a grader can check?

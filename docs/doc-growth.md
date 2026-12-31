@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Doc growth
 
 [🔷 Doc Growth](https://mehrlander.github.io/web-tools/pages/doc-growth.html) is

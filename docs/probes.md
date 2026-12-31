@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # Probes
 
 A probe is an inquiry meant to resolve some uncertainty of interest. It is filed as [research](CONSTELLATION.md#projects-and-research): alone, or with others in a folder that keeps a registry.

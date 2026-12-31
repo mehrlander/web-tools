@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # A web page cannot make an iPhone tap back at a moment of its own choosing
 
 Measured on an actual iPhone, 2026-08-25, against

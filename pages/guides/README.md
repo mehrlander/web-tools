@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # pages/guides/
 
 Rendered documents that walk a reader through something, as opposed to tools you

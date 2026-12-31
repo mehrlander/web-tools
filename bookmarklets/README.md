@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # bookmarklets
 
 Code you run **on someone else's page**, from your own bookmarks bar. That is

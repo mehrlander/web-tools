@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # node/render/fixtures/
 
 Captured GitHub API responses, so a `--script` render can exercise a page's real

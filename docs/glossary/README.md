@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Glossary
 
 One glossary in [`docs/glossary/`](.) covers the terms of art used across the owner's repositories (the estate) and plain English words they could be confused with, owned by [Alignment](https://mehrlander.github.io/web-tools/app/?view=program&program=alignment) and shown in the Map view's [Glossary tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=glossary).

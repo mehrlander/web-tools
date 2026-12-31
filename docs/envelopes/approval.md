@@ -1,3 +1,7 @@
+---
+class: specification
+---
+
 # The approval envelope
 
 An `approval/1` surface asks for a **decision**, and it is the only envelope here whose reader is expected to refuse. The other envelopes deliver content to a reader one way. An approval sends the reader's verdict on its items back to the author. It also requires the author's reason, written **before** asking.

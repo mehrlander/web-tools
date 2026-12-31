@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # batch
 
 Windows `.bat` files meant to be dropped into `%USERPROFILE%\Downloads\` and run

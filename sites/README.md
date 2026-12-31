@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # sites/
 
 Domain-scoped tools. Each subfolder is a **microcosm of the repo for one

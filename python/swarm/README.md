@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Reduction swarm
 
 Four ways to shorten one real passage with model agents (rounds, a plain or a bold edit ladder, and a dome), for a session testing how far a passage can shrink and what a reader loses. Each script prints its usage when run with no arguments. A run keeps everything its agents wrote, and each version of the passage, in `<run>/ledger.json`, where `<run>` is normally `python/swarm/runs/<slug>`, and [`pages/swarm.html`](../../pages/swarm.html) shows it at `?src=mehrlander/web-tools@<branch>:python/swarm/runs/<slug>/ledger.json`. Commit the ledger after each step to follow the run there; the rest of a run directory is git-ignored scratch. The `context` commands and `dome.py next` write context files: start one agent per file, in parallel, each told to read its file and follow it.

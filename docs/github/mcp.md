@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Reaching GitHub through the MCP server
 
 How the GitHub MCP server treats a call, and the text it carries each way: not

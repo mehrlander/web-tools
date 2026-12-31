@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # data/report-layout
 
 A worked template for [`lib/kits/report-layout.js`](../../lib/kits/report-layout.js),

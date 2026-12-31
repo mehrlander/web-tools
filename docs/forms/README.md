@@ -1,3 +1,7 @@
+---
+class: readme
+---
+
 # Forms
 
 A **form** is the standard layout for one type of content, so that a reader recognizes it before reading. A **display form** shows a fixed set of fields for reading (such as [branch](../../pages/branch.html)); a **call form** opens one request a session or run filed and writes the reader's answer back (a page can hold both, as [session](../../pages/session.html) does). Rows of [coded.csv](../../data/ui-units/coded.csv) with an `answer` code mark pages holding call forms. Before building a page, reuse a form that serves its job, or propose one when none fits.

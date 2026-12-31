@@ -1,3 +1,7 @@
+---
+class: reference
+---
+
 # Headless rendering with CDN libraries in a locked-down sandbox
 
 *A portable recipe, usable on its own. For when you want to build with a favorite
