@@ -37460,7 +37460,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const propRow = (id, o = {}) => {\n\
         const p = prop(id);\n\
         return { id: 'prop:' + id, glyph: p?.proposition?.animal || '', icon: 'ph-target', title: p?.title || 'Proposition ' + id, kind: 'Proposition ' + id,\n\
-                 href: window.Matters.page({ id }), sub: p?.why || '', state: p?.status === 'released' ? 'done' : p?.status === 'dropped' ? 'off' : 'pending',\n\
+                 href: window.Matters.page({ id }), sub: p?.summary || p?.why || '', state: p?.status === 'released' ? 'done' : p?.status === 'dropped' ? 'off' : 'pending',\n\
                  tip: { released: 'Landed', dropped: 'Dropped', open: 'Open' }[p?.status] || '', ...o.put };\n\
       };\n\
       for (const d of this.held) add('doc', { id: 'doc:' + d.r.id, doc: d, ...docName(d.path), href: window.RepoAddress.github.blob(d.repo, 'main', d.path) });\n\

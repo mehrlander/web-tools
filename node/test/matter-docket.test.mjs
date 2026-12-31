@@ -56,3 +56,13 @@ test("a default document shows its last row's version, and none when the file wa
   assert.deepEqual(of(versions), [['default', ''], ['CONVERSATION', '2'], ['QUALIFIED-WRITING', ''], ['documentation', ''], ['WORKING-MANDATE', '']]);
   assert.ok(of(null).every(([, v]) => v === ''));
 });
+
+test('a proposition prefers summary over why when condition is absent, and carries animalName', () => {
+  const p = m('42', { summary: 'Short standfirst', why: 'Longer backstory', proposition: { n: 42, animal: '🦊', animal_name: 'fox' } });
+  assert.equal(D.fields(p).condition, 'Short standfirst');
+  const item = D.build([p], [])[1].groups[0].items[0];
+  assert.equal(item.summary, 'Short standfirst');
+  assert.equal(item.animalName, 'fox');
+  assert.equal(D.fields(m('43', { condition: 'Explicit condition', summary: 'Short standfirst', why: 'Longer backstory' })).condition, 'Explicit condition');
+  assert.equal(D.fields(m('44', { why: 'Backstory only' })).condition, 'Backstory only');
+});
