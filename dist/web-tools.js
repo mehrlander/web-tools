@@ -38027,15 +38027,18 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
 \n\
 \n\
-  const diffHtml = (from, to) => window.WordCounts.ops(from, to).map((o) => {\n\
+  const diffHtml = (from, to, all) => window.WordCounts.ops(from, to).map((o) => {\n\
     if (o.op === 'equal') {\n\
       const w = o.a;\n\
-      return esc(w.length > 20 ? [...w.slice(0, 8), '…', ...w.slice(-8)].join(' ') : w.join(' '));\n\
+      return esc(w.length > 20 && !all ? [...w.slice(0, 8), '…', ...w.slice(-8)].join(' ') : w.join(' '));\n\
     }\n\
     const del = o.a.length ? '<del class=\"rounded-sm bg-error/10 text-error\">' + esc(o.a.join(' ')) + '</del>' : '';\n\
     const ins = o.b.length ? '<ins class=\"rounded-sm bg-success/15 no-underline\">' + esc(o.b.join(' ')) + '</ins>' : '';\n\
     return [del, ins].filter(Boolean).join(' ');\n\
   }).join(' ');\n\
+\n\
+\n\
+  const whole = (from, to) => diffHtml(from, to, true);\n\
 \n\
  \n\
   const need = async () => {\n\
@@ -38584,12 +38587,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     },\n\
  \n\
 \n\
- \n\
+\n\
     docCard(x, el, h) {\n\
-      const d = x.doc;\n\
-      if (d.r.new || !/\\.md$/i.test(d.path) || !d.repo || !window.gh?.load) return this.editsCard(x, el);\n\
+      const d = x.doc, csv = /\\.csv$/i.test(d.path);\n\
+      if (d.r.new || !(csv || /\\.md$/i.test(d.path)) || !d.repo || !window.gh?.load) return this.editsCard(x, el);\n\
       el.innerHTML = '<p class=\"text-sm text-base-content/60\" data-part=\"reading\">Reading the document…</p>';\n\
-      this.drawWhole(x, el, h).catch((e) => {\n\
+      (csv ? this.drawCells(x, el) : this.drawWhole(x, el, h)).catch((e) => {\n\
         window.__note?.(e, { where: WHERE, why: 'The edits are shown without their document' });\n\
         if (el.isConnected) this.editsCard(x, el, 'Only the edited passages: ' + (e?.unplaced ? e.message : 'the document did not read, ' + window.GH.why(e)) + '.');\n\
       });\n\
@@ -38631,10 +38634,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       const box = document.createElement('div'), body = document.createElement('div');\n\
       box.dataset.card = x.id; box.dataset.part = 'whole'; box.dataset.at = 'edits';\n\
       body.className = window.GuideRender.bodyClass() + ' min-w-0 px-4';\n\
-      const said = [...d.edits.filter((e) => e.state && e.state !== 'open').map((e) => 'Edit ' + e.edit + ' ' + e.state), ...(d.others ? [this.othersLine(d)] : [])];\n\
-      if (said.length) {\n\
+      const said = this.saidLine(d);\n\
+      if (said) {\n\
         const p = document.createElement('p');\n\
-        p.className = 'mb-3 px-4 text-sm text-base-content/60'; p.dataset.part = 'said'; p.textContent = said.join('. ') + '.';\n\
+        p.className = 'mb-3 px-4 text-sm text-base-content/60'; p.dataset.part = 'said'; p.textContent = said;\n\
         box.append(p);\n\
       }\n\
       if (frontWas !== frontNow) {\n\
@@ -38659,6 +38662,34 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       if (r.count && frontWas === frontNow) to(0);\n\
       const n = r.count;\n\
       if (n > 1) h?.setChrome?.({ actions: [this.stepper(n, () => r.at, to), ...this.cardLinks(x)] });\n\
+    },\n\
+\n\
+\n\
+\n\
+    async drawCells(x, el) {\n\
+      const d = x.doc, { was, now } = await this.texts(d).catch(async (err) => {\n\
+\n\
+        const got = await window.GH.found(new window.GH({ token: token(), repo: d.repo, ref: 'main' }).get(d.path));\n\
+        if (!got) throw err;\n\
+        const side = (k) => [got.text.split(/\\r?\\n/)[0], ...d.edits.map((e) => e[k])].join('\\n');\n\
+        return { was: side('from'), now: side('to') };\n\
+      });\n\
+      if (!window.Csv) await window.gh.load('kits/csv.js');\n\
+      const rows = window.Csv.changes(was, now);\n\
+      if (!el.isConnected) return;\n\
+      if (!rows.length) return this.editsCard(x, el);\n\
+      const said = this.saidLine(d);\n\
+      el.innerHTML = '<div data-card=\"' + esc(x.id) + '\" data-part=\"cells\" data-at=\"edits\" class=\"divide-y divide-base-200\">'\n\
+        + (said ? '<p class=\"pb-3 text-sm text-base-content/60\" data-part=\"said\">' + esc(said) + '</p>' : '')\n\
+        + rows.map((r) => '<section data-part=\"row\" data-kind=\"' + r.kind + '\" class=\"py-4 first:pt-1\">'\n\
+          + '<h3 class=\"mb-2 font-mono text-sm font-semibold break-all\">' + whole(r.kind === 'added' ? '' : r.key, r.kind === 'removed' ? '' : r.key) + '</h3>'\n\
+          + r.cells.map((c) => '<div data-part=\"cell\" class=\"mt-2\"><div class=\"font-mono text-xs text-base-content/60\">' + esc(c.col) + '</div>'\n\
+            + '<div class=\"text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + whole(c.was, c.now) + '</div></div>').join('') + '</section>').join('') + '</div>';\n\
+    },\n\
+ \n\
+    saidLine(d) {\n\
+      return [...d.edits.filter((e) => e.state && e.state !== 'open').map((e) => 'Edit ' + e.edit + ' ' + e.state), ...(d.others ? [this.othersLine(d)] : [])]\n\
+        .map((t) => t + '. ').join('').trim();\n\
     },\n\
     othersLine(d) { return window.plural(d.others, 'more edit') + ' of this release under other propositions'; },\n\
 \n\
@@ -59428,6 +59459,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
+\n\
  \n\
  \n\
 \n\
@@ -59504,7 +59536,7 @@ document.addEventListener('alpine:init', () => {\n\
   const PARTS = [\n\
     { key: 'read', label: 'Reads', tip: 'Context reads: each model call reads the whole context from the cache' },\n\
     { key: 'reload', label: 'Re-loads', tip: 'Re-loads: a call that writes most of a large context to the cache again, usually after > 1 h idle' },\n\
-    { key: 'write', label: 'Cache writes', tip: 'Other cache writes: what each call adds to the cache + the first write after a compaction' },\n\
+    { key: 'write', label: 'Writes', tip: 'Other cache writes: what each call adds to the cache + the first write after a compaction' },\n\
     { key: 'output', label: 'Output', tip: 'What the model wrote' },\n\
   ];\n\
   const ENDERS = {\n\
@@ -59538,8 +59570,8 @@ document.addEventListener('alpine:init', () => {\n\
   const HEAD = 'border-b border-base-200 py-1 text-xs text-base-content/60';\n\
  \n\
  \n\
-\n\
-  const SPEND = GRID + ' grid-cols-[2.75rem_minmax(0,1fr)_1.5rem_3.75rem] @2xl:grid-cols-[3rem_minmax(0,1fr)_8rem_5.5rem] @3xl:grid-cols-[3rem_minmax(0,1fr)_7rem_6.5rem_8rem_5.5rem]';\n\
+ \n\
+  const SPEND = GRID + ' grid-cols-[3.25rem_minmax(0,1fr)_1.5rem_3.75rem] @2xl:grid-cols-[3rem_minmax(0,1fr)_8rem_5.5rem] @3xl:grid-cols-[3rem_minmax(0,1fr)_7rem_6.5rem_8rem_5.5rem]';\n\
 \n\
  \n\
  \n\
@@ -59552,7 +59584,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
   const BINS = GRID + ' grid-cols-[3.5rem_minmax(0,1fr)_2.5rem_2.75rem_2.5rem_3.5rem] @2xl:grid-cols-[3.5rem_minmax(0,24rem)_3.5rem_4.5rem_3.5rem_4.5rem]';\n\
-  const WHEN = 'font-mono text-xs tabular-nums text-base-content/60';\n\
+  const WHEN = 'whitespace-nowrap font-mono text-xs tabular-nums text-base-content/60';\n\
   const FACT = 'hidden whitespace-nowrap text-right text-base tabular-nums text-base-content/60 @3xl:block';\n\
   const BAR = 'flex h-2.5 min-w-0 overflow-hidden rounded-sm bg-base-200/70';\n\
 \n\
@@ -59578,7 +59610,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-  const COMP = 'grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-baseline gap-x-2 @2xl:grid-cols-[3rem_minmax(0,1fr)_8.5rem_5.5rem_6rem_7.5rem] @2xl:gap-x-3';\n\
+  const COMP = 'grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2 @2xl:grid-cols-[3rem_minmax(0,1fr)_8.5rem_5.5rem_6rem_7.5rem] @2xl:gap-x-3';\n\
  \n\
  \n\
 \n\
@@ -59587,6 +59619,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
   const INK = { prompts: 'border border-base-content/60', calls: 'bg-base-content/60' };\n\
+ \n\
+  const ONBAR = 0.12;\n\
+  const INKS = { read: 'text-white', reload: 'text-white', write: 'text-base-content', output: 'text-base-content' };\n\
   const CHIP = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium transition-colors';\n\
 \n\
   const count = (n) => Math.round(n).toLocaleString('en-US');\n\
@@ -59734,19 +59769,16 @@ document.addEventListener('alpine:init', () => {\n\
             <template x-if=\"r && pane === 'spend'\">\n\
               <div class=\"flex min-w-0 flex-col gap-3\" @pointerover=\"partOver($event)\" @pointerleave=\"partLeave($event)\" @click=\"partTap($event)\">\n\
                 <div class=\"flex min-w-0 flex-col gap-2\">\n\
-                  <div class=\"flex h-7 w-full overflow-hidden rounded-md\" role=\"img\" :aria-label=\"spendLabel\" x-html=\"bar(r.spend.parts, r.spend.total)\"></div>\n\
-                  <div class=\"flex flex-wrap gap-x-4 gap-y-1 text-base @2xl:gap-x-6\">\n\
+                  <div class=\"flex h-7 w-full overflow-hidden rounded-md\" role=\"img\" :aria-label=\"spendLabel\" x-html=\"spendBar\"></div>\n\
+                  <div class=\"flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-sm @2xl:gap-x-6\">\n\
                     <template x-for=\"p in spendParts\" :key=\"p.key\">\n\
                       <span class=\"flex items-baseline gap-1.5\" :data-usage-part=\"p.key\">\n\
                         <span class=\"h-3 w-3 shrink-0 self-center rounded-sm\" :class=\"tone[p.key]\"></span>\n\
-                        <span :data-title-tip=\"p.tip\" x-text=\"p.label\"></span>\n\
-                        <span class=\"font-medium tabular-nums\" x-text=\"money(p.cost)\"></span>\n\
-                        <span class=\"tabular-nums text-base-content/60\" x-text=\"pct(p.share)\"></span>\n\
+                        <span :data-title-tip=\"p.tip + ' · ' + money(p.cost) + ' · ' + pct(p.share)\" x-text=\"p.label\"></span>\n\
+                        <span x-show=\"!p.onBar\" class=\"font-medium tabular-nums\" x-text=\"brief(p.cost)\"></span>\n\
                       </span>\n\
                     </template>\n\
-                    <span class=\"flex items-baseline gap-1.5 text-base-content/60\">\n\
-                      <span data-title-tip=\"${TIPS.prices}\">at API prices</span> <span class=\"font-medium tabular-nums text-base-content\" x-text=\"money(r.spend.total)\"></span>\n\
-                    </span>\n\
+                    <span class=\"ml-auto font-medium tabular-nums\" data-title-tip=\"${TIPS.prices}\" x-text=\"brief(r.spend.total)\"></span>\n\
                     <span x-show=\"r.spend.earlier > 0\" class=\"text-base-content/60\" data-at=\"usage-earlier\">\n\
                       <span class=\"tabular-nums\" x-text=\"money(r.spend.earlier)\"></span> <span data-title-tip=\"${TIPS.earlier}\" x-text=\"'in turns begun before ' + day(r.spend.from)\"></span>\n\
                     </span>\n\
@@ -59922,6 +59954,7 @@ document.addEventListener('alpine:init', () => {\n\
       if (!window.UsageReadings) await gh.load('kits/usage-readings.js');\n\
       if (!window.LimitRates) await gh.load('kits/limit-rates.js');\n\
       if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
+      if (!window.Traffic) await gh.load('kits/traffic.js');\n\
       if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
     },\n\
 \n\
@@ -60045,6 +60078,8 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
     money(v) { return window.UsageChart.money(v); },\n\
+\n\
+    brief(v) { return v >= 99.5 ? '$' + window.Traffic.fmtCount(Math.round(v)) : this.money(v); },\n\
     tok(v) { return v == null ? '?' : window.UsageChart.tok(v); },\n\
     count,\n\
 \n\
@@ -60095,7 +60130,13 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     get spendParts() {\n\
       const s = this.r.spend;\n\
-      return PARTS.map((p) => ({ ...p, cost: s.parts[p.key], share: s.total ? s.parts[p.key] / s.total : 0 }));\n\
+      return PARTS.map((p) => ({ ...p, cost: s.parts[p.key], share: s.total ? s.parts[p.key] / s.total : 0, onBar: s.total > 0 && s.parts[p.key] / s.total >= ONBAR }));\n\
+    },\n\
+\n\
+ \n\
+    get spendBar() {\n\
+      const t = this.tone;\n\
+      return this.spendParts.map((p) => `<span class=\"flex h-full items-center justify-center overflow-hidden whitespace-nowrap text-sm font-medium tabular-nums ${t[p.key]} ${INKS[p.key]}${part && p.key !== part ? ' opacity-25' : ''}\" data-usage-part=\"${p.key}\" data-title-tip=\"${esc(p.label + ' ' + this.money(p.cost) + ' · ' + this.pct(p.share))}\" style=\"width:${this.width(p.cost, this.r.spend.total)}%\">${p.onBar ? esc(this.brief(p.cost)) : ''}</span>`).join('');\n\
     },\n\
     get spendLabel() {\n\
       return this.spendParts.map((p) => p.label + ' ' + this.money(p.cost)).join(', ');\n\
@@ -78270,6 +78311,34 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+ \n\
+\n\
+ \n\
+ \n\
+  function changes(was, now) {\n\
+    const read = (text) => {\n\
+      const [head = [], ...body] = cells(text);\n\
+      return { head: head.map(h => h.trim()), body: body.map(r => ({ r, id: line(r) })) };\n\
+    };\n\
+    const a = read(was), b = read(now), cols = [...new Set([...b.head, ...a.head])];\n\
+    const at = (t, x, col) => x?.r[t.head.indexOf(col)] ?? '';\n\
+    if (a.head.join() === b.head.join()) {\n\
+      const same = new Map();\n\
+      for (const x of a.body) same.set(x.id, [...(same.get(x.id) || []), x]);\n\
+      b.body = b.body.filter(x => { const twin = same.get(x.id)?.shift(); if (twin) twin.met = true; return !twin; });\n\
+      a.body = a.body.filter(x => !x.met);\n\
+    }\n\
+    const old = new Map();\n\
+    for (const x of a.body) old.set(x.r[0], [...(old.get(x.r[0]) || []), x]);\n\
+    const pairs = b.body.map(x => [old.get(x.r[0])?.shift(), x]);\n\
+    for (const left of old.values()) for (const x of left) pairs.push([x, null]);\n\
+    return pairs.map(([x, y]) => ({\n\
+      key: (y || x).r[0], kind: !x ? 'added' : !y ? 'removed' : 'changed',\n\
+      cells: cols.map(col => ({ col, was: at(a, x, col), now: at(b, y, col) })).filter((c, i) => c.was !== c.now && (i || (x && y))),\n\
+    })).filter(r => r.kind !== 'changed' || r.cells.length);\n\
+  }\n\
+\n\
+ \n\
 \n\
  \n\
  \n\
@@ -78291,7 +78360,7 @@ return (async () => {\n\
   const join = (xs) => xs.map(x => String(x).replace(/\\\\/g, '\\\\\\\\').replace(/;/g, '\\\\;')).join(';');\n\
   const list = (s) => (s ? split(s).map(x => x.trim()).filter(Boolean) : []);\n\
 \n\
-  window.Csv = { parseLine, line, cells, rows, list, split, join };\n\
+  window.Csv = { parseLine, line, cells, changes, rows, list, split, join };\n\
 })();\n\
 ",
   "lib/kits/dated-store.js": "\n\

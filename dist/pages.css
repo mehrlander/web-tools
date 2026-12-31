@@ -7805,12 +7805,6 @@
   .grid-cols-\[2\.75rem_1fr_2\.75rem\] {
     grid-template-columns: 2.75rem 1fr 2.75rem;
   }
-  .grid-cols-\[2\.75rem_minmax\(0\,1fr\)_1\.5rem_3\.75rem\] {
-    grid-template-columns: 2.75rem minmax(0,1fr) 1.5rem 3.75rem;
-  }
-  .grid-cols-\[2\.75rem_minmax\(0\,1fr\)_auto\] {
-    grid-template-columns: 2.75rem minmax(0,1fr) auto;
-  }
   .grid-cols-\[2fr_3fr\] {
     grid-template-columns: 2fr 3fr;
   }
@@ -7825,6 +7819,12 @@
   }
   .grid-cols-\[3\.5rem_minmax\(0\,1fr\)_2\.5rem_2\.75rem_2\.5rem_3\.5rem\] {
     grid-template-columns: 3.5rem minmax(0,1fr) 2.5rem 2.75rem 2.5rem 3.5rem;
+  }
+  .grid-cols-\[3\.25rem_minmax\(0\,1fr\)_1\.5rem_3\.75rem\] {
+    grid-template-columns: 3.25rem minmax(0,1fr) 1.5rem 3.75rem;
+  }
+  .grid-cols-\[3\.25rem_minmax\(0\,1fr\)_auto\] {
+    grid-template-columns: 3.25rem minmax(0,1fr) auto;
   }
   .grid-cols-\[4\.5rem_auto_minmax\(0\,1fr\)_auto\] {
     grid-template-columns: 4.5rem auto minmax(0,1fr) auto;
@@ -14761,6 +14761,9 @@
   .first\:border-t-0:first-child {
     border-top-style: var(--tw-border-style);
     border-top-width: 0px;
+  }
+  .first\:pt-1:first-child {
+    padding-top: var(--spacing);
   }
   .last\:mb-0:last-child {
     margin-bottom: 0px;

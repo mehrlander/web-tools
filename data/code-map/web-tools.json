@@ -2354,17 +2354,17 @@
    "path": "lib/alpineComponents/matter-brief.js",
    "layer": "component",
    "family": "alpineComponents/matter-brief",
-   "lines": 884,
-   "bytes": 63328,
+   "lines": 915,
+   "bytes": 65570,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 56696,
-     "gz": 16209
+     "raw": 58534,
+     "gz": 16653
     },
     "lib": {
-     "raw": 56696,
-     "gz": 16209
+     "raw": 58534,
+     "gz": 16653
     }
    },
    "reads": [
@@ -2913,17 +2913,17 @@
    "path": "lib/alpineComponents/token-usage.js",
    "layer": "component",
    "family": "alpineComponents/token-usage",
-   "lines": 914,
-   "bytes": 61597,
+   "lines": 924,
+   "bytes": 62717,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 48868,
-     "gz": 12974
+     "raw": 49607,
+     "gz": 13177
     },
     "lib": {
-     "raw": 48868,
-     "gz": 12974
+     "raw": 49607,
+     "gz": 13177
     }
    },
    "reads": [
@@ -3739,17 +3739,17 @@
    "path": "lib/kits/csv.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 87,
-   "bytes": 4124,
-   "tests": 106,
+   "lines": 115,
+   "bytes": 5779,
+   "tests": 107,
    "bundle": {
     "app": {
-     "raw": 2581,
-     "gz": 951
+     "raw": 3920,
+     "gz": 1437
     },
     "lib": {
-     "raw": 2581,
-     "gz": 951
+     "raw": 3920,
+     "gz": 1437
     }
    }
   },
@@ -3954,15 +3954,15 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 150,
-   "bytes": 8203,
+   "bytes": 8241,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 5085,
+     "raw": 5086,
      "gz": 1926
     },
     "lib": {
-     "raw": 5085,
+     "raw": 5086,
      "gz": 1926
     }
    },
@@ -10227,7 +10227,7 @@
    "layer": "script",
    "family": "scripts:skills",
    "lines": 3049,
-   "bytes": 146194,
+   "bytes": 146243,
    "tests": 10,
    "invocation": "argv"
   },
@@ -10316,8 +10316,8 @@
    "path": "skills/hooks/check-edit-policy.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 277,
-   "bytes": 11359,
+   "lines": 293,
+   "bytes": 12338,
    "tests": 1,
    "invocation": "imported"
   },
@@ -10325,8 +10325,8 @@
    "path": "skills/hooks/commit-consent.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 314,
-   "bytes": 14037,
+   "lines": 296,
+   "bytes": 13192,
    "tests": 3,
    "invocation": "imported"
   },
@@ -10352,8 +10352,8 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 604,
-   "bytes": 29771,
+   "lines": 608,
+   "bytes": 29955,
    "tests": 10,
    "invocation": "hook:PreToolUse"
   },
@@ -10370,8 +10370,8 @@
    "path": "skills/hooks/governing-docs.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 166,
-   "bytes": 7607,
+   "lines": 185,
+   "bytes": 8590,
    "tests": 3,
    "invocation": "imported"
   },
@@ -10442,8 +10442,8 @@
    "path": "skills/hooks/machine-paths.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 138,
-   "bytes": 5813,
+   "lines": 156,
+   "bytes": 6737,
    "tests": 1,
    "invocation": "imported"
   },
@@ -10469,8 +10469,8 @@
    "path": "skills/hooks/merge-gate.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 294,
-   "bytes": 12162,
+   "lines": 410,
+   "bytes": 17726,
    "tests": 3,
    "invocation": "hook:PreToolUse"
   },
@@ -10748,8 +10748,8 @@
    "path": "skills/inquiries/inquiry.py",
    "layer": "script",
    "family": "scripts:skills",
-   "lines": 205,
-   "bytes": 9737,
+   "lines": 232,
+   "bytes": 11413,
    "tests": 1,
    "invocation": "argv"
   },
@@ -10856,8 +10856,8 @@
    "path": "skills/user-calls/user-call.py",
    "layer": "script",
    "family": "scripts:skills",
-   "lines": 2665,
-   "bytes": 130064,
+   "lines": 2683,
+   "bytes": 130774,
    "tests": 13,
    "invocation": "argv"
   }
@@ -15115,6 +15115,11 @@
   },
   {
    "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
    "to": "lib/kits/doc-releases.js",
    "kind": "loads"
   },
@@ -15626,6 +15631,11 @@
   {
    "from": "lib/alpineComponents/token-usage.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/traffic.js",
    "kind": "loads"
   },
   {
@@ -20851,6 +20861,11 @@
   {
    "from": "skills/hooks/memory.py",
    "to": "skills/hooks/strings_file.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/merge-gate.py",
+   "to": "skills/documentation/doc-hold.py",
    "kind": "calls"
   },
   {

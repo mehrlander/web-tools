@@ -46,6 +46,7 @@ TWO MODES, one rule:
                               pull request
 
 Exit 1 with one line per finding, naming the file and line; exit 0 otherwise.
+Exit 2, with git's own words, when git could not read what was to be checked.
 --no-verify bypasses the hook, as it does the consent gate beside it; the suite
 does not.
 """
@@ -86,30 +87,41 @@ def findings(path, lines):
     return out
 
 
-def git(root, *args):
-    return subprocess.run(['git', '-C', root, *args], capture_output=True, text=True,
-                          encoding='utf-8', errors='replace').stdout
+class Unread(Exception):
+    """git could not read what this was to check."""
+
+
+def git(root, *args, ok=(0,)):
+    # quotepath off, so an accent in a file's name does not put it in quotes.
+    r = subprocess.run(['git', '-C', root, '-c', 'core.quotepath=off', *args], capture_output=True, text=True,
+                       encoding='utf-8', errors='replace')
+    if r.returncode not in ok:
+        raise Unread(f'git {args[0]}: {r.stderr.strip() or f"exit {r.returncode}"}')
+    return r.stdout
 
 
 def staged(root):
     """The added lines of the staged diff, by file, with their new line numbers."""
-    diff = git(root, 'diff', '--cached', '--no-color', '--no-ext-diff', '-U0', '--diff-filter=ACMR')
-    by, path, n = {}, None, 0
+    # The prefixes are given, since a person's settings can take them away or change them.
+    diff = git(root, 'diff', '--cached', '--no-color', '--no-ext-diff', '-U0', '--diff-filter=ACMR',
+               '--src-prefix=a/', '--dst-prefix=b/')
+    by, path, n, left = {}, None, 0, 0
     for line in diff.split('\n'):
-        if line.startswith('+++ '):
-            path = line[6:] if line.startswith('+++ b/') else None
-        elif line.startswith('@@'):
-            m = re.search(r'\+(\d+)', line)
-            n = int(m.group(1)) if m else 0
-        elif path and line.startswith('+') and not line.startswith('+++'):
+        if left and line.startswith('+'):
             by.setdefault(path, []).append((n, line[1:]))
-            n += 1
+            n, left = n + 1, left - 1
+        elif line.startswith('+++ '):
+            # A tab follows a name that holds a space; a name with a quote mark is in quotes.
+            path = line[4:].rstrip('\t').strip('"').removeprefix('b/')
+        elif line.startswith('@@'):
+            m = re.search(r'\+(\d+)(?:,(\d+))?', line)
+            n, left = int(m.group(1)), int(m.group(2) or 1)
     return by
 
 
 def tree(root):
     """Every tracked text file's lines. git grep -I skips binary files."""
-    out = git(root, 'grep', '-I', '-n', '-E', '-i', r'users|/home/|antigravity', '--', '.')
+    out = git(root, 'grep', '-I', '-n', '-E', '-i', r'users|/home/|antigravity', '--', '.', ok=(0, 1))
     by = {}
     for line in out.split('\n'):
         m = re.match(r'(.+?):(\d+):(.*)$', line)
@@ -120,8 +132,14 @@ def tree(root):
 
 def main(argv):
     mode = argv[1] if len(argv) > 1 else '--staged'
-    root = git(os.getcwd(), 'rev-parse', '--show-toplevel').strip() or os.getcwd()
-    by = staged(root) if mode == '--staged' else tree(root)
+    try:
+        root = git(os.getcwd(), 'rev-parse', '--show-toplevel').strip()
+        by = staged(root) if mode == '--staged' else tree(root)
+        if mode == '--tree':
+            print(f"machine-paths: {git(root, 'ls-files', '-z').count(chr(0))} tracked files searched")
+    except Unread as e:
+        print(f'machine-paths: nothing was checked: {e}', file=sys.stderr)
+        return 2
     hits = [(p, *f) for p, lines in sorted(by.items()) for f in findings(p, lines)]
     if not hits:
         return 0
