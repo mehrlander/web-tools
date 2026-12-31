@@ -1710,17 +1710,17 @@
    "path": "lib/alpineComponents/map-classes.js",
    "layer": "component",
    "family": "alpineComponents/map-classes",
-   "lines": 405,
-   "bytes": 33270,
+   "lines": 406,
+   "bytes": 33848,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 31835,
-     "gz": 8177
+     "raw": 32434,
+     "gz": 8287
     },
     "lib": {
-     "raw": 31835,
-     "gz": 8177
+     "raw": 32434,
+     "gz": 8287
     }
    },
    "reads": [
@@ -9818,6 +9818,15 @@
    "invocation": "npm:doc-catalog"
   },
   {
+   "path": "python/doc-class.py",
+   "layer": "script",
+   "family": "scripts:python",
+   "lines": 129,
+   "bytes": 5748,
+   "tests": 1,
+   "invocation": "argv"
+  },
+  {
    "path": "python/doc-growth.py",
    "layer": "script",
    "family": "scripts:python",
@@ -12914,6 +12923,7 @@
     "python/declared-paths.py",
     "python/device-record.py",
     "python/doc-catalog.py",
+    "python/doc-class.py",
     "python/doc-growth.py",
     "python/doc-overlap-gold.py",
     "python/doc-overlap.py",

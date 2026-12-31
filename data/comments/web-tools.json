@@ -184264,6 +184264,37 @@
 
 ["docstring","{(repo, path): {(repo, file), ...}} for every file that names the path.",[],[]]
 ]],
+["python/doc-class.py",[
+["header",[
+"A document's class: state it in front matter, and compare the document with its class.",
+"",
+"docs/document-classes.csv says what each class of document asks for. `properties`",
+"names the fields, `sections` the second-level headings, and a question mark ends",
+"one that a document may leave out. `other_sections` is `no` for a closed class,",
+"whose documents have no heading outside the list, and `yes` for an open one.",
+"",
+"A document states its class in the `class` field of its front matter. Three kinds",
+"of file state none, since the file's name already gives the class and another",
+"program reads the file: SKILL.md, an agent definition, and CLAUDE.md, AGENTS.md",
+"or GEMINI.md. A folder's class is stated once, by the file that opens it. A",
+"Markdown file with no class either way is unclassed.",
+"",
+"    doc-class.py check [--root DIR] [PATH ...]   what each classed document lacks,",
+"                                                 or has beyond a closed class;",
+"                                                 exit 1 when there is any",
+"    doc-class.py unclassed [--root DIR]          the tracked Markdown files with no class",
+"    doc-class.py set CLASS PATH ...              write the class, leaving every line",
+"                                                 of the document's text as it was",
+"",
+"With no PATH, `check` reads every tracked Markdown file of the checkout at --root."
+],["docs/document-classes.csv","CLAUDE.md","AGENTS.md","GEMINI.md"],[]],
+
+["docstring","A document's front matter, as its top-level fields, and its second-level headings.",[],[]],
+
+["docstring","What the document at `path` lacks or has too much of, a line each.",[],[]],
+
+["docstring","The text with its class stated, and nothing else changed.",[],[]]
+]],
 ["python/doc-growth.py",[
 ["header",[
 "Weekly size-and-edits series for a repo's markdown, as one JSON payload.",
