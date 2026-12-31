@@ -52990,8 +52990,8 @@
 "its basenames, agent definitions, a root README.md or docs/, and the",
 "markdown globs of the repo's skills/file-retrieval/sources.csv (or its",
 "fallback globs). It skips what needs the file or the tree: .gitattributes",
-"edit policies, generated-file banners, declared research and projects, and",
-"proposed lists. So a file governing-docs.py would exempt can still read as",
+"edit policies, generated-file banners, declared research and projects,",
+"proposed lists and the CSVs of strings sent to a session. So a file governing-docs.py would exempt can still read as",
 "documentation here, which costs only a folded list.",
 "",
 "  DocCopies.basis(path, globs?)        -> why `path` is documentation, or null",
@@ -124197,8 +124197,8 @@
 "the fastest way to teach a session that the answer is --no-verify, which the",
 "engine's own comment says. Three such refusals have been found by running it,",
 "each on a file nobody authored: a new contract written to spec, a regenerated",
-"index, and a vendored copy. The first two were designed out; the third is the",
-"`is_copy` rule below, and this file is what stops a fourth arriving unseen.",
+"index, and a vendored copy. The first two were designed out; the third marks",
+"itself in .gitattributes, and this file is what stops a fourth arriving unseen.",
 "",
 "Each case is a throwaway git repository, because the gate reads the INDEX",
 "(`git show :path`) and the head, not the working tree, so nothing short of a",
@@ -124231,16 +124231,10 @@
 ["comment",[
 "The third, and the one this repo hit: three docs ship inside a plugin skill",
 "by being copied from docs/, main revised one, and the commit re-running the",
-"copier was refused. A banner is not available here, because byte-equality",
-"with the source is the whole point and the check that holds the copy in",
-"place compares bytes."
+"copier was refused. A copy can hold no banner, so the mark is beside it."
 ],[],[]],
 
-["comment",[
-"The boundary the rule needs, or `is_copy` would excuse every edit to a file",
-"that merely shares a name with another. Same name, different bytes, so the",
-"twin is not a twin."
-],[],[]],
+["comment","Its copy was committed first: the source is no less a document for that.",[],[]],
 
 ["comment",[
 "A dated log of what was tried and what came back is research, filed",
@@ -127843,6 +127837,12 @@
 ["comment",[
 "What warn-governing-docs.sh used to classify after the edit is now asked of",
 "governing-docs.py before it, so its cases are asserted here, through the hook."
+],[],[]],
+
+["comment",[
+"Text a hook sends a session is a row of a CSV the hook looks up by key; its",
+"wording waits for the owner's approval, wherever the file is and whatever it",
+"is called. Other tables, tooltips among them, do not."
 ],[],[]],
 
 ["comment",[
@@ -142682,7 +142682,7 @@
 
 ["comment",[
 "* `files`: [{filename, status, sha?}]; `messages`: the PR's commit messages;",
-"`releases`: doc-release records in the store."
+"`releases`: doc-release records in the store, `store` more files of it."
 ],[],[]],
 
 ["comment","The gate's whole PATH, so with no fake gh in it the case has none at all.",[],[]]
@@ -189706,8 +189706,11 @@
 "branch. A pure rename passes.",
 "",
 "EXCEPTIONS are deliberate and named: a line `Edit-policy-exception: <path>` in",
-"the commit message (--staged) or in any commit message between BASE and HEAD",
-"(--range).",
+"any commit message between BASE and HEAD, or in the message of the commit being",
+"made (--staged).",
+"",
+"NOTHING TO COMPARE, as where HEAD shares no history with origin/main, is said to",
+"be unchecked. The commit goes through; --range exits 2.",
 "",
 "Usage:",
 "  check-edit-policy.py --staged --message <file>   the commit-msg hook",
@@ -189722,6 +189725,8 @@
 ["docstring","True when the two texts differ only inside link targets.",[],[]],
 
 ["docstring","The violation, in words, or None.",[],[]],
+
+["docstring","(violations, what was compared), the violations None where nothing was.",[],[]],
 
 ["comment","An added file is new on this branch, and a copy leaves its source as it was.",[],[]]
 ]],
@@ -189741,7 +189746,8 @@
 "",
 "THE TWO TRIGGERS, both narrow on purpose.",
 "",
-"  a MODIFIED documentation file, on main -> Doc-change-approved, or Approved",
+"  a MODIFIED documentation file, on main -> Doc-change-approved naming that",
+"  file, or Approved; a file moved and reworded in one commit is a modified one",
 "  a document off its holding branch  -> Doc-branch-approved",
 "",
 "Unapproved documentation edits are held in doc-holds/ on web-tools-private",
@@ -189789,9 +189795,13 @@
 "prose, not the words that authorized the work. If you have not shown the prose,",
 "show it before you commit.",
 "",
+"NOT AN AUTHOR'S OWN: a merge, which git has under way when this runs, and a",
+"message git writes itself (Revert \"...\", fixup!, squash!, amend!).",
+"",
 "Usage, from a repo's .githooks/commit-msg:",
 "    python3 <this> \"$1\"           # $1 is the message file git passes",
-"Exit 0 to allow, 1 to reject with the prompt on stderr."
+"Exit 0 to allow, 1 to reject with the prompt on stderr. A fault in the gate",
+"allows the commit and says on stderr that the documents were not checked."
 ],["docs/envelopes/approval.md"],[]],
 
 ["comment",[
@@ -189810,38 +189820,16 @@
 "in force, the same answer the edit-time hook and CI give."
 ],[],[]],
 
-["docstring",[
-"A vendored copy is not authored language either, and nothing in the file",
-"says so. A generated artifact usually announces itself in a banner, which",
-"is what is_generated reads; a copy announces nothing, because being",
-"byte-identical to its source is the whole point and a banner would break the",
-"check that holds it there.",
-"",
-"Found by this gate stopping its own repo's CI. web-tools ships three docs",
-"inside a plugin skill by copying them from docs/, main revised one of them,",
-"and the commit that re-ran the copier was refused: the language had been",
-"approved where it was written, and the commit propagating it had nothing to",
-"ask about. That is the third false positive of one family, after a new file",
-"written to spec and a regenerated index, and the comment above engine()",
-"already says why they matter more than they look: a gate that stops a",
-"generator teaches a session that the answer is --no-verify.",
-"",
-"Same basename and identical bytes, against the index rather than the working",
-"tree, so the twin is a file this commit is being measured against. Narrow on",
-"purpose: two unrelated documents that happen to share a name will not be",
-"identical, and a copy that has drifted from its source is authored again and",
-"is caught again."
-],[],[]],
-
 ["comment","The branches a document commit must already carry approval on.",[],[]],
 
 ["docstring","True on a named branch other than main, where the merge is the gate.",[],[]],
 
 ["docstring",[
 "(status, path) for what this commit carries. A rename reports its new",
-"path, which is the one a reader will look for. NUL-separated: otherwise git",
-"quotes a path that is not plain ASCII, and `\"docs/M\\\\303\\\\270de.md\"` matches no",
-"document pattern, so the gate let its change through."
+"path, which is the one a reader will look for, and is left out when the file",
+"moved with its content unchanged. NUL-separated: otherwise git quotes a path",
+"that is not plain ASCII, and `\"docs/M\\\\303\\\\270de.md\"` matches no document",
+"pattern, so the gate let its change through."
 ],[],["270de.md"]],
 
 ["docstring","origin/main (or origin/master), else a local main or master; None when none exists.",[],[]],
@@ -189861,13 +189849,13 @@
 
 ["docstring",[
 "doc-route.py's text for each path, and (path, reason) pairs it says are",
-"on the wrong branch. A router that cannot load or fails says nothing and",
-"blocks nothing."
+"on the wrong branch. A router that cannot load or fails blocks nothing, and",
+"says so."
 ],[],[]],
 
-["comment","A merge or a revert is not an authored change, and neither is a fixup.",[],[]],
+["comment","A merge is under way while git keeps MERGE_HEAD; its message is anyone's words.",[],[]],
 
-["comment","an engine that cannot load must never block a commit",[],[]]
+["comment","the gate failing must never block a commit",[],[]]
 ]],
 ["skills/hooks/context-size-hint.py",[
 ["header",[
@@ -190166,6 +190154,12 @@
 "A JSON file under a lists/ folder is documentation when its top-level object",
 "has \"edit\": \"propose\": a list the owner signs off.",
 "",
+"A CSV file is documentation when it is a strings registry: its header has the",
+"columns key, when and text, a string a hook or a script sends a session, by",
+"key, with the case that sends it. The owner approves that wording as he does a",
+"document's (user call a5dce315-hook-text-home, 2026-12-25). A table of",
+"tooltips has other columns and is not one.",
+"",
 "It is never documentation when it is written freely by design (chron/, blog/,",
 "tracker/tasks/, a dump tray), is research the repo declares in .web-tools.json",
 "(a declared path, or the folder of a declared README.md), or has no wording to",
@@ -190177,10 +190171,10 @@
 ],["CLAUDE.md","AGENTS.md","skills/README.md"],[]],
 
 ["comment",[
-"A banner opens a line, alone or inside a comment: \"<!-- generated by …\",",
-"\"Generated by `tool.py`; re-run rather than edit\", \"Do not hand-edit\". Prose",
-"that only mentions generating, such as \"do not hand-edit the CSV\" in the file",
-"a CSV is built from, is not one."
+"A banner opens a line and is known by one of two signs: it opens a comment",
+"(\"<!-- generated by …\"), or it names a file or a folder (\"Generated by",
+"`tool.py`; re-run rather than edit\"). Prose that only starts so, such as \"Do not",
+"edit your PATH by hand\" or \"Generated pages come from the build\", is not one."
 ],[],[]],
 
 ["docstring",[
@@ -190199,6 +190193,8 @@
 ],[],[]],
 
 ["docstring","A list whose header says changes to it are proposed, not made.",[],[]],
+
+["docstring","A table of the strings sent to a session, by its header row.",[],[]],
 
 ["docstring",[
 "The basis on which `rel`, a path inside the checkout at `root`, is",
@@ -190855,6 +190851,7 @@
 "                              pull request",
 "",
 "Exit 1 with one line per finding, naming the file and line; exit 0 otherwise.",
+"Exit 2, with git's own words, when git could not read what was to be checked.",
 "--no-verify bypasses the hook, as it does the consent gate beside it; the suite",
 "does not."
 ],[],[]],
@@ -190864,7 +190861,15 @@
 "path, from (number, text) pairs."
 ],[],[]],
 
+["docstring","git could not read what this was to check.",[],[]],
+
+["comment","quotepath off, so an accent in a file's name does not put it in quotes.",[],[]],
+
 ["docstring","The added lines of the staged diff, by file, with their new line numbers.",[],[]],
+
+["comment","The prefixes are given, since a person's settings can take them away or change them.",[],[]],
+
+["comment","A tab follows a name that holds a space; a name with a quote mark is in quotes.",[],[]],
 
 ["docstring","Every tracked text file's lines. git grep -I skips binary files.",[],[]]
 ]],
@@ -190905,13 +190910,15 @@
 "",
 "  - an MCP call to merge_pull_request (owner, repo, pullNumber);",
 "  - a Bash command whose text names repos/<owner>/<repo>/pulls/<n>/merge or",
-"    .../pulls/<n>/ccr/auto_merge with a writing method (gh api with -X PUT, or",
-"    with fields and no method).",
+"    .../pulls/<n>/ccr/auto_merge with a writing method (gh api or curl with -X",
+"    or --request PUT, or gh api with fields and no method);",
+"  - gh pr merge <n> in a Bash command, in the repository --repo or a pull",
+"    request's address names, else the one the command runs in.",
 "",
 "It checks direct merge commands only, and is not a lock. The hook reads the",
 "command's text, so a merge it does not spell out passes unseen: one run inside",
-"a script file (bash chain.sh, where chain.sh runs gh api -X PUT), or one whose",
-"URL is built from variables.",
+"a script file (bash chain.sh, where chain.sh runs gh api -X PUT), one whose",
+"URL is built from variables, or one made through GitHub's GraphQL API.",
 "",
 "WHICH FILES. The pull request's files from the GitHub API. A file whose status",
 "is modified or renamed is checked when governing-docs.py counts it as",
@@ -190925,30 +190932,41 @@
 "WHAT COUNTS AS APPROVAL, for each such document, any one of:",
 "  a. in the pull request's commits, Doc-change-approved: \"<words>\" -> <path>,",
 "     Doc-branch-approved: \"<words>\" -> <path>, or Approved: <id>, which covers",
-"     the path its doc release's file names when <id> is a release in the store,",
-"     and every document otherwise, as doc-route.py --ci treats it;",
+"     the documents of the proposal or release <id> names in the store: a",
+"     proposal's number, one of its documents (<n>-<entry>), or an id from before",
+"     the numbers. An id the store does not know covers nothing and is named;",
 "  b. the same trailer in the merge call's commit message (the MCP input's",
 "     commit_title or commit_message, or gh's -f/-F commit_message=...);",
 "  c. a doc-release record for the path that is released, or whose decision",
 "     approves (Approved, Apply, Keep, Take, Accept and the like), read from the",
-"     store checkout's origin/main as doc-route.py reads it.",
+"     store checkout's origin/main as doc-route.py reads it. An uncited release must match",
+"     all additions and deletions for the file, regardless of the approval date.",
 "",
 "ON A REFUSAL it prints, per document, doc-route.py's route for it and every doc",
 "release that names it, with its state, so the session sees whether approval is",
 "missing or only its citation.",
 "",
-"It never blocks on its own failure: no gh, no network, an unreadable payload or",
-"a parse error lets the merge through, as doc-route.py's hook does."
+"It never blocks on its own failure: no gh, no network or a fault here lets the",
+"merge through, as doc-route.py's hook does, and says that it was not checked.",
+"So does a cited approval where the store could not be read."
 ],[],[]],
 
 ["comment","The merge calls a tool use makes: (owner, repo, number, commit message).",[],[]],
 
+["comment","A heredoc's body is a file's text, not words of the command.",[],[]],
+
 ["docstring",[
-"Each merge a command's text names, one per simple command (split at",
-"unquoted ; & | and parentheses; a newline does not split, so a quoted",
-"multi-line commit message survives). gh api's method is -X/--method, else",
-"POST when it sends fields, else GET; a GET (the merged-yet check) or a",
-"DELETE (turning auto-merge off) is not a merge."
+"Each merge a command's text names, one per simple command: split at",
+"unquoted ; & | and parentheses, and at each gh or curl, since a new line does",
+"not split and a quoted multi-line commit message must survive. gh api's method",
+"is -X/--method, else POST when it sends fields, else GET; a GET (the",
+"merged-yet check) or a DELETE (turning auto-merge off) is not a merge. The",
+"heredocs' text counts as the message, which may be written in one."
+],[],[]],
+
+["docstring",[
+"[(owner, repo, number, message)] for `gh pr merge`; the number is None",
+"where the command does not give it."
 ],[],[]],
 
 ["docstring",[
@@ -190961,9 +190979,19 @@
 "the ids of Approved: <id> trailers."
 ],[],[]],
 
+["docstring","Match the entire wording change. Missing or partial evidence needs an explicit citation.",[],[]],
+
+["docstring",[
+"The records an Approved: trailer names: by id, by its proposal's number, or",
+"by an id from before the numbers. [] when the store knows none."
+],[],[]],
+
 ["comment","Where the repo is checked out.",[],[]],
 
-["docstring","The refusal text for one merge, or None to let it through.",[],[]],
+["docstring",[
+"The refusal text for one merge, or None to let it through; `notes`",
+"collects what the session is told about a merge let through unchecked."
+],[],[]],
 
 ["comment","the gate failing must never block a merge",[],[]]
 ]],

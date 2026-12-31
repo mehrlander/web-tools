@@ -3954,15 +3954,15 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 150,
-   "bytes": 8203,
+   "bytes": 8241,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 5085,
+     "raw": 5086,
      "gz": 1926
     },
     "lib": {
-     "raw": 5085,
+     "raw": 5086,
      "gz": 1926
     }
    },
@@ -10316,8 +10316,8 @@
    "path": "skills/hooks/check-edit-policy.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 277,
-   "bytes": 11359,
+   "lines": 293,
+   "bytes": 12338,
    "tests": 1,
    "invocation": "imported"
   },
@@ -10325,8 +10325,8 @@
    "path": "skills/hooks/commit-consent.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 314,
-   "bytes": 14037,
+   "lines": 296,
+   "bytes": 13192,
    "tests": 3,
    "invocation": "imported"
   },
@@ -10352,8 +10352,8 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 604,
-   "bytes": 29771,
+   "lines": 608,
+   "bytes": 29955,
    "tests": 10,
    "invocation": "hook:PreToolUse"
   },
@@ -10370,8 +10370,8 @@
    "path": "skills/hooks/governing-docs.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 166,
-   "bytes": 7607,
+   "lines": 185,
+   "bytes": 8590,
    "tests": 3,
    "invocation": "imported"
   },
@@ -10442,8 +10442,8 @@
    "path": "skills/hooks/machine-paths.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 138,
-   "bytes": 5813,
+   "lines": 156,
+   "bytes": 6737,
    "tests": 1,
    "invocation": "imported"
   },
@@ -10469,8 +10469,8 @@
    "path": "skills/hooks/merge-gate.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 294,
-   "bytes": 12162,
+   "lines": 410,
+   "bytes": 17726,
    "tests": 3,
    "invocation": "hook:PreToolUse"
   },
@@ -10748,8 +10748,8 @@
    "path": "skills/inquiries/inquiry.py",
    "layer": "script",
    "family": "scripts:skills",
-   "lines": 205,
-   "bytes": 9737,
+   "lines": 232,
+   "bytes": 11413,
    "tests": 1,
    "invocation": "argv"
   },
@@ -20856,6 +20856,11 @@
   {
    "from": "skills/hooks/memory.py",
    "to": "skills/hooks/strings_file.py",
+   "kind": "calls"
+  },
+  {
+   "from": "skills/hooks/merge-gate.py",
+   "to": "skills/documentation/doc-hold.py",
    "kind": "calls"
   },
   {
