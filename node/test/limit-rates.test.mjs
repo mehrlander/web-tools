@@ -57,5 +57,8 @@ test('the pane opens on what 1% buys, then the newest week worked through', () =
   const html = L.html(L.fold(FILE));
   assert.ok(html.indexOf('data-limit-rates') < html.indexOf('data-limit-sheet="week:'), 'the rates come first');
   assert.doesNotMatch(html, /of the week used/);
+  const [week] = L.fold(FILE).weeks, line = (h) => /data-limit-fable>.*?font-medium">([\d.]+)%/s.exec(h)?.[1];
+  near(+line(html), 2 * week.est.fable, 'Fable against its own limit, half the week', 0.6);
+  assert.equal(line(L.html(L.fold(FILE), { pick: week.rows[0].id })), undefined, 'a stretch is not held against a week\'s limit');
   assert.match(L.html(L.fold({ ...FILE, stretches: [] })), /No readings/);
 });

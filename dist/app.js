@@ -87963,6 +87963,9 @@ window.FabNotes = {\n\
   const GROUPS = ['fable', 'other'];\n\
  \n\
   const ENOUGH = 200;\n\
+\n\
+\n\
+  const FABLE_CAP = 50;\n\
   const num = (v) => (Number.isFinite(v) ? v : 0);\n\
   const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? null : t; };\n\
   const family = (model) => (/^claude-([a-z]+)/.exec(model) || [, model])[1];\n\
@@ -88111,6 +88114,7 @@ window.FabNotes = {\n\
       ${r.lines.map(row).join('')}\n\
       <div class=\"col-span-full grid grid-cols-subgrid pt-1.5 text-base\"><span class=\"col-span-5\">Estimated</span><span class=\"${FIG} font-medium\">${pc(r.sum)}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid text-base\"><span class=\"col-span-4\">${src(links.readings, 'Limit moved', 'Read from the account')}</span><span class=\"${FIG} text-base-content/60\">${r.start}→${r.end}</span><span class=\"${FIG} font-medium\">${pc(r.points)}</span></div>\n\
+      ${r.week && r.est.fable ? `<div class=\"col-span-full grid grid-cols-subgrid text-base\" data-limit-fable><span class=\"col-span-3\">${src('https://support.claude.com/en/articles/15424964', 'Fable limit used', 'Fable may use up to half of the week. An estimate: the account reading has no Fable figure')}</span><span class=\"${FIG} col-span-2 text-base-content/60\">≈ ${Math.round(r.est.fable)} of ${FABLE_CAP}</span><span class=\"${FIG} font-medium\">${pc(100 * r.est.fable / FABLE_CAP)}</span></div>` : ''}\n\
       ${Math.abs(off) >= 3 ? `<div class=\"col-span-full grid grid-cols-subgrid text-base text-warning\" data-limit-off><span class=\"col-span-5\">${off > 0 ? 'Not explained by the records' : 'Over-estimated'}</span><span class=\"${FIG} font-medium\">${pc(Math.abs(off))}</span></div>` : ''}\n\
       ${r.apart ? `<div class=\"col-span-full pt-1 text-base\">${r.url ? src(r.url, r.apart, 'The report').replace('whitespace-nowrap ', '') : esc(r.apart)}</div>` : ''}\n\
       ${r.unpriced.length ? `<div class=\"col-span-full text-base text-base-content/60\">No price: ${esc(r.unpriced.join(', '))}</div>` : ''}</div>`;\n\
@@ -88122,7 +88126,7 @@ window.FabNotes = {\n\
     const bar = (p, g) => `<span class=\"grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2\"><span class=\"h-2.5 rounded-sm bg-base-200/70\"><span class=\"block h-full rounded-sm ${TONE[g]}${g === 'fable' && p.assumed ? ' opacity-40' : ''}\" style=\"width:${(100 * p.rate[g] / max).toFixed(2)}%\"></span></span>`\n\
       + `<span class=\"${FIG}\"${g === 'fable' && p.assumed ? ' data-title-tip=\"Too little Fable to fit: the other rate ÷ ' + r.ratio.toFixed(1) + '\"' : ''}>${g === 'fable' && p.assumed ? '≈ ' : ''}${usd(p.rate[g])}</span></span>`;\n\
     return `<div class=\"flex min-w-0 flex-col\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-rates\">\n\
-      <div class=\"flex flex-wrap items-center gap-x-4 border-b border-base-300 pb-1.5 text-base\"><span class=\"font-medium\">1% of a week buys</span>${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5 text-base-content/70\">${dot(g)}${NAMES[g]}</span>`).join('')}</div>\n\
+      <div class=\"flex flex-wrap items-center gap-x-4 border-b border-base-300 pb-1.5 text-base\"><span class=\"font-medium\">1% of the all-models week buys</span><span class=\"flex gap-x-4\">${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5 text-base-content/70\">${dot(g)}${NAMES[g]}</span>`).join('')}</span></div>\n\
       ${r.periods.map((p) => `<div class=\"grid grid-cols-[10.75rem_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
         <span class=\"min-w-0 text-base\">${p.url ? src(p.url, p.label, 'Anthropic’s notice') : esc(p.label)}<span class=\"block font-mono text-xs text-base-content/60\">${window.plural(p.n, 'stretch', 'stretches')} · ±${p.miss.toFixed(1)}%</span></span>\n\
         <span class=\"flex flex-col gap-0.5\">${GROUPS.map((g) => bar(p, g)).join('')}</span></div>`).join('')}</div>`;\n\
