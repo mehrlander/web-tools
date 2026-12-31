@@ -324,8 +324,8 @@
    "path": "pages/index.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1454,
-   "bytes": 61757,
+   "lines": 1446,
+   "bytes": 61528,
    "tests": 139,
    "boot": "loader"
   },
@@ -418,15 +418,6 @@
    "boot": "loader"
   },
   {
-   "path": "pages/peek.html",
-   "layer": "page",
-   "family": "pages:loader",
-   "lines": 129,
-   "bytes": 5347,
-   "tests": 3,
-   "boot": "loader"
-  },
-  {
    "path": "pages/pip-steps.html",
    "layer": "page",
    "family": "pages:standalone",
@@ -443,24 +434,6 @@
    "bytes": 45296,
    "tests": 1,
    "boot": "standalone"
-  },
-  {
-   "path": "pages/pivot-table.html",
-   "layer": "page",
-   "family": "pages:standalone",
-   "lines": 594,
-   "bytes": 28036,
-   "tests": 0,
-   "boot": "standalone"
-  },
-  {
-   "path": "pages/probe-snap.html",
-   "layer": "page",
-   "family": "pages:prebuild",
-   "lines": 177,
-   "bytes": 8959,
-   "tests": 1,
-   "boot": "prebuild"
   },
   {
    "path": "pages/probe-window.html",
@@ -614,7 +587,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 1140,
-   "bytes": 67553,
+   "bytes": 67561,
    "tests": 1,
    "boot": "loader"
   },
@@ -721,15 +694,6 @@
    "bytes": 41315,
    "tests": 3,
    "boot": "prebuild"
-  },
-  {
-   "path": "pages/word-select.html",
-   "layer": "page",
-   "family": "pages:standalone",
-   "lines": 712,
-   "bytes": 25841,
-   "tests": 1,
-   "boot": "standalone"
   },
   {
    "path": "pages/xlsx-picker.html",
@@ -3001,7 +2965,7 @@
    "layer": "component",
    "family": "alpineComponents/user-call-form",
    "lines": 2979,
-   "bytes": 216407,
+   "bytes": 216415,
    "tests": 18,
    "bundle": {
     "app": {
@@ -5640,15 +5604,15 @@
    "layer": "kit",
    "family": "kits/md-*",
    "lines": 2240,
-   "bytes": 123278,
+   "bytes": 123286,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 67793,
+     "raw": 67792,
      "gz": 18787
     },
     "lib": {
-     "raw": 67793,
+     "raw": 67792,
      "gz": 18787
     }
    }
@@ -7493,7 +7457,7 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 2104,
-   "bytes": 120338,
+   "bytes": 120346,
    "tests": 93,
    "bundle": {
     "app": {
@@ -8597,8 +8561,8 @@
    "path": "node/build/build-pages-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 79,
-   "bytes": 4480,
+   "lines": 83,
+   "bytes": 4808,
    "tests": 1,
    "invocation": "npm:build:pages-css"
   },
@@ -10704,7 +10668,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 83,
-   "bytes": 3092,
+   "bytes": 3098,
    "tests": 1,
    "invocation": "npm:stat-cards"
   },
@@ -12520,7 +12484,6 @@
     "pages/index.html",
     "pages/links.html",
     "pages/pdf-inspect.html",
-    "pages/peek.html",
     "pages/repo-atlas.html",
     "pages/shortcut-log.html",
     "pages/shortcuts.html",
@@ -12553,7 +12516,6 @@
     "pages/naming-study.html",
     "pages/open.html",
     "pages/passage-reader.html",
-    "pages/probe-snap.html",
     "pages/probe.html",
     "pages/review.html",
     "pages/session-survey.html",
@@ -12583,12 +12545,10 @@
     "pages/launcher.html",
     "pages/pip-steps.html",
     "pages/pivot-concepts.html",
-    "pages/pivot-table.html",
     "pages/probe-window.html",
     "pages/reception.html",
     "pages/shortcut-edit.html",
-    "pages/shortcut-run.html",
-    "pages/word-select.html"
+    "pages/shortcut-run.html"
    ],
    "head": ""
   },
@@ -18470,26 +18430,6 @@
    "from": "pages/pdf-inspect.html",
    "to": "lib/kits/repo-address.js",
    "kind": "loads"
-  },
-  {
-   "from": "pages/peek.html",
-   "to": "lib/entry.js",
-   "kind": "imports"
-  },
-  {
-   "from": "pages/peek.html",
-   "to": "lib/kits/peek.js",
-   "kind": "loads"
-  },
-  {
-   "from": "pages/probe-snap.html",
-   "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "pages/probe-snap.html",
-   "to": "lib/start.js",
-   "kind": "imports"
   },
   {
    "from": "pages/probe-window.html",

@@ -37891,7 +37891,7 @@
 "to the row: a row that grew 12px on a document slide and shrank",
 "on the Notes resized the strip mid-swipe, and iOS stops snapping",
 "a track whose box changes while it scrolls (swipe-deck's note by",
-"go(), from pages/probe-snap.html)."
+"go(), from pages/scratch/probe-snap.html)."
 ],[],[]],
 
 ["comment",[
@@ -50746,7 +50746,15 @@
 ["comment",[
 "Peek escapes panel text through window.esc, which vanilla-bundle puts",
 "there and gh-boot loads first; the page's own header waits for both."
-],[],[]]
+],[],[]],
+
+["comment","The card is what you mean; the tap lands on a word in it.",[],[]],
+
+["comment","Bare divs with no useful classes, where the tag path is the only thing",[],[]],
+
+["comment","that says where you are. node/render/scenarios/peek-walk.mjs taps here.",[],[]],
+
+["comment","Prose: a tap lands mid-sentence and the passage is the unit.",[],[]]
 ]],
 ["lib/kits/demos/persistence.html",[
 ["header","parent-kind snippets call window.persistence",[],[]],
@@ -73331,7 +73339,7 @@
 "One height for all three readings. On iOS a scroller resized while a",
 "flick runs crosses the middle stop, or rests between two of them,",
 "which mandatory snap should forbid (measured on the device with",
-"pages/probe-snap.html). So the box is sized once to the tallest",
+"pages/scratch/probe-snap.html). So the box is sized once to the tallest",
 "reading, and a short one carries whitespace below it.",
 "",
 "Every slide is built up front rather than lazily. Three is not a",
@@ -92978,7 +92986,7 @@
 "way: a deck of forty file cards is flicked THROUGH, and stopping at",
 "every one would make that crawl. A deck of three readings is stepped.",
 "",
-"Honoured only where every slide has one height (pages/probe-snap.html):",
+"Honoured only where every slide has one height (pages/scratch/probe-snap.html):",
 "iOS overshoots a track whose slides differ, and the caller sets that.",
 "",
 "An inline style rather than Tailwind's `snap-always`, for the reason",
@@ -104429,8 +104437,9 @@
 "",
 "The same compile as dist/app.css (node/build/build-app-css.mjs, whose header",
 "says what it compiles and what it cannot see), over a different reach:",
-"every pages/*.html and dist/web-tools.js, the whole lib/ that a page reaches",
-"by import or by the gh.load chain. Its run-time classes (SAFELIST, DERIVED)",
+"every pages/*.html, each demo or scratch page (DEMOS) that links the sheet,",
+"and dist/web-tools.js, the whole lib/ that a page reaches by import or by",
+"the gh.load chain. Its run-time classes (SAFELIST, DERIVED)",
 "are the app's, since they live in lib/. daisyUI carries the three themes the",
 "pages set on <html> (winter, light, emerald), with light the default, as on",
 "daisyUI's CDN sheet, whose :root is light whatever the device prefers, so a",
@@ -114413,7 +114422,7 @@
 ["header",[
 "THE FAB FILES AN UNFINISHED TAP FROM ANY PAGE, TAGGED WITH ITS CASE.",
 "",
-"  npm run shot -- pages/peek.html --width 430 --touch \\",
+"  npm run shot -- lib/kits/demos/peek.html --width 430 --touch \\",
 "    --script node/render/scenarios/fab-reports-anywhere.mjs",
 "",
 "The crash report used to live in pages/audit-render.html, so every control",
@@ -114425,7 +114434,7 @@
 "peek.html is the point: it has no health readout and no reporting of its own.",
 "If the fab files from here, it files from anywhere.",
 "",
-"test:browser: pages/peek.html --width 430 --touch"
+"test:browser: lib/kits/demos/peek.html --width 430 --touch"
 ],[],[]],
 
 ["comment","Stand in for the commit, and keep what it was handed.",[],[]],
@@ -115526,7 +115535,7 @@
 "flick and could come to rest between two stops, which mandatory snapping is",
 "supposed to forbid.",
 "",
-"pages/probe-snap.html settled it by hand on the device: of five tracks",
+"pages/scratch/probe-snap.html settled it by hand on the device: of five tracks",
 "differing in one thing each, the only one that snapped was the one whose",
 "slides shared a height. Deferring the write, moving it before the drag, and",
 "removing swipe-deck's overshoot guard each changed nothing.",
@@ -115561,7 +115570,7 @@
 "reader reported exactly that.",
 "",
 "AND THE PROPERTY DID NOT FIX IT. Measured by hand on iOS through",
-"pages/probe-snap.html: `scroll-snap-stop: always` is applied, computes as",
+"pages/scratch/probe-snap.html: `scroll-snap-stop: always` is applied, computes as",
 "`always`, and a flick still crossed the middle. What fixed it was giving",
 "every reading one height, which md-diff-one-height.mjs asserts. The property",
 "stays because it is correct where an engine honours it and free where it is",
@@ -115715,7 +115724,7 @@
 "and where do the FAB's page actions come from at depth 2?",
 "",
 "  npm run shot -- pages/toss-render.html \\",
-"    --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/word-select.html' \\",
+"    --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/demos/word-select.html' \\",
 "    --script node/render/scenarios/nest-probe.mjs"
 ],[],[]],
 
@@ -115734,7 +115743,7 @@
 "Does the highlight stay ON the thing it is drawn around when the page moves?",
 "",
 "  npm run shot -- pages/annotate.html --script node/render/scenarios/outline-follows-page.mjs",
-"  npm run shot -- pages/peek.html     --script node/render/scenarios/outline-follows-page.mjs",
+"  npm run shot -- lib/kits/demos/peek.html     --script node/render/scenarios/outline-follows-page.mjs",
 "",
 "Runs whichever surfaces the page has. Three of them drew a viewport-pinned",
 "box from a viewport rect: annotate's element pick and its region box never",
@@ -115892,7 +115901,7 @@
 "Drive kits/peek.js: arm, tap the deepest list item, then tap the same point",
 "three more times and watch the chain index climb.",
 "",
-"  npm run shot -- pages/peek.html --script node/render/scenarios/peek-walk.mjs",
+"  npm run shot -- lib/kits/demos/peek.html --script node/render/scenarios/peek-walk.mjs",
 "",
 "Prints the atom and selector at each step. The last shot is left on the",
 "third ancestor, which is where the outline is visibly larger than the tap."
@@ -117610,7 +117619,7 @@
 "installed in the frame first confirms the click did not reach it.",
 "",
 "  npm run shot -- pages/toss-render.html \\",
-"    --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/word-select.html' \\",
+"    --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/demos/word-select.html' \\",
 "    --script node/render/scenarios/subject-action-probe.mjs"
 ],[],[]],
 
@@ -143561,7 +143570,7 @@
 "",
 "A page that takes the whole library in one file (dist/web-tools.js) does so through",
 "lib/start.js, which is run here; one that takes it in parts imports lib/entry.js.",
-"PARTS are the latter held to it so far; add one here as its start is repaired."
+"PARTS, paths from pages/, are the latter held to it so far; add one here as its start is repaired."
 ],[],[]],
 
 ["comment",[
@@ -164122,7 +164131,7 @@
 ]],
 ["node/test/word-select-touch.mjs",[
 ["header",[
-"pages/word-select.html — the gestures and the viewport lock, in real Chromium",
+"pages/demos/word-select.html — the gestures and the viewport lock, in real Chromium",
 "with a touch-enabled mobile context.",
 "",
 "  node node/test/word-select-touch.mjs",
@@ -168377,6 +168386,78 @@
 "public repos."
 ],[],[]]
 ]],
+["pages/demos/pivot-table.html",[
+["header",[
+"pivot-table.html — Interactive Excel Pivot Table Viewer in the browser.",
+"",
+"Demonstrates pure client-side cross-tabulation, multi-level hierarchy grouping",
+"with expand/collapse, subtotal and grand total rows, Excel-grade accounting",
+"number formatting ($#,##0;($#,##0);-), bi-directional data bars, and",
+"heatmaps across state budget and pension administration datasets.",
+"",
+"An .xlsx holds a pivot as a definition, a cache of records and the cells Excel",
+"last drew. kits/viewer.js draws those cells as they are; this page builds the",
+"table from records like those xlsxKit.pivotRecords recovers."
+],[],[]],
+
+["comment","Active Dataset Pill",[],[]],
+
+["comment","Measure Field & Aggregation",[],[]],
+
+["comment","Main View Area",[],[]],
+
+["comment","Tab 1: Pivot View",[],[]],
+
+["comment","Pivot Table Container",[],[]],
+
+["comment","Populated by JavaScript",[],[]],
+
+["comment","Tab 2: Raw Data View",[],[]],
+
+["comment","Populated by JavaScript",[],[]],
+
+["comment","Compute derived variance",[],[]],
+
+["comment","Track collapsed hierarchy state",[],[]],
+
+["comment","A row's name folds and unfolds it.",[],[]],
+
+["comment",[
+"Over budget is red and under it green, as in the raw table; any other",
+"figure is neither good nor bad, and takes one blue."
+],[],[]],
+
+["comment",[
+"-------------------------------------------------------------",
+"Formatters",
+"-------------------------------------------------------------",
+"`unit` is what the figure counts: 'usd', 'fte' or, for a count of records, 'count'."
+],[],[]],
+
+["comment","Column dimension values",[],[]],
+
+["comment","Row hierarchy structure: matrix[r1][r2][col] = array of values",[],[]],
+
+["comment","Distribute records into matrix",[],[]],
+
+["comment","Collect cell values for min/max scaling",[],[]],
+
+["comment","Build Pivot Table DOM",[],[]],
+
+["comment","Pre-calculate subtotal values for r1",[],[]],
+
+["comment","If collapsed: show only parent row with rolled up subtotal",[],[]],
+
+["comment","Expanded: render child rows",[],[]],
+
+["comment","Parent cell with rowspan",[],[]],
+
+["comment","Subtotal row for this primary category",[],[]],
+
+["comment","Grand Total Row",[],[]],
+
+["comment","Initialize on load",[],[]]
+]],
 ["pages/demos/prebuild-demo.html",[
 ["header","One call brings in the whole of lib/ (dist/web-tools.js) and starts Alpine.",[],[]]
 ]],
@@ -168414,6 +168495,150 @@
 ["header",[
 "?use=<branch|tag|sha> pins everything entry.js loads to a ref, including",
 "the vanilla-bundle.js demo.mount injects into each proof frame."
+],[],[]]
+]],
+["pages/demos/word-select.html",[
+["header",[
+"Word Select: a touch-first, word-level selection engine.",
+"",
+"The unit of selection is the word. There is no character-level selection and",
+"no native selection at all: `user-select: none` is set everywhere, so iOS",
+"never raises its magnifier or callout bar, and every highlight on screen is",
+"ours. What the page draws instead is a run of word spans and the gap spans",
+"between them, so a contiguous selection paints as one unbroken band with no",
+"structural artifact between words.",
+"",
+"DOM shape, per paragraph:",
+"    <span class=\"w\" data-i=\"12\">word</span><span class=\"g\"> </span><span class=\"w\" …>",
+"",
+"A gap span holds one real space, so it is a genuine wrap opportunity and the",
+"text flows exactly as unmarked prose would. A gap paints only when the words",
+"on both sides belong to the *same* range, which is what keeps two adjacent",
+"but distinct selections visibly isolated. The one thing a painted gap could",
+"have cost is a stub of highlight hanging past the end of a wrapped line;",
+"measured, it does not: a gap at a line break collapses to exactly zero width",
+"at the last word's right edge, because collapsible white space at a soft wrap",
+"opportunity is not measured, so there is no box left to fill.",
+"",
+"Model: `ranges` is a sorted list of disjoint, non-adjacent {a,b} inclusive",
+"word-index pairs. `drag` is the single in-flight range, painted tentative.",
+"Committing merges the drag range into `ranges` (touching ranges coalesce).",
+"",
+"Gestures (pointer events, one pointer at a time, extra fingers ignored):",
+"  tap on an unselected word   -> new one-word range, pins appear",
+"  tap on a selected word/pin  -> context menu, bounds untouched",
+"  hold 350ms then drag        -> new range, snapping word by word",
+"  drag a pin                  -> that range detaches and re-forms live",
+"  mouse press then move       -> drag immediately, no hold required",
+"",
+"Viewport lock: the body is a fixed app shell (no document scroll, so no",
+"pull-to-refresh and no rubber-band), the reading pane scrolls internally with",
+"`overscroll-behavior: contain` and `touch-action: pan-y`, and while a drag is",
+"live a non-passive touchmove listener calls preventDefault(), which is the",
+"one thing that reliably stops a scroll mid-gesture in both Blink and WebKit.",
+"A hold cannot have scrolled yet, so the cancel window never opens.",
+"",
+"No dependencies, no CDN, no lib chain. The page is self-contained on purpose:",
+"it has to survive being opened from a file, a data URL, or a 🥏 #gz= toss on a",
+"phone, and its whole job is precise control of inline text flow, which is not",
+"something a utility framework helps with."
+],[],[]],
+
+["comment",[
+"press duration that turns a touch into a drag",
+"px of travel that disqualifies a press from being a tap",
+"px band at the pane edges that auto-scrolls during a drag",
+"px per frame, the auto-scroll ceiling"
+],[],[]],
+
+["comment",[
+"span elements, one per word",
+"the word strings",
+"gaps[i] is the span between word i and i+1, absent across paragraphs"
+],[],[]],
+
+["comment",[
+"sorted, disjoint, non-adjacent {a,b} inclusive",
+"{anchor, focus, pin} while a gesture is live"
+],[],[]],
+
+["comment",[
+"* Insert a range and coalesce anything it touches, so `ranges` stays a set of",
+"isolated spans: two runs that meet or overlap are one run."
+],[],[]],
+
+["comment","A paragraph ends where no gap follows a word.",[],[]],
+
+["comment",[
+"0 clear, 1 committed, 2 tentative",
+"which range each word belongs to"
+],[],[]],
+
+["comment",[
+"A gap paints only when both neighbours are in the same run. That is the",
+"rule that leaves no seam inside a selection and no bridge between two."
+],[],[]],
+
+["comment",[
+"Two pins per range, and there are never many ranges, so a rebuild is",
+"cheaper than reconciling and cannot drift out of step with the model."
+],[],[]],
+
+["comment",[
+"* Read the counts off `owner`, the same array the painter uses, so the readout",
+"reports what is on screen. Summing the range lengths instead would double",
+"count wherever a drag lies over a committed range, and would drop the",
+"detached range the moment a pin was grabbed."
+],[],[]],
+
+["comment","[{mid, top, bottom, items:[{i,left,right}]}] in content coordinates",[],[]],
+
+["comment",[
+"Group by vertical centre, not by top: a selected word carries extra",
+"vertical padding, and only the centre is invariant to it."
+],[],[]],
+
+["comment",[
+"* The word a point resolves to, snapping outward: past the end of a line is",
+"that line's last word, between two words is the nearer one, off the block",
+"entirely is the nearest line. Never returns null, so a drag cannot stall."
+],[],[]],
+
+["comment",[
+"Capture keeps a drag alive when the finger leaves the pane. It throws on a",
+"pointer the browser no longer owns, which is not a reason to drop the drag."
+],[],[]],
+
+["comment","one pointer at a time, always the first",[],[]],
+
+["comment",[
+"A pin is an explicit handle, so it grabs on contact with no hold. The",
+"range detaches from the model and re-forms from the drag on release."
+],[],[]],
+
+["comment","a touch that travelled before the hold matured is a scroll",[],[]],
+
+["comment",[
+"A pin touched and released without travel is a tap on the pin, not a",
+"zero-length adjustment. The range re-commits either way; what a tap adds",
+"is the menu, so a pin offers the same actions as the run it belongs to."
+],[],[]],
+
+["comment","On the window: a press may be let go outside the text.",[],[]],
+
+["comment","a tap must land on a word, not near one",[],[]],
+
+["comment","an existing selection offers actions, unchanged",[],[]],
+
+["comment",[
+"The one intervention that reliably stops a scroll already in flight. A hold",
+"cannot have moved, so this always fires before the browser has committed."
+],[],[]],
+
+["comment",[
+"* Open above whatever was touched (the word, or the pin), falling below it when",
+"the pane's top edge is in the way. Anchoring to the touch rather than to the",
+"range start keeps the menu where the finger already is."
 ],[],[]]
 ]],
 ["pages/demos/wring-dom.html",[
@@ -175547,32 +175772,6 @@
 "is its ruled box; a stream or divider cell is the items `split` put in it."
 ],[],[]]
 ]],
-["pages/peek.html",[
-["header",[
-"peek.html — kits/peek.js, armed, over a page built to make the walk matter.",
-"",
-"Arm it, then tap anything below. Tap the same spot again to walk up the",
-"ancestor chain. The structures here are chosen to make the walk matter: each",
-"one buries the thing you would actually want several levels under whatever",
-"your finger lands on.",
-"",
-"?use=<branch|tag|sha> pins the lib chain to a ref for previewing edits."
-],[],[]],
-
-["comment","Escape and the floor end Peek too, so the button says Arm again from onOff.",[],[]],
-
-["comment","no Alpine here to say the page has started",[],[]],
-
-["comment","A table: a tap lands on a link, the row is three levels up.",[],[]],
-
-["comment","A card grid: the card is what you mean, the tap lands on a word.",[],[]],
-
-["comment","Deep nesting with no useful classes: the case where the tag path is the",[],[]],
-
-["comment","only thing that tells you where you are.",[],[]],
-
-["comment","Prose: a tap lands mid-sentence, the section is the unit.",[],[]]
-]],
 ["pages/pip-steps.html",[
 ["header",[
 "pip-steps.html: a walkthrough that stays on screen while you work somewhere else.",
@@ -175841,152 +176040,6 @@
 ],[],[]],
 
 ["comment","Over one of a field's two pills, the other is outlined too.",[],[]]
-]],
-["pages/pivot-table.html",[
-["header",[
-"pivot-table.html — Interactive Excel Pivot Table Viewer in the browser.",
-"",
-"Demonstrates pure client-side cross-tabulation, multi-level hierarchy grouping",
-"with expand/collapse, subtotal and grand total rows, Excel-grade accounting",
-"number formatting ($#,##0;($#,##0);-), bi-directional data bars, and",
-"heatmaps across state budget and pension administration datasets.",
-"",
-"An .xlsx holds a pivot as a definition, a cache of records and the cells Excel",
-"last drew. kits/viewer.js draws those cells as they are; this page builds the",
-"table from records like those xlsxKit.pivotRecords recovers."
-],[],[]],
-
-["comment","Active Dataset Pill",[],[]],
-
-["comment","Measure Field & Aggregation",[],[]],
-
-["comment","Main View Area",[],[]],
-
-["comment","Tab 1: Pivot View",[],[]],
-
-["comment","Pivot Table Container",[],[]],
-
-["comment","Populated by JavaScript",[],[]],
-
-["comment","Tab 2: Raw Data View",[],[]],
-
-["comment","Populated by JavaScript",[],[]],
-
-["comment","Compute derived variance",[],[]],
-
-["comment","Track collapsed hierarchy state",[],[]],
-
-["comment","A row's name folds and unfolds it.",[],[]],
-
-["comment",[
-"Over budget is red and under it green, as in the raw table; any other",
-"figure is neither good nor bad, and takes one blue."
-],[],[]],
-
-["comment",[
-"-------------------------------------------------------------",
-"Formatters",
-"-------------------------------------------------------------",
-"`unit` is what the figure counts: 'usd', 'fte' or, for a count of records, 'count'."
-],[],[]],
-
-["comment","Column dimension values",[],[]],
-
-["comment","Row hierarchy structure: matrix[r1][r2][col] = array of values",[],[]],
-
-["comment","Distribute records into matrix",[],[]],
-
-["comment","Collect cell values for min/max scaling",[],[]],
-
-["comment","Build Pivot Table DOM",[],[]],
-
-["comment","Pre-calculate subtotal values for r1",[],[]],
-
-["comment","If collapsed: show only parent row with rolled up subtotal",[],[]],
-
-["comment","Expanded: render child rows",[],[]],
-
-["comment","Parent cell with rowspan",[],[]],
-
-["comment","Subtotal row for this primary category",[],[]],
-
-["comment","Grand Total Row",[],[]],
-
-["comment","Initialize on load",[],[]]
-]],
-["pages/probe-snap.html",[
-["header",[
-"A SIDE TEST FOR ONE FAILURE, not a demo of the deck.",
-"",
-"md-diff's change container is a three-stop swipeDeck.core. On iOS a flick",
-"crosses the middle stop and lands on the far side, and it can also come to",
-"rest BETWEEN two stops, which `scroll-snap-type: x mandatory` is supposed to",
-"forbid. Neither reproduces headless: Playwright's touch emulation has no",
-"momentum phase, so the only instrument is a thumb.",
-"",
-"Four tracks, identical content, differing in exactly one thing each, so a",
-"swipe on each says which mechanism is responsible rather than that something",
-"is wrong. They keep the letters they were judged under. B was A without an",
-"overshoot guard that swipe-deck.js then had; the guard is gone, and B with it.",
-"",
-"  A  the height written from inside the scroll handler on every frame, which",
-"     is what the container did then.",
-"  C  the height written only once the scroll has gone quiet. Isolates the",
-"     write: `scrollHeight` is a layout-flushing read, and the value changes at",
-"     the midpoint of every flick, so the scroller's own box animates under a",
-"     finger that is still moving.",
-"  D  as shipped: all three stops the same height, so nothing about the",
-"     scroller changes during a gesture. The floor: if D sticks too, the",
-"     write is not the cause, and it is in the engine or the page around it.",
-"  E  the candidate fix, if C or D clears it: the box opens to the tallest",
-"     stop on touchdown, before momentum exists, and eases to the exact",
-"     height once the scroll is quiet. Unequal heights are kept, since they",
-"     are what the readings actually are.",
-"",
-"Each track reports where it came to REST, in slide widths. A whole number is",
-"a snap point honoured; 0.70 is the failure in the screenshot. It also reports",
-"how many stops the last gesture crossed, which is the other half of the same",
-"complaint.",
-"",
-"THE ANSWER, measured by thumb on an iPhone 2026-09-18: D, and only D. Not B,",
-"so the guard was not the cause. Not C, so deferring the write until the",
-"scroll went quiet was not enough. Not E, so one write before the drag was not",
-"enough either. Every lane that resized the scroller at any point failed, and",
-"the lane that never resized it worked.",
-"",
-"What shipped from that: md-diff's change container is sized once to its",
-"tallest reading and never resized, its height transition is gone, and",
-"swipe-deck's overshoot guard is gone with it. The invariant is held by",
-"node/render/scenarios/md-diff-one-height.mjs. This page stays as the",
-"instrument, not as an open question.",
-"",
-"Plain DOM, no Alpine. The code under test is framework-free (lib/kits) and a",
-"probe that wraps it in a component is measuring the wrapper too."
-],[],[]],
-
-["comment",[
-"Three stops of deliberately unequal height, because that difference is",
-"what turns the container's per-frame write into a real layout change."
-],[],[]],
-
-["comment",[
-"Every lane reports the same two numbers, read when the scroll goes quiet.",
-"`scrollend` where it exists, a 160ms lull where it does not, so the lane",
-"says the same thing on every engine."
-],[],[]],
-
-["comment",[
-"Lane D gives every stop the same text, so without a number a reader",
-"cannot tell a landing from an overshoot. Every lane carries it, so the",
-"lanes stay comparable."
-],[],[]],
-
-["comment",[
-"The candidate shape rather than a bare deferral: the box opens to the",
-"tallest stop BEFORE the drag, so nothing clips while the reader moves,",
-"and eases to the exact height once the scroll is quiet. One write, and",
-"it lands before momentum exists rather than in the middle of it."
-],[],[]]
 ]],
 ["pages/probe-window.html",[
 ["header",[
@@ -176683,6 +176736,80 @@
 "would climb for a toggle no finger touched. C is the CONTROL: it has to",
 "count human taps and nothing else, or the two readings blur exactly where",
 "the answer lives."
+],[],[]]
+]],
+["pages/scratch/probe-snap.html",[
+["header",[
+"A SIDE TEST FOR ONE FAILURE, not a demo of the deck.",
+"",
+"md-diff's change container is a three-stop swipeDeck.core. On iOS a flick",
+"crosses the middle stop and lands on the far side, and it can also come to",
+"rest BETWEEN two stops, which `scroll-snap-type: x mandatory` is supposed to",
+"forbid. Neither reproduces headless: Playwright's touch emulation has no",
+"momentum phase, so the only instrument is a thumb.",
+"",
+"Four tracks, identical content, differing in exactly one thing each, so a",
+"swipe on each says which mechanism is responsible rather than that something",
+"is wrong. They keep the letters they were judged under. B was A without an",
+"overshoot guard that swipe-deck.js then had; the guard is gone, and B with it.",
+"",
+"  A  the height written from inside the scroll handler on every frame, which",
+"     is what the container did then.",
+"  C  the height written only once the scroll has gone quiet. Isolates the",
+"     write: `scrollHeight` is a layout-flushing read, and the value changes at",
+"     the midpoint of every flick, so the scroller's own box animates under a",
+"     finger that is still moving.",
+"  D  as shipped: all three stops the same height, so nothing about the",
+"     scroller changes during a gesture. The floor: if D sticks too, the",
+"     write is not the cause, and it is in the engine or the page around it.",
+"  E  the candidate fix, if C or D clears it: the box opens to the tallest",
+"     stop on touchdown, before momentum exists, and eases to the exact",
+"     height once the scroll is quiet. Unequal heights are kept, since they",
+"     are what the readings actually are.",
+"",
+"Each track reports where it came to REST, in slide widths. A whole number is",
+"a snap point honoured; 0.70 is the failure in the screenshot. It also reports",
+"how many stops the last gesture crossed, which is the other half of the same",
+"complaint.",
+"",
+"THE ANSWER, measured by thumb on an iPhone 2026-09-18: D, and only D. Not B,",
+"so the guard was not the cause. Not C, so deferring the write until the",
+"scroll went quiet was not enough. Not E, so one write before the drag was not",
+"enough either. Every lane that resized the scroller at any point failed, and",
+"the lane that never resized it worked.",
+"",
+"What shipped from that: md-diff's change container is sized once to its",
+"tallest reading and never resized, its height transition is gone, and",
+"swipe-deck's overshoot guard is gone with it. The invariant is held by",
+"node/render/scenarios/md-diff-one-height.mjs. This page stays as the",
+"instrument, not as an open question.",
+"",
+"Plain DOM, no Alpine. The code under test is framework-free (lib/kits) and a",
+"probe that wraps it in a component is measuring the wrapper too."
+],[],[]],
+
+["comment",[
+"Three stops of deliberately unequal height, because that difference is",
+"what turns the container's per-frame write into a real layout change."
+],[],[]],
+
+["comment",[
+"Every lane reports the same two numbers, read when the scroll goes quiet.",
+"`scrollend` where it exists, a 160ms lull where it does not, so the lane",
+"says the same thing on every engine."
+],[],[]],
+
+["comment",[
+"Lane D gives every stop the same text, so without a number a reader",
+"cannot tell a landing from an overshoot. Every lane carries it, so the",
+"lanes stay comparable."
+],[],[]],
+
+["comment",[
+"The candidate shape rather than a bare deferral: the box opens to the",
+"tallest stop BEFORE the drag, so nothing clips while the reader moves,",
+"and eases to the exact height once the scroll is quiet. One write, and",
+"it lands before momentum exists rather than in the middle of it."
 ],[],[]]
 ]],
 ["pages/scratch/review-proto.html",[
@@ -178723,7 +178850,7 @@
 "THE HEIGHT HOLDS THROUGH THE GESTURE AND FOLLOWS THE READING ONCE THE",
 "SNAP HAS SETTLED. md-diff fixes its box at its tallest reading, since a",
 "box resized under a finger snapped between stops on iOS (swipe-deck's",
-"account, pages/probe-snap.html). Here the tallest reading can run to",
+"account, pages/scratch/probe-snap.html). Here the tallest reading can run to",
 "thousands of words and the other is a few lines, so a fixed box would",
 "leave the background in a screenful of empty outline. The box keeps",
 "its height while the track moves, and once it has been quiet for",
@@ -181505,150 +181632,6 @@
 ],[],[]],
 
 ["comment","Another surface in the same tab. The page writes its own address with replaceState, which is no event.",[],[]]
-]],
-["pages/word-select.html",[
-["header",[
-"Word Select: a touch-first, word-level selection engine.",
-"",
-"The unit of selection is the word. There is no character-level selection and",
-"no native selection at all: `user-select: none` is set everywhere, so iOS",
-"never raises its magnifier or callout bar, and every highlight on screen is",
-"ours. What the page draws instead is a run of word spans and the gap spans",
-"between them, so a contiguous selection paints as one unbroken band with no",
-"structural artifact between words.",
-"",
-"DOM shape, per paragraph:",
-"    <span class=\"w\" data-i=\"12\">word</span><span class=\"g\"> </span><span class=\"w\" …>",
-"",
-"A gap span holds one real space, so it is a genuine wrap opportunity and the",
-"text flows exactly as unmarked prose would. A gap paints only when the words",
-"on both sides belong to the *same* range, which is what keeps two adjacent",
-"but distinct selections visibly isolated. The one thing a painted gap could",
-"have cost is a stub of highlight hanging past the end of a wrapped line;",
-"measured, it does not: a gap at a line break collapses to exactly zero width",
-"at the last word's right edge, because collapsible white space at a soft wrap",
-"opportunity is not measured, so there is no box left to fill.",
-"",
-"Model: `ranges` is a sorted list of disjoint, non-adjacent {a,b} inclusive",
-"word-index pairs. `drag` is the single in-flight range, painted tentative.",
-"Committing merges the drag range into `ranges` (touching ranges coalesce).",
-"",
-"Gestures (pointer events, one pointer at a time, extra fingers ignored):",
-"  tap on an unselected word   -> new one-word range, pins appear",
-"  tap on a selected word/pin  -> context menu, bounds untouched",
-"  hold 350ms then drag        -> new range, snapping word by word",
-"  drag a pin                  -> that range detaches and re-forms live",
-"  mouse press then move       -> drag immediately, no hold required",
-"",
-"Viewport lock: the body is a fixed app shell (no document scroll, so no",
-"pull-to-refresh and no rubber-band), the reading pane scrolls internally with",
-"`overscroll-behavior: contain` and `touch-action: pan-y`, and while a drag is",
-"live a non-passive touchmove listener calls preventDefault(), which is the",
-"one thing that reliably stops a scroll mid-gesture in both Blink and WebKit.",
-"A hold cannot have scrolled yet, so the cancel window never opens.",
-"",
-"No dependencies, no CDN, no lib chain. The page is self-contained on purpose:",
-"it has to survive being opened from a file, a data URL, or a 🥏 #gz= toss on a",
-"phone, and its whole job is precise control of inline text flow, which is not",
-"something a utility framework helps with."
-],[],[]],
-
-["comment",[
-"press duration that turns a touch into a drag",
-"px of travel that disqualifies a press from being a tap",
-"px band at the pane edges that auto-scrolls during a drag",
-"px per frame, the auto-scroll ceiling"
-],[],[]],
-
-["comment",[
-"span elements, one per word",
-"the word strings",
-"gaps[i] is the span between word i and i+1, absent across paragraphs"
-],[],[]],
-
-["comment",[
-"sorted, disjoint, non-adjacent {a,b} inclusive",
-"{anchor, focus, pin} while a gesture is live"
-],[],[]],
-
-["comment",[
-"* Insert a range and coalesce anything it touches, so `ranges` stays a set of",
-"isolated spans: two runs that meet or overlap are one run."
-],[],[]],
-
-["comment","A paragraph ends where no gap follows a word.",[],[]],
-
-["comment",[
-"0 clear, 1 committed, 2 tentative",
-"which range each word belongs to"
-],[],[]],
-
-["comment",[
-"A gap paints only when both neighbours are in the same run. That is the",
-"rule that leaves no seam inside a selection and no bridge between two."
-],[],[]],
-
-["comment",[
-"Two pins per range, and there are never many ranges, so a rebuild is",
-"cheaper than reconciling and cannot drift out of step with the model."
-],[],[]],
-
-["comment",[
-"* Read the counts off `owner`, the same array the painter uses, so the readout",
-"reports what is on screen. Summing the range lengths instead would double",
-"count wherever a drag lies over a committed range, and would drop the",
-"detached range the moment a pin was grabbed."
-],[],[]],
-
-["comment","[{mid, top, bottom, items:[{i,left,right}]}] in content coordinates",[],[]],
-
-["comment",[
-"Group by vertical centre, not by top: a selected word carries extra",
-"vertical padding, and only the centre is invariant to it."
-],[],[]],
-
-["comment",[
-"* The word a point resolves to, snapping outward: past the end of a line is",
-"that line's last word, between two words is the nearer one, off the block",
-"entirely is the nearest line. Never returns null, so a drag cannot stall."
-],[],[]],
-
-["comment",[
-"Capture keeps a drag alive when the finger leaves the pane. It throws on a",
-"pointer the browser no longer owns, which is not a reason to drop the drag."
-],[],[]],
-
-["comment","one pointer at a time, always the first",[],[]],
-
-["comment",[
-"A pin is an explicit handle, so it grabs on contact with no hold. The",
-"range detaches from the model and re-forms from the drag on release."
-],[],[]],
-
-["comment","a touch that travelled before the hold matured is a scroll",[],[]],
-
-["comment",[
-"A pin touched and released without travel is a tap on the pin, not a",
-"zero-length adjustment. The range re-commits either way; what a tap adds",
-"is the menu, so a pin offers the same actions as the run it belongs to."
-],[],[]],
-
-["comment","On the window: a press may be let go outside the text.",[],[]],
-
-["comment","a tap must land on a word, not near one",[],[]],
-
-["comment","an existing selection offers actions, unchanged",[],[]],
-
-["comment",[
-"The one intervention that reliably stops a scroll already in flight. A hold",
-"cannot have moved, so this always fires before the browser has committed."
-],[],[]],
-
-["comment",[
-"* Open above whatever was touched (the word, or the pin), falling below it when",
-"the pane's top edge is in the way. Anchoring to the touch rather than to the",
-"range start keeps the menu where the finger already is."
-],[],[]]
 ]],
 ["pages/wsl-sync/fetch-data.mjs",[
 ["header",[
@@ -192136,7 +192119,7 @@
 "",
 "Rule 1 rules out a row of tiles, each a label over a big number. daisyUI ships",
 "that layout as the `stats` container and its `stat-value` figure, so the two",
-"classes are the mechanical tell. A plain `stat` is not: pages/word-select.html",
+"classes are the mechanical tell. A plain `stat` is not: pages/demos/word-select.html",
 "names a status span `stat`, which is why node/render/measure.mjs reads the same",
 "two classes and nothing else.",
 "",
