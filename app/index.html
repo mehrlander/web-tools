@@ -499,7 +499,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        class="fixed inset-0 bg-black/30 z-40 lg:hidden" x-cloak></div>
 
   <!-- The sidebar: in a repo its views, pins and recent files; in the estate the
-       Programs, the Repos index and the pages repositories promote, which the header
+       Programs, Personas, the Repos index and the pages repositories promote, which the header
        also has but may not have room to show. It hides on a desktop when there is
        nothing in it (showSidebar).
        One state, sidebarOpen, two mechanisms: below lg the panel is a fixed overlay
@@ -612,19 +612,38 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
 
-      <!-- The cabinet, a glyph a member; the icon on the right opens every persona. -->
-      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarCabinet.length" data-sidebar-personas data-at="sidebar-personas">
+      <!-- The same groups as Estate › Personas. Keep one-tap links to the
+           standing cabinet members without fetching their files at launch. -->
+      <div x-show="estateCtx && hasToken()" data-sidebar-personas data-at="sidebar-personas">
         <div class="flex items-center justify-between gap-1.5 px-2 pb-0.5">
-          <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Cabinet</span>
-          <button type="button" @click="sidebarPersonaGo('')" :class="view==='personas' && !personaName ? 'text-primary' : 'text-base-content/60'"
-                  class="inline-flex cursor-pointer gap-1 items-center text-sm hover:text-primary py-1">
-            <i aria-hidden="true" class="ph ph-users-three"></i>Personas</button>
+          <button type="button" @click="sidebarPersonaGo('')" class="text-base font-mono uppercase tracking-widest text-base-content/50 hover:text-primary">Personas</button>
+          <button type="button" @click="sidebarPersonaGo('')" data-sidebar-group=""
+                  :aria-current="view==='personas' && !personaName && !personaGroup ? 'page' : null"
+                  class="inline-flex items-center gap-1 py-1 text-sm text-base-content/60 hover:text-primary aria-[current]:text-primary">
+            <i aria-hidden="true" class="ph ph-squares-four"></i>All</button>
         </div>
-        <div class="flex flex-wrap gap-0.5">
-          <template x-for="c in sidebarCabinet" :key="c.key">
-            <button type="button" @click="sidebarPersonaGo(c.persona)" :data-sidebar-persona="c.persona" :data-title-tip="c.label" :aria-label="c.label"
-                    :aria-current="view==='personas' && personaName===c.persona ? 'page' : null"
-                    class="flex size-9 cursor-pointer items-center justify-center rounded-lg text-xl hover:bg-base-200 aria-[current]:bg-primary/10" x-text="c.emoji"></button>
+        <div class="grid grid-cols-2 gap-x-1">
+          <template x-for="g in window.MapUi?.personaGroups || []" :key="g.key">
+            <div :class="g.key==='cabinet' && 'col-span-2'">
+              <button type="button" @click="sidebarPersonaGo('', g.key)" :data-sidebar-group="g.key" :aria-label="g.label"
+                      :aria-current="view==='personas' && !personaName && personaGroup===g.key ? 'page' : null"
+                      class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm text-base-content/75 hover:bg-base-200 aria-[current]:bg-primary/10 aria-[current]:text-primary">
+                <i aria-hidden="true" class="ph text-base" :class="g.icon"></i><span x-text="g.label"></span>
+                <i x-show="g.key==='cabinet'" class="ph ph-caret-right ml-auto text-xs" aria-hidden="true"></i>
+              </button>
+              <template x-if="g.key==='cabinet' && sidebarCabinet.length">
+                <div class="mb-1 grid grid-cols-2 gap-x-1 border-b border-base-200 pb-1">
+                  <template x-for="c in sidebarCabinet" :key="c.key">
+                    <button type="button" @click="sidebarPersonaGo(c.persona)" :data-sidebar-persona="c.persona"
+                            :aria-current="view==='personas' && personaName===c.persona ? 'page' : null"
+                            class="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-left text-sm hover:bg-base-200 aria-[current]:bg-primary/10 aria-[current]:text-primary">
+                      <span aria-hidden="true" class="w-5 shrink-0 text-center text-base" x-text="c.emoji"></span>
+                      <span class="truncate" x-text="c.label"></span>
+                    </button>
+                  </template>
+                </div>
+              </template>
+            </div>
           </template>
         </div>
       </div>
@@ -638,7 +657,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <div class="flex items-center gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Repos</span>
           <div class="grow"></div>
-          <button @click="goRepos()" data-title-tip="Open the estate grid in Map › Reach"
+          <button @click="goRepos()" data-title-tip="Open the estate grid in Map › Estate › Repos"
                   class="text-base-content/30 hover:text-primary transition-colors">
             <i class="ph ph-squares-four text-base leading-none"></i></button>
         </div>
@@ -1069,17 +1088,23 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          Project view is, a masthead beside its tab row over the tab
          (lib/alpineComponents/program.js). Estate-level, its own component and
          lazy mount; the pane does not scroll, the tab under the masthead does. -->
-    <div x-show="view==='program'" data-pane="program" class="h-full overflow-hidden">
+    <div x-show="view==='program'" data-pane="program" class="flex h-full min-h-0 flex-col overflow-hidden">
+      <template x-if="view==='program' && !programName">
+        <div x-data="map({ directory: 'programs' })" class="shrink-0 px-4 pt-4 lg:px-6 lg:pt-6"></div>
+      </template>
       <template x-if="programSeen">
-        <div x-data="program()" class="h-full"></div>
+        <div x-data="program()" class="min-h-0 flex-1"></div>
       </template>
     </div>
 
     <!-- The Personas view: every persona, or one as a page
          (lib/alpineComponents/personas.js). -->
-    <div x-show="view==='personas'" data-pane="personas" class="h-full overflow-hidden">
+    <div x-show="view==='personas'" data-pane="personas" class="flex h-full min-h-0 flex-col overflow-hidden">
+      <template x-if="view==='personas' && !personaName">
+        <div x-data="map({ directory: 'personas' })" class="shrink-0 px-4 pt-4 lg:px-6 lg:pt-6"></div>
+      </template>
       <template x-if="personasSeen">
-        <div x-data="personas()" class="h-full"></div>
+        <div x-data="personas()" class="min-h-0 flex-1"></div>
       </template>
     </div>
 
@@ -3125,6 +3150,7 @@ function app(){
       open(u){
         // Old comparison and individual program links share the new route.
         if (u.tab === 'programs') return this.goProgram(u.program, '', u.area);
+        if (u.tab === 'personas') return this.routeFor('personas').open.call(this, u);
         // A restore onto Context re-reads its sub-address; onto any other tab
         // the held one stays, as the component's own state does.
         const tab = mapContextTab(u.tab || (u.node ? MAP_HOME : mapLanding()));
@@ -3153,7 +3179,7 @@ function app(){
       } },
     // Personas: one persona by its name, and its tab where that is not its first.
     { key: 'personas',
-      open(u){ if (u.persona) this.goPersona(u.persona, u.tab); else { this.personaGroup = u.group || ''; this.goPersonas(u.item); } },
+      open(u){ if (u.persona) this.goPersona(u.persona, u.tab); else { this.personaGroup = u.group || ''; this.goPersonas(u.item || ''); } },
       stamp(p){ put(p, this.personaName ? { persona: this.personaName, tab: this.personaTab } : { group: this.personaGroup, item: this.personaItem }); } },
     // The repo's Files view (alpineComponents/file-browser.js): `path` is the folder
     // the tree opens on, and `file` the open file, which routeFromUrl hands to
@@ -3870,6 +3896,7 @@ function app(){
   // names none. An unknown one is the landing tab.
   goMap(tab){
     if (tab === 'programs') return this.goProgram('');
+    if (tab === 'personas') return this.goPersonas();
     // A section that left for the Docs view (DOCS_SECTIONS) opens there.
     if (DOCS_SECTIONS.includes(docsKey(tab))) return this.goDocs(docsKey(tab));
     // The Map's Browser › Code tab is an alias of the Code view.
@@ -3908,7 +3935,7 @@ function app(){
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
   goMapTab(tab){
-    if (tab === 'programs') return this.goProgram('');
+    if (tab === 'programs' || tab === 'personas') return this.goMap(tab);
     if (DOCS_SECTIONS.includes(docsKey(tab))) return this.goDocs(docsKey(tab));
     if (!MAP_ROUTES.includes(tab) || tab === this.mapTab) return;
     this.mapTab = tab; this.syncUrl();
@@ -4348,13 +4375,17 @@ function app(){
   },
   // Every persona, with the one named picked.
   goPersonas(item){
-    if (item) this.personaItem = String(item);
+    if (item !== undefined) this.personaItem = String(item);
     this.goPersona('');
   },
   setPersonaGroup(key){ this.pickIn('personas', 'personaGroup', key || ''); },
   setPersonaItem(name){ if (name) this.pickIn('personas', 'personaItem', name); },
-  sidebarPersonaGo(name){
-    this.goPersona(name);
+  sidebarPersonaGo(name, group = ''){
+    if (name) this.goPersona(name);
+    else {
+      this.personaGroup = group;
+      this.goPersonas('');
+    }
     if (!this.wideViewport) this.sidebarOpen = false;
   },
   // The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while
@@ -5173,8 +5204,8 @@ function app(){
   // worked out once for a config, since a redraw of that list asks many times.
   get sidebarPrograms(){ return this.declaredIn('rows'); },
   get sidebarStanding(){ return this.declaredIn('standing'); },
-  // The cabinet members that have a session, for the sidebar's row of glyphs.
-  get sidebarCabinet(){ return this.sidebarStanding.filter(s => s.persona); },
+  // The cabinet members that have a session, for named sidebar shortcuts.
+  get sidebarCabinet(){ return this.sidebarStanding.filter(s => s.persona).sort((a, b) => a.label.localeCompare(b.label)); },
   declaredIn(kind){
     const P = window.Programs, s = Alpine.store('browser');
     const config = P && (this.estateConfigs?.[P.HOME] || (s.repo === P.HOME ? s.config : null));
