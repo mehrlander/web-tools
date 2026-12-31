@@ -30,6 +30,7 @@ case-study,research,,Case study,One finished episode and the lesson it left.,fil
 evaluation,research,,Evaluation,"A labeled sample or a set of graded cases, with its scores.",folder,date,body,,skills/gold-set/SKILL.md,
 session-record,records,,Session record,"What one session did, as recorded at the time.",file,date;title;session_id;covers,front-matter,,,
 report,records,,Report,"What one run, survey, search or stretch of work produced.",folder,date,body,,,
+digest,records,,Digest,"A dated summary of one source or event, written to set instructions as it comes in, with what came before and any open questions.",file,,,,,
 submission,records,,Submission,A document as it was sent to an outside reader.,file,date;title;recipient,front-matter,,,
 chron-entry,papers,,Chron entry,A dated piece kept in the running log.,file,date,body,,,
 note,papers,,Note,A dated working paper kept beside what it concerns.,file,date;purpose,front-matter,,,
