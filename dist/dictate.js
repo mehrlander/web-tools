@@ -8804,7 +8804,7 @@ return (async () => {\n\
       // One height for all three readings. On iOS a scroller resized while a\n\
       // flick runs crosses the middle stop, or rests between two of them,\n\
       // which mandatory snap should forbid (measured on the device with\n\
-      // pages/probe-snap.html). So the box is sized once to the tallest\n\
+      // pages/scratch/probe-snap.html). So the box is sized once to the tallest\n\
       // reading, and a short one carries whitespace below it.\n\
       //\n\
       // Every slide is built up front rather than lazily. Three is not a\n\
@@ -24316,7 +24316,7 @@ if (boot) {\n\
       // way: a deck of forty file cards is flicked THROUGH, and stopping at\n\
       // every one would make that crawl. A deck of three readings is stepped.\n\
       //\n\
-      // Honoured only where every slide has one height (pages/probe-snap.html):\n\
+      // Honoured only where every slide has one height (pages/scratch/probe-snap.html):\n\
       // iOS overshoots a track whose slides differ, and the caller sets that.\n\
       //\n\
       // An inline style rather than Tailwind's `snap-always`, for the reason\n\

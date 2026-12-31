@@ -34,7 +34,7 @@ page still cannot fire one on demand.
 `navigator.vibrate` is absent from WebKit and A confirms it. The estate calls it
 in three places, all guarded by `if (navigator.vibrate)`:
 [`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js),
-[`pages/word-select.html`](../pages/word-select.html), and a prototype. **Leave
+[`pages/demos/word-select.html`](../pages/demos/word-select.html), and a prototype. **Leave
 them.** They are inert on iPhone and they work on Android, so deleting them
 would cost real behavior somewhere to tidy a no-op here. Just do not count on
 them: nothing on an iPhone has ever felt them.

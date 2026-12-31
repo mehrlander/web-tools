@@ -11,7 +11,7 @@
 // reader reported exactly that.
 //
 // AND THE PROPERTY DID NOT FIX IT. Measured by hand on iOS through
-// pages/probe-snap.html: `scroll-snap-stop: always` is applied, computes as
+// pages/scratch/probe-snap.html: `scroll-snap-stop: always` is applied, computes as
 // `always`, and a flick still crossed the middle. What fixed it was giving
 // every reading one height, which md-diff-one-height.mjs asserts. The property
 // stays because it is correct where an engine honours it and free where it is

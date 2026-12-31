@@ -2,7 +2,7 @@
 // and where do the FAB's page actions come from at depth 2?
 //
 //   npm run shot -- pages/toss-render.html \
-//     --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/word-select.html' \
+//     --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/demos/word-select.html' \
 //     --script node/render/scenarios/nest-probe.mjs
 import { fabParts } from '../fab-parts.mjs';
 export default async function (page) {

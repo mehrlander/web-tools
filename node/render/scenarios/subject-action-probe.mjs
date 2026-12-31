@@ -21,7 +21,7 @@
 // installed in the frame first confirms the click did not reach it.
 //
 //   npm run shot -- pages/toss-render.html \
-//     --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/word-select.html' \
+//     --hash 'gh=mehrlander/web-tools@main:pages/toss-render.html#gh=mehrlander/web-tools@main:pages/demos/word-select.html' \
 //     --script node/render/scenarios/subject-action-probe.mjs
 export default async function (page) {
   await page.waitForTimeout(4000);

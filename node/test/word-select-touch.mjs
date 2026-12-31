@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pages/word-select.html — the gestures and the viewport lock, in real Chromium
+// pages/demos/word-select.html — the gestures and the viewport lock, in real Chromium
 // with a touch-enabled mobile context.
 //
 //   node node/test/word-select-touch.mjs
@@ -26,7 +26,7 @@ import { chromium } from 'playwright';
 import { repoRoot as root } from '../repo-root.mjs';
 import { launch as launchChromium } from '../render/chromium.mjs';
 
-const PAGE = '/pages/word-select.html';
+const PAGE = '/pages/demos/word-select.html';
 
 const server = http.createServer(async (req, res) => {
   try {

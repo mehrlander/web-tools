@@ -11,7 +11,7 @@
 // flick and could come to rest between two stops, which mandatory snapping is
 // supposed to forbid.
 //
-// pages/probe-snap.html settled it by hand on the device: of five tracks
+// pages/scratch/probe-snap.html settled it by hand on the device: of five tracks
 // differing in one thing each, the only one that snapped was the one whose
 // slides shared a height. Deferring the write, moving it before the drag, and
 // removing swipe-deck's overshoot guard each changed nothing.

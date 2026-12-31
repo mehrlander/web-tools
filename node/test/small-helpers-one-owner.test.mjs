@@ -75,7 +75,7 @@ const HELPERS = [
     others: { 'lib/gh-api.js': 'loads ahead of it', 'lib/gh-transfer.js': 'the branch crawl runs it in Node with no page',
       'lib/kits/content-index.js': 'as gh-transfer.js', 'lib/kits/repo-checks.js': 'as gh-transfer.js', 'lib/kits/recent-renders.js': 'node/walkthrough-check.mjs runs it alone',
       'lib/kits/traffic.js': 'node/render/scenarios and tests read it alone', 'lib/kits/table-stats.js': 'pages/pivot-concepts.html loads it by a script tag',
-      'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no bundle', 'pages/word-select.html': 'a page with no library',
+      'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no bundle', 'pages/demos/word-select.html': 'a page with no library',
       'lib/kits/annotate.js': 'words between the count and the noun', 'pages/cat-map.html': 'the count is spelled out',
       'lib/kits/estate-standing.js': 'draws the count and the noun apart', 'lib/alpineComponents/state-view.js': 'needs the noun alone' } },
 ];

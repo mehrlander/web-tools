@@ -3,7 +3,7 @@
 
 Rule 1 rules out a row of tiles, each a label over a big number. daisyUI ships
 that layout as the `stats` container and its `stat-value` figure, so the two
-classes are the mechanical tell. A plain `stat` is not: pages/word-select.html
+classes are the mechanical tell. A plain `stat` is not: pages/demos/word-select.html
 names a status span `stat`, which is why node/render/measure.mjs reads the same
 two classes and nothing else.
 

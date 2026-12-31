@@ -29,7 +29,7 @@ import { launch as launchChromium } from '../render/chromium.mjs';
 // real branch name is read from git, and `main` there is not the code under test.
 const REF = 'working-tree';
 const ADDR = `gh=mehrlander/web-tools@${REF}:pages/toss-render.html` +
-             `#gh=mehrlander/web-tools@${REF}:pages/word-select.html`;
+             `#gh=mehrlander/web-tools@${REF}:pages/demos/word-select.html`;
 
 const failures = [];
 const ok = (name, cond, detail = '') => {
@@ -79,7 +79,7 @@ try {
   });
   ok('the nested subject renders two frames deep', rendered.depth2 === 'Word Select', String(rendered.depth2));
   ok('the inner shell reads a real address bar, not a shim',
-     rendered.innerHash === `#gh=mehrlander/web-tools@${REF}:pages/word-select.html`, String(rendered.innerHash));
+     rendered.innerHash === `#gh=mehrlander/web-tools@${REF}:pages/demos/word-select.html`, String(rendered.innerHash));
 
   // Open the drawer with a real click, so activation and focus land where a
   // reader's would: on the shell, not in the frame that fills the viewport.
@@ -96,7 +96,7 @@ try {
     return { at: d.layerIndex, paths: d.layers.map(L => L.path) };
   });
   ok('the layer strip lists shell, inner renderer and page, aimed at the page',
-     layers.at === 2 && layers.paths.join() === 'pages/toss-render.html,pages/toss-render.html,pages/word-select.html',
+     layers.at === 2 && layers.paths.join() === 'pages/toss-render.html,pages/toss-render.html,pages/demos/word-select.html',
      JSON.stringify(layers));
   await page.locator('button[\\@click="selectLayer(i)"]').nth(1).click();
   await page.waitForTimeout(300);
