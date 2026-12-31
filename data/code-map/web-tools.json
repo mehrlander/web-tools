@@ -1533,16 +1533,16 @@
    "layer": "component",
    "family": "alpineComponents/inquiries",
    "lines": 1168,
-   "bytes": 77484,
+   "bytes": 79318,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 55447,
-     "gz": 15249
+     "raw": 55450,
+     "gz": 15248
     },
     "lib": {
-     "raw": 55447,
-     "gz": 15249
+     "raw": 55450,
+     "gz": 15248
     }
    }
   },
@@ -2415,16 +2415,16 @@
    "layer": "component",
    "family": "alpineComponents/personas",
    "lines": 326,
-   "bytes": 28139,
+   "bytes": 28679,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 20874,
-     "gz": 5878
+     "raw": 20875,
+     "gz": 5880
     },
     "lib": {
-     "raw": 20874,
-     "gz": 5878
+     "raw": 20875,
+     "gz": 5880
     }
    }
   },
@@ -3785,17 +3785,17 @@
    "path": "lib/kits/data-wireframe.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 298,
-   "bytes": 21462,
+   "lines": 452,
+   "bytes": 37496,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18650,
-     "gz": 6372
+     "raw": 32845,
+     "gz": 10683
     },
     "lib": {
-     "raw": 18650,
-     "gz": 6372
+     "raw": 32845,
+     "gz": 10683
     }
    }
   },
@@ -4395,17 +4395,17 @@
    "path": "lib/kits/fab-data.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 213,
-   "bytes": 20268,
+   "lines": 211,
+   "bytes": 19895,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 18806,
-     "gz": 4799
+     "raw": 18425,
+     "gz": 4664
     },
     "lib": {
-     "raw": 18806,
-     "gz": 4799
+     "raw": 18425,
+     "gz": 4664
     }
    }
   },
@@ -7830,17 +7830,17 @@
    "path": "lib/kits/view-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 455,
-   "bytes": 25942,
+   "lines": 456,
+   "bytes": 25989,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 15693,
-     "gz": 4894
+     "raw": 15697,
+     "gz": 4896
     },
     "lib": {
-     "raw": 15693,
-     "gz": 4894
+     "raw": 15697,
+     "gz": 4896
     }
    }
   },

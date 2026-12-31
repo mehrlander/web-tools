@@ -50078,18 +50078,25 @@
 "                            drawn on its own",
 "  data-prop=\"<key>\"         on each element that shows one value",
 "  data-prop-each            on each item of a repeated set, drawn once with its count",
-"and its model (kits/view-declarations.js) gives `slots`, one per key: { key, name?, from },",
-"a slot with no name taking its field's, and `from` holding, for each kind of item, the list of [{ in, field, note?, or?, needs? }]:",
+"and its model (kits/view-declarations.js) gives `slots`, one per key:",
+"{ key, name?, from, flair? }, a slot with no name taking its field's, and `from`",
+"holding, for each kind of item, the list of [{ in, field, note?, or?, needs? }]:",
 "`in` a declared source's path, `field` the property inside it, `or` a second choice",
 "used where the first is empty, `needs` a value of the item without which the entry",
 "is passed over. The view's `item()` returns { kind, fill, has } for the item on screen.",
 "",
-"The drawing is read off the page: elements that stand on one line there share a line",
-"here, a wide one is wider, and a gap stays a gap. A box is never narrower than its",
-"name, so on a wide page the short values are drawn wider than they are. A tap on a",
-"box opens a panel-tip naming its file and field, and rings the value on the page.",
+"`flair` says what the value's icon and tooltip are: { icon?, tip?, tap? }, `icon` what",
+"the icon stands for, `tip` where the tooltip's words come from, a list of",
+"[{ in?, field?, note? }] as in `from`, and `tap` what a tap on it does. The icon itself",
+"and the tooltip's words are read off the page.",
 "",
-"  mount(host, { win, model, item, color, show, back }) -> { draw, destroy, mark }",
+"The drawing is read off the page: elements that stand on one line there share a line",
+"here, and a value starts at the column its left edge has there. A tap on a cell opens",
+"a panel-tip naming its icon, tooltip, file and field, and rings the value on the page.",
+"`overlay` lays each value's path in its file over the page itself.",
+"",
+"  mount(host, { win, model, item, filled, drew, aside, show, back }) -> { draw, destroy, mark }",
+"  overlay(win, { model, item, filled, back }) -> close",
 "  measure(win), lines(set), slotsFor(model, item)      the parts, no drawing"
 ],[],[]],
 
@@ -50099,6 +50106,14 @@
 ],[],[]],
 
 ["comment","One color for each source of the model, in the model's order.",[],[]],
+
+["comment",[
+"The icons that belong to a value: those inside its element, else one just before it.",
+"Each with what it says when pointed at, and whether it does something when tapped.",
+"A value that is an emoji alone is its own icon."
+],[],[]],
+
+["comment","A tall block, such as a rendered document, holds controls of its own.",[],[]],
 
 ["comment",[
 "── WHAT IS ON THE PAGE ──",
@@ -50127,7 +50142,25 @@
 "the value as the page scrolls. `chip` names the property beside it and leads back."
 ],[],[]],
 
-["comment","Low on the left, clear of the launcher, or at the top where the value is there.",[],[]],
+["comment","Above the value's right end, or below it where the value stands at the top.",[],[]],
+
+["comment",[
+"── ONE VALUE, SAID ──",
+"The fill of a value on the page, one for each file, in the order of COLORS."
+],[],[]],
+
+["comment","An icon as the page draws it. One that does something when tapped has a line under it.",[],[]],
+
+["comment",[
+"A value's place in its file, in dots: `goal`, `questions[].title`, `log[-1].next`.",
+"`setPath` is the list a repeated set comes from, so each of its values needs only its end."
+],[],[]],
+
+["comment","A path in the width there is, in 12 px monospace: whole, else its last part.",[],[]],
+
+["comment","The file's place in the model's list: 0 is the one the view reads first.",[],[]],
+
+["comment","One property: what it shows now; its icon, its tooltip and what a tap does; then each file and field it is read from.",[],[]],
 
 ["comment",[
 "── THE DRAWING ──",
@@ -50141,18 +50174,43 @@
 
 ["comment","Marks: the open box's, else the one under the pointer.",[],[]],
 
-["comment","A gap is drawn where the page leaves more than a word's width of space.",[],[]],
+["comment",[
+"One grid for a region: a column line at each left edge the page has, so a value that",
+"is indented there, or that lines up under another, does so here."
+],[],[]],
+
+["comment","The edges the most values start from come first; one a few pixels off joins its neighbor.",[],[]],
+
+["comment","A value reaches the edge it reaches on the page; one with little space after it reaches the next value.",[],[]],
+
+["comment",[
+"A value's cell: its icons as the page draws them, its name unless the page shows an icon alone,",
+"and a dot for each file it reads beyond the one the view reads first."
+],[],[]],
+
+["comment","Every file the view reads, each once: the one the values come from, those a dot stands for, then the rest.",[],[]],
+
+["comment","Too many names for the width: the columns shrink and the longest names are cut.",[],[]],
 
 ["comment","Back from the page: the tip opens once the sidebar has slid in.",[],[]],
-
-["comment","One property: what it shows now, then each file and field it is read from.",[],[]],
 
 ["comment","The pointer on the page marks the box of the value under it.",[],[]],
 
 ["comment",[
 "The page changes under an open tab: a card swiped to, a tab picked, a file drawn.",
 "Drawn once as the change lands and once when a card has slid into place."
-],[],[]]
+],[],[]],
+
+["comment",[
+"── THE NAMES ON THE PAGE ──",
+"Each value's place in its file, laid over the value. An icon that stands alone stays in",
+"view with a line round it. A tap says what the value is, a drag or a wheel scrolls the",
+"page beneath, and a tap anywhere else, Escape or the chip takes the names away."
+],[],[]],
+
+["comment","The picked row's values, and those only other rows have.",[],[]],
+
+["comment","The value of a set that carries the list's own name: the first with room for it, else the widest.",[],[]]
 ]],
 ["lib/kits/dated-store.js",[
 ["header",[
@@ -97006,7 +97064,8 @@
 "",
 "`slots` says which property fills each place on the page, so the Data tab can",
 "draw the page with the properties' names in place of their values",
-"(kits/data-wireframe.js, which gives a slot's form and the page's marks).",
+"(kits/data-wireframe.js, which gives a slot's form and the page's marks),",
+"and what each value's icon and tooltip are.",
 "",
 "A view whose tabs live in files of their own declares its model in parts:",
 "each file declares the same id with `part: true` and its own `tabs`, and a",
@@ -125124,6 +125183,10 @@
 ],[],[]],
 
 ["comment","A card another component draws carries its marks there.",[],[]],
+
+["comment","The flair: a tooltip or a tap on the marked element itself is in the model, and a tooltip's words have a source.",[],[]],
+
+["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]],
 
 ["comment","own way: the drawing is read from where each element stands, so each needs its own box",[],[]]
 ]],
