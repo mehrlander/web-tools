@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/mehrlander/web-tools/main/docs/front-matter.schema.json",
+  "title": "Document front matter",
+  "description": "The fields a classed document states at its top and how to fill each. docs/document-classes.csv says which of them each class asks for. A class may use a field this schema does not list.",
+  "type": "object",
+  "required": [
+    "class"
+  ],
+  "properties": {
+    "class": {
+      "type": "string",
+      "pattern": "^[a-z]+(-[a-z]+)*$",
+      "description": "The document's class, as docs/document-classes.csv names it."
+    },
+    "summary": {
+      "$ref": "authored-text.schema.json#/$defs/document-summary"
+    },
+    "checked": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "The date someone last compared the document with its sources. Change it only after doing so."
+    }
+  }
+}
