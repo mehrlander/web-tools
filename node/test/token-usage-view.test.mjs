@@ -330,6 +330,19 @@ test('the first read reports in the line the count then takes', () => {
   [data.done, data.of] = was;
 });
 
+test('a period that spans a reset says how many weekly limits it drew on', async () => {
+  const was = [data.limit, data.days, data.unit];
+  data.days = 7; data.unit = 'week';
+  const at = (d, percent) => ({ at: new Date(data.r.now - d * 864e5).toISOString(), percent });
+  const count = (...readings) => { data.limit = { ...was[0], readings }; return data.limits(); };
+  assert.equal(count(at(9, 80), at(6, 41), at(5, 63), at(4, 3), at(3, 63), at(2, 0), at(1, 90)), 3, 'a fall from before the period is not known to be in it');
+  assert.equal(count(at(9, 10), at(1, 30)), 1);
+  assert.equal(count(at(3, 60), at(1, 0)), 0, 'readings that begin inside the period cannot say');
+  count(at(9, 10), at(3, 60), at(1, 0));
+  assert.match(data.cardHtml('*'), /of 2 weekly limits/);
+  [data.limit, data.days, data.unit] = was; await settle();
+});
+
 test('the period narrows every figure', async () => {
   const total = data.r.spend.total;
   await press('[data-at="usage-days-7"]');
