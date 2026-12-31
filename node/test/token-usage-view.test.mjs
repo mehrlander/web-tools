@@ -229,11 +229,15 @@ test('what arrives later has its room: the reading line holds the progress and t
 
 test('Spend: one bar of four named parts, then a one-line row per session with its own split', () => {
   const pane = $('[data-at="usage-spend"]');
-  const legend = [...pane.querySelectorAll('span[data-usage-part]')].filter((x) => x.textContent.trim());
-  assert.deepEqual(legend.map(text), ['Reads $7.10 17%', 'Re-loads $13.28 33%', 'Cache writes $14.80 36%', 'Output $5.42 13%']);
-  assert.deepEqual(legend.map((x) => x.querySelector('[data-title-tip]').getAttribute('data-title-tip').split(':')[0]),
+  const legend = [...pane.querySelectorAll('span[data-usage-part]')].filter((x) => x.querySelector('[data-title-tip]') && !x.closest('[data-usage-session]'));
+  assert.deepEqual(legend.map((x) => text(x.querySelector('[data-title-tip]'))), ['Reads', 'Re-loads', 'Writes', 'Output']);
+  assert.ok(legend.every((x) => x.lastElementChild.style.display === 'none'), 'a figure on the bar is not said again');
+  assert.deepEqual(legend.map((x) => x.querySelector('[data-title-tip]').getAttribute('data-title-tip').split(/:| · /)[0]),
     ['Context reads', 'Re-loads', 'Other cache writes', 'What the model wrote'], 'and its tip says the rest');
-  assert.match(text(pane), /at API prices \$40\.60/);
+  assert.match(legend[0].querySelector('[data-title-tip]').getAttribute('data-title-tip'), / · \$7\.10 · 17%$/, 'the exact figure and the share among it');
+  assert.deepEqual([...pane.querySelector('[role="img"]').children].map(text), ['$7.10', '$13.28', '$14.80', '$5.42'], 'the bar carries the figures');
+  assert.deepEqual([data.brief(14961), data.brief(5481), data.brief(999.6), data.brief(941.2)], ['$15k', '$5.5k', '$1k', '$941']);
+  assert.match(text(pane), /\$40\.60/);
   const total = widths(pane.querySelector('[role="img"]'));
   assert.equal(total.length, 4);
   assert.ok(Math.abs(total.reduce((a, b) => a + b, 0) - 100) < 0.05, 'the four parts fill the bar');
@@ -259,7 +263,7 @@ test('Spend: one bar of four named parts, then a one-line row per session with i
   // at $8; the other 650k of writes at $8; 65k of output at $20. Four prompts,
   // one of which drew no call.
   assert.equal(rows[1].querySelector('[data-usage-part]').parentElement.getAttribute('data-title-tip'),
-    'Reads $2.60 · Re-loads $2.00 · Cache writes $5.20 · Output $1.30 · 3 prompts · 1 re-load', 'the short bar gives its four parts, and the counts, in its tip');
+    'Reads $2.60 · Re-loads $2.00 · Writes $5.20 · Output $1.30 · 3 prompts · 1 re-load', 'the short bar gives its four parts, and the counts, in its tip');
   assert.equal(rows[0].querySelector('a[data-usage-out]').getAttribute('href'), '?view=sessions&item=bbbb0002&itemtab=cost');
   assert.match(text(pane), /No price: claude-haiku-4-5 \(1 session\)/);
   assert.match(pane.querySelector('[data-usage-part="read"]').className, /bg-\[#2a78d6\]/, 'the chart\'s blue');
@@ -270,7 +274,7 @@ test('a part of the spend and the bars in its tone are one thing: pointing at on
   const pane = $('[data-at="usage-spend"]'), root = pane.querySelector(':scope > div');
   const of = (key) => [...pane.querySelectorAll(`[data-usage-part="${key}"]`)];
   const faded = (key) => of(key).filter((x) => x.classList.contains('opacity-25')).length;
-  const entry = (key) => of(key).find((x) => x.textContent.trim());
+  const entry = (key) => of(key).find((x) => x.querySelector('[data-title-tip]'));
   assert.equal(of('reload').length, 6, 'its legend entry, its segment of the total and one in each of four rows');
   over(entry('reload').querySelector('span'));
   assert.deepEqual(['read', 'reload', 'write', 'output'].map(faded), [6, 0, 6, 6], 'from the legend: every other part fades, legend and bars');
