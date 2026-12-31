@@ -209,6 +209,9 @@ test('?view=program opens a program, and its first tab stays out of the address'
   s.goProgramTab('areas');
   p = s.deepLinkParams(new URLSearchParams());
   assert.equal(p.has('tab'), false, 'Areas is the first tab, so a bare address means it');
+  s.goProgramTab('changes');
+  s.goProgramTab('talk');
+  assert.equal(s.programTab, '', 'the retired Talk tab opens Plots, where its messages are');
   s.goProgramTab('bogus');
   assert.equal(s.programTab, '', 'a tab the view does not draw is ignored');
   s.goProgram('content', 'nowhere');

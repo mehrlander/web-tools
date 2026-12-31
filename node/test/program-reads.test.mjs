@@ -133,17 +133,17 @@ test('the changes run newest first over every watched path, and a commit to two 
   await until(() => /First.*Second.*Third.*Both/s.test(sees('[data-program-commits]')), 'the rows in that order');
 });
 
-test('a note written anywhere on the page reaches the Talk tab, on the reader\'s own day', async () => {
-  await open({ tab: 'talk' });
+test('a note written anywhere on the page reaches the messages under the plots, on the reader\'s own day', async () => {
+  await open({ tab: 'areas' });
   await until(() => page.el.querySelectorAll('[data-talk-thread]').length === 1, 'the thread');
-  assert.match(sees(), /owner 2026-12-23/, '03:00 UTC is the evening before in Los Angeles');
+  assert.match(sees(), /owner Wed, Dec 23/, '03:00 UTC is the evening before in Los Angeles');
   const N = window.Notes;
   await N.append(new window.GH({ token: 't', repo: HOME, ref: 'main' }), N.make({ author: 'owner', about: AT + 'programs/one/README.md', text: 'From the floor panel' }));
   await until(() => /From the floor panel/.test(sees()), 'the new note');
 });
 
 test('a note that could not be saved stays in the box, with the reason', async () => {
-  await open({ tab: 'talk' });
+  await open({ tab: 'areas' });
   for (const [status, why] of [[403, /403/], [0, /Failed to fetch|did not answer/]]) {
     page.data.openCompose('new');
     page.data.compose.text = 'My words';

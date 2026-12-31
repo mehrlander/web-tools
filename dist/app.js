@@ -38701,13 +38701,8 @@ document.addEventListener('alpine:init', function() {\n\
         return window.__job('Personas: a memory', { cause: 'tap' }, async () => {\n\
           try {\n\
             const { text } = await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path);\n\
-            const memory = JSON.parse(text), day = (d) => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
-            el.innerHTML = [['insights', 'Insights', 'ph-sparkle'], ['owner', 'The owner', 'ph-user'], ['mistakes', 'Mistakes to avoid', 'ph-warning']]\n\
-              .filter(([k]) => memory[k]?.length).map(([k, title, icon]) => `<section class=\"pt-3\" data-memory-list=\"${k}\">\n\
-                <h2 class=\"flex items-center gap-2 pb-1 text-sm font-medium text-base-content/60\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i>${title}</h2>\n\
-                <ul class=\"divide-y divide-base-200\" data-pattern=\"list\">${memory[k].map(e => `<li class=\"py-2.5 text-base\" data-part=\"item\" data-memory-entry=\"${esc(e.id)}\" data-prop-each=\"memory\"><span data-prop=\"memory-text\">${window.markdownHtml.line(e.text)}</span>\n\
-                  <span class=\"whitespace-nowrap text-sm text-base-content/50\" data-prop=\"memory-seen\" data-title-tip=\"${esc((e.seen || []).join(', '))}\">${esc((e.seen || []).map(day).join(', '))}</span></li>`).join('')}</ul></section>`).join('')\n\
-              || '<p class=\"pt-3 text-base text-base-content/60\">No entries yet.</p>';\n\
+            if (!window.MemoryList) await window.gh.load('kits/memory-list.js', { retry: true });\n\
+            el.innerHTML = window.MemoryList.html(JSON.parse(text));\n\
           } catch (e) {\n\
             el.innerHTML = `<p class=\"pt-3 text-base text-error\">${esc('Could not load it: ' + window.GH.why(e))}</p>`;\n\
           }\n\
@@ -41874,7 +41869,8 @@ const PROGRAM_PARTS = {\n\
   areas: { path: 'kits/program-plots.js', ns: 'ProgramPlots', what: 'The plots', needs: ['measures'], rests: ['tilesOff'] },\n\
   rail: { path: 'kits/program-rail.js', ns: 'ProgramRail', what: 'The side panel', needs: ['areas'] },\n\
   measures: { path: 'kits/program-measures.js', ns: 'ProgramMeasures', what: 'The measures' },\n\
-  talk: { path: 'kits/program-talk.js', ns: 'ProgramTalk', what: 'The talk' },\n\
+  talk: { path: 'kits/program-talk.js', ns: 'ProgramTalk', what: 'The messages' },\n\
+  memory: { path: 'kits/program-memory.js', ns: 'ProgramMemory', what: 'The memory' },\n\
   progress: { path: 'kits/program-progress.js', ns: 'ProgramProgress', what: 'The progress digests' },\n\
   search: { path: 'kits/program-search.js', ns: 'ProgramSearch', what: 'The session search', doors: ['sfRun'], rests: ['sfClear'] },\n\
   list: { path: 'kits/program-list.js', ns: 'ProgramList', what: 'The list of programs', needs: ['measures'] },\n\
@@ -42034,6 +42030,7 @@ document.addEventListener('alpine:init', function() {\n\
     };\n\
     const stores = () => ({\n\
       charters: {}, briefs: {},\n\
+      memories: {},\n\
       commits: {}, activity: {},\n\
       measureData: {},\n\
       registries: {},\n\
@@ -42200,8 +42197,8 @@ document.addEventListener('alpine:init', function() {\n\
                   <a :href=\"inquiriesUrl(p)\" @click=\"LinkRoute.follow($event)\" class=\"self-start inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\" data-program-inquiries-link>\n\
                     <span x-text=\"'All ' + p.label + ' inquiries'\"></span><i class=\"ph ph-arrow-right\"></i></a>\n\
                 </section>\n\
+                ${TAB_SEAT('memory')}\n\
                 ${TAB_SEAT('progress')}\n\
-                ${TAB_SEAT('talk')}\n\
               </div>\n\
             </div>\n\
           </template>\n\
@@ -42335,6 +42332,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -42435,6 +42439,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (tab in PROGRAM_PARTS) this.openPart(tab);\n\
         if (this.searchable(p)) this.openPart('search');\n\
         if (tab === 'areas' && this.railOn) this.openPart('rail');\n\
+        if (tab === 'areas' && this.hasToken()) this.openPart('talk');\n\
       },\n\
 \n\
  \n\
@@ -42447,7 +42452,7 @@ document.addEventListener('alpine:init', function() {\n\
           p.measures.length && { k: 'measures', n: 'Measures', i: 'ph-chart-bar' },\n\
           { k: 'changes', n: 'Changes', i: 'ph-git-commit' },\n\
           this.hasToken() && { k: 'tasks', n: 'Inquiries', i: 'ph-compass' },\n\
-          this.hasToken() && p.charter && { k: 'talk', n: 'Talk', i: 'ph-chats-circle' },\n\
+          this.hasToken() && p.memory && { k: 'memory', n: 'Memory', i: 'ph-brain' },\n\
           this.hasToken() && p.repo === HOME && { k: 'progress', n: 'Progress', i: 'ph-calendar-check' },\n\
         ].filter(Boolean);\n\
       },\n\
@@ -42464,7 +42469,6 @@ document.addEventListener('alpine:init', function() {\n\
       tabCount(p, k){\n\
         if (k === 'tasks') return this.tasksOf(p) ? window.GH.atLeast(this.tasksOf(p), this.inquiries().unread) : 0;\n\
         if (k === 'changes') return this.railState(p) === 'ok' ? this.railAll(p).count : 0;\n\
-        if (k === 'talk') return this.hasToken() && p.charter && this.notesOf(p).state === 'ok' ? this.notesOf(p).rows.length : 0;\n\
         return 0;\n\
       },\n\
 \n\
@@ -42757,7 +42761,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       notesOf(p){\n\
         const n = this.logs.notes;\n\
-        if (n?.state !== 'ok') return { state: n?.state || 'loading', err: n?.err, rows: [], runs: [] };\n\
+        if (n?.state !== 'ok') return { state: n?.state || 'loading', err: n?.err, all: [], rows: [], runs: [] };\n\
         return memoPanel(n.all, 'talk|' + p.key + '|' + (p.charters || []).join(), all => this.shapeNotes(p, all));\n\
       },\n\
       loadNotes(p){\n\
@@ -42782,9 +42786,10 @@ document.addEventListener('alpine:init', function() {\n\
         return [this.charterAbout(p), ...(p.charters || [])].includes(base) ? base : '';\n\
       },\n\
  \n\
-\n\
-\n\
  \n\
+\n\
+\n\
+\n\
       shapeNotes(p, all){\n\
         const row = n => ({ id: n.id || n.at, at: String(n.at || ''), author: String(n.author || ''), text: String(n.text || ''),\n\
                             day: isNaN(Date.parse(n.at)) ? '' : dayKey(n.at) });\n\
@@ -42792,9 +42797,11 @@ document.addEventListener('alpine:init', function() {\n\
         const threads = window.Notes.threads(all, about => this.charterOfNote(p, about)).map(n => {\n\
           const replies = flat(n.replies, 1);\n\
           return { ...row(n), fragment: n.about.slice(this.charterOfNote(p, n.about).length + 1), run: isRunNote(n), replies, count: replies.length,\n\
+                   newest: replies.length ? [replies.reduce((a, b) => b.at > a.at ? b : a)] : [],\n\
                    last: [String(n.at || ''), ...replies.map(r => r.at)].sort().pop() };\n\
         });\n\
-        return { state: 'ok', rows: threads.filter(t => !t.run).sort((x, y) => y.last.localeCompare(x.last)), runs: threads.filter(t => t.run) };\n\
+        threads.sort((x, y) => y.last.localeCompare(x.last));\n\
+        return { state: 'ok', all: threads, rows: threads.filter(t => !t.run), runs: threads.filter(t => t.run) };\n\
       },\n\
 \n\
  \n\
@@ -98770,6 +98777,8 @@ window.ProgramMeasures = {\n\
  \n\
  \n\
             session: typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session) ? p.session : '',\n\
+ \n\
+            memory: list(p.context).find(c => /^[^:]+:.+\\/memory\\.json$/.test(c)) || '',\n\
             emoji: typeof p.emoji === 'string' ? p.emoji : '', ...heldBy(p) })));\n\
     },\n\
  \n\
@@ -118290,11 +118299,13 @@ const __LATER = new Set([
   "lib/kits/md-history.js",
   "lib/kits/md-surface.js",
   "lib/kits/md-track.js",
+  "lib/kits/memory-list.js",
   "lib/kits/page-report.js",
   "lib/kits/page-storage.js",
   "lib/kits/peek.js",
   "lib/kits/probe.js",
   "lib/kits/program-decks.js",
+  "lib/kits/program-memory.js",
   "lib/kits/program-plots.js",
   "lib/kits/program-progress.js",
   "lib/kits/program-rail.js",

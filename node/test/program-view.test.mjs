@@ -322,11 +322,11 @@ test('the hub is read at the selected revision, and the page opens on its masthe
   assert.equal(page.querySelector('[data-program-scope]'), null, 'the scope is the Map list\'s, not repeated over the tiles');
   assert.doesNotMatch(page.querySelector('[data-program-body]').textContent, /replies and render links/);
   assert.deepEqual([...page.querySelectorAll('[data-program-tab]')].map(b => b.dataset.programTab),
-    ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress']);
+    ['areas', 'measures', 'changes', 'tasks', 'progress']);
   assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Plots');
   assert.match(page.querySelector('[data-program-tab="areas"]').textContent, /Plots/, 'the first tab is labelled Plots');
   assert.ok(shown('[data-program-areas]'));
-  for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-talk]'])
+  for (const sel of ['[data-program-commits]', '[data-program-tasks]'])
     assert.equal(shown(sel), false, sel + ' waits for its tab');
   assert.equal(page.querySelector('[data-program-measures]'), null, 'the measures mount with their tab');
 
@@ -906,7 +906,7 @@ test('Programs joins commits read under several sets of paths by sha, by local d
   assert.deepEqual([none.days.length, none.count], [0, 0]);
 });
 
-test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open inquiries and the notes', async () => {
+test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, and the open inquiries', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   for (let i = 0; i < 30 && Object.values(data.registries).some(r => r.state === 'loading'); i++) await tick();
   await frame();
@@ -926,13 +926,13 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(rail.querySelector('section'), null, 'which draws nothing in it');
   await openProgramParts(data, 'rail'); await frame();
 
-  // Three sections, each named by the tab it shortens, which its name opens.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'talk']);
+  // Two sections, each named by the tab it shortens, which its name opens.
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks']);
   rail.querySelector('[data-rail-tab="tasks"]').click(); await frame();
   assert.equal(window.__app.programTab, 'tasks');
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the inquiries and talk leave');
-  assert.ok(['[data-rail-tasks]', '[data-rail-talk]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
+  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the inquiries leave');
+  assert.ok(rail.querySelector('[data-rail-tasks]').classList.contains('max-h-[32%]'));
 
   // The commits: both reads joined over the heat grids' four weeks, a day a
   // heading in the label tier, newest first.
@@ -979,11 +979,9 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(data.commitsOf(p).rows[0].repo, hub, 'a commit row keeps the repository it was read from');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
-  // The open inquiries (closed and seed excluded), and the talk threads on the charter, as their tabs list them.
+  // The open inquiries (closed and seed excluded) as their tab lists them.
   assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open A', 'open Draft the page']);
   assert.deepEqual([...rail.querySelectorAll('[data-rail-task] i')].map(i => i.style.display), ['none', 'none'], 'no mark on open inquiries');
-  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
-  assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
   assert.deepEqual(unexpected(), []);
 });
 
@@ -1020,7 +1018,6 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   assert.ok([...rail.querySelectorAll('[data-rail-commit]')].every(r => r.dataset.areas.split('|').includes('Forms')));
   assert.equal(rail.querySelector('[data-rail-head] .tabular-nums').textContent, String(forms3.count));
   assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the inquiries name no file, so they stay whole');
-  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'and so do the talk threads');
 
   rail.querySelector('[data-rail-clear]').click(); await frame();
   assert.deepEqual(picks.at(-1), '', 'the chip\'s cross clears it');
@@ -1091,7 +1088,7 @@ test('a picked area rides the address on the Areas tab: a link reopens it, Back 
   assert.equal(shell.deepLinkParams(new URLSearchParams(location.search)).has('area'), false, 'and rides no other view');
 });
 
-test('each tab carries its count as a badge, and the tabs hold the changes, tasks, talk and measures', async () => {
+test('each tab carries its count as a badge, and the tabs hold the changes, tasks and measures', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   assert.equal(page.querySelector('[data-program-marks], [data-program-mark]'), null, 'no row of counts apart from the tabs');
   const badges = Object.fromEntries([...page.querySelectorAll('[data-program-tab]')].map(b => {
@@ -1100,7 +1097,6 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   }));
   assert.equal(badges.tasks, '2', 'the open inquiries');
   assert.equal(badges.changes, '4', 'the commits of the last four weeks, each once');
-  assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
   assert.equal(badges.measures, null);
   assert.equal(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, data.railTip(p),
@@ -1141,21 +1137,30 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'),
     'https://mehrlander.github.io/web-tools/app/?use=codex/program-preview&view=inquiries&program=surfacing', 'in the version this page runs at');
 
-  page.querySelector('[data-program-tab="talk"]').click(); await frame();
-  assert.ok(shown('[data-program-talk]'));
+  page.querySelector('[data-program-tab="areas"]').click(); await frame();
+  assert.ok(shown('[data-program-talk]'), 'the messages stand under the plots');
+  assert.deepEqual([...page.querySelectorAll('[data-program-talk] [data-part="item"]')].map(t => t.dataset.id).sort(),
+    [...data.notesOf(p).rows, ...data.notesOf(p).runs].map(t => t.id).sort(), 'talk and run notes in one list');
+  const lasts = data.notesOf(p).all.map(t => t.last);
+  assert.deepEqual([...lasts], [...lasts].sort().reverse(), 'the latest activity first');
+  page.querySelector('[data-talk-sub="rows"]').click(); await frame();
+  assert.equal(page.querySelector('[data-talk-run]'), null, 'Talk leaves the run notes out');
+  assert.equal(page.querySelectorAll('[data-talk-thread] [data-talk-reply]').length, 1, 'a thread opens on its newest reply alone');
+  assert.match(page.querySelector('[data-talk-earlier]').textContent, /1 earlier reply/);
+  page.querySelector('[data-talk-thread] [data-talk-open]').click(); await frame();
   const threads = [...page.querySelectorAll('[data-talk-thread]')];
   assert.deepEqual(threads.map(t => t.dataset.id), ['n1', 'n2'],
     'threads on the charter and its sections, the latest activity first; not other files, replies or run notes');
   assert.deepEqual([...threads[0].querySelectorAll('[data-talk-reply]')].map(r => [...r.querySelectorAll('span, p')].map(e => e.textContent).join(' ')),
-    ['owner 2026-11-04 A reply', 'invited:claude:x 2026-11-04 A reply to the reply'], 'replies nested, in order');
+    ['owner Wed, Nov 4 A reply', 'invited:claude:x Wed, Nov 4 A reply to the reply'], 'replies nested, in order');
   assert.ok(threads[0].querySelectorAll('[data-talk-reply] i')[1].classList.contains('ph-envelope-open'), 'an invited voice is marked');
   assert.ok(threads[0].querySelectorAll('[data-talk-reply] i')[0].classList.contains('ph-user-circle'), 'the owner is marked');
   assert.ok(threads[1].querySelector('i').classList.contains('ph-robot'), 'and a session');
   assert.equal(threads[1].querySelector('[data-talk-section]').textContent, '§ Measures', 'a section by its charter heading');
-  page.querySelector('[data-talk-sub="log"]').click(); await frame();
+  page.querySelector('[data-talk-sub="runs"]').click(); await frame();
   assert.deepEqual([...page.querySelectorAll('[data-talk-run]')].map(r => r.querySelector('p').textContent),
-    ['Run of 2026-11-07: nothing moved.', 'The report showed two commits.'], 'run notes, by kind or by opening, under Log');
-  page.querySelector('[data-talk-sub="talk"]').click(); await frame();
+    ['Run of 2026-11-07: nothing moved.', 'The report showed two commits.'], 'run notes, by kind or by opening, under Runs');
+  page.querySelector('[data-talk-sub="all"]').click(); await frame();
 
   page.querySelector('[data-program-tab="measures"]').click(); await frame();
   for (let i = 0; i < 20 && data.measureState(p.measures[0]) === 'loading'; i++) await tick();
@@ -1227,8 +1232,7 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     await data.loadCommits(p);
     assert.equal(data.commitsOf(p).state, 'ok');
     assert.ok(asked.slice(from).every(q => !q.token), 'and reads the changes again unauthenticated');
-    assert.equal(data.tabs(p).some(t => t.k === 'talk'), false, 'signed out, no Talk tab');
-    assert.equal(data.tabCount(p, 'talk'), 0, 'nor a count of threads');
+    assert.equal(data.notesOf(p).all.length, 0, 'signed out, no messages');
     const big = { ...p, key: 'x:big', watches: Array.from({ length: 12 }, (_, i) => ({ repo: p.repo, path: 'docs/f' + i + '.md' })) };
     await data.loadCommits(big);
     assert.equal(data.commitsOf(big).read, 8, 'signed out, the first eight watched paths');
@@ -1292,10 +1296,12 @@ test('Progress shows this program\'s items in the latest day\'s digest by kind, 
 
 test('Talk posts a topic and a reply through the notes kit, and a write race keeps the other writer\'s note', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
-  window.__app.programTab = 'talk'; await frame();
+  window.__app.programTab = ''; await frame();
   page.querySelector('[data-talk-new]').click(); await frame();
   const form = page.querySelector('[data-talk-compose="new"]');
   assert.ok(form, 'New topic opens a composer');
+  assert.equal(data.composing({ key: 'another' }, 'new'), false, 'on this program alone');
+  data.showTalk('runs');
   assert.deepEqual([...form.querySelectorAll('option')].map(o => o.value), ['', 'plots', 'measures'], 'the whole charter, or a section of it');
   data.compose.text = 'Should this charter count page load?'; data.compose.section = 'measures';
   // Another writer appends after this one reads and before it writes.
@@ -1307,11 +1313,16 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   assert.ok(mine, 'and the post lands after a retry');
   assert.deepEqual([mine.author, mine.about], ['mehrlander', charterAbout + '#measures'], 'signed by the login, about the section');
   assert.equal(data.compose.open, '', 'the composer closes');
+  assert.equal(data.talkSub, 'all', 'and the new topic is in view, though Runs was picked');
   assert.equal(page.querySelector('[data-talk-thread]').dataset.id, mine.id, 'the new topic leads');
 
   page.querySelector('[data-talk-thread] [data-talk-reply-open]').click(); await frame();
   data.compose.text = 'A first answer.';
-  await data.post(p); await frame();
+  const sending = data.post(p);
+  data.openCompose('new'); data.compose.text = 'Next thought';
+  await sending; await frame();
+  assert.equal(data.compose.text, 'Next thought', 'a draft begun while a post is on its way stays');
+  data.openCompose('new');
   const reply = store.text.trim().split('\n').map(l => JSON.parse(l)).find(n => n.text === 'A first answer.');
   assert.equal(reply.about, 'note:' + mine.id);
 

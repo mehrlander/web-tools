@@ -67323,6 +67323,28 @@ window.FabTraffic = {\n\
   window.mdVariants = { plan, compose, unstaged, render, index, kind, HOME, LAB, _flat: flat };\n\
 })();\n\
 ",
+  "lib/kits/memory-list.js": "\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+(() => {\n\
+  const LISTS = [['insights', 'Insights', 'ph-sparkle'], ['owner', 'The owner', 'ph-user'], ['mistakes', 'Mistakes to avoid', 'ph-warning']];\n\
+  const day = (d) => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
+  window.MemoryList = {\n\
+    count: (memory) => LISTS.reduce((n, [k]) => n + (memory?.[k]?.length || 0), 0),\n\
+    html: (memory) => { const esc = window.esc; return LISTS.filter(([k]) => memory?.[k]?.length).map(([k, title, icon]) => `<section class=\"pt-3\" data-memory-list=\"${k}\">\n\
+                <h2 class=\"flex items-center gap-2 pb-1 text-sm font-medium text-base-content/60\"><i class=\"ph ${icon} text-base\" aria-hidden=\"true\"></i>${title}</h2>\n\
+                <ul class=\"divide-y divide-base-200\" data-pattern=\"list\">${memory[k].map(e => `<li class=\"py-2.5 text-base\" data-part=\"item\" data-memory-entry=\"${esc(e.id)}\" data-prop-each=\"memory\"><span data-prop=\"memory-text\">${window.markdownHtml.line(e.text)}</span>\n\
+                  <span class=\"whitespace-nowrap text-sm text-base-content/50\" data-prop=\"memory-seen\" data-title-tip=\"${esc((e.seen || []).join(', '))}\">${esc((e.seen || []).map(day).join(', '))}</span></li>`).join('')}</ul></section>`).join('')\n\
+      || '<p class=\"pt-3 text-base text-base-content/60\">No entries yet.</p>'; },\n\
+  };\n\
+})();\n\
+",
   "lib/kits/messaging.js": "\n\
 \n\
  \n\
@@ -75517,6 +75539,37 @@ window.ProgramMeasures = {\n\
   },\n\
 };\n\
 ",
+  "lib/kits/program-memory.js": " \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+window.ProgramMemory = {\n\
+  seats: () => ({\n\
+    memory: `\n\
+                <section x-show=\"tabOf(p) === 'memory' && hasToken()\" x-effect=\"visible && tabOf(p) === 'memory' && loadMemory(p)\" role=\"tabpanel\" class=\"min-w-0 pb-8\" data-program-memory>\n\
+                  <p x-show=\"memoryOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
+                  <p x-show=\"memoryOf(p).state === 'none'\" data-shown=\"empty\" class=\"text-base text-base-content/50\">No entries yet.</p>\n\
+                  <p x-show=\"memoryOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"memoryOf(p).err\"></p>\n\
+                  <div x-show=\"memoryOf(p).state === 'ok'\" class=\"-mt-3\" x-html=\"memoryOf(p).html || ''\"></div>\n\
+                </section>`,\n\
+  }),\n\
+  members({ keep }) {\n\
+    return {\n\
+      memoryOf(p){ return this.memories[p.key] || { state: 'loading' }; },\n\
+      loadMemory(p){\n\
+        const [repo, path] = p.memory.split(/:(.*)/s);\n\
+        return keep(this.memories, p.key, 'memory', 'The memory of ' + p.label, async () => {\n\
+          if (!window.MemoryList) await window.gh.load('kits/memory-list.js', { retry: true });\n\
+          const { text } = await new window.GH({ token: window.TOKEN, repo, ref: repo === p.repo ? p.ref || 'main' : 'main' }).get(path);\n\
+          return { html: window.MemoryList.html(JSON.parse(text)) };\n\
+        }, { absent: 'none' });\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/program-plots.js": "\n\
  \n\
  \n\
@@ -75895,7 +75948,7 @@ window.ProgramPlots = {\n\
                   </div>`;\n\
     const railFrame = `\n\
                 <aside class=\"hidden @min-[60rem]:flex flex-col min-h-0 min-w-0 my-1 rounded-xl border border-base-300 bg-base-100 shadow-sm overflow-hidden\"\n\
-                       aria-label=\"Changes, inquiries and notes\" data-program-rail>\n\
+                       aria-label=\"Changes and inquiries\" data-program-rail>\n\
                   ${PART_SEAT('rail', 'rail', \"openPart('rail')\")}\n\
                 </aside>`;\n\
     return {\n\
@@ -75976,6 +76029,8 @@ window.ProgramPlots = {\n\
                       <button type=\"button\" @click=\"openCharter(p)\" class=\"inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary\">\n\
                         <i class=\"ph ph-file-text\"></i><span>Read the charter</span></button>\n\
                     </div>\n\
+\n\
+                    ${PART_SEAT('talk', 'talk', \"openPart('talk')\")}\n\
                   </div>${railFrame}\n\
                 </div>`,\n\
     };\n\
@@ -76585,26 +76640,6 @@ window.ProgramRail = {\n\
                         </template>\n\
                       </ul>\n\
                     </div>\n\
-                  </section>\n\
-                  <section x-show=\"hasToken() && p.charter\" class=\"shrink-0 max-h-[32%] min-h-0 flex flex-col border-t border-base-200\" data-rail-talk>\n\
-                    ${railHead('ph-chats-circle', 'Talk', 'talk', \"notesOf(p).state === 'ok' ? notesOf(p).rows.length || '' : ''\")}\n\
-                    <div class=\"min-h-0 overflow-y-auto [scrollbar-gutter:stable] pl-3 pr-1 pb-2\">\n\
-                      <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-sm text-base-content/40\">Loading…</p>\n\
-                      <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error\">Could not read them.</p>\n\
-                      <p x-show=\"notesOf(p).state === 'ok' && !notesOf(p).rows.length\" class=\"text-sm text-base-content/50\">None yet.</p>\n\
-                      <ul class=\"flex flex-col gap-2\">\n\
-                        <template x-for=\"n in notesOf(p).rows\" :key=\"n.id\">\n\
-                          <li class=\"min-w-0\" data-rail-thread>\n\
-                            <p class=\"text-sm leading-5 whitespace-pre-line break-words line-clamp-2\" x-text=\"n.text\"></p>\n\
-                            <div class=\"flex flex-wrap items-center gap-x-2 text-xs leading-4 text-base-content/50\">\n\
-                              <span x-show=\"sectionOf(p, n)\" x-text=\"'§ ' + sectionOf(p, n)\"></span>\n\
-                              <span x-text=\"n.author\"></span><span class=\"tabular-nums\" x-text=\"n.day\"></span>\n\
-                              <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"window.plural(n.count, 'reply', 'replies')\"></span>\n\
-                            </div>\n\
-                          </li>\n\
-                        </template>\n\
-                      </ul>\n\
-                    </div>\n\
                   </section>`,\n\
     };\n\
   },\n\
@@ -76867,10 +76902,10 @@ window.ProgramSearch = {\n\
   },\n\
 };\n\
 ",
-  "lib/kits/program-talk.js": " \n\
-\n\
+  "lib/kits/program-talk.js": "\n\
  \n\
-\n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -76886,12 +76921,16 @@ const wording = (key, blanks) => ({\n\
 })[key].replace(/\\{(\\w+)\\}/g, (_, name) => blanks[name]);\n\
  \n\
 \n\
+ \n\
+\n\
+const MORE = 10;\n\
+\n\
 window.ProgramTalk = {\n\
   seats() {\n\
 \n\
  \n\
     const composer = kind => `\n\
-                    <form @submit.prevent=\"post(p)\" class=\"${kind === 'reply' ? 'mx-3 mt-2' : ''} flex flex-col gap-2 rounded-box border border-base-300 p-2\" data-talk-compose=\"${kind}\">\n\
+                    <form @submit.prevent=\"post(p)\" class=\"${kind === 'reply' ? 'mt-2' : ''} flex flex-col gap-2 rounded-box border border-base-300 p-2\" data-talk-compose=\"${kind}\">\n\
                       ${kind === 'new' ? `<select x-model=\"compose.section\" class=\"select select-sm w-full sm:w-auto\" aria-label=\"Section\" data-talk-compose-section>\n\
                           <option value=\"\">Whole charter</option>\n\
                           <template x-for=\"sec in charterOf(p).sections\" :key=\"sec.slug\"><option :value=\"sec.slug\" x-text=\"'§ ' + sec.label\"></option></template>\n\
@@ -76905,6 +76944,12 @@ window.ProgramTalk = {\n\
                         <button type=\"button\" @click=\"compose.open = ''\" class=\"btn btn-sm btn-ghost cursor-pointer\">Cancel</button>\n\
                       </div>\n\
                     </form>`;\n\
+ \n\
+    const act = (icon, name, click, hook) => `<button type=\"button\" @click=\"${click}\" aria-label=\"${name}\" data-title-tip=\"${name}\" ${hook}\n\
+                                  class=\"size-6 pointer-coarse:size-9 grid place-items-center rounded-md text-base cursor-pointer hover:text-primary hover:bg-base-200\">\n\
+                            <i class=\"ph\" :class=\"${icon}\"></i></button>`;\n\
+    const said = m => `<i class=\"ph text-base\" :class=\"voiceOf(${m}.author)\"></i>\n\
+                          <span class=\"font-mono truncate\" data-part=\"meta\" x-text=\"${m}.author\"></span><span class=\"shrink-0 tabular-nums\" data-part=\"meta\" x-text=\"dayLabel(${m}.day)\"></span>`;\n\
     return {\n\
       talk: `\n\
 \n\
@@ -76913,83 +76958,68 @@ window.ProgramTalk = {\n\
 \n\
 \n\
 \n\
-                <section x-show=\"tabOf(p) === 'talk' && hasToken() && p.charter\" role=\"tabpanel\" class=\"flex flex-col gap-3 min-w-0 pb-8\" data-program-talk>\n\
-                  <div class=\"flex flex-wrap items-center gap-2\">\n\
-                    <div role=\"tablist\" aria-label=\"Talk or log\" class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
-                      <template x-for=\"s in [['talk', 'Talk', 'ph-chats-circle'], ['log', 'Log', 'ph-clock-counter-clockwise']]\" :key=\"s[0]\">\n\
-                        <button type=\"button\" role=\"tab\" @click=\"talkSub = s[0]\" :aria-selected=\"talkSub === s[0]\" :data-talk-sub=\"s[0]\"\n\
+\n\
+\n\
+                <section x-show=\"hasToken() && p.charter\" aria-label=\"Messages\" class=\"flex flex-col min-w-0 mt-5\" data-program-talk>\n\
+                  <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 pb-1.5 border-b border-base-300\">\n\
+                    <div role=\"group\" aria-label=\"Show\" class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
+                      <template x-for=\"s in [['all', 'All', 'ph-list'], ['rows', 'Talk', 'ph-chats-circle'], ['runs', 'Runs', 'ph-clock-counter-clockwise']]\" :key=\"s[0]\">\n\
+                        <button type=\"button\" @click=\"showTalk(s[0])\" :aria-pressed=\"String(talkSub === s[0])\" :data-talk-sub=\"s[0]\"\n\
                                 class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
                                 :class=\"talkSub === s[0] ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                          <i class=\"ph text-base\" :class=\"s[2]\"></i><span x-text=\"s[1]\"></span>\n\
-                          <span class=\"tabular-nums text-xs opacity-60\" x-text=\"s[0] === 'talk' ? notesOf(p).rows.length : notesOf(p).runs.length\"></span></button>\n\
+                          <i class=\"ph text-base hidden sm:inline\" :class=\"s[2]\"></i><span x-text=\"s[1]\"></span>\n\
+                          <span class=\"tabular-nums text-xs opacity-60\" x-text=\"notesOf(p)[s[0]].length || ''\"></span></button>\n\
                       </template>\n\
                     </div>\n\
-                    <template x-if=\"talkSub === 'talk'\">\n\
-                      <div class=\"flex items-center gap-2 ml-auto\">\n\
-                        <button type=\"button\" @click=\"invite(p)\" class=\"btn btn-sm btn-ghost cursor-pointer\" data-talk-invite\n\
-                                :disabled=\"notesOf(p).state !== 'ok'\"><i class=\"ph text-base\" :class=\"copied === 'invite' ? 'ph-check' : 'ph-copy'\"></i>Copy invite</button>\n\
-                        <button type=\"button\" @click=\"openCompose('new')\" class=\"btn btn-sm btn-primary cursor-pointer\" data-talk-new><i class=\"ph ph-plus text-base\"></i>New topic</button>\n\
-                      </div>\n\
-                    </template>\n\
+                    <div class=\"ml-auto flex items-center gap-1 text-base-content/60\">\n\
+                      ${act(\"copied === 'invite' ? 'ph-check' : 'ph-copy'\", 'Copy an invitation for a session', 'invite(p)', 'data-talk-invite')}\n\
+                      <button type=\"button\" @click=\"openCompose('new')\" class=\"btn btn-xs pointer-coarse:btn-sm btn-primary cursor-pointer\" aria-label=\"New topic\" data-talk-new><i class=\"ph ph-plus\"></i><span class=\"hidden sm:inline\">New topic</span></button>\n\
+                    </div>\n\
                   </div>\n\
-                  <p x-show=\"notesOf(p).state === 'loading'\" class=\"text-base text-base-content/40\">Loading…</p>\n\
-                  <p x-show=\"notesOf(p).state === 'error'\" class=\"text-sm text-error font-mono break-all\" x-text=\"notesOf(p).err\"></p>\n\
-                  <template x-if=\"talkSub === 'talk' && compose.open === 'new'\">${composer('new')}</template>\n\
-                  <p x-show=\"talkSub === 'talk' && notesOf(p).state === 'ok' && !notesOf(p).rows.length\" data-shown=\"empty\" class=\"text-base text-base-content/50\">None yet.</p>\n\
-                  <div x-show=\"talkSub === 'talk'\" class=\"flex flex-col gap-3\" data-pattern=\"list\" data-part=\"list\">\n\
-                    <template x-for=\"t in notesOf(p).rows\" :key=\"t.id\">\n\
-                      <article class=\"min-w-0 rounded-box border border-base-300\" data-part=\"item\" data-talk-thread :data-id=\"t.id\">\n\
-                        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2.5 text-xs text-base-content/50\">\n\
-                          <i class=\"ph text-lg\" :class=\"voiceOf(t.author)\"></i>\n\
-                          <span class=\"font-mono\" data-part=\"meta\" x-text=\"t.author\"></span><span class=\"tabular-nums\" data-part=\"meta\" x-text=\"t.day\"></span>\n\
-                          <span x-show=\"sectionOf(p, t)\" class=\"badge badge-sm badge-ghost\" data-talk-section x-text=\"'§ ' + sectionOf(p, t)\"></span>\n\
+                  <p x-show=\"notesOf(p).state === 'loading'\" class=\"py-2 text-base text-base-content/40\">Loading…</p>\n\
+                  <p x-show=\"notesOf(p).state === 'error'\" class=\"py-2 text-sm text-error font-mono break-all\" x-text=\"notesOf(p).err\"></p>\n\
+                  <template x-if=\"composing(p, 'new')\"><div class=\"pt-2\">${composer('new')}</div></template>\n\
+                  <p x-show=\"notesOf(p).state === 'ok' && !notesOf(p)[talkSub].length\" data-shown=\"empty\" class=\"py-2 text-base text-base-content/50\">None yet.</p>\n\
+                  <div class=\"flex flex-col divide-y divide-base-200\" data-pattern=\"list\" data-part=\"list\">\n\
+                    <template x-for=\"t in notesOf(p)[talkSub].slice(0, talkLimit)\" :key=\"t.id\">\n\
+                      <article class=\"min-w-0 py-2\" data-part=\"item\" :data-talk-thread=\"t.run ? null : ''\" :data-talk-run=\"t.run ? '' : null\" :data-id=\"t.id\">\n\
+                        <div class=\"flex items-center gap-x-2 min-w-0 text-xs text-base-content/50\">\n\
+                          ${said('t')}\n\
+                          <i x-show=\"t.run\" class=\"ph ph-clock-counter-clockwise shrink-0 text-base\" data-title-tip=\"Run note\" aria-label=\"Run note\"></i>\n\
+                          <span x-show=\"sectionOf(p, t)\" class=\"badge badge-sm badge-ghost min-w-0 truncate\" data-talk-section x-text=\"'§ ' + sectionOf(p, t)\"></span>\n\
+                          <span class=\"ml-auto shrink-0 flex items-center\" data-part=\"actions\">\n\
+                            ${act(\"'ph-arrow-bend-up-left'\", 'Reply', 'openCompose(t.id)', 'data-talk-reply-open')}\n\
+                            ${act(\"copied === 'task:' + t.id ? 'ph-check' : 'ph-compass'\", 'Copy a prompt that opens an inquiry', 'makeTask(p, t)', 'data-talk-task')}\n\
+                          </span>\n\
                         </div>\n\
-                        <p class=\"px-3 mt-1 text-base whitespace-pre-line break-words\" data-part=\"body\" x-text=\"t.text\"></p>\n\
-                        <ul x-show=\"t.count\" class=\"mt-2 mx-3 flex flex-col gap-2\" data-part=\"body\">\n\
-                          <template x-for=\"r in t.replies\" :key=\"r.id\">\n\
-                            <li class=\"min-w-0 border-l-2 border-base-200 pl-3\" :style=\"{ marginLeft: Math.min(r.depth - 1, 3) + 'rem' }\" data-talk-reply>\n\
-                              <div class=\"flex flex-wrap items-center gap-x-2 text-xs text-base-content/50\">\n\
-                                <i class=\"ph text-base\" :class=\"voiceOf(r.author)\"></i>\n\
-                                <span class=\"font-mono\" x-text=\"r.author\"></span><span class=\"tabular-nums\" x-text=\"r.day\"></span>\n\
-                              </div>\n\
-                              <p class=\"text-base whitespace-pre-line break-words\" x-text=\"r.text\"></p>\n\
-                            </li>\n\
-                          </template>\n\
-                        </ul>\n\
-                        <template x-if=\"compose.open === t.id\">${composer('reply')}</template>\n\
-                        <div class=\"flex items-center gap-4 px-3 py-2 mt-2 border-t border-base-200 text-sm text-base-content/70\" data-part=\"actions\">\n\
-                          <button type=\"button\" @click=\"openCompose(t.id)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary\" data-talk-reply-open>\n\
-                            <i class=\"ph ph-arrow-bend-up-left\"></i>Reply</button>\n\
-                          <button type=\"button\" @click=\"makeTask(p, t)\" class=\"flex items-center gap-1 cursor-pointer hover:text-primary ml-auto\" data-talk-task>\n\
-                            <i class=\"ph\" :class=\"copied === 'task:' + t.id ? 'ph-check' : 'ph-copy'\"></i>Copy inquiry prompt</button>\n\
+                        <div class=\"cursor-pointer\" @click=\"openTalk(t.id)\" data-talk-open>\n\
+                          <p class=\"text-base whitespace-pre-line break-words\" :class=\"opened[t.id] ? '' : t.run ? 'line-clamp-2' : 'line-clamp-3'\" data-part=\"body\" x-text=\"t.text\"\n\
+                             role=\"button\" tabindex=\"0\" :aria-expanded=\"String(!!opened[t.id])\" @keydown.enter=\"openTalk(t.id)\"></p>\n\
+                          <button type=\"button\" x-show=\"!opened[t.id] && t.count > 1\" class=\"mt-1 text-sm tabular-nums text-base-content/60 hover:text-primary cursor-pointer\"\n\
+                                  data-talk-earlier x-text=\"'+' + window.plural(t.count - 1, 'earlier reply', 'earlier replies')\"></button>\n\
+                          <ul x-show=\"t.count\" class=\"mt-1.5 flex flex-col gap-1.5\" data-part=\"body\">\n\
+                            <template x-for=\"r in (opened[t.id] ? t.replies : t.newest)\" :key=\"r.id\">\n\
+                              <li class=\"min-w-0 border-l-2 border-base-300 pl-3\" :style=\"{ marginLeft: opened[t.id] ? Math.min(r.depth - 1, 3) + 'rem' : null }\" data-talk-reply>\n\
+                                <div class=\"flex items-center gap-x-2 min-w-0 text-xs text-base-content/50\">${said('r')}</div>\n\
+                                <p class=\"text-base whitespace-pre-line break-words\" :class=\"opened[t.id] ? '' : 'line-clamp-2'\" x-text=\"r.text\"></p>\n\
+                              </li>\n\
+                            </template>\n\
+                          </ul>\n\
                         </div>\n\
+                        <template x-if=\"composing(p, t.id)\">${composer('reply')}</template>\n\
                       </article>\n\
                     </template>\n\
                   </div>\n\
-                  <p x-show=\"talkSub === 'log' && notesOf(p).state === 'ok' && !notesOf(p).runs.length\" data-shown=\"empty\" class=\"text-base text-base-content/50\">None yet.</p>\n\
-                  <ol x-show=\"talkSub === 'log'\" class=\"flex flex-col\" data-talk-log>\n\
-                    <template x-for=\"n in notesOf(p).runs\" :key=\"n.id\">\n\
-                      <li class=\"grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2 py-2 border-b border-base-200 last:border-0\" data-talk-run>\n\
-                        <span class=\"text-xs tabular-nums text-base-content/50 pt-1\" x-text=\"n.day.slice(5)\"></span>\n\
-                        <div class=\"min-w-0\">\n\
-                          <div class=\"flex items-center gap-1 text-xs text-base-content/50\"><i class=\"ph\" :class=\"voiceOf(n.author)\"></i><span class=\"font-mono\" x-text=\"n.author\"></span>\n\
-                            <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"'· ' + window.plural(n.count, 'reply', 'replies')\"></span>\n\
-                            <button type=\"button\" @click=\"opened[n.id] = !opened[n.id]\" :aria-expanded=\"String(!!opened[n.id])\" aria-label=\"Whole note\"\n\
-                                    class=\"ml-auto size-6 grid place-items-center rounded-md text-sm hover:text-primary hover:bg-base-200\" data-talk-run-open>\n\
-                              <i class=\"ph\" :class=\"opened[n.id] ? 'ph-caret-up' : 'ph-caret-down'\"></i></button></div>\n\
-                          <p class=\"text-base whitespace-pre-line break-words cursor-pointer\" :class=\"opened[n.id] ? '' : 'line-clamp-2'\" @click=\"opened[n.id] = !opened[n.id]\" x-text=\"n.text\"></p>\n\
-                        </div>\n\
-                      </li>\n\
-                    </template>\n\
-                  </ol>\n\
+                  <button type=\"button\" x-show=\"notesOf(p)[talkSub].length > talkLimit\" @click=\"talkLimit += ${MORE}\" data-talk-more\n\
+                          class=\"self-start py-2 text-sm tabular-nums text-base-content/60 hover:text-primary cursor-pointer\" x-text=\"'+' + (notesOf(p)[talkSub].length - talkLimit) + ' older'\"></button>\n\
                 </section>`,\n\
     };\n\
   },\n\
   members({ job }) {\n\
     return {\n\
-      talkSub: 'talk', compose: { open: '', text: '', section: '', busy: false, err: '' }, opened: {},\n\
+      talkSub: 'all', talkLimit: MORE, compose: { at: '', open: '', text: '', section: '', busy: false, err: '' }, opened: {},\n\
 \n\
- \n\
+\n\
 \n\
       voiceOf(author){\n\
         const a = String(author || '');\n\
@@ -76998,8 +77028,15 @@ window.ProgramTalk = {\n\
         if (/^(codex|gemini|grok)\\b/.test(a)) return 'ph-sparkle text-accent';\n\
         return 'ph-robot text-base-content/50';\n\
       },\n\
+      showTalk(k){ this.talkSub = k; this.talkLimit = MORE; },\n\
+\n\
+      openTalk(id){ if (!String(window.getSelection?.() || '')) this.opened[id] = !this.opened[id]; },\n\
+ \n\
+\n\
+      composing(p, key){ return this.compose.open === key && this.compose.at === p.key; },\n\
       openCompose(key){\n\
-        this.compose = { open: this.compose.open === key ? '' : key, text: '', section: '', busy: false, err: '' };\n\
+        const at = this.page?.key || '', shut = this.composing({ key: at }, key);\n\
+        this.compose = { at, open: shut ? '' : key, text: '', section: '', busy: false, err: '' };\n\
       },\n\
  \n\
 \n\
@@ -77016,9 +77053,13 @@ window.ProgramTalk = {\n\
             const author = this.login = await N.author(gh);\n\
             await N.append(gh, N.make({ about, text, author }));\n\
           }, 'tap');\n\
-          this.compose = { open: '', text: '', section: '', busy: false, err: '' };\n\
+ \n\
+          if (c.open === 'new' && this.talkSub === 'runs') this.showTalk('all');\n\
+\n\
+          if (this.compose === c) this.compose = { at: '', open: '', text: '', section: '', busy: false, err: '' };\n\
         } catch (e) {\n\
           c.busy = false; c.err = String(e?.message || e);\n\
+          if (this.compose !== c) window.__note?.(e, { where: 'kits/program-talk.js', why: 'a note was not posted' });\n\
         }\n\
       },\n\
  \n\

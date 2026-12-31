@@ -24,7 +24,7 @@ holdParts(test, { component: PROGRAM, table: PROGRAM_PARTS, loads: ['kits/title-
 
 // ── A view that starts with none of them ─────────────────────────────────────
 const HOME = 'mehrlander/web-tools-private', AT = HOME + ':';
-const program = (name) => ({ name, label: name, path: 'programs/' + name, watches: ['docs/a.md'], measures: [HOME + '@main:state/m.json'],
+const program = (name) => ({ name, label: name, path: 'programs/' + name, watches: ['docs/a.md'], context: [AT + 'programs/' + name + '/memory.json'], measures: [HOME + '@main:state/m.json'],
   areas: [{ name: 'Forms', panels: [{ kind: 'breakdown', registry: 'docs/r.csv', by: 'kind' }, { kind: 'measure' }] }] });
 const charter = ['# A charter', '', '## Plots', '', '| Plot | Covers |', '| --- | --- |', '| Forms | [a](../../docs/a.md) |', '',
   '## Measures', '', '| Area | Measure | Working means |', '| --- | --- | --- |', '| Forms | `state/m.json` | less |', ''].join('\n');
@@ -34,6 +34,7 @@ const gh = fakeGH({
     '.web-tools.json': { programs: [program('one'), program('two'), { ...program('sessions'), session: 'session_01abc' }] },
     'programs/one/README.md': charter, 'programs/two/README.md': charter, 'programs/sessions/README.md': charter,
     'programs/one/brief.json': { mission: 'What it is for.', plots: { Forms: 'A line.' } },
+    'programs/one/memory.json': { insights: [], owner: [{ id: 'a1', text: 'Likes short rows.', seen: ['2026-12-24'] }], mistakes: [] },
     'state/m.json': { states: { ok: 'Closed', open: 'Open' }, days: [{ day: '2026-11-03', closings: { ok: 3, open: 1 } }] },
     'docs/r.csv': 'kind,path\nskill,a\nscript,b\n', 'inquiries/a.md': inquiry,
     'notes/notes.jsonl': JSON.stringify({ id: 'n1', at: '2026-12-24T18:00:00Z', author: 'owner', about: AT + 'programs/one/README.md', text: 'The first note' }) + '\n',
@@ -76,7 +77,7 @@ test('a program opened at Changes asks for no part, and reads nothing another ta
     await until(() => v.sees('[data-program-commits]').includes('A change'), 'the commits');
     assert.deepEqual(parts(), []);
     assert.equal(read(/brief\.json|r\.csv|m\.json|progress/), 0);
-    assert.deepEqual(['changes', 'tasks', 'talk'].map(k => v.d.tabCount(v.p, k)), [1, 1, 1], 'its tabs still count');
+    assert.deepEqual(['changes', 'tasks'].map(k => v.d.tabCount(v.p, k)), [1, 1], 'its tabs still count');
   } finally { v.done(); }
 });
 
@@ -85,20 +86,21 @@ test('each tab brings its part and its reads when it is first shown, once', asyn
   const go = async (tab, drawn) => { shell.programTab = tab; await until(() => drawn(), tab); };
   try {
     await go('areas', () => v.sees('[data-program-areas]').includes('What it is for.'));
-    assert.deepEqual(parts(), ['plots', 'measures'], 'the tiles draw measures too');
+    assert.deepEqual(parts(), ['plots', 'measures', 'talk'], 'the tiles draw measures too, with the messages under them');
     await until(() => v.$('[data-breakdown-group]') && v.$('[data-area-measure] [data-week]'), 'its panels');
     assert.deepEqual([read(/brief/), read(/r\.csv/), read(/m\.json/), read(/progress/)], [1, 1, 1, 0]);
     await go('measures', () => v.$('[data-program-measures] [data-program-measure]'));
     await go('progress', () => v.sees('[data-program-progress]').includes('Moved'));
-    await go('talk', () => v.sees('[data-program-talk]').includes('The first note'));
-    await go('areas', () => v.sees('[data-program-areas]').includes('What it is for.'));
-    assert.deepEqual(parts(), ['plots', 'measures', 'progress', 'talk']);
+    await go('memory', () => v.sees('[data-program-memory]').includes('Likes short rows.'));
+    await go('areas', () => v.sees('[data-program-talk]').includes('The first note'));
+    assert.deepEqual(parts(), ['plots', 'measures', 'talk', 'progress', 'memory']);
+    assert.equal(read(/memory\.json/), 1);
     assert.equal(read(/brief|r\.csv|m\.json/), 3, 'and nothing is read again');
   } finally { v.done(); }
 });
 
 test('what the reader did in a tab is there when they come back to it', async () => {
-  const v = await open('one', 'talk');
+  const v = await open('one', 'areas');
   try {
     await until(() => v.$('[data-program-talk]'), 'Talk');
     v.d.openCompose('new');
@@ -107,8 +109,8 @@ test('what the reader did in a tab is there when they come back to it', async ()
     shell.programTab = 'measures';
     await until(() => v.$('[data-program-measure]') && v.d.measureView(v.p.measures[0]), 'the measures');
     v.d.measureMark[v.p.measures[0]] = 'open';
-    shell.programTab = 'talk';
-    await until(() => v.sees('[data-program-talk]').includes('The first note'), 'Talk again');
+    shell.programTab = 'areas';
+    await until(() => v.sees('[data-program-talk]').includes('The first note'), 'the messages again');
     assert.equal(v.$('[data-talk-compose-text]').value, 'Half a thought');
     shell.programTab = 'measures';
     await until(() => v.$('[data-program-measures] [aria-checked="true"]')?.textContent.includes('Open'), 'the marked category');
@@ -123,7 +125,7 @@ test('the side panel is drawn where it shows, and showing it draws no tile again
     const tile = v.$('[data-program-area]');
     v.d.railOn = true;
     await until(() => v.$('[data-rail-commit]'), 'the commits beside the tiles');
-    assert.deepEqual(parts(), ['plots', 'measures', 'rail']);
+    assert.deepEqual(parts(), ['plots', 'measures', 'talk', 'rail']);
     assert.equal(v.$('[data-program-area]'), tile, 'the same tile');
   } finally { v.done(); }
 });
@@ -143,17 +145,17 @@ test('the list of programs and the session search are asked for where they are s
 
 test('a part that lands after the reader has left its tab is there when they return, asked for once', async () => {
   let arrive; const held = new Promise(r => { arrive = r; });
-  const v = await open('one', 'talk', async (p) => { if (/talk/.test(p)) await held; return here(p); });
+  const v = await open('one', 'memory', async (p) => { if (/program-memory/.test(p)) await held; return here(p); });
   try {
-    await until(() => parts().includes('talk'), 'Talk to be asked for');
+    await until(() => parts().includes('memory'), 'Memory to be asked for');
     shell.programTab = 'changes';
     await until(() => v.sees('[data-program-commits]').includes('A change'), 'the tab in view');
     arrive();
-    await until(() => v.$('[data-program-talk]'), 'the part');
-    assert.equal(v.sees('[data-program-talk]'), '', 'with none of Talk over it');
-    shell.programTab = 'talk';
-    await until(() => v.sees('[data-program-talk]').includes('The first note'), 'Talk');
-    assert.deepEqual(parts(), ['talk']);
+    await until(() => v.$('[data-program-memory]'), 'the part');
+    assert.equal(v.sees('[data-program-memory]'), '', 'with none of Memory over it');
+    shell.programTab = 'memory';
+    await until(() => v.sees('[data-program-memory]').includes('Likes short rows.'), 'Memory');
+    assert.deepEqual(parts(), ['memory']);
   } finally { arrive(); v.done(); }
 });
 
