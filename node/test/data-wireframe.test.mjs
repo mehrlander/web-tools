@@ -116,23 +116,20 @@ test('an icon is drawn in its cell, and a tap says what it stands for, where its
   m.destroy();
 });
 
-test('a pointer resting on a value opens its card, a click keeps the card, and a touch does not hover', async () => {
+test('a pointer resting on a value opens its card, a press on the card or the value closes it, and the next entry opens it again', async () => {
   const w = open(), d = w.document, m = drawn(w), cell = (k) => d.querySelector(`[data-wire-region="detail"] [data-wire="${k}"]`), tip = () => d.querySelector('[data-wire-tip]')?.dataset.wireTip || '';
-  const rest = (el, pointerType) => { const ev = new w.Event('pointerover', { bubbles: true }); Object.defineProperty(ev, 'pointerType', { value: pointerType }); el.dispatchEvent(ev); };
-  rest(cell('label'), 'touch');
-  rest(cell('motto'), 'mouse');
-  await until(tip, 'the card of the value under the pointer');
-  assert.equal(tip(), 'motto');
-  rest(cell('label'), 'mouse');
-  await until(() => tip() === 'label', 'the card follows the pointer');
-  cell('label').click();
-  assert.equal(tip(), 'label', 'a click on the value keeps its card');
-  rest(cell('motto'), 'mouse');
-  cell('label').click();
-  assert.equal(tip(), '', 'and a second click closes it');
-  rest(cell('motto'), 'mouse'); rest(cell('label'), 'mouse');
-  await until(() => tip() === 'label', 'hover opens cards again after a click');
-  d.getElementById('host').dispatchEvent(new w.Event('pointerleave'));
+  const at = (el, type, pointerType = 'mouse') => { const ev = new w.Event(type, { bubbles: type === 'pointerover' }); Object.defineProperty(ev, 'pointerType', { value: pointerType }); el.dispatchEvent(ev); };
+  const enter = (k) => { at(d.getElementById('host'), 'pointerleave'); at(cell(k), 'pointerover'); return until(() => tip() === k, `the card of ${k}`); };
+  let now = Date.now(); w.Date.now = () => now;
+  at(cell('label'), 'pointerover', 'touch');
+  await enter('motto');
+  cell('motto').click(); assert.equal(tip(), 'motto', 'a click that lands as the card opens leaves it');
+  now += 1000; cell('motto').click(); assert.equal(tip(), '', 'a later one closes it');
+  at(cell('motto'), 'pointerover'); await enter('label');
+  now += 1000; d.querySelector('[data-wire-tip] a')?.click(); assert.equal(tip(), 'label', 'a link in the card is only followed');
+  d.querySelector('[data-wire-tip]').click(); assert.equal(tip(), '', 'a press on the card closes it');
+  await enter('label');
+  at(d.getElementById('host'), 'pointerleave');
   await until(() => !tip(), 'the card goes when the pointer leaves the drawing');
   m.destroy();
 });
