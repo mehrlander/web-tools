@@ -51975,7 +51975,7 @@ window.ProgramTalk = {\n\
                   </div>\n\
                   <p x-show=\"notesOf(p).state === 'loading'\" class=\"py-2 text-base text-base-content/40\">Loading…</p>\n\
                   <p x-show=\"notesOf(p).state === 'error'\" class=\"py-2 text-sm text-error font-mono break-all\" x-text=\"notesOf(p).err\"></p>\n\
-                  <template x-if=\"compose.open === 'new'\"><div class=\"pt-2\">${composer('new')}</div></template>\n\
+                  <template x-if=\"composing(p, 'new')\"><div class=\"pt-2\">${composer('new')}</div></template>\n\
                   <p x-show=\"notesOf(p).state === 'ok' && !notesOf(p)[talkSub].length\" data-shown=\"empty\" class=\"py-2 text-base text-base-content/50\">None yet.</p>\n\
                   <div class=\"flex flex-col divide-y divide-base-200\" data-pattern=\"list\" data-part=\"list\">\n\
                     <template x-for=\"t in notesOf(p)[talkSub].slice(0, talkLimit)\" :key=\"t.id\">\n\
@@ -51990,7 +51990,8 @@ window.ProgramTalk = {\n\
                           </span>\n\
                         </div>\n\
                         <div class=\"cursor-pointer\" @click=\"openTalk(t.id)\" data-talk-open>\n\
-                          <p class=\"text-base whitespace-pre-line break-words\" :class=\"opened[t.id] ? '' : t.run ? 'line-clamp-2' : 'line-clamp-3'\" data-part=\"body\" x-text=\"t.text\"></p>\n\
+                          <p class=\"text-base whitespace-pre-line break-words\" :class=\"opened[t.id] ? '' : t.run ? 'line-clamp-2' : 'line-clamp-3'\" data-part=\"body\" x-text=\"t.text\"\n\
+                             role=\"button\" tabindex=\"0\" :aria-expanded=\"String(!!opened[t.id])\" @keydown.enter=\"openTalk(t.id)\"></p>\n\
                           <button type=\"button\" x-show=\"!opened[t.id] && t.count > 1\" class=\"mt-1 text-sm tabular-nums text-base-content/60 hover:text-primary cursor-pointer\"\n\
                                   data-talk-earlier x-text=\"'+' + window.plural(t.count - 1, 'earlier reply', 'earlier replies')\"></button>\n\
                           <ul x-show=\"t.count\" class=\"mt-1.5 flex flex-col gap-1.5\" data-part=\"body\">\n\
@@ -52002,7 +52003,7 @@ window.ProgramTalk = {\n\
                             </template>\n\
                           </ul>\n\
                         </div>\n\
-                        <template x-if=\"compose.open === t.id\">${composer('reply')}</template>\n\
+                        <template x-if=\"composing(p, t.id)\">${composer('reply')}</template>\n\
                       </article>\n\
                     </template>\n\
                   </div>\n\
@@ -52013,7 +52014,7 @@ window.ProgramTalk = {\n\
   },\n\
   members({ job }) {\n\
     return {\n\
-      talkSub: 'all', talkLimit: MORE, compose: { open: '', text: '', section: '', busy: false, err: '' }, opened: {},\n\
+      talkSub: 'all', talkLimit: MORE, compose: { at: '', open: '', text: '', section: '', busy: false, err: '' }, opened: {},\n\
 \n\
 \n\
 \n\
@@ -52027,8 +52028,12 @@ window.ProgramTalk = {\n\
       showTalk(k){ this.talkSub = k; this.talkLimit = MORE; },\n\
 \n\
       openTalk(id){ if (!String(window.getSelection?.() || '')) this.opened[id] = !this.opened[id]; },\n\
+ \n\
+\n\
+      composing(p, key){ return this.compose.open === key && this.compose.at === p.key; },\n\
       openCompose(key){\n\
-        this.compose = { open: this.compose.open === key ? '' : key, text: '', section: '', busy: false, err: '' };\n\
+        const at = this.page?.key || '', shut = this.composing({ key: at }, key);\n\
+        this.compose = { at, open: shut ? '' : key, text: '', section: '', busy: false, err: '' };\n\
       },\n\
  \n\
 \n\
@@ -52045,9 +52050,13 @@ window.ProgramTalk = {\n\
             const author = this.login = await N.author(gh);\n\
             await N.append(gh, N.make({ about, text, author }));\n\
           }, 'tap');\n\
-          this.compose = { open: '', text: '', section: '', busy: false, err: '' };\n\
+ \n\
+          if (c.open === 'new' && this.talkSub === 'runs') this.showTalk('all');\n\
+\n\
+          if (this.compose === c) this.compose = { at: '', open: '', text: '', section: '', busy: false, err: '' };\n\
         } catch (e) {\n\
           c.busy = false; c.err = String(e?.message || e);\n\
+          if (this.compose !== c) window.__note?.(e, { where: 'kits/program-talk.js', why: 'a note was not posted' });\n\
         }\n\
       },\n\
  \n\

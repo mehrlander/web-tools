@@ -1300,6 +1300,8 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   page.querySelector('[data-talk-new]').click(); await frame();
   const form = page.querySelector('[data-talk-compose="new"]');
   assert.ok(form, 'New topic opens a composer');
+  assert.equal(data.composing({ key: 'another' }, 'new'), false, 'on this program alone');
+  data.showTalk('runs');
   assert.deepEqual([...form.querySelectorAll('option')].map(o => o.value), ['', 'plots', 'measures'], 'the whole charter, or a section of it');
   data.compose.text = 'Should this charter count page load?'; data.compose.section = 'measures';
   // Another writer appends after this one reads and before it writes.
@@ -1311,11 +1313,16 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   assert.ok(mine, 'and the post lands after a retry');
   assert.deepEqual([mine.author, mine.about], ['mehrlander', charterAbout + '#measures'], 'signed by the login, about the section');
   assert.equal(data.compose.open, '', 'the composer closes');
+  assert.equal(data.talkSub, 'all', 'and the new topic is in view, though Runs was picked');
   assert.equal(page.querySelector('[data-talk-thread]').dataset.id, mine.id, 'the new topic leads');
 
   page.querySelector('[data-talk-thread] [data-talk-reply-open]').click(); await frame();
   data.compose.text = 'A first answer.';
-  await data.post(p); await frame();
+  const sending = data.post(p);
+  data.openCompose('new'); data.compose.text = 'Next thought';
+  await sending; await frame();
+  assert.equal(data.compose.text, 'Next thought', 'a draft begun while a post is on its way stays');
+  data.openCompose('new');
   const reply = store.text.trim().split('\n').map(l => JSON.parse(l)).find(n => n.text === 'A first answer.');
   assert.equal(reply.about, 'note:' + mine.id);
 
