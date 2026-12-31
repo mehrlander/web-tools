@@ -14780,6 +14780,9 @@
     .lg\:grid-cols-\[10rem_minmax\(0\,1fr\)_repeat\(var\(--repos\)\,3\.75rem\)_3rem_2\.25rem\] {
       grid-template-columns: 10rem minmax(0,1fr) repeat(var(--repos),3.75rem) 3rem 2.25rem;
     }
+    .lg\:grid-cols-\[10rem_minmax\(0\,3fr\)_minmax\(0\,4fr\)_minmax\(0\,3fr\)_3\.5rem\] {
+      grid-template-columns: 10rem minmax(0,3fr) minmax(0,4fr) minmax(0,3fr) 3.5rem;
+    }
     .lg\:grid-cols-\[minmax\(0\,1fr\)_auto\] {
       grid-template-columns: minmax(0,1fr) auto;
     }
