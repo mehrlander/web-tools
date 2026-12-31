@@ -56822,8 +56822,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
+\n\
+\n\
 \n\
 \n\
 \n\
@@ -56852,7 +56852,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   const TABS = [\n\
     { key: 'sessions', label: 'Sessions', icon: 'ph-list-bullets', tip: 'Sessions: what each one used, and on what' },\n\
-    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: what 1% of a week buys, and how well that fits each week' },\n\
+    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: each week worked from tokens to percent, beside what Claude reported' },\n\
   ];\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
@@ -57006,13 +57006,13 @@ document.addEventListener('alpine:init', function() {\n\
   document.addEventListener('alpine:init', () => Alpine.data('tokenUsage', (cfg = null) => {\n\
  \n\
  \n\
-  let root = null, reader = null, clock = 0, sizes = null, swiper = null, usd = null, per = null, order = '', drawn = 0;\n\
+  let root = null, reader = null, clock = 0, sizes = null, swiper = null, weekly = null, weeks = null, source = null, usd = null, per = null, order = '', drawn = 0;\n\
   return {\n\
     description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Rates, shows what 1% of a week buys and works each week from tokens to API dollars to percent.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
-    limit: null, live: null, limitError: '', limitPick: '',\n\
+    limit: null, live: null, limitError: '', limitSel: '', limitPlan: false,\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
 \n\
@@ -57038,19 +57038,14 @@ document.addEventListener('alpine:init', function() {\n\
             <button type=\"button\" data-at=\"usage-unit-${u.key}\" @click=\"units('${u.key}')\" :aria-pressed=\"unit === '${u.key}'\" data-title-tip=\"${esc(u.tip)}\" aria-label=\"${esc(u.tip)}\" class=\"${CHIP}\"\n\
                     :class=\"unit === '${u.key}' ? '${ONCHIP}' : '${OFFCHIP}'\">${u.label}</button>`).join('')}\n\
           </div>\n\
-          <div x-show=\"r || loading\" class=\"ml-auto flex min-h-8 min-w-0 items-center gap-x-2 text-sm text-base-content/60\" data-usage-line>\n\
+          <div x-show=\"(r && pane === 'sessions') || (loading && !r)\" class=\"ml-auto flex min-h-8 min-w-0 items-center gap-x-2 text-sm text-base-content/60\" data-usage-line>\n\
             <span class=\"flex min-w-0 items-center justify-end @2xl:min-w-60\">\n\
               <span x-show=\"loading && !r\" class=\"flex min-w-0 items-center gap-2\" role=\"status\">\n\
                 <span class=\"loading loading-spinner loading-xs shrink-0\"></span>\n\
                 <span class=\"truncate tabular-nums\" x-text=\"progress\"></span>\n\
               </span>\n\
-              <a x-show=\"r\" :href=\"sourceHref\" target=\"_blank\" rel=\"noopener\" data-usage-source data-title-tip=\"The usage files on GitHub\"\n\
-                 class=\"flex min-w-0 items-center gap-1 hover:text-primary\">\n\
-                <i class=\"ph ph-github-logo shrink-0 text-base\"></i><span class=\"hidden truncate tabular-nums @2xl:inline\" x-text=\"span\"></span></a>\n\
+              <span x-show=\"r\" class=\"hidden truncate tabular-nums @2xl:inline\" x-text=\"span\"></span>\n\
             </span>\n\
-            <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square shrink-0\" @click=\"refresh()\" :disabled=\"loading\"\n\
-                    :data-title-tip=\"readNote\" aria-label=\"Read the usage files again\">\n\
-              <i class=\"ph ph-arrows-clockwise text-lg\" :class=\"loading && 'animate-spin'\"></i></button>\n\
           </div>\n\
         </div>\n\
 \n\
@@ -57075,10 +57070,13 @@ document.addEventListener('alpine:init', function() {\n\
           </div>\n\
         </section>\n\
 \n\
-        <section x-show=\"pane === 'rates'\" data-shown=\"content\" data-at=\"usage-rates\" data-at-open=\"usage-tab-rates\" class=\"min-h-0 min-w-0 flex-1 overflow-y-auto\">\n\
+        <section x-show=\"pane === 'rates'\" data-shown=\"content\" data-at=\"usage-rates\" data-at-open=\"usage-tab-rates\" class=\"flex min-h-0 min-w-0 flex-1 flex-col gap-1.5\" @click=\"limitTap($event)\">\n\
           <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
           <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
-          <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
+          <div x-show=\"limit\" x-ref=\"limitRoot\" class=\"max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
+            <div x-ref=\"limitList\" role=\"listbox\" aria-label=\"Weeks of the limit\" data-part=\"list\" class=\"@container\"></div>\n\
+            <div x-ref=\"limitCard\" data-part=\"detail\"></div>\n\
+          </div>\n\
         </section>\n\
       </div>`,\n\
 \n\
@@ -57120,11 +57118,14 @@ document.addEventListener('alpine:init', function() {\n\
       clearInterval(clock);\n\
       sizes?.disconnect();\n\
       swiper?.destroy();\n\
-      swiper = sizes = null;\n\
+      weekly?.destroy();\n\
+      this.closeSource();\n\
+      swiper = weekly = sizes = null;\n\
     },\n\
 \n\
     async deps() {\n\
       if (!window.TitleTip) await gh.load('kits/title-tip.js');\n\
+      if (!window.PanelTip) await gh.load('kits/panel-tip.js');\n\
       if (!window.SessionUsage) await gh.load('kits/session-usage.js');\n\
       if (!window.UsageChart) await gh.load('kits/usage-chart.js');\n\
       if (!window.UsageReadings) await gh.load('kits/usage-readings.js');\n\
@@ -57220,24 +57221,69 @@ document.addEventListener('alpine:init', function() {\n\
         const claude = snap && JSON.parse(snap.text).providers?.find((p) => p.provider === 'claude' && p.status === 'available');\n\
         const w = claude?.windows?.find((x) => x.id === 'seven_day');\n\
         this.live = w ? { percent: w.usedPercent, at: Date.parse(claude.observedAt), resets: Date.parse(w.resetsAt) } : null;\n\
+        this.drawLimit();\n\
       } catch (e) {\n\
         this.limitError = LIMIT + ': ' + (e?.message || e);\n\
         note(e, this.limit ? 'the weekly limit stays as it was last drawn' : 'there is no weekly limit to draw');\n\
       }\n\
     },\n\
-    get limitHtml() {\n\
-      if (!this.limit) return '';\n\
+ \n\
+    get limitLinks() {\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
-      return window.LimitRates.html(window.LimitRates.fold(this.limit), {\n\
-        pick: this.limitPick,\n\
-        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT) },\n\
+      return { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) };\n\
+    },\n\
+    drawLimit() {\n\
+      const { limitRoot: box, limitList: list, limitCard: detail } = this.$refs, L = window.LimitRates;\n\
+      if (!box || !this.limit) return;\n\
+      this.closeSource();\n\
+      weeks = L.fold(this.limit);\n\
+      if (!weeks.weeks.length) { this.limitError = LIMIT + ': no readings'; return; }\n\
+      if (!L.ids(weeks).includes(this.limitSel)) this.limitSel = L.ids(weeks)[0];\n\
+      list.innerHTML = L.list(weeks);\n\
+      if (weekly) return weekly.mount();\n\
+      weekly = window.linkedSwiper.attach({\n\
+        root: box, list, detail, key: 'limit-row', noun: 'week', dragSplitter: 'token-usage-rates', slim: true,\n\
+        listMax: 'max-h-[min(34dvh,17rem)]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]', slidePad: 'px-3.5 pt-2.5 pb-4',\n\
+        ids: () => L.ids(weeks), sel: () => this.limitSel,\n\
+        head: ({ i, n, id, tight }) => window.linkedSwiper.head({ title: id ? L.title(weeks, id) : '' }, i, n, 'week', { tight, slim: true }),\n\
+        body: (id) => L.card(weeks, id, { links: this.limitLinks, plan: this.limitPlan }),\n\
+        onPick: (id) => { this.limitSel = id; this.closeSource(); },\n\
       });\n\
     },\n\
 \n\
+ \n\
     limitTap(e) {\n\
-      const el = e.target instanceof Element ? e.target.closest('[data-limit-row]') : null;\n\
-      if (el) this.limitPick = el.getAttribute('data-limit-row');\n\
+      const t = e.target instanceof Element ? e.target : null;\n\
+      const mark = t?.closest('[data-limit-tip]'), stretch = t?.closest('[data-limit-stretch]'), basis = t?.closest('[data-limit-basis]');\n\
+      if (mark) return this.openSource(mark);\n\
+      const redraw = (el, id, pick) => { el.outerHTML = window.LimitRates.card(weeks, id, { pick, links: this.limitLinks, plan: this.limitPlan }); };\n\
+ \n\
+      if (basis) {\n\
+        this.closeSource();\n\
+        this.limitPlan = basis.getAttribute('data-limit-basis') === 'plan';\n\
+        for (const el of this.$refs.limitCard.querySelectorAll('[data-limit-card]')) redraw(el, el.getAttribute('data-limit-card'), el.querySelector('[data-limit-sheet]')?.getAttribute('data-limit-sheet') || '');\n\
+        return;\n\
+      }\n\
+      const card = stretch?.closest('[data-limit-card]');\n\
+      if (!card) return;\n\
+      this.closeSource();\n\
+      const id = card.getAttribute('data-limit-card'), was = card.querySelector('[data-limit-sheet]').getAttribute('data-limit-sheet'), to = stretch.getAttribute('data-limit-stretch');\n\
+      redraw(card, id, to === was ? '' : to);\n\
     },\n\
+    openSource(mark) {\n\
+      const again = source?.mark === mark;\n\
+      this.closeSource();\n\
+      if (again) return;\n\
+      const el = document.createElement('div');\n\
+      el.className = 'fixed z-50 w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg';\n\
+      el.setAttribute('role', 'dialog');\n\
+      el.innerHTML = window.LimitRates.tip(weeks, mark.closest('[data-limit-head]') ? this.limitSel : mark.getAttribute('data-for'), mark.getAttribute('data-limit-tip'), this.limitLinks, { model: mark.getAttribute('data-model') || '', plan: this.limitPlan });\n\
+      document.body.append(el);\n\
+      const held = window.PanelTip.hold(el, mark, { align: 'end' });\n\
+      const wired = window.PanelTip.wire(el, { onClose: () => this.closeSource(), except: ['[data-limit-tip]'], stale: 'geometry', label: 'limit-source' });\n\
+      source = { mark, close() { held.detach(); wired?.detach?.(); el.remove(); } };\n\
+    },\n\
+    closeSource() { const s = source; source = null; s?.close(); },\n\
  \n\
 \n\
  \n\
@@ -57267,7 +57313,7 @@ document.addEventListener('alpine:init', function() {\n\
       usd = this.shown === 'week' ? window.UsageReadings.fold(all, this.opts('usd')) : this.r;\n\
       this.draw();\n\
     },\n\
-    show(key) { this.pane = key; },\n\
+    show(key) { this.pane = key; this.closeSource(); },\n\
 \n\
  \n\
  \n\
@@ -57316,11 +57362,6 @@ document.addEventListener('alpine:init', function() {\n\
       const s = this.r?.spend;\n\
       if (!s) return '';\n\
       return window.plural(s.sessions, 'session') + (s.from ? ' · ' + dayOf(s.from) + ' → ' + dayOf(s.to) : '');\n\
-    },\n\
-\n\
-    get sourceHref() { return window.RepoAddress.github.tree(this.store, 'main', ROOT); },\n\
-    get readNote() {\n\
-      return this.readAt ? 'Read ' + new Date(this.readAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Read again' : 'Read again';\n\
     },\n\
     get unreadNote() {\n\
       const files = (n) => window.plural(n, 'file') + ' unread, ';\n\
@@ -88251,6 +88292,10 @@ window.FabNotes = {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
+\n\
  \n\
  \n\
 \n\
@@ -88272,8 +88317,9 @@ window.FabNotes = {\n\
  \n\
   const ENOUGH = 200;\n\
 \n\
+  const FABLE_CAP = 50, CAP = 'https://support.claude.com/en/articles/15424964';\n\
 \n\
-  const FABLE_CAP = 50;\n\
+  const PLAN = 200, PLAN_WEEK = PLAN * 12 / 52;\n\
   const num = (v) => (Number.isFinite(v) ? v : 0);\n\
   const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? null : t; };\n\
   const family = (model) => (/^claude-([a-z]+)/.exec(model) || [, model])[1];\n\
@@ -88383,6 +88429,10 @@ window.FabNotes = {\n\
   const esc = (s) => window.esc(String(s ?? ''));\n\
   const pc = (v) => (v >= 9.95 || v < 0.05 ? String(Math.round(v)) : v.toFixed(1)) + '%';\n\
   const usd = (v) => (v >= 99.5 ? '$' + Math.round(v).toLocaleString('en-US') : v >= 9.95 ? '$' + Math.round(v) : '$' + v.toFixed(v < 0.995 ? 2 : 1).replace(/\\.0$/, ''));\n\
+ \n\
+  const price = (v) => (v < 0.095 ? +(100 * v).toPrecision(2) + '¢' : usd(v));\n\
+ \n\
+  const full = (rate) => usd(+(100 * rate).toPrecision(3));\n\
 \n\
   const tok = (v) => { const [d, u] = v >= 1e9 ? [1e9, 'B'] : v >= 1e6 ? [1e6, 'M'] : v >= 1e3 ? [1e3, 'k'] : [1, '']; return +(v / d).toPrecision(3) + u; };\n\
   const clock = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });\n\
@@ -88401,67 +88451,124 @@ window.FabNotes = {\n\
   const bars = (r, max) => `<span class=\"relative flex h-2.5 min-w-0 overflow-hidden rounded-sm bg-base-200/70\">${GROUPS.map((g) => `<span class=\"h-full ${TONE[g]}\" data-limit-part=\"${g}\" style=\"width:${(100 * r.est[g] / max).toFixed(2)}%\"></span>`).join('')}`\n\
     + `<span class=\"absolute inset-y-0 w-0.5 bg-base-content\" data-limit-read style=\"left:calc(${(100 * Math.min(1, r.points / max)).toFixed(2)}% - 2px)\"></span></span>`;\n\
 \n\
+ \n\
+  const key = (read) => `<span class=\"flex flex-wrap items-center gap-x-4 text-base text-base-content/70\">${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5\">${dot(g)}${NAMES[g]}</span>`).join('')}${read ? '<span class=\"flex items-center gap-1.5\"><span class=\"h-0.5 w-4 bg-base-content\"></span>Reported</span>' : ''}</span>`;\n\
 \n\
+  const SOURCES = { calc: ['Calculated', 'ph-calculator'], read: ['Reported', 'ph-gauge'], fable: ['Fable limit', 'ph-chart-pie-slice'], gap: ['Gap', 'ph-warning'], times: ['Against Opus', 'ph-scales'] };\n\
+  const source = (kind, id, head) => `<button type=\"button\" data-limit-tip=\"${kind}\" data-for=\"${esc(id)}\" aria-haspopup=\"dialog\" aria-label=\"${SOURCES[kind][0]}: where it comes from\" class=\"${head ? '-mr-1 ' : ''}-my-1 inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-1 text-base text-base-content/60 hover:text-primary\"><i class=\"ph ${SOURCES[kind][1]}\"></i><i class=\"ph ph-caret-down text-xs${head ? ' hidden @min-[380px]:inline' : ''}\"></i></button>`;\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  function times(r, l, plan) {\n\
+    const o = r.lines.find((x) => x.key === 'opus'), P = window.SessionUsage.PRICES;\n\
+    if (!o || !l) return null;\n\
+    const a = P[o.models.at(-1)], b = P[l.models.at(-1)], f = plan ? o.rate / l.rate : 1;\n\
+    const t = { read: f * b.cacheRead / a.cacheRead, fresh: f * b.input / a.input, output: f * b.output / a.output };\n\
+    return { ...t, all: KINDS.reduce((x, k) => x + o.d[k] * t[k], 0) / o.cost };\n\
+  }\n\
+  const name = (key) => esc(key[0].toUpperCase() + key.slice(1));\n\
+  const by = (v) => (v >= 9.95 ? Math.round(v) : +v.toPrecision(2)) + '×';\n\
+\n\
+ \n\
+  const ids = (r) => r.weeks.map((w) => w.id);\n\
+  const find = (r, id) => r.weeks.flatMap((w) => [w, ...w.rows]).find((x) => x.id === id);\n\
+  const title = (r, id) => span(find(r, id));\n\
+ \n\
+  const short = (w) => (new Date(w.from).getMonth() === new Date(w.to).getMonth() ? day(w.from) + ' → ' + new Date(w.to).getDate() : span(w));\n\
+  const COLS = 'grid grid-cols-[minmax(0,1fr)_2rem_5rem_4.5rem] @min-[380px]:grid-cols-[minmax(0,1fr)_2rem_5.75rem_5.25rem] @md:grid-cols-[minmax(0,1fr)_6rem_5.75rem_5.25rem] items-center gap-x-1.5 px-2.5';\n\
+  const ROW = COLS + ' cursor-pointer border-b border-base-200 py-1.5 aria-selected:bg-primary/10 not-aria-selected:hover:bg-base-200/60';\n\
+  function list(r) {\n\
+    const head = (kind) => `<span class=\"flex items-center justify-end\">${SOURCES[kind][0].toLowerCase()}${source(kind, r.weeks[0].id, true)}</span>`;\n\
+    return `<div role=\"presentation\" class=\"${COLS} sticky top-0 z-10 border-b border-base-300 bg-base-100 py-1 text-xs text-base-content/60\" data-limit-head><span></span><span></span>${head('calc')}${head('read')}</div>\n\
+      ${r.weeks.map((w) => `<div role=\"option\" tabindex=\"-1\" data-limit-row=\"${esc(w.id)}\" class=\"${ROW}\"><span class=\"truncate text-base\">${esc(short(w))}</span> ${bars(w, 100)} <span class=\"${FIG}\">${w.apart ? '<i class=\"ph ph-warning text-warning\"></i> ' : ''}${pc(w.sum)}</span> <span class=\"${FIG} text-base-content/60\">${pc(w.points)}</span></div>`).join('')}`;\n\
+  }\n\
+\n\
+\n\
+  function card(r, id, { pick = '', links = {}, plan = false } = {}) {\n\
+    const w = find(r, id);\n\
+    const x = w.rows.find((y) => y.id === pick) || w;\n\
+    return `<div class=\"@container flex min-w-0 flex-col gap-3\" data-limit-card=\"${esc(id)}\">${w.rows.length > 1 ? chart(w, x) : ''}${sheet(x, w, plan)}</div>`;\n\
+  }\n\
+\n\
+\n\
+\n\
+  function chart(w, x) {\n\
+    const rows = [...w.rows].reverse(), max = Math.max(1, ...rows.flatMap((s) => [s.sum, s.points]));\n\
+    const h = (v) => (100 * v / max).toFixed(2) + '%';\n\
+    const date = (s, i) => (!i ? day(s.from) : day(s.from) !== day(rows[i - 1].from) ? String(new Date(s.from).getDate()) : '');\n\
+    return `<div class=\"flex min-w-0 flex-col gap-1.5\" data-limit-chart>${key(true)}\n\
+      <div class=\"flex min-w-0 gap-1\">${rows.map((s, i) => { const say = `${span(s)}: calculated ${pc(s.sum)}, reported ${pc(s.points)}`; return `<button type=\"button\" data-limit-stretch=\"${esc(s.id)}\" aria-pressed=\"${s === x}\" aria-label=\"${esc(say)}\" data-title-tip=\"${esc(say)}\" class=\"flex min-w-0 flex-1 cursor-pointer flex-col rounded-sm ${s === x ? 'bg-primary/15' : 'hover:bg-base-200/60'}\">\n\
+        <span class=\"relative mx-auto flex h-24 w-full max-w-10 flex-col-reverse border-b border-base-300\">${GROUPS.map((g) => `<span class=\"w-full ${TONE[g]}\" style=\"height:${h(s.est[g])}\"></span>`).join('')}<span class=\"absolute inset-x-0 h-0.5 bg-base-content\" style=\"bottom:min(${h(s.points)}, calc(100% - 2px))\"></span></span>\n\
+        <span class=\"mx-auto h-4 w-full max-w-10 whitespace-nowrap text-left font-mono text-xs text-base-content/60\">${s.apart ? '<i class=\"ph ph-warning text-warning\"></i>' : esc(date(s, i))}</span></button>`; }).join('')}</div></div>`;\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
 \n\
   const SHEET = 'grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] items-start gap-x-2 @2xl:gap-x-5';\n\
-  function sheet(r, links) {\n\
-    const cell = (n, d) => (n ? `<span class=\"${FIG}\">${tok(n)}<span class=\"${UNDER}\">×${esc(usd(d / n * 1e6))}</span></span>` : '<span></span>');\n\
+  function sheet(r, w, plan) {\n\
+    const scale = (l) => (plan ? PLAN_WEEK / (100 * l.rate) : 1);\n\
+    const cell = (n, d) => (n ? `<span class=\"${FIG}\">${tok(n)}<span class=\"${UNDER}\">×${price(d / n * 1e6)}</span></span>` : '<span></span>');\n\
+    const basis = (on, label, tip) => `<button type=\"button\" data-limit-basis=\"${on ? 'plan' : 'api'}\" aria-pressed=\"${on === plan}\" data-title-tip=\"${tip}\" class=\"cursor-pointer rounded px-2 py-0.5 ${on === plan ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-primary'}\">${label}</button>`;\n\
+    const badge = (l) => { const t = times(r, l, plan); return !t ? '' : l.key === 'opus' ? '<span class=\"px-1 font-mono text-xs text-base-content/60\">1×</span>' : `<button type=\"button\" data-limit-tip=\"times\" data-model=\"${esc(l.key)}\" data-for=\"${esc(r.id)}\" aria-haspopup=\"dialog\" aria-label=\"${by(t.all)} the cost of Opus\" class=\"-my-0.5 inline-flex w-fit cursor-pointer items-center gap-0.5 rounded bg-base-200 px-1 font-mono text-xs text-base-content/70 hover:text-primary\">${by(t.all)}<i class=\"ph ph-caret-down\"></i></button>`; };\n\
     const row = (l) => `<div class=\"col-span-full grid grid-cols-subgrid border-b border-base-200 py-1.5\" data-limit-model=\"${esc(l.key)}\">\n\
-      <span class=\"flex items-center gap-1 text-base\" data-title-tip=\"${esc(l.models.join(', '))}\">${dot(l.group)}<span>${esc(l.key[0].toUpperCase() + l.key.slice(1))}</span></span>\n\
-      ${KINDS.map((k) => cell(l.n[k], l.d[k])).join('')}\n\
-      <span class=\"${FIG}\">${usd(l.cost)}<span class=\"${UNDER}\">÷${usd(l.rate)}</span></span>\n\
+      <span class=\"flex items-baseline gap-1 text-base\">${dot(l.group)}<span class=\"flex flex-col\"><span data-title-tip=\"${esc(l.models.join(', '))}\">${name(l.key)}</span>${badge(l)}</span></span>\n\
+      ${KINDS.map((k) => cell(l.n[k], l.d[k] * scale(l))).join('')}\n\
+      <span class=\"${FIG}\">${usd(l.cost * scale(l))}<span class=\"${UNDER}\">of ${plan ? usd(PLAN_WEEK) : full(l.rate)}</span></span>\n\
       <span class=\"${FIG} font-medium\">${pc(l.points)}</span></div>`;\n\
     const off = r.points - r.sum;\n\
-    return `<div class=\"${SHEET} z-10 bg-base-100 pb-2 @max-4xl:sticky @max-4xl:top-0\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-rates\" data-limit-sheet=\"${esc(r.id)}\">\n\
-      <div class=\"col-span-full flex flex-wrap items-baseline justify-between gap-x-3 pb-1\"><span class=\"text-base font-medium\">${esc(span(r))}</span></div>\n\
+    const fact = (kind, fig, tone = 'text-base-content/60') => `<button type=\"button\" data-limit-tip=\"${kind}\" data-for=\"${esc(r.id)}\" aria-haspopup=\"dialog\" class=\"flex cursor-pointer flex-col items-start hover:text-primary\"><span class=\"text-xs text-base-content/60\">${SOURCES[kind][0]}</span><span class=\"flex items-center gap-1 text-base font-medium tabular-nums\"><i class=\"ph ${SOURCES[kind][1]} ${tone}\"></i>${fig}<i class=\"ph ph-caret-down text-xs text-base-content/60\"></i></span></button>`;\n\
+    return `<div class=\"${SHEET}\" data-at=\"limit-sheet\" data-at-open=\"usage-tab-rates\" data-limit-sheet=\"${esc(r.id)}\">\n\
+      <div class=\"col-span-full flex min-h-9 items-center justify-between gap-x-2 text-base\"><span class=\"min-w-0 font-medium\">${r === w ? 'Whole week' : `${esc(span(r))} <button type=\"button\" data-limit-stretch=\"\" aria-label=\"Back to the whole week\" class=\"cursor-pointer px-1 text-base-content/60 hover:text-primary\"><i class=\"ph ph-x\"></i></button>`}</span>\n\
+        <span class=\"flex shrink-0 rounded-md bg-base-200 p-0.5\" role=\"group\" aria-label=\"Dollars\">${basis(false, 'API $', 'Anthropic’s API list prices')}${basis(true, 'Plan $', `A full week is a week of Ultra, at $${PLAN} a month`)}</span></div>\n\
       <div class=\"col-span-full grid grid-cols-subgrid border-b border-base-300 py-1 text-xs text-base-content/60 [&>*]:text-right\">\n\
-        <span></span><span>${src(links.records, 'read', 'Tokens read from the cache, from the session records. Under each, the price per million')}</span>\n\
-        <span data-title-tip=\"Tokens written to the cache or sent outside it, at their average price\">new</span><span data-title-tip=\"Tokens the model wrote\">output</span>\n\
-        <span>${src(links.prices, 'API $', 'Tokens × Anthropic’s list prices. Under each, the dollars that use 1% of the week')}</span>\n\
-        <span data-title-tip=\"Dollars ÷ the rate fitted to the readings\">week</span></div>\n\
+        <span class=\"!text-left\">tokens × $/M</span><span data-title-tip=\"Tokens read from the cache\">read</span>\n\
+        <span data-title-tip=\"Tokens written to the cache or sent outside it. Their prices differ, so the one under each is the average\">new</span><span data-title-tip=\"Tokens the model wrote\">output</span>\n\
+        <span data-title-tip=\"Tokens × prices. Under each, the dollars that use a full week\">${plan ? 'plan $' : 'API $'}</span>\n\
+        <span data-title-tip=\"Dollars as a share of a full week\">week</span></div>\n\
       ${r.lines.map(row).join('')}\n\
-      <div class=\"col-span-full grid grid-cols-subgrid pt-1.5 text-base\"><span class=\"col-span-5\">Estimated</span><span class=\"${FIG} font-medium\">${pc(r.sum)}</span></div>\n\
-      <div class=\"col-span-full grid grid-cols-subgrid text-base\"><span class=\"col-span-4\">${src(links.readings, 'Limit moved', 'Read from the account')}</span><span class=\"${FIG} text-base-content/60\">${r.start}→${r.end}</span><span class=\"${FIG} font-medium\">${pc(r.points)}</span></div>\n\
-      ${r.week && r.est.fable ? `<div class=\"col-span-full grid grid-cols-subgrid text-base\" data-limit-fable><span class=\"col-span-3\">${src('https://support.claude.com/en/articles/15424964', 'Fable limit used', 'Fable may use up to half of the week. An estimate: the account reading has no Fable figure')}</span><span class=\"${FIG} col-span-2 text-base-content/60\">≈ ${Math.round(r.est.fable)} of ${FABLE_CAP}</span><span class=\"${FIG} font-medium\">${pc(100 * r.est.fable / FABLE_CAP)}</span></div>` : ''}\n\
-      ${Math.abs(off) >= 3 ? `<div class=\"col-span-full grid grid-cols-subgrid text-base text-warning\" data-limit-off><span class=\"col-span-5\">${off > 0 ? 'Not explained by the records' : 'Over-estimated'}</span><span class=\"${FIG} font-medium\">${pc(Math.abs(off))}</span></div>` : ''}\n\
-      ${r.apart ? `<div class=\"col-span-full pt-1 text-base\">${r.url ? src(r.url, r.apart, 'The report').replace('whitespace-nowrap ', '') : esc(r.apart)}</div>` : ''}\n\
+      <div class=\"col-span-full flex flex-wrap gap-x-5 gap-y-1 pt-2\" data-limit-sums>${[\n\
+        fact('calc', pc(r.sum)), fact('read', pc(r.points)),\n\
+        r.week && r.est.fable ? fact('fable', pc(100 * r.est.fable / FABLE_CAP)) : '',\n\
+        Math.abs(off) >= 3 || r.apart ? fact('gap', pc(Math.abs(off)), 'text-warning') : ''].join('')}</div>\n\
       ${r.unpriced.length ? `<div class=\"col-span-full text-base text-base-content/60\">No price: ${esc(r.unpriced.join(', '))}</div>` : ''}</div>`;\n\
   }\n\
 \n\
  \n\
-  function rates(r) {\n\
-    const max = Math.max(...r.periods.map((p) => p.rate.other));\n\
-    const bar = (p, g) => `<span class=\"grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2\"><span class=\"h-2.5 rounded-sm bg-base-200/70\"><span class=\"block h-full rounded-sm ${TONE[g]}${g === 'fable' && p.assumed ? ' opacity-40' : ''}\" style=\"width:${(100 * p.rate[g] / max).toFixed(2)}%\"></span></span>`\n\
-      + `<span class=\"${FIG}\"${g === 'fable' && p.assumed ? ' data-title-tip=\"Too little Fable to fit: the other rate ÷ ' + r.ratio.toFixed(1) + '\"' : ''}>${g === 'fable' && p.assumed ? '≈ ' : ''}${usd(p.rate[g])}</span></span>`;\n\
-    return `<div class=\"flex min-w-0 flex-col\" data-limit-rates data-at=\"limit-rates\" data-at-open=\"usage-tab-rates\">\n\
-      <div class=\"flex flex-wrap items-center gap-x-4 border-b border-base-300 pb-1.5 text-base\"><span class=\"font-medium\">1% of the all-models week buys</span><span class=\"flex gap-x-4\">${GROUPS.map((g) => `<span class=\"flex items-center gap-1.5 text-base-content/70\">${dot(g)}${NAMES[g]}</span>`).join('')}</span></div>\n\
-      ${r.periods.map((p) => `<div class=\"grid grid-cols-[10.75rem_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-x-3 border-b border-base-200 py-1.5\" data-limit-period=\"${esc(p.key)}\">\n\
-        <span class=\"min-w-0 text-base\">${p.url ? src(p.url, p.label, 'Anthropic’s notice') : esc(p.label)}<span class=\"block font-mono text-xs text-base-content/60\">${window.plural(p.n, 'stretch', 'stretches')} · ±${p.miss.toFixed(1)}%</span></span>\n\
-        <span class=\"flex flex-col gap-0.5\">${GROUPS.map((g) => bar(p, g)).join('')}</span></div>`).join('')}</div>`;\n\
+\n\
+  function tip(r, id, kind, links = {}, { model = '', plan = false } = {}) {\n\
+    const x = find(r, id), WORK = 'grid items-center gap-x-3 border-b border-base-200 py-1 text-base tabular-nums [&>*:not(:first-child)]:text-right';\n\
+    const line = (cols, cells, cls = '') => `<div class=\"${WORK} ${cols} ${cls}\">${cells.map((c) => `<span class=\"min-w-0\">${c}</span>`).join('')}</div>`;\n\
+    const two = (label, fig, cls) => line('grid-cols-[minmax(0,1fr)_auto]', [label, fig], cls);\n\
+    const HEADS = 'text-xs text-base-content/60 !border-base-300', SUM = 'font-medium !border-0';\n\
+    const open = (href, label, say) => (href ? src(href, label, say) : esc(label));\n\
+    const from = (...a) => `<div class=\"mt-1 flex flex-wrap gap-x-4 gap-y-1 border-t border-base-300 pt-2 text-base text-base-content/70\">${a.join('')}</div>`;\n\
+    const box = (body) => `<div data-limit-source=\"${kind}\"><div class=\"border-b border-base-300 pb-1.5 text-base font-medium\">${model ? name(model) + ' against Opus' : SOURCES[kind][0]} <span class=\"font-normal text-base-content/60\">${esc(span(x))}</span></div>${body}</div>`;\n\
+    if (kind === 'read') return box(two(esc(clock(x.from)), x.start + '%') + two(esc(clock(x.to)), x.end + '%') + two('Used between', pc(x.points), SUM)\n\
+      + from(open(links.live, 'Claude’s figure now', 'The account’s newest reading of the all-models limit'), open(links.readings, 'Every reading', 'From sessions’ own notices, then from the Lenovo')));\n\
+    if (kind === 'fable') return box(two('Fable’s part of the week', '≈ ' + pc(x.est.fable)) + two('÷ the most it may use', FABLE_CAP + '%') + two('Fable limit used', '≈ ' + pc(100 * x.est.fable / FABLE_CAP), SUM)\n\
+      + from(open(CAP, 'Anthropic’s Fable limit', 'Up to half of the week on Max and Ultra')));\n\
+    if (kind === 'gap') return box(two('Reported', pc(x.points)) + two('− calculated', pc(x.sum)) + two(x.points >= x.sum ? 'Not in the session records' : 'Counted only in the records', pc(Math.abs(x.points - x.sum)), SUM)\n\
+      + (x.apart ? `<div class=\"mt-1 border-t border-base-300 pt-2 text-base\">${x.url ? src(x.url, x.apart, 'The report').replace('whitespace-nowrap ', '') : esc(x.apart)}</div>` : ''));\n\
+    if (kind === 'times') {\n\
+      const t = times(x, x.lines.find((y) => y.key === model), plan);\n\
+      return box([['read', 'Read'], ['fresh', 'New'], ['output', 'Output']].map(([k, n]) => two(n, by(t[k]))).join('') + two(`Opus’s tokens as ${name(model)}`, by(t.all), SUM)\n\
+        + from(plan ? 'By share of the week' : open(links.prices, 'API prices', 'Anthropic’s list prices')));\n\
+    }\n\
+    const all = x.lines.reduce((a, l) => a + KINDS.reduce((b, k) => b + l.n[k], 0), 0);\n\
+    const now = r.periods.find((q) => q.key === (x.rows?.[0] || x).period) || r.periods.at(-1);\n\
+    const mark = (g) => `<span class=\"inline-flex items-center gap-1.5\">${dot(g)}${NAMES[g].replace(' models', '')}</span>`;\n\
+    const W4 = 'grid-cols-[minmax(0,1fr)_4rem_4.25rem_3.25rem] !gap-x-2';\n\
+    const weeks = `<div class=\"mt-2\" data-limit-full>${line(W4, ['A full week', mark('fable'), mark('other'), 'fit'], HEADS)}${r.periods.map((p) => line(W4, [p.url ? src(p.url, p.label.split(',')[0], 'Anthropic’s notice') : esc(p.label), (p.assumed ? '<span data-title-tip=\"Too little Fable to fit: its ratio to the others is the holiday’s\">≈</span>' : '') + full(p.rate.fable), full(p.rate.other), `<span data-title-tip=\"The most it missed a reading by, over ${window.plural(p.n, 'stretch', 'stretches')}\">±${p.miss.toFixed(1)}%</span>`], p === now ? 'font-medium' : 'text-base-content/60')).join('')}</div>`;\n\
+    const why = '<div class=\"pt-2 text-sm text-base-content/70\">Anthropic does not publish a full week’s dollars. These fit Claude’s own readings best, so totals agree partly by design.</div>';\n\
+    const s = (icon, label, href, fig) => line('grid-cols-[1rem_minmax(0,1fr)_auto]', [`<i class=\"ph ${icon} text-base-content/60\"></i>`, `<span class=\"block text-left\">${open(href, label, 'Open')}</span>`, fig]);\n\
+    return box(s('ph-stack', 'Tokens used', links.records, tok(all)) + s('ph-tag', 'at API prices', links.prices, usd(x.cost.fable + x.cost.other)) + s('ph-gauge', 'of a full week', links.readings, pc(x.sum)) + weeks + why);\n\
   }\n\
 \n\
-  const LIST = 'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_4rem_3rem_3rem] @2xl:grid-cols-[minmax(0,1fr)_8rem_3rem_3rem] items-center gap-x-2 border-b border-base-200 py-1.5 text-left';\n\
-  function list(r, pick) {\n\
-    const row = (x, max) => `<button type=\"button\" data-limit-row=\"${esc(x.id)}\" aria-pressed=\"${x.id === pick}\" class=\"${LIST} ${x.id === pick ? 'bg-primary/10' : 'hover:bg-base-200/60'}\">\n\
-      <span class=\"min-w-0 truncate text-base${x.week ? ' font-medium' : ' pl-3 text-base-content/70'}\">${x.apart ? '<i class=\"ph ph-warning text-warning\"></i> ' : ''}${x.week ? esc(span(x)) : `<span class=\"@2xl:hidden\">${esc(clock(x.from))}</span><span class=\"hidden @2xl:inline\">${esc(span(x))}</span>`}</span>\n\
-      ${bars(x, max)}<span class=\"${FIG}\">${pc(x.sum)}</span><span class=\"${FIG} text-base-content/60\">${pc(x.points)}</span></button>`;\n\
-    const max = Math.max(1, ...r.weeks.flatMap((w) => w.rows.flatMap((x) => [x.sum, x.points])));\n\
-    return `<div class=\"flex min-w-0 flex-col\" data-limit-list data-at=\"limit-list\" data-at-open=\"usage-tab-rates\">\n\
-      <div class=\"${LIST} !cursor-default !border-base-300 !py-1 text-xs text-base-content/60\"><span></span><span></span><span class=\"text-right\">est.</span><span class=\"text-right\">actual</span></div>\n\
-      ${r.weeks.map((w) => row(w, 100) + (w.rows.length > 1 ? w.rows.map((x) => row(x, max)).join('') : '')).join('')}</div>`;\n\
-  }\n\
-\n\
-  function html(r, o = {}) {\n\
-    if (!r.weeks.length) return '<p class=\"text-base text-base-content/60\">No readings.</p>';\n\
-    const all = r.weeks.flatMap((w) => [w, ...w.rows]);\n\
-    const chosen = all.find((x) => x.id === o.pick) || r.weeks[0];\n\
-    const links = o.links || {};\n\
-    return `<div class=\"flex min-w-0 flex-col gap-4\">\n\
-      <div class=\"grid min-w-0 gap-x-10 gap-y-5 @4xl:grid-cols-2\">\n\
-        <div class=\"@max-4xl:contents flex min-w-0 flex-col gap-5 self-start\">${rates(r)}${sheet(chosen, links)}</div>${list(r, chosen.id)}</div></div>`;\n\
-  }\n\
-\n\
-  window.LimitRates = { fold, html, priced };\n\
+  window.LimitRates = { fold, priced, ids, title, list, card, tip };\n\
 })();\n\
 ",
   "lib/kits/link-referent.js": "\n\

@@ -59785,8 +59785,8 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
+\n\
+\n\
 \n\
 \n\
 \n\
@@ -59815,7 +59815,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const TABS = [\n\
     { key: 'sessions', label: 'Sessions', icon: 'ph-list-bullets', tip: 'Sessions: what each one used, and on what' },\n\
-    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: what 1% of a week buys, and how well that fits each week' },\n\
+    { key: 'rates', label: 'Rates', icon: 'ph-percent', tip: 'Rates: each week worked from tokens to percent, beside what Claude reported' },\n\
   ];\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
@@ -59969,13 +59969,13 @@ document.addEventListener('alpine:init', () => {\n\
   document.addEventListener('alpine:init', () => Alpine.data('tokenUsage', (cfg = null) => {\n\
  \n\
  \n\
-  let root = null, reader = null, clock = 0, sizes = null, swiper = null, usd = null, per = null, order = '', drawn = 0;\n\
+  let root = null, reader = null, clock = 0, sizes = null, swiper = null, weekly = null, weeks = null, source = null, usd = null, per = null, order = '', drawn = 0;\n\
   return {\n\
     description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Rates, shows what 1% of a week buys and works each week from tokens to API dollars to percent.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
-    limit: null, live: null, limitError: '', limitPick: '',\n\
+    limit: null, live: null, limitError: '', limitSel: '', limitPlan: false,\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
 \n\
@@ -60001,19 +60001,14 @@ document.addEventListener('alpine:init', () => {\n\
             <button type=\"button\" data-at=\"usage-unit-${u.key}\" @click=\"units('${u.key}')\" :aria-pressed=\"unit === '${u.key}'\" data-title-tip=\"${esc(u.tip)}\" aria-label=\"${esc(u.tip)}\" class=\"${CHIP}\"\n\
                     :class=\"unit === '${u.key}' ? '${ONCHIP}' : '${OFFCHIP}'\">${u.label}</button>`).join('')}\n\
           </div>\n\
-          <div x-show=\"r || loading\" class=\"ml-auto flex min-h-8 min-w-0 items-center gap-x-2 text-sm text-base-content/60\" data-usage-line>\n\
+          <div x-show=\"(r && pane === 'sessions') || (loading && !r)\" class=\"ml-auto flex min-h-8 min-w-0 items-center gap-x-2 text-sm text-base-content/60\" data-usage-line>\n\
             <span class=\"flex min-w-0 items-center justify-end @2xl:min-w-60\">\n\
               <span x-show=\"loading && !r\" class=\"flex min-w-0 items-center gap-2\" role=\"status\">\n\
                 <span class=\"loading loading-spinner loading-xs shrink-0\"></span>\n\
                 <span class=\"truncate tabular-nums\" x-text=\"progress\"></span>\n\
               </span>\n\
-              <a x-show=\"r\" :href=\"sourceHref\" target=\"_blank\" rel=\"noopener\" data-usage-source data-title-tip=\"The usage files on GitHub\"\n\
-                 class=\"flex min-w-0 items-center gap-1 hover:text-primary\">\n\
-                <i class=\"ph ph-github-logo shrink-0 text-base\"></i><span class=\"hidden truncate tabular-nums @2xl:inline\" x-text=\"span\"></span></a>\n\
+              <span x-show=\"r\" class=\"hidden truncate tabular-nums @2xl:inline\" x-text=\"span\"></span>\n\
             </span>\n\
-            <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square shrink-0\" @click=\"refresh()\" :disabled=\"loading\"\n\
-                    :data-title-tip=\"readNote\" aria-label=\"Read the usage files again\">\n\
-              <i class=\"ph ph-arrows-clockwise text-lg\" :class=\"loading && 'animate-spin'\"></i></button>\n\
           </div>\n\
         </div>\n\
 \n\
@@ -60038,10 +60033,13 @@ document.addEventListener('alpine:init', () => {\n\
           </div>\n\
         </section>\n\
 \n\
-        <section x-show=\"pane === 'rates'\" data-shown=\"content\" data-at=\"usage-rates\" data-at-open=\"usage-tab-rates\" class=\"min-h-0 min-w-0 flex-1 overflow-y-auto\">\n\
+        <section x-show=\"pane === 'rates'\" data-shown=\"content\" data-at=\"usage-rates\" data-at-open=\"usage-tab-rates\" class=\"flex min-h-0 min-w-0 flex-1 flex-col gap-1.5\" @click=\"limitTap($event)\">\n\
           <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
           <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
-          <div x-show=\"limit\" @click=\"limitTap($event)\" x-html=\"limitHtml\"></div>\n\
+          <div x-show=\"limit\" x-ref=\"limitRoot\" class=\"max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
+            <div x-ref=\"limitList\" role=\"listbox\" aria-label=\"Weeks of the limit\" data-part=\"list\" class=\"@container\"></div>\n\
+            <div x-ref=\"limitCard\" data-part=\"detail\"></div>\n\
+          </div>\n\
         </section>\n\
       </div>`,\n\
 \n\
@@ -60083,11 +60081,14 @@ document.addEventListener('alpine:init', () => {\n\
       clearInterval(clock);\n\
       sizes?.disconnect();\n\
       swiper?.destroy();\n\
-      swiper = sizes = null;\n\
+      weekly?.destroy();\n\
+      this.closeSource();\n\
+      swiper = weekly = sizes = null;\n\
     },\n\
 \n\
     async deps() {\n\
       if (!window.TitleTip) await gh.load('kits/title-tip.js');\n\
+      if (!window.PanelTip) await gh.load('kits/panel-tip.js');\n\
       if (!window.SessionUsage) await gh.load('kits/session-usage.js');\n\
       if (!window.UsageChart) await gh.load('kits/usage-chart.js');\n\
       if (!window.UsageReadings) await gh.load('kits/usage-readings.js');\n\
@@ -60183,24 +60184,69 @@ document.addEventListener('alpine:init', () => {\n\
         const claude = snap && JSON.parse(snap.text).providers?.find((p) => p.provider === 'claude' && p.status === 'available');\n\
         const w = claude?.windows?.find((x) => x.id === 'seven_day');\n\
         this.live = w ? { percent: w.usedPercent, at: Date.parse(claude.observedAt), resets: Date.parse(w.resetsAt) } : null;\n\
+        this.drawLimit();\n\
       } catch (e) {\n\
         this.limitError = LIMIT + ': ' + (e?.message || e);\n\
         note(e, this.limit ? 'the weekly limit stays as it was last drawn' : 'there is no weekly limit to draw');\n\
       }\n\
     },\n\
-    get limitHtml() {\n\
-      if (!this.limit) return '';\n\
+ \n\
+    get limitLinks() {\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
-      return window.LimitRates.html(window.LimitRates.fold(this.limit), {\n\
-        pick: this.limitPick,\n\
-        links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT) },\n\
+      return { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) };\n\
+    },\n\
+    drawLimit() {\n\
+      const { limitRoot: box, limitList: list, limitCard: detail } = this.$refs, L = window.LimitRates;\n\
+      if (!box || !this.limit) return;\n\
+      this.closeSource();\n\
+      weeks = L.fold(this.limit);\n\
+      if (!weeks.weeks.length) { this.limitError = LIMIT + ': no readings'; return; }\n\
+      if (!L.ids(weeks).includes(this.limitSel)) this.limitSel = L.ids(weeks)[0];\n\
+      list.innerHTML = L.list(weeks);\n\
+      if (weekly) return weekly.mount();\n\
+      weekly = window.linkedSwiper.attach({\n\
+        root: box, list, detail, key: 'limit-row', noun: 'week', dragSplitter: 'token-usage-rates', slim: true,\n\
+        listMax: 'max-h-[min(34dvh,17rem)]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]', slidePad: 'px-3.5 pt-2.5 pb-4',\n\
+        ids: () => L.ids(weeks), sel: () => this.limitSel,\n\
+        head: ({ i, n, id, tight }) => window.linkedSwiper.head({ title: id ? L.title(weeks, id) : '' }, i, n, 'week', { tight, slim: true }),\n\
+        body: (id) => L.card(weeks, id, { links: this.limitLinks, plan: this.limitPlan }),\n\
+        onPick: (id) => { this.limitSel = id; this.closeSource(); },\n\
       });\n\
     },\n\
 \n\
+ \n\
     limitTap(e) {\n\
-      const el = e.target instanceof Element ? e.target.closest('[data-limit-row]') : null;\n\
-      if (el) this.limitPick = el.getAttribute('data-limit-row');\n\
+      const t = e.target instanceof Element ? e.target : null;\n\
+      const mark = t?.closest('[data-limit-tip]'), stretch = t?.closest('[data-limit-stretch]'), basis = t?.closest('[data-limit-basis]');\n\
+      if (mark) return this.openSource(mark);\n\
+      const redraw = (el, id, pick) => { el.outerHTML = window.LimitRates.card(weeks, id, { pick, links: this.limitLinks, plan: this.limitPlan }); };\n\
+ \n\
+      if (basis) {\n\
+        this.closeSource();\n\
+        this.limitPlan = basis.getAttribute('data-limit-basis') === 'plan';\n\
+        for (const el of this.$refs.limitCard.querySelectorAll('[data-limit-card]')) redraw(el, el.getAttribute('data-limit-card'), el.querySelector('[data-limit-sheet]')?.getAttribute('data-limit-sheet') || '');\n\
+        return;\n\
+      }\n\
+      const card = stretch?.closest('[data-limit-card]');\n\
+      if (!card) return;\n\
+      this.closeSource();\n\
+      const id = card.getAttribute('data-limit-card'), was = card.querySelector('[data-limit-sheet]').getAttribute('data-limit-sheet'), to = stretch.getAttribute('data-limit-stretch');\n\
+      redraw(card, id, to === was ? '' : to);\n\
     },\n\
+    openSource(mark) {\n\
+      const again = source?.mark === mark;\n\
+      this.closeSource();\n\
+      if (again) return;\n\
+      const el = document.createElement('div');\n\
+      el.className = 'fixed z-50 w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg';\n\
+      el.setAttribute('role', 'dialog');\n\
+      el.innerHTML = window.LimitRates.tip(weeks, mark.closest('[data-limit-head]') ? this.limitSel : mark.getAttribute('data-for'), mark.getAttribute('data-limit-tip'), this.limitLinks, { model: mark.getAttribute('data-model') || '', plan: this.limitPlan });\n\
+      document.body.append(el);\n\
+      const held = window.PanelTip.hold(el, mark, { align: 'end' });\n\
+      const wired = window.PanelTip.wire(el, { onClose: () => this.closeSource(), except: ['[data-limit-tip]'], stale: 'geometry', label: 'limit-source' });\n\
+      source = { mark, close() { held.detach(); wired?.detach?.(); el.remove(); } };\n\
+    },\n\
+    closeSource() { const s = source; source = null; s?.close(); },\n\
  \n\
 \n\
  \n\
@@ -60230,7 +60276,7 @@ document.addEventListener('alpine:init', () => {\n\
       usd = this.shown === 'week' ? window.UsageReadings.fold(all, this.opts('usd')) : this.r;\n\
       this.draw();\n\
     },\n\
-    show(key) { this.pane = key; },\n\
+    show(key) { this.pane = key; this.closeSource(); },\n\
 \n\
  \n\
  \n\
@@ -60279,11 +60325,6 @@ document.addEventListener('alpine:init', () => {\n\
       const s = this.r?.spend;\n\
       if (!s) return '';\n\
       return window.plural(s.sessions, 'session') + (s.from ? ' · ' + dayOf(s.from) + ' → ' + dayOf(s.to) : '');\n\
-    },\n\
-\n\
-    get sourceHref() { return window.RepoAddress.github.tree(this.store, 'main', ROOT); },\n\
-    get readNote() {\n\
-      return this.readAt ? 'Read ' + new Date(this.readAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Read again' : 'Read again';\n\
     },\n\
     get unreadNote() {\n\
       const files = (n) => window.plural(n, 'file') + ' unread, ';\n\

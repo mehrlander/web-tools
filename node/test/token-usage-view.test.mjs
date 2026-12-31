@@ -84,6 +84,7 @@ window.__cfg = {
   shown: () => true,
 };
 const run = (rel) => new window.Function('window', readFileSync(path.join(repoRoot, rel), 'utf8'))(window);
+run('lib/kits/panel-tip.js');
 run('lib/kits/session-usage.js');
 run('lib/kits/dated-store.js');
 run('lib/kits/user-calls.js');
@@ -159,8 +160,6 @@ test('the first visit lists the store in one call, reads each file once, as a bl
   assert.deepEqual([...keptTexts.keys()].sort(), [...store.values()].map(blobSha).sort(), 'each read file is kept in this browser under its sha');
   assert.match(text($('[data-usage]')), new RegExp('4 sessions · ' + rx(dayOf('2026-11-01') + ' → ' + localDay('2026-11-04T09:45:00.000Z'))));
   assert.equal(data.store, 'mehrlander/web-tools-private');
-  assert.equal($('a[data-usage-source]').getAttribute('href'),
-    'https://github.com/' + data.store + '/tree/main/sessions/usage', 'the view\'s jump-over to what it reads');
   assert.deepEqual(problems, [], 'mounting is quiet');
 });
 
@@ -430,7 +429,7 @@ test('a changed file that cannot be read stays as it was last read, and is said 
 
 test('reading again after a mark leaves nothing faded, and a client of this pane is not left on the shell', async () => {
   over($('[data-usage-part="read"]')); assert.ok($$('.opacity-25').length);
-  $('button[aria-label="Read the usage files again"]').click();
+  data.refresh();
   await until(() => !data.loading, 'the reading'); await settle();
   assert.equal($$('.opacity-25').length, 0);
   assert.deepEqual(Object.keys(data).filter((k) => k.startsWith('_') || k === 'gh'), []);
@@ -480,22 +479,42 @@ test('an instant is shown as the reader\'s local date, a session\'s day as writt
   assert.equal(window.TokenUsage.day('2026-11-03T15:00:00.000Z'), localDay('2026-11-03T15:00:00.000Z'), 'and in this runner\'s own zone');
 });
 
-test('Rates: every week whatever the period, the newest worked through, and a tap works another stretch', async () => {
+test('Rates: a list and its cards, a stretch worked through in its week, and what a figure rests on', async () => {
   await data.refresh(); await settle();
   const reads = () => calls.filter((c) => c in limitFiles).length;
+  const shown = (id) => $(`[data-limit-card="${id}"]`), pop = () => window.document.querySelector('[data-limit-source]');
   await show('rates');
-  await until(() => $('[data-limit-sheet]'), 'the worked stretch');
+  await until(() => $('[data-limit-row]'), 'the weeks');
   const n = reads();
   await show('sessions'); await show('rates');
   assert.equal(reads(), n, 'opening it reads nothing');
   assert.equal($('[data-slot="frame:period"]').style.display, 'none', 'no period to choose: the rates come from every reading');
-  assert.match($('[data-limit-sheet]').getAttribute('data-limit-sheet'), /^week:/, 'this week first');
+  const rows = $$('[data-limit-row]');
+  assert.equal(rows[0].getAttribute('aria-selected'), 'true', 'the newest week is open');
+  tap(rows[1]); await settle();
+  const week = rows[0].getAttribute('data-limit-row');
+  tap(rows[0]); await settle();
+  await until(() => shown(week), "the week's card");
   moved();
-  const rows = $$('[data-limit-row]'), other = rows.find((x) => x.getAttribute('data-limit-row') === '2026-11-10T00:00:00Z');
-  tap(other); await settle();
-  assert.deepEqual(moved(), [], 'a tap goes nowhere');
-  assert.equal($('[data-limit-sheet]').getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z');
-  assert.match(text($('[data-limit-sheet]')), /Estimated\s?30%\s?Limit moved\s+26→56\s?30%/);
+  const sheet = () => shown(week).querySelector('[data-limit-sheet]');
+  assert.equal(sheet().getAttribute('data-limit-sheet'), week, 'the whole week first');
+  const stretch = () => shown(week).querySelector('[data-limit-stretch="2026-11-10T00:00:00Z"]');
+  tap(stretch()); await settle();
+  assert.equal(sheet().getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z');
+  assert.match(text(sheet()), /Calculated\s*30%\s*Reported\s*30%/);
+  const mark = () => sheet().querySelector('[data-limit-tip="calc"]');
+  tap(mark()); assert.match(text(pop()), /^Calculated .*Tokens used.*at API prices.*of a full week.*A full week/);
+  tap(mark()); assert.equal(pop(), null, 'a second tap closes it');
+  tap($('[data-limit-head] [data-limit-tip="read"]')); assert.match(text(pop()), /^Reported .*0%.*92%.*Used between/, "the list's own mark is about the picked week");
+  await show('sessions'); assert.equal(pop(), null, 'and leaving the tab closes it');
+  await show('rates');
+  tap(sheet().querySelector('[data-limit-basis="plan"]'));
+  assert.equal(sheet().getAttribute('data-limit-sheet'), '2026-11-10T00:00:00Z', 'the other dollars keep the stretch');
+  assert.equal(sheet().querySelector('[data-limit-basis="plan"]').getAttribute('aria-pressed'), 'true');
+  assert.match(text(sheet()), /of \$46.*Calculated\s*30%/);
+  tap(stretch()); await settle();
+  assert.equal(sheet().getAttribute('data-limit-sheet'), week, 'a second tap goes back to the week');
+  assert.deepEqual(moved(), [], 'no tap in the card goes anywhere');
 });
 
 test('Rates: a file that cannot be read is said to, and the other readings stay', async () => {
