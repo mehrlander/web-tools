@@ -1975,17 +1975,17 @@
    "path": "lib/alpineComponents/map-peeves.js",
    "layer": "component",
    "family": "alpineComponents/map-peeves",
-   "lines": 291,
-   "bytes": 19020,
+   "lines": 260,
+   "bytes": 16251,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 16640,
-     "gz": 5347
+     "raw": 14477,
+     "gz": 4821
     },
     "lib": {
-     "raw": 16640,
-     "gz": 5347
+     "raw": 14477,
+     "gz": 4821
     }
    },
    "reads": [
@@ -8795,8 +8795,8 @@
    "path": "node/build/peeves-csv.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 59,
-   "bytes": 2587,
+   "lines": 58,
+   "bytes": 2458,
    "tests": 1,
    "invocation": "npm:peeves-csv"
   },
@@ -10082,8 +10082,8 @@
    "path": "python/swarm/ladder.py",
    "layer": "script",
    "family": "scripts:python/swarm",
-   "lines": 466,
-   "bytes": 22836,
+   "lines": 463,
+   "bytes": 22525,
    "tests": 1,
    "invocation": "argv"
   },
@@ -10857,7 +10857,7 @@
    "layer": "script",
    "family": "scripts:skills",
    "lines": 2683,
-   "bytes": 130774,
+   "bytes": 130807,
    "tests": 13,
    "invocation": "argv"
   }

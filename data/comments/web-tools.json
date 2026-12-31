@@ -23201,13 +23201,6 @@
 ["comment","The private excerpts, by peeve; null with no token, and before they are read.",[],[]],
 
 ["comment",[
-"`own` is the entry's count, `n` the largest of it and the entries",
-"merged into it, `here` that largest within the entry's own area."
-],[],[]],
-
-["comment","The entries the list leaves out by status, which the registry holds.",[],[]],
-
-["comment",[
 "The areas in the chart's order, the most sessions first, over the whole",
 "list: a search narrows an area's rows and leaves the order alone."
 ],[],[]],
@@ -23222,16 +23215,9 @@
 ["comment","A reader checks nearly all of them, so only another check is named.",[],[]],
 
 ["comment",[
-"Each entry with its own count, this one first, so the list's figure",
-"shows which of them it is."
-],[],[]],
-
-["comment",[
 "Stamped on a pick only, so a bare ?tab=peeves is not rewritten with the",
 "first row the mount selects."
 ],[],[]],
-
-["comment","A merged id has no row, so its link lands on the entry it joined.",[],[]],
 
 ["comment",[
 "The find lands the deck on the exchange, so it takes the opening",
@@ -23242,10 +23228,7 @@
 ["comment",[
 "Peeves (map-peeves-areas): a bar per `area`, a segment per peeve in",
 "the list, as wide as the sessions the registry counts for it in that",
-"area. The",
-"registry calls that count an order of magnitude, so the picture is",
-"for which areas draw the most correction, not for close comparison.",
-"The list below runs in the same order, so a segment is its row."
+"area. The list below runs in the same order, so a segment is its row."
 ],[],[]],
 
 ["comment","A row the search hides has no card to go to until the strip is drawn again, on the peeve named here.",[],[]]
@@ -106322,10 +106305,10 @@
 "skills/peeves/peeves.csv, written from lists/peeves.json.",
 "",
 "lists/peeves.json is authoritative, a file in the Lists view's shape",
-"(lib/kits/lists.js). Each item becomes one row in id order, for the Map",
+"(lib/kits/lists.js). Each item becomes one row in list order, for the Map",
 "view, the peeves critic and the scripts that read the list. An item's `text`",
-"is the row's name and its `note` the peeve; look_for, owner, area, detector,",
-"sessions, status and merged_into carry over under their own names.",
+"is the row's name and its `note` the peeve; look_for, owner, area, detector",
+"and sessions carry over under their own names.",
 "",
 "It refuses an item missing a required field, a field that spans lines, and",
 "an id two items claim.",
@@ -145027,11 +145010,6 @@
 "carries and the peeves-critic agent preloads. The rows are curated from the",
 "owner's own corrections in the recorded sessions; this gate holds their",
 "shape, not their truth, which only the owner can judge."
-],[],[]],
-
-["comment",[
-"Entries the owner had removed. Their ids stay unused, so a cited id never",
-"shifts meaning."
 ],[],[]]
 ]],
 ["node/test/persistence.test.mjs",[
@@ -187428,10 +187406,7 @@
 
 ["comment","noqa: E402  (python/annotate/segment.py)",[],[]],
 
-["docstring",[
-"The owner's active writing peeves, by id, each with the look-for",
-"examples of the rows merged into it (the peeves skill's rule)."
-],[],[]],
+["docstring","The owner's writing peeves, by id.",[],[]],
 
 ["docstring","'- name: instruction' lines as a dict.",[],[]],
 
