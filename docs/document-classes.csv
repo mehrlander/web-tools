@@ -4,7 +4,7 @@ convention,policy,,Convention,"A rule for how work is done that applies across j
 house-policy,policy,,House policy,"One preference of the owner's, stated as something to do.",item,id;text;group;note,json,,,node/test/hub-lists.test.mjs
 peeve,policy,,Peeve,"A fault the owner has corrected in more than one session, stated so that a reviewer can check work for it.",item,id;text;note;look_for;area;detector;status;group,json,,skills/peeves/SKILL.md,node/test/peeves-registry.test.mjs
 doctrine,policy,,Doctrine,"A belief and the distinctions that follow from it, set out for a large topic with far-reaching effects.",file,,,,,
-skill,resources,,Skill,A folder that tells a session how to do one kind of job: SKILL.md and its references.,folder,name;description,front-matter,Premise;Goal and output?;Resources?;Process?;Key insights;Extending?,skills/skill-prefs/SKILL.md,node/test/skills-registry.test.mjs
+skill,resources,,Skill,A folder that tells a session how to do one kind of job: SKILL.md and its references.,folder,name;description,front-matter,Premise?;Goal and output?;Resources?;Process?;Key insights?;Extending?,skills/skill-prefs/SKILL.md,node/test/skills-registry.test.mjs
 agent,resources,,Agent,"One subagent: its brief, tools and model.",file,name;description,front-matter,,,node/test/agents-registry.test.mjs
 role,resources,,Role,"One standing session: its name, purpose and context.",file,,,Purpose;How it works;Model and effort;Resources?,,
 charter,resources,,Charter,"One program: what it is for, what it measures and which files it governs.",file,plots;processes,body,,skills/programs/SKILL.md,
