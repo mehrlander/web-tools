@@ -56549,7 +56549,7 @@ document.addEventListener('alpine:init', function() {\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
   const PRICING = 'https://platform.claude.com/docs/en/about-claude/pricing';\n\
-  const PERIODS = [{ days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 0, label: 'All' }];\n\
+  const PERIODS = [{ days: 'now', label: 'Current' }, { days: 7, label: '7d', tip: 'The last 7 days' }, { days: 30, label: '30d', tip: 'The last 30 days' }, { days: 0, label: 'All' }];\n\
   const UNITS = [\n\
     { key: 'week', label: '%', tip: '≈ percent of one week\\u2019s limit' },\n\
     { key: 'usd', label: '$', tip: 'API list prices for these tokens, not what a subscription bills' },\n\
@@ -56703,7 +56703,7 @@ document.addEventListener('alpine:init', function() {\n\
     description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Weekly limit, sets the tokens beside Claude\\'s weekly limit: tokens to API dollars to percent of the week.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
-    pane: 'sessions', sort: 'cost', unit: 'week', days: 7, sel: ALL, r: null, readAt: 0,\n\
+    pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
     limit: null, live: null, limitError: '', limitPick: '',\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
@@ -56721,8 +56721,9 @@ document.addEventListener('alpine:init', function() {\n\
           </div>\n\
           <div class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
             ${PERIODS.map((p) => `\n\
-            <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period(${p.days})\" :aria-pressed=\"days === ${p.days}\" class=\"${CHIP} whitespace-nowrap\"\n\
-                    :class=\"days === ${p.days} ? '${ONCHIP}' : '${OFFCHIP}'\">${p.label}</button>`).join('')}\n\
+            <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period('${p.days}')\" :aria-pressed=\"chosen == '${p.days}'\" class=\"${CHIP} whitespace-nowrap\"\n\
+                    ${p.days === 'now' ? `x-show=\"reset\" :data-title-tip=\"reset ? 'Since the weekly limit reset, ' + clock(reset) : ''\"` : p.tip ? `data-title-tip=\"${p.tip}\"` : ''}\n\
+                    :class=\"chosen == '${p.days}' ? '${ONCHIP}' : '${OFFCHIP}'\">${p.label}</button>`).join('')}\n\
           </div>\n\
           <div x-show=\"pane === 'sessions' && limit\" class=\"flex shrink-0 items-center gap-1\" role=\"group\" aria-label=\"Unit\">\n\
             ${UNITS.map((u) => `\n\
@@ -56919,7 +56920,7 @@ document.addEventListener('alpine:init', function() {\n\
     get limitHtml() {\n\
       if (!this.limit) return '';\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
-      return window.LimitRates.html(window.LimitRates.fold(this.limit, { since: this.days ? Date.now() - this.days * 864e5 : 0 }), {\n\
+      return window.LimitRates.html(window.LimitRates.fold(this.limit, { since: this.since() }), {\n\
         pick: this.limitPick, live: this.live,\n\
         links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) },\n\
       });\n\
@@ -56931,12 +56932,23 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
  \n\
 \n\
-    period(days) { this.days = days; if (this.r) this.refold(); },\n\
+ \n\
+\n\
+    get reset() {\n\
+      const now = Date.now(), list = this.limit?.readings || [], next = this.live?.resets;\n\
+      const falls = list.filter((x, i) => i && x.percent < list[i - 1].percent).map((x) => Date.parse(x.at));\n\
+      const at = Math.max(Number.isFinite(next) ? (next > now ? next - 7 * 864e5 : next) : 0, falls.at(-1) || 0);\n\
+      return at > now - 7 * 864e5 && at <= now ? at : 0;\n\
+    },\n\
+    get chosen() { return this.days === 'now' && !this.reset ? 7 : this.days; },\n\
+    since(now = Date.now()) { return this.chosen === 'now' ? this.reset : this.chosen ? now - this.chosen * 864e5 : 0; },\n\
+    clock(t) { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); },\n\
+    period(days) { this.days = days === 'now' ? days : +days; if (this.r) this.refold(); },\n\
     units(key) { this.unit = key; if (this.r) this.refold(); },\n\
     sortBy(key) { this.sort = key === this.sort ? 'cost' : key; if (this.r) this.draw(); },\n\
     opts(unit = this.unit) {\n\
       const now = Date.now();\n\
-      return { now, since: this.days ? now - this.days * 864e5 : null, per: unit === 'week' ? per || undefined : undefined };\n\
+      return { now, since: this.since(now) || null, per: unit === 'week' ? per || undefined : undefined };\n\
     },\n\
 \n\
  \n\
@@ -56954,7 +56966,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
     limits() {\n\
-      const list = this.limit?.readings || [], from = this.days ? this.r.now - this.days * 864e5 : 0;\n\
+      const list = this.limit?.readings || [], from = this.since(this.r.now);\n\
       if (!list.length || from < Date.parse(list[0].at)) return 0;\n\
       const held = list.filter((x) => Date.parse(x.at) >= from);\n\
       return 1 + held.filter((x, i) => i && x.percent < held[i - 1].percent).length;\n\
@@ -57092,10 +57104,11 @@ document.addEventListener('alpine:init', function() {\n\
           <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-base text-base-content/60\" data-usage-facts>\n\
             ${this.shown === 'week' ? `<span class=\"font-medium text-base-content\" data-title-tip=\"Of one week\\u2019s limit, at the rate fitted to its readings\">≈ ${this.week(r.spend.total)}</span>` : ''}\n\
             ${all && this.shown === 'week' && this.limits() > 1 ? `<span class=\"text-base-content\" data-usage-limits data-title-tip=\"The limit reset ${window.plural(this.limits() - 1, 'time')} in this period, so the total can pass 100%\">across ${this.limits()} weekly limits</span>` : ''}\n\
+            ${all && this.shown === 'week' && this.chosen === 'now' && this.live ? `<span class=\"text-base-content\" data-usage-reported data-title-tip=\"Claude\\u2019s own reading of the limit, ${esc(this.clock(this.live.at))}\">Claude reports ${Math.round(this.live.percent)}%</span>` : ''}\n\
             ${span(this.shown === 'week' ? '' : 'font-medium text-base-content', this.money(d.spend.total), UNITS[1].tip)}\n\
             ${span('', window.plural(c.prompts, 'prompt'), TIPS.prompts)}\n\
             ${span('', window.plural(r.sessions.reduce((a, s) => a + s.calls, 0), 'call'), TIPS.calls)}\n\
-            ${r.spend.earlier > 0 ? span('', this.fig(r.spend.earlier) + ' in turns begun before ' + dayOf(r.spend.from), TIPS.earlier) : ''}\n\
+            ${r.spend.earlier > r.spend.total / 100 ? span('', this.fig(r.spend.earlier) + ' in turns begun before ' + dayOf(r.spend.from), TIPS.earlier) : ''}\n\
           </div>\n\
           ${this.nextHtml(r, all)}\n\
           ${r.spend.unpriced.length ? `<p class=\"text-base text-base-content/60\">${esc(this.unpricedNote(r))}</p>` : ''}</div>\n\
@@ -57166,7 +57179,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
     daily() {\n\
-      const from = this.days ? this.opts().since : 0, by = new Map();\n\
+      const from = this.since(), by = new Map();\n\
       const key = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime(); };\n\
       for (const x of this.r.sessions.flatMap((s) => s.spent)) {\n\
         if (x.t == null) continue;\n\
@@ -115537,22 +115550,26 @@ window.StageLink = (() => {\n\
     for (const b of buckets) {\n\
       calls += num(b.steps);\n\
       reloadCount += num(b.reloads);\n\
-      const t = b === e.unowned ? lastT : time(b.at) ?? lastT, turn = zero();\n\
+      const begun = b === e.unowned ? lastT : time(b.at) ?? lastT;\n\
+ \n\
+      for (const x of b.hours ? Object.entries(b.hours).map(([h, y]) => ({ ...y, t: b === e.unowned ? hour(h) : Math.max(hour(h), time(b.at) ?? 0) })) : [{ ...b, t: begun }]) {\n\
+      const t = x.t, turn = zero();\n\
       const priced = (models, add) => {\n\
         for (const [model, m] of Object.entries(models || {})) {\n\
           const c = window.SessionUsage.sumsCost(model, m);\n\
           if (c) add(c, per(model, t)); else unpriced.add(model || '(no model)');\n\
         }\n\
       };\n\
-      priced(b.models, (c, by) => {\n\
+      priced(x.models, (c, by) => {\n\
         turn.read += c.read / by;\n\
         turn.reload += c.reloadWrite / by;\n\
         turn.write += (c.write - c.reloadWrite) / by;\n\
         turn.output += c.output / by;\n\
       });\n\
-      priced(b.agents?.models, (c, by) => { turn.agents += c.cost / by; });\n\
+      priced(x.agents?.models, (c, by) => { turn.agents += c.cost / by; });\n\
       for (const k of Object.keys(parts)) parts[k] += turn[k];\n\
       spent.push({ t, parts: turn });\n\
+      }\n\
     }\n\
     const model = e.last_step_model || lastModel(buckets);\n\
 \n\
@@ -115618,6 +115635,25 @@ window.StageLink = (() => {\n\
     return (before * t.read / 1e6 + t.fixed) / ((before - t.after) * t.read / 1e6);\n\
   }\n\
 \n\
+  const hour = (h) => Date.parse(h + ':00:00Z');\n\
+  const merge = (list) => {\n\
+    const out = {};\n\
+    for (const models of list) for (const [model, sums] of Object.entries(models || {})) {\n\
+      const m = out[model] ||= {};\n\
+      for (const [k, v] of Object.entries(sums)) m[k] = num(m[k]) + num(v);\n\
+    }\n\
+    return out;\n\
+  };\n\
+ \n\
+  function cut(b, from) {\n\
+    const kept = Object.entries(b.hours).filter(([h]) => hour(h) >= from), rows = kept.map(([, x]) => x);\n\
+    if (!kept.length) return null;\n\
+    if (kept.length === Object.keys(b.hours).length) return b;\n\
+    const { agents, ...rest } = b, helped = rows.filter((x) => x.agents);\n\
+    return { ...rest, hours: Object.fromEntries(kept), steps: rows.reduce((a, x) => a + num(x.steps), 0), models: merge(rows.map((x) => x.models)),\n\
+             ...(helped.length ? { agents: { steps: helped.reduce((a, x) => a + num(x.agents.steps), 0), models: merge(helped.map((x) => x.agents.models)) } } : {}) };\n\
+  }\n\
+\n\
  \n\
 \n\
  \n\
@@ -115633,13 +115669,16 @@ window.StageLink = (() => {\n\
     const last = prompts.map((p) => time(p.at) ?? 0);\n\
     listed.forEach((r, i) => { if (owner[i] >= 0) last[owner[i]] = Math.max(last[owner[i]], time(r.at) ?? 0); });\n\
     if (last.length) last[last.length - 1] = Math.max(last.at(-1), time(e.last_step_at) ?? 0);\n\
-    const early = prompts.filter((p, i) => last[i] >= t && time(p.at) < t);\n\
+    const from = Math.floor(t / HOUR) * HOUR;\n\
+    const kept = prompts.map((p, i) => (p.hours ? cut(p, from) : last[i] >= t ? p : null));\n\
+    const early = prompts.filter((p, i) => !p.hours && last[i] >= t && time(p.at) < t);\n\
  \n\
     const before = String(e.day || '') < new Date(t).toISOString().slice(0, 10);\n\
-    return { ...e, prompts: prompts.filter((p, i) => last[i] >= t),\n\
-             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => owner[i] < 0 || last[owner[i]] >= t) : e.idle_reloads,\n\
+    return { ...e, prompts: kept.map((p, i) => (p && p !== prompts[i] ? { ...p, reloads: listed.filter((r, j) => owner[j] === i && time(r.at) >= from).length } : p)).filter(Boolean),\n\
+             unowned: e.unowned?.hours ? cut(e.unowned, from) : e.unowned,\n\
+             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => { const b = owner[i] < 0 ? e.unowned : prompts[owner[i]]; return b?.hours ? time(r.at) >= from : owner[i] < 0 || last[owner[i]] >= t; }) : e.idle_reloads,\n\
              compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => (time(c?.swapped_at) ?? time(c?.at)) >= t) : e.compactions,\n\
-             earlier: { prompts: early, unowned: before ? e.unowned : null } };\n\
+             earlier: { prompts: early, unowned: before && !e.unowned?.hours ? e.unowned : null } };\n\
   }\n\
 \n\
   function fold(extracts, opts = {}) {\n\

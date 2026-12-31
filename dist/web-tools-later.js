@@ -91665,22 +91665,26 @@ window.StageTransform = {\n\
     for (const b of buckets) {\n\
       calls += num(b.steps);\n\
       reloadCount += num(b.reloads);\n\
-      const t = b === e.unowned ? lastT : time(b.at) ?? lastT, turn = zero();\n\
+      const begun = b === e.unowned ? lastT : time(b.at) ?? lastT;\n\
+ \n\
+      for (const x of b.hours ? Object.entries(b.hours).map(([h, y]) => ({ ...y, t: b === e.unowned ? hour(h) : Math.max(hour(h), time(b.at) ?? 0) })) : [{ ...b, t: begun }]) {\n\
+      const t = x.t, turn = zero();\n\
       const priced = (models, add) => {\n\
         for (const [model, m] of Object.entries(models || {})) {\n\
           const c = window.SessionUsage.sumsCost(model, m);\n\
           if (c) add(c, per(model, t)); else unpriced.add(model || '(no model)');\n\
         }\n\
       };\n\
-      priced(b.models, (c, by) => {\n\
+      priced(x.models, (c, by) => {\n\
         turn.read += c.read / by;\n\
         turn.reload += c.reloadWrite / by;\n\
         turn.write += (c.write - c.reloadWrite) / by;\n\
         turn.output += c.output / by;\n\
       });\n\
-      priced(b.agents?.models, (c, by) => { turn.agents += c.cost / by; });\n\
+      priced(x.agents?.models, (c, by) => { turn.agents += c.cost / by; });\n\
       for (const k of Object.keys(parts)) parts[k] += turn[k];\n\
       spent.push({ t, parts: turn });\n\
+      }\n\
     }\n\
     const model = e.last_step_model || lastModel(buckets);\n\
 \n\
@@ -91746,6 +91750,25 @@ window.StageTransform = {\n\
     return (before * t.read / 1e6 + t.fixed) / ((before - t.after) * t.read / 1e6);\n\
   }\n\
 \n\
+  const hour = (h) => Date.parse(h + ':00:00Z');\n\
+  const merge = (list) => {\n\
+    const out = {};\n\
+    for (const models of list) for (const [model, sums] of Object.entries(models || {})) {\n\
+      const m = out[model] ||= {};\n\
+      for (const [k, v] of Object.entries(sums)) m[k] = num(m[k]) + num(v);\n\
+    }\n\
+    return out;\n\
+  };\n\
+ \n\
+  function cut(b, from) {\n\
+    const kept = Object.entries(b.hours).filter(([h]) => hour(h) >= from), rows = kept.map(([, x]) => x);\n\
+    if (!kept.length) return null;\n\
+    if (kept.length === Object.keys(b.hours).length) return b;\n\
+    const { agents, ...rest } = b, helped = rows.filter((x) => x.agents);\n\
+    return { ...rest, hours: Object.fromEntries(kept), steps: rows.reduce((a, x) => a + num(x.steps), 0), models: merge(rows.map((x) => x.models)),\n\
+             ...(helped.length ? { agents: { steps: helped.reduce((a, x) => a + num(x.agents.steps), 0), models: merge(helped.map((x) => x.agents.models)) } } : {}) };\n\
+  }\n\
+\n\
  \n\
 \n\
  \n\
@@ -91761,13 +91784,16 @@ window.StageTransform = {\n\
     const last = prompts.map((p) => time(p.at) ?? 0);\n\
     listed.forEach((r, i) => { if (owner[i] >= 0) last[owner[i]] = Math.max(last[owner[i]], time(r.at) ?? 0); });\n\
     if (last.length) last[last.length - 1] = Math.max(last.at(-1), time(e.last_step_at) ?? 0);\n\
-    const early = prompts.filter((p, i) => last[i] >= t && time(p.at) < t);\n\
+    const from = Math.floor(t / HOUR) * HOUR;\n\
+    const kept = prompts.map((p, i) => (p.hours ? cut(p, from) : last[i] >= t ? p : null));\n\
+    const early = prompts.filter((p, i) => !p.hours && last[i] >= t && time(p.at) < t);\n\
  \n\
     const before = String(e.day || '') < new Date(t).toISOString().slice(0, 10);\n\
-    return { ...e, prompts: prompts.filter((p, i) => last[i] >= t),\n\
-             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => owner[i] < 0 || last[owner[i]] >= t) : e.idle_reloads,\n\
+    return { ...e, prompts: kept.map((p, i) => (p && p !== prompts[i] ? { ...p, reloads: listed.filter((r, j) => owner[j] === i && time(r.at) >= from).length } : p)).filter(Boolean),\n\
+             unowned: e.unowned?.hours ? cut(e.unowned, from) : e.unowned,\n\
+             idle_reloads: Array.isArray(e.idle_reloads) ? listed.filter((r, i) => { const b = owner[i] < 0 ? e.unowned : prompts[owner[i]]; return b?.hours ? time(r.at) >= from : owner[i] < 0 || last[owner[i]] >= t; }) : e.idle_reloads,\n\
              compactions: Array.isArray(e.compactions) ? e.compactions.filter((c) => (time(c?.swapped_at) ?? time(c?.at)) >= t) : e.compactions,\n\
-             earlier: { prompts: early, unowned: before ? e.unowned : null } };\n\
+             earlier: { prompts: early, unowned: before && !e.unowned?.hours ? e.unowned : null } };\n\
   }\n\
 \n\
   function fold(extracts, opts = {}) {\n\

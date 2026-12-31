@@ -15,14 +15,14 @@
 //
 // USAGE_PANE=limit opens the Weekly limit tab; without it the view stays where
 // it opened, or where a look link took it.
-// USAGE_DAYS=7|30|0 picks the period, USAGE_UNIT=week|usd the unit,
+// USAGE_DAYS=now|7|30|0 picks the period, USAGE_UNIT=week|usd the unit,
 // USAGE_SORT=<part>|next the list's order, and USAGE_SEL=<n> the nth session of
 // that list.
 // USAGE_NOW=<ISO time> sets the page's clock, which Continue reads; without it
 // the clock is twenty minutes after the newest session's last step, so at
 // least one session is warm.
 // USAGE_LIMIT=<file> is the weekly limit's stretches, the suite's fixture where
-// it is not given, and USAGE_LIMIT_PICK=<n> taps the nth row of that list.
+// it is not given, USAGE_ACCOUNT=<file> the account's newest reading, and USAGE_LIMIT_PICK=<n> taps the nth row of that list.
 // USAGE_TIP=<selector> hovers the first match, which opens its title-tip.
 // USAGE_TAP=<selector> taps a match where it stands, with a finger under
 // --touch and the mouse without, and prints `tap: {...}`: the page's address
@@ -53,9 +53,10 @@ export default async (page, ctx) => {
   const newest = files.map((f) => Date.parse(f.last)).filter(Number.isFinite).sort((a, b) => b - a)[0];
   const now = process.env.USAGE_NOW ? Date.parse(process.env.USAGE_NOW) : newest + 20 * 60000;
   const pane = process.env.USAGE_PANE || '';
+  const account = process.env.USAGE_ACCOUNT ? fs.readFileSync(process.env.USAGE_ACCOUNT, 'utf8') : '';
   const limit = fs.readFileSync(process.env.USAGE_LIMIT || path.join(ctx.repoRoot, 'node/test/fixtures/limit/stretches.json'), 'utf8');
 
-  await page.evaluate(({ files, now, limit }) => {
+  await page.evaluate(({ files, now, limit, account }) => {
     Date.now = () => now;
     window.TOKEN = 'FAKE';
     window.__app.hasToken = () => true;
@@ -73,11 +74,12 @@ export default async (page, ctx) => {
     const get = window.GH.prototype.get;
     window.GH.prototype.get = async function (p, ...rest) {
       if (p === 'sessions/limit/stretches.json') return { text: limit };
+      if (p === 'state/account-usage.json' && account) return { text: account };
       if (p === 'state/account-usage.json') throw new Error('no snapshot in the stand-in');
       return get.call(this, p, ...rest);
     };
     window.__app.goTokenUsage();
-  }, { files, now, limit });
+  }, { files, now, limit, account });
 
   const usage = () => {
     const el = document.querySelector('[x-data="tokenUsage(tokenUsageCfg)"]');
@@ -93,7 +95,7 @@ export default async (page, ctx) => {
     const d = new Function('return (' + usage + ')()')();
     await d.refresh();
     if (pane) d.show(pane);
-    if (days) d.period(+days);
+    if (days) d.period(days);
     if (unit) d.units(unit);
     if (sort) d.sortBy(sort);
     if (sel) document.querySelectorAll('[data-tus]')[+sel].click();

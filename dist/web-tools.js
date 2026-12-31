@@ -59512,7 +59512,7 @@ document.addEventListener('alpine:init', () => {\n\
   const LIMIT = 'sessions/limit/stretches.json';\n\
   const SNAPSHOT = 'state/account-usage.json';\n\
   const PRICING = 'https://platform.claude.com/docs/en/about-claude/pricing';\n\
-  const PERIODS = [{ days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 0, label: 'All' }];\n\
+  const PERIODS = [{ days: 'now', label: 'Current' }, { days: 7, label: '7d', tip: 'The last 7 days' }, { days: 30, label: '30d', tip: 'The last 30 days' }, { days: 0, label: 'All' }];\n\
   const UNITS = [\n\
     { key: 'week', label: '%', tip: '≈ percent of one week\\u2019s limit' },\n\
     { key: 'usd', label: '$', tip: 'API list prices for these tokens, not what a subscription bills' },\n\
@@ -59666,7 +59666,7 @@ document.addEventListener('alpine:init', () => {\n\
     description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. One list of sessions, each with its split into context reads, idle re-loads, other cache writes, output and helper agents, beside a card for the picked session: its chart, its next message, its re-loads, its calls per prompt and its compactions. The figures are percent of a week\\'s limit or API dollars. A second tab, Weekly limit, sets the tokens beside Claude\\'s weekly limit: tokens to API dollars to percent of the week.',\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
-    pane: 'sessions', sort: 'cost', unit: 'week', days: 7, sel: ALL, r: null, readAt: 0,\n\
+    pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
     limit: null, live: null, limitError: '', limitPick: '',\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
@@ -59684,8 +59684,9 @@ document.addEventListener('alpine:init', () => {\n\
           </div>\n\
           <div class=\"flex shrink-0 items-center gap-1\" data-slot=\"frame:period\" role=\"group\" aria-label=\"Period\">\n\
             ${PERIODS.map((p) => `\n\
-            <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period(${p.days})\" :aria-pressed=\"days === ${p.days}\" class=\"${CHIP} whitespace-nowrap\"\n\
-                    :class=\"days === ${p.days} ? '${ONCHIP}' : '${OFFCHIP}'\">${p.label}</button>`).join('')}\n\
+            <button type=\"button\" data-at=\"usage-days-${p.days || 'all'}\" @click=\"period('${p.days}')\" :aria-pressed=\"chosen == '${p.days}'\" class=\"${CHIP} whitespace-nowrap\"\n\
+                    ${p.days === 'now' ? `x-show=\"reset\" :data-title-tip=\"reset ? 'Since the weekly limit reset, ' + clock(reset) : ''\"` : p.tip ? `data-title-tip=\"${p.tip}\"` : ''}\n\
+                    :class=\"chosen == '${p.days}' ? '${ONCHIP}' : '${OFFCHIP}'\">${p.label}</button>`).join('')}\n\
           </div>\n\
           <div x-show=\"pane === 'sessions' && limit\" class=\"flex shrink-0 items-center gap-1\" role=\"group\" aria-label=\"Unit\">\n\
             ${UNITS.map((u) => `\n\
@@ -59882,7 +59883,7 @@ document.addEventListener('alpine:init', () => {\n\
     get limitHtml() {\n\
       if (!this.limit) return '';\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
-      return window.LimitRates.html(window.LimitRates.fold(this.limit, { since: this.days ? Date.now() - this.days * 864e5 : 0 }), {\n\
+      return window.LimitRates.html(window.LimitRates.fold(this.limit, { since: this.since() }), {\n\
         pick: this.limitPick, live: this.live,\n\
         links: { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) },\n\
       });\n\
@@ -59894,12 +59895,23 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
  \n\
 \n\
-    period(days) { this.days = days; if (this.r) this.refold(); },\n\
+ \n\
+\n\
+    get reset() {\n\
+      const now = Date.now(), list = this.limit?.readings || [], next = this.live?.resets;\n\
+      const falls = list.filter((x, i) => i && x.percent < list[i - 1].percent).map((x) => Date.parse(x.at));\n\
+      const at = Math.max(Number.isFinite(next) ? (next > now ? next - 7 * 864e5 : next) : 0, falls.at(-1) || 0);\n\
+      return at > now - 7 * 864e5 && at <= now ? at : 0;\n\
+    },\n\
+    get chosen() { return this.days === 'now' && !this.reset ? 7 : this.days; },\n\
+    since(now = Date.now()) { return this.chosen === 'now' ? this.reset : this.chosen ? now - this.chosen * 864e5 : 0; },\n\
+    clock(t) { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); },\n\
+    period(days) { this.days = days === 'now' ? days : +days; if (this.r) this.refold(); },\n\
     units(key) { this.unit = key; if (this.r) this.refold(); },\n\
     sortBy(key) { this.sort = key === this.sort ? 'cost' : key; if (this.r) this.draw(); },\n\
     opts(unit = this.unit) {\n\
       const now = Date.now();\n\
-      return { now, since: this.days ? now - this.days * 864e5 : null, per: unit === 'week' ? per || undefined : undefined };\n\
+      return { now, since: this.since(now) || null, per: unit === 'week' ? per || undefined : undefined };\n\
     },\n\
 \n\
  \n\
@@ -59917,7 +59929,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
     limits() {\n\
-      const list = this.limit?.readings || [], from = this.days ? this.r.now - this.days * 864e5 : 0;\n\
+      const list = this.limit?.readings || [], from = this.since(this.r.now);\n\
       if (!list.length || from < Date.parse(list[0].at)) return 0;\n\
       const held = list.filter((x) => Date.parse(x.at) >= from);\n\
       return 1 + held.filter((x, i) => i && x.percent < held[i - 1].percent).length;\n\
@@ -60055,10 +60067,11 @@ document.addEventListener('alpine:init', () => {\n\
           <div class=\"flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-base text-base-content/60\" data-usage-facts>\n\
             ${this.shown === 'week' ? `<span class=\"font-medium text-base-content\" data-title-tip=\"Of one week\\u2019s limit, at the rate fitted to its readings\">≈ ${this.week(r.spend.total)}</span>` : ''}\n\
             ${all && this.shown === 'week' && this.limits() > 1 ? `<span class=\"text-base-content\" data-usage-limits data-title-tip=\"The limit reset ${window.plural(this.limits() - 1, 'time')} in this period, so the total can pass 100%\">across ${this.limits()} weekly limits</span>` : ''}\n\
+            ${all && this.shown === 'week' && this.chosen === 'now' && this.live ? `<span class=\"text-base-content\" data-usage-reported data-title-tip=\"Claude\\u2019s own reading of the limit, ${esc(this.clock(this.live.at))}\">Claude reports ${Math.round(this.live.percent)}%</span>` : ''}\n\
             ${span(this.shown === 'week' ? '' : 'font-medium text-base-content', this.money(d.spend.total), UNITS[1].tip)}\n\
             ${span('', window.plural(c.prompts, 'prompt'), TIPS.prompts)}\n\
             ${span('', window.plural(r.sessions.reduce((a, s) => a + s.calls, 0), 'call'), TIPS.calls)}\n\
-            ${r.spend.earlier > 0 ? span('', this.fig(r.spend.earlier) + ' in turns begun before ' + dayOf(r.spend.from), TIPS.earlier) : ''}\n\
+            ${r.spend.earlier > r.spend.total / 100 ? span('', this.fig(r.spend.earlier) + ' in turns begun before ' + dayOf(r.spend.from), TIPS.earlier) : ''}\n\
           </div>\n\
           ${this.nextHtml(r, all)}\n\
           ${r.spend.unpriced.length ? `<p class=\"text-base text-base-content/60\">${esc(this.unpricedNote(r))}</p>` : ''}</div>\n\
@@ -60129,7 +60142,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
     daily() {\n\
-      const from = this.days ? this.opts().since : 0, by = new Map();\n\
+      const from = this.since(), by = new Map();\n\
       const key = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime(); };\n\
       for (const x of this.r.sessions.flatMap((s) => s.spent)) {\n\
         if (x.t == null) continue;\n\

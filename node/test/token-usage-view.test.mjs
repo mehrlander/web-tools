@@ -343,6 +343,29 @@ test('a period that spans a reset says how many weekly limits it drew on', async
   [data.limit, data.days, data.unit] = was; await settle();
 });
 
+test('Current: since the limit last reset, beside what Claude reports; seven days where no reset is known', async () => {
+  const was = [data.limit, data.live, data.days, data.unit], chip = $('[data-at="usage-days-now"]');
+  assert.equal(chip.style.display, 'none', 'no reset is known in the last week');
+  const now = NOW, day = 864e5, at = (d, percent) => ({ at: new Date(now - d * day).toISOString(), percent });
+  data.limit = { ...was[0], readings: [at(9, 10), at(3, 60)] };
+  data.live = { percent: 42.4, at: now, resets: now + 5 * day };
+  await settle();
+  await until(() => chip.style.display !== 'none', 'the Current chip');
+  await press('[data-at="usage-days-now"]');
+  assert.equal(data.since(), now - 2 * day, 'a week before the next reset');
+  assert.equal(data.r.sessions.length, 3);
+  data.unit = 'week';
+  assert.match(data.cardHtml('*'), /Claude reports 42%/);
+  assert.doesNotMatch(data.cardHtml('*'), /weekly limits/);
+  data.limit = { ...was[0], readings: [at(9, 10), at(3, 60), at(1, 0)] };
+  assert.equal(data.since(), now - day, 'an extra reset since then');
+  data.live = { percent: 90, at: now - day, resets: now - day / 2 };
+  assert.equal(data.since(), now - day / 2, 'a snapshot from before the reset still dates it');
+  data.live = null; data.limit = { ...was[0], readings: [] };
+  assert.deepEqual([data.chosen, data.since()], [7, now - 7 * day]);
+  [data.limit, data.live, data.days, data.unit] = was; data.refold(); await settle();
+});
+
 test('the period narrows every figure', async () => {
   const total = data.r.spend.total;
   await press('[data-at="usage-days-7"]');
