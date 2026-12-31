@@ -229,10 +229,10 @@ claude-code|Fetch|connector|Gets a page|2.0|2026-01-05|changelog-mention|https:/
   'docs/harness-limits.csv': table(`harness|name|subject|summary|arrived|checked|retired|basis|evidence|prose
 claude-code|big-output|Bash|A long output is cut|2025-05-01|2025-06-01||observed|docs/a.md|docs/a.md#cut
 claude-code|slow-start|Bash|It starts slowly|2025-02-01|2025-02-01|2025-09-01|observed|docs/a.md|`) });
-const CLASSES = { ...hub({ 'docs/document-classes.csv': table(`class|family|zone|title|gloss|unit|properties|held_in|contract|check
-memo|talk||Memo|Says one thing.|file|to;from|||
-map|place||Map|Shows a place.|file||||
-log|talk|stream|Log|One line a day.|entry||||`), 'docs/document-families.csv': 'family,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
+const CLASSES = { ...hub({ 'docs/document-classes.csv': table(`class|family|zone|title|gloss|unit|properties|held_in|sections|contract|check
+memo|talk||Memo|Says one thing.|file|to;from|front-matter|What it says;Copies?||
+map|place||Map|Shows a place.|file|||||
+log|talk|stream|Log|One line a day.|entry|day|json|||`), 'docs/document-families.csv': 'family,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
   [REGISTRY + ':data/documents/tree.json']: 404, [REGISTRY + ':data/documents/paths.csv']: 404 };
 const GLOSS = hub({ 'docs/glossary/terms.csv': table(`term|general|variants|cf|note
 kiln|qualify|oven;stove|clay|Hot.
@@ -735,9 +735,16 @@ test('Classes counts the documents of each class by repository, and a pick lists
   await m.button('Talk');
   await m.reads('Talk Garden ... What was said. ... a note to a friend ... a chart of the hall Places ... Memo 3 ... a/ new.md A new one. Says hello ... a/ two.md 2 ... a/ old.md [archived]');
   await m.button('Memo');
-  await m.reads('Memo Garden · Talk ... Says one thing. ... to from ... All 3 ... web-tools 2 ... home 1');
+  await m.reads('Memo Garden · Talk ... Says one thing. ... to from ... What it says Copies ... All 3 ... web-tools 2 ... home 1');
   m.type('days');
   await m.reads('Memo Says one thing. ... 0 Log ... days [Documents] 1 [Repository] All 1 home 1 home/l/ x.md');
+  await m.done();
+});
+
+test('Classes lays what each class asks for side by side: header fields, sections, and fields kept outside the document', async () => {
+  const m = await see('classes', PLACED, { host: 'docs', token: true });
+  await m.button('Interface');
+  await m.reads('Front matter ... Text ... Kept outside it ... Every Markdown document ... title opening ... Places Map ... Talk Memo ... to from ... What it says [Copies, optional] Copies ... Log ... [Kept outside it] day');
   await m.done();
 });
 
