@@ -1968,6 +1968,7 @@ function app(){
     this.wireTabDrag();
     this.wireAppPaste();
     this.wireAppTypeahead();
+    this.wirePeerKeys();
     this.wireViewRefresh();
     // The clipboard kit, loaded ahead: reading the clipboard needs the tap's own user
     // activation, which an await inside the handler spends. The launcher's paste row
@@ -4372,6 +4373,40 @@ function app(){
   goPersonas(item){
     if (item !== undefined) this.personaItem = String(item);
     this.goPersona('');
+  },
+  // THE RECORD BESIDE THIS ONE. An open program or persona has neighbors in its list's
+  // order, and a swipe (kits/shell-swipe.js), an arrow key or the carets by its name step
+  // to one. The tab stays, and the address is restamped in place, so Back leaves the run
+  // of them. Each view that has them puts its own here, () => ({ list, i }), since it
+  // holds the rows.
+  peersOf: { program: null, personas: null },
+  get peers(){
+    return (this.view === 'program' ? this.programName : this.view === 'personas' && this.personaName)
+      && this.peersOf[this.view]?.() || null;
+  },
+  peerAt(d){ const p = this.peers; return p && p.i >= 0 && p.list[p.i + d] || null; },
+  stepPeer(d){
+    const to = this.peerAt(d);
+    if (!to) return false;
+    if (this.view === 'program') {
+      this.programBoard = this.programPick = this.programArea = '';
+      this.programName = to.name;
+    } else this.personaName = to.name;
+    this.syncUrl({ replace: true });
+    return true;
+  },
+  // Left and Right, where no deck, dialog, menu, field or control of their own has them.
+  wirePeerKeys(){
+    window.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, at = e.target;
+      if (!d || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || isEditable(at)) return;
+      if (window.swipeDeck?.stack?.length || this.repoMenuAt || document.querySelector('dialog[open]')) return;
+      if (at !== document.body && (!at.closest?.('main') || at.closest('[role=tablist],[role=listbox],[role=menu],[role=slider],[role=separator]'))) return;
+      // A wide table or code block with the focus scrolls.
+      for (let el = at; el && el !== document.body; el = el.parentElement)
+        if (el.scrollWidth - el.clientWidth > 8 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+      if (this.stepPeer(d)) e.preventDefault();
+    });
   },
   setPersonaGroup(key){ this.pickIn('personas', 'personaGroup', key || ''); },
   setPersonaItem(name){ if (name) this.pickIn('personas', 'personaItem', name); },

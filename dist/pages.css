@@ -7422,9 +7422,6 @@
   .basis-88 {
     flex-basis: calc(var(--spacing) * 88);
   }
-  .basis-\[18rem\] {
-    flex-basis: 18rem;
-  }
   .basis-full {
     flex-basis: 100%;
   }
@@ -15618,6 +15615,9 @@
   }
   .disabled\:opacity-20:disabled {
     opacity: 20%;
+  }
+  .disabled\:opacity-25:disabled {
+    opacity: 25%;
   }
   .disabled\:opacity-40:disabled {
     opacity: 40%;

@@ -75967,29 +75967,16 @@ window.ProgramPlots = {\n\
                     <p x-show=\"briefOf(p).state === 'error'\" class=\"mb-3 text-sm text-error\" data-program-brief-error x-text=\"'The brief could not be read: ' + briefOf(p).err\"></p>\n\
 \n\
 \n\
-\n\
-                    <div x-show=\"briefOf(p).brief\" class=\"flex flex-wrap items-start gap-x-4 gap-y-2 mb-3\" data-program-brief-lead>\n\
-                      <p x-show=\"!briefShown(p) && briefOf(p).brief?.mission\" class=\"grow basis-[18rem] min-w-0 text-lg leading-7 font-medium\"\n\
-                         data-program-mission x-text=\"briefOf(p).brief?.mission\"></p>\n\
-                      <div class=\"ml-auto shrink-0 flex items-center gap-1\">\n\
-                        <button type=\"button\" x-show=\"briefShown(p)\" @click=\"copyBrief(p)\" data-program-brief-copy\n\
-                                class=\"flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary px-2 py-1 rounded-lg hover:bg-base-200 transition-colors cursor-pointer\">\n\
-                          <i class=\"ph text-base\" :class=\"copied === 'brief' ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"copied === 'brief' ? 'Copied' : 'Copy as Markdown'\"></span></button>\n\
-                        <div class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"group\" aria-label=\"Show\" data-program-brief-switch>\n\
-                          <template x-for=\"m in [{ k: false, n: 'Tiles', i: 'ph-squares-four' }, { k: true, n: 'Brief', i: 'ph-article' }]\" :key=\"m.n\">\n\
-                            <button type=\"button\" @click=\"briefOn = m.k\" :aria-pressed=\"String(briefOn === m.k)\" :data-brief-mode=\"m.n\"\n\
-                                    class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
-                                    :class=\"briefOn === m.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                              <i class=\"ph text-base\" :class=\"m.i\"></i><span x-text=\"m.n\"></span></button>\n\
-                          </template>\n\
-                        </div>\n\
-                      </div>\n\
+                    <div x-show=\"briefShown(p)\" class=\"flex justify-end mb-3\" data-program-brief-lead>\n\
+                      <button type=\"button\" @click=\"copyBrief(p)\" data-program-brief-copy\n\
+                              class=\"flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary px-2 py-1 rounded-lg hover:bg-base-200 transition-colors cursor-pointer\">\n\
+                        <i class=\"ph text-base\" :class=\"copied === 'brief' ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"copied === 'brief' ? 'Copied' : 'Copy as Markdown'\"></span></button>\n\
                     </div>\n\
                     <template x-if=\"briefShown(p)\">\n\
                       <div class=\"@container flex flex-col gap-10 pb-4\" data-pattern=\"fields\" data-program-brief>\n\
                         <div x-show=\"briefOf(p).brief.mission\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
                           <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Mission</div>\n\
-                          <p class=\"text-2xl leading-9 font-medium\" x-text=\"briefOf(p).brief.mission\"></p>\n\
+                          <p class=\"text-2xl leading-9 font-medium\" data-program-mission x-text=\"briefOf(p).brief.mission\"></p>\n\
                         </div>\n\
                         <div x-show=\"briefPlotsOf(p).length\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
                           <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Plots</div>\n\
@@ -76055,8 +76042,8 @@ window.ProgramPlots = {\n\
       fileHover: '',\n\
  \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
  \n\
       briefOf(p){ return this.briefs[p.key] || { state: p.path ? 'loading' : 'none', brief: null }; },\n\
@@ -83250,6 +83237,7 @@ window.ShellMenu = {\n\
 ",
   "lib/kits/shell-swipe.js": "\n\
  \n\
+ \n\
 \n\
 \n\
 \n\
@@ -83263,6 +83251,9 @@ window.ShellSwipe = {\n\
 \n\
 \n\
  \n\
+ \n\
+ \n\
+      _pHint: null,\n\
       _pX: 0, _pY: 0, _pLock: null, _pPane: null, _pW: 0, _pBusy: false,\n\
       DRAG_MIN: 8,\n\
       COMMIT_FRAC: 0.22,\n\
@@ -83298,6 +83289,8 @@ window.ShellSwipe = {\n\
       _run(fn){ let done = false; return () => { if (done) return; done = true; fn(); }; },\n\
 \n\
       onSwipeStart(e){\n\
+ \n\
+        if (this._pPane) this.onSwipeCancel();\n\
         if (this._pBusy || this.sidebarOpen || !e.touches || e.touches.length !== 1){ this._pPane = null; return; }\n\
         const pane = this._activePane();\n\
         if (!pane || this._inHScroll(e.target) || this._optedOut(e.target)){ this._pPane = null; return; }\n\
@@ -83315,25 +83308,60 @@ window.ShellSwipe = {\n\
         }\n\
         if (this._pLock !== 'h') return;\n\
         e.preventDefault();\n\
-        const nav = this.swipeStops, i = nav.findIndex(v => this.navActive(v));\n\
+        const { n, i } = this._row();\n\
  \n\
 \n\
-        const atEdge = (dx > 0 && i <= 0) || (dx < 0 && i >= nav.length - 1);\n\
+        const atEdge = (dx > 0 && i <= 0) || (dx < 0 && i >= n - 1);\n\
         pane.style.transform = 'translateX(' + (atEdge ? dx * 0.3 : dx) + 'px)';\n\
+        this._hint(pane, atEdge ? 0 : dx);\n\
+      },\n\
+ \n\
+      _row(){\n\
+        const p = this.peers;\n\
+        if (p && p.i >= 0) return { n: p.list.length, i: p.i, go: (j) => this.stepPeer(j - p.i) };\n\
+        const nav = this.swipeStops;\n\
+        return { n: nav.length, i: nav.findIndex(v => this.navActive(v)), go: (j) => nav[j].go() };\n\
+      },\n\
+      _far(dx, w){ return Math.abs(dx) > Math.min(this.COMMIT_MAX, w * this.COMMIT_FRAC); },\n\
+\n\
+\n\
+      _hint(pane, dx){\n\
+        const to = dx && this.peerAt?.(dx < 0 ? 1 : -1);\n\
+        if (!to) { this._pHint?.remove(); this._pHint = null; return; }\n\
+        if (this._pHint?.dataset.peer !== to.name) {\n\
+          this._pHint?.remove();\n\
+          const box = pane.parentElement.getBoundingClientRect(), el = this._pHint = document.createElement('div');\n\
+          el.dataset.peer = to.name;\n\
+          el.className = 'fixed flex flex-col items-center gap-1 overflow-hidden pt-6 text-center text-sm font-medium pointer-events-none';\n\
+          Object.assign(el.style, { top: box.top + 'px', height: box.height + 'px',\n\
+            ...(dx < 0 ? { right: innerWidth - box.right + 'px' } : { left: box.left + 'px' }) });\n\
+          const mark = document.createElement(to.icon ? 'img' : to.emoji ? 'span' : 'i'), name = document.createElement('span');\n\
+          if (to.icon) { mark.src = to.icon; mark.alt = ''; }\n\
+          else if (to.emoji) mark.textContent = to.emoji;\n\
+          mark.className = 'shrink-0 ' + (to.icon ? 'size-9' : to.emoji ? 'text-3xl leading-9' : 'ph-duotone text-3xl ' + (to.glyph || ''));\n\
+          name.className = 'w-20 shrink-0 break-words';\n\
+          name.textContent = to.label;\n\
+          el.append(mark, name);\n\
+          pane.before(el);\n\
+        }\n\
+        this._pHint.style.width = Math.abs(dx) + 'px';\n\
+        const far = this._far(dx, this._pW);\n\
+        this._pHint.classList.toggle('text-primary', far);\n\
+        this._pHint.classList.toggle('text-base-content/60', !far);\n\
       },\n\
  \n\
       get swipeStops(){ return this.estateNav.filter(v => v.view !== 'stage'); },\n\
-      onSwipeCancel(){ const p = this._pPane; this._pPane = null; if (p && this._pLock === 'h') this._settle(p); },\n\
+      onSwipeCancel(){ const p = this._pPane; this._pPane = null; this._hint(p, 0); if (p && this._pLock === 'h') this._settle(p); },\n\
       onSwipeEnd(e){\n\
         const pane = this._pPane; this._pPane = null;\n\
         if (!pane || this._pLock !== 'h') return;\n\
         const end = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : this._pX;\n\
         const dx = end - this._pX;\n\
-        const nav = this.swipeStops, i = nav.findIndex(v => this.navActive(v));\n\
+        const { n, i, go } = this._row();\n\
         const j = i + (dx < 0 ? 1 : -1);\n\
         const w = this._pW || pane.clientWidth || window.innerWidth;\n\
-        const committed = Math.abs(dx) > Math.min(this.COMMIT_MAX, w * this.COMMIT_FRAC) && j >= 0 && j < nav.length;\n\
-        if (committed) this._commit(pane, nav[j], dx < 0 ? 1 : -1, w);\n\
+        this._hint(pane, 0);\n\
+        if (this._far(dx, w) && j >= 0 && j < n) this._commit(pane, () => go(j), dx < 0 ? 1 : -1, w);\n\
         else this._settle(pane);\n\
       },\n\
  \n\
@@ -83347,14 +83375,14 @@ window.ShellSwipe = {\n\
       },\n\
 \n\
 \n\
-      _commit(outPane, dest, dir, w){\n\
+      _commit(outPane, go, dir, w){\n\
         this._pBusy = true;\n\
         outPane.style.transition = 'transform .18s ease-out';\n\
         outPane.style.transform = 'translateX(' + (dir === 1 ? -w : w) + 'px)';\n\
         const after = this._run(() => {\n\
           outPane.removeEventListener('transitionend', onOut);\n\
           outPane.style.transition = '';\n\
-          dest.go();\n\
+          go();\n\
           requestAnimationFrame(() => {\n\
             const inPane = this._activePane() || outPane;\n\
             if (inPane !== outPane) outPane.style.transform = '';\n\

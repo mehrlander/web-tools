@@ -6821,9 +6821,6 @@
   .basis-88 {
     flex-basis: calc(var(--spacing) * 88);
   }
-  .basis-\[18rem\] {
-    flex-basis: 18rem;
-  }
   .basis-\[var\(--dock-pct\)\] {
     flex-basis: var(--dock-pct);
   }
@@ -13717,6 +13714,9 @@
   .disabled\:opacity-20:disabled {
     opacity: 20%;
   }
+  .disabled\:opacity-25:disabled {
+    opacity: 25%;
+  }
   .disabled\:opacity-40:disabled {
     opacity: 40%;
   }
@@ -14473,6 +14473,9 @@
     }
     .sm\:inline-block {
       display: inline-block;
+    }
+    .sm\:inline-flex {
+      display: inline-flex;
     }
     .sm\:table-cell {
       display: table-cell;

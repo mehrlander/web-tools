@@ -85,7 +85,7 @@ test('each tab brings its part and its reads when it is first shown, once', asyn
   const v = await open();
   const go = async (tab, drawn) => { shell.programTab = tab; await until(() => drawn(), tab); };
   try {
-    await go('areas', () => v.sees('[data-program-areas]').includes('What it is for.'));
+    await go('areas', () => v.sees('[data-program-areas]').includes('A line.') && v.$('[data-program-brief-switch]'));
     assert.deepEqual(parts(), ['plots', 'measures', 'talk'], 'the tiles draw measures too, with the messages under them');
     await until(() => v.$('[data-breakdown-group]') && v.$('[data-area-measure] [data-week]'), 'its panels');
     assert.deepEqual([read(/brief/), read(/r\.csv/), read(/m\.json/), read(/progress/)], [1, 1, 1, 0]);

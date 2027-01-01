@@ -40216,13 +40216,15 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  });\n\
         window.ViewDeclarations?.declare?.('personas', { item: () => this.onScreen(), refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
+\n\
+        if (window.__app?.peersOf) window.__app.peersOf.personas = () => this.peers;\n\
  \n\
         this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
         if (this.config) this.load();\n\
 \n\
         this.$watch('group', () => this.$nextTick(() => swiper?.mount()));\n\
       },\n\
-      destroy() { window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
+      destroy() { if (window.__app?.peersOf) window.__app.peersOf.personas = null; window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
 \n\
       hasToken() { return !!window.__app?.hasToken?.(); },\n\
       get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
@@ -40250,6 +40252,12 @@ document.addEventListener('alpine:init', function() {\n\
         if (r.left < box.left || r.right > box.right) strip.scrollLeft += r.left - box.left - (box.width - r.width) / 2;\n\
       },\n\
       get rows() { return this.shown.flatMap(g => g.rows); },\n\
+ \n\
+ \n\
+      get peers() {\n\
+        const name = this.rowOf(this.name)?.name, list = this.rows.some(p => p.name === name) ? this.rows : this.all;\n\
+        return { list, i: list.findIndex(p => p.name === name) };\n\
+      },\n\
       setGroup(key) { window.__app?.setPersonaGroup?.(key); },\n\
       get item() { return this.rows.find(p => p.name === window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
       get name() { return window.__app?.personaName || ''; },\n\
@@ -40319,6 +40327,13 @@ document.addEventListener('alpine:init', function() {\n\
             <div class=\"flex flex-wrap items-center gap-x-4 gap-y-2\">\n\
               <div x-show=\"!fixed\" class=\"flex min-w-0 items-center gap-2.5\" data-part=\"title\">\n\
                 <button type=\"button\" @click=\"back()\" class=\"btn btn-ghost btn-sm btn-square\" aria-label=\"All personas\" data-title-tip=\"All personas\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
+                <span class=\"hidden shrink-0 items-center sm:inline-flex\" data-peer-steps>\n\
+                  <template x-for=\"s in [{ d: -1, i: 'ph-caret-left' }, { d: 1, i: 'ph-caret-right' }]\" :key=\"s.d\">\n\
+                    <button type=\"button\" @click=\"stepPeer(s.d)\" :disabled=\"!peerAt(s.d)\" :data-peer-step=\"s.d\" :data-title-tip=\"peerAt(s.d)?.label || null\"\n\
+                            :aria-label=\"(s.d < 0 ? 'Previous' : 'Next') + (' persona')\"\n\
+                            class=\"rounded p-0.5 text-base-content/60 enabled:cursor-pointer enabled:hover:bg-base-200 enabled:hover:text-primary disabled:opacity-25\"><i class=\"ph text-lg\" :class=\"s.i\"></i></button>\n\
+                  </template>\n\
+                </span>\n\
                 <span x-show=\"p?.emoji\" class=\"text-2xl\" data-prop=\"glyph\" x-text=\"p?.emoji\"></span>\n\
                 <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\" data-prop=\"glyph\">\n\
                 <h1 class=\"truncate text-xl font-bold\" data-prop=\"label\" x-text=\"p?.label || name\"></h1>\n\
@@ -40367,7 +40382,11 @@ document.addEventListener('alpine:init', function() {\n\
           </ul>\n\
           <div x-show=\"tab !== 'resources'\" class=\"min-h-0 grow pt-2\" x-ref=\"doc\" x-effect=\"mountDoc(doc)\" data-persona-doc data-prop=\"document\" :data-persona-at=\"doc\"></div>\n\
         </section>`,\n\
-      init() { window.mountTemplate(this); },\n\
+      init() {\n\
+        window.mountTemplate(this);\n\
+ \n\
+        this.$watch('name', () => { this.err = ''; this.$root.querySelector('[data-at=\"persona-resources\"]')?.scrollTo?.(0, 0); });\n\
+      },\n\
       get name() { return this.fixed || this.view.name; },\n\
       get p() { return this.view.rowOf(this.name); },\n\
       get tabs() { return this.p?.tabs || []; },\n\
@@ -40396,6 +40415,8 @@ document.addEventListener('alpine:init', function() {\n\
         window.__app?.goPersonas?.(name);\n\
       },\n\
       openProgram(name) { window.__app?.goProgram?.(name); },\n\
+      peerAt(d) { return !this.fixed && window.__app?.peerAt?.(d) || null; },\n\
+      stepPeer(d) { window.__app?.stepPeer?.(d); },\n\
 \n\
  \n\
       mountDoc(at) {\n\
@@ -43803,6 +43824,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                 <div class=\"flex flex-wrap items-center gap-x-3 gap-y-2\">\n\
                   <div class=\"flex items-center gap-2.5 min-w-[7rem] basis-56 grow shrink max-w-fit\" data-part=\"title\">\n\
+                    <span class=\"hidden shrink-0 items-center sm:inline-flex\" data-peer-steps>\n\
+                      <template x-for=\"s in [{ d: -1, i: 'ph-caret-left' }, { d: 1, i: 'ph-caret-right' }]\" :key=\"s.d\">\n\
+                        <button type=\"button\" @click=\"stepPeer(s.d)\" :disabled=\"!peerAt(s.d)\" :data-peer-step=\"s.d\" :data-title-tip=\"peerAt(s.d)?.label || null\"\n\
+                                :aria-label=\"(s.d < 0 ? 'Previous' : 'Next') + (' program')\"\n\
+                                class=\"rounded p-0.5 text-base-content/60 enabled:cursor-pointer enabled:hover:bg-base-200 enabled:hover:text-primary disabled:opacity-25\"><i class=\"ph text-lg\" :class=\"s.i\"></i></button>\n\
+                      </template>\n\
+                    </span>\n\
                     <button type=\"button\" @click=\"toggleSwitcher(p, $event.currentTarget)\"\n\
                             class=\"relative shrink-0 size-9 rounded-xl flex items-center justify-center transition\"\n\
                             :class=\"iconSrc(p) ? 'hover:brightness-95' : 'bg-base-200 hover:bg-base-300'\"\n\
@@ -43818,6 +43846,13 @@ document.addEventListener('alpine:init', function() {\n\
                             :data-title-tip=\"'Read the charter, ' + p.charter\" :aria-label=\"'Read the charter, ' + p.charter\"\n\
                             class=\"shrink-0 rounded p-0.5 transition-colors hover:bg-base-200\">\n\
                       <i class=\"ph ph-file-text text-base text-primary\"></i></button>\n\
+\n\
+\n\
+\n\
+                    <button type=\"button\" x-show=\"briefs[p.key]?.brief\" @click=\"briefOn = !briefOn\" :aria-pressed=\"String(briefOn)\"\n\
+                            :data-title-tip=\"briefOn ? 'Show the plots' : 'Read the brief'\" :aria-label=\"briefOn ? 'Show the plots' : 'Read the brief'\" data-program-brief-switch\n\
+                            class=\"shrink-0 rounded p-0.5 transition-colors hover:bg-base-200 hover:text-primary\" :class=\"[briefOn ? 'text-primary' : 'text-base-content/60', (tabOf(p) !== 'areas' || sfOn(p)) && 'invisible']\">\n\
+                      <i class=\"ph ph-article text-lg\"></i></button>\n\
 \n\
 \n\
 \n\
@@ -43986,6 +44021,11 @@ document.addEventListener('alpine:init', function() {\n\
           this.loadSources();\n\
         });\n\
         this.$watch('sfQ', () => this.sfRun());\n\
+\n\
+        if (window.__app?.peersOf) window.__app.peersOf.program = () => ({ i: this.rows.findIndex(p => p.name === this.name),\n\
+          list: this.rows.map(p => ({ name: p.name, label: p.label, icon: this.iconSrc(p), glyph: p.icon })) });\n\
+\n\
+        this.$watch(() => window.__app?.programName, () => this.closeChartTip?.());\n\
         this.$watch(() => [window.__app?.programBoard, window.__app?.programPick].join('\\n'), () => this.syncBoard());\n\
         if (window.__app?.programBoard || window.__app?.programPick) this.syncBoard();\n\
 \n\
@@ -44000,7 +44040,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
  \n\
 \n\
@@ -44075,6 +44115,7 @@ document.addEventListener('alpine:init', function() {\n\
           label: 'Read the program again', kind: 're-read', run: () => this.refresh() }] });\n\
       },\n\
       destroy(){\n\
+        if (window.__app?.peersOf) window.__app.peersOf.program = null;\n\
         window.ViewDeclarations?.forget('program', 'Read the program again');\n\
         runs++;\n\
         for (const run of off.splice(0)) run();\n\
@@ -44193,6 +44234,15 @@ document.addEventListener('alpine:init', function() {\n\
       toggleSwitcher(p, el){ window.__app?.toggleRepoMenu?.(p.repo, el, 'programs', { align: 'left' }); },\n\
       switcherOpen(){ const s = window.__app; return !!(s?.repoMenuAt && s.menuKind === 'programs'); },\n\
       openList(){ window.__app?.goProgram?.(''); },\n\
+ \n\
+      peerAt(d){ return window.__app?.peerAt?.(d) || null; },\n\
+ \n\
+\n\
+      stepPeer(d){\n\
+        const at = document.activeElement?.closest?.('[data-peer-step]') && document.querySelector('[data-program-view]');\n\
+        window.__app?.stepPeer?.(d);\n\
+        if (at) window.Alpine.nextTick(() => at.querySelector(`[data-peer-step=\"${d}\"]`)?.focus());\n\
+      },\n\
 \n\
  \n\
  \n\
