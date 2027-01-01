@@ -90,7 +90,7 @@ const header = `// dist/web-tools.js — the pre-build: the whole web-tools lib/
 // 2026-12-30 from the pages that use the library, with every file a page gives start().
 const FIRST = new Set(['gh-store.js', ...[
   'app-css-probe', 'branch-brief', 'branch-status', 'call-answer', 'call-marks', 'chat-render', 'closing-state', 'cm6-merge', 'content-registry',
-  'csv', 'dated-store', 'doc-releases', 'drag-splitter', 'errands', 'fab-tuck', 'file-deck', 'format-id', 'guide-render', 'gz-payload',
+  'csv', 'curatorial-matters', 'dated-store', 'doc-releases', 'drag-splitter', 'errands', 'fab-tuck', 'file-deck', 'format-id', 'guide-render', 'gz-payload',
   'inquiry-records', 'io', 'kept-files', 'last-write', 'linked-swiper', 'matters', 'md-diff', 'panel-tip', 'persistence', 'propositions', 'pulls',
   'read-aloud', 'record-models', 'repo-address', 'repo-sessions-cache', 'report-layout', 'research-parts', 'review-target', 'route-activity',
   'row-menu', 'session-export', 'session-record', 'session-render', 'session-usage', 'state-files', 'subject-channel', 'swipe-deck', 'table-stats',

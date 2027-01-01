@@ -23,7 +23,7 @@ main,,inquiry,Inquiry,inquiry.html,thumbs/mehrlander/web-tools/pages/inquiry.png
 main,,inspection,Inspection,inspection.html,thumbs/mehrlander/web-tools/pages/inspection.png,https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html,
 main,,launcher,Popup Launcher · setup,launcher.html,thumbs/mehrlander/web-tools/pages/launcher.png,https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html,"Popup launcher setup — paste a token, copy out the bookmarklet."
 main,,links,Links,links.html,thumbs/mehrlander/web-tools/pages/links.png,https://github.com/mehrlander/web-tools/blob/main/pages/links.html,"home's bookmarks board: a pinned rail, areas of links, and an area's markdown dossier, all editable in place."
-main,,matter,Proposition,matter.html,thumbs/mehrlander/web-tools/pages/matter.png,https://github.com/mehrlander/web-tools/blob/main/pages/matter.html,
+main,,matter,Matter,matter.html,thumbs/mehrlander/web-tools/pages/matter.png,https://github.com/mehrlander/web-tools/blob/main/pages/matter.html,
 main,,naming-study,Naming study,naming-study.html,thumbs/mehrlander/web-tools/pages/naming-study.png,https://github.com/mehrlander/web-tools/blob/main/pages/naming-study.html,
 main,,open,Open,open.html,thumbs/mehrlander/web-tools/pages/open.png,https://github.com/mehrlander/web-tools/blob/main/pages/open.html,
 main,,passage-reader,Passage reader,passage-reader.html,thumbs/mehrlander/web-tools/pages/passage-reader.png,https://github.com/mehrlander/web-tools/blob/main/pages/passage-reader.html,
@@ -32,6 +32,7 @@ main,,pip-steps,Floating steps,pip-steps.html,thumbs/mehrlander/web-tools/pages/
 main,,pivot-concepts,Pivot concepts,pivot-concepts.html,thumbs/mehrlander/web-tools/pages/pivot-concepts.png,https://github.com/mehrlander/web-tools/blob/main/pages/pivot-concepts.html,
 main,,probe,Probe,probe.html,thumbs/mehrlander/web-tools/pages/probe.png,https://github.com/mehrlander/web-tools/blob/main/pages/probe.html,
 main,,probe-window,Probe window,probe-window.html,thumbs/mehrlander/web-tools/pages/probe-window.png,https://github.com/mehrlander/web-tools/blob/main/pages/probe-window.html,
+main,,proposition,Proposition,proposition.html,thumbs/mehrlander/web-tools/pages/proposition.png,https://github.com/mehrlander/web-tools/blob/main/pages/proposition.html,
 main,,reception,Reception,reception.html,thumbs/mehrlander/web-tools/pages/reception.png,https://github.com/mehrlander/web-tools/blob/main/pages/reception.html,
 main,,repo-atlas,Repo Atlas,repo-atlas.html,thumbs/mehrlander/web-tools/pages/repo-atlas.png,https://github.com/mehrlander/web-tools/blob/main/pages/repo-atlas.html,"Zoomable treemap map of any GitHub repo — files as tiles, sized by bytes or count."
 main,,review,Review,review.html,thumbs/mehrlander/web-tools/pages/review.png,https://github.com/mehrlander/web-tools/blob/main/pages/review.html,"A branch changeset or file, reviewed: CM6 diffs vs a base, links, patch dumps — the 🔍 target."

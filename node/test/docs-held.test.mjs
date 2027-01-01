@@ -699,3 +699,30 @@ test('readLanded() flushes landed in batches while keeping results and cache int
     await data.load(true);
   }
 });
+
+test('deltaOf matches WordCounts.count on Markdown links and large edits', async () => {
+  const prevWC = window.WordCounts;
+  const from = 'Read [the guide](https://example.com/a) and keep this sentence intact.';
+  const to = 'Read [the guide](https://example.com/b) and keep this sentence intact.';
+  window.WordCounts = {
+    count: () => ({ removed: 1, added: 1, net: 0 }),
+    edits: () => [{ removed: 1, added: 1, net: 0 }],
+    tool: () => null,
+  };
+  const origCalls = data.calls;
+  const origMatters = window.Matters.list;
+  try {
+    data.calls = [{ id: 'wc-link', kind: 'documentation', open: true, file: 'mehrlander/web-tools:docs/a.md', base: 'main', edits: [{ from, to }] }];
+    window.Matters.list = async () => [{ schema: 'matter/1', id: 'wc-check-aaaaaa', title: 'Word count check', why: 'Verify parity.', status: 'open', created: '2027-01-01T00:00:00Z', updated: '2027-01-01T00:00:00Z', releases: [{ id: 'wc-link', edits: [1] }], sessions: ['abcd1234'] }];
+    await data.readMatters();
+    await tick();
+    const row = data.heldRows.find((r) => r.id === 'wc-link');
+    assert.deepEqual([row.delta.del, row.delta.add], [1, 1]);
+  } finally {
+    window.WordCounts = prevWC;
+    data.calls = origCalls;
+    window.Matters.list = origMatters;
+    await data.readMatters();
+    await tick();
+  }
+});

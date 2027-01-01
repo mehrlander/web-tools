@@ -24084,7 +24084,7 @@ const SUBJECT_ICON = {\n\
   estate: 'ph-toolbox', repo: 'ph-git-fork', project: 'ph-folder-notch', branch: 'ph-git-branch',\n\
   session: 'ph-chats', page: 'ph-file-html', file: 'ph-file', data: 'ph-table', fileset: 'ph-files',\n\
   topic: 'ph-hash', 'topic-area': 'ph-squares-four', turn: 'ph-chat-text', inquiry: 'ph-seal-question',\n\
-  'user-call': 'ph-scales', probe: 'ph-flask', program: 'ph-compass', 'program-area': 'ph-grid-four',\n\
+  'user-call': 'ph-scales', proposition: 'ph-target', matter: 'ph-stack', probe: 'ph-flask', program: 'ph-compass', 'program-area': 'ph-grid-four',\n\
   list: 'ph-list-bullets', 'pin-group': 'ph-push-pin', jot: 'ph-note-pencil', 'repo-group': 'ph-stack',\n\
 };\n\
 \n\

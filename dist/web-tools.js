@@ -8847,6 +8847,361 @@ document.addEventListener('alpine:init', function () {\n\
   });\n\
 });\n\
 ",
+  "lib/alpineComponents/curatorial-matter.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+(() => {\n\
+  const STORE = 'mehrlander/web-tools-private';\n\
+  const WHERE = 'alpineComponents/curatorial-matter.js';\n\
+  const token = () => window.GH?.token?.() || window.TOKEN || '';\n\
+  const esc = (s) => (window.esc ? window.esc(String(s ?? '')) : String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c])));\n\
+\n\
+  const need = async () => {\n\
+    if (window.__depsReady) await window.__depsReady;\n\
+    const loads = [\n\
+      ['CuratorialMatters', 'kits/curatorial-matters.js'],\n\
+      ['Matters', 'kits/matters.js'],\n\
+      ['DocReleases', 'kits/doc-releases.js'],\n\
+      ['WordCounts', 'kits/word-counts.js'],\n\
+      ['RepoAddress', 'kits/repo-address.js'],\n\
+    ];\n\
+    for (const [name, path] of loads) {\n\
+      if (!window[name] && window.gh?.load) await window.gh.load(path);\n\
+    }\n\
+  };\n\
+\n\
+  const STATUS_BADGE = {\n\
+    open: 'badge-info badge-soft text-base-content',\n\
+    closed: 'badge-ghost',\n\
+    released: 'badge-success badge-soft text-base-content',\n\
+    dropped: 'badge-ghost',\n\
+    merged: 'badge-secondary badge-soft text-base-content',\n\
+    draft: 'badge-ghost',\n\
+    answered: 'badge-success badge-soft text-base-content',\n\
+  };\n\
+\n\
+  const itemKey = (item) => `${item.kind}:${item.ref}`;\n\
+\n\
+  const register = () => Alpine.data('curatorialMatter', (opts = {}) => ({\n\
+    description: 'Curatorial matter view: a matter/2 bundle of propositions, user calls, inquiries, and pull requests in one review sitting with live cross-proposition file-overlap detection.',\n\
+    opts,\n\
+    id: String(opts.id || '').replace(/\\.json$/, ''),\n\
+    loading: false,\n\
+    err: '',\n\
+    m: null,\n\
+    rows: [],\n\
+    overlaps: [],\n\
+    selKey: '',\n\
+    _mountedKey: '',\n\
+\n\
+    get active() {\n\
+      return this.rows.find((r) => r.key === this.selKey) || this.rows[0] || null;\n\
+    },\n\
+    get kindCounts() {\n\
+      const counts = new Map();\n\
+      for (const r of this.rows) counts.set(r.kind, (counts.get(r.kind) || 0) + 1);\n\
+      const K = window.CuratorialMatters?.KINDS || {};\n\
+      return [...counts.entries()].map(([kind, n]) => ({\n\
+        kind,\n\
+        n,\n\
+        icon: K[kind]?.icon || 'ph-file',\n\
+        label: n === 1 ? (K[kind]?.label || kind) : (K[kind]?.plural || kind),\n\
+      }));\n\
+    },\n\
+    get fileHref() {\n\
+      return window.RepoAddress?.github?.blob?.(STORE, 'main', `matters/${this.id}.json`) || '';\n\
+    },\n\
+    shortDate(s) {\n\
+      return String(s || '').slice(0, 10);\n\
+    },\n\
+    statusClass(st) {\n\
+      return STATUS_BADGE[String(st || '').toLowerCase()] || 'badge-ghost';\n\
+    },\n\
+    overlapFor(ref) {\n\
+      return this.overlaps.filter((o) => o.propositions.includes(String(ref)));\n\
+    },\n\
+    select(key) {\n\
+      if (this.selKey === key) return;\n\
+      this.selKey = key;\n\
+      this.$nextTick(() => this.mountDetail());\n\
+    },\n\
+\n\
+    template: `\n\
+<div class=\"flex h-full min-h-0 grow flex-col bg-base-100 text-base-content\" data-part=\"curatorial-matter-view\">\n\
+  <div x-show=\"!!opts.onClose &amp;&amp; !m\" class=\"flex justify-end px-4 pt-3 text-base-content/60\">\n\
+    <button type=\"button\" @click=\"opts.onClose()\"\n\
+            class=\"relative cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
+            aria-label=\"Close curatorial matter\" data-title-tip=\"Close curatorial matter\" data-part=\"close\">\n\
+      <i class=\"ph ph-x text-lg\" aria-hidden=\"true\"></i>\n\
+    </button>\n\
+  </div>\n\
+  <div x-show=\"err\" role=\"alert\" data-shown=\"failed\" class=\"m-4 alert alert-warning\" x-text=\"err\"></div>\n\
+  <div x-show=\"loading &amp;&amp; !m\" role=\"status\" aria-live=\"polite\" class=\"m-4 text-base-content/60\">Reading curatorial matter…</div>\n\
+\n\
+  <template x-if=\"m\">\n\
+    <div class=\"flex min-h-0 grow flex-col\" data-part=\"curatorial-matter-page\">\n\
+      <header class=\"shrink-0 border-b border-base-300 px-4 py-2.5 lg:px-6\" data-part=\"curatorial-header\">\n\
+        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/60\">\n\
+          <i class=\"ph ph-stack text-base text-base-content/70\" aria-hidden=\"true\"></i>\n\
+          <span class=\"font-semibold text-base-content/80\">Matter</span>\n\
+          <span class=\"badge badge-sm border shrink-0\" :class=\"statusClass(m.status)\" x-text=\"m.status\" data-part=\"status\"></span>\n\
+          <template x-for=\"kc in kindCounts\" :key=\"kc.kind\">\n\
+            <span class=\"inline-flex items-center gap-1 rounded-field border border-base-300 bg-base-200/60 px-2 py-0.5 text-xs tabular-nums text-base-content/80\"\n\
+                  :data-title-tip=\"kc.n + ' ' + kc.label\">\n\
+              <i class=\"ph text-sm\" :class=\"kc.icon\" aria-hidden=\"true\"></i><span x-text=\"kc.n\"></span>\n\
+            </span>\n\
+          </template>\n\
+          <span x-show=\"overlaps.length\" class=\"badge badge-sm badge-warning gap-1 shrink-0\" data-part=\"overlap-badge\"\n\
+                :data-title-tip=\"overlaps.length + ' shared file(s) across bundled propositions'\">\n\
+            <i class=\"ph ph-warning text-sm\" aria-hidden=\"true\"></i>\n\
+            <span class=\"tabular-nums\" x-text=\"overlaps.length + ' overlap' + (overlaps.length === 1 ? '' : 's')\"></span>\n\
+          </span>\n\
+          <span class=\"grow\"></span>\n\
+          <span class=\"shrink-0 text-xs\" x-text=\"m.curator\" data-part=\"curator\"></span>\n\
+          <span class=\"shrink-0 text-xs tabular-nums\" :data-title-tip=\"'Updated ' + shortDate(m.updated)\" x-text=\"shortDate(m.updated)\"></span>\n\
+          <a x-show=\"fileHref\" :href=\"fileHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\"\n\
+             aria-label=\"Open matter JSON on GitHub\" data-title-tip=\"Open matter JSON on GitHub\">\n\
+            <i class=\"ph ph-github-logo text-lg\" aria-hidden=\"true\"></i>\n\
+          </a>\n\
+          <button x-show=\"!!opts.onClose\" type=\"button\" @click=\"opts.onClose()\"\n\
+                  class=\"relative cursor-pointer hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']\"\n\
+                  aria-label=\"Close curatorial matter\" data-title-tip=\"Close, return to Propositions\" data-part=\"close\">\n\
+            <i class=\"ph ph-x text-lg\" aria-hidden=\"true\"></i>\n\
+          </button>\n\
+        </div>\n\
+        <h1 class=\"mt-1 text-xl font-semibold leading-tight lg:text-2xl\" x-text=\"m.title\"></h1>\n\
+        <p class=\"mt-0.5 text-base leading-6 text-base-content/75\" x-text=\"m.why\" data-part=\"why\"></p>\n\
+        <p x-show=\"m.note\" class=\"mt-1 text-sm text-base-content/60\" x-text=\"m.note\" data-part=\"note\"></p>\n\
+        <template x-if=\"overlaps.length\">\n\
+          <div class=\"mt-2 flex flex-wrap items-center gap-2 rounded-field border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs\" data-part=\"overlap-bar\">\n\
+            <span class=\"font-semibold text-warning-content\">Shared files:</span>\n\
+            <template x-for=\"o in overlaps\" :key=\"o.file\">\n\
+              <span class=\"inline-flex items-center gap-1 rounded bg-base-100 px-2 py-0.5 font-mono text-base-content/80 border border-warning/30\">\n\
+                <span x-text=\"o.file\"></span>\n\
+                <span class=\"text-warning-content font-semibold\" x-text=\"'(' + o.propositions.map((p) => 'P' + p).join(', ') + ')'\"></span>\n\
+              </span>\n\
+            </template>\n\
+          </div>\n\
+        </template>\n\
+      </header>\n\
+\n\
+      <div class=\"flex min-h-0 grow flex-col lg:flex-row\">\n\
+        <nav aria-label=\"Curatorial sitting items\"\n\
+             class=\"shrink-0 max-h-[34vh] overflow-y-auto border-b border-base-300 lg:w-80 lg:max-h-none lg:border-b-0 lg:border-r\">\n\
+          <ul class=\"divide-y divide-base-200\" data-part=\"curatorial-items\">\n\
+            <template x-for=\"r in rows\" :key=\"r.key\">\n\
+              <li>\n\
+                <button type=\"button\" @click=\"select(r.key)\"\n\
+                        :aria-current=\"active?.key === r.key ? 'true' : null\"\n\
+                        :data-curatorial-item=\"r.key\"\n\
+                        class=\"flex w-full min-w-0 cursor-pointer items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-base-200/60\"\n\
+                        :class=\"active?.key === r.key ? 'bg-primary/10 hover:bg-primary/10' : ''\">\n\
+                  <i class=\"ph mt-0.5 shrink-0 text-lg text-base-content/60\" :class=\"r.icon\" aria-hidden=\"true\"></i>\n\
+                  <span class=\"flex min-w-0 flex-1 flex-col gap-0.5\">\n\
+                    <span class=\"flex items-baseline gap-1.5 min-w-0\">\n\
+                      <span class=\"min-w-0 flex-1 truncate text-sm font-medium text-base-content\" x-text=\"r.title\"></span>\n\
+                      <span x-show=\"r.status\" class=\"badge badge-xs border shrink-0\" :class=\"statusClass(r.status)\" x-text=\"r.status\"></span>\n\
+                    </span>\n\
+                    <span class=\"flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-base-content/60\">\n\
+                      <span class=\"font-mono\" x-text=\"r.refLabel\"></span>\n\
+                      <span x-show=\"r.deltaText\" class=\"font-mono tabular-nums\" :class=\"r.deltaTone\" x-text=\"r.deltaText\"></span>\n\
+                      <span x-show=\"r.kind === 'proposition' &amp;&amp; overlapFor(r.ref).length\" class=\"text-warning-content font-medium\">overlap</span>\n\
+                    </span>\n\
+                    <span x-show=\"r.note\" class=\"text-xs leading-snug text-base-content/70\" x-text=\"r.note\"></span>\n\
+                  </span>\n\
+                </button>\n\
+              </li>\n\
+            </template>\n\
+          </ul>\n\
+        </nav>\n\
+\n\
+        <section class=\"flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto\" aria-label=\"Selected item detail\" data-part=\"curatorial-detail\">\n\
+          <div x-show=\"active?.kind === 'proposition'\" data-part=\"proposition-slot\" class=\"flex min-h-0 grow flex-col\"></div>\n\
+\n\
+          <template x-if=\"active &amp;&amp; active.kind !== 'proposition'\">\n\
+            <div class=\"p-4 lg:p-6\" data-part=\"item-summary\">\n\
+              <div class=\"flex flex-wrap items-center gap-2 text-sm text-base-content/60\">\n\
+                <i class=\"ph text-lg\" :class=\"active.icon\" aria-hidden=\"true\"></i>\n\
+                <span class=\"font-medium text-base-content/80\" x-text=\"active.kindLabel\"></span>\n\
+                <span class=\"font-mono text-xs\" x-text=\"active.refLabel\"></span>\n\
+                <span x-show=\"active.status\" class=\"badge badge-sm border\" :class=\"statusClass(active.status)\" x-text=\"active.status\"></span>\n\
+              </div>\n\
+              <h2 class=\"mt-2 text-xl font-semibold text-base-content\" x-text=\"active.title\"></h2>\n\
+              <p x-show=\"active.summary\" class=\"mt-2 text-base leading-6 text-base-content/80\" x-text=\"active.summary\"></p>\n\
+              <p x-show=\"active.note\" class=\"mt-2 text-sm text-base-content/65\" x-text=\"active.note\"></p>\n\
+              <p x-show=\"active.meta\" class=\"mt-2 font-mono text-xs text-base-content/60\" x-text=\"active.meta\"></p>\n\
+              <p x-show=\"active.error\" class=\"mt-2 text-sm text-error\" x-text=\"active.error\"></p>\n\
+              <div class=\"mt-4 flex flex-wrap gap-2\">\n\
+                <a x-show=\"active.href\" :href=\"active.href\" class=\"btn btn-primary btn-sm gap-1.5\" data-part=\"item-open-link\">\n\
+                  <i class=\"ph ph-arrow-square-out text-base\" aria-hidden=\"true\"></i>\n\
+                  <span x-text=\"'Open ' + active.kindLabel.toLowerCase()\"></span>\n\
+                </a>\n\
+                <a x-show=\"active.altHref\" :href=\"active.altHref\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-ghost btn-sm border border-base-300 gap-1.5\">\n\
+                  <i class=\"ph ph-github-logo text-base\" aria-hidden=\"true\"></i>\n\
+                  <span>GitHub</span>\n\
+                </a>\n\
+              </div>\n\
+            </div>\n\
+          </template>\n\
+        </section>\n\
+      </div>\n\
+    </div>\n\
+  </template>\n\
+</div>`,\n\
+\n\
+    async init() {\n\
+      window.mountTemplate(this);\n\
+      this.loading = true;\n\
+      try {\n\
+        await need();\n\
+      } catch (e) {\n\
+        this.err = 'Could not load the curatorial matter view: ' + (e?.message || e);\n\
+        this.loading = false;\n\
+        return;\n\
+      }\n\
+      if (this.id) await this.open();\n\
+    },\n\
+\n\
+    async open() {\n\
+      this.err = '';\n\
+      this.loading = true;\n\
+      try {\n\
+        const m = await window.CuratorialMatters.one(this.id, { token: token() });\n\
+        if (!m) throw new Error('No curatorial matter ' + this.id + ' in ' + STORE + '.');\n\
+        this.m = m;\n\
+        opts.onMeta?.(m);\n\
+        this.rows = m.items.map((item) => this.baseRow(item));\n\
+        this.selKey = this.rows[0]?.key || '';\n\
+        this.loading = false;\n\
+        this.$nextTick(() => this.mountDetail());\n\
+        await this.hydrateItems(m.items);\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: WHERE, why: 'Curatorial matter could not be read' });\n\
+        this.err = (e?.message || String(e)) + (token() ? '' : ' Save a GitHub token: curatorial matters are in a private repository.');\n\
+        this.loading = false;\n\
+      }\n\
+    },\n\
+\n\
+    baseRow(item) {\n\
+      const K = window.CuratorialMatters.KINDS;\n\
+      const meta = K[item.kind] || { label: item.kind, icon: 'ph-file' };\n\
+      return {\n\
+        key: itemKey(item),\n\
+        kind: item.kind,\n\
+        kindLabel: meta.label,\n\
+        icon: meta.icon,\n\
+        ref: item.ref,\n\
+        refLabel: item.kind === 'proposition' ? `P${item.ref}` : item.ref,\n\
+        note: item.note || '',\n\
+        title: item.kind === 'proposition' ? `Proposition ${item.ref}` : item.ref,\n\
+        status: '',\n\
+        summary: '',\n\
+        meta: '',\n\
+        deltaText: '',\n\
+        deltaTone: '',\n\
+        error: '',\n\
+        href: window.CuratorialMatters.itemHref(item),\n\
+        altHref: item.kind === 'pr' ? this.prGithubHref(item.ref) : '',\n\
+      };\n\
+    },\n\
+\n\
+    prGithubHref(ref) {\n\
+      const m = String(ref || '').match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
+      return m ? window.RepoAddress?.github?.pull?.(m[1], m[2]) || '' : '';\n\
+    },\n\
+\n\
+    async hydrateItems(items) {\n\
+      const propRecords = [];\n\
+      const next = [...this.rows];\n\
+      const setRow = (key, patch) => {\n\
+        const idx = next.findIndex((r) => r.key === key);\n\
+        if (idx >= 0) next[idx] = { ...next[idx], ...patch };\n\
+      };\n\
+      await Promise.all(items.map(async (item) => {\n\
+        const key = itemKey(item);\n\
+        try {\n\
+          if (item.kind === 'proposition') {\n\
+            const p = await window.Matters.one(item.ref, { token: token() });\n\
+            if (!p) { setRow(key, { error: 'Proposition not found' }); return; }\n\
+            const rIds = (p.releases || []).map((x) => x.id);\n\
+            const rels = window.DocReleases?.some ? await window.DocReleases.some(rIds, { token: token() }) : [];\n\
+            const files = rels.map((r) => String(r.file || '')).filter(Boolean);\n\
+            propRecords.push({ ref: item.ref, files });\n\
+            let rem = 0, add = 0;\n\
+            for (const r of rels) {\n\
+              if (r.status !== 'held') continue;\n\
+              for (const e of window.WordCounts?.edits?.(r) || []) { rem += e.removed; add += e.added; }\n\
+            }\n\
+            const net = add - rem;\n\
+            const deltaText = rels.length ? (net > 0 ? `+${net}` : net < 0 ? `−${-net}` : '±0') + 'w' : '';\n\
+            const deltaTone = net > 0 ? 'text-success' : net < 0 ? 'text-error' : 'text-base-content/60';\n\
+            setRow(key, { title: p.title || `Proposition ${item.ref}`, status: p.status || '', summary: p.summary || p.why || '', deltaText, deltaTone });\n\
+          } else if (item.kind === 'inquiry') {\n\
+            const g = new window.GH({ token: token(), repo: STORE, ref: 'main' });\n\
+            const raw = (await window.GH.found(g.get(`inquiries/${item.ref}.json`)))?.text;\n\
+            if (!raw) { setRow(key, { error: 'Inquiry not found' }); return; }\n\
+            const rec = JSON.parse(raw);\n\
+            setRow(key, { title: rec.title || item.ref, status: rec.status || '', summary: rec.goal || '', meta: rec.questions?.length ? `${rec.questions.length} question(s)` : '' });\n\
+          } else if (item.kind === 'user-call') {\n\
+            const path = window.CuratorialMatters.callPath(item.ref);\n\
+            const g = new window.GH({ token: token(), repo: STORE, ref: 'main' });\n\
+            const raw = (await window.GH.found(g.get(path)))?.text;\n\
+            if (!raw) { setRow(key, { error: 'User call not found' }); return; }\n\
+            const rec = JSON.parse(raw);\n\
+            const status = rec.status || (rec.open === false ? 'answered' : 'open');\n\
+            setRow(key, { title: rec.name || rec.question || item.ref, status, summary: rec.question || '', meta: path });\n\
+          } else if (item.kind === 'pr') {\n\
+            const m = String(item.ref).match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
+            if (!m) return;\n\
+            const g = new window.GH({ token: token(), repo: m[1], ref: 'main' });\n\
+            const pr = await g.req(`pulls/${m[2]}`);\n\
+            const status = pr.merged_at ? 'merged' : pr.state === 'closed' ? 'closed' : pr.draft ? 'draft' : 'open';\n\
+            setRow(key, { title: pr.title || item.ref, status, summary: pr.head?.ref ? `Branch: ${pr.head.ref}` : '', meta: `${m[1]}#${m[2]}` });\n\
+          }\n\
+        } catch (e) {\n\
+          setRow(key, { error: window.GH?.why ? window.GH.why(e) : String(e?.message || e) });\n\
+        }\n\
+      }));\n\
+      this.rows = next;\n\
+      this.overlaps = window.CuratorialMatters.overlaps(propRecords);\n\
+    },\n\
+\n\
+    mountDetail() {\n\
+      const slot = this.$root?.querySelector?.('[data-part=\"proposition-slot\"]');\n\
+      if (!slot) return;\n\
+      const cur = this.active;\n\
+      if (!cur || cur.kind !== 'proposition') {\n\
+        slot.replaceChildren();\n\
+        this._mountedKey = '';\n\
+        return;\n\
+      }\n\
+      if (this._mountedKey === cur.key && slot.firstElementChild) return;\n\
+      this._mountedKey = cur.key;\n\
+      const el = document.createElement('div');\n\
+      el.className = 'flex min-h-0 grow flex-col';\n\
+      window.__curatorialPropTarget = { id: cur.ref, appLink: false };\n\
+      el.setAttribute('x-data', 'propositionBrief(window.__curatorialPropTarget)');\n\
+      slot.replaceChildren(el);\n\
+      if (window.Alpine?.initTree) window.Alpine.initTree(el);\n\
+    },\n\
+  }));\n\
+\n\
+  if (window.Alpine?.data) register();\n\
+  else document.addEventListener('alpine:init', register);\n\
+  window.__curatorialMatterRegistered = true;\n\
+})();\n\
+",
   "lib/alpineComponents/data-view.js": "\n\
 (() => {\n\
   const template = `<div x-data=\"dataView($el.__options)\" class=\"h-full flex flex-col mx-auto px-0 pb-2 gap-2 sm:px-4 sm:pb-4 sm:gap-3 max-w-6xl\"\n\
@@ -9851,8 +10206,20 @@ document.addEventListener('alpine:init', () => {\n\
   const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');\n\
   const words = (t) => String(t || '').split(/\\s+/).filter(Boolean);\n\
 \n\
+ \n\
+ \n\
   const deltas = new WeakMap();\n\
-  const deltaOf = (e) => { if (!deltas.has(e)) deltas.set(e, window.CallAnswer.wordDelta(e.from, e.to, { links: true })); return deltas.get(e); };\n\
+  const deltaOf = (e) => {\n\
+    if (!deltas.has(e)) {\n\
+      const c = window.WordCounts?.count\n\
+        ? window.WordCounts.count(e.from, e.to)\n\
+        : null;\n\
+      deltas.set(e, c\n\
+        ? { del: c.removed, add: c.added, isNew: e.from == null, main: null, tip: '' }\n\
+        : window.CallAnswer.wordDelta(e.from, e.to, { links: true }));\n\
+    }\n\
+    return deltas.get(e);\n\
+  };\n\
  \n\
   const same = (a, b, deep = 7) => {\n\
     if (Object.is(a, b)) return true;\n\
@@ -38299,7 +38666,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     { key: 'history', icon: 'ph-clock-counter-clockwise', label: 'History' },\n\
   ];\n\
 \n\
-  const RECORD_PAGES = new Set(['branch', 'data-view', 'inquiry', 'matter', 'session', 'toss-render', 'turn', 'user-call']);\n\
+  const RECORD_PAGES = new Set(['branch', 'data-view', 'inquiry', 'matter', 'proposition', 'session', 'toss-render', 'turn', 'user-call']);\n\
 \n\
 \n\
   const docName = (path) => {\n\
@@ -38310,7 +38677,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
   };\n\
   const inquiryState = (s) => (/^(closed|landed)$/.test(s) ? 'done' : s === 'dropped' ? 'off' : s ? 'pending' : '');\n\
 \n\
-  const register = () => Alpine.data('matterBrief', (opts = {}) => ({\n\
+  const make = (opts = {}) => ({\n\
     description: 'Matter view: one documentation matter from matters/, its documents as a list over swipeable cards, the records related to it behind icons in the head, and the approve control at the foot.',\n\
     opts, id: String(opts.id || '').replace(/\\.json$/, ''), err: '', loading: false,\n\
     asOf: 0,\n\
@@ -38461,8 +38828,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             <span x-show=\"!landing\" class=\"shrink-0 text-xs tabular-nums\" :data-title-tip=\"'Updated ' + shortDate(m.updated)\"><span class=\"max-sm:sr-only\">updated</span> <span x-text=\"monthDay(m.updated)\"></span></span>\n\
             <a x-show=\"opts.appLink\" :href=\"appHref\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this proposition in the app\"\n\
                data-title-tip=\"Open this proposition in the app\" data-part=\"app-link\"><i class=\"ph ph-app-window text-lg\"></i></a>\n\
-            <a :href=\"docsHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Its group in the Props view\"\n\
-               data-title-tip=\"Its group in the Props view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i></a>\n\
+            <a :href=\"docsHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this proposition's group in the Props view\"\n\
+               data-title-tip=\"Open this proposition's group in the Props view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i></a>\n\
             <a :href=\"fileHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"The proposition file on GitHub\"\n\
                data-title-tip=\"The proposition file on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>\n\
             <a x-show=\"!!opts.standalone\" :href=\"standaloneHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open the proposition page in a new tab\"\n\
@@ -39106,7 +39473,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       }\n\
       this.busy = false;\n\
     },\n\
-  }));\n\
+  });\n\
+\n\
+  const register = () => {\n\
+    Alpine.data('matterBrief', make);\n\
+    Alpine.data('propositionBrief', make);\n\
+  };\n\
 \n\
   if (window.Alpine?.data) register();\n\
   else document.addEventListener('alpine:init', register);\n\
@@ -78661,6 +79033,164 @@ return (async () => {\n\
   window.Csv = { parseLine, line, cells, changes, rows, list, split, join };\n\
 })();\n\
 ",
+  "lib/kits/curatorial-matters.js": "\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+(() => {\n\
+  const STORE = 'mehrlander/web-tools-private';\n\
+  const DIR = 'matters';\n\
+  const SCHEMA = 'matter/2';\n\
+  const PAGES = 'https://mehrlander.github.io/web-tools/pages/';\n\
+  const STATUSES = ['open', 'closed'];\n\
+  const ROOT_KEYS = new Set(['schema', 'id', 'title', 'why', 'status', 'created', 'updated', 'curator', 'items', 'note']);\n\
+  const ITEM_KEYS = new Set(['kind', 'ref', 'note']);\n\
+  const KINDS = {\n\
+    proposition: { label: 'Proposition', plural: 'propositions', icon: 'ph-target' },\n\
+    'user-call': { label: 'User call', plural: 'user calls', icon: 'ph-scales' },\n\
+    inquiry: { label: 'Inquiry', plural: 'inquiries', icon: 'ph-seal-question' },\n\
+    pr: { label: 'Pull request', plural: 'pull requests', icon: 'ph-git-pull-request' },\n\
+  };\n\
+  const ID_RE = /^[a-z0-9][a-z0-9-]*-[a-z0-9]{6}$/;\n\
+  const PROP_REF_RE = /^[1-9]\\d*$/;\n\
+  const CALL_REF_RE = /^(?:user-calls\\/)?[A-Za-z0-9._/-]+$/;\n\
+  const INQUIRY_REF_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-z0-9]{6}$/;\n\
+  const PR_REF_RE = /^[\\w.-]+\\/[\\w.-]+#[1-9]\\d*$/;\n\
+\n\
+  const oneLine = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= n && !v.includes('\\n') && !v.includes('\\r');\n\
+  const isCuratorial = (m) => !!m && typeof m === 'object' && m.schema === SCHEMA;\n\
+\n\
+  function validRef(kind, ref) {\n\
+    if (typeof ref !== 'string' || !ref) return [false, 'a valid ref'];\n\
+    if (kind === 'proposition') return [PROP_REF_RE.test(ref), 'a proposition number'];\n\
+    if (kind === 'user-call') return [CALL_REF_RE.test(ref) && !ref.includes('..'), 'a user-call id or path'];\n\
+    if (kind === 'inquiry') return [INQUIRY_REF_RE.test(ref), 'an inquiry id'];\n\
+    if (kind === 'pr') return [PR_REF_RE.test(ref), 'owner/repo#number'];\n\
+    return [false, 'a valid ref'];\n\
+  }\n\
+\n\
+  function check(m) {\n\
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return ['a matter is an object'];\n\
+    const errs = [];\n\
+    if (m.schema !== SCHEMA) errs.push(`schema must be ${SCHEMA}`);\n\
+    if (typeof m.id !== 'string' || !ID_RE.test(m.id)) errs.push('id is a lowercase slug ending with a six-character suffix');\n\
+    if (!oneLine(m.title, 80)) errs.push('title is one line of 80 characters at most');\n\
+    if (!one_line_strict(m.why, 300)) errs.push('why is one sentence of 300 characters at most');\n\
+    if (!STATUSES.includes(m.status)) errs.push('status is open or closed');\n\
+    for (const k of ['created', 'updated']) if (typeof m[k] !== 'string' || !m[k]) errs.push(`${k} is an ISO stamp`);\n\
+    if (!oneLine(m.curator, 80)) errs.push('curator is one line of 80 characters at most');\n\
+    if (!Array.isArray(m.items) || !m.items.length) errs.push('items names at least one entry');\n\
+    else {\n\
+      const seen = new Set();\n\
+      m.items.forEach((item, i) => {\n\
+        if (!item || typeof item !== 'object' || Array.isArray(item) || !('kind' in item) || !('ref' in item)\n\
+            || Object.keys(item).some((k) => !ITEM_KEYS.has(k))) {\n\
+          errs.push(`items[${i}] holds kind, ref and optional note`);\n\
+          return;\n\
+        }\n\
+        const { kind, ref } = item;\n\
+        if (!Object.prototype.hasOwnProperty.call(KINDS, kind)) {\n\
+          errs.push(`items[${i}].kind is proposition, user-call, inquiry or pr`);\n\
+          return;\n\
+        }\n\
+        const [ok, desc] = validRef(kind, ref);\n\
+        if (!ok) errs.push(`items[${i}].ref is ${desc}`);\n\
+        const key = `${kind}:${ref}`;\n\
+        if (seen.has(key)) errs.push(`items[${i}] ${key} is listed twice`);\n\
+        seen.add(key);\n\
+        if ('note' in item && !oneLine(item.note, 200)) errs.push(`items[${i}].note is one line of 200 characters at most`);\n\
+      });\n\
+    }\n\
+    if ('note' in m && !oneLine(m.note, 300)) errs.push('note is one line of 300 characters at most');\n\
+    for (const k of Object.keys(m).sort()) if (!ROOT_KEYS.has(k)) errs.push(`unknown field ${k}`);\n\
+    return errs;\n\
+  }\n\
+\n\
+  function one_line_strict(v, n) {\n\
+    return oneLine(v, n);\n\
+  }\n\
+\n\
+  function callPath(ref) {\n\
+    const clean = String(ref || '').replace(/^\\/+/, '');\n\
+    if (clean.startsWith('user-calls/')) return clean.endsWith('.json') ? clean : `${clean}.json`;\n\
+    return `user-calls/${clean.endsWith('.json') ? clean : `${clean}.json`}`;\n\
+  }\n\
+\n\
+  function itemHref(item) {\n\
+    if (!item || !item.kind || !item.ref) return '';\n\
+    if (item.kind === 'proposition') return `${PAGES}proposition.html#id=${encodeURIComponent(item.ref)}`;\n\
+    if (item.kind === 'inquiry') return `${PAGES}inquiry.html#id=${encodeURIComponent(item.ref)}`;\n\
+    if (item.kind === 'user-call') return `${PAGES}user-call.html#src=${encodeURIComponent(`${STORE}:${callPath(item.ref)}`)}`;\n\
+    if (item.kind === 'pr') {\n\
+      const m = String(item.ref).match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
+      return m ? `${PAGES}branch.html#gh=${encodeURIComponent(m[1])}&pr=${encodeURIComponent(m[2])}` : '';\n\
+    }\n\
+    return '';\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function overlaps(records) {\n\
+    const byFile = new Map();\n\
+    for (const rec of records || []) {\n\
+      const ref = String(rec?.ref ?? rec?.n ?? rec?.id ?? '');\n\
+      if (!ref) continue;\n\
+      const files = Array.isArray(rec?.files)\n\
+        ? rec.files\n\
+        : (rec?.documents || []).map((d) => String(d?.file || '')).filter(Boolean);\n\
+      for (const file of new Set(files.filter(Boolean))) {\n\
+        if (!byFile.has(file)) byFile.set(file, []);\n\
+        const list = byFile.get(file);\n\
+        if (!list.includes(ref)) list.push(ref);\n\
+      }\n\
+    }\n\
+    return [...byFile.entries()]\n\
+      .filter(([, props]) => props.length > 1)\n\
+      .map(([file, propositions]) => ({ file, propositions }))\n\
+      .sort((a, b) => b.propositions.length - a.propositions.length || a.file.localeCompare(b.file));\n\
+  }\n\
+\n\
+  const client = (token) => new window.GH({ token: token ?? window.TOKEN, repo: STORE, ref: 'main' });\n\
+\n\
+  async function one(id, { token } = {}) {\n\
+    if (typeof id !== 'string' || !ID_RE.test(id)) return null;\n\
+    const raw = (await window.GH.found(client(token).get(`${DIR}/${id}.json`)))?.text;\n\
+    if (!raw) return null;\n\
+    const m = JSON.parse(raw);\n\
+    return isCuratorial(m) && !check(m).length ? m : null;\n\
+  }\n\
+\n\
+  async function list({ token } = {}) {\n\
+    if (!window.KeptFiles && window.gh?.load) await window.gh.load('kits/kept-files.js');\n\
+    const g = client(token);\n\
+    const tree = window.KeptFiles ? await window.KeptFiles.tree(g, DIR) : { entries: [] };\n\
+    const files = (tree.entries || []).filter((e) => e.type === 'blob' && e.path.endsWith('.json'));\n\
+    const out = [];\n\
+    for (const f of files) {\n\
+      try {\n\
+        const text = window.KeptFiles ? await window.KeptFiles.text(g, f.sha) : (await g.get(`${DIR}/${f.path}`)).text;\n\
+        const m = JSON.parse(text);\n\
+        if (isCuratorial(m) && !check(m).length) out.push(m);\n\
+      } catch {}\n\
+    }\n\
+    return out.sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
+  }\n\
+\n\
+  window.CuratorialMatters = { SCHEMA, KINDS, isCuratorial, check, callPath, itemHref, overlaps, one, list };\n\
+})();\n\
+",
   "lib/kits/dated-store.js": "\n\
  \n\
 \n\
@@ -85222,6 +85752,7 @@ window.FabTuck = {\n\
  \n\
 \n\
  \n\
+ \n\
 \n\
 \n\
 \n\
@@ -85268,8 +85799,36 @@ window.FabTuck = {\n\
  \n\
   const filed = (m) => ['condition', 'spot', 'placements'].every((k) => (Array.isArray(m[k]) ? m[k].length : m[k]));\n\
 \n\
+  function checkV2(m) {\n\
+    if (window.CuratorialMatters?.check) return window.CuratorialMatters.check(m);\n\
+    const errs = [];\n\
+    const STATUS2 = ['open', 'closed'];\n\
+    const KINDS2 = new Set(['proposition', 'user-call', 'inquiry', 'pr']);\n\
+    const ROOT2 = new Set(['schema', 'id', 'title', 'why', 'status', 'created', 'updated', 'curator', 'items', 'note']);\n\
+    const ITEM2 = new Set(['kind', 'ref', 'note']);\n\
+    if (!/^[a-z0-9][a-z0-9-]*-[a-z0-9]{6}$/.test(String(m.id || ''))) errs.push('id is a lowercase slug ending with a six-character suffix');\n\
+    if (!oneLine(m.title, 80)) errs.push('title is one line of 80 characters at most');\n\
+    if (!oneLine(m.why, 300)) errs.push('why is one sentence of 300 characters at most');\n\
+    if (!STATUS2.includes(m.status)) errs.push('status is open or closed');\n\
+    for (const k of ['created', 'updated']) if (typeof m[k] !== 'string' || !m[k]) errs.push(`${k} is an ISO stamp`);\n\
+    if (!oneLine(m.curator, 80)) errs.push('curator is one line of 80 characters at most');\n\
+    if (!Array.isArray(m.items) || !m.items.length) errs.push('items names at least one entry');\n\
+    else m.items.forEach((item, i) => {\n\
+      if (!item || typeof item !== 'object' || Array.isArray(item) || !('kind' in item) || !('ref' in item) || Object.keys(item).some((k) => !ITEM2.has(k))) {\n\
+        errs.push(`items[${i}] holds kind, ref and optional note`);\n\
+        return;\n\
+      }\n\
+      if (!KINDS2.has(item.kind)) errs.push(`items[${i}].kind is proposition, user-call, inquiry or pr`);\n\
+      if ('note' in item && !oneLine(item.note, 200)) errs.push(`items[${i}].note is one line of 200 characters at most`);\n\
+    });\n\
+    if ('note' in m && !oneLine(m.note, 300)) errs.push('note is one line of 300 characters at most');\n\
+    for (const k of Object.keys(m).sort()) if (!ROOT2.has(k)) errs.push(`unknown field ${k}`);\n\
+    return errs;\n\
+  }\n\
+\n\
   function check(m) {\n\
     if (!m || typeof m !== 'object' || Array.isArray(m)) return ['a matter is an object'];\n\
+    if (m.schema === 'matter/2') return checkV2(m);\n\
     const errs = [];\n\
     if (m.schema !== SCHEMA) errs.push(`schema must be ${SCHEMA}`);\n\
     if (!ID.test(String(m.id || ''))) errs.push('id is a lowercase slug');\n\
@@ -85313,9 +85872,12 @@ window.FabTuck = {\n\
 \n\
   function byRelease(matters) {\n\
     const out = new Map();\n\
-    for (const m of matters || []) for (const x of m.releases || []) {\n\
-      if (!out.has(x.id)) out.set(x.id, []);\n\
-      out.get(x.id).push({ matter: m, edits: Array.isArray(x.edits) ? x.edits : null });\n\
+    for (const m of matters || []) {\n\
+      if (m?.schema === 'matter/2') continue;\n\
+      for (const x of m.releases || []) {\n\
+        if (!out.has(x.id)) out.set(x.id, []);\n\
+        out.get(x.id).push({ matter: m, edits: Array.isArray(x.edits) ? x.edits : null });\n\
+      }\n\
     }\n\
     return out;\n\
   }\n\
@@ -85348,7 +85910,14 @@ window.FabTuck = {\n\
   });\n\
 \n\
   const page = (m) => (m?.id ? APP + '?view=inquiries&floor=matters&floor.matter=' + encodeURIComponent(m.id) : '');\n\
-  const standalone = (m) => (m?.id ? APP.replace(/app\\/$/, 'pages/') + 'matter.html#id=' + encodeURIComponent(m.id) : '');\n\
+  const standalone = (m) => {\n\
+    const id = m?.id ? String(m.id) : '';\n\
+    if (!id) return '';\n\
+    const pages = APP.replace(/app\\/$/, 'pages/');\n\
+    const propNum = m?.proposition?.n || (/^\\d+$/.test(id) ? id : '');\n\
+    if (propNum) return pages + 'proposition.html#id=' + encodeURIComponent(String(propNum));\n\
+    return pages + 'matter.html#id=' + encodeURIComponent(id);\n\
+  };\n\
 \n\
 \n\
  \n\
@@ -85373,14 +85942,17 @@ window.FabTuck = {\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
     const fetched = [];\n\
- \n\
+\n\
+\n\
     const { got: old, unread: missed } = await window.GH.readEach(files, async (f) => {\n\
       let t = have.get(f.sha);\n\
       if (t == null) {\n\
         if (!text) throw new Error('not kept on this device');\n\
         t = await text(f.sha); fetched.push([f.sha, t]);\n\
       }\n\
-      const m = JSON.parse(t), errs = check(m);\n\
+      const m = JSON.parse(t);\n\
+      if (m?.schema === 'matter/2') return null;\n\
+      const errs = check(m);\n\
       if (errs.length) throw new Error(errs[0]);\n\
       return m;\n\
     }, { where: text && 'kits/matters.js', what: 'matter', id: idOf });\n\
@@ -85389,7 +85961,7 @@ window.FabTuck = {\n\
       try { if (store && fetched.length) await store.putMany(fetched); } catch {}\n\
       try { if (store) await store.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
     }\n\
-    const list = [...made, ...old.filter((m) => !now?.ids.has(m.id))].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
+    const list = [...made, ...old.filter((m) => m && !now?.ids.has(m.id))].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
     Object.defineProperty(list, 'rev', { value: [now?.rev, ...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() });\n\
     return unread.length ? Object.assign(list, { unread }) : list;\n\
   }\n\
@@ -106161,6 +106733,7 @@ const __DEFER = {
   "lib/alpineComponents/context-lists.js": [[],["contextList"]],
   "lib/alpineComponents/counter.js": [[],["counter"]],
   "lib/alpineComponents/crumb-bar.js": [[],["crumbBar"]],
+  "lib/alpineComponents/curatorial-matter.js": [["__curatorialMatterRegistered"],["curatorialMatter"]],
   "lib/alpineComponents/data-view.js": [["DataViewHost"],["dataView"]],
   "lib/alpineComponents/default-bundle.js": [["DefaultBundle"],["defaultBundle"]],
   "lib/alpineComponents/diagram-map.js": [[],["diagramMap"]],
@@ -106184,7 +106757,7 @@ const __DEFER = {
   "lib/alpineComponents/lists-view.js": [[],["listsView"]],
   "lib/alpineComponents/local-work.js": [[],["localWork"]],
   "lib/alpineComponents/looks.js": [["Looks"],["looks"]],
-  "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief"]],
+  "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief","propositionBrief"]],
   "lib/alpineComponents/mention.js": [[],["mention"]],
   "lib/alpineComponents/path-picker.js": [[],["pathPicker"]],
   "lib/alpineComponents/personas.js": [[],["personaPage","personas"]],
@@ -106563,6 +107136,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("alpineComponents/context-lists.js");
   await window.gh.load("alpineComponents/counter.js");
   await window.gh.load("alpineComponents/crumb-bar.js");
+  await window.gh.load("alpineComponents/curatorial-matter.js");
   await window.gh.load("alpineComponents/data-view.js");
   await window.gh.load("alpineComponents/default-bundle.js");
   await window.gh.load("alpineComponents/diagram-map.js");

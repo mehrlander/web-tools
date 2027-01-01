@@ -129,6 +129,7 @@ node/test/crumb-bar.test.mjs,behavior,"The header crumb trail reads its items fr
 node/test/css-blocks.test.mjs,behavior,"The counting behind css-blocks.py and the ratchet it enforces: ${...} in a stylesheet constant is not a rule, a comment naming <style> is prose, an interpolated style attribute is not counted, an exemption needs a listed kind and a reason; and the tree against docs/css-baseline.csv."
 node/test/csv-census.test.mjs,behavior,"The declared inventory follows staged CSV bytes and membership, preserves unusual headers and records, rejects unsafe paths without overwriting output, and refreshes through the verification hook."
 node/test/csv-one-owner.test.mjs,behavior,"A second quote-aware CSV parser drifting back into lib, node, pages, app or popups, where two readers can split one file differently; and node/build/registries-load.mjs exporting its own functions in place of lib/kits/csv.js's."
+node/test/curatorial-matter.test.mjs,behavior,
 node/test/data-payload.test.mjs,behavior,A JSON object with item-shaped entries is recognized as an envelope rather than raw data.
 node/test/data-shelf.test.mjs,behavior,A loosely shaped shelf record keeps its own context and gets regular tags and notes on import.
 node/test/data-view-host.test.mjs,behavior,File payloads retain source identity and item navigation while late reads and unsafe Markdown remain contained.

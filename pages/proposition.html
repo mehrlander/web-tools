@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proposition</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎯</text></svg>">
+<link rel="modulepreload" href="../lib/start.js">
+<script>(q => q.has('use') || q.has('refs') || document.write('<link rel="modulepreload" href="../dist/web-tools.js">'))(new URLSearchParams(location.search))</script>
+<script type="module" onerror="document.documentElement.prepend('This page could not start: lib/start.js did not load. Reload it to try again.')">
+  import { start } from '../lib/start.js';
+  await start(['kits/user-calls.js', 'kits/matters.js', 'kits/doc-releases.js', 'kits/word-counts.js',
+    'kits/title-tip.js', 'alpineComponents/matter-brief.js']);
+</script>
+<link href="../dist/pages.css" rel="stylesheet" data-app-css="../dist/app-css.json" />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
+
+<!--
+  proposition.html: the standalone form page for one proposition
+  (proposition/1 in web-tools-private propositions/<n>.json), or a legacy
+  matter/1 record forwarded by id via propositions/ids.json.
+
+  Curatorial bundles (matter/2) live on pages/matter.html#id=<slug>.
+
+  Address, fragment preferred and query accepted:
+
+    #id=<proposition number, or legacy matter id>
+
+  The page owns the address; the view, including the Approve control, is
+  alpineComponents/matter-brief.js (also registered as propositionBrief).
+  Closing standalone returns to the app's Props view with this proposition
+  selected (?view=props&matter=<id>).
+
+  ?use=<branch|tag|sha> chooses the version of the library (lib/start.js).
+-->
+<style>
+  /* exempt(no-utility): Alpine's [x-cloak] attribute selector has no utility, and must hide before Tailwind compiles */
+  [x-cloak]{display:none!important}
+</style>
+</head>
+<body class="flex h-dvh flex-col bg-base-100 text-base-content" x-data="propositionPage()" x-cloak>
+
+  <header x-show="!id" class="border-b border-base-300 px-4 py-2 flex items-center gap-2">
+    <i class="ph ph-target text-lg" aria-hidden="true"></i>
+    <label for="proposition-id-input" class="sr-only">Proposition id</label>
+    <input id="proposition-id-input" x-model="input" @keydown.enter="go()" placeholder="proposition id" class="input input-sm input-bordered font-mono flex-1 min-w-0">
+    <button type="button" @click="go()" class="btn btn-sm btn-primary">Open</button>
+  </header>
+
+  <main id="mount" class="flex min-h-0 grow flex-col"></main>
+
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('propositionPage', () => ({
+      input: '', id: '',
+
+      async init() {
+        await window.__depsReady;
+        window.ViewDeclarations?.declare?.('page/proposition', { model: /* view-model */ {
+          shape: 'record', row: "One proposition or legacy matter/1 record, the one the page's address names: one question of documentation wording and the edits held for it.",
+          key: 'the proposition number, or the legacy matter id',
+          sources: [
+            { source: 'mehrlander/web-tools-private:matters/{id}.json', kind: 'file', role: 'base', cache: 'indexedDB:web-tools-matters/blobs' },
+            { source: 'mehrlander/web-tools-private:propositions/{n}.json', kind: 'file', role: 'base', cache: 'indexedDB:web-tools-propositions/blobs', note: "a proposition's documents are also its held edits" },
+            { source: 'mehrlander/web-tools-private:propositions/{n}.decisions.jsonl', kind: 'file', role: 'joined', on: 'proposition number, document and draft', cache: 'indexedDB:web-tools-propositions/blobs' },
+            { source: 'mehrlander/web-tools-private:propositions/ids.json', kind: 'file', role: 'joined', on: 'old hold id or matter id', cache: 'indexedDB:web-tools-propositions/blobs', note: 'the proposition that replaced an old id' },
+            { source: 'mehrlander/web-tools-private:doc-holds/{id}.json', kind: 'file', role: 'joined', on: "hold id in the matter's releases", cache: 'indexedDB:web-tools-doc-releases/blobs' },
+            { source: 'mehrlander/web-tools-private:doc-holds/{id}.decisions.jsonl', kind: 'file', role: 'joined', on: 'hold id (file name)', cache: 'indexedDB:web-tools-doc-releases/blobs' },
+            { source: 'mehrlander/web-tools-private:doc-releases/{id}.json', kind: 'file', role: 'joined', on: "release id in the matter's releases", cache: 'indexedDB:web-tools-doc-releases/blobs', note: 'the older folder; an id in doc-holds/ comes first' },
+            { source: 'mehrlander/web-tools-private:doc-releases/{id}.decisions.jsonl', kind: 'file', role: 'joined', on: 'release id (file name)', cache: 'indexedDB:web-tools-doc-releases/blobs' },
+            { source: 'mehrlander/web-tools-private:inquiries/materials/matters-gz4meg/matter-pairs-2026-12-23.csv', kind: 'file', role: 'joined', on: 'matter id', note: 'the categories of a matter that states none itself' },
+            { source: 'mehrlander/web-tools-private:inquiries/{id}.json', kind: 'file', role: 'joined', on: "the matter's linked inquiry, and each inquiry the backlinks name", note: "title, status, goal and next step, for ten at most; the owner's words about the matter come from the linked inquiry's Decisions" },
+            { source: 'mehrlander/web-tools-private:state/connected-web/backlinks/proposition.json', kind: 'file', role: 'joined', on: 'proposition number', note: 'the inquiries, user calls and documents that name it' },
+            { source: 'mehrlander/web-tools-private:sessions/workthreads/current.json', kind: 'file', role: 'joined', on: 'proposition number, inquiry or pull request', note: 'the work threads that name it, on the background branch' },
+            { source: 'mehrlander/web-tools-private:state/sessions.json', kind: 'file', role: 'joined', on: 'session id', note: 'the names of the sessions that held its edits, where the topics rollup gives none' },
+            { source: 'mehrlander/web-tools-private:state/session-topics.json', kind: 'file', role: 'joined', on: 'session id', note: 'read at the background branch: the title of each of those sessions' },
+            { source: 'GET /repos/{owner}/{repo}/pulls/{number}', kind: 'endpoint', role: 'joined', on: 'each pull request an edit needs or its reason names', note: 'its title, and whether that code is on main' },
+            { source: 'GET /repos/{owner}/{repo}/compare/main...{branch}', kind: 'endpoint', role: 'joined', on: 'each branch an edit needs', note: 'whether that code is on main' },
+            { source: '{owner}/{repo}:{path}', kind: 'file', role: 'joined', on: 'each code path an edit needs', note: 'read only to see that the file is on main' },
+          ],
+        } /* /view-model */ });
+        this.id = this.resolve(); this.input = this.id;
+        if (this.id) {
+          window.__loadAsk?.('page/proposition', 0);
+          window.__loadPlace?.('page/proposition', () => document.body, { asked: true, rows: '[data-part="matter"]' });
+          this.mount();
+        }
+        addEventListener('hashchange', () => { const n = this.resolve(); if (n && n !== this.id) { this.id = n; this.input = n; this.mount(); } });
+        addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && this.id && !document.querySelector('[data-part="panel"]') && !e.defaultPrevented) {
+            let framed = true; try { framed = window.self !== window.top; } catch {}
+            if (!framed) location.replace(this.closeHref());
+          }
+        });
+      },
+      resolve() {
+        const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        return (hash.get('id') || new URLSearchParams(location.search).get('id') || '').trim().replace(/\.json$/, '');
+      },
+      closeHref() {
+        return window.Matters?.href?.({ id: this.id })
+          || ('https://mehrlander.github.io/web-tools/app/?view=props&matter=' + encodeURIComponent(this.id));
+      },
+      go() {
+        const v = (this.input || '').trim();
+        if (!v) return;
+        try { history.replaceState(null, '', '#id=' + encodeURIComponent(v)); } catch {}
+        this.id = v; this.mount();
+      },
+      // A fresh element each time: Alpine cannot re-initialise a tree it
+      // already owns (inquiry.html's note).
+      mount() {
+        let framed = true; try { framed = window.self !== window.top; } catch (e) {}
+        const self = this;
+        window.__matterTarget = {
+          id: this.id,
+          appLink: false,
+          onClose: !framed ? () => location.replace(self.closeHref()) : null,
+          onMeta: (m) => { document.title = m.title + ' · Proposition'; },
+        };
+        this.$nextTick(() => {
+          const old = document.getElementById('mount');
+          const el = document.createElement('main');
+          el.id = 'mount'; el.className = old.className;
+          el.setAttribute('x-data', 'propositionBrief(window.__matterTarget)');
+          old.replaceWith(el);
+          Alpine.initTree(el);
+        });
+      },
+    }));
+  });
+</script>
+</body>
+</html>

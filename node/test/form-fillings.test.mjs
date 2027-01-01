@@ -27,6 +27,7 @@ test('a tracked file is listed under the page its format opens, whichever key ho
     'approve.json': { manifest: { profile: { name: 'approval', version: 1 }, title: 'A proposal' } },
     'board.json': { ideas: [], selection: {} },
     'propositions/40.json': { schema: 'proposition/1', title: 'Forty' },
+    'matters/bundle-a1b2c3.json': { schema: 'matter/2', title: 'Curatorial sitting' },
     'plain.json': { title: 'No format' }, 'list.json': [1], 'broken.json': '{',
     'node/test/fixture.json': { schema: 'inspection/1' },
   }, { untracked: { 'loose.json': { schema: 'inspection/1' } } });
@@ -37,8 +38,9 @@ test('a tracked file is listed under the page its format opens, whichever key ho
   assert.deepEqual([pages['pages/flow.html'][0].title, pages['pages/flow.html'][0].added], ['c', '2026-01-09'], 'the file name and today, where it gives neither');
   assert.equal(pages['pages/approve.html'][0].title, 'A proposal');
   assert.equal(pages['pages/idea-board.html'].length, 1);
-  assert.equal(pages['pages/matter.html'][0].open, 'pages/matter.html#id=40');
-  assert.equal(Object.values(pages).flat().length, 6);
+  assert.equal(pages['pages/proposition.html'][0].open, 'pages/proposition.html#id=40');
+  assert.equal(pages['pages/matter.html'][0].open, 'pages/matter.html#id=bundle-a1b2c3');
+  assert.equal(Object.values(pages).flat().length, 7);
 });
 
 test('the last index keeps a date, and the rows of what this run cannot read', () => {

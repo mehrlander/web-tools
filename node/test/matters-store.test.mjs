@@ -82,6 +82,7 @@ test('every matter in the sibling web-tools-private checkout is valid and names 
     const m = JSON.parse(readFileSync(join(LIVE, f), 'utf8'));
     assert.deepEqual(M.check(m), [], f);
     assert.equal(m.id + '.json', f, `${f}: the file is named by its id`);
+    if (m.schema === 'matter/2') continue;
     for (const x of m.releases) assert.ok(HOLDS.some((d) => existsSync(join(d, x.id + '.json'))), `${f}: release ${x.id} exists`);
   }
 });

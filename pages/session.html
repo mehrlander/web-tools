@@ -342,7 +342,7 @@
       // the app's own takeover returns.
       openDeck(opts){
         if (!window.swipeDeck) return false;
-        const app = 'https://mehrlander.github.io/web-tools/app/?view=sessions';
+        const app = 'https://mehrlander.github.io/web-tools/app/?view=sessions' + (opts.id ? '&item=' + encodeURIComponent(opts.id) : '');
         const ref = window.gh?.ref || 'main';
         const run = ref === 'main' ? '' : 'running ' + (/^[0-9a-f]{7,40}$/i.test(ref) ? ref.slice(0, 7) : ref);
         const sub = (path) => {

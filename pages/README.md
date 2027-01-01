@@ -40,7 +40,7 @@ the link-dense text twin of the visual index above.
 | `inspection` | Inspection | [view](https://mehrlander.github.io/web-tools/pages/inspection.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html) |
 | `launcher` | Popup Launcher · setup | [view](https://mehrlander.github.io/web-tools/pages/launcher.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html) |
 | `links` | Links | [view](https://mehrlander.github.io/web-tools/pages/links.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/links.html) |
-| `matter` | Proposition | [view](https://mehrlander.github.io/web-tools/pages/matter.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/matter.html) |
+| `matter` | Matter | [view](https://mehrlander.github.io/web-tools/pages/matter.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/matter.html) |
 | `naming-study` | Naming study | [view](https://mehrlander.github.io/web-tools/pages/naming-study.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/naming-study.html) |
 | `open` | Open | [view](https://mehrlander.github.io/web-tools/pages/open.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/open.html) |
 | `passage-reader` | Passage reader | [view](https://mehrlander.github.io/web-tools/pages/passage-reader.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/passage-reader.html) |
@@ -49,6 +49,7 @@ the link-dense text twin of the visual index above.
 | `pivot-concepts` | Pivot concepts | [view](https://mehrlander.github.io/web-tools/pages/pivot-concepts.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pivot-concepts.html) |
 | `probe` | Probe | [view](https://mehrlander.github.io/web-tools/pages/probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/probe.html) |
 | `probe-window` | Probe window | [view](https://mehrlander.github.io/web-tools/pages/probe-window.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/probe-window.html) |
+| `proposition` | Proposition | [view](https://mehrlander.github.io/web-tools/pages/proposition.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/proposition.html) |
 | `reception` | Reception | [view](https://mehrlander.github.io/web-tools/pages/reception.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/reception.html) |
 | `repo-atlas` | Repo Atlas | [view](https://mehrlander.github.io/web-tools/pages/repo-atlas.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/repo-atlas.html) |
 | `review` | Review | [view](https://mehrlander.github.io/web-tools/pages/review.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/review.html) |

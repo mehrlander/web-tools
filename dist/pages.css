@@ -17650,6 +17650,9 @@
         --size: calc(var(--size-selector, 0.25rem) * 4);
       }
     }
+    .lg\:p-6 {
+      padding: calc(var(--spacing) * 6);
+    }
     .lg\:px-3 {
       padding-inline: calc(var(--spacing) * 3);
     }

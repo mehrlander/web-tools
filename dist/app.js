@@ -9194,8 +9194,20 @@ document.addEventListener('alpine:init', () => {\n\
   const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');\n\
   const words = (t) => String(t || '').split(/\\s+/).filter(Boolean);\n\
 \n\
+ \n\
+ \n\
   const deltas = new WeakMap();\n\
-  const deltaOf = (e) => { if (!deltas.has(e)) deltas.set(e, window.CallAnswer.wordDelta(e.from, e.to, { links: true })); return deltas.get(e); };\n\
+  const deltaOf = (e) => {\n\
+    if (!deltas.has(e)) {\n\
+      const c = window.WordCounts?.count\n\
+        ? window.WordCounts.count(e.from, e.to)\n\
+        : null;\n\
+      deltas.set(e, c\n\
+        ? { del: c.removed, add: c.added, isNew: e.from == null, main: null, tip: '' }\n\
+        : window.CallAnswer.wordDelta(e.from, e.to, { links: true }));\n\
+    }\n\
+    return deltas.get(e);\n\
+  };\n\
  \n\
   const same = (a, b, deep = 7) => {\n\
     if (Object.is(a, b)) return true;\n\
@@ -37049,7 +37061,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     { key: 'history', icon: 'ph-clock-counter-clockwise', label: 'History' },\n\
   ];\n\
 \n\
-  const RECORD_PAGES = new Set(['branch', 'data-view', 'inquiry', 'matter', 'session', 'toss-render', 'turn', 'user-call']);\n\
+  const RECORD_PAGES = new Set(['branch', 'data-view', 'inquiry', 'matter', 'proposition', 'session', 'toss-render', 'turn', 'user-call']);\n\
 \n\
 \n\
   const docName = (path) => {\n\
@@ -37060,7 +37072,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
   };\n\
   const inquiryState = (s) => (/^(closed|landed)$/.test(s) ? 'done' : s === 'dropped' ? 'off' : s ? 'pending' : '');\n\
 \n\
-  const register = () => Alpine.data('matterBrief', (opts = {}) => ({\n\
+  const make = (opts = {}) => ({\n\
     description: 'Matter view: one documentation matter from matters/, its documents as a list over swipeable cards, the records related to it behind icons in the head, and the approve control at the foot.',\n\
     opts, id: String(opts.id || '').replace(/\\.json$/, ''), err: '', loading: false,\n\
     asOf: 0,\n\
@@ -37211,8 +37223,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             <span x-show=\"!landing\" class=\"shrink-0 text-xs tabular-nums\" :data-title-tip=\"'Updated ' + shortDate(m.updated)\"><span class=\"max-sm:sr-only\">updated</span> <span x-text=\"monthDay(m.updated)\"></span></span>\n\
             <a x-show=\"opts.appLink\" :href=\"appHref\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this proposition in the app\"\n\
                data-title-tip=\"Open this proposition in the app\" data-part=\"app-link\"><i class=\"ph ph-app-window text-lg\"></i></a>\n\
-            <a :href=\"docsHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Its group in the Props view\"\n\
-               data-title-tip=\"Its group in the Props view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i></a>\n\
+            <a :href=\"docsHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open this proposition's group in the Props view\"\n\
+               data-title-tip=\"Open this proposition's group in the Props view\"><i class=\"ph ph-list-magnifying-glass text-lg\"></i></a>\n\
             <a :href=\"fileHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"The proposition file on GitHub\"\n\
                data-title-tip=\"The proposition file on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>\n\
             <a x-show=\"!!opts.standalone\" :href=\"standaloneHref\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Open the proposition page in a new tab\"\n\
@@ -37856,7 +37868,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       }\n\
       this.busy = false;\n\
     },\n\
-  }));\n\
+  });\n\
+\n\
+  const register = () => {\n\
+    Alpine.data('matterBrief', make);\n\
+    Alpine.data('propositionBrief', make);\n\
+  };\n\
 \n\
   if (window.Alpine?.data) register();\n\
   else document.addEventListener('alpine:init', register);\n\
@@ -72850,7 +72867,8 @@ return (async () => {\n\
     branch: ['Branch', 'ph-git-branch'], session: ['Session', 'ph-chats'], page: ['Page', 'ph-file-html'],\n\
     file: ['File', 'ph-file'], data: ['Data', 'ph-table'], fileset: ['Fileset', 'ph-files'],\n\
     topic: ['Topic', 'ph-hash'], 'topic-area': ['Topic area', 'ph-squares-four'], turn: ['Turn', 'ph-chat-text'],\n\
-    inquiry: ['Inquiry', 'ph-seal-question'], 'user-call': ['User call', 'ph-scales'], probe: ['Probe', 'ph-flask'],\n\
+    inquiry: ['Inquiry', 'ph-seal-question'], 'user-call': ['User call', 'ph-scales'],\n\
+    proposition: ['Proposition', 'ph-target'], matter: ['Matter', 'ph-stack'], probe: ['Probe', 'ph-flask'],\n\
     program: ['Program', 'ph-compass'], 'program-area': ['Program area', 'ph-grid-four'],\n\
     list: ['List', 'ph-list-bullets'], 'pin-group': ['Pin group', 'ph-push-pin'],\n\
     jot: ['Jot', 'ph-note-pencil'], 'repo-group': ['Repo group', 'ph-stack'],\n\
@@ -93088,6 +93106,7 @@ window.FabNotes = {\n\
  \n\
 \n\
  \n\
+ \n\
 \n\
 \n\
 \n\
@@ -93134,8 +93153,36 @@ window.FabNotes = {\n\
  \n\
   const filed = (m) => ['condition', 'spot', 'placements'].every((k) => (Array.isArray(m[k]) ? m[k].length : m[k]));\n\
 \n\
+  function checkV2(m) {\n\
+    if (window.CuratorialMatters?.check) return window.CuratorialMatters.check(m);\n\
+    const errs = [];\n\
+    const STATUS2 = ['open', 'closed'];\n\
+    const KINDS2 = new Set(['proposition', 'user-call', 'inquiry', 'pr']);\n\
+    const ROOT2 = new Set(['schema', 'id', 'title', 'why', 'status', 'created', 'updated', 'curator', 'items', 'note']);\n\
+    const ITEM2 = new Set(['kind', 'ref', 'note']);\n\
+    if (!/^[a-z0-9][a-z0-9-]*-[a-z0-9]{6}$/.test(String(m.id || ''))) errs.push('id is a lowercase slug ending with a six-character suffix');\n\
+    if (!oneLine(m.title, 80)) errs.push('title is one line of 80 characters at most');\n\
+    if (!oneLine(m.why, 300)) errs.push('why is one sentence of 300 characters at most');\n\
+    if (!STATUS2.includes(m.status)) errs.push('status is open or closed');\n\
+    for (const k of ['created', 'updated']) if (typeof m[k] !== 'string' || !m[k]) errs.push(`${k} is an ISO stamp`);\n\
+    if (!oneLine(m.curator, 80)) errs.push('curator is one line of 80 characters at most');\n\
+    if (!Array.isArray(m.items) || !m.items.length) errs.push('items names at least one entry');\n\
+    else m.items.forEach((item, i) => {\n\
+      if (!item || typeof item !== 'object' || Array.isArray(item) || !('kind' in item) || !('ref' in item) || Object.keys(item).some((k) => !ITEM2.has(k))) {\n\
+        errs.push(`items[${i}] holds kind, ref and optional note`);\n\
+        return;\n\
+      }\n\
+      if (!KINDS2.has(item.kind)) errs.push(`items[${i}].kind is proposition, user-call, inquiry or pr`);\n\
+      if ('note' in item && !oneLine(item.note, 200)) errs.push(`items[${i}].note is one line of 200 characters at most`);\n\
+    });\n\
+    if ('note' in m && !oneLine(m.note, 300)) errs.push('note is one line of 300 characters at most');\n\
+    for (const k of Object.keys(m).sort()) if (!ROOT2.has(k)) errs.push(`unknown field ${k}`);\n\
+    return errs;\n\
+  }\n\
+\n\
   function check(m) {\n\
     if (!m || typeof m !== 'object' || Array.isArray(m)) return ['a matter is an object'];\n\
+    if (m.schema === 'matter/2') return checkV2(m);\n\
     const errs = [];\n\
     if (m.schema !== SCHEMA) errs.push(`schema must be ${SCHEMA}`);\n\
     if (!ID.test(String(m.id || ''))) errs.push('id is a lowercase slug');\n\
@@ -93179,9 +93226,12 @@ window.FabNotes = {\n\
 \n\
   function byRelease(matters) {\n\
     const out = new Map();\n\
-    for (const m of matters || []) for (const x of m.releases || []) {\n\
-      if (!out.has(x.id)) out.set(x.id, []);\n\
-      out.get(x.id).push({ matter: m, edits: Array.isArray(x.edits) ? x.edits : null });\n\
+    for (const m of matters || []) {\n\
+      if (m?.schema === 'matter/2') continue;\n\
+      for (const x of m.releases || []) {\n\
+        if (!out.has(x.id)) out.set(x.id, []);\n\
+        out.get(x.id).push({ matter: m, edits: Array.isArray(x.edits) ? x.edits : null });\n\
+      }\n\
     }\n\
     return out;\n\
   }\n\
@@ -93214,7 +93264,14 @@ window.FabNotes = {\n\
   });\n\
 \n\
   const page = (m) => (m?.id ? APP + '?view=inquiries&floor=matters&floor.matter=' + encodeURIComponent(m.id) : '');\n\
-  const standalone = (m) => (m?.id ? APP.replace(/app\\/$/, 'pages/') + 'matter.html#id=' + encodeURIComponent(m.id) : '');\n\
+  const standalone = (m) => {\n\
+    const id = m?.id ? String(m.id) : '';\n\
+    if (!id) return '';\n\
+    const pages = APP.replace(/app\\/$/, 'pages/');\n\
+    const propNum = m?.proposition?.n || (/^\\d+$/.test(id) ? id : '');\n\
+    if (propNum) return pages + 'proposition.html#id=' + encodeURIComponent(String(propNum));\n\
+    return pages + 'matter.html#id=' + encodeURIComponent(id);\n\
+  };\n\
 \n\
 \n\
  \n\
@@ -93239,14 +93296,17 @@ window.FabNotes = {\n\
     let have = new Map();\n\
     try { if (store) have = await store.getMany(files.map((f) => f.sha)); } catch {}\n\
     const fetched = [];\n\
- \n\
+\n\
+\n\
     const { got: old, unread: missed } = await window.GH.readEach(files, async (f) => {\n\
       let t = have.get(f.sha);\n\
       if (t == null) {\n\
         if (!text) throw new Error('not kept on this device');\n\
         t = await text(f.sha); fetched.push([f.sha, t]);\n\
       }\n\
-      const m = JSON.parse(t), errs = check(m);\n\
+      const m = JSON.parse(t);\n\
+      if (m?.schema === 'matter/2') return null;\n\
+      const errs = check(m);\n\
       if (errs.length) throw new Error(errs[0]);\n\
       return m;\n\
     }, { where: text && 'kits/matters.js', what: 'matter', id: idOf });\n\
@@ -93255,7 +93315,7 @@ window.FabNotes = {\n\
       try { if (store && fetched.length) await store.putMany(fetched); } catch {}\n\
       try { if (store) await store.keep(new Set(files.map((f) => f.sha))); } catch {}\n\
     }\n\
-    const list = [...made, ...old.filter((m) => !now?.ids.has(m.id))].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
+    const list = [...made, ...old.filter((m) => m && !now?.ids.has(m.id))].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));\n\
     Object.defineProperty(list, 'rev', { value: [now?.rev, ...files.map((f) => f.path + f.sha), ...unread.map((u) => u.id)].join() });\n\
     return unread.length ? Object.assign(list, { unread }) : list;\n\
   }\n\
@@ -118268,7 +118328,7 @@ const __DEFER = {
   "lib/alpineComponents/lists-view.js": [[],["listsView"]],
   "lib/alpineComponents/local-work.js": [[],["localWork"]],
   "lib/alpineComponents/looks.js": [["Looks"],["looks"]],
-  "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief"]],
+  "lib/alpineComponents/matter-brief.js": [["__matterBriefRegistered"],["matterBrief","propositionBrief"]],
   "lib/alpineComponents/path-picker.js": [[],["pathPicker"]],
   "lib/alpineComponents/personas.js": [[],["personaPage","personas"]],
   "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],

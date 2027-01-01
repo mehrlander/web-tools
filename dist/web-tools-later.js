@@ -19372,7 +19372,8 @@ try {\n\
     branch: ['Branch', 'ph-git-branch'], session: ['Session', 'ph-chats'], page: ['Page', 'ph-file-html'],\n\
     file: ['File', 'ph-file'], data: ['Data', 'ph-table'], fileset: ['Fileset', 'ph-files'],\n\
     topic: ['Topic', 'ph-hash'], 'topic-area': ['Topic area', 'ph-squares-four'], turn: ['Turn', 'ph-chat-text'],\n\
-    inquiry: ['Inquiry', 'ph-seal-question'], 'user-call': ['User call', 'ph-scales'], probe: ['Probe', 'ph-flask'],\n\
+    inquiry: ['Inquiry', 'ph-seal-question'], 'user-call': ['User call', 'ph-scales'],\n\
+    proposition: ['Proposition', 'ph-target'], matter: ['Matter', 'ph-stack'], probe: ['Probe', 'ph-flask'],\n\
     program: ['Program', 'ph-compass'], 'program-area': ['Program area', 'ph-grid-four'],\n\
     list: ['List', 'ph-list-bullets'], 'pin-group': ['Pin group', 'ph-push-pin'],\n\
     jot: ['Jot', 'ph-note-pencil'], 'repo-group': ['Repo group', 'ph-stack'],\n\
@@ -38299,7 +38300,7 @@ const SUBJECT_ICON = {\n\
   estate: 'ph-toolbox', repo: 'ph-git-fork', project: 'ph-folder-notch', branch: 'ph-git-branch',\n\
   session: 'ph-chats', page: 'ph-file-html', file: 'ph-file', data: 'ph-table', fileset: 'ph-files',\n\
   topic: 'ph-hash', 'topic-area': 'ph-squares-four', turn: 'ph-chat-text', inquiry: 'ph-seal-question',\n\
-  'user-call': 'ph-scales', probe: 'ph-flask', program: 'ph-compass', 'program-area': 'ph-grid-four',\n\
+  'user-call': 'ph-scales', proposition: 'ph-target', matter: 'ph-stack', probe: 'ph-flask', program: 'ph-compass', 'program-area': 'ph-grid-four',\n\
   list: 'ph-list-bullets', 'pin-group': 'ph-push-pin', jot: 'ph-note-pencil', 'repo-group': 'ph-stack',\n\
 };\n\
 \n\

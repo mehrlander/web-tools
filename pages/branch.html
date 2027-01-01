@@ -299,7 +299,8 @@
         try { if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js'); } catch { return false; }
         if (!window.swipeDeck) return false;
         const t = this.target;
-        const app = 'https://mehrlander.github.io/web-tools/app/?view=branches';
+        const item = t.repo && t.branch ? t.repo + '@' + t.branch : '';
+        const app = 'https://mehrlander.github.io/web-tools/app/?view=branches' + (item ? '&item=' + encodeURIComponent(item) : '');
         let deck = null;
         deck = window.swipeDeck.open({
           count: 1, slideScroll: false, innerClass: 'h-full w-full min-w-0',
