@@ -33284,7 +33284,7 @@ const tokenFields = `\n\
   <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
      target=\"_blank\" rel=\"noopener\" data-fab-create-token\n\
      class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
-    <i class=\"ph ph-arrow-square-out text-[16px]\"></i>Create a token on GitHub\n\
+    <i class=\"ph ph-arrow-square-out text-[16px]\"></i>Get a token on GitHub\n\
   </a>\n\
   <p class=\"mt-1 text-xs text-base-content/70\">Copy the token, paste it above and choose Save.</p>`;\n\
 \n\
@@ -33423,7 +33423,7 @@ window.FabToken = {\n\
           if (left || document.visibilityState === 'hidden') return;\n\
           if (Date.now() - at > 4000) return;\n\
           if (forToken) {\n\
-            if (this.tokenCard && !this.tokenDraft) this.tokenMsg = 'If Shortcuts did not open, paste an existing token or create one on GitHub.';\n\
+            if (this.tokenCard && !this.tokenDraft) this.tokenMsg = 'If Shortcuts did not open, paste an existing token or get one on GitHub.';\n\
             return;\n\
           }\n\
           this._reportInDrawer(\n\
