@@ -53,7 +53,7 @@ window.GH = gh.GH;
 const reads = () => gh.reads.filter((r) => r.startsWith('mehrlander/web-tools@main:docs/')).map((r) => r.split(':')[1]);
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'blob' } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
-  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/call-answer.js', 'lib/kits/word-counts.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));

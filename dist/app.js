@@ -9195,7 +9195,7 @@ document.addEventListener('alpine:init', () => {\n\
   const words = (t) => String(t || '').split(/\\s+/).filter(Boolean);\n\
 \n\
   const deltas = new WeakMap();\n\
-  const deltaOf = (e) => { if (!deltas.has(e)) deltas.set(e, window.CallAnswer.wordDelta(e.from, e.to, { links: true })); return deltas.get(e); };\n\
+  const deltaOf = (e) => { if (!deltas.has(e)) deltas.set(e, window.WordCounts.count(e.from, e.to)); return deltas.get(e); };\n\
  \n\
   const same = (a, b, deep = 7) => {\n\
     if (Object.is(a, b)) return true;\n\
@@ -10034,7 +10034,7 @@ ${ROWS('h')}\n\
         for (const e of W ? W.edits(c) : []) { size.removed += e.removed; size.added += e.added; }\n\
         if (c.new) { add += words(c.content).length; continue; }\n\
         const which = window.Matters.edits(m, x.id), edits = c.edits || [];\n\
-        for (const e of which ? which.map((n) => edits[n - 1]).filter(Boolean) : edits) { const d = deltaOf(e); del += d.del; add += d.add; }\n\
+        for (const e of which ? which.map((n) => edits[n - 1]).filter(Boolean) : edits) { const d = deltaOf(e); del += d.removed; add += d.added; }\n\
       }\n\
       if (!docs) return null;\n\
       const n = add - del;\n\
@@ -10431,7 +10431,7 @@ ${ROWS('h')}\n\
         }\n\
         const sessions = [...bySession].map(([short, calls]) => this.sessionFacts(short, calls));\n\
         let del = 0, add = 0;\n\
-        for (const e of c.edits || []) { const d = deltaOf(e); del += d.del; add += d.add; }\n\
+        for (const e of c.edits || []) { const d = deltaOf(e); del += d.removed; add += d.added; }\n\
         const mainWords = this.docIndex?.[f.repo]?.get(f.path);\n\
         const isNew = !!c.new || (mainDocs && !mainDocs.has(f.path) && !(c.edits || []).length);\n\
         const fresh_ = isNew ? words(c.content).length : 0;\n\
