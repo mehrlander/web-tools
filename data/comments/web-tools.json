@@ -2875,6 +2875,18 @@
 ["comment","Every persona, with the one named picked.",[],[]],
 
 ["comment",[
+"THE RECORD BESIDE THIS ONE. An open program or persona has neighbors in its list's",
+"order, and a swipe (kits/shell-swipe.js), an arrow key or the carets by its name step",
+"to one. The tab stays, and the address is restamped in place, so Back leaves the run",
+"of them. Each view that has them puts its own here, () => ({ list, i }), since it",
+"holds the rows."
+],[],[]],
+
+["comment","Left and Right, where no deck, dialog, menu, field or control of their own has them.",[],[]],
+
+["comment","A wide table or code block with the focus scrolls.",[],[]],
+
+["comment",[
 "The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while",
 "it is open and dropped when it closes, as the branch takeover's &detail= is."
 ],[],[]],
@@ -27828,6 +27840,8 @@
 "entry it stands on. personaPage draws one of them, as a card and as the page."
 ],[],[]],
 
+["comment","The shell steps along these (its `peers`).",[],[]],
+
 ["comment","The list waits for the shell's token and declarations.",[],[]],
 
 ["comment","The cards follow the group, set by a pill or by the address.",[],[]],
@@ -27844,6 +27858,11 @@
 "member whose profile carries an agent definition."
 ],[],[]],
 
+["comment",[
+"The persona page's neighbors: the list's rows, or every one where the group the",
+"list is held to does not hold this persona."
+],[],[]],
+
 ["comment","The list and its cards, attached each time the list is drawn.",[],[]],
 
 ["comment","The head's link to the page stays in the app; a modified click is the browser's.",[],[]],
@@ -27852,6 +27871,8 @@
 "One persona: a card in the list's strip where `fixed` names it, else the page the",
 "address names. `view` is the list's component, which holds the rows."
 ],[],[]],
+
+["comment","The page stays as a step changes its persona, so what was the last one's goes.",[],[]],
 
 ["comment","The document of the open tab, in the shared reader (viewer.js).",[],[]],
 
@@ -29029,6 +29050,12 @@
 ],[],[]],
 
 ["comment",[
+"The program's brief in place of its plots, where it has one",
+"(kits/program-plots.js). Its place is kept on the other tabs, so",
+"the tab row stays put."
+],[],[]],
+
+["comment",[
 "The app views that display it, in the shell's",
 "anchored menu under the Map's mark, so they cost the",
 "page no line of their own; then a read again."
@@ -29075,6 +29102,10 @@
 "A sign-in or a sign-out reads everything again for the reader the",
 "page now has."
 ],[],[]],
+
+["comment","The shell steps along these (its `peers`).",[],[]],
+
+["comment","A chart's panel-tip is about the program it opened over.",[],[]],
 
 ["comment",[
 "THE VIEW'S DATA MODEL (kits/view-declarations.js): what one row is and",
@@ -29134,6 +29165,13 @@
 ],[],[]],
 
 ["comment","The one count whose window its tab does not say.",[],[]],
+
+["comment","The program beside this one (the shell's `peers`).",[],[]],
+
+["comment",[
+"The header is drawn again for the next program, so a caret pressed from the",
+"keyboard is given its focus back."
+],[],[]],
 
 ["comment",[
 "The page that carries the session search, and whether its answer stands in",
@@ -80201,9 +80239,8 @@
 ],[],[]],
 
 ["comment",[
-"With a brief: its mission over the tiles, and a switch",
-"between the tiles and the brief in full, which copies",
-"itself as Markdown."
+"The brief in full in place of the tiles, by the switch in",
+"the masthead (program.js); it copies itself as Markdown."
 ],[],[]],
 
 ["comment","The messages on the charter (kits/program-talk.js).",[],[]],
@@ -80233,9 +80270,9 @@
 "area|path: a file a tile names, under the pointer",
 "── The brief ────────────────────────────────────────────────────────",
 "brief.json in the program's folder: its mission, a line a plot and",
-"its reading, written for display. The mission leads the Plots tab,",
-"each line sits under its tile's name, and the whole shows in place of",
-"the tiles as the Map's Purpose shows, copied as Markdown from the data.",
+"its reading, written for display. Each line sits under its tile's",
+"name, and the masthead's switch shows the whole in place of the tiles,",
+"as the Map's Purpose shows, copied as Markdown from the data.",
 "A program without the file shows the tab as it was."
 ],[],[]],
 
@@ -88728,7 +88765,8 @@
 ["lib/kits/shell-swipe.js",[
 ["header",[
 "kits/shell-swipe.js: on a touch screen, a horizontal swipe over the open view steps",
-"along the header's own views (window.ShellSwipe). <main>'s touch handlers call it.",
+"along the header's own views, or, on an open program or persona, to the one beside it",
+"(window.ShellSwipe). <main>'s touch handlers call it.",
 "",
 "A part of the shell (app/index.html, SHELL_PARTS, which says when it opens): its",
 "members become the shell's own, so `this` is the shell."
@@ -88741,7 +88779,9 @@
 "estate's views share one component.",
 "Activity's panes are one stop, switched by its pills. The promoted pages are out of",
 "it: a frame owns its gestures, so a swipe could get in and not out. In a repo it",
-"does nothing."
+"does nothing.",
+"An open program or persona steps along its own kind (the shell's `peers`), and the",
+"space the pane leaves names the one that is coming."
 ],[],[]],
 
 ["comment",[
@@ -88771,6 +88811,8 @@
 "wrap it to run a single time."
 ],[],[]],
 
+["comment","A second finger ends a drag under way.",[],[]],
+
 ["comment","lock to an axis once",[],[]],
 
 ["comment",[
@@ -88781,6 +88823,13 @@
 ["comment",[
 "Rubber-band a drag toward an edge with no neighbour, so the ends feel",
 "bounded rather than broken."
+],[],[]],
+
+["comment","What a swipe steps along: how many, which is open, and the way to another.",[],[]],
+
+["comment",[
+"The neighbor's mark and name in the space a drag opens, colored once letting go",
+"would step there. Drawn only for a program or persona."
 ],[],[]],
 
 ["comment","Stage opens the floor panel over the view on screen, so it is no stop.",[],[]],
@@ -153470,7 +153519,11 @@
 
 ["comment","The file comes while the finger is down.",[],[]],
 
-["comment","The view it stepped to stands in the same pane, and takes a swipe of its own once still.",[],[]]
+["comment","The view it stepped to stands in the same pane, and takes a swipe of its own once still.",[],[]],
+
+["comment","A second finger ends the drag, and takes the name with it.",[],[]],
+
+["comment","The last one has no next: the drag gives a little and comes back.",[],[]]
 ]],
 ["node/test/shell-powershell-intake.test.mjs",[
 ["header",[

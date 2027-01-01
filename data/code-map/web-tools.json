@@ -65,8 +65,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 5589,
-   "bytes": 325667,
+   "lines": 5624,
+   "bytes": 327617,
    "tests": 139,
    "reads": [
     "state/activity.json",
@@ -2378,17 +2378,17 @@
    "path": "lib/alpineComponents/personas.js",
    "layer": "component",
    "family": "alpineComponents/personas",
-   "lines": 372,
-   "bytes": 31664,
+   "lines": 393,
+   "bytes": 33312,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 23667,
-     "gz": 6499
+     "raw": 25125,
+     "gz": 6823
     },
     "lib": {
-     "raw": 23667,
-     "gz": 6499
+     "raw": 25125,
+     "gz": 6823
     }
    }
   },
@@ -2453,17 +2453,17 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 1053,
-   "bytes": 73582,
+   "lines": 1082,
+   "bytes": 76251,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 51375,
-     "gz": 14355
+     "raw": 53618,
+     "gz": 14868
     },
     "lib": {
-     "raw": 51375,
-     "gz": 14355
+     "raw": 53618,
+     "gz": 14868
     }
    },
    "hears": [
@@ -6258,17 +6258,17 @@
    "path": "lib/kits/program-plots.js",
    "layer": "kit",
    "family": "alpineComponents/program",
-   "lines": 868,
-   "bytes": 72208,
+   "lines": 855,
+   "bytes": 70867,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 60473,
-     "gz": 13205
+     "raw": 59105,
+     "gz": 12930
     },
     "lib": {
-     "raw": 60473,
-     "gz": 13205
+     "raw": 59105,
+     "gz": 12930
     }
    }
   },
@@ -7108,17 +7108,17 @@
    "path": "lib/kits/shell-swipe.js",
    "layer": "kit",
    "family": "kits/shell-*",
-   "lines": 129,
-   "bytes": 7474,
+   "lines": 170,
+   "bytes": 9840,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 5421,
-     "gz": 1529
+     "raw": 7417,
+     "gz": 2216
     },
     "lib": {
-     "raw": 5421,
-     "gz": 1529
+     "raw": 7417,
+     "gz": 2216
     }
    }
   },
