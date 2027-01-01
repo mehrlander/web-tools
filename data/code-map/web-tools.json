@@ -2378,17 +2378,17 @@
    "path": "lib/alpineComponents/personas.js",
    "layer": "component",
    "family": "alpineComponents/personas",
-   "lines": 467,
-   "bytes": 38955,
+   "lines": 468,
+   "bytes": 38817,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 30405,
-     "gz": 8031
+     "raw": 30048,
+     "gz": 7967
     },
     "lib": {
-     "raw": 30405,
-     "gz": 8031
+     "raw": 30048,
+     "gz": 7967
     }
    }
   },
@@ -6001,16 +6001,16 @@
    "layer": "kit",
    "family": "alpineComponents/personas",
    "lines": 120,
-   "bytes": 9059,
+   "bytes": 9337,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 7588,
-     "gz": 2641
+     "raw": 7784,
+     "gz": 2695
     },
     "lib": {
-     "raw": 7588,
-     "gz": 2641
+     "raw": 7784,
+     "gz": 2695
     }
    },
    "reads": [
