@@ -22506,7 +22506,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
   document.addEventListener('alpine:init', () => Alpine.data('inquiries', () => ({\n\
     description: 'Inquiries view: the inquiry records in inquiries/, seeds and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, date of latest action, title, questions by state and open calls, beside the selected record rendered in full.',\n\
-    rows: [], loading: true, err: '', errTip: '', ref: 'main', sel: '',\n\
+    rows: [], loading: true, needsToken: false, err: '', errTip: '', ref: 'main', sel: '',\n\
     asOf: 0,\n\
     _at: 0, _rev: '',\n\
     status: STATUS_DEFAULT, program: '', subject: '',\n\
@@ -22551,6 +22551,17 @@ document.addEventListener('alpine:init', function () {\n\
           <div class=\"min-w-0 flex-1\" x-html=\"groupRowHtml\"></div>\n\
           <span x-show=\"asOf\" class=\"flex-none text-xs text-base-content/50\" data-inquiries-asof x-text=\"asOf ? 'as of ' + window.GH.ago(asOf) : ''\"></span>\n\
         </div>\n\
+        <template x-if=\"needsToken && window.__app?.view === 'inquiries'\">\n\
+          <section data-inquiries-sign-in data-slot=\"token-form\" x-data=\"window.FabToken.inline()\"\n\
+                   class=\"w-full max-w-md self-center mt-4 sm:mt-10 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5\">\n\
+            <h2 class=\"flex items-center gap-2 text-base font-semibold\">\n\
+              <i class=\"ph ph-key text-primary text-xl\" aria-hidden=\"true\"></i>Sign in to view inquiries\n\
+            </h2>\n\
+            <p class=\"mt-1 mb-4 text-sm text-base-content/70\">Use a GitHub token with read access to\n\
+              <span class=\"inline-block max-w-full font-mono break-all\" x-text=\"registry()\"></span>.</p>\n\
+            <div x-html=\"window.FabToken.fields\"></div>\n\
+          </section>\n\
+        </template>\n\
         <p x-show=\"err\" class=\"flex-none text-sm text-error break-words\" x-text=\"err\" :data-title-tip=\"errTip || null\" data-inquiries-unread></p>\n\
         <div x-show=\"loading && !rows.length\" class=\"flex flex-none items-center gap-2 py-3 text-base text-base-content/70\">\n\
           <span class=\"loading loading-spinner loading-sm\"></span> Reading the records</div>\n\
@@ -22693,12 +22704,13 @@ document.addEventListener('alpine:init', function () {\n\
       if (job !== IN_JOB) return asJob('records', force ? 'tap' : 'arrival', () => this.load(force, IN_JOB));\n\
       if (force) window.__inquiryBriefClearCache?.();\n\
       const R = window.InquiryRecords, reg = this.registry(), cause = force ? 'tap' : 'arrival';\n\
-      this.loading = true; this.err = ''; this.errTip = ''; this.ref = 'main';\n\
+      this.loading = true; this.needsToken = false; this.err = ''; this.errTip = ''; this.ref = 'main';\n\
       if (this.rows.length) this.asOf = this._at;\n\
       try {\n\
         if (!this.hasToken()) {\n\
-          this.rows = [];\n\
-          this.err = 'Sign in with a GitHub token to read inquiry records from ' + reg + '.';\n\
+          this.rows = []; this._rev = '';\n\
+          if (!window.FabToken) await window.gh.load('kits/fab-token.js');\n\
+          this.needsToken = !this.hasToken();\n\
           return;\n\
         }\n\
         const gh = new window.GH({ token: window.TOKEN, repo: reg, ref: 'main' });\n\

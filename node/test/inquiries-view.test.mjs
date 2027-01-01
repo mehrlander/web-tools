@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeLayout, makeWindow, mount, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount, readerSees, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 import { later } from './lists-github.mjs';
 import { print, toData } from '../build/inquiry-data.mjs';
@@ -144,4 +144,39 @@ test('a refresh that fails keeps the records and says so, and the next good one 
   down = null;
   await data.load(true);
   await until(() => unread() === 'nothing', 'the reason gone');
+});
+
+test('a signed-out arrival offers the token form in place and a save restores the list', async () => {
+  runLib(window, 'lib/kits/fab-token.js');
+  const token = 'ghp_' + 'x'.repeat(36);
+  window.ghAuth = {
+    resolve: () => window.TOKEN,
+    looksLikeToken: value => value === token,
+    save(value) {
+      window.TOKEN = value;
+      window.dispatchEvent(new window.Event('web-tools:token-changed'));
+      return value;
+    },
+  };
+  window.io = { pasteItems: async () => [] };
+  window.__app.view = 'inquiries';
+  window.TOKEN = '';
+  await data.load();
+  const form = await until(() => el.querySelector('[data-inquiries-sign-in]'), 'inline sign-in');
+  const field = form.querySelector('input[type=password]');
+  assert.ok(form.querySelector('[data-fab-create-token]'));
+  assert.equal(data.err, '');
+  const submit = value => {
+    field.value = value;
+    field.dispatchEvent(new window.Event('input', { bubbles: true }));
+    form.querySelector('button.btn-primary').click();
+  };
+  submit('not a token');
+  await until(() => form.querySelector('[role=alert]').textContent.includes('does not look'), 'the validation message');
+  assert.equal(window.GH.token(), '');
+  // The app refreshes the current view on this event.
+  window.addEventListener('web-tools:token-changed', () => data.load(true), { once: true });
+  submit(token);
+  await until(() => listed().length && !el.querySelector('[data-inquiries-sign-in]'), 'records in place of the form');
+  assert.deepEqual(problems, []);
 });

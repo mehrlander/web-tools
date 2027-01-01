@@ -33260,7 +33260,47 @@ const runShortcut = (name, text) =>\n\
 const GESTURE_ROUTER = 'Route-Gesture';\n\
 const TOKEN_LABEL    = 'web-token';\n\
 \n\
+\n\
+\n\
+const tokenFields = `\n\
+  <div class=\"flex gap-2\">\n\
+    <input x-model=\"tokenDraft\" type=\"password\" placeholder=\"GitHub token\" aria-label=\"GitHub token\"\n\
+           autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
+           @keydown.enter=\"saveTokenDraft()\"\n\
+           class=\"input input-bordered input-sm flex-1 min-w-0 font-mono\">\n\
+    <button @click=\"pasteIntoToken()\" aria-label=\"Read the clipboard\"\n\
+            class=\"btn btn-sm btn-square\" data-title-tip=\"Read the clipboard into the field\">\n\
+      <i class=\"ph ph-clipboard-text text-[16px]\"></i>\n\
+    </button>\n\
+    <button @click=\"saveTokenDraft()\" class=\"btn btn-sm btn-primary\">Save</button>\n\
+  </div>\n\
+  <p role=\"alert\" x-show=\"tokenMsg\" x-cloak class=\"mt-2 text-xs text-error\" x-text=\"tokenMsg\"></p>\n\
+  <template x-if=\"offerTokenShortcut\">\n\
+    <a :href=\"tokenUrl\" @click=\"runShortcutRow($event, tokenUrl)\" data-fab-get-token\n\
+       class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
+      <i class=\"ph ph-device-mobile text-[16px]\"></i>Copy token with Apple Shortcuts\n\
+    </a>\n\
+  </template>\n\
+  <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
+     target=\"_blank\" rel=\"noopener\" data-fab-create-token\n\
+     class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
+    <i class=\"ph ph-arrow-square-out text-[16px]\"></i>Create a token on GitHub\n\
+  </a>\n\
+  <p class=\"mt-1 text-xs text-base-content/70\">Copy the token, paste it above and choose Save.</p>`;\n\
+\n\
 window.FabToken = {\n\
+  fields: tokenFields,\n\
+  inline() {\n\
+    return Object.assign(this.members(), {\n\
+      tokenDraft: '', tokenMsg: '', tokenCard: true,\n\
+      offerTokenShortcut: ['iPhone', 'iPad'].includes(window.BrowserKind?.detect().os),\n\
+      init() { this._warmPaste(); },\n\
+      _warmPaste() {\n\
+        if (!window.io?.pasteItems) window.gh.load('kits/io.js', { retry: true }).catch(e =>\n\
+          window.__note?.(e, { where: 'kits/fab-token.js', why: 'Paste into the token field directly' }));\n\
+      },\n\
+    });\n\
+  },\n\
   seats: () => ({ token: `\n\
 \n\
 \n\
@@ -33306,30 +33346,7 @@ window.FabToken = {\n\
                   <i class=\"ph ph-x text-[14px]\"></i>\n\
                 </button>\n\
               </div>\n\
-              <div class=\"flex gap-2\">\n\
-                <input x-model=\"tokenDraft\" type=\"password\" placeholder=\"ghp_...\"\n\
-                       autocomplete=\"off\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"\n\
-                       @keydown.enter=\"saveTokenDraft()\"\n\
-                       class=\"input input-bordered input-sm flex-1 min-w-0 font-mono\">\n\
-                <button @click=\"pasteIntoToken()\" aria-label=\"Read the clipboard\"\n\
-                        class=\"btn btn-sm btn-square\" data-title-tip=\"Read the clipboard into the field\">\n\
-                  <i class=\"ph ph-clipboard-text text-[16px]\"></i>\n\
-                </button>\n\
-                <button @click=\"saveTokenDraft()\" class=\"btn btn-sm btn-primary\">Save</button>\n\
-              </div>\n\
-              <p x-show=\"tokenMsg\" x-cloak class=\"mt-2 text-xs text-error\" x-text=\"tokenMsg\"></p>\n\
-              <template x-if=\"offerTokenShortcut\">\n\
-                <a :href=\"tokenUrl\" @click=\"runShortcutRow($event, tokenUrl)\" data-fab-get-token\n\
-                   class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
-                  <i class=\"ph ph-device-mobile text-[16px]\"></i>Copy token with Apple Shortcuts\n\
-                </a>\n\
-              </template>\n\
-              <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
-                 target=\"_blank\" rel=\"noopener\" data-fab-create-token\n\
-                 class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
-                <i class=\"ph ph-arrow-square-out text-[16px]\"></i>Create a token on GitHub\n\
-              </a>\n\
-              <p class=\"mt-1 text-xs text-base-content/70\">Copy the token, paste it above and choose Save.</p>\n\
+              ${tokenFields}\n\
             </div>\n\
           </template>` }),\n\
   members() {\n\
