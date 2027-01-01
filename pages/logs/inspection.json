@@ -1,0 +1,18 @@
+{
+  "schema": "page-log/1",
+  "page": "pages/inspection.html",
+  "job": "Shows what an AI made, beside what it was given.",
+  "lately": "From showing several writers' work to comparing it, then repairs.",
+  "versions": [
+    {"on": "2026-12-27", "kind": "changed", "what": "Voice sheets in larger text", "at": "b21566d59227"},
+    {"on": "2026-12-26", "kind": "changed", "what": "Passages lettered a, b, c", "at": "adb4923f99f1"},
+    {"on": "2026-12-26", "kind": "fixed", "what": "Pictures run no scripts", "at": "eb1b1d795795"},
+    {"on": "2026-12-23", "kind": "new", "what": "Tap a robot, see the writer", "at": "ddae05b4a0b8"},
+    {"on": "2026-12-22", "kind": "new", "what": "Versions against a baseline", "at": "f93062e9e3db"},
+    {"on": "2026-11-30", "kind": "new", "what": "Pictures and a shared brief", "at": "7dd6f129351f"},
+    {"on": "2026-11-24", "kind": "new", "what": "Whole texts side by side", "at": "921442a1cf6f"},
+    {"on": "2026-11-20", "kind": "changed", "what": "Verdicts optional", "at": "151fabb2166f"},
+    {"on": "2026-11-19", "kind": "new", "what": "Numbered marks on passages", "at": "8415ca8b34f4"},
+    {"on": "2026-11-18", "kind": "new", "what": "First version", "at": "0689db597833"}
+  ]
+}

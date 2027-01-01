@@ -15736,7 +15736,7 @@ const FAB_KITS = {\n\
     rests: ['_scanForget'] },\n\
   guide: { path: 'kits/fab-guide.js', ns: 'FabGuide', needs: ['inspect', 'refs', 'take'],\n\
     doors: [\n\
-      'openRender', 'openAbout', 'loadVersion', 'loadGuide',\n\
+      'openRender', 'openAbout', 'loadVersion', 'loadGuide', 'loadPageLog',\n\
     ],\n\
     rests: ['renderPrBody', 'loadBranchPrs'] },\n\
   take: { path: 'kits/fab-take.js', ns: 'FabTake', needs: ['guide'],\n\
@@ -17352,6 +17352,7 @@ const registerFab = function() {\n\
 \n\
         this._crumb('loadGuide');\n\
         if (this.activeTab === 'render') settles('loadGuide', this.loadGuide());\n\
+        else this.loadPageLog();\n\
 \n\
  \n\
 \n\
@@ -18154,6 +18155,13 @@ const registerFab = function() {\n\
         this.open = true;\n\
         if (this.TABS.some(t => t.key === s.tab)) this.activeTab = s.tab;\n\
         this.consoleOpen = !!s.console;\n\
+ \n\
+        this.$nextTick(() => {\n\
+          this.detect(); this.loadVersion();\n\
+          if (this.activeTab === 'render') return this.loadGuide();\n\
+          this.loadPageLog();\n\
+          if (this.activeTab === 'data') this.openData();\n\
+        });\n\
       },\n\
 \n\
 \n\

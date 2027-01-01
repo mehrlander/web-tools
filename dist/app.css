@@ -14173,6 +14173,9 @@
     .max-sm\:min-h-9 {
       min-height: calc(var(--spacing) * 9);
     }
+    .max-sm\:min-h-10 {
+      min-height: calc(var(--spacing) * 10);
+    }
     .max-sm\:min-h-11 {
       min-height: calc(var(--spacing) * 11);
     }

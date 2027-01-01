@@ -5,10 +5,10 @@
 //
 //   STATE=card npm run shot -- pages/branch.html --script node/render/scenarios/fab-branch-view.mjs
 //
-// STATE=card     a draft PR's card under BRANCH VIEW, unpinned, with the commit row  (default)
+// STATE=card     a draft PR's card, unpinned, with the commit row  (default)
 // STATE=commits  the commit row's list open
 // STATE=pinned   the view pinned at a commit, ↓2 behind the line's latest
-// STATE=nopr     a branch with no PR: the standing report under BRANCH VIEW
+// STATE=nopr     a branch with no PR: the standing report
 // STATE=floor    the floor panel's Branches subject
 import { fabParts } from '../fab-parts.mjs';
 

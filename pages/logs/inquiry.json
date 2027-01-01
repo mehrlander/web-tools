@@ -1,0 +1,13 @@
+{
+  "schema": "page-log/1",
+  "page": "pages/inquiry.html",
+  "job": "Follows one question: where it stands, who holds it, what comes next.",
+  "lately": "From one long record to a list of questions, each with its own card.",
+  "versions": [
+    {"on": "2026-12-27", "kind": "new", "what": "A card for each question", "at": "576f8062dde2"},
+    {"on": "2026-12-26", "kind": "new", "what": "Research row", "at": "7be45f1ea3d8"},
+    {"on": "2026-12-24", "kind": "changed", "what": "One line per question", "at": "308c929e5c5d"},
+    {"on": "2026-12-04", "kind": "changed", "what": "Rebuilt around one inquiry", "at": "22c17adda098"},
+    {"on": "2026-08-22", "kind": "new", "what": "First version", "at": "15ccc2c81cb6"}
+  ]
+}

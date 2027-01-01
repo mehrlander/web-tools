@@ -65,7 +65,9 @@ async function sidebar({ read, search = '', at = 'pages/inspection.html', token 
   const { el, data, done } = await mount(window, `<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="${at}"></div>`);
   mounted.push(done);
   data._savedToken = () => token; data.hasToken = !!token;
-  await until(() => data.loadFillings, 'the kit that draws the Render tab');
+  await data.openData();   // reads the kit that draws the Data tab
+  await until(() => data.loadFillings);
+  asked.length = 0;
   data._subjectWin = () => ({ location: { search, hash: '' } });
   data._fillingsFor = '';
   await data.loadFillings();
@@ -76,6 +78,7 @@ test('a form page lists its other fillings, five at first, without the one on sc
   const doc = { pages: { 'pages/inspection.html': [7, 6, 5, 4, 3, 2, 1].map(filling), 'pages/flow.html': [filling(9)] } };
   const { data, asked } = await sidebar({ read: () => ({ doc }), search: '?src=' + encodeURIComponent(`${REG}:p/6.json`) });
   assert.deepEqual(asked, [REG + ':state/form-fillings.json']);
+  assert.equal(data.fillingNow.title, 'Filling 6', 'the one on screen is named');
   assert.equal(data.fillings.map(f => f.name).join(), '7.json,5.json,4.json,3.json,2.json,1.json');
   assert.equal(data.fillingsShown.length, 5);
   data.fillingsAll = true;
