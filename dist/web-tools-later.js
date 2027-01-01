@@ -50588,14 +50588,18 @@ window.FabToken = {\n\
                 <button @click=\"saveTokenDraft()\" class=\"btn btn-sm btn-primary\">Save</button>\n\
               </div>\n\
               <p x-show=\"tokenMsg\" x-cloak class=\"mt-2 text-xs text-error\" x-text=\"tokenMsg\"></p>\n\
-\n\
-\n\
-\n\
-              <a :href=\"tokenUrl\" @click=\"runShortcutRow($event, tokenUrl)\" data-fab-get-token\n\
-                 class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\"\n\
-                 data-title-tip=\"Hand this browsing context off to Shortcuts, which puts a token where the clipboard button can read it\">\n\
-                <i class=\"ph ph-device-mobile text-[16px]\"></i>Get token\n\
+              <template x-if=\"offerTokenShortcut\">\n\
+                <a :href=\"tokenUrl\" @click=\"runShortcutRow($event, tokenUrl)\" data-fab-get-token\n\
+                   class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
+                  <i class=\"ph ph-device-mobile text-[16px]\"></i>Copy token with Apple Shortcuts\n\
+                </a>\n\
+              </template>\n\
+              <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
+                 target=\"_blank\" rel=\"noopener\" data-fab-create-token\n\
+                 class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
+                <i class=\"ph ph-arrow-square-out text-[16px]\"></i>Create a token on GitHub\n\
               </a>\n\
+              <p class=\"mt-1 text-xs text-base-content/70\">Copy the token, paste it above and choose Save.</p>\n\
             </div>\n\
           </template>` }),\n\
   members() {\n\
@@ -50656,9 +50660,12 @@ window.FabToken = {\n\
  \n\
 \n\
  \n\
-        if (url === this.tokenUrl) this._awaitingToken = true;\n\
+        const forToken = url === this.tokenUrl;\n\
         let left = false;\n\
-        const mark = () => { left = true; };\n\
+        const mark = () => {\n\
+          left = true;\n\
+          if (forToken && this.tokenCard) this._awaitingToken = true;\n\
+        };\n\
         const onVis = () => { if (document.visibilityState === 'hidden') mark(); };\n\
         window.addEventListener('pagehide', mark);\n\
         document.addEventListener('visibilitychange', onVis);\n\
@@ -50668,6 +50675,10 @@ window.FabToken = {\n\
           document.removeEventListener('visibilitychange', onVis);\n\
           if (left || document.visibilityState === 'hidden') return;\n\
           if (Date.now() - at > 4000) return;\n\
+          if (forToken) {\n\
+            if (this.tokenCard && !this.tokenDraft) this.tokenMsg = 'If Shortcuts did not open, paste an existing token or create one on GitHub.';\n\
+            return;\n\
+          }\n\
           this._reportInDrawer(\n\
             'This page never went away, so nothing here took the link. That is '\n\
             + 'what a browser with no Shortcuts app does, and also what a blocked '\n\
@@ -71535,7 +71546,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -71577,7 +71588,7 @@ ${body.outerHTML}\n\
   const linesOf = (md) => Object.fromEntries(String(md || '').split(/^## /m).slice(1)\n\
     .map(s => [(/^Sheet: \\[[^\\]]+\\]\\(([\\w-]+)\\.md\\)/m.exec(s) || [])[1], (/^\\*([^*\\n]+)\\*$/m.exec(s) || [])[1] || '']).filter(([k]) => k));\n\
 \n\
-  const groupsOf = ({ config, members = [], files = [], readme = '', sparks = '', agents = [] }) => {\n\
+  const groupsOf = ({ config, members = [], files = [], readme = '', sparks = '', shorts = [], agents = [] }) => {\n\
     const standing = Object.fromEntries((config?.standing || []).map(s => [s.name, s]));\n\
     const programs = Object.fromEntries((config?.programs || []).map(p => [p.name, { name: p.name, label: p.label || p.name, emoji: p.emoji || '' }]));\n\
     const definitions = agents.filter(a => a.kind === 'definition');\n\
@@ -71614,11 +71625,11 @@ ${body.outerHTML}\n\
       ...(config?.programs || []).filter(p => p.session).map(p => seat(p, charter(p.name), { line: p.scope || p.note || '', programs: [programs[p.name]] })),\n\
       ...(config?.standing || []).filter(s => !folk.has(s.name) && s.page).map(s => seat(s, addressOf(s.page.includes(':') ? s.page : HOME + ':' + s.page), { kind: 'subject', under: 'Domain', programs: programs.domain ? [programs.domain] : [] })),\n\
     ];\n\
-    const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks);\n\
+    const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks), short = Object.fromEntries(shorts.map(s => [s.persona, s.short]));\n\
 \n\
     const one = (row, at) => ({ emoji: '', icon: '', resources: [], programs: [], ...row, tabs: [{ k: 'doc', n: 'Document', i: 'ph-file-text', at }] });\n\
     const sheets = sheetsOf(readme).filter(s => !shown.has(HOME + ':' + DIR + s.file + '.md'));\n\
-    const sheet = (s) => one({ kind: s.lens ? 'lens' : 'voice', name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
+    const sheet = (s) => one({ kind: s.lens ? 'lens' : 'voice', name: s.file, label: s.label, short: short[s.file] || '', line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
     const rows = {\n\
       cabinet, programs: seats,\n\
       voices: sheets.filter(s => !s.lens).map(sheet),\n\
@@ -71639,12 +71650,12 @@ ${body.outerHTML}\n\
       const home = new window.GH({ token, repo: HOME, ref: 'main' }), hub = new window.GH({ token, repo: HUB, ref: 'main' });\n\
       const tree = await home.req('git/trees/main:personas?recursive=1');\n\
       const files = (tree?.tree || []).filter(f => f.type === 'blob').map(f => DIR + f.path);\n\
-      const want = [...files.filter(f => /^personas\\/[^/]+\\/persona\\.json$/.test(f)), DIR + 'README.md', DIR + 'sparks.md', 'docs/agents.csv'];\n\
+      const want = [...files.filter(f => /^personas\\/[^/]+\\/persona\\.json$/.test(f)), DIR + 'README.md', DIR + 'sparks.md', DIR + 'short-names.csv', 'docs/agents.csv'];\n\
       const { got, unread } = await window.GH.readEach(want, async (path) => ({ path, text: (await (path.startsWith(DIR) ? home : hub).get(path)).text }),\n\
         { where: 'kits/personas.js', what: 'persona record' });\n\
       const text = Object.fromEntries(got.filter(Boolean).map(g => [g.path, g.text]));\n\
       const members = want.filter(f => f.endsWith('.json') && text[f]).map(f => JSON.parse(text[f]));\n\
-      return { unread, groups: groupsOf({ config, files, members, readme: text[DIR + 'README.md'], sparks: text[DIR + 'sparks.md'], agents: window.Csv.rows(text['docs/agents.csv'] || '') }) };\n\
+      return { unread, groups: groupsOf({ config, files, members, readme: text[DIR + 'README.md'], sparks: text[DIR + 'sparks.md'], shorts: window.Csv.rows(text[DIR + 'short-names.csv'] || ''), agents: window.Csv.rows(text['docs/agents.csv'] || '') }) };\n\
     },\n\
   };\n\
 })();\n\

@@ -23,7 +23,7 @@ const tree = ['hand/persona.json', 'hand/role.md', 'diderot/persona.json', 'READ
 const gh = fakeGH({
   files: { [HOME + ':personas/hand/persona.json']: JSON.stringify(hand), [HOME + ':personas/README.md']: readme,
     [HOME + ':personas/diderot/persona.json']: JSON.stringify({ name: 'diderot', label: 'Diderot', emoji: '🗄️', figure: 'An editor.' }),
-    [HOME + ':personas/sparks.md']: '# Sparks\n\n## Sagan\n\n*Wonder, then the evidence.*\n\nSheet: [sagan.md](sagan.md)\n', [HUB + ':docs/agents.csv']: agents,
+    [HOME + ':personas/sparks.md']: '# Sparks\n\n## Sagan\n\n*Wonder, then the evidence.*\n\nSheet: [sagan.md](sagan.md)\n', [HOME + ':personas/short-names.csv']: 'persona,short\nsagan,Carl\n', [HUB + ':docs/agents.csv']: agents,
     [HUB + ':skills/agents/critic.md']: '---\ndescription: Criticizes. Use when reviewing.\n---\n# Review', [HUB + ':skills/agents/closer.md']: '# Close',
     ...Object.fromEntries(['personas/hand/role.md', 'personas/sagan.md', 'programs/words/README.md'].map(p => [HOME + ':' + p, '# A document'])),
     [HOME + ':programs/words/memory.json']: JSON.stringify({ insights: [], owner: [{ id: 'a1', text: 'Likes `short` rows.', seen: ['2026-12-24'] }], mistakes: [] }) },
@@ -101,8 +101,9 @@ test('a header folds its group to a row of names, and a swipe folds or opens eve
   assert.ok(view.allShut, 'a scrolled row of names keeps a rightward drag');
   strip.scrollLeft = 0; drag(strip, 100, 300);
   await until(() => open().every(v => v === 'true'), 'from its start, the same drag opens every group');
-  el.querySelector('[data-persona-fold-all]').click();
-  await until(() => view.allShut, 'the button folds every group');
+  el.querySelector('[data-persona-filter=""]').click();
+  await until(() => view.allShut, 'a press of All folds every group');
+  await until(() => /Carl$/.test(el.querySelector('[data-persona-pills] [data-persona-row="sagan"]')?.textContent.trim()), 'a folded group shows the short name');
   app.setPersonaGroup('cabinet');
   await until(() => !list.hasAttribute('data-no-swipe') && el.querySelector('[data-persona-group="cabinet"] > [data-persona-row]'), 'one group alone is listed in full');
   assert.equal(el.querySelector('[data-persona-pills]'), null, 'with no names left behind it');

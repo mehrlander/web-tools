@@ -14669,10 +14669,13 @@ const TAPPABLE = 'button, a';\n\
 \n\
  \n\
  \n\
+const isAppleMobile = (nav = {}) => {\n\
+  const ua = String(nav.userAgent || '');\n\
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1);\n\
+};\n\
 const guardFocusZoom = (win) => {\n\
   try {\n\
-    const nav = win.navigator, ua = String(nav.userAgent || '');\n\
-    if (!/iPhone|iPad/.test(ua) && !(/Macintosh/.test(ua) && nav.maxTouchPoints > 1)) return;\n\
+    if (!isAppleMobile(win.navigator)) return;\n\
     const meta = win.top.document.querySelector('meta[name=viewport]');\n\
     if (meta && !/maximum-scale/.test(meta.content)) meta.content += ', maximum-scale=1';\n\
   } catch (e) {}\n\
@@ -15434,6 +15437,7 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
+      offerTokenShortcut: isAppleMobile(window.navigator),\n\
       tokenCard: false,\n\
       tokenDraft: '',\n\
       tokenMsg: '',\n\
@@ -15697,7 +15701,7 @@ const registerFab = function() {\n\
           if (!this._awaitingToken) return;\n\
           this._awaitingToken = false;\n\
           this.hasToken = this._readToken();\n\
-          if (!this.hasToken) this.openTokenCard();\n\
+          if (!this.hasToken && !this.tokenCard) this.openTokenCard();\n\
         });\n\
         on(window, 'web-tools:token-changed', () => {\n\
           this.hasToken = this._readToken();\n\
@@ -38628,13 +38632,13 @@ document.addEventListener('alpine:init', function() {\n\
               <h1 class=\"sr-only\">Personas</h1>\n\
               <div x-show=\"groups.length\" class=\"${mapPillStrip} min-w-0 items-center gap-1.5\" role=\"group\" aria-label=\"Kind of persona\" data-at=\"personas-groups\" data-slot=\"frame:count-chips\">\n\
                 <template x-for=\"g in filters\" :key=\"g.key\">\n\
-                  <button type=\"button\" @click=\"setGroup(g.key)\" class=\"${mapChip}\" :class=\"group === g.key ? '${mapChipOn}' : '${mapChipOff}'\"\n\
+                  <button type=\"button\" @click=\"g.key || group ? setGroup(g.key) : foldAll(!allShut)\" class=\"${mapChip}\" :class=\"group === g.key ? '${mapChipOn}' : '${mapChipOff}'\"\n\
                           x-effect=\"if (group === g.key && !name) $nextTick(() => reveal($el))\"\n\
-                          :aria-pressed=\"String(group === g.key)\" :data-persona-filter=\"g.key\"><i x-show=\"g.icon\" class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"tabular-nums opacity-70\" x-text=\"g.rows.length\"></span></button>\n\
+                          :aria-pressed=\"String(group === g.key)\" :data-persona-filter=\"g.key\"\n\
+                          :data-title-tip=\"g.key || group ? null : allShut ? 'Open every group' : 'Fold every group'\"><i x-show=\"g.icon\" class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"tabular-nums opacity-70\" x-text=\"g.rows.length\"></span></button>\n\
                 </template>\n\
               </div>\n\
-              <button type=\"button\" x-show=\"!group && groups.length\" @click=\"foldAll(!allShut)\" class=\"btn btn-ghost btn-xs btn-square ml-auto\" data-persona-fold-all :aria-label=\"allShut ? 'Expand all' : 'Collapse all'\" :data-title-tip=\"allShut ? 'Expand all' : 'Collapse all'\"><i class=\"ph text-base\" :class=\"allShut ? 'ph-caret-double-down' : 'ph-caret-double-up'\"></i></button>\n\
-              <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-xs btn-square\" :class=\"group && 'ml-auto'\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-base\"></i></button>\n\
+              <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-xs btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-base\"></i></button>\n\
             </div>\n\
               <div x-ref=\"root\" x-init=\"$nextTick(() => attach())\" x-show=\"groups.length\" data-pattern=\"linked-swiper\">\n\
                 <div x-ref=\"list\" role=\"listbox\" aria-label=\"Personas\" data-part=\"list\" :data-no-swipe=\"group ? null : ''\"\n\
@@ -38644,14 +38648,14 @@ document.addEventListener('alpine:init', function() {\n\
                       <div x-show=\"!group\" class=\"sticky top-0 z-10 flex min-h-9 items-center bg-base-200 pl-4 text-sm\" :class=\"shut[g.key] || 'pr-4'\" data-persona-head>\n\
                         <h2 class=\"shrink-0 font-semibold\"><button type=\"button\" @click=\"toggle(g.key, $el)\" :aria-expanded=\"String(!shut[g.key])\" :data-persona-fold=\"g.key\"\n\
                             class=\"group flex cursor-pointer items-center gap-2 py-1.5 pr-3 hover:text-primary\">\n\
-                          <i class=\"ph text-base text-base-content/60 group-hover:text-primary\" :class=\"shut[g.key] ? 'ph-caret-right' : 'ph-caret-down'\"></i><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.key === 'agents' && all.some(p => p.member && p.agent) ? 'Other subagents' : g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></button></h2>\n\
+                          <i class=\"ph text-base text-base-content/60 group-hover:text-primary\" :class=\"g.icon\"></i><span x-text=\"g.key === 'agents' && all.some(p => p.member && p.agent) ? 'Other subagents' : g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></button></h2>\n\
                         <template x-if=\"!group && shut[g.key]\">\n\
                           <div class=\"scroll-strip flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain py-1 pr-4 [scrollbar-width:none]\" data-persona-pills\n\
                                @wheel=\"wheelPills($event, $el)\" @keydown.left.prevent=\"stepPill($event, -1)\" @keydown.right.prevent=\"stepPill($event, 1)\">\n\
                             <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
                               <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
                                    class=\"flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-base-100 px-2.5 py-1 hover:text-primary aria-selected:bg-primary/15 aria-selected:text-primary\">\n\
-                                <span x-show=\"p.emoji\" class=\"leading-5\" x-text=\"p.emoji\"></span><img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-4\"><span x-text=\"p.label\"></span>\n\
+                                <span x-show=\"p.emoji\" class=\"leading-5\" x-text=\"p.emoji\"></span><img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-4\"><span x-text=\"p.short || p.label\"></span>\n\
                               </div>\n\
                             </template>\n\
                           </div>\n\
@@ -38689,6 +38693,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
+ \n\
  \n\
  \n\
  \n\
@@ -95889,7 +95894,7 @@ window.FabNotes = {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -95931,7 +95936,7 @@ window.FabNotes = {\n\
   const linesOf = (md) => Object.fromEntries(String(md || '').split(/^## /m).slice(1)\n\
     .map(s => [(/^Sheet: \\[[^\\]]+\\]\\(([\\w-]+)\\.md\\)/m.exec(s) || [])[1], (/^\\*([^*\\n]+)\\*$/m.exec(s) || [])[1] || '']).filter(([k]) => k));\n\
 \n\
-  const groupsOf = ({ config, members = [], files = [], readme = '', sparks = '', agents = [] }) => {\n\
+  const groupsOf = ({ config, members = [], files = [], readme = '', sparks = '', shorts = [], agents = [] }) => {\n\
     const standing = Object.fromEntries((config?.standing || []).map(s => [s.name, s]));\n\
     const programs = Object.fromEntries((config?.programs || []).map(p => [p.name, { name: p.name, label: p.label || p.name, emoji: p.emoji || '' }]));\n\
     const definitions = agents.filter(a => a.kind === 'definition');\n\
@@ -95968,11 +95973,11 @@ window.FabNotes = {\n\
       ...(config?.programs || []).filter(p => p.session).map(p => seat(p, charter(p.name), { line: p.scope || p.note || '', programs: [programs[p.name]] })),\n\
       ...(config?.standing || []).filter(s => !folk.has(s.name) && s.page).map(s => seat(s, addressOf(s.page.includes(':') ? s.page : HOME + ':' + s.page), { kind: 'subject', under: 'Domain', programs: programs.domain ? [programs.domain] : [] })),\n\
     ];\n\
-    const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks);\n\
+    const shown = new Set(cabinet.flatMap(m => m.tabs.map(t => t.at)).filter(Boolean)), lines = linesOf(sparks), short = Object.fromEntries(shorts.map(s => [s.persona, s.short]));\n\
 \n\
     const one = (row, at) => ({ emoji: '', icon: '', resources: [], programs: [], ...row, tabs: [{ k: 'doc', n: 'Document', i: 'ph-file-text', at }] });\n\
     const sheets = sheetsOf(readme).filter(s => !shown.has(HOME + ':' + DIR + s.file + '.md'));\n\
-    const sheet = (s) => one({ kind: s.lens ? 'lens' : 'voice', name: s.file, label: s.label, line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
+    const sheet = (s) => one({ kind: s.lens ? 'lens' : 'voice', name: s.file, label: s.label, short: short[s.file] || '', line: lines[s.file] || s.line, under: s.group }, HOME + ':' + DIR + s.file + '.md');\n\
     const rows = {\n\
       cabinet, programs: seats,\n\
       voices: sheets.filter(s => !s.lens).map(sheet),\n\
@@ -95993,12 +95998,12 @@ window.FabNotes = {\n\
       const home = new window.GH({ token, repo: HOME, ref: 'main' }), hub = new window.GH({ token, repo: HUB, ref: 'main' });\n\
       const tree = await home.req('git/trees/main:personas?recursive=1');\n\
       const files = (tree?.tree || []).filter(f => f.type === 'blob').map(f => DIR + f.path);\n\
-      const want = [...files.filter(f => /^personas\\/[^/]+\\/persona\\.json$/.test(f)), DIR + 'README.md', DIR + 'sparks.md', 'docs/agents.csv'];\n\
+      const want = [...files.filter(f => /^personas\\/[^/]+\\/persona\\.json$/.test(f)), DIR + 'README.md', DIR + 'sparks.md', DIR + 'short-names.csv', 'docs/agents.csv'];\n\
       const { got, unread } = await window.GH.readEach(want, async (path) => ({ path, text: (await (path.startsWith(DIR) ? home : hub).get(path)).text }),\n\
         { where: 'kits/personas.js', what: 'persona record' });\n\
       const text = Object.fromEntries(got.filter(Boolean).map(g => [g.path, g.text]));\n\
       const members = want.filter(f => f.endsWith('.json') && text[f]).map(f => JSON.parse(text[f]));\n\
-      return { unread, groups: groupsOf({ config, files, members, readme: text[DIR + 'README.md'], sparks: text[DIR + 'sparks.md'], agents: window.Csv.rows(text['docs/agents.csv'] || '') }) };\n\
+      return { unread, groups: groupsOf({ config, files, members, readme: text[DIR + 'README.md'], sparks: text[DIR + 'sparks.md'], shorts: window.Csv.rows(text[DIR + 'short-names.csv'] || ''), agents: window.Csv.rows(text['docs/agents.csv'] || '') }) };\n\
     },\n\
   };\n\
 })();\n\
