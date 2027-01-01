@@ -13788,6 +13788,12 @@
       background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
     }
   }
+  .aria-selected\:bg-primary\/15[aria-selected="true"] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 15%, transparent);
+    }
+  }
   .aria-selected\:text-primary[aria-selected="true"] {
     color: var(--color-primary);
   }

@@ -71,6 +71,46 @@ test('a pill holds the list to one group, and an unknown group shows every one',
   app.setPersonaGroup('');
 });
 
+test('a header folds its group to a row of names, and a swipe folds or opens every group', async () => {
+  const pills = (key) => [...el.querySelectorAll(`[data-persona-group="${key}"] [data-persona-pills] [data-persona-row]`)].map(b => b.dataset.personaRow);
+  const fold = (key) => el.querySelector(`[data-persona-fold="${key}"]`), list = el.querySelector('[role="listbox"]');
+  const open = () => [...el.querySelectorAll('[data-persona-fold]')].map(b => b.getAttribute('aria-expanded'));
+  const drag = (on, from, to, down = 0) => {
+    for (const [type, x, y] of [['touchstart', from, 0], ['touchmove', to, down], ['touchend', to, down]]) {
+      const ev = new window.Event(type, { bubbles: true, cancelable: true }), at = [{ clientX: x, clientY: y }];
+      on.dispatchEvent(Object.assign(ev, { touches: type === 'touchend' ? [] : at, changedTouches: at }));
+    }
+  };
+  fold('cabinet').click();
+  await until(() => pills('cabinet').length === 2, 'the cabinet as names');
+  assert.deepEqual(names('cabinet'), ['diderot', 'hand'], 'each name is there once');
+  assert.deepEqual(pills('voices'), [], 'the other groups stay open');
+  el.querySelector('[data-persona-pills] [data-persona-row="hand"]').click();
+  await until(() => app.personaItem === 'hand', 'a name picks its persona');
+  el.querySelector('[data-persona-pills] [data-persona-row="hand"]').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  await until(() => app.personaItem === 'diderot', 'the left arrow steps to the name before');
+  assert.equal(fold('cabinet').getAttribute('aria-expanded'), 'false', 'a pick leaves the group folded');
+  assert.ok(list.hasAttribute('data-no-swipe'), 'the shell leaves the list its swipes');
+  drag(fold('voices'), 300, 100);
+  await until(() => open().every(v => v === 'false'), 'a leftward swipe folds every group');
+  drag(fold('voices'), 100, 160, 200);
+  assert.ok(view.allShut, 'a vertical scroll is no swipe');
+  const strip = el.querySelector('[data-persona-pills]');
+  Object.defineProperty(strip, 'scrollWidth', { value: 500 });
+  strip.scrollLeft = 40; drag(strip, 100, 300);
+  assert.ok(view.allShut, 'a scrolled row of names keeps a rightward drag');
+  strip.scrollLeft = 0; drag(strip, 100, 300);
+  await until(() => open().every(v => v === 'true'), 'from its start, the same drag opens every group');
+  el.querySelector('[data-persona-fold-all]').click();
+  await until(() => view.allShut, 'the button folds every group');
+  app.setPersonaGroup('cabinet');
+  await until(() => !list.hasAttribute('data-no-swipe') && el.querySelector('[data-persona-group="cabinet"] > [data-persona-row]'), 'one group alone is listed in full');
+  assert.equal(el.querySelector('[data-persona-pills]'), null, 'with no names left behind it');
+  app.setPersonaGroup(''); view.foldAll(false); app.setPersonaItem('');
+  // The cards are rebuilt a tick after the rows, and their counter says when.
+  await until(() => !el.querySelector('[data-persona-pills]') && el.querySelector('[data-ls="head"]').textContent.includes('/' + view.all.length), 'every group open again, and its cards');
+});
+
 test('the shell steps along the group a persona is listed in, or every persona where it is in none shown', () => {
   const peers = () => { const p = app.peersOf.personas(); return [[...p.list].map(r => r.name).join(), p.i]; };
   app.personaName = 'hand'; app.personaGroup = 'cabinet';

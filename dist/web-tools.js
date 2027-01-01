@@ -40098,6 +40098,7 @@ else document.addEventListener('alpine:init', registerPathPicker);\n\
 \n\
  \n\
  \n\
+ \n\
 \n\
 \n\
  \n\
@@ -40111,6 +40112,7 @@ document.addEventListener('alpine:init', function() {\n\
     return {\n\
       description: 'Personas view: the cabinet, the program sessions, the writing voices, the analysis lenses and the subagents as a list with a detail, and a page for each with its role, resources, memory or sheet',\n\
       groups: [], loading: false, err: '', left: '',\n\
+      shut: {}, _fold: null,\n\
 \n\
       template: `\n\
         <div class=\"h-full\" data-shown=\"list\">\n\
@@ -40129,14 +40131,31 @@ document.addEventListener('alpine:init', function() {\n\
                           :aria-pressed=\"String(group === g.key)\" :data-persona-filter=\"g.key\"><i x-show=\"g.icon\" class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span><span class=\"tabular-nums opacity-70\" x-text=\"g.rows.length\"></span></button>\n\
                 </template>\n\
               </div>\n\
-              <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-xs btn-square ml-auto\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-base\"></i></button>\n\
+              <button type=\"button\" x-show=\"!group && groups.length\" @click=\"foldAll(!allShut)\" class=\"btn btn-ghost btn-xs btn-square ml-auto\" data-persona-fold-all :aria-label=\"allShut ? 'Expand all' : 'Collapse all'\" :data-title-tip=\"allShut ? 'Expand all' : 'Collapse all'\"><i class=\"ph text-base\" :class=\"allShut ? 'ph-caret-double-down' : 'ph-caret-double-up'\"></i></button>\n\
+              <button type=\"button\" @click=\"load('refresh')\" :disabled=\"loading\" class=\"btn btn-ghost btn-xs btn-square\" :class=\"group && 'ml-auto'\" aria-label=\"Read again\" data-title-tip=\"Read again\"><i class=\"ph ph-arrows-clockwise text-base\"></i></button>\n\
             </div>\n\
               <div x-ref=\"root\" x-init=\"$nextTick(() => attach())\" x-show=\"groups.length\" data-pattern=\"linked-swiper\">\n\
-                <div x-ref=\"list\" role=\"listbox\" aria-label=\"Personas\" data-part=\"list\">\n\
+                <div x-ref=\"list\" role=\"listbox\" aria-label=\"Personas\" data-part=\"list\" :data-no-swipe=\"group ? null : ''\"\n\
+                     @touchstart.passive=\"foldStart($event)\" @touchmove=\"foldMove($event)\" @touchend=\"foldEnd($event)\" @touchcancel=\"_fold = null\">\n\
                   <template x-for=\"g in shown\" :key=\"g.key\">\n\
-                    <section :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
-                      <h2 x-show=\"!group\" class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-4 py-1 text-sm font-semibold\"><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.key === 'agents' && all.some(p => p.member && p.agent) ? 'Other subagents' : g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></h2>\n\
-                      <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
+                    <section role=\"group\" :aria-label=\"g.label\" :data-at=\"'personas-' + g.key\" :data-persona-group=\"g.key\">\n\
+                      <div x-show=\"!group\" class=\"sticky top-0 z-10 flex min-h-9 items-center bg-base-200 pl-4 text-sm\" :class=\"shut[g.key] || 'pr-4'\" data-persona-head>\n\
+                        <h2 class=\"shrink-0 font-semibold\"><button type=\"button\" @click=\"toggle(g.key, $el)\" :aria-expanded=\"String(!shut[g.key])\" :data-persona-fold=\"g.key\"\n\
+                            class=\"group flex cursor-pointer items-center gap-2 py-1.5 pr-3 hover:text-primary\">\n\
+                          <i class=\"ph text-base text-base-content/60 group-hover:text-primary\" :class=\"shut[g.key] ? 'ph-caret-right' : 'ph-caret-down'\"></i><i class=\"ph text-base text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"g.key === 'agents' && all.some(p => p.member && p.agent) ? 'Other subagents' : g.label\"></span><span class=\"font-normal tabular-nums text-base-content/60\" x-text=\"g.rows.length\"></span></button></h2>\n\
+                        <template x-if=\"!group && shut[g.key]\">\n\
+                          <div class=\"scroll-strip flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain py-1 pr-4 [scrollbar-width:none]\" data-persona-pills\n\
+                               @wheel=\"wheelPills($event, $el)\" @keydown.left.prevent=\"stepPill($event, -1)\" @keydown.right.prevent=\"stepPill($event, 1)\">\n\
+                            <template x-for=\"p in g.rows\" :key=\"p.name\">\n\
+                              <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\"\n\
+                                   class=\"flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-base-100 px-2.5 py-1 hover:text-primary aria-selected:bg-primary/15 aria-selected:text-primary\">\n\
+                                <span x-show=\"p.emoji\" class=\"leading-5\" x-text=\"p.emoji\"></span><img x-show=\"p.icon\" :src=\"p.icon\" alt=\"\" class=\"size-4\"><span x-text=\"p.label\"></span>\n\
+                              </div>\n\
+                            </template>\n\
+                          </div>\n\
+                        </template>\n\
+                      </div>\n\
+                      <template x-for=\"p in group || !shut[g.key] ? g.rows : []\" :key=\"p.name\">\n\
                         <div role=\"option\" tabindex=\"-1\" :data-persona-row=\"p.name\" data-part=\"item\" data-props=\"row\"\n\
                              class=\"flex cursor-pointer items-start gap-3 border-b border-base-200 px-4 py-2 hover:bg-base-200/60 aria-selected:bg-primary/10\">\n\
                           <span x-show=\"p.emoji\" data-prop=\"glyph\" class=\"w-7 shrink-0 text-center text-xl leading-6\" x-text=\"p.emoji\"></span>\n\
@@ -40222,7 +40241,8 @@ document.addEventListener('alpine:init', function() {\n\
         this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
         if (this.config) this.load();\n\
 \n\
-        this.$watch('group', () => this.$nextTick(() => swiper?.mount()));\n\
+        this.$watch('group', () => this.$nextTick(() => { swiper?.mount(); this.revealPill(); }));\n\
+        this.$watch('item', () => this.$nextTick(() => this.revealPill()));\n\
       },\n\
       destroy() { if (window.__app?.peersOf) window.__app.peersOf.personas = null; window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
 \n\
@@ -40250,6 +40270,59 @@ document.addEventListener('alpine:init', function() {\n\
         if (!strip?.clientWidth) return;\n\
         const r = button.getBoundingClientRect(), box = strip.getBoundingClientRect();\n\
         if (r.left < box.left || r.right > box.right) strip.scrollLeft += r.left - box.left - (box.width - r.width) / 2;\n\
+      },\n\
+      get allShut() { return this.groups.length > 0 && this.shown.every(g => this.shut[g.key]); },\n\
+ \n\
+      toggle(key, el) {\n\
+        const list = this.$refs.list, head = el.closest('[data-persona-head]'), top = head.getBoundingClientRect().top;\n\
+        this.shut[key] = !this.shut[key];\n\
+        this.$nextTick(() => { this.remark(); list.scrollTop += head.getBoundingClientRect().top - top; });\n\
+      },\n\
+      foldAll(on) {\n\
+        this.shut = Object.fromEntries(this.groups.map(g => [g.key, on]));\n\
+        this.$nextTick(() => this.remark());\n\
+      },\n\
+ \n\
+      remark() { window.linkedSwiper?.mark(this.$refs.list, 'persona-row', this.item); this.revealPill(); },\n\
+      revealPill() {\n\
+        const pill = this.$refs.list?.querySelector('[data-persona-pills] [aria-selected=\"true\"]');\n\
+        if (pill) this.reveal(pill);\n\
+      },\n\
+ \n\
+      wheelPills(ev, strip) {\n\
+        const list = this.$refs.list;\n\
+        if (Math.abs(ev.deltaY) <= Math.abs(ev.deltaX) || strip.scrollWidth <= strip.clientWidth || list.scrollHeight > list.clientHeight) return;\n\
+        ev.preventDefault(); strip.scrollLeft += ev.deltaY;\n\
+      },\n\
+      stepPill(ev, d) {\n\
+        const pill = ev.target.closest('[data-persona-row]'), to = d < 0 ? pill?.previousElementSibling : pill?.nextElementSibling;\n\
+        if (!to?.dataset.personaRow) return;\n\
+        swiper?.pick(to.dataset.personaRow, 'step'); to.focus({ preventScroll: true });\n\
+      },\n\
+\n\
+ \n\
+      foldStart(ev) {\n\
+        const t = ev.touches, strip = ev.target.closest('[data-persona-pills]');\n\
+        this._fold = this.group || t.length !== 1 ? null\n\
+          : { x: t[0].clientX, y: t[0].clientY, strip: strip && strip.scrollWidth > strip.clientWidth, start: !strip || strip.scrollLeft <= 0 };\n\
+      },\n\
+      foldMove(ev) {\n\
+        const f = this._fold, t = ev.touches[0];\n\
+        if (!f) return;\n\
+        if (ev.touches.length > 1) { this._fold = null; return; }\n\
+        const dx = t.clientX - f.x, dy = Math.abs(t.clientY - f.y);\n\
+        if (f.strip && !(f.start && dx > 0)) return;\n\
+\n\
+        if (!f.axis && Math.max(Math.abs(dx), dy) >= 8) f.axis = Math.abs(dx) > dy ? 'x' : 'y';\n\
+        if (f.axis === 'x' && ev.cancelable) ev.preventDefault();\n\
+      },\n\
+      foldEnd(ev) {\n\
+        const f = this._fold, t = ev.changedTouches[0];\n\
+        this._fold = null;\n\
+        if (!f) return;\n\
+        const dx = t.clientX - f.x;\n\
+        if (Math.abs(dx) < 50 || Math.abs(dx) < 2 * Math.abs(t.clientY - f.y) || (f.strip && !(f.start && dx > 0))) return;\n\
+        this.foldAll(dx < 0);\n\
       },\n\
       get rows() { return this.shown.flatMap(g => g.rows); },\n\
  \n\
@@ -40296,6 +40369,7 @@ document.addEventListener('alpine:init', function() {\n\
           release: (i, el) => { el.replaceChildren(); },\n\
           onPick: (name) => window.__app?.setPersonaItem?.(name),\n\
         });\n\
+        this.revealPill();\n\
       },\n\
 \n\
       onOpen(ev) {\n\
