@@ -7831,6 +7831,9 @@
   .grid-cols-\[0\.875rem_minmax\(0\,1fr\)_4\.25rem_5rem\] {
     grid-template-columns: 0.875rem minmax(0,1fr) 4.25rem 5rem;
   }
+  .grid-cols-\[1\.25rem_5\.5rem_minmax\(0\,1fr\)\] {
+    grid-template-columns: 1.25rem 5.5rem minmax(0,1fr);
+  }
   .grid-cols-\[1\.25rem_minmax\(0\,1fr\)\] {
     grid-template-columns: 1.25rem minmax(0,1fr);
   }
@@ -17143,6 +17146,9 @@
     }
     .sm\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .sm\:grid-cols-\[1\.25rem_minmax\(0\,11rem\)_minmax\(0\,1fr\)\] {
+      grid-template-columns: 1.25rem minmax(0,11rem) minmax(0,1fr);
     }
     .sm\:grid-cols-\[1rem_minmax\(0\,2fr\)_minmax\(0\,3fr\)_5\.5rem\] {
       grid-template-columns: 1rem minmax(0,2fr) minmax(0,3fr) 5.5rem;
