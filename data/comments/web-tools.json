@@ -49039,6 +49039,13 @@
 "since 👁️‍🗨️ carries its look link that way; the line-start rule still holds,",
 "so a linked glyph mid-sentence is no state.",
 "",
+"── Action items ───────────────────────────────────────────────────────────",
+"Since 2027-01-01 a reply ends on a list headed **Action items:**, and its",
+"first item, the one that most needs the owner, is the reply's state. The",
+"header is what tells that list from the quoted vocabulary. A list with a",
+"line-start state after it is an idle recap from before, whose state is that",
+"line.",
+"",
 "Records are read by the present meanings with no remapping by date: a ⚪",
 "written before 2026-11-25 meant Clean exit and reads as Standing by."
 ],["docs/CONVERSATION.md"],[]],
@@ -49051,6 +49058,8 @@
 ],[],[]],
 
 ["comment","Longest first, so a glyph is not read as its own shorter spelling.",[],[]],
+
+["comment","Each state a passage declares, as [key, where it starts, where its bold lead starts].",[],[]],
 
 ["comment",[
 "── The hues ──────────────────────────────────────────────────────────────",
@@ -124139,7 +124148,13 @@
 "quoted-vocabulary case has to fail both."
 ],[],[]],
 
-["comment","⌨️ Take this joined on 2026-11-24; its lead links the content handed over.",[],[]]
+["comment","⌨️ Take this joined on 2026-11-24; its lead links the content handed over.",[],[]],
+
+["comment","The topic may be a link, with the glyph inside it or before it.",[],[]],
+
+["comment","An idle recap from before kept its closing line, which stays its state.",[],[]],
+
+["comment","A mock-up in a quote, or a list with no glyphs, declares nothing.",[],[]]
 ]],
 ["node/test/cm-editor.test.mjs",[
 ["header",[
