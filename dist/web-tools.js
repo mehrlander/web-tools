@@ -59762,9 +59762,11 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -59952,7 +59954,7 @@ document.addEventListener('alpine:init', () => {\n\
     cfg,\n\
     loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'sessions', sort: 'cost', unit: 'week', days: 'now', sel: ALL, r: null, readAt: 0,\n\
-    limit: null, live: null, limitError: '', limitSel: '', limitPlan: false,\n\
+    limit: null, live: null, limitError: '', limitSel: '', limitPick: '', limitPlan: false,\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.GH.token(); },\n\
 \n\
@@ -60014,7 +60016,7 @@ document.addEventListener('alpine:init', () => {\n\
           <p x-show=\"limitError\" class=\"text-base\" data-limit-error><i class=\"ph ph-warning text-warning mr-1\"></i><span x-text=\"limitError\"></span></p>\n\
           <p x-show=\"!limit && !limitError\" class=\"text-base text-base-content/60\" role=\"status\">Reading the limit</p>\n\
           <div x-show=\"limit\" x-ref=\"limitRoot\" class=\"max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
-            <div x-ref=\"limitList\" role=\"listbox\" aria-label=\"Weeks of the limit\" data-part=\"list\" class=\"@container\"></div>\n\
+            <div x-ref=\"limitList\" role=\"listbox\" aria-label=\"Weeks of the limit, on one time line\" data-part=\"list\" class=\"@container\"></div>\n\
             <div x-ref=\"limitCard\" data-part=\"detail\"></div>\n\
           </div>\n\
         </section>\n\
@@ -60086,6 +60088,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
         await Promise.all([this.read(), this.readLimit()]);\n\
         this.refold();\n\
+        this.drawLimit();\n\
       } catch (e) {\n\
         this.error = ROOT + ': ' + (e?.message || e);\n\
         note(e, this.r ? 'the readings stay as they were last drawn' : 'there is nothing to draw');\n\
@@ -60161,13 +60164,13 @@ document.addEventListener('alpine:init', () => {\n\
         const claude = snap && JSON.parse(snap.text).providers?.find((p) => p.provider === 'claude' && p.status === 'available');\n\
         const w = claude?.windows?.find((x) => x.id === 'seven_day');\n\
         this.live = w ? { percent: w.usedPercent, at: Date.parse(claude.observedAt), resets: Date.parse(w.resetsAt) } : null;\n\
-        this.drawLimit();\n\
       } catch (e) {\n\
         this.limitError = LIMIT + ': ' + (e?.message || e);\n\
         note(e, this.limit ? 'the weekly limit stays as it was last drawn' : 'there is no weekly limit to draw');\n\
       }\n\
     },\n\
- \n\
+\n\
+\n\
     get limitLinks() {\n\
       const at = (ref, path) => window.RepoAddress.github.blob(this.store, ref, path);\n\
       return { records: window.RepoAddress.github.tree(this.store, 'main', 'sessions'), prices: PRICING, readings: at('main', LIMIT), live: at('background', SNAPSHOT) };\n\
@@ -60176,39 +60179,49 @@ document.addEventListener('alpine:init', () => {\n\
       const { limitRoot: box, limitList: list, limitCard: detail } = this.$refs, L = window.LimitRates;\n\
       if (!box || !this.limit) return;\n\
       this.closeSource();\n\
-      weeks = L.fold(this.limit);\n\
+      weeks = L.fold(this.limit, { hours: L.hours([...EXTRACTS.values()].map((x) => x.data)), live: this.live });\n\
       if (!weeks.weeks.length) { this.limitError = LIMIT + ': no readings'; return; }\n\
-      if (!L.ids(weeks).includes(this.limitSel)) this.limitSel = L.ids(weeks)[0];\n\
-      list.innerHTML = L.list(weeks);\n\
+      if (!L.ids(weeks).includes(this.limitSel)) { this.limitSel = L.ids(weeks).at(-1); this.limitPick = ''; }\n\
+      list.innerHTML = L.graph(weeks);\n\
+      const run = list.querySelector('[data-limit-scroll]');\n\
+      run.scrollLeft = run.scrollWidth;\n\
+      this.markDay();\n\
       if (weekly) return weekly.mount();\n\
       weekly = window.linkedSwiper.attach({\n\
-        root: box, list, detail, key: 'limit-row', noun: 'week', dragSplitter: 'token-usage-rates', slim: true,\n\
-        listMax: 'max-h-[min(34dvh,17rem)]', wide: 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]', slidePad: 'px-3.5 pt-2.5 pb-4',\n\
+        root: box, list, detail, key: 'limit-row', noun: 'week', slim: true,\n\
+        listMax: 'max-h-none', wide: 'grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3', slidePad: 'px-3.5 pt-2.5 pb-4',\n\
         ids: () => L.ids(weeks), sel: () => this.limitSel,\n\
         head: ({ i, n, id, tight }) => window.linkedSwiper.head({ title: id ? L.title(weeks, id) : '' }, i, n, 'week', { tight, slim: true }),\n\
-        body: (id) => L.card(weeks, id, { links: this.limitLinks, plan: this.limitPlan }),\n\
-        onPick: (id) => { this.limitSel = id; this.closeSource(); },\n\
+        body: (id) => this.limitCardHtml(id),\n\
+        onPick: (id) => { if (id !== this.limitSel) this.pickIn(this.limitSel, ''); this.limitSel = id; this.closeSource(); },\n\
       });\n\
     },\n\
+    limitCardHtml(id) { return window.LimitRates.card(weeks, id, { pick: id === this.limitSel ? this.limitPick : '', links: this.limitLinks, plan: this.limitPlan }); },\n\
+ \n\
+    pickIn(id, pick) {\n\
+      this.limitPick = pick;\n\
+      for (const el of this.$refs.limitCard.querySelectorAll('[data-limit-card]')) if (el.getAttribute('data-limit-card') === id) el.outerHTML = this.limitCardHtml(id);\n\
+      this.markDay();\n\
+    },\n\
+    markDay() { for (const d of this.$refs.limitList.querySelectorAll('[data-limit-day]')) d.setAttribute('aria-pressed', String(d.getAttribute('data-limit-day') === this.limitPick)); },\n\
+ \n\
 \n\
- \n\
     limitTap(e) {\n\
-      const t = e.target instanceof Element ? e.target : null;\n\
-      const mark = t?.closest('[data-limit-tip]'), stretch = t?.closest('[data-limit-stretch]'), basis = t?.closest('[data-limit-basis]');\n\
-      if (mark) return this.openSource(mark);\n\
-      const redraw = (el, id, pick) => { el.outerHTML = window.LimitRates.card(weeks, id, { pick, links: this.limitLinks, plan: this.limitPlan }); };\n\
- \n\
-      if (basis) {\n\
+      const t = e.target instanceof Element ? e.target : null, on = (k) => t?.closest(`[data-limit-${k}]`);\n\
+      if (on('tip')) return this.openSource(on('tip'));\n\
+      if (on('basis')) {\n\
         this.closeSource();\n\
-        this.limitPlan = basis.getAttribute('data-limit-basis') === 'plan';\n\
-        for (const el of this.$refs.limitCard.querySelectorAll('[data-limit-card]')) redraw(el, el.getAttribute('data-limit-card'), el.querySelector('[data-limit-sheet]')?.getAttribute('data-limit-sheet') || '');\n\
+        this.limitPlan = on('basis').getAttribute('data-limit-basis') === 'plan';\n\
+        for (const el of this.$refs.limitCard.querySelectorAll('[data-limit-card]')) el.outerHTML = this.limitCardHtml(el.getAttribute('data-limit-card'));\n\
         return;\n\
       }\n\
-      const card = stretch?.closest('[data-limit-card]');\n\
-      if (!card) return;\n\
+      const dot = on('stretch') || on('day');\n\
+      if (!dot) return;\n\
       this.closeSource();\n\
-      const id = card.getAttribute('data-limit-card'), was = card.querySelector('[data-limit-sheet]').getAttribute('data-limit-sheet'), to = stretch.getAttribute('data-limit-stretch');\n\
-      redraw(card, id, to === was ? '' : to);\n\
+      const pick = dot.getAttribute('data-limit-stretch') ?? dot.getAttribute('data-limit-day');\n\
+      const week = on('day') ? weeks.days.find((d) => d.id === pick).of : weeks.weeks.find((w) => w.rows.some((s) => s.id === pick))?.id || this.limitSel;\n\
+      if (week !== this.limitSel) weekly.pick(week);\n\
+      this.pickIn(week, pick === this.limitPick ? '' : pick);\n\
     },\n\
     openSource(mark) {\n\
       const again = source?.mark === mark;\n\
@@ -60217,7 +60230,7 @@ document.addEventListener('alpine:init', () => {\n\
       const el = document.createElement('div');\n\
       el.className = 'fixed z-50 w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg';\n\
       el.setAttribute('role', 'dialog');\n\
-      el.innerHTML = window.LimitRates.tip(weeks, mark.closest('[data-limit-head]') ? this.limitSel : mark.getAttribute('data-for'), mark.getAttribute('data-limit-tip'), this.limitLinks, { model: mark.getAttribute('data-model') || '', plan: this.limitPlan });\n\
+      el.innerHTML = window.LimitRates.tip(weeks, mark.getAttribute('data-for'), mark.getAttribute('data-limit-tip'), this.limitLinks, { model: mark.getAttribute('data-model') || '', plan: this.limitPlan });\n\
       document.body.append(el);\n\
       const held = window.PanelTip.hold(el, mark, { align: 'end' });\n\
       const wired = window.PanelTip.wire(el, { onClose: () => this.closeSource(), except: ['[data-limit-tip]'], stale: 'geometry', label: 'limit-source' });\n\
