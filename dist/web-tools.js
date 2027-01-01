@@ -15481,7 +15481,7 @@ const TAPPABLE = 'button, a';\n\
 \n\
  \n\
  \n\
-const isAppleMobile = (nav) => {\n\
+const isAppleMobile = (nav = {}) => {\n\
   const ua = String(nav.userAgent || '');\n\
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1);\n\
 };\n\

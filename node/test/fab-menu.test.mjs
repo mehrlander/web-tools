@@ -1077,8 +1077,7 @@ test('Windows touch laptops open GitHub and keep the draft across tab changes', 
   browserPlatform(t, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10);
   const d = await mountFab();
   d.openTokenCard();
-  await tick(4);
-  const card = doc.querySelector('[data-fab-token-card]');
+  const card = await shown(() => doc.querySelector('[data-fab-token-card]'));
   assert.equal(card.querySelector('a[href^="shortcuts:"]'), null);
   const link = card.querySelector('[data-fab-create-token]');
   assert.equal(link.target, '_blank');
@@ -1098,12 +1097,17 @@ test('a failed iPad shortcut leaves a fallback and no pending return', async t =
   browserPlatform(t, 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', 5);
   const d = await mountFab();
   d.openTokenCard();
-  await tick(4);
-  const link = doc.querySelector('[data-fab-get-token]');
+  const link = await shown(() => doc.querySelector('[data-fab-get-token]'));
   assert.match(link.href, /Route-Gesture.*web-token/);
+  let timeout;
+  const schedule = window.setTimeout;
+  t.mock.method(window, 'setTimeout', (fn, ms, ...args) => {
+    if (ms === 2000) { timeout = fn; return; }
+    return schedule.call(window, fn, ms, ...args);
+  });
   link.addEventListener('click', e => e.preventDefault());
   link.click();
-  await new Promise(resolve => setTimeout(resolve, 2100));
+  timeout();
   assert.match(d.tokenMsg, /GitHub/);
   d.tokenCard = false;
   returnToPage();
