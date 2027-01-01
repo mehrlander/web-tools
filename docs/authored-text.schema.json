@@ -49,6 +49,15 @@
       "examples": [
         "A test that settles one uncertainty."
       ]
+    },
+    "tooltip": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^\\S[^\\n]*$",
+      "description": "One clause that says what a control does or what an edit is about, for a reader who has only its icon or its marks. Do not repeat words already on the screen.",
+      "examples": [
+        "Adds the address of a workbook cell range."
+      ]
     }
   }
 }

@@ -38,7 +38,19 @@
     "documents": {
       "type": "array",
       "items": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "edits": {
+            "type": "array",
+            "items": {
+              "properties": {
+                "why": {
+                  "$ref": "../../authored-text.schema.json#/$defs/tooltip"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
