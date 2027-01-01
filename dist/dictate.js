@@ -8789,7 +8789,9 @@ return (async () => {\n\
       // would set a changed block in from the prose around it, and a scroller\n\
       // inside the document is a second place to drag.\n\
       deck = window.swipeDeck.core(modes.length, (n, slide) => {\n\
-        slide.append(VIEWS[modes[n]](chg, ctx));\n\
+        // `marked(chg)` is a host's own drawing of a change, in place of the\n\
+        // marked reading or a removed block's one reading.\n\
+        slide.append((/^(inline|gone)$/.test(modes[n]) && ctx.marked?.(chg, i)) || VIEWS[modes[n]](chg, ctx));\n\
       }, { slideScroll: false, innerClass: 'w-full', slideClass: '',\n\
            // One stop per flick. Three readings on one axis puts the marked one\n\
            // in the middle, which is where a reader is usually going, and\n\
@@ -8947,12 +8949,13 @@ return (async () => {\n\
     await need(true);\n\
     const doc = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
     const { split: cut } = window.mdDoc || {};\n\
-    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, doc,\n\
+    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, marked: opts.marked, doc,\n\
                   heads: cut && !opts.rows ? { new: cut(doc.new), old: cut(doc.old) } : null };\n\
     // A host drawn again drops the listeners of the drawing before it.\n\
     host.__mdDiffOff?.abort();\n\
     host.__mdDiffOff = new window.AbortController();\n\
     const { signal } = host.__mdDiffOff;\n\
+    // `only` leaves the unchanged blocks out.\n\
     // `group` draws each group (groups(), above) as one container rather than\n\
     // each changed block: a new section is one change, not one per paragraph.\n\
     const split = opts.rows ? { rows: true } : {};\n\
@@ -9096,7 +9099,7 @@ return (async () => {\n\
       band.append(node);\n\
     };\n\
     for (const s of seq) {\n\
-      if (s.kind === 'same') { put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
+      if (s.kind === 'same') { if (opts.only) continue; put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
       const c = container(s, boxes.length, changed.length, ctx);\n\
       boxes.push(c);\n\
       put(c.el, frontDrawn(s));\n\
@@ -28407,7 +28410,8 @@ if (boot) {\n\
   // is left out, and the rest pair by their first cell, a repeated one in order.\n\
   // [{ key, kind: 'added' | 'removed' | 'changed', cells: [{ col, was, now }] }],\n\
   // in the new copy's order with the removed rows last. A changed row gives the\n\
-  // cells that differ, an added or removed one each cell it fills but the first.\n\
+  // cells that differ, and under `rest` ({ col, text }) the others it fills; an\n\
+  // added or removed one gives each cell it fills but the first.\n\
   function changes(was, now) {\n\
     const read = (text) => {\n\
       const [head = [], ...body] = cells(text);\n\
@@ -28428,6 +28432,7 @@ if (boot) {\n\
     return pairs.map(([x, y]) => ({\n\
       key: (y || x).r[0], kind: !x ? 'added' : !y ? 'removed' : 'changed',\n\
       cells: cols.map(col => ({ col, was: at(a, x, col), now: at(b, y, col) })).filter((c, i) => c.was !== c.now && (i || (x && y))),\n\
+      ...(x && y ? { rest: cols.slice(1).map(col => ({ col, text: at(b, y, col) })).filter(c => c.text && c.text === at(a, x, c.col)) } : {}),\n\
     })).filter(r => r.kind !== 'changed' || r.cells.length);\n\
   }\n\
 \n\

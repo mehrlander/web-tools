@@ -22216,6 +22216,75 @@ try {\n\
   window.Crosswalk = { PROGRAMS, RELATIONS, PARTS, leaf, mark, rows, coverLabel };\n\
 })();\n\
 ",
+  "lib/kits/csv-edits.js": " \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+(() => {\n\
+  if (window.CsvEdits) return;\n\
+  const esc = (s) => window.esc(String(s ?? ''));\n\
+  const first = (t) => String(t || '').split(/\\r?\\n/, 1)[0];\n\
+\n\
+\n\
+\n\
+  function rows(text, edits) {\n\
+    const head = first(text);\n\
+    return (edits || []).flatMap((e, edit) => {\n\
+      const own = first(e.from) === head, side = (t) => (own ? String(t || '') : head + '\\n' + String(t || ''));\n\
+      return window.Csv.changes(side(e.from), side(e.to)).map((r) => ({ ...r, edit }));\n\
+    });\n\
+  }\n\
+\n\
+  function words(text, e) {\n\
+    const n = { add: 0, del: 0 };\n\
+    for (const r of rows(text, [e])) {\n\
+      const key = { was: r.kind === 'added' ? '' : r.key, now: r.kind === 'removed' ? '' : r.key };\n\
+      for (const c of [key, ...r.cells]) { const w = window.WordCounts.count(c.was, c.now); n.add += w.added; n.del += w.removed; }\n\
+    }\n\
+    return n;\n\
+  }\n\
+\n\
+\n\
+ \n\
+  function draw(el, list, { reason = () => '', story = null } = {}) {\n\
+    const marked = (a, b) => window.WordCounts.html(a, b);\n\
+    const cell = (part, col, html) => '<div data-part=\"' + part + '\" class=\"mt-2\"><div class=\"font-mono text-xs text-base-content/60\">' + esc(col) + '</div>'\n\
+      + '<div class=\"text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + html + '</div></div>';\n\
+    const button = (act, icon, tip) => '<button type=\"button\" data-act=\"' + act + '\" aria-expanded=\"false\" aria-label=\"' + tip + '\"' + (act === 'rest' ? ' data-title-tip=\"' + tip + '\"' : '')\n\
+      + ' class=\"btn btn-ghost btn-sm btn-square cursor-pointer text-base-content/60 hover:text-primary aria-expanded:text-primary\"><i class=\"ph ' + icon + ' text-lg\"></i></button>';\n\
+    el.innerHTML = list.map((r, k) => {\n\
+      const opens = !k || list[k - 1].edit !== r.edit, why = opens ? String(reason(r.edit) || '').trim() : '';\n\
+      return '<section data-part=\"row\" data-kind=\"' + r.kind + '\" data-edit=\"' + (r.edit + 1) + '\" class=\"py-4 first:pt-1\">'\n\
+        + '<div class=\"flex min-h-8 items-start gap-2\"><h3 class=\"min-w-0 flex-1 py-1 font-mono text-sm font-semibold break-all\">' + marked(r.kind === 'added' ? '' : r.key, r.kind === 'removed' ? '' : r.key) + '</h3>'\n\
+        + (r.rest?.length ? button('rest', 'ph-table', 'The rest of this row') : '')\n\
+        + (opens && story ? button('story', 'ph-clock-counter-clockwise', 'Backstory') : '') + '</div>'\n\
+        + (why ? '<p data-part=\"reason\" class=\"border-l-2 border-base-300 pl-3 text-base leading-6 text-base-content/75\">' + esc(why) + '</p>' : '')\n\
+        + r.cells.map((c) => cell('cell', c.col, marked(c.was, c.now))).join('')\n\
+        + (r.rest?.length ? '<div data-part=\"rest\" hidden class=\"text-base-content/60\">' + r.rest.map((c) => cell('same', c.col, esc(c.text))).join('') + '</div>' : '') + '</section>';\n\
+    }).join('');\n\
+    for (const b of el.querySelectorAll('[data-act=rest]')) b.addEventListener('click', () => {\n\
+      const rest = b.closest('section').querySelector('[data-part=rest]');\n\
+      rest.hidden = !rest.hidden;\n\
+      b.setAttribute('aria-expanded', String(!rest.hidden));\n\
+    });\n\
+    for (const b of el.querySelectorAll('[data-act=story]')) story(b, Number(b.closest('section').dataset.edit) - 1);\n\
+    return el;\n\
+  }\n\
+\n\
+  window.CsvEdits = { rows, words, draw };\n\
+})();\n\
+",
   "lib/kits/data-payload.js": "\n\
 \n\
 \n\
@@ -53845,6 +53914,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -54147,6 +54218,38 @@ window.FabTraffic = {\n\
       + (from.length ? '<div class=\"flex items-center justify-between gap-3 text-xs text-base-content/60\">' + from.join('') + '</div>' : '') + '</div>';\n\
   }\n\
   let shut = null;\n\
+\n\
+\n\
+ \n\
+  function story(btn, c, i, { into = btn.parentElement } = {}) {\n\
+    let p = null, t = 0, off = () => {};\n\
+    btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');\n\
+    const close = () => { clearTimeout(t); off(); p?.remove(); p = null; btn.setAttribute('aria-expanded', 'false'); if (shut === close) shut = null; };\n\
+    const leave = (ev) => { if (ev.pointerType === 'mouse') { clearTimeout(t); t = setTimeout(close, 220); } };\n\
+    const show = async () => {\n\
+      clearTimeout(t);\n\
+      if (!window.PanelTip) await load('kits/panel-tip.js');\n\
+      if (p || !btn.isConnected) return;\n\
+      shut?.();\n\
+      p = document.createElement('div');\n\
+      p.dataset.editStory = String(i + 1);\n\
+      p.className = 'not-prose z-50 flex w-[22rem] max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-box border border-base-300 bg-base-100 p-3 font-sans text-sm font-normal whitespace-normal text-base-content shadow-lg';\n\
+      p.innerHTML = '<div class=\"flex flex-col gap-1 font-medium\">' + reasons(c, i) + '</div>' + backstory(c);\n\
+      p.addEventListener('pointerenter', () => clearTimeout(t));\n\
+      p.addEventListener('pointerleave', leave);\n\
+      p.addEventListener('click', (ev) => { ev.stopPropagation(); if (!ev.target.closest('a')) close(); });\n\
+      into.append(p);\n\
+      btn.setAttribute('aria-expanded', 'true');\n\
+      const held = window.PanelTip.hold(p, btn), way = window.PanelTip.wire(p, { onClose: close, stale: false, label: 'edit story', except: ['[data-act=story]'] });\n\
+      held.place();\n\
+      off = () => { held.detach(); way.detach(); off = () => {}; };\n\
+      shut = close;\n\
+    };\n\
+    btn.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') { clearTimeout(t); t = setTimeout(show, 120); } });\n\
+    btn.addEventListener('pointerleave', leave);\n\
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); p ? close() : show(); });\n\
+  }\n\
+\n\
   function togglePanel(sec, chip, c, i) {\n\
     const id = c.id + ':' + i, had = sec.querySelector('[data-held-edit-panel]');\n\
     shut?.();\n\
@@ -54280,7 +54383,7 @@ window.FabTraffic = {\n\
     return { count };\n\
   }\n\
 \n\
-  window.HeldEdits = { mark, unmark, on, setOn, draft: state, forget };\n\
+  window.HeldEdits = { mark, unmark, on, setOn, draft: state, forget, story };\n\
 })();\n\
 ",
   "lib/kits/idea-board-model.js": " \n\

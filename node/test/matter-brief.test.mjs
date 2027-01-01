@@ -183,3 +183,24 @@ test('a CSV file reads as the cells its edits change, each word as written', asy
       [['changed', 'old', ['text', 'Run it <del>now.</del> <ins>later.</ins>']]]);
   } finally { [window.GH, window.gh, window.CallAnswer] = was; }
 });
+
+test('each edit of a document has its backstory at its own change, and one to the front matter above', async () => {
+  const was = [window.HeldEdits, window.GuideRender], told = [];
+  window.HeldEdits = { story: (b, c, i) => told.push([i, b.parentElement?.closest('li,p,h2')?.id || '']) };
+  window.GuideRender = { ...(window.GuideRender || {}), render: (md) => ({ html: '<p>' + md + '</p>' }) };
+  try {
+    await view(A.id, [M(A.id, [{ id: SHARED.id }])], {}, async (btn, d) => {
+      const el = window.document.createElement('div');
+      el.innerHTML = '<div id="front"><h2 id="f">name: new</h2></div><div id="body">'
+        + '<ul><li id="a" data-md-redline="changed" data-md-redline-mark="bar">One <del>old</del><ins>new</ins> word<ul><li id="b">Two <ins>more</ins> words</li><li id="c">Same</li></ul></li></ul>'
+        + '<div data-md-redline="added" data-md-redline-mark="band"><p id="p">Added first.</p><p id="q">Added second.</p></div></div>';
+      const [front, body] = el.children, edits = [['name: old', 'name: new'], ['One old word', 'One new word'], ['Two words', 'Two more words'], ['', 'Added first.'], ['', 'Added second.']]
+        .map(([from, to], k) => ({ edit: k + 1, from, to }));
+      await d.markStories(body, { edits, r: { edits } }, [...body.querySelectorAll('[data-md-redline-mark]')], front);
+      assert.deepEqual(['f', 'a', 'b', 'p', 'q'].map((id) => el.querySelector('#' + id + ' > [data-act=story]')?.getAttribute('aria-label')),
+        [1, 2, 3, 4, 5].map((n) => 'Backstory of edit ' + n));
+      assert.deepEqual(told.map((x) => x[0]), [0, 1, 2, 3, 4]);
+      return true;
+    });
+  } finally { [window.HeldEdits, window.GuideRender] = was; }
+});
