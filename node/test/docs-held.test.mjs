@@ -43,7 +43,7 @@ const MATTERS = [
     status: 'open', created: '2026-12-15T00:00:00Z', updated: '2026-12-15T00:00:00Z',
     releases: [{ id: 'c4' }], sessions: ['abcd1234'] },
 ];
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/kits/matters.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/kits/matters.js', 'lib/kits/call-answer.js', 'lib/kits/word-counts.js', 'lib/alpineComponents/docs-held.js']);
 window.CallAnswer.releaseCall = async (c) => {
   released.push(c.id);
   if (c.id === 'c7') throw new Error('the file moved');

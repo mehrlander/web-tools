@@ -35,7 +35,7 @@ window.DocAuthors = { resolve: (_index, repo, path) => {
 window.GH = fakeGH({ files: { 'me/store:.web-tools.json': {}, 'me/store:state/docs.json': INDEX, 'mehrlander/web-tools:docs/docs.csv': CSV } }).GH;
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'https://github.com/' + r + '/blob/' + ref + '/' + p } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
-  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/csv.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/csv.js', 'lib/kits/call-answer.js', 'lib/kits/word-counts.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
