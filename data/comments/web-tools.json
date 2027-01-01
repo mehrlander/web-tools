@@ -65527,6 +65527,11 @@
 ],[],[]],
 
 ["comment",[
+"The launcher and the signed-out Inquiries view share the controls and",
+"validation. Each instance owns its draft."
+],[],[]],
+
+["comment",[
 "THE PASTE CARD, which is where the token actually arrives.",
 "A FIELD RATHER THAN A CLIPBOARD READ, and the reason is the",
 "platform. navigator.clipboard.read() on iOS raises a system",
@@ -138172,7 +138177,9 @@
 
 ["comment","one kept as data",[],[]],
 
-["comment","The record's own page has its own suite (inquiry-page.test.mjs); here it shows what it was handed.",[],[]]
+["comment","The record's own page has its own suite (inquiry-page.test.mjs); here it shows what it was handed.",[],[]],
+
+["comment","The app refreshes the current view on this event.",[],[]]
 ]],
 ["node/test/inquiry-brief-reads.test.mjs",[
 ["header",[

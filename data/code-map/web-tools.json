@@ -1496,17 +1496,17 @@
    "path": "lib/alpineComponents/inquiries.js",
    "layer": "component",
    "family": "alpineComponents/inquiries",
-   "lines": 1175,
-   "bytes": 84075,
+   "lines": 1187,
+   "bytes": 84963,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 55454,
-     "gz": 15243
+     "raw": 56400,
+     "gz": 15502
     },
     "lib": {
-     "raw": 55454,
-     "gz": 15243
+     "raw": 56400,
+     "gz": 15502
     }
    }
   },
@@ -4782,18 +4782,18 @@
   {
    "path": "lib/kits/fab-token.js",
    "layer": "kit",
-   "family": "alpineComponents/fab",
-   "lines": 279,
-   "bytes": 15602,
-   "tests": 0,
+   "family": "shared:app",
+   "lines": 296,
+   "bytes": 16030,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 8260,
-     "gz": 2636
+     "raw": 8627,
+     "gz": 2883
     },
     "lib": {
-     "raw": 8260,
-     "gz": 2636
+     "raw": 8627,
+     "gz": 2883
     }
    }
   },
@@ -11134,7 +11134,6 @@
     "lib/kits/fab-stage.js",
     "lib/kits/fab-take.js",
     "lib/kits/fab-text.js",
-    "lib/kits/fab-token.js",
     "lib/kits/fab-traffic.js",
     "lib/kits/fab-tuck.js",
     "lib/kits/headlines.js",
@@ -12566,6 +12565,7 @@
     "lib/kits/crawl-runs.js",
     "lib/kits/dated-store.js",
     "lib/kits/diagram.js",
+    "lib/kits/fab-token.js",
     "lib/kits/findings.js",
     "lib/kits/github-links.js",
     "lib/kits/held-edits.js",
@@ -14454,6 +14454,11 @@
   {
    "from": "lib/alpineComponents/inquiries.js",
    "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/inquiries.js",
+   "to": "lib/kits/fab-token.js",
    "kind": "loads"
   },
   {
@@ -16854,6 +16859,11 @@
   {
    "from": "lib/kits/fab-text.js",
    "to": "lib/kits/text-collection.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/fab-token.js",
+   "to": "lib/kits/io.js",
    "kind": "loads"
   },
   {
