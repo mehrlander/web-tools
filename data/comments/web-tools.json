@@ -27294,8 +27294,6 @@
 "runs cut to their ends."
 ],[],[]],
 
-["comment","The same with nothing cut, for a text read whole.",[],[]],
-
 ["comment","The kits the view reads through, where the host has not loaded them.",[],[]],
 
 ["comment","Where a related thing stands, as its row draws it.",[],[]],
@@ -27459,12 +27457,25 @@
 ],[],[]],
 
 ["comment",[
-"Each cell the edits change, read as a short document under its row's key",
-"and its column's name, an added row all marked as added. A cell is drawn as plain words, since it can hold",
-"a placeholder such as <report.md> that Markdown would take for a tag."
-],[],["report.md"]],
+"The cells a CSV's edits change (kits/csv-edits.js). Each edit's reason is",
+"printed where there are several; one edit's is the head's."
+],[],[]],
 
 ["comment","Main has moved past the edits: their own rows under main's headings.",[],[]],
+
+["comment",[
+"What kits/held-edits.js's backstory reads of a document: its hold, less",
+"the proposition, whose page this is."
+],[],[]],
+
+["comment",[
+"A backstory button ahead of the first change each edit makes. An edit's",
+"change is the first changed block whose text, on the side the block",
+"shows, lies in the edit's or holds it. An edit with no such block is the",
+"front matter's, drawn above the document."
+],[],[]],
+
+["comment","A block's own words, less those of the blocks inside it.",[],[]],
 
 ["comment","The edits already decided, and the count this proposition does not cover.",[],[]],
 
@@ -37866,6 +37877,8 @@
 "lighter one under the mouse, while the rest dims."
 ],[],[]],
 
+["comment","A CSV's edit reads from its own rows wherever the file stands.",[],[]],
+
 ["comment",[
 "In the Calls view (viewsHosted) the row stands open with",
 "Release alone, so a held edit is approved where it is read;",
@@ -38589,6 +38602,8 @@
 "contents when it finishes, so the slot never holds two."
 ],[],[]],
 
+["comment","A CSV draws the cells each row changes, and no other row.",[],[]],
+
 ["comment","The address a copied change carries (md-diff's envelope).",[],[]],
 
 ["comment",[
@@ -38632,6 +38647,11 @@
 ["comment",[
 "A mouse opens the tip by hovering; leaving the mark, or the",
 "tip after crossing to it, closes it."
+],[],[]],
+
+["comment",[
+"The edit's reason and backstory, as the proposition's page and",
+"the document's own page show them (kits/held-edits.js)."
 ],[],[]],
 
 ["comment","A drawing starts with an empty container: what was typed comes back.",[],[]],
@@ -38684,7 +38704,8 @@
 "A CSV IS READ A ROW AT A TIME (owner, 2026-11-12): it has no blank",
 "line, so md-diff took the whole file for one block and an edit to one",
 "cell put its container round every row. Each row is a block instead,",
-"so the container is the edited row."
+"so the container is the edited row.",
+"A closed call is drawn from its passages, which hold no headings."
 ],[],[]],
 
 ["comment",[
@@ -40479,6 +40500,8 @@
 "`view` opens the card for call `callId` on that view of its form (the",
 "Critic badge); every other card opens as it would."
 ],[],[]],
+
+["comment","A held document is headed by its proposition, as on that page.",[],[]],
 
 ["comment",[
 "A column as tall as the slide, so a short card's footer still",
@@ -49955,6 +49978,35 @@
 "table; a list with a field of its own in the crosswalk is found by that."
 ],[],[]]
 ]],
+["lib/kits/csv-edits.js",[
+["header",[
+"kits/csv-edits.js — the held edits of a CSV file, read as the cells they",
+"change (window.CsvEdits). pages/matter.html and the full-screen document in",
+"Props both draw a CSV with it.",
+"",
+"  CsvEdits.rows(text, edits) -> [{ edit, key, kind, cells, rest }]: each row",
+"                                an edit changes, as kits/csv.js's changes()",
+"                                gives it, with the edit's index. `text` is a",
+"                                copy of the file, read for its headings",
+"  CsvEdits.words(text, edit) -> { add, del }, counted over those cells",
+"  CsvEdits.draw(el, rows, { reason, story })",
+"                                draws them. `reason(i)` is a line printed",
+"                                under the first row of edit i; `story(button,",
+"                                i)` wires the backstory button beside it",
+"",
+"Depends on kits/csv.js and kits/word-counts.js, which the host loads."
+],[],[]],
+
+["comment",[
+"An edit holds rows without their headings, unless it reaches the file's",
+"first line, where each side brings its own."
+],[],[]],
+
+["comment",[
+"A cell is drawn as plain words, since it can hold a placeholder such as",
+"<report.md> that Markdown would take for a tag."
+],[],["report.md"]]
+]],
 ["lib/kits/csv.js",[
 ["header",[
 "CSV, small and shared.",
@@ -49992,7 +50044,8 @@
 "is left out, and the rest pair by their first cell, a repeated one in order.",
 "[{ key, kind: 'added' | 'removed' | 'changed', cells: [{ col, was, now }] }],",
 "in the new copy's order with the removed rows last. A changed row gives the",
-"cells that differ, an added or removed one each cell it fills but the first."
+"cells that differ, and under `rest` ({ col, text }) the others it fills; an",
+"added or removed one gives each cell it fills but the first."
 ],[],[]],
 
 ["comment",[
@@ -67378,6 +67431,8 @@
 "  HeldEdits.on() / setOn(on)      -> the reader's switch, per browser",
 "  HeldEdits.draft(call)           -> { decisions, notes, note, comment }, the",
 "                                     chips' decisions as kept in this browser",
+"  HeldEdits.story(button, call, i, { into })  wires a button to a panel of edit",
+"                                     i's reason and backstory, without the note",
 "  HeldEdits.forget(call)          -> drops that draft, once its answer is recorded",
 "",
 "Recording goes through CallAnswer.releaseCall with the chips' decisions, so the",
@@ -67493,6 +67548,11 @@
 ],[],[]],
 
 ["comment","closes the panel that is open",[],[]],
+
+["comment",[
+"The reasons and the backstory alone, from a button a host places on edit i",
+"of `c`: open while a mouse is on it, or by a tap; a click closes it."
+],[],[]],
 
 ["comment",[
 "Held at the pill through a scroll, since a phone's keyboard scrolls and",
@@ -73395,6 +73455,11 @@
 ],[],[]],
 
 ["comment",[
+"`marked(chg)` is a host's own drawing of a change, in place of the",
+"marked reading or a removed block's one reading."
+],[],[]],
+
+["comment",[
 "One stop per flick. Three readings on one axis puts the marked one",
 "in the middle, which is where a reader is usually going, and",
 "momentum carried straight past it to `new`. The property alone",
@@ -73509,6 +73574,7 @@
 ["comment","A host drawn again drops the listeners of the drawing before it.",[],[]],
 
 ["comment",[
+"`only` leaves the unchanged blocks out.",
 "`group` draws each group (groups(), above) as one container rather than",
 "each changed block: a new section is one change, not one per paragraph."
 ],[],[]],
@@ -99785,6 +99851,11 @@
 ],[],[]],
 
 ["comment",[
+"The two texts as one line of HTML: removed words struck, added ones marked.",
+"`cut` shortens a long unchanged run to its ends."
+],[],[]],
+
+["comment",[
 "The kind of work an edit to existing text is, by its size: a cut, a tweak",
 "or a rebuild; null for a new document or mostly added text. As",
 "skills/documentation/propositions.py tool() reads it."
@@ -125276,6 +125347,9 @@
 "Other rules belong to their own tests; this fixture exercises the actual",
 "full hook and census script with those npm commands as no-ops."
 ],[],[]]
+]],
+["node/test/csv-edits.test.mjs",[
+["header","kits/csv-edits.js: a CSV's held edits read as the cells they change.",[],[]]
 ]],
 ["node/test/csv-one-owner.test.mjs",[
 ["header",[

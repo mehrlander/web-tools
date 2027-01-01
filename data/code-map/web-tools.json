@@ -2318,17 +2318,17 @@
    "path": "lib/alpineComponents/matter-brief.js",
    "layer": "component",
    "family": "alpineComponents/matter-brief",
-   "lines": 917,
-   "bytes": 65929,
+   "lines": 951,
+   "bytes": 68305,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 58915,
-     "gz": 16727
+     "raw": 61076,
+     "gz": 17286
     },
     "lib": {
-     "raw": 58915,
-     "gz": 16727
+     "raw": 61076,
+     "gz": 17286
     }
    },
    "reads": [
@@ -2964,17 +2964,17 @@
    "path": "lib/alpineComponents/user-call-form.js",
    "layer": "component",
    "family": "alpineComponents/user-call-form",
-   "lines": 2979,
-   "bytes": 216415,
+   "lines": 3014,
+   "bytes": 219159,
    "tests": 18,
    "bundle": {
     "app": {
-     "raw": 169350,
-     "gz": 41530
+     "raw": 171820,
+     "gz": 42116
     },
     "lib": {
-     "raw": 169350,
-     "gz": 41530
+     "raw": 171820,
+     "gz": 42116
     }
    },
    "reads": [
@@ -3010,17 +3010,17 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2098,
-   "bytes": 151597,
+   "lines": 2101,
+   "bytes": 151948,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 121938,
-     "gz": 29987
+     "raw": 122223,
+     "gz": 30055
     },
     "lib": {
-     "raw": 121938,
-     "gz": 29987
+     "raw": 122223,
+     "gz": 30055
     }
    },
    "reads": [
@@ -3700,20 +3700,34 @@
    }
   },
   {
+   "path": "lib/kits/csv-edits.js",
+   "layer": "kit",
+   "family": "kits/csv-*",
+   "lines": 68,
+   "bytes": 4380,
+   "tests": 1,
+   "bundle": {
+    "lib": {
+     "raw": 3489,
+     "gz": 1407
+    }
+   }
+  },
+  {
    "path": "lib/kits/csv.js",
    "layer": "kit",
-   "family": "shared:both",
-   "lines": 115,
-   "bytes": 5779,
-   "tests": 107,
+   "family": "kits/csv-*",
+   "lines": 117,
+   "bytes": 5987,
+   "tests": 108,
    "bundle": {
     "app": {
-     "raw": 3920,
-     "gz": 1437
+     "raw": 4069,
+     "gz": 1484
     },
     "lib": {
-     "raw": 3920,
-     "gz": 1437
+     "raw": 4069,
+     "gz": 1484
     }
    }
   },
@@ -5088,17 +5102,17 @@
    "path": "lib/kits/held-edits.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 476,
-   "bytes": 30365,
+   "lines": 510,
+   "bytes": 32654,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 23515,
-     "gz": 7496
+     "raw": 25594,
+     "gz": 7948
     },
     "lib": {
-     "raw": 23515,
-     "gz": 7496
+     "raw": 25594,
+     "gz": 7948
     }
    }
   },
@@ -5603,17 +5617,17 @@
    "path": "lib/kits/md-diff.js",
    "layer": "kit",
    "family": "kits/md-*",
-   "lines": 2240,
-   "bytes": 123286,
+   "lines": 2243,
+   "bytes": 123579,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 67792,
-     "gz": 18787
+     "raw": 67913,
+     "gz": 18832
     },
     "lib": {
-     "raw": 67792,
-     "gz": 18787
+     "raw": 67913,
+     "gz": 18832
     }
    }
   },
@@ -8046,17 +8060,17 @@
    "path": "lib/kits/word-counts.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 93,
-   "bytes": 4641,
-   "tests": 10,
+   "lines": 103,
+   "bytes": 5350,
+   "tests": 11,
    "bundle": {
     "app": {
-     "raw": 3254,
-     "gz": 1301
+     "raw": 3865,
+     "gz": 1519
     },
     "lib": {
-     "raw": 3254,
-     "gz": 1301
+     "raw": 3865,
+     "gz": 1519
     }
    }
   },
@@ -8293,7 +8307,7 @@
    "family": "loader",
    "lines": 463,
    "bytes": 23027,
-   "tests": 157,
+   "tests": 158,
    "bundle": {
     "app": {
      "raw": 14426,
@@ -12162,6 +12176,17 @@
    "head": ""
   },
   {
+   "key": "kits/csv-*",
+   "title": "csv-*",
+   "kind": "stem",
+   "layer": "kit",
+   "files": [
+    "lib/kits/csv-edits.js",
+    "lib/kits/csv.js"
+   ],
+   "head": ""
+  },
+  {
    "key": "kits/data-*",
    "title": "data-*",
    "kind": "stem",
@@ -12596,7 +12621,6 @@
    "files": [
     "lib/kits/annotate.js",
     "lib/kits/closing-state.js",
-    "lib/kits/csv.js",
     "lib/kits/drag-splitter.js",
     "lib/kits/errands.js",
     "lib/kits/estate-search.js",
@@ -15133,17 +15157,17 @@
   },
   {
    "from": "lib/alpineComponents/matter-brief.js",
-   "to": "lib/kits/csv.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/matter-brief.js",
    "to": "lib/kits/doc-releases.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/matter-brief.js",
    "to": "lib/kits/guide-render.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/matter-brief.js",
+   "to": "lib/kits/held-edits.js",
    "kind": "loads"
   },
   {
@@ -15774,6 +15798,11 @@
   {
    "from": "lib/alpineComponents/user-call-form.js",
    "to": "lib/kits/guide-render.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/user-call-form.js",
+   "to": "lib/kits/held-edits.js",
    "kind": "loads"
   },
   {
