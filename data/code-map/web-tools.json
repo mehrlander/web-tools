@@ -1150,17 +1150,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 2807,
-   "bytes": 166151,
+   "lines": 2811,
+   "bytes": 166290,
    "tests": 77,
    "bundle": {
     "app": {
-     "raw": 106074,
-     "gz": 27774
+     "raw": 106225,
+     "gz": 27836
     },
     "lib": {
-     "raw": 106074,
-     "gz": 27774
+     "raw": 106225,
+     "gz": 27836
     }
    },
    "hears": [
@@ -4783,17 +4783,17 @@
    "path": "lib/kits/fab-token.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 268,
-   "bytes": 15081,
+   "lines": 279,
+   "bytes": 15602,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 7488,
-     "gz": 2429
+     "raw": 8260,
+     "gz": 2636
     },
     "lib": {
-     "raw": 7488,
-     "gz": 2429
+     "raw": 8260,
+     "gz": 2636
     }
    }
   },

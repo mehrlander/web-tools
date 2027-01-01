@@ -65542,7 +65542,7 @@
 "Shortcuts runs, swipe back. Asking for a second long press at",
 "that point is asking the reader to remember what the first one",
 "was for, which is the cost \"a probe carries its own instructions\"",
-"exists to remove. So a Get token tap arms _awaitingToken, and the",
+"exists to remove. Leaving for Shortcuts arms _awaitingToken, and the",
 "next time this document becomes visible with the token still",
 "missing, the card is already up.",
 "",
@@ -65558,12 +65558,6 @@
 "ABOVE THE LAUNCHER in the stack, since it is raised BY the",
 "launcher and covering it with the thing that opened it is the",
 "dead end the annotate card was corrected for."
-],[],[]],
-
-["comment",[
-"GET TOKEN, the other half of the loop: it leaves for",
-"Shortcuts, which puts a token on the clipboard, and the",
-"card raises itself again on the way back."
 ],[],[]],
 
 ["comment",[

@@ -87,7 +87,7 @@ lib/kits/fab-search.js,FabSearch,"the floor panel's Files tab, a search over the
 lib/kits/fab-stage.js,FabStage,"the floor panel's Stage tab, the staged set (window.FabStage).",579,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-take.js,FabTake,taking a page away (window.FabTake).,615,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-text.js,FabText,"the sidebar's Text tab, what a page or a passage says (window.FabText).",805,no,no,1,lib/alpineComponents/fab.js,yes
-lib/kits/fab-token.js,FabToken,"the card that takes a GitHub token, and the way to Shortcuts for one (window.FabToken).",268,no,no,1,lib/alpineComponents/fab.js,no
+lib/kits/fab-token.js,FabToken,"the card that takes a GitHub token, and the way to Shortcuts for one (window.FabToken).",279,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/fab-traffic.js,FabTraffic,"the sidebar's Traffic tab, what a page load and its calls cost (window.FabTraffic).",449,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-tuck.js,FabTuck,the launcher out of the way of what is on screen (window.FabTuck).,130,no,no,1,lib/alpineComponents/fab.js,no
 lib/kits/figure-lanes.js,FigureLanes,"a declared diagram drawn as HTML lanes rather than an SVG flow: boxes in lanes by what starts each job, facet chips in place of text lines, conditions as…",698,no,no,2,lib/alpineComponents/diagram-map.js;lib/alpineComponents/map.js,yes
