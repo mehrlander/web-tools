@@ -48006,6 +48006,12 @@
 ],[],[]],
 
 ["comment",[
+"Both sides with each run of whitespace as one space, since a pattern made of",
+"a long passage is past the browser's limit for one. `at` is where each",
+"character of the squeezed text stands in the text."
+],[],[]],
+
+["comment",[
 "The longer side is asked first, because an insertion's `to` contains its",
 "`from` (the neighbour it hangs on) and a removal's `from` contains its `to`."
 ],[],[]],
