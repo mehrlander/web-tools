@@ -4784,16 +4784,16 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 296,
-   "bytes": 16030,
+   "bytes": 16024,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 8627,
-     "gz": 2883
+     "raw": 8621,
+     "gz": 2882
     },
     "lib": {
-     "raw": 8627,
-     "gz": 2883
+     "raw": 8621,
+     "gz": 2882
     }
    }
   },
