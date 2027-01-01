@@ -90,12 +90,14 @@ test('the background branch\'s workthreads list, where there is one, is what the
   const R = window.InquiryRecords, readAll0 = R.readAll, GH0 = window.GH;
   try {
     let read = 0;
+    const ago = (days) => new Date(Date.now() - days * 864e5).toISOString();
     d._savedToken = () => 'token';
     R.readAll = async () => { read++; return { dir: 'inquiries', records: RECORDS }; };
     const list = 'mehrlander/web-tools-private@background:' + R.WORKTHREADS;
     const gh = fakeGH({ files: { 'docs/*.csv': '', 'pages/pages.csv': '', [list]: { generated_at: '2026-12-16T00:00:00Z', workthreads: [
-      { id: 'w1', title: 'Quieter thread', state: 'active', last_activity: '2026-12-14T00:00:00Z' },
-      { id: 'w2', title: 'Latest thread', state: 'waiting', last_activity: '2026-12-15T00:00:00Z' },
+      { id: 'w1', title: 'Quieter thread', state: 'active', last_activity: ago(2) },
+      { id: 'w2', title: 'Latest thread', state: 'waiting', last_activity: ago(1) },
+      { id: 'w3', title: 'Landed thread', state: 'landed', last_activity: ago(5) },
     ] } } });
     window.GH = gh.GH;
     d.openFloor('threads'); await tick(3);
@@ -103,6 +105,11 @@ test('the background branch\'s workthreads list, where there is one, is what the
     await until(() => page.querySelectorAll('[data-fab-thread]').length, 'the threads');
     assert.deepEqual([...page.querySelectorAll('[data-fab-thread-link]')].map(e => e.textContent), ['Latest thread', 'Quieter thread']);
     assert.match(page.querySelector('[data-fab-threads-head]').textContent, /2 workthreads/);
+    const done = page.querySelector('[data-fab-threads-done]');
+    assert.equal(done.textContent, '1 finished');
+    done.click(); await tick(2);
+    assert.deepEqual([...page.querySelectorAll('[data-fab-thread-link]')].map(e => e.textContent), ['Landed thread'], 'the finished ones, on a tap');
+    assert.equal(done.textContent, '2 open');
     assert.deepEqual(gh.reads.filter(r => r.includes('@background:')), [list]);
     assert.equal(read, 0, 'the inquiry records are not read');
   } finally { R.readAll = readAll0; window.GH = GH0; host.remove(); await tick(2); }

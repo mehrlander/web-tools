@@ -125,7 +125,10 @@ test('workthreads() reads sessions/workthreads/current.json as Threads rows, new
     { id: 'wt-c' },
     { id: 'wt-d', title: 'Sessions only', last_activity: '2026-11-01T00:00:00Z', sessions: ['bbbb2222', 'aaaa1111'] },
   ] };
-  const rows = R.workthreads(doc);
+  const rows = R.workthreads(doc, Date.parse('2026-12-16T12:00:00Z'));
+  assert.deepEqual(rows.map((r) => r.finished), [false, true, true], 'idle for 14 days is finished');
+  const landed = (at) => R.workthreads({ workthreads: [{ id: 'l', title: 'L', state: 'landed', last_activity: at }] }, Date.parse('2026-12-16T12:00:00Z'))[0].finished;
+  assert.deepEqual([landed('2026-12-14T00:00:00Z'), landed('2026-12-13T12:00:00Z')], [false, true], 'landed is finished after 3 days');
   assert.deepEqual(rows.map((r) => r.id), ['wt-b', 'wt-a', 'wt-d'], 'a row without a title is left out');
   assert.equal(rows[2].href, 'pages/session.html#id=bbbb2222', 'no record or pull request: the latest session');
   assert.deepEqual(rows[2].sessions, ['bbbb2222', 'aaaa1111']);
