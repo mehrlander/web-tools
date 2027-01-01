@@ -2378,17 +2378,17 @@
    "path": "lib/alpineComponents/personas.js",
    "layer": "component",
    "family": "alpineComponents/personas",
-   "lines": 393,
-   "bytes": 33312,
+   "lines": 467,
+   "bytes": 38955,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 25125,
-     "gz": 6823
+     "raw": 30405,
+     "gz": 8031
     },
     "lib": {
-     "raw": 25125,
-     "gz": 6823
+     "raw": 30405,
+     "gz": 8031
     }
    }
   },

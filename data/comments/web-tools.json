@@ -27832,13 +27832,16 @@
 "method it borrows. A cabinet member has a folder of its own in web-tools-private,",
 "personas/<name>/, and shows a tab for each file there and one for its resources. A",
 "program's session shows its charter, what it reloads and its memory. Any other row",
-"shows its one document.",
+"shows its one document. A group's header folds its rows to a line of names, and a",
+"sideways swipe over the list folds or opens every group.",
 "",
 "The records are read in kits/personas.js (window.Personas). The shell owns the",
 "address (personaItem, personaGroup, personaName, personaTab and goPersona in app/index.html): a",
 "page or a page's tab opened is a history entry, and a pick in the list replaces the",
 "entry it stands on. personaPage draws one of them, as a card and as the page."
 ],[],[]],
+
+["comment","the groups folded to a row of names, by key",[],[]],
 
 ["comment","The shell steps along these (its `peers`).",[],[]],
 
@@ -27857,6 +27860,19 @@
 "A person appears once in All. Subagents also finds each cabinet",
 "member whose profile carries an agent definition."
 ],[],[]],
+
+["comment","The header tapped stays where it is, whatever opens or folds around it.",[],[]],
+
+["comment","A fold draws its rows anew, so the pick is marked on them again.",[],[]],
+
+["comment","A mouse wheel scrolls a row of names sideways where the list has no scroll to take it.",[],[]],
+
+["comment",[
+"A swipe over the list folds every group, leftward, or opens every one. A row of",
+"names keeps its own scroll, and gives up only a rightward drag from its start."
+],[],[]],
+
+["comment","The first 8 px settle the axis, so a scroll that starts a little aslant stays one.",[],[]],
 
 ["comment",[
 "The persona page's neighbors: the list's rows, or every one where the group the",
@@ -145157,7 +145173,9 @@
 "for each file its folder holds, and a file that cannot be read is named."
 ],[],[]],
 
-["comment","No strip: the kit then draws the picked card alone, which jsdom can lay out.",[],[]]
+["comment","No strip: the kit then draws the picked card alone, which jsdom can lay out.",[],[]],
+
+["comment","The cards are rebuilt a tick after the rows, and their counter says when.",[],[]]
 ]],
 ["node/test/picture-scripts.test.mjs",[
 ["header",[
