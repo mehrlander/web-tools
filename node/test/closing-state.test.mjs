@@ -182,3 +182,19 @@ test('take this reads with and without its selector, and as a linked lead', () =
   for (const g of ['⌨️', '⌨']) assert.deepEqual(CS.marks(g + ' **Take this:** the script.'), ['take'], g);
   assert.deepEqual(CS.marks('Done.\n\n[⌨️ **Take this:**](https://example.com/#gz=x) the script.'), ['take']);
 });
+
+test('a reply that ends on action items is in the state of the first', () => {
+  const list = (items) => 'The answer.\n\n`1/1 12:26pm` caption\n\n**Action items:**\n' + items.map((x) => '- ' + x).join('\n');
+  const md = list(['🟢 **Opening rule:** do you approve it?', '🟡 **Standards tab:** Hand is drafting it.']);
+  assert.deepEqual(CS.marks(md), ['ready']);
+  assert.deepEqual(CS.closings(md).map(({ key, text }) => [key, text]), [['ready', '**Opening rule:** do you approve it?']]);
+  assert.equal(md.slice(CS.closings(md)[0].index, CS.closings(md)[0].index + 2), '🟢');
+  // The topic may be a link, with the glyph inside it or before it.
+  for (const look of ['👁️‍🗨️ [**Rates tab:**](https://x/y) does it read right?', '[👁️‍🗨️ **Rates tab:**](https://x/y) does it read right?'])
+    assert.deepEqual(CS.closings(list([look])).map(({ key, text }) => [key, text]), [['look', '**Rates tab:** does it read right?']]);
+  // An idle recap from before kept its closing line, which stays its state.
+  assert.deepEqual(CS.marks(md + '\n\n🟡 **Pending:** the checks.'), ['pending']);
+  // A mock-up in a quote, or a list with no glyphs, declares nothing.
+  assert.deepEqual(CS.marks(md.replace(/^(?=\*\*|- )/gm, '> ')), []);
+  assert.deepEqual(CS.marks(list(['Call them.'])), []);
+});
