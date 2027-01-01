@@ -50965,29 +50965,16 @@ window.ProgramPlots = {\n\
                     <p x-show=\"briefOf(p).state === 'error'\" class=\"mb-3 text-sm text-error\" data-program-brief-error x-text=\"'The brief could not be read: ' + briefOf(p).err\"></p>\n\
 \n\
 \n\
-\n\
-                    <div x-show=\"briefOf(p).brief\" class=\"flex flex-wrap items-start gap-x-4 gap-y-2 mb-3\" data-program-brief-lead>\n\
-                      <p x-show=\"!briefShown(p) && briefOf(p).brief?.mission\" class=\"grow basis-[18rem] min-w-0 text-lg leading-7 font-medium\"\n\
-                         data-program-mission x-text=\"briefOf(p).brief?.mission\"></p>\n\
-                      <div class=\"ml-auto shrink-0 flex items-center gap-1\">\n\
-                        <button type=\"button\" x-show=\"briefShown(p)\" @click=\"copyBrief(p)\" data-program-brief-copy\n\
-                                class=\"flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary px-2 py-1 rounded-lg hover:bg-base-200 transition-colors cursor-pointer\">\n\
-                          <i class=\"ph text-base\" :class=\"copied === 'brief' ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"copied === 'brief' ? 'Copied' : 'Copy as Markdown'\"></span></button>\n\
-                        <div class=\"inline-flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"group\" aria-label=\"Show\" data-program-brief-switch>\n\
-                          <template x-for=\"m in [{ k: false, n: 'Tiles', i: 'ph-squares-four' }, { k: true, n: 'Brief', i: 'ph-article' }]\" :key=\"m.n\">\n\
-                            <button type=\"button\" @click=\"briefOn = m.k\" :aria-pressed=\"String(briefOn === m.k)\" :data-brief-mode=\"m.n\"\n\
-                                    class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors cursor-pointer\"\n\
-                                    :class=\"briefOn === m.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                              <i class=\"ph text-base\" :class=\"m.i\"></i><span x-text=\"m.n\"></span></button>\n\
-                          </template>\n\
-                        </div>\n\
-                      </div>\n\
+                    <div x-show=\"briefShown(p)\" class=\"flex justify-end mb-3\" data-program-brief-lead>\n\
+                      <button type=\"button\" @click=\"copyBrief(p)\" data-program-brief-copy\n\
+                              class=\"flex items-center gap-1.5 text-sm text-base-content/60 hover:text-primary px-2 py-1 rounded-lg hover:bg-base-200 transition-colors cursor-pointer\">\n\
+                        <i class=\"ph text-base\" :class=\"copied === 'brief' ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"copied === 'brief' ? 'Copied' : 'Copy as Markdown'\"></span></button>\n\
                     </div>\n\
                     <template x-if=\"briefShown(p)\">\n\
                       <div class=\"@container flex flex-col gap-10 pb-4\" data-pattern=\"fields\" data-program-brief>\n\
                         <div x-show=\"briefOf(p).brief.mission\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
                           <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Mission</div>\n\
-                          <p class=\"text-2xl leading-9 font-medium\" x-text=\"briefOf(p).brief.mission\"></p>\n\
+                          <p class=\"text-2xl leading-9 font-medium\" data-program-mission x-text=\"briefOf(p).brief.mission\"></p>\n\
                         </div>\n\
                         <div x-show=\"briefPlotsOf(p).length\" class=\"grid gap-x-8 gap-y-3 @3xl:grid-cols-[7rem_1fr]\">\n\
                           <div class=\"text-sm uppercase tracking-widest text-base-content/40\">Plots</div>\n\
@@ -51053,8 +51040,7 @@ window.ProgramPlots = {\n\
       fileHover: '',\n\
  \n\
 \n\
-\n\
-\n\
+ \n\
 \n\
  \n\
       briefOf(p){ return this.briefs[p.key] || { state: p.path ? 'loading' : 'none', brief: null }; },\n\

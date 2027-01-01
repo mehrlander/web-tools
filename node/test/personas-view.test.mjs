@@ -71,6 +71,15 @@ test('a pill holds the list to one group, and an unknown group shows every one',
   app.setPersonaGroup('');
 });
 
+test('the shell steps along the group a persona is listed in, or every persona where it is in none shown', () => {
+  const peers = () => { const p = app.personaPeers(); return [[...p.list].map(r => r.name).join(), p.i]; };
+  app.personaName = 'hand'; app.personaGroup = 'cabinet';
+  assert.deepEqual(peers(), ['diderot,hand', 1]);
+  app.personaName = 'sagan';
+  assert.ok(peers()[0].split(',').length > 2 && peers()[1] >= 0);
+  app.personaName = ''; app.personaGroup = '';
+});
+
 const card = () => el.querySelector('[data-ls="body"]');
 test('a pick shows the persona under the list, and its card opens it as a page', async () => {
   await until(() => card()?.querySelector('[data-persona="diderot"]'), 'the first card');

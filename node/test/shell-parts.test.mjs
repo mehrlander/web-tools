@@ -273,6 +273,44 @@ test('the first touch over a view brings the swipe, and that same swipe steps to
   main.remove();
 });
 
+test('on an open program or persona a swipe or an arrow key steps to the one beside it, and keeps the tab', async () => {
+  const s = shell(here, { view: 'program', programName: 'b', programTab: 'memory' }), main = document.createElement('main');
+  Object.defineProperty(s, 'sidebarPrograms', { get: () => ['a', 'b', 'c'].map(name => ({ name, label: name.toUpperCase(), icon: 'ph-x' })) });
+  main.innerHTML = '<div data-pane="program"><p>text</p></div>';
+  document.body.append(main);
+  const pane = main.firstChild, hint = () => main.querySelector('[data-peer]');
+  const at = (x) => ({ touches: [{ clientX: x, clientY: 10 }], changedTouches: [{ clientX: x, clientY: 10 }], target: pane.firstChild, preventDefault() {} });
+  const still = () => until(() => !pane.style.transform && !s._pBusy, 'the pane to stand still');
+  await s.onSwipeStart(at(300)); s.onSwipeMove(at(280));
+  assert.equal(hint().textContent, 'C', 'the space the drag opens names the next one');
+  s.onSwipeMove(at(100)); s.onSwipeEnd(at(100));
+  assert.equal(hint(), null);
+  await until(() => s.programName === 'c', 'the next program');
+  assert.deepEqual([s.view, s.programTab], ['program', 'memory']);
+  await still();
+  // The last one has no next: the drag gives a little and comes back.
+  s.onSwipeStart(at(300)); s.onSwipeMove(at(280)); s.onSwipeMove(at(60));
+  assert.equal(hint(), null);
+  s.onSwipeEnd(at(60)); await still();
+  assert.equal(s.programName, 'c');
+
+  s.wirePeerKeys();
+  const key = (k, from = document.body, o = {}) => from.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  key('ArrowLeft');
+  assert.equal(s.programName, 'b');
+  const box = document.createElement('input'); main.append(box);
+  key('ArrowLeft', box); key('ArrowLeft', document.body, { altKey: true });
+  assert.equal(s.programName, 'b', 'a field and the browser keep their own');
+
+  const people = ['x', 'y'].map(name => ({ name, label: name, emoji: '📜' }));
+  Object.assign(s, { view: 'personas', personaName: 'x', personaPeers: () => ({ list: people, i: people.findIndex(p => p.name === s.personaName) }) });
+  key('ArrowRight');
+  assert.equal(s.personaName, 'y');
+  s.personaName = '';
+  assert.equal(s.stepPeer(-1), false, 'a list has no neighbor, so a swipe there steps along the header');
+  main.remove();
+});
+
 test('the first mark a framed page announces brings the file that draws it', async () => {
   const s = shell(here, { view: 'app', appView: { key: 'me/a:x.html', label: 'x', repo: 'me/a', path: 'x.html' } });
   window.__tossSubjectMark = { title: 'The page', icon: '' };

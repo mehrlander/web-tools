@@ -38504,13 +38504,15 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  });\n\
         window.ViewDeclarations?.declare?.('personas', { item: () => this.onScreen(), refresh: [{ label: 'Read the personas again', kind: 're-read', run: () => this.load('refresh') }] });\n\
+\n\
+        if (window.__app) window.__app.personaPeers = () => this.peers;\n\
  \n\
         this.$watch(() => this.hasToken() && !!this.config, (on) => { if (on && !this.groups.length) this.load(); });\n\
         if (this.config) this.load();\n\
 \n\
         this.$watch('group', () => this.$nextTick(() => swiper?.mount()));\n\
       },\n\
-      destroy() { window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
+      destroy() { if (window.__app) window.__app.personaPeers = null; window.ViewDeclarations?.forget('personas', 'Read the personas again'); },\n\
 \n\
       hasToken() { return !!window.__app?.hasToken?.(); },\n\
       get config() { return window.__app?.estateConfigs?.[window.Programs?.HOME] || null; },\n\
@@ -38538,6 +38540,12 @@ document.addEventListener('alpine:init', function() {\n\
         if (r.left < box.left || r.right > box.right) strip.scrollLeft += r.left - box.left - (box.width - r.width) / 2;\n\
       },\n\
       get rows() { return this.shown.flatMap(g => g.rows); },\n\
+ \n\
+ \n\
+      get peers() {\n\
+        const name = this.rowOf(this.name)?.name, list = this.rows.some(p => p.name === name) ? this.rows : this.all;\n\
+        return { list, i: list.findIndex(p => p.name === name) };\n\
+      },\n\
       setGroup(key) { window.__app?.setPersonaGroup?.(key); },\n\
       get item() { return this.rows.find(p => p.name === window.__app?.personaItem)?.name || this.rows[0]?.name || ''; },\n\
       get name() { return window.__app?.personaName || ''; },\n\
@@ -38610,6 +38618,13 @@ document.addEventListener('alpine:init', function() {\n\
                 <span x-show=\"p?.emoji\" class=\"text-2xl\" data-prop=\"glyph\" x-text=\"p?.emoji\"></span>\n\
                 <img x-show=\"p?.icon\" :src=\"p?.icon || ''\" alt=\"\" class=\"size-7\" data-prop=\"glyph\">\n\
                 <h1 class=\"truncate text-xl font-bold\" data-prop=\"label\" x-text=\"p?.label || name\"></h1>\n\
+                <span class=\"hidden shrink-0 items-center sm:inline-flex\" data-peer-steps>\n\
+                  <template x-for=\"s in [{ d: -1, i: 'ph-caret-left' }, { d: 1, i: 'ph-caret-right' }]\" :key=\"s.d\">\n\
+                    <button type=\"button\" @click=\"stepPeer(s.d)\" :disabled=\"!peerAt(s.d)\" :data-peer-step=\"s.d\" :data-title-tip=\"peerAt(s.d)?.label || null\"\n\
+                            :aria-label=\"(s.d < 0 ? 'Previous' : 'Next') + (' persona')\"\n\
+                            class=\"rounded p-0.5 text-base-content/60 enabled:cursor-pointer enabled:hover:bg-base-200 enabled:hover:text-primary disabled:opacity-25\"><i class=\"ph text-lg\" :class=\"s.i\"></i></button>\n\
+                  </template>\n\
+                </span>\n\
               </div>\n\
               <div x-show=\"tabs.length > 1\" class=\"scroll-strip inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-base-200/60 p-0.5 [scrollbar-width:none]\" role=\"tablist\" aria-label=\"Persona\" data-prop=\"tabs\" data-slot=\"frame:tabs\">\n\
                 <template x-for=\"t in tabs\" :key=\"t.k\">\n\
@@ -38684,6 +38699,8 @@ document.addEventListener('alpine:init', function() {\n\
         window.__app?.goPersonas?.(name);\n\
       },\n\
       openProgram(name) { window.__app?.goProgram?.(name); },\n\
+      peerAt(d) { return !this.fixed && window.__app?.peerAt?.(d) || null; },\n\
+      stepPeer(d) { window.__app?.stepPeer?.(d); },\n\
 \n\
  \n\
       mountDoc(at) {\n\
@@ -42101,11 +42118,24 @@ document.addEventListener('alpine:init', function() {\n\
                       <i class=\"ph-bold ph-caret-down absolute -bottom-0.5 -right-0.5 text-[10px] leading-none rounded-full bg-base-100 p-0.5 text-base-content/60\"></i></button>\n\
                     <h1 class=\"text-xl font-bold tracking-tight truncate\" x-text=\"p.label\"\n\
                         :data-title-tip=\"programTip(p).text\" :data-title-tip-lead=\"programTip(p).lead\" :data-title-tip-lead-icon=\"programTip(p).icon\"></h1>\n\
+                    <span class=\"hidden shrink-0 items-center sm:inline-flex\" data-peer-steps>\n\
+                      <template x-for=\"s in [{ d: -1, i: 'ph-caret-left' }, { d: 1, i: 'ph-caret-right' }]\" :key=\"s.d\">\n\
+                        <button type=\"button\" @click=\"stepPeer(s.d)\" :disabled=\"!peerAt(s.d)\" :data-peer-step=\"s.d\" :data-title-tip=\"peerAt(s.d)?.label || null\"\n\
+                                :aria-label=\"(s.d < 0 ? 'Previous' : 'Next') + (' program')\"\n\
+                                class=\"rounded p-0.5 text-base-content/60 enabled:cursor-pointer enabled:hover:bg-base-200 enabled:hover:text-primary disabled:opacity-25\"><i class=\"ph text-lg\" :class=\"s.i\"></i></button>\n\
+                      </template>\n\
+                    </span>\n\
                     <span x-show=\"p.proposed\" class=\"badge badge-sm badge-ghost shrink-0\">proposed</span>\n\
                     <button type=\"button\" x-show=\"p.charter\" @click=\"openCharter(p)\" data-program-charter-open\n\
                             :data-title-tip=\"'Read the charter, ' + p.charter\" :aria-label=\"'Read the charter, ' + p.charter\"\n\
                             class=\"shrink-0 rounded p-0.5 transition-colors hover:bg-base-200\">\n\
                       <i class=\"ph ph-file-text text-base text-primary\"></i></button>\n\
+\n\
+\n\
+                    <button type=\"button\" x-show=\"tabOf(p) === 'areas' && briefs[p.key]?.brief && !sfOn(p)\" @click=\"briefOn = !briefOn\" :aria-pressed=\"String(briefOn)\"\n\
+                            :data-title-tip=\"briefOn ? 'Show the plots' : 'Read the brief'\" :aria-label=\"briefOn ? 'Show the plots' : 'Read the brief'\" data-program-brief-switch\n\
+                            class=\"shrink-0 rounded p-0.5 transition-colors hover:bg-base-200\" :class=\"briefOn ? 'text-primary' : 'text-base-content/60'\">\n\
+                      <i class=\"ph text-lg\" :class=\"briefOn ? 'ph-squares-four' : 'ph-article'\"></i></button>\n\
 \n\
 \n\
 \n\
@@ -42288,7 +42318,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
  \n\
 \n\
@@ -42481,6 +42511,9 @@ document.addEventListener('alpine:init', function() {\n\
       toggleSwitcher(p, el){ window.__app?.toggleRepoMenu?.(p.repo, el, 'programs', { align: 'left' }); },\n\
       switcherOpen(){ const s = window.__app; return !!(s?.repoMenuAt && s.menuKind === 'programs'); },\n\
       openList(){ window.__app?.goProgram?.(''); },\n\
+ \n\
+      peerAt(d){ return window.__app?.peerAt?.(d) || null; },\n\
+      stepPeer(d){ window.__app?.stepPeer?.(d); },\n\
 \n\
  \n\
  \n\
@@ -106821,6 +106854,7 @@ window.ShellIntake = {\n\
 ",
   "lib/kits/shell-swipe.js": "\n\
  \n\
+ \n\
 \n\
 \n\
 \n\
@@ -106834,6 +106868,9 @@ window.ShellSwipe = {\n\
 \n\
 \n\
  \n\
+ \n\
+ \n\
+      _pHint: null,\n\
       _pX: 0, _pY: 0, _pLock: null, _pPane: null, _pW: 0, _pBusy: false,\n\
       DRAG_MIN: 8,\n\
       COMMIT_FRAC: 0.22,\n\
@@ -106886,25 +106923,60 @@ window.ShellSwipe = {\n\
         }\n\
         if (this._pLock !== 'h') return;\n\
         e.preventDefault();\n\
-        const nav = this.swipeStops, i = nav.findIndex(v => this.navActive(v));\n\
+        const { n, i } = this._row();\n\
  \n\
 \n\
-        const atEdge = (dx > 0 && i <= 0) || (dx < 0 && i >= nav.length - 1);\n\
+        const atEdge = (dx > 0 && i <= 0) || (dx < 0 && i >= n - 1);\n\
         pane.style.transform = 'translateX(' + (atEdge ? dx * 0.3 : dx) + 'px)';\n\
+        this._hint(pane, atEdge ? 0 : dx);\n\
+      },\n\
+ \n\
+      _row(){\n\
+        const p = this.peers;\n\
+        if (p && p.i >= 0) return { n: p.list.length, i: p.i, go: (j) => this.stepPeer(j - p.i) };\n\
+        const nav = this.swipeStops;\n\
+        return { n: nav.length, i: nav.findIndex(v => this.navActive(v)), go: (j) => nav[j].go() };\n\
+      },\n\
+      _far(dx, w){ return Math.abs(dx) > Math.min(this.COMMIT_MAX, w * this.COMMIT_FRAC); },\n\
+\n\
+\n\
+      _hint(pane, dx){\n\
+        const to = dx && this.peerAt?.(dx < 0 ? 1 : -1);\n\
+        if (!to) { this._pHint?.remove(); this._pHint = null; return; }\n\
+        if (this._pHint?.dataset.peer !== to.name) {\n\
+          this._pHint?.remove();\n\
+          const box = pane.parentElement.getBoundingClientRect(), el = this._pHint = document.createElement('div');\n\
+          el.dataset.peer = to.name;\n\
+          el.className = 'fixed flex flex-col items-center gap-1 overflow-hidden pt-6 text-center text-sm font-medium pointer-events-none';\n\
+          Object.assign(el.style, { top: box.top + 'px', height: box.height + 'px',\n\
+            ...(dx < 0 ? { right: innerWidth - box.right + 'px' } : { left: box.left + 'px' }) });\n\
+          const mark = document.createElement(to.icon ? 'img' : to.emoji ? 'span' : 'i'), name = document.createElement('span');\n\
+          if (to.icon) { mark.src = to.icon; mark.alt = ''; }\n\
+          else if (to.emoji) mark.textContent = to.emoji;\n\
+          mark.className = 'shrink-0 ' + (to.icon ? 'size-9' : to.emoji ? 'text-3xl leading-9' : 'ph-duotone text-3xl ' + (to.glyph || ''));\n\
+          name.className = 'w-20 shrink-0 break-words';\n\
+          name.textContent = to.label;\n\
+          el.append(mark, name);\n\
+          pane.before(el);\n\
+        }\n\
+        this._pHint.style.width = Math.abs(dx) + 'px';\n\
+        const far = this._far(dx, this._pW);\n\
+        this._pHint.classList.toggle('text-primary', far);\n\
+        this._pHint.classList.toggle('text-base-content/60', !far);\n\
       },\n\
  \n\
       get swipeStops(){ return this.estateNav.filter(v => v.view !== 'stage'); },\n\
-      onSwipeCancel(){ const p = this._pPane; this._pPane = null; if (p && this._pLock === 'h') this._settle(p); },\n\
+      onSwipeCancel(){ const p = this._pPane; this._pPane = null; this._hint(p, 0); if (p && this._pLock === 'h') this._settle(p); },\n\
       onSwipeEnd(e){\n\
         const pane = this._pPane; this._pPane = null;\n\
         if (!pane || this._pLock !== 'h') return;\n\
         const end = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : this._pX;\n\
         const dx = end - this._pX;\n\
-        const nav = this.swipeStops, i = nav.findIndex(v => this.navActive(v));\n\
+        const { n, i, go } = this._row();\n\
         const j = i + (dx < 0 ? 1 : -1);\n\
         const w = this._pW || pane.clientWidth || window.innerWidth;\n\
-        const committed = Math.abs(dx) > Math.min(this.COMMIT_MAX, w * this.COMMIT_FRAC) && j >= 0 && j < nav.length;\n\
-        if (committed) this._commit(pane, nav[j], dx < 0 ? 1 : -1, w);\n\
+        this._hint(pane, 0);\n\
+        if (this._far(dx, w) && j >= 0 && j < n) this._commit(pane, () => go(j), dx < 0 ? 1 : -1, w);\n\
         else this._settle(pane);\n\
       },\n\
  \n\
@@ -106918,14 +106990,14 @@ window.ShellSwipe = {\n\
       },\n\
 \n\
 \n\
-      _commit(outPane, dest, dir, w){\n\
+      _commit(outPane, go, dir, w){\n\
         this._pBusy = true;\n\
         outPane.style.transition = 'transform .18s ease-out';\n\
         outPane.style.transform = 'translateX(' + (dir === 1 ? -w : w) + 'px)';\n\
         const after = this._run(() => {\n\
           outPane.removeEventListener('transitionend', onOut);\n\
           outPane.style.transition = '';\n\
-          dest.go();\n\
+          go();\n\
           requestAnimationFrame(() => {\n\
             const inPane = this._activePane() || outPane;\n\
             if (inPane !== outPane) outPane.style.transform = '';\n\

@@ -168,7 +168,7 @@ test('Read again asks GitHub itself, once for each address, whatever the page ha
   const urls = asked.map(r => r.path + '?' + JSON.stringify(r.query));
   assert.deepEqual(urls.filter((u, i) => urls.indexOf(u) !== i), [], 'no address twice');
   assert.ok(asked.length > 10 && asked.every(r => r.cache === 'no-store'), 'none from a cache');
-  await until(() => page.el.querySelector('[data-program-mission]').textContent === 'A newer mission.', 'the brief as it is now');
+  await until(() => page.data.briefOf(page.data.page).brief?.mission === 'A newer mission.', 'the brief as it is now');
 });
 
 test('a refresh of the estate\'s config reads the open program again only where its declaration changed', async () => {

@@ -388,12 +388,12 @@ test('Programs reads a brief field by field, orders its plots as the charter doe
   assert.equal(window.Programs.briefMd('None', null, [], String), '');
 });
 
-test('a brief leads Plots with its mission, gives a tile its line, and shows in full in place of the tiles, copied as Markdown', async () => {
+test('a brief gives a tile its line, and a switch in the masthead shows it in full in place of the tiles, copied as Markdown', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   assert.equal(data.briefOf(p).state, 'ok');
   assert.ok(asked.some(a => a.repo === hub && a.file === 'programs/surfacing/brief.json' && a.ref === 'codex/program-preview'), 'read at the selected revision');
-  assert.ok(shown('[data-program-brief-lead]'));
-  assert.equal(page.querySelector('[data-program-mission]').textContent, briefJson.mission);
+  assert.ok(shown('[data-program-brief-switch]'));
+  assert.equal(shown('[data-program-brief-lead]'), false, 'no line of its own over the tiles');
   const line = a => page.querySelector(`[data-program-area][data-area="${a}"] [data-area-line]`);
   assert.equal(line('Reply').textContent, briefJson.plots.Reply);
   assert.equal(line('Showing').textContent, briefJson.plots.Showing);
@@ -402,11 +402,11 @@ test('a brief leads Plots with its mission, gives a tile its line, and shows in 
   assert.ok(page.querySelector('[data-program-area][data-area="Reply"] [data-area-covers]'), 'the Covers tip stays');
   assert.equal(page.querySelector('[data-program-brief]'), null, 'the brief in full waits for its switch');
 
-  page.querySelector('[data-brief-mode="Brief"]').click(); await frame();
+  page.querySelector('[data-program-brief-switch]').click(); await frame();
   const brief = page.querySelector('[data-program-brief]');
   assert.ok(brief, 'the brief shows');
   assert.equal(page.querySelector('[data-program-tiles]').closest('[x-show]').style.display, 'none', 'in place of the tiles');
-  assert.equal(shown('[data-program-mission]'), false, 'the mission is not said twice');
+  assert.equal(page.querySelector('[data-program-mission]').textContent, briefJson.mission);
   assert.deepEqual([...brief.querySelectorAll('[data-brief-plot]')].map(li => li.dataset.plot), ['Reply', 'Showing', 'Extra']);
   const reading = [...brief.querySelectorAll('[data-brief-reading] a')].map(a => a.getAttribute('href'));
   assert.deepEqual(reading, ['https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md',
@@ -417,11 +417,10 @@ test('a brief leads Plots with its mission, gives a tile its line, and shows in 
   assert.equal(wrote.length, 1);
   assert.match(wrote[0], /^# Surfacing\n\n## Mission\n\nEvery reply hands the reader what it made\.\n\n## Plots\n\n1\. \*\*Reply\.\*\* /);
   assert.equal(data.copied, 'brief');
-  page.querySelector('[data-brief-mode="Tiles"]').click(); await frame();
+  page.querySelector('[data-program-brief-switch]').click(); await frame();
   assert.equal(page.querySelector('[data-program-brief]'), null);
-  assert.ok(shown('[data-program-mission]'), 'back to the tiles under the mission');
 
-  page.querySelector('[data-brief-mode="Brief"]').click(); await frame();
+  page.querySelector('[data-program-brief-switch]').click(); await frame();
   await openProgramParts(data, 'search');
   data.sfQ = 'x';
   window.dispatchEvent(new window.CustomEvent('sidebar-plot')); await frame();
