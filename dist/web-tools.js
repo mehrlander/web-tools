@@ -38268,18 +38268,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
 \n\
 \n\
-  const diffHtml = (from, to, all) => window.WordCounts.ops(from, to).map((o) => {\n\
-    if (o.op === 'equal') {\n\
-      const w = o.a;\n\
-      return esc(w.length > 20 && !all ? [...w.slice(0, 8), '…', ...w.slice(-8)].join(' ') : w.join(' '));\n\
-    }\n\
-    const del = o.a.length ? '<del class=\"rounded-sm bg-error/10 text-error\">' + esc(o.a.join(' ')) + '</del>' : '';\n\
-    const ins = o.b.length ? '<ins class=\"rounded-sm bg-success/15 no-underline\">' + esc(o.b.join(' ')) + '</ins>' : '';\n\
-    return [del, ins].filter(Boolean).join(' ');\n\
-  }).join(' ');\n\
-\n\
-\n\
-  const whole = (from, to) => diffHtml(from, to, true);\n\
+  const diffHtml = (from, to) => window.WordCounts.html(from, to, { cut: true });\n\
 \n\
  \n\
   const need = async () => {\n\
@@ -38883,8 +38872,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         p.className = 'mb-3 px-4 text-sm text-base-content/60'; p.dataset.part = 'said'; p.textContent = said;\n\
         box.append(p);\n\
       }\n\
+      let front = null;\n\
       if (frontWas !== frontNow) {\n\
-        const front = await window.mdDiff.inline(frontWas, frontNow);\n\
+        front = await window.mdDiff.inline(frontWas, frontNow);\n\
         front.dataset.part = 'front';\n\
         front.classList.add('mb-4', 'border-b', 'border-base-200', 'px-4', 'pb-4');\n\
         box.append(front);\n\
@@ -38894,6 +38884,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       el.replaceChildren(box);\n\
       const r = await window.mdDiff.redline(body, bodyWas, bodyNow);\n\
       this.linkHeld(body, d);\n\
+      await this.markStories(body, d, r.marks, front).catch((e) => window.__note?.(e, { where: WHERE, why: 'The edits show no backstory' }));\n\
 \n\
 \n\
       const pane = el.closest('.overflow-y-auto');\n\
@@ -38908,26 +38899,69 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
     },\n\
 \n\
 \n\
-\n\
     async drawCells(x, el) {\n\
-      const d = x.doc, { was, now } = await this.texts(d).catch(async (err) => {\n\
+      const d = x.doc, { was } = await this.texts(d).catch(async (err) => {\n\
 \n\
         const got = await window.GH.found(new window.GH({ token: token(), repo: d.repo, ref: 'main' }).get(d.path));\n\
         if (!got) throw err;\n\
-        const side = (k) => [got.text.split(/\\r?\\n/)[0], ...d.edits.map((e) => e[k])].join('\\n');\n\
-        return { was: side('from'), now: side('to') };\n\
+        return { was: got.text };\n\
       });\n\
-      if (!window.Csv) await window.gh.load('kits/csv.js');\n\
-      const rows = window.Csv.changes(was, now);\n\
+      for (const [name, kit] of [['Csv', 'csv'], ['CsvEdits', 'csv-edits'], ['HeldEdits', 'held-edits']]) if (!window[name]) await window.gh.load('kits/' + kit + '.js');\n\
+      const rows = window.CsvEdits.rows(was, d.edits);\n\
       if (!el.isConnected) return;\n\
       if (!rows.length) return this.editsCard(x, el);\n\
-      const said = this.saidLine(d);\n\
-      el.innerHTML = '<div data-card=\"' + esc(x.id) + '\" data-part=\"cells\" data-at=\"edits\" class=\"divide-y divide-base-200\">'\n\
-        + (said ? '<p class=\"pb-3 text-sm text-base-content/60\" data-part=\"said\">' + esc(said) + '</p>' : '')\n\
-        + rows.map((r) => '<section data-part=\"row\" data-kind=\"' + r.kind + '\" class=\"py-4 first:pt-1\">'\n\
-          + '<h3 class=\"mb-2 font-mono text-sm font-semibold break-all\">' + whole(r.kind === 'added' ? '' : r.key, r.kind === 'removed' ? '' : r.key) + '</h3>'\n\
-          + r.cells.map((c) => '<div data-part=\"cell\" class=\"mt-2\"><div class=\"font-mono text-xs text-base-content/60\">' + esc(c.col) + '</div>'\n\
-            + '<div class=\"text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]\">' + whole(c.was, c.now) + '</div></div>').join('') + '</section>').join('') + '</div>';\n\
+      const said = this.saidLine(d), box = document.createElement('div'), list = document.createElement('div');\n\
+      box.dataset.card = x.id; box.dataset.part = 'cells'; box.dataset.at = 'edits';\n\
+      if (said) {\n\
+        const p = document.createElement('p');\n\
+        p.className = 'pb-3 text-sm text-base-content/60'; p.dataset.part = 'said'; p.textContent = said;\n\
+        box.append(p);\n\
+      }\n\
+      list.className = 'divide-y divide-base-200';\n\
+      box.append(list);\n\
+      window.CsvEdits.draw(list, rows, { reason: (i) => (d.edits.length > 1 ? d.r.edits?.[d.edits[i].edit - 1]?.why : ''),\n\
+        story: (b, i) => window.HeldEdits.story(b, this.storyOf(d), d.edits[i].edit - 1) });\n\
+      el.replaceChildren(box);\n\
+    },\n\
+\n\
+ \n\
+    storyOf(d) { return { edits: d.r.edits, question: d.r.question || d.r.summary, why: d.r.why, session: d.r.session, created: d.r.created }; },\n\
+ \n\
+ \n\
+\n\
+\n\
+    async markStories(body, d, marks, front) {\n\
+      if (!window.HeldEdits) await window.gh.load('kits/held-edits.js');\n\
+      const BLOCKS = 'li,tr,p,h1,h2,h3,h4,h5,h6,pre,blockquote', flat = (t) => String(t || '').replace(/\\s+/g, '');\n\
+      const text = (md) => { const t = document.createElement('template'); t.innerHTML = window.GuideRender.render(String(md || ''), {}).html; return flat(t.content.textContent); };\n\
+\n\
+      const own = (el, tag) => {\n\
+        const c = el.cloneNode(true);\n\
+        for (const n of c.querySelectorAll(tag + ',' + BLOCKS + ',ul,ol')) if (n.matches(tag) || (!el.matches('tr') && !n.matches('p'))) n.remove();\n\
+        return flat(c.textContent);\n\
+      };\n\
+      const changed = [...new Set(marks.flatMap((m) => {\n\
+        const all = [m.closest(BLOCKS), ...m.querySelectorAll(BLOCKS)].filter(Boolean);\n\
+        return all.filter((el) => !el.querySelector('p') && (el.closest('[data-md-redline=added],[data-md-redline=removed],[data-md-redline-row=added],[data-md-redline-row=removed]') || el.querySelector('ins,del')));\n\
+      }))].map((el) => { const gone = !!el.closest('[data-md-redline=removed],[data-md-redline-row=removed]');\n\
+        return { el, gone, now: gone ? '' : own(el, 'del'), was: own(el, 'ins') }; }).filter((x) => x.now || x.was);\n\
+      const has = (a, b) => !!a && !!b && (a.includes(b) || b.includes(a)), story = this.storyOf(d), taken = new Set();\n\
+      const button = (e, i) => {\n\
+        const b = document.createElement('button');\n\
+        b.type = 'button'; b.dataset.act = 'story'; b.setAttribute('aria-label', 'Backstory of edit ' + (i + 1));\n\
+        b.className = 'mr-1 inline-flex cursor-pointer align-[-0.15em] text-lg text-base-content/50 hover:text-primary aria-expanded:text-primary';\n\
+        b.innerHTML = '<i class=\"ph ph-clock-counter-clockwise\"></i>';\n\
+        window.HeldEdits.story(b, story, e.edit - 1, { into: body.parentElement });\n\
+        return b;\n\
+      };\n\
+      d.edits.forEach((e, i) => {\n\
+        const raw = d.r.edits?.[e.edit - 1] || e, to = text(raw.to), from = text(raw.from);\n\
+        const fits = changed.filter((x) => (x.now && has(to, x.now)) || (x.was && has(from, x.was)));\n\
+        const at = fits.find((x) => !taken.has(x.el)) || fits[0];\n\
+        if (!at) { (front?.querySelector(BLOCKS) || front)?.prepend(button(e, i)); return; }\n\
+        taken.add(at.el);\n\
+        (at.el.matches('tr') ? at.el.querySelector('td,th') || at.el : at.el).prepend(button(e, i));\n\
+      });\n\
     },\n\
  \n\
     saidLine(d) {\n\
@@ -66086,7 +66120,11 @@ window.__trafficViewRegistered = true;\n\
 \n\
                   <div class=\"min-w-0 [&>*]:transition-opacity [&>*]:duration-200 [&:has(>[data-md-diff-here])>*:not([data-md-diff-here])]:opacity-60 [&_.md-diff-change]:transition-[box-shadow,background-color] [&_.md-diff-change:not([data-md-diff-here]):hover]:ring-2 [&_.md-diff-change:not([data-md-diff-here]):hover]:ring-[color-mix(in_oklab,var(--color-primary)_30%,transparent)] [&_[data-md-diff-here]]:ring-2 [&_[data-md-diff-here]]:ring-[color-mix(in_oklab,var(--color-primary)_70%,transparent)] [&_[data-md-diff-here]]:bg-transparent\" x-init=\"docAt($el)\" data-doc-host></div>\n\
                   <template x-for=\"i in docUnplaced\" :key=\"i\">\n\
-                    <p class=\"text-sm opacity-70\" :data-doc-unplaced=\"i + 1\" x-text=\"'Edit ' + (i + 1) + ': ' + docStanding(i) + '.'\"></p>\n\
+                    <div :data-doc-unplaced=\"i + 1\">\n\
+                      <p class=\"text-sm opacity-70\" x-text=\"'Edit ' + (i + 1) + ': ' + docStanding(i) + '.'\"></p>\n\
+\n\
+                      <template x-if=\"docCells\"><div class=\"pt-2 divide-y divide-base-200\" x-init=\"docDrawCells($el, i)\"></div></template>\n\
+                    </div>\n\
                   </template>\n\
                 </div>\n\
                 <button type=\"button\" x-show=\"doc.ready && !done && !answering && !docBegun && !standalone && !viewsHosted\" @click=\"answering = true\" data-answer-here\n\
@@ -67108,6 +67146,7 @@ window.__trafficViewRegistered = true;\n\
  \n\
  \n\
             if (A.listOf(this.c)) this.c = A.listCall(this.c);\n\
+            if (this.docRows) for (const [name, kit] of [['Csv', 'csv'], ['WordCounts', 'word-counts'], ['CsvEdits', 'csv-edits'], ['HeldEdits', 'held-edits']]) if (!window[name] && window.gh?.load) await window.gh.load('kits/' + kit + '.js').catch(() => {});\n\
  \n\
 \n\
  \n\
@@ -67162,7 +67201,17 @@ window.__trafficViewRegistered = true;\n\
  \n\
  \n\
         docKinds(e) { const ks = new Set((Array.isArray(e?.notes) ? e.notes : []).map((n) => n?.kind)); return ['correct', 'clarify'].filter((k) => ks.has(k)); },\n\
-        docSummary(e) { return String(e?.proposal || e?.why || e?.to || '').replace(/[*`]/g, ''); },\n\
+        docSummary(e) {\n\
+          if (this.docCells && e && !e.proposal && !e.why) {\n\
+            const said = window.CsvEdits.rows(this.doc.base, [e]).map((r) => r.key + (r.kind === 'changed' ? ': ' + r.cells.map((c) => c.col).join(', ') : '')).join(' · ');\n\
+            if (said) return said;\n\
+          }\n\
+          return String(e?.proposal || e?.why || e?.to || '').replace(/[*`]/g, '');\n\
+        },\n\
+        docDrawCells(el, i) {\n\
+          const e = this.c.edits[i];\n\
+          window.CsvEdits.draw(el, window.CsvEdits.rows(this.doc.base, [e]), { story: window.HeldEdits && ((b) => window.HeldEdits.story(b, this.c, i)) });\n\
+        },\n\
  \n\
  \n\
         docTarget(i) {\n\
@@ -67222,9 +67271,9 @@ window.__trafficViewRegistered = true;\n\
  \n\
  \n\
         docWords(e) {\n\
-          const key = String(e?.from || '') + '\\u0000' + String(e?.to || '');\n\
+          const cells = this.docCells, key = (cells ? 'cells' : '') + String(e?.from || '') + '\\u0000' + String(e?.to || '');\n\
           if (!this.kit) return { add: 0, del: 0 };\n\
-          if (!WORDS.has(key)) WORDS.set(key, window.CallAnswer.wordDelta(e?.from, e?.to));\n\
+          if (!WORDS.has(key)) WORDS.set(key, cells ? window.CsvEdits.words(this.doc.base, e) : window.CallAnswer.wordDelta(e?.from, e?.to));\n\
           return WORDS.get(key);\n\
         },\n\
  \n\
@@ -67789,6 +67838,7 @@ window.__trafficViewRegistered = true;\n\
  \n\
  \n\
           if (!window.CallMarks && window.gh?.load) await window.gh.load('kits/call-marks.js').catch(() => {});\n\
+          if (!window.HeldEdits && window.gh?.load) await window.gh.load('kits/held-edits.js').catch(() => {});\n\
           const flat = (t) => String(t || '').replace(/\\s+/g, ' ').trim();\n\
           const has = (big, small) => !!flat(small) && flat(big).includes(flat(small));\n\
 \n\
@@ -67807,6 +67857,11 @@ window.__trafficViewRegistered = true;\n\
             const controls = slot ? document.createElement('div') : undefined;\n\
             if (controls) controls.className = 'contents';\n\
             dhandle = await window.mdDiff.render(host, this.doc.base, A.stage(this.doc.base, edits).text, { controls, group: true, rows: this.docRows,\n\
+ \n\
+              ...(this.docCells ? { only: true, marked: (chg) => {\n\
+                const rows = window.CsvEdits.rows(this.doc.base, [{ from: chg.old, to: chg.new }]);\n\
+                return rows.length ? window.CsvEdits.draw(Object.assign(document.createElement('div'), { className: 'w-full divide-y divide-base-200' }), rows) : null;\n\
+              } } : {}),\n\
  \n\
               addr: this.docFile ? { repo: this.docFile.repo, ref: this.docFile.branch || this.docFile.ref, path: this.docFile.path, base: this.c?.base || 'main' } : {},\n\
               actions: (chg, k) => {\n\
@@ -67891,7 +67946,19 @@ window.__trafficViewRegistered = true;\n\
               b.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') this.docTipOpen(e, box, true); });\n\
               b.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') this.docTipLeave(box); });\n\
               m.append(b);\n\
-            } else if (first && e.why) m.dataset.titleTip = e.why; else delete m.dataset.titleTip;\n\
+            } else if (first && e.why && !window.HeldEdits) m.dataset.titleTip = e.why; else delete m.dataset.titleTip;\n\
+ \n\
+ \n\
+            if (first && window.HeldEdits) {\n\
+              const b = document.createElement('button');\n\
+              b.type = 'button';\n\
+              b.dataset.act = 'story';\n\
+              b.setAttribute('aria-label', 'Backstory of edit ' + (i + 1));\n\
+              b.className = 'inline-grid cursor-pointer place-items-center opacity-60 hover:text-primary hover:opacity-100 aria-expanded:text-primary aria-expanded:opacity-100';\n\
+              b.innerHTML = '<i class=\"ph ph-clock-counter-clockwise text-[15px]\"></i>';\n\
+              m.append(b);\n\
+              window.HeldEdits.story(b, this.c, i, { into: box });\n\
+            }\n\
 \n\
             if (first && this.doc.notes[i]) this.docNoteOpen(i, k, false);\n\
             if (first && i in this.doc.wording) this.docRewordOpen(i, k, false);\n\
@@ -68019,6 +68086,8 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
 \n\
+\n\
+        get docCells() { return !!this.doc.ready && !!this.doc.base && this.docRows && !this.c?.closed && !!window.CsvEdits && !!window.Csv; },\n\
         get docRows() { return /\\.csv$/i.test(this.docFile?.path || this.c?.file || ''); },\n\
         get docUnplaced() { return this.doc.status.map((x, i) => (x === 'staged' ? -1 : i)).filter((i) => i >= 0); },\n\
         docDecide(i, d) {\n\
@@ -71454,6 +71523,9 @@ ${CARD}\n\
         if (!rows.length || this._deck) return;\n\
         const chrome = (i) => {\n\
           const r = rows[i];\n\
+          const P = r?.c?.proposition;\n\
+\n\
+          if (P?.title) return { title: [P.animal, P.title].filter(Boolean).join(' '), subtitle: [this.shortFile(r.c).split('/').slice(-2).join('/'), window.GH.ago(r.c.created)].filter(Boolean).join(' · '), icon: this.kindIcon(r.c) };\n\
           return r?.c ? { title: r.c.name || r.c.question, subtitle: this.callLine(r.c), icon: this.kindIcon(r.c) }\n\
             : r ? { title: r.d.path, icon: 'ph-file-text' } : {};\n\
         };\n\
@@ -78646,7 +78718,8 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
+\n\
   function changes(was, now) {\n\
     const read = (text) => {\n\
       const [head = [], ...body] = cells(text);\n\
@@ -78667,6 +78740,7 @@ return (async () => {\n\
     return pairs.map(([x, y]) => ({\n\
       key: (y || x).r[0], kind: !x ? 'added' : !y ? 'removed' : 'changed',\n\
       cells: cols.map(col => ({ col, was: at(a, x, col), now: at(b, y, col) })).filter((c, i) => c.was !== c.now && (i || (x && y))),\n\
+      ...(x && y ? { rest: cols.slice(1).map(col => ({ col, text: at(b, y, col) })).filter(c => c.text && c.text === at(a, x, c.col)) } : {}),\n\
     })).filter(r => r.kind !== 'changed' || r.cells.length);\n\
   }\n\
 \n\
@@ -86757,7 +86831,9 @@ window.FabTuck = {\n\
 \n\
  \n\
       deck = window.swipeDeck.core(modes.length, (n, slide) => {\n\
-        slide.append(VIEWS[modes[n]](chg, ctx));\n\
+\n\
+\n\
+        slide.append((/^(inline|gone)$/.test(modes[n]) && ctx.marked?.(chg, i)) || VIEWS[modes[n]](chg, ctx));\n\
       }, { slideScroll: false, innerClass: 'w-full', slideClass: '',\n\
 \n\
  \n\
@@ -86915,12 +86991,13 @@ window.FabTuck = {\n\
     await need(true);\n\
     const doc = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
     const { split: cut } = window.mdDoc || {};\n\
-    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, doc,\n\
+    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, marked: opts.marked, doc,\n\
                   heads: cut && !opts.rows ? { new: cut(doc.new), old: cut(doc.old) } : null };\n\
 \n\
     host.__mdDiffOff?.abort();\n\
     host.__mdDiffOff = new window.AbortController();\n\
     const { signal } = host.__mdDiffOff;\n\
+ \n\
  \n\
 \n\
     const split = opts.rows ? { rows: true } : {};\n\
@@ -87064,7 +87141,7 @@ window.FabTuck = {\n\
       band.append(node);\n\
     };\n\
     for (const s of seq) {\n\
-      if (s.kind === 'same') { put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
+      if (s.kind === 'same') { if (opts.only) continue; put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
       const c = container(s, boxes.length, changed.length, ctx);\n\
       boxes.push(c);\n\
       put(c.el, frontDrawn(s));\n\
@@ -105644,6 +105721,16 @@ window.StageLink = (() => {\n\
     return out;\n\
   }\n\
 \n\
+\n\
+ \n\
+  const esc = (s) => window.esc(String(s ?? ''));\n\
+  const html = (from, to, { cut = false } = {}) => ops(from, to).map((o) => {\n\
+    if (o.op === 'equal') return esc(cut && o.a.length > 20 ? [...o.a.slice(0, 8), '…', ...o.a.slice(-8)].join(' ') : o.a.join(' '));\n\
+    const del = o.a.length ? '<del class=\"rounded-sm bg-error/10 text-error\">' + esc(o.a.join(' ')) + '</del>' : '';\n\
+    const ins = o.b.length ? '<ins class=\"rounded-sm bg-success/15 no-underline\">' + esc(o.b.join(' ')) + '</ins>' : '';\n\
+    return [del, ins].filter(Boolean).join(' ');\n\
+  }).join(' ');\n\
+\n\
   function count(from, to) {\n\
     let removed = 0, added = 0;\n\
     for (const o of ops(from, to)) if (o.op !== 'equal') { removed += o.a.length; added += o.b.length; }\n\
@@ -105667,7 +105754,7 @@ window.StageLink = (() => {\n\
     return (r?.edits || []).map((e, k) => ({ edit: k + 1, from: plain(e.from), to: plain(e.to), ...count(e.from, e.to) }));\n\
   }\n\
 \n\
-  window.WordCounts = { tool, words, ops, count, edits };\n\
+  window.WordCounts = { tool, words, ops, html, count, edits };\n\
 })();\n\
 ",
   "lib/vanilla-bundle.js": " \n\
@@ -106336,6 +106423,7 @@ const __LATER = new Set([
   "lib/kits/content-index.js",
   "lib/kits/crawl-runs.js",
   "lib/kits/crosswalk.js",
+  "lib/kits/csv-edits.js",
   "lib/kits/data-payload.js",
   "lib/kits/data-shelf.js",
   "lib/kits/data-wireframe.js",

@@ -11886,6 +11886,9 @@
   .align-\[-0\.14em\] {
     vertical-align: -0.14em;
   }
+  .align-\[-0\.15em\] {
+    vertical-align: -0.15em;
+  }
   .align-\[-0\.125em\] {
     vertical-align: -0.125em;
   }
@@ -15713,6 +15716,9 @@
   }
   .aria-expanded\:text-primary[aria-expanded="true"] {
     color: var(--color-primary);
+  }
+  .aria-expanded\:opacity-100[aria-expanded="true"] {
+    opacity: 100%;
   }
   .aria-pressed\:border-blue-600\/35[aria-pressed="true"] {
     border-color: color-mix(in srgb, oklch(54.6% 0.245 262.881) 35%, transparent);

@@ -36446,6 +36446,8 @@ window.FabTuck = {\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -36748,6 +36750,38 @@ window.FabTuck = {\n\
       + (from.length ? '<div class=\"flex items-center justify-between gap-3 text-xs text-base-content/60\">' + from.join('') + '</div>' : '') + '</div>';\n\
   }\n\
   let shut = null;\n\
+\n\
+\n\
+ \n\
+  function story(btn, c, i, { into = btn.parentElement } = {}) {\n\
+    let p = null, t = 0, off = () => {};\n\
+    btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');\n\
+    const close = () => { clearTimeout(t); off(); p?.remove(); p = null; btn.setAttribute('aria-expanded', 'false'); if (shut === close) shut = null; };\n\
+    const leave = (ev) => { if (ev.pointerType === 'mouse') { clearTimeout(t); t = setTimeout(close, 220); } };\n\
+    const show = async () => {\n\
+      clearTimeout(t);\n\
+      if (!window.PanelTip) await load('kits/panel-tip.js');\n\
+      if (p || !btn.isConnected) return;\n\
+      shut?.();\n\
+      p = document.createElement('div');\n\
+      p.dataset.editStory = String(i + 1);\n\
+      p.className = 'not-prose z-50 flex w-[22rem] max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-box border border-base-300 bg-base-100 p-3 font-sans text-sm font-normal whitespace-normal text-base-content shadow-lg';\n\
+      p.innerHTML = '<div class=\"flex flex-col gap-1 font-medium\">' + reasons(c, i) + '</div>' + backstory(c);\n\
+      p.addEventListener('pointerenter', () => clearTimeout(t));\n\
+      p.addEventListener('pointerleave', leave);\n\
+      p.addEventListener('click', (ev) => { ev.stopPropagation(); if (!ev.target.closest('a')) close(); });\n\
+      into.append(p);\n\
+      btn.setAttribute('aria-expanded', 'true');\n\
+      const held = window.PanelTip.hold(p, btn), way = window.PanelTip.wire(p, { onClose: close, stale: false, label: 'edit story', except: ['[data-act=story]'] });\n\
+      held.place();\n\
+      off = () => { held.detach(); way.detach(); off = () => {}; };\n\
+      shut = close;\n\
+    };\n\
+    btn.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') { clearTimeout(t); t = setTimeout(show, 120); } });\n\
+    btn.addEventListener('pointerleave', leave);\n\
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); p ? close() : show(); });\n\
+  }\n\
+\n\
   function togglePanel(sec, chip, c, i) {\n\
     const id = c.id + ':' + i, had = sec.querySelector('[data-held-edit-panel]');\n\
     shut?.();\n\
@@ -36881,7 +36915,7 @@ window.FabTuck = {\n\
     return { count };\n\
   }\n\
 \n\
-  window.HeldEdits = { mark, unmark, on, setOn, draft: state, forget };\n\
+  window.HeldEdits = { mark, unmark, on, setOn, draft: state, forget, story };\n\
 })();\n\
 ",
   "lib/kits/idea-board-model.js": " \n\
@@ -43042,7 +43076,9 @@ window.FabTuck = {\n\
 \n\
  \n\
       deck = window.swipeDeck.core(modes.length, (n, slide) => {\n\
-        slide.append(VIEWS[modes[n]](chg, ctx));\n\
+\n\
+\n\
+        slide.append((/^(inline|gone)$/.test(modes[n]) && ctx.marked?.(chg, i)) || VIEWS[modes[n]](chg, ctx));\n\
       }, { slideScroll: false, innerClass: 'w-full', slideClass: '',\n\
 \n\
  \n\
@@ -43200,12 +43236,13 @@ window.FabTuck = {\n\
     await need(true);\n\
     const doc = { old: String(oldMd || ''), new: String(newMd || ''), addr: opts.addr || {} };\n\
     const { split: cut } = window.mdDoc || {};\n\
-    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, doc,\n\
+    const ctx = { size: opts.size, note: opts.note, actions: opts.actions, sign: opts.sign, marked: opts.marked, doc,\n\
                   heads: cut && !opts.rows ? { new: cut(doc.new), old: cut(doc.old) } : null };\n\
 \n\
     host.__mdDiffOff?.abort();\n\
     host.__mdDiffOff = new window.AbortController();\n\
     const { signal } = host.__mdDiffOff;\n\
+ \n\
  \n\
 \n\
     const split = opts.rows ? { rows: true } : {};\n\
@@ -43349,7 +43386,7 @@ window.FabTuck = {\n\
       band.append(node);\n\
     };\n\
     for (const s of seq) {\n\
-      if (s.kind === 'same') { put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
+      if (s.kind === 'same') { if (opts.only) continue; put(renderMd(s.new, ctx, { front: isFront(s, 'new') }), isFront(s, 'new')); continue; }\n\
       const c = container(s, boxes.length, changed.length, ctx);\n\
       boxes.push(c);\n\
       put(c.el, frontDrawn(s));\n\

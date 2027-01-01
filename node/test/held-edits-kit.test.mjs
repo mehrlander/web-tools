@@ -178,6 +178,28 @@ test('a hold of one edit speaks for it, and the panel gives the backstory', asyn
   box.remove();
 });
 
+test('a button opens the reasons and backstory alone, on hover or a tap, and a click closes it', async () => {
+  const box = window.document.createElement('div'), btn = window.document.createElement('button');
+  box.append(btn);
+  window.document.body.append(box);
+  H.story(btn, { edits: [{ why: 'Names the file' }], why: 'The owner asked where it lives', session: 'abcd1234' }, 0);
+  const panel = () => box.querySelector('[data-edit-story]');
+  btn.click();
+  await until(panel, 'the panel to open on a tap');
+  assert.match(panel().textContent, /^Names the file.*The owner asked where it lives/s);
+  assert.equal(panel().querySelector('textarea'), null);
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  panel().click();
+  assert.equal(panel(), null, 'a click on the panel closes it');
+  const enter = new window.Event('pointerenter');
+  enter.pointerType = 'mouse';
+  btn.dispatchEvent(enter);
+  await until(panel, 'the panel to open on hover');
+  btn.click();
+  assert.deepEqual([panel(), btn.getAttribute('aria-expanded')], [null, 'false']);
+  box.remove();
+});
+
 test('branch-free doc-release/1 records mark on main and pass opts.record directly', async () => {
   const rel = {
     schema: 'doc-release/1', id: 'rel-x', open: true, status: 'held',

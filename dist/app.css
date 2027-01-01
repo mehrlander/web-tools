@@ -10683,6 +10683,9 @@
   .align-\[-0\.14em\] {
     vertical-align: -0.14em;
   }
+  .align-\[-0\.15em\] {
+    vertical-align: -0.15em;
+  }
   .align-\[-0\.125em\] {
     vertical-align: -0.125em;
   }
@@ -13075,9 +13078,6 @@
     border-top-style: var(--tw-border-style);
     border-top-width: 0px;
   }
-  .first\:pt-1:first-child {
-    padding-top: var(--spacing);
-  }
   .last\:mb-0:last-child {
     margin-bottom: 0px;
   }
@@ -13753,6 +13753,9 @@
   }
   .aria-expanded\:text-primary[aria-expanded="true"] {
     color: var(--color-primary);
+  }
+  .aria-expanded\:opacity-100[aria-expanded="true"] {
+    opacity: 100%;
   }
   .aria-pressed\:bg-base-300[aria-pressed="true"] {
     background-color: var(--color-base-300);
