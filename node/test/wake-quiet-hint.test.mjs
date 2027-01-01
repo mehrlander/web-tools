@@ -37,7 +37,7 @@ test('a batch of echoes and green rollups is told to end the turn with no text',
   assert.match(msg, /check_suite\.completed x2/, 'the kinds are tallied, so the reader of the hook sees what arrived');
     assert.match(msg, /end the turn with no text/i);
   assert.match(msg, /one line naming the events/, 'says what to send when the harness forces output');
-  assert.match(msg, /status checklist/, 'disambiguates the platform phrase that collides with the closing state');
+  assert.match(msg, /status checklist/, 'disambiguates the platform phrase that collides with the action items');
 });
 
 test('the two exceptions survive: an awaited green, and an unreported merge', () => {
