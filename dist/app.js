@@ -73851,14 +73851,23 @@ return (async () => {\n\
   const WHERE = 'kits/call-answer.js';\n\
   const ORDER = ['confirmed', 'amended', 'discarded', 'open', 'applied', 'stale', 'ambiguous', 'overlap'];\n\
 \n\
-  const escRe = (s) => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n\
   const spans = (text, s) => {\n\
     if (!s.trim()) return [];\n\
     const out = [];\n\
     for (let i = text.indexOf(s); i >= 0; i = text.indexOf(s, i + 1)) out.push([i, i + s.length]);\n\
     if (out.length) return out;\n\
-    const re = new RegExp(s.trim().split(/\\s+/).map(escRe).join('\\\\s+'), 'g');\n\
-    return [...text.matchAll(re)].map((m) => [m.index, m.index + m[0].length]);\n\
+ \n\
+\n\
+ \n\
+    const want = s.trim().replace(/\\s+/g, ' '), at = [];\n\
+    let flat = '';\n\
+    for (const m of text.matchAll(/\\s+|\\S+/g)) {\n\
+      const gap = /^\\s/.test(m[0]), part = gap ? ' ' : m[0];\n\
+      for (let k = 0; k < part.length; k++) at.push(m.index + k);\n\
+      flat += part;\n\
+    }\n\
+    for (let i = flat.indexOf(want); i >= 0; i = flat.indexOf(want, i + want.length)) out.push([at[i], at[i + want.length - 1] + 1]);\n\
+    return out;\n\
   };\n\
  \n\
  \n\

@@ -29,6 +29,9 @@ test('an edit is found exactly, or across any run of whitespace, and once', () =
   assert.equal(A.spans(BASE, 'The second paragraph, wrapped.').length, 1, 'a re-wrap is still the same text');
   assert.equal(A.spans(BASE, 'A ').length, 2);
   assert.deepEqual(A.spans(BASE, '   '), [], 'blank text is found nowhere');
+  const long = Array.from({ length: 60000 }, (_, i) => 'word' + i), at = 'Before. '.length;
+  assert.deepEqual(A.spans('Before. ' + long.join('\n') + ' After.', long.join(' ')), [[at, at + long.join(' ').length]], 'a passage of any length');
+  assert.deepEqual(A.spans('Before. ' + long.join('\n'), long.join(' ') + ' gone'), [], 'and one that is not there is not found');
 });
 
 test('each edit gets its standing in the text, and only the staged go in', () => {
