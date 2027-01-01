@@ -1061,8 +1061,62 @@ test('every tappable control on the launcher survives the touch guard', async ()
   decl.remove();
 });
 
-test('the two controls that hand a custom scheme to the system are anchors', async () => {
+function browserPlatform(t, userAgent, maxTouchPoints) {
+  for (const [key, value] of Object.entries({ userAgent, maxTouchPoints })) {
+    const nav = window.navigator, original = Object.getOwnPropertyDescriptor(nav, key);
+    Object.defineProperty(nav, key, { configurable: true, value });
+    t.after(() => {
+      if (original) Object.defineProperty(nav, key, original);
+      else delete nav[key];
+    });
+  }
+}
+
+test('Windows touch laptops open GitHub and keep the draft across tab changes', async t => {
   clearPages();
+  browserPlatform(t, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10);
+  const d = await mountFab();
+  d.openTokenCard();
+  const card = await shown(() => doc.querySelector('[data-fab-token-card]'));
+  assert.equal(card.querySelector('a[href^="shortcuts:"]'), null);
+  const link = card.querySelector('[data-fab-create-token]');
+  assert.equal(link.target, '_blank');
+  assert.equal(link.href, 'https://github.com/settings/tokens/new?scopes=repo&description=web-tools');
+  link.addEventListener('click', e => e.preventDefault());
+  link.click();
+  d.tokenDraft = 'unfinished';
+  returnToPage();
+  assert.equal(d.tokenDraft, 'unfinished');
+  d.tokenCard = false;
+  returnToPage();
+  assert.equal(d.tokenCard, false);
+});
+
+test('a failed iPad shortcut leaves a fallback and no pending return', async t => {
+  clearPages();
+  browserPlatform(t, 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', 5);
+  const d = await mountFab();
+  d.openTokenCard();
+  const link = await shown(() => doc.querySelector('[data-fab-get-token]'));
+  assert.match(link.href, /Route-Gesture.*web-token/);
+  let timeout;
+  const schedule = window.setTimeout;
+  t.mock.method(window, 'setTimeout', (fn, ms, ...args) => {
+    if (ms === 2000) { timeout = fn; return; }
+    return schedule.call(window, fn, ms, ...args);
+  });
+  link.addEventListener('click', e => e.preventDefault());
+  link.click();
+  timeout();
+  assert.match(d.tokenMsg, /GitHub/);
+  d.tokenCard = false;
+  returnToPage();
+  assert.equal(d.tokenCard, false);
+});
+
+test('on iPhone the two controls that hand a custom scheme to the system are anchors', async t => {
+  clearPages();
+  browserPlatform(t, 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0)', 5);
   const { root, d } = await mountRoot();
   d.hasToken = false;
   d.openTokenCard();

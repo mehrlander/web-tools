@@ -15481,10 +15481,13 @@ const TAPPABLE = 'button, a';\n\
 \n\
  \n\
  \n\
+const isAppleMobile = (nav = {}) => {\n\
+  const ua = String(nav.userAgent || '');\n\
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1);\n\
+};\n\
 const guardFocusZoom = (win) => {\n\
   try {\n\
-    const nav = win.navigator, ua = String(nav.userAgent || '');\n\
-    if (!/iPhone|iPad/.test(ua) && !(/Macintosh/.test(ua) && nav.maxTouchPoints > 1)) return;\n\
+    if (!isAppleMobile(win.navigator)) return;\n\
     const meta = win.top.document.querySelector('meta[name=viewport]');\n\
     if (meta && !/maximum-scale/.test(meta.content)) meta.content += ', maximum-scale=1';\n\
   } catch (e) {}\n\
@@ -16246,6 +16249,7 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
+      offerTokenShortcut: isAppleMobile(window.navigator),\n\
       tokenCard: false,\n\
       tokenDraft: '',\n\
       tokenMsg: '',\n\
@@ -16509,7 +16513,7 @@ const registerFab = function() {\n\
           if (!this._awaitingToken) return;\n\
           this._awaitingToken = false;\n\
           this.hasToken = this._readToken();\n\
-          if (!this.hasToken) this.openTokenCard();\n\
+          if (!this.hasToken && !this.tokenCard) this.openTokenCard();\n\
         });\n\
         on(window, 'web-tools:token-changed', () => {\n\
           this.hasToken = this._readToken();\n\

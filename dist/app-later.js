@@ -33318,14 +33318,18 @@ window.FabToken = {\n\
                 <button @click=\"saveTokenDraft()\" class=\"btn btn-sm btn-primary\">Save</button>\n\
               </div>\n\
               <p x-show=\"tokenMsg\" x-cloak class=\"mt-2 text-xs text-error\" x-text=\"tokenMsg\"></p>\n\
-\n\
-\n\
-\n\
-              <a :href=\"tokenUrl\" @click=\"runShortcutRow($event, tokenUrl)\" data-fab-get-token\n\
-                 class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\"\n\
-                 data-title-tip=\"Hand this browsing context off to Shortcuts, which puts a token where the clipboard button can read it\">\n\
-                <i class=\"ph ph-device-mobile text-[16px]\"></i>Get token\n\
+              <template x-if=\"offerTokenShortcut\">\n\
+                <a :href=\"tokenUrl\" @click=\"runShortcutRow($event, tokenUrl)\" data-fab-get-token\n\
+                   class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
+                  <i class=\"ph ph-device-mobile text-[16px]\"></i>Copy token with Apple Shortcuts\n\
+                </a>\n\
+              </template>\n\
+              <a href=\"https://github.com/settings/tokens/new?scopes=repo&description=web-tools\"\n\
+                 target=\"_blank\" rel=\"noopener\" data-fab-create-token\n\
+                 class=\"mt-2 flex items-center gap-1.5 text-sm link link-hover text-primary\">\n\
+                <i class=\"ph ph-arrow-square-out text-[16px]\"></i>Create a token on GitHub\n\
               </a>\n\
+              <p class=\"mt-1 text-xs text-base-content/70\">Copy the token, paste it above and choose Save.</p>\n\
             </div>\n\
           </template>` }),\n\
   members() {\n\
@@ -33386,9 +33390,12 @@ window.FabToken = {\n\
  \n\
 \n\
  \n\
-        if (url === this.tokenUrl) this._awaitingToken = true;\n\
+        const forToken = url === this.tokenUrl;\n\
         let left = false;\n\
-        const mark = () => { left = true; };\n\
+        const mark = () => {\n\
+          left = true;\n\
+          if (forToken && this.tokenCard) this._awaitingToken = true;\n\
+        };\n\
         const onVis = () => { if (document.visibilityState === 'hidden') mark(); };\n\
         window.addEventListener('pagehide', mark);\n\
         document.addEventListener('visibilitychange', onVis);\n\
@@ -33398,6 +33405,10 @@ window.FabToken = {\n\
           document.removeEventListener('visibilitychange', onVis);\n\
           if (left || document.visibilityState === 'hidden') return;\n\
           if (Date.now() - at > 4000) return;\n\
+          if (forToken) {\n\
+            if (this.tokenCard && !this.tokenDraft) this.tokenMsg = 'If Shortcuts did not open, paste an existing token or create one on GitHub.';\n\
+            return;\n\
+          }\n\
           this._reportInDrawer(\n\
             'This page never went away, so nothing here took the link. That is '\n\
             + 'what a browser with no Shortcuts app does, and also what a blocked '\n\
