@@ -60,32 +60,31 @@ const MSG = (id) => `⏱ idle-prod ${id}. The idle-prod hook says what to do wit
 const ARM = (id) => `No idle prod is pending for this session. Before this reply ends, call the send_later tool with delay_minutes 10 and exactly this message: «${MSG(id)}». Do it once; the idle-prod hook tracks it from here. If the session has no send_later tool, ignore this.`;
 const MOVE = (trigger, at) => `An idle prod is pending for this session, as trigger ${trigger}. Move it to 10 minutes from now: call the update_trigger tool with trigger_id ${trigger} and run_once_at ${at}, sent in the same response as this turn's first other tool call and not in a response of its own. If the turn makes no tool call, skip it.`;
 const DUPLICATE = 'This idle prod is a duplicate of one armed later. End the turn with no text.';
-const EARLY = (n, d, id, at) => `This idle prod is early: the session's last response was ${n} minutes ago. Call send_later with delay_minutes ${d} and exactly this message: «${MSG(id)}». Then reply with exactly this line, below any reply that other work in this turn calls for, with no caption and no closing state: «Idle prod fired while we were talking; moved to ${at}.»`;
+const EARLY = (n, d, id, at) => `This idle prod is early: the session's last response was ${n} minutes ago. Call send_later with delay_minutes ${d} and exactly this message: «${MSG(id)}». Then reply with exactly this line, below any reply that other work in this turn calls for, with no caption and no action items: «Idle prod fired while we were talking; moved to ${at}.»`;
 // The action recap: ten minutes idle, before either idle prod.
 const RECAP = (n, id) => [
   `Action recap. The session has been idle for ${n} minutes, so the owner has likely gone to another session and will come back to this one cold. This turn is automatic: the owner has not written. Take no other step of work in it.`,
   '1. Reply with these parts, in this order, each as short as it can be:',
-  '   - **You asked:** the owner\'s last prompt, quoted where it is short and restated in a sentence or two where it is long.',
+  '   - **You asked:** the opening docs/CONVERSATION.md describes, for the owner\'s last prompt.',
   '   - **What happened:** what was done and found since that prompt, for a reader who saw none of it. Leave out tool calls, and messages that changed nothing.',
-  '   - **Action items:** one bullet for each action done, under way or waiting on the owner. Open it with the glyph of the closing state that fits, then a bold lead of one to three words that names the item\'s topic and ends in a colon. Where the item waits on the owner, the rest of the bullet is the question. Link each document the bullet names where it names it. Where pages bear on the question, close the bullet with a walkthrough 👁️‍🗨️ of them. List first any item the owner called a hot ticket, meaning one to carry through without further questions, with the choices made on it.',
+  '   - **Action items:** as docs/CONVERSATION.md describes them, below the caption. Link each document a bullet names where it names it. Where pages bear on a question, close its bullet with a walkthrough 👁️‍🗨️ of them. List first any item the owner called a hot ticket, meaning one to carry through without further questions, with the choices made on it.',
   '2. Before sending it, reread the session\'s last reply. Where that reply used a term, a name or a reference that a reader coming back cold may not place, define it where the recap first uses it. Do not add subjects the last reply did not raise.',
   id ? `3. Arm the next idle prod: call send_later with delay_minutes 55 and exactly this message: «${MSG(id)}».`
     : '3. Arm no further idle prod: the context is small enough that a lapsed prompt cache costs little.',
-  '4. Close with the caption and one closing state.',
 ].join('\n');
 const WORK = '2. Check this session\'s open work: the merge state and checks of each pull request it opened, and whether the owner has decided any doc hold or user call it filed. Act on what changed: merge the base into a conflicted pull request, fix a failing check, land a decided hold. Hand a fix that needs more than one further step to a subagent and go on to step 3 without waiting for it. Leave any choice that is the owner\'s. Where nothing changed, do nothing.';
 const FIRST = (n, id, at, then) => [
   `Idle prod, first of two. The session has been idle for ${n} minutes and its prompt cache lapses at 60. This turn is automatic: the owner has not written.`,
-  '1. If the session\'s work is closed (its last reply closed on ⚫, ⚪, 🟣 or 🔴), close the session out now: unsubscribe from every pull request this session is subscribed to, arm no further idle prod, and reply with one line saying so. Steps 2 to 4 then do not apply.',
+  '1. If the session\'s work is closed (its latest action items are all ⚫, ⚪, 🟣 or 🔴), close the session out now: unsubscribe from every pull request this session is subscribed to, arm no further idle prod, and reply with one line saying so. Steps 2 to 4 then do not apply.',
   WORK,
   `3. Arm the second idle prod: call send_later with delay_minutes 55 and exactly this message: «${MSG(id)}».`,
-  `4. Reply with exactly this line, with no caption and no closing state, and, where step 2 changed something, one line above it that says what: «Quiet idle prod at ${at}: the cache is warm, and a recap follows at ${then} if the session stays idle.»`,
+  `4. Reply with exactly this line, with no caption and no action items, and, where step 2 changed something, one line above it that says what: «Quiet idle prod at ${at}: the cache is warm, and a recap follows at ${then} if the session stays idle.»`,
 ].join('\n');
 const SECOND = [
   'Idle prod, second of two, and the last. The owner has not written since the first. This turn is automatic.',
-  '1. Write a recap for a reader coming back cold: how the session started and where to pick up. Give each decision that waits on the owner one bullet: a bold lead of one to three words that names its topic and ends in a colon, then the question. Link each document the bullet names where it names it. Close the bullet with a walkthrough 👁️‍🗨️ of the pages that bear on the question, even when that is one page; its intro says what the pages are.',
+  '1. Write a recap for a reader coming back cold: how the session started and where to pick up.',
   '2. Close the session out: write a pick-up point wherever one is missing, such as an open pull request\'s guide; unsubscribe from every pull request this session is subscribed to; and arm no further idle prod.',
-  '3. Close with the caption and one closing state, and say that this is the second and last idle prod.',
+  '3. End with the caption and the action items, and say that this is the second and last idle prod. Link each document an item names where it names it. End the item of each decision that waits on the owner with a walkthrough 👁️‍🗨️ of the pages that bear on that decision, even when that is one page; the walkthrough\'s intro says what the pages are.',
 ].join('\n');
 // The first idle prod as the hook wrote it a few seconds ago, its times checked.
 const firstOf = (text, n) => FIRST(n, idOf(text), ...times(text, 0, 55 * MIN));

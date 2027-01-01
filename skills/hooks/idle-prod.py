@@ -87,7 +87,7 @@ the instructions below. The newest id in the batch is the one judged.
     first       Due, and no idle prod has run since the owner last typed: a look
                 at the session's own open work, acting on what changed, a second
                 idle prod armed, and one line the hook supplies as the reply,
-                with no caption and no closing state. Where the look changed
+                with no caption and no action items. Where the look changed
                 something, one line above it says what.
     second      Due, and the first has run since the owner last typed, so the
                 last: a recap for a reader coming back cold, the session closed
