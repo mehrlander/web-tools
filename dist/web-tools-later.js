@@ -76043,6 +76043,7 @@ window.ProgramPlots = {\n\
  \n\
 \n\
  \n\
+ \n\
 \n\
  \n\
       briefOf(p){ return this.briefs[p.key] || { state: p.path ? 'loading' : 'none', brief: null }; },\n\
@@ -83288,6 +83289,8 @@ window.ShellSwipe = {\n\
       _run(fn){ let done = false; return () => { if (done) return; done = true; fn(); }; },\n\
 \n\
       onSwipeStart(e){\n\
+ \n\
+        if (this._pPane) this.onSwipeCancel();\n\
         if (this._pBusy || this.sidebarOpen || !e.touches || e.touches.length !== 1){ this._pPane = null; return; }\n\
         const pane = this._activePane();\n\
         if (!pane || this._inHScroll(e.target) || this._optedOut(e.target)){ this._pPane = null; return; }\n\

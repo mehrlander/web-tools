@@ -275,7 +275,8 @@ test('the first touch over a view brings the swipe, and that same swipe steps to
 
 test('on an open program or persona a swipe or an arrow key steps to the one beside it, and keeps the tab', async () => {
   const s = shell(here, { view: 'program', programName: 'b', programTab: 'memory' }), main = document.createElement('main');
-  Object.defineProperty(s, 'sidebarPrograms', { get: () => ['a', 'b', 'c'].map(name => ({ name, label: name.toUpperCase(), icon: 'ph-x' })) });
+  const abc = ['a', 'b', 'c'].map(name => ({ name, label: name.toUpperCase(), glyph: 'ph-x' }));
+  s.peersOf.program = () => ({ list: abc, i: abc.findIndex(p => p.name === s.programName) });
   main.innerHTML = '<div data-pane="program"><p>text</p></div>';
   document.body.append(main);
   const pane = main.firstChild, hint = () => main.querySelector('[data-peer]');
@@ -287,6 +288,12 @@ test('on an open program or persona a swipe or an arrow key steps to the one bes
   assert.equal(hint(), null);
   await until(() => s.programName === 'c', 'the next program');
   assert.deepEqual([s.view, s.programTab], ['program', 'memory']);
+  await still();
+  // A second finger ends the drag, and takes the name with it.
+  s.onSwipeStart(at(60)); s.onSwipeMove(at(100));
+  assert.ok(hint());
+  s.onSwipeStart({ touches: [{}, {}], target: pane });
+  assert.equal(hint(), null);
   await still();
   // The last one has no next: the drag gives a little and comes back.
   s.onSwipeStart(at(300)); s.onSwipeMove(at(280)); s.onSwipeMove(at(60));
@@ -303,7 +310,8 @@ test('on an open program or persona a swipe or an arrow key steps to the one bes
   assert.equal(s.programName, 'b', 'a field and the browser keep their own');
 
   const people = ['x', 'y'].map(name => ({ name, label: name, emoji: '📜' }));
-  Object.assign(s, { view: 'personas', personaName: 'x', personaPeers: () => ({ list: people, i: people.findIndex(p => p.name === s.personaName) }) });
+  Object.assign(s, { view: 'personas', personaName: 'x' });
+  s.peersOf.personas = () => ({ list: people, i: people.findIndex(p => p.name === s.personaName) });
   key('ArrowRight');
   assert.equal(s.personaName, 'y');
   s.personaName = '';

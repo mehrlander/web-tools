@@ -34,7 +34,7 @@ Object.assign(window, { TOKEN: 't', GH: gh.GH, // No strip: the kit then draws t
   gh: { load: async (p) => p === 'kits/swipe-deck.js' || runLib(window, 'lib/' + p) } });
 const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/programs.js', 'lib/kits/source-peek.js', 'lib/kits/map-ui.js', 'lib/alpineComponents/personas.js']);
 Alpine.data('viewer', () => ({}));
-const app = window.__app = Alpine.reactive({ personaName: '', personaItem: '', personaGroup: '', personaTab: '', hasToken: () => true, estateConfigs: { [HOME]: config },
+const app = window.__app = Alpine.reactive({ peersOf: {}, personaName: '', personaItem: '', personaGroup: '', personaTab: '', hasToken: () => true, estateConfigs: { [HOME]: config },
   goPersona(name, tab = '') { this.personaName = name; this.personaTab = tab; },
   goPersonas(item) { if (item) this.personaItem = item; this.personaName = ''; }, setPersonaItem(name) { this.personaItem = name; }, setPersonaGroup(key) { this.personaGroup = key; } });
 const { el, data: view } = await mount(window, 'personas()');
@@ -72,7 +72,7 @@ test('a pill holds the list to one group, and an unknown group shows every one',
 });
 
 test('the shell steps along the group a persona is listed in, or every persona where it is in none shown', () => {
-  const peers = () => { const p = app.personaPeers(); return [[...p.list].map(r => r.name).join(), p.i]; };
+  const peers = () => { const p = app.peersOf.personas(); return [[...p.list].map(r => r.name).join(), p.i]; };
   app.personaName = 'hand'; app.personaGroup = 'cabinet';
   assert.deepEqual(peers(), ['diderot,hand', 1]);
   app.personaName = 'sagan';
