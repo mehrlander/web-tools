@@ -74771,6 +74771,13 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
 (() => {\n\
 \n\
  \n\
@@ -74801,6 +74808,19 @@ return (async () => {\n\
 \n\
   const anyMark = Object.keys(MARK).sort((a, b) => b.length - a.length).join('|');\n\
   const RE = new RegExp('^[ \\\\t>]*\\\\[?(' + anyMark + ')\\\\]?(?:\\\\([^)\\\\s]*\\\\))?[ \\\\t]*\\\\*\\\\*', 'gm');\n\
+\n\
+  const HEAD = /^\\*\\*Action items:?\\*\\*:?[ \\t]*\\n\\s*[-*][ \\t]+/gm;\n\
+  const ITEM = new RegExp('\\\\[?(' + anyMark + ')\\\\]?(?:\\\\([^)\\\\s]*\\\\))?[ \\\\t]*\\\\[?\\\\*\\\\*', 'y');\n\
+ \n\
+  function found(src) {\n\
+    const out = [...src.matchAll(RE)].map(m => [MARK[m[1]], m.index, m.index + m[0].length - 2]);\n\
+    const last = out.at(-1)?.[1] ?? -1;\n\
+    for (const h of src.matchAll(HEAD)) {\n\
+      const at = ITEM.lastIndex = h.index + h[0].length, m = at > last && ITEM.exec(src);\n\
+      if (m) out.push([MARK[m[1]], at, at + m[0].length - 2, true]);\n\
+    }\n\
+    return out.filter(([key]) => key);\n\
+  }\n\
 \n\
  \n\
 \n\
@@ -74839,12 +74859,7 @@ return (async () => {\n\
  \n\
  \n\
   function marks(md) {\n\
-    const out = [];\n\
-    for (const m of String(md || '').matchAll(RE)) {\n\
-      const key = MARK[m[1]];\n\
-      if (key) out.push(key);\n\
-    }\n\
-    return out;\n\
+    return found(String(md || '')).map(([key]) => key);\n\
   }\n\
 \n\
 \n\
@@ -74859,14 +74874,12 @@ return (async () => {\n\
   function closings(md) {\n\
     const src = String(md || '');\n\
     const out = [];\n\
-    for (const m of src.matchAll(RE)) {\n\
-      const key = MARK[m[1]];\n\
-      if (!key) continue;\n\
-      const rest = src.slice(m.index + m[0].length - 2);\n\
-      const end = rest.search(/\\n[ \\t]*\\n/);\n\
+    for (const [key, index, lead, item] of found(src)) {\n\
+      const rest = src.slice(lead);\n\
+      const end = rest.search(item ? /\\n[ \\t]*(?:\\n|[-*][ \\t])/ : /\\n[ \\t]*\\n/);\n\
 \n\
       const text = (end === -1 ? rest : rest.slice(0, end)).trim().replace(/^(\\*\\*[^*]+\\*\\*)\\]\\([^)\\s]*\\)/, '$1');\n\
-      out.push({ key, glyph: GLYPH[key], text, index: m.index });\n\
+      out.push({ key, glyph: GLYPH[key], text, index });\n\
     }\n\
     return out;\n\
   }\n\

@@ -3485,17 +3485,17 @@
    "path": "lib/kits/closing-state.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 128,
-   "bytes": 7599,
+   "lines": 141,
+   "bytes": 8656,
    "tests": 36,
    "bundle": {
     "app": {
-     "raw": 4014,
-     "gz": 1635
+     "raw": 4540,
+     "gz": 1842
     },
     "lib": {
-     "raw": 4014,
-     "gz": 1635
+     "raw": 4540,
+     "gz": 1842
     }
    }
   },
