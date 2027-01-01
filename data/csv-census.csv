@@ -94,7 +94,7 @@ skills/documentation/binding/runs.csv,12,9,1200,"[""date"",""target"",""units"",
 skills/documentation/doc-hold-guide.csv,66,4,5100,"[""command"",""name"",""required"",""text""]"
 skills/documentation/doc-hold-strings.csv,48,3,9200,"[""key"",""when"",""text""]"
 skills/file-retrieval/sources.csv,9,2,190,"[""source"",""glob""]"
-skills/hooks/doc-versions.csv,16,2,440,"[""document"",""version""]"
+skills/hooks/doc-versions.csv,18,2,490,"[""document"",""version""]"
 skills/hooks/hook-strings.csv,35,3,8700,"[""key"",""when"",""text""]"
 skills/hooks/idle-prod-strings.csv,22,3,8900,"[""key"",""when"",""text""]"
 skills/hooks/reading-column-strings.csv,6,3,1800,"[""key"",""when"",""text""]"
