@@ -8,7 +8,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-const body = src.slice(src.indexOf('const guardFocusZoom'), src.indexOf('guardFocusZoom(window);'));
+const body = src.slice(src.indexOf('const isAppleMobile'), src.indexOf('guardFocusZoom(window);'));
 // own way: the guard is private to fab.js, and is run alone on a stand-in window
 const guard = new Function(body + '; return guardFocusZoom;')();
 const run = (userAgent, maxTouchPoints, content = 'width=device-width') => {
