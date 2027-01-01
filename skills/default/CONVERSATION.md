@@ -8,6 +8,8 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 ## Every reply
 
+* **Opening.** Below any branch anchor, start with **You asked:** and bullets. Make each a question of at most 15 words, with its specific subject in bold, aimed to spark owner recognition and recollection.
+
 * **Close every reply** with these parts, in this order:
   - the session detail caption;
   - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
