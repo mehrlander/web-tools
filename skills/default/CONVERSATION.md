@@ -8,37 +8,37 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 ## Every reply
 
-* **Opening.** Below any branch anchor, start with **You asked:** and bullets. Make each a question of at most 15 words, with its specific subject in bold, aimed to spark owner recognition and recollection.
+* **Opening.** Below any branch anchor, start with **You asked:** and bullets. Make each a question of at most 15 words, with its specific subject in bold, aimed to spark owner recognition and recollection. Name any approvals on one line below the bullets: **You approved:** and what.
 
 * **Close every reply** with these parts, in this order:
   - the session detail caption;
   - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
   - the walkthrough, when the reply has one;
-  - the closing state.
+  - the action items.
 
-* **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
-  - 🟢 **Ready to continue:** The session has a path to proceed and needs only confirmation. Name the next step on the 🟢 line. For a [reserved merge](https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#reserved-decisions), lead **Ready to merge:** instead.
-  - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
-  - 🟡 **Pending:** Waiting on an action or dependency, such as a running check or another session's report.
-  - ⚖️ **Choice needed:** Use ⚖️ only for competing proposals. Give the question, then `Recommended: <answer>, because <reason>.`
-  - 🛵 **Needs you:** Gives a task the assistant cannot do from the session.
-  - 👁️‍🗨️ **Have a look:** The session shows a page, a draft or a change for the reader's judgment.
-  - ⌨️ **Take this:** Gives text, code, or other content intended for use outside the chat.
-  - 🟠 **Attention:** A concrete problem must be settled before proceeding.
-  - ⚪ **Standing by:** No work has been requested or implied yet.
-  - 🟣 **Merged:** GitHub reports this branch merged. State what shipped in one line. Further edits go in a new PR.
-  - 🔴 **Closed:** This branch closed unmerged. State why in one line.
-  - ⚫ **Clean exit:** The session's work is complete, and every workstream is merged or closed.
-  - 🔵 **Short answer:** The reply answers a question, and the next move is the reader's. Lead with the question in place of the name, then the answer: 🔵 **Did the merge land?** Yes.
+* **Action items.** End with **Action items:** and a bullet for each matter done, under way or waiting on the owner. Put first the one that most needs the owner, and propositions last. Write each as a glyph, a bold topic of one to three words, a colon, and the step or question, understandable without the reply above it. With no such matter, give one bullet saying so. The glyphs:
+  - 🟢 The session needs only confirmation, a [reserved merge](https://github.com/mehrlander/web-tools/blob/main/docs/WORKING-MANDATE.md#reserved-decisions) included. Ask the question.
+  - ❇️ The session can assess and report back, without implementing.
+  - 🟡 Waits on an action or dependency, such as a running check or another session's report.
+  - ⚖️ The owner picks between competing proposals. Add `Recommended: <answer>, because <reason>.`
+  - 🛵 The owner has a task the assistant cannot do from the session.
+  - 👁️‍🗨️ The owner judges a page, a draft or a change shown.
+  - ⌨️ The owner takes text, code or other content to use outside the chat.
+  - 🟠 A concrete problem must be settled before proceeding.
+  - ⚪ No work has been requested or implied yet.
+  - 🟣 GitHub reports the branch merged. Say what shipped. Further edits go in a new PR.
+  - 🔴 The branch closed unmerged. Say why.
+  - ⚫ The matter is complete.
+  - 🔵 The reply answered a question, and nothing else is open.
 
-  **Resource-supported states.** Make the whole lead of each of these closing states its link, as `[⌨️ **Take this:**](<url>)`:
-  - 👁️‍🗨️ a look link, described under [Displaying content](#displaying-content), with one step for each page, draft or change shown;
-  - ⌨️ a link that opens the code or text given, with a Copy button;
-  - ⚖️ the user call's page, `…/pages/user-call.html#src=…`, when the choice is filed as a user call.
+  Link the topic of three kinds of item:
+  - 👁️‍🗨️ to a look link, described under [Displaying content](#displaying-content), with one step for each page, draft or change shown;
+  - ⌨️ to a page that opens the code or text given, with a Copy button;
+  - ⚖️ to the user call's page, `…/pages/user-call.html#src=…`, when the choice is filed as a user call.
 
-  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix its kind of link anywhere else in a reply.
+  Each of these three glyphs may also prefix its kind of link anywhere else in a reply.
 
-* **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
+* **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. In a reply to a wake, list action items only when one changed.
 
 * **Session detail caption.** Copy the latest line the [`session-detail-caption`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/session-detail-caption.py) hook supplied, unchanged; omit the caption when absent.
 
@@ -102,10 +102,10 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 * **A screenshot.** In web-tools, `npm run shot -- <page>` saves a headless screenshot of a page from the working tree, and `--measure` adds overflow checks at desktop and phone width. The `screenshot-review` skill checks a shot before it is sent, and a file card shows it inline.
 
-* **A file card.** `SendUserFile` attaches a file to the chat as a file card, where images render inline and other types download to the device. When the closing state asks the reader to judge a file card, such as a screenshot, send that card just before the closing state, again if the reply already sent it. The download can be useful for an uncommitted file or one opened in another application, such as a Word document or a workbook, but a rendered link is usually more convenient and preferred.
+* **A file card.** `SendUserFile` attaches a file to the chat as a file card, where images render inline and other types download to the device. When an action item asks the reader to judge a file card, such as a screenshot, send that card just before the action items, again if the reply already sent it. The download can be useful for an uncommitted file or one opened in another application, such as a Word document or a workbook, but a rendered link is usually more convenient and preferred.
 
 ## PR events
 
 * **Subscribe the workstream PR 📬.** Call the `subscribe_pr_activity` tool once, after opening a PR.
 
-  `go:` states intent, not write authority. Schedule no check-in but the one the `idle-prod` hook asks for. A PR event is news only when it is a failing check on this session's work, a comment or review, a merge (🟣) or close (🔴) not yet reported, or a passing check the user said to wait for (then do the work that was waiting on it). The "status checklist" in the platform prompt refers to the PR on GitHub, not to the closing state.
+  `go:` states intent, not write authority. Schedule no check-in but the one the `idle-prod` hook asks for. A PR event is news only when it is a failing check on this session's work, a comment or review, a merge (🟣) or close (🔴) not yet reported, or a passing check the user said to wait for (then do the work that was waiting on it). The "status checklist" in the platform prompt refers to the PR on GitHub, not to the action items.
