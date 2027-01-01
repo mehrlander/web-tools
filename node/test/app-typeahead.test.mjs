@@ -279,8 +279,9 @@ const DECLARED = [
   // box was unmarked, so Ctrl+F there fell through to the browser's find.
   // 16 to 17 on 2026-12-22: Diagrams, which finds a diagram by name, gloss or place.
   // 18 to 19 on 2026-12-25: Kits, which finds a kit by name, namespace or gloss.
+  // 19 to 20 on 2027-01-01: Standards, which finds one by name, meaning or part.
   ['lib/alpineComponents/connections-map.js', "the Map's Connections search", 1],
-  [MAP_FILES, "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Emails, Comments, Types, Kits and Diagrams searches", 19],
+  [MAP_FILES, "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Emails, Comments, Types, Kits, Diagrams and Standards searches", 20],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
   ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],

@@ -19316,6 +19316,7 @@ try {\n\
       ['tables', 'data', 'Tables', 'ph-table', ['table', 'tables']],\n\
       ['registries', 'registries', 'Registries', 'ph-database', ['registry', 'registries']],\n\
       ['attributes', 'attributes', 'Attributes', 'ph-tag', ['attribute', 'attributes']],\n\
+      ['standards', 'standards', 'Standards', 'ph-ruler', ['standard', 'standards']],\n\
       ['public', 'public', 'Public', 'ph-globe', ['public']],\n\
       ['names', 'names', 'Names', 'ph-signpost', ['name', 'names']],\n\
     ].map(([id, tab, title, icon, prefix]) => {\n\
