@@ -14438,6 +14438,9 @@
     .sm\:mx-auto {
       margin-inline: auto;
     }
+    .sm\:mt-10 {
+      margin-top: calc(var(--spacing) * 10);
+    }
     .sm\:-mb-8 {
       margin-bottom: calc(var(--spacing) * -8);
     }
@@ -14682,6 +14685,9 @@
     }
     .sm\:p-3 {
       padding: calc(var(--spacing) * 3);
+    }
+    .sm\:p-5 {
+      padding: calc(var(--spacing) * 5);
     }
     .sm\:p-6 {
       padding: calc(var(--spacing) * 6);

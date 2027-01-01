@@ -16926,6 +16926,9 @@
     .sm\:mt-2 {
       margin-top: calc(var(--spacing) * 2);
     }
+    .sm\:mt-10 {
+      margin-top: calc(var(--spacing) * 10);
+    }
     .sm\:-mb-8 {
       margin-bottom: calc(var(--spacing) * -8);
     }
