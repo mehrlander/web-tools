@@ -10,9 +10,12 @@
 // list a changed path: those that few other tests share before those that most of
 // the suite shares, and the quicker of two alike.
 //
-// It is quick and not complete. Over 102 pull requests that failed in December
-// 2026, a set like this held a failing test for about half. What it leaves out is
-// named by count, and the full suite still decides. test:diff is the thorough choice, with no limit.
+// It is quick and not complete. Replayed over 102 pull requests that failed in
+// December 2026, a set like this held a failing test for 54 on one machine and 89 on
+// eight. A pull request waits for the set on eight, and the full suite runs on main
+// after the merge (.github/workflows/test.yml). What the set leaves out is named by
+// count. A test longer than the limit by itself is left out unless it changed.
+// test:diff is the thorough choice, with no limit.
 import { spawnSync, execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -56,12 +59,12 @@ export function ranked({ rows, tests, gates = [], changed = [] }) {
   return out.sort((a, b) => b.score / Math.max(b.ms, 500) - a.score / Math.max(a.ms, 500) || (a.path < b.path ? -1 : 1));
 }
 
-/** The ranked tests that fit in `budget` ms of recorded time. A changed test always runs. */
-export function fitting(list, budget) {
+/** The ranked tests that fit in `budget` ms of recorded time, none over `longest` by itself. A changed test always runs. */
+export function fitting(list, budget, longest = Infinity) {
   const picked = [];
   let used = 0;
   for (const t of list) {
-    if (t.why !== 'changed' && used + t.ms > budget) continue;
+    if (t.why !== 'changed' && (t.ms > longest || used + t.ms > budget)) continue;
     picked.push(t); used += t.ms;
   }
   return { picked, used, left: list.length - picked.length };
@@ -100,11 +103,11 @@ function main() {
   const changed = branchChanges(repoRoot, o.base), tests = testFiles(repoRoot);
   if (!changed.length) { console.log(`test:quick: nothing here differs from ${o.base}, so no test runs.`); return 0; }
   const all = ranked({ rows: reach.tests, tests, gates, changed });
-  const { picked, left } = fitting(all, seconds * SPEED * 1000 * of);
+  const { picked, left } = fitting(all, seconds * SPEED * 1000 * of, seconds * 1000);
   const mine = parts(picked, of)[part - 1].tests;
   if (o.list) for (const t of picked) console.log(`${(t.ms / 1000).toFixed(1).padStart(5)} s  ${t.path}  ${t.why}`);
   console.log(`test:quick: ${picked.length} of ${tests.length} test files for ${changed.length} changed path(s)${of > 1 ? `, ${mine.length} of them in part ${o.part}` : ''}. ` +
-    `${left} more have some tie to the change and did not fit in ${seconds} s. The full suite still decides.`);
+    `${left} more have some tie to the change and did not fit in ${seconds} s. The full suite runs on main after the merge.`);
   if (o.list || !mine.length) return 0;
   const began = performance.now();
   const r = spawnSync(process.execPath, ['--require', path.join(repoRoot, 'node/test/runtime-command.cjs'), '--test', '--test-reporter=spec',

@@ -90,9 +90,13 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # Ordinary checks share the suite among eight machines (npm test -- --part),
-    # balanced by recorded time. An observed or preflight run needs one whole run,
-    # so it keeps a single unsplit job, part 0.
+    # A pull request waits for 30 seconds of testing: the tests nearest its change,
+    # shared among eight machines (npm run test:quick -- --part). On trial from
+    # 2026-12-31. The full suite runs on main after the merge, and the session that
+    # merged acts on what it finds (npm run pr-wait -- <number> --main). To run the full
+    # suite on a branch, start this workflow on it by hand: eight machines share it
+    # by recorded time (npm test -- --part). An observed or preflight run needs one
+    # whole run, so it keeps a single unsplit job, part 0.
     strategy:
       fail-fast: false
       matrix:
@@ -106,8 +110,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           # Choosing files from prior observations requires their source commit
-          # and ancestry. Ordinary checks keep a shallow checkout.
-          fetch-depth: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe)) && '0' || '1' }}
+          # and ancestry. A pull request's checkout is its merge with main, whose
+          # first parent, the second commit, is what its change is read against.
+          fetch-depth: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe)) && '0' || github.event_name == 'pull_request' && '2' || '1' }}
           filter: blob:none
 
       # 22, not 20, and not by preference: `node --test` only expands a glob
@@ -149,12 +154,15 @@ jobs:
           OBSERVE_FULL_RUN: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe) }}
           PREFLIGHT_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.preflight }}
           PART: ${{ matrix.part }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
         run: |
           if [ "$PREFLIGHT_FULL_RUN" = true ]; then
             npm run preflight
             git diff --exit-code HEAD --
           elif [ "$OBSERVE_FULL_RUN" = true ]; then
             npm run test:observe -- --out node/.test-observations/run.json
+          elif [ "$PULL_REQUEST" = true ]; then
+            npm run test:quick -- --part=$PART/8 --base=HEAD^1
           elif [ "$PART" = 0 ]; then
             npm test
           else

@@ -25,7 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # History without file contents: git fetches the few files the script reads.
           fetch-depth: 0
+          filter: blob:none
       - name: Route each changed document
         if: github.event_name == 'pull_request'
         env:
